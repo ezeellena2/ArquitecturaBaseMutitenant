@@ -4,15 +4,44 @@ using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
-/// <summary>Solo proyecta el índice global de accesos; nunca lee Members fuera de su RLS.</summary>
+/// <summary>Consulta la cuenta y el índice global de accesos sin leer Members fuera de su RLS.</summary>
 internal sealed class UserTenantAccessReader(ApplicationDbContext context, IUserStatusReader users)
-    : IUserTenantAccessReader, ITenantAdminReader
+    : IUserTenantAccessReader, ITenantAdminReader, IActiveSessionReader
 {
+    public async Task<bool> IsActiveAsync(Guid userId, Access access, Guid? tenantId, TenantKind? kind, CancellationToken ct)
+    {
+        var valid = access switch
+        {
+            Access.Platform => tenantId is null && kind is null,
+            Access.Consumer => tenantId is not null && kind == TenantKind.Personal,
+            Access.Business => tenantId is not null && kind == TenantKind.Business,
+            _ => false,
+        };
+        if (!valid || userId == Guid.Empty || tenantId == Guid.Empty) return false;
+        var platform = access == Access.Platform;
+        // La cuenta local sólo puede denegar. Una entidad rastreada nunca sustituye la lectura actual de la base.
+        if (context.Users.Local.SingleOrDefault(row => row.Id == userId) is { } local
+            && (local.Status != UserStatus.Active || local.IsPlatformOperator != platform
+                || local.OperatorInvitationExpiresAtUtc is not null)) return false;
+
+        var account = context.Users.AsNoTracking().Where(user => user.Id == userId
+            && user.Status == UserStatus.Active && user.IsPlatformOperator == platform
+            && user.OperatorInvitationExpiresAtUtc == null);
+        if (platform) return await account.AnyAsync(ct);
+        return await (from user in account
+                      join member in context.UserTenantAccesses.AsNoTracking() on user.Id equals member.UserId
+                      join tenant in context.Tenants.AsNoTracking() on member.TenantId equals tenant.Id
+                      where member.TenantId == tenantId && member.Status == MemberStatus.Active
+                          && tenant.Kind == kind && tenant.Status == TenantStatus.Active
+                      select user.Id).AnyAsync(ct);
+    }
+
     public async Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId,
         CancellationToken cancellationToken) =>
         await (from access in context.UserTenantAccesses.AsNoTracking()

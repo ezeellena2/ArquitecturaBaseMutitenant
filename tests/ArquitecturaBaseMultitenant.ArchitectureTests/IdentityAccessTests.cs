@@ -9,18 +9,6 @@ public sealed partial class IdentityAccessTests
     [Fact]
     public void Global_access_reader_has_a_closed_inventory_for_signed_access_background_binding_and_live_session_validation()
     {
-        var source = Path.Combine(SolutionRoot.FullPath, "src");
-        var consumers = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsGenerated(file))
-            .Where(file => File.ReadLines(file).Any(line =>
-                line.Contains("IUserTenantAccessReader", StringComparison.Ordinal)))
-            .Select(file => Path.GetRelativePath(source, file).Replace('\\', '/'))
-            .Where(path => path is not
-                ("ArquitecturaBaseMultitenant.Application/Interfaces/Persistence/IUserTenantAccessReader.cs"
-                or "ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/UserTenantAccessReader.cs"
-                or "ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs"))
-            .ToArray();
-
         var expected = new List<string>
         {
             "ArquitecturaBaseMultitenant.Application/Services/Auth/ConnectService.cs",
@@ -28,9 +16,26 @@ public sealed partial class IdentityAccessTests
             "ArquitecturaBaseMultitenant.Infrastructure/Caching/AccessStatusCache.cs",
             "ArquitecturaBaseMultitenant.Infrastructure/RequestContext/ExecutionActorFactory.cs",
         };
-        ContributeGlobalAccessReaders(expected);
+
         ContributeWhatsAppGlobalAccessReaders(expected);
-        Assert.Equal(expected.Order(StringComparer.Ordinal), consumers.Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Order(StringComparer.Ordinal), ConsumersOf("IUserTenantAccessReader"));
+
+        var sessions = new List<string>();
+        ContributeGlobalAccessReaders(sessions);
+        Assert.Equal(sessions.Order(StringComparer.Ordinal), ConsumersOf("IActiveSessionReader"));
+    }
+
+    private static IEnumerable<string> ConsumersOf(string reader)
+    {
+        var source = Path.Combine(SolutionRoot.FullPath, "src");
+        return Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !IsGenerated(file) && File.ReadLines(file).Any(line =>
+                line.Contains(reader, StringComparison.Ordinal)))
+            .Select(file => Path.GetRelativePath(source, file).Replace('\\', '/'))
+            .Where(path => path != $"ArquitecturaBaseMultitenant.Application/Interfaces/Persistence/{reader}.cs"
+                && path is not ("ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/UserTenantAccessReader.cs"
+                    or "ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs"))
+            .Order(StringComparer.Ordinal);
     }
 
     static partial void ContributeGlobalAccessReaders(List<string> readers);

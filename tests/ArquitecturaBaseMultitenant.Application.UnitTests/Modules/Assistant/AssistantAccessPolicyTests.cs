@@ -2,17 +2,14 @@ using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
-using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -451,27 +448,16 @@ public sealed class AssistantAccessPolicyTests
             ["get_Access"] = _ => (Access?)Access.Business,
         });
         var session = new AssistantSessionPolicy(user, tenant,
-            Stub.Of<IUserRepository>(new()
+            Stub.Of<IActiveSessionReader>(new()
             {
-                ["GetByIdAsync"] = _ => Task.FromResult<UserAccountRow?>(new(UserId, "Ana", "es-AR",
-                    "America/Argentina/Buenos_Aires", UserStatus.Active, false, null, null)),
-            }),
-            Stub.Of<IUserTenantAccessReader>(new()
-            {
-                ["ListForUserAsync"] = _ => Task.FromResult<IReadOnlyList<UserTenantAccessRow>>(
-                    [new(TenantId, TenantKind.Business, "Empresa A", "empresa-a", TenantStatus.Active, MemberStatus.Active, null)]),
-            }),
-            Stub.Of<ITenantReader>(new()
-            {
-                ["FindByIdAsync"] = _ => Task.FromResult<TenantRow?>(
-                    new(TenantId, TenantKind.Business, TenantStatus.Active, "Empresa A")),
+                ["IsActiveAsync"] = args => Task.FromResult((Guid)args[0]! == UserId && (Access)args[1]! == Access.Business
+                    && (Guid?)args[2] == TenantId && (TenantKind?)args[3] == TenantKind.Business),
             }),
             Stub.Of<ILegalAcceptanceService>(new()
             {
                 ["GetPendingAsync"] = _ => Task.FromResult(legal ? Result.Success<IReadOnlyList<PendingLegalDocumentResponse>>([])
                     : Result.Failure<IReadOnlyList<PendingLegalDocumentResponse>>(AssistantErrors.NoticeAcceptanceRequired)),
-            }),
-            Stub.Of<IUserStatusReader>(new() { ["GetStatusAsync"] = _ => Task.FromResult<UserStatus?>(UserStatus.Active) }));
+            }));
         return new AssistantAccessPolicy(user, session,
             Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = arguments => Task.FromResult(enabled && ((string?)arguments[0] != "forms" || formsEnabled)) }), permissions,
             Stub.Of<IPlatformPermissionService>(new()), notice ?? Stub.Of<IAssistantNoticeReader>(new()

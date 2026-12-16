@@ -129,8 +129,14 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
             using var entered = services.GetRequiredService<IExecutionActorScope>().Enter(bound.Value);
             var notice = services.GetRequiredService<AssistantNoticePolicy>();
             var before = reads.Generations;
+            var total = reads.Count;
             var result = await notice.CheckAcceptedAsync(notice.CurrentVersion, Ct);
-            if (measure) Assert.Equal(1, reads.Generations - before);
+            if (measure)
+            {
+                Assert.Equal(1, reads.Generations - before);
+                // Con la caché caliente, una lectura de sesión, una de vigencia y una del aviso aceptado.
+                Assert.Equal(3, reads.Count - total);
+            }
             return result;
         }
 

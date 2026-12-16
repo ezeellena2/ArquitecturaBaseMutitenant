@@ -6,11 +6,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
-using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
-using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
@@ -201,8 +199,7 @@ public sealed class AssistantTurnWriterTests
             Turns = new StubTurnRepository(Turn, work, conversation, NowUtc);
             var durable = new StubDurableRepository(bindingId, conversation.Id, NowUtc);
             var identities = new StubIdentityReader(Owner);
-            var session = new AssistantSessionPolicy(actor, actor, new StubUserRepository(Owner),
-                new StubUserTenantAccessReader(TenantId, kind), new StubTenantReader(TenantId, kind), new StubLegalService(), identities);
+            var session = new AssistantSessionPolicy(actor, actor, new StubSession(Owner, TenantId, kind), new StubLegalService());
             var features = new StubFeatureService();
             var noticeReader = new StubNoticeReader();
             var permissions = new StubPermissionService(TenantId, homeAuthoring);
@@ -358,42 +355,10 @@ public sealed class AssistantTurnWriterTests
             ListDeletionStatesAsync(userIds, cancellationToken);
     }
 
-    private sealed class StubUserRepository(Guid owner) : IUserRepository
+    private sealed class StubSession(Guid owner, Guid tenant, TenantKind expected) : IActiveSessionReader
     {
-        public Task<UserAccountRow?> GetByIdAsync(Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<UserAccountRow?>(userId == owner ? new(owner, "Persona", "es-AR", "America/Argentina/Buenos_Aires", UserStatus.Active, false, null, null) : null);
-        public Task<Result> RequestDeletionAsync(Guid userId, string reason, DateTime requestedAtUtc, int graceDays, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> RequestDeletionByOperatorAsync(Guid userId, Guid operatorId, string reason, DateTime requestedAtUtc, int graceDays, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> CancelDeletionAsync(Guid userId, DateTime cancelledAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> CompleteDeletionAsync(Guid userId, DateTime deletedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> SuspendAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result<UserStatus>> ReactivateAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task SetPlatformOperatorAsync(Guid userId, bool isOperator, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task InvitePlatformOperatorAsync(Guid userId, DateTime expiresAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> RenewOperatorInvitationAsync(Guid userId, DateTime expiresAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task RecordOperatorInvitationDeliveryAsync(Guid userId, Guid? outboxMessageId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> AcceptOperatorInvitationAsync(Guid userId, DateTime acceptedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result> DiscardOperatorInvitationAsync(Guid userId, DateTime discardedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<UserAccountRow> CreateAsync(string? displayName, string culture, string timeZoneId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task SetPrimaryEmailAsync(Guid userId, Email email, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task SetPrimaryContactAsync(Guid userId, Email? email, PhoneNumber? phoneNumber, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<Result<uint>> UpdateProfileAsync(Guid userId, string? firstName, string? lastName, string culture, string timeZoneId, uint expectedVersion, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task FillMissingProfileNamesAsync(Guid userId, string? firstName, string? lastName, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task RememberBusinessTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
-
-    private sealed class StubUserTenantAccessReader(Guid tenantId, TenantKind kind) : IUserTenantAccessReader
-    {
-        public Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<UserTenantAccessRow>>([new(tenantId, kind, "Acme", "acme", TenantStatus.Active, MemberStatus.Active, null)]);
-    }
-
-    private sealed class StubTenantReader(Guid tenantId, TenantKind kind) : ITenantReader
-    {
-        public Task<TenantRow?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
-            Task.FromResult<TenantRow?>(id == tenantId ? new(tenantId, kind, TenantStatus.Active, "Acme", "acme") : null);
-        public Task<IReadOnlyList<TenantRow>> ListActiveBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<IReadOnlyList<TenantRow>> ListBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> IsActiveAsync(Guid userId, Access access, Guid? tenantId, TenantKind? kind, CancellationToken ct) =>
+            Task.FromResult(userId == owner && tenantId == tenant && kind == expected);
     }
 
     private sealed class StubLegalReader : ILegalReader

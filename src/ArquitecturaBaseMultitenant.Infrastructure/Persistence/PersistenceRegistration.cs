@@ -155,6 +155,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IRoleReader, RoleReader>();
         services.AddScoped<ITenantAdminLock, TenantAdminLock>();
         services.AddScoped<UserTenantAccessReader>();
+        services.AddScoped<IActiveSessionReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
         services.AddScoped<IUserTenantAccessReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
         services.AddScoped<ITenantAdminReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
         services.AddScoped<IPersonalSpaceLock, PersonalSpaceLock>();
