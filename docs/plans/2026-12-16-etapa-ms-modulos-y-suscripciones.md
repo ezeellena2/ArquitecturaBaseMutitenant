@@ -1,6 +1,6 @@
 # Etapa MS · Módulos y suscripciones
 
-**Estado:** pendiente · planificación consolidada el 16/12/2026. D1–D7 aprobadas. Programación sin iniciar. La aprobación visual de la variante MS y las comprobaciones de K0 siguen pendientes.
+**Estado:** pendiente · planificación consolidada el 16/12/2026. D1–D7 aprobadas. Programación sin iniciar. Diseño MS aprobado en las cuatro marcas y ambos dispositivos. Siguen pendientes las comprobaciones técnicas de K0.
 
 **Spec:** [Módulos y suscripciones](formularios/modulos-y-suscripciones.md) · [Datos y contrato](formularios/modulos-y-suscripciones-parte-datos-y-contrato.md) · [Invariantes](formularios/modulos-y-suscripciones-parte-invariantes.md) · [Pasos](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md).
 
@@ -19,7 +19,7 @@ K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonc
 | [E10 mensajería](2026-12-15-etapa-10-mensajeria.md) | Comprobar transporte activo por familia, versión y generación. Registrar ruta RabbitMQ por contrato, agenda, cuarentena, rescate y acuse. | No proyectar una validación local como corte en Azure. Bloquear el traspaso de familias sin recuperación reproducible. |
 | [Proveedor de prueba](https://ezequielellena0003.atlassian.net/browse/KAN-789) | Aplicar la tabla K0 de la matriz. Validar la modalidad individual, programación, pagos, rechazo, cambio de tarjeta, precio, firma, cuenta y cancelación. | Documentar evidencia y diferencias sin secretos. Una hipótesis fallida impide habilitar esa modalidad. Sin proveedor real usar dobles solo para el circuito local. |
 | Meta y facturación | Comprobar remitente, seis plantillas por idioma y clasificación de los ocho hechos. Confirmar restricción Real. | Solicitar operación con proveedor únicamente al ejecutar con autorización. ARCA real queda en KAN-802. |
-| Diseño | Revisar las 13 parejas propias en cuatro marcas. KAN-825 ya cuenta con los [dos pares aprobados de la decisión 323](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). | Conservar los originales. Llevar al contrato todo cambio visible aprobado. |
+| Diseño | Usar las [13 parejas aprobadas](2026-12-16-modulos-diseno.md) en las cuatro marcas. Verificar en la galería el preaviso individual de 02 y las ayudas de 08 y 12 con teclado y toque. KAN-825 ya cuenta con los [dos pares aprobados de la decisión 323](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). | Conservar los originales. Llevar al contrato todo cambio visible aprobado. |
 | Arnés | `alinear-etapas --detectar` no reconoce esta clave comercial. `leerSpec` debe resolver principal y tres partes. | K0 agrega detección y prueba de regresión de MS en alineación, conformidad, etapa, cierre y recorrido. Probar ausencia intencional de una parte, una ruta y un tablero. N0 conserva sus propias claves N. |
 
 ### Cambios al contrato

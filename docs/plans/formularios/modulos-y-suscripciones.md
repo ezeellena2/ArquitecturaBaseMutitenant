@@ -63,7 +63,7 @@ Es una página nueva, Organización › Módulos (`/org/modulos`), con el permis
 **Lo que se puede hacer** (lo dice el servidor en cada módulo):
 - **Pedir:** un diálogo de confirmación, con un pedido pendiente por módulo, que se puede cancelar mientras espera. Plataforma lo aprueba (prende `Approved`, sin cobrar y con un vencimiento opcional) o lo rechaza con un motivo, que la organización ve.
 - **Probar gratis {n} días:** una confirmación. Va una sola vez por organización y módulo (el registro de pruebas) y sin tarjeta, y prende `SelfTrial` por los días de la configuración. Si termina sin suscripción, llega el aviso y el uso depende de las fuentes restantes.
-- **Suscribirme:** una página con el precio, el primer cobro (hoy, o el fin de la prueba si está en prueba), lo incluido (los topes del plan), el formulario de tarjeta de MercadoPago.js y el consentimiento sin tildar: «Acepto que se cobre {monto} por mes con esta tarjeta hasta que dé de baja el módulo. La baja rige al fin del período pagado, sin reembolso». La tarjeta la toma MercadoPago.js, y al servidor llega solo el token de un uso.
+- **Suscribirme:** una página con el precio, el primer cobro (hoy, o el fin de la prueba si está en prueba), lo incluido (los topes del plan), el formulario de tarjeta de MercadoPago.js y el consentimiento sin tildar: si hay un aumento anunciado, «Autorizo el cobro mensual con esta tarjeta hasta que dé de baja el módulo. El primer cobro será de {importeInicial}. El precio de {importeNuevo} se aplicará desde el {vigenciaPublicada} a la primera cuota con {plazoDeAviso} días de aviso previo. Hasta entonces pagaré {importeInicial}. La baja rige al fin del período pagado, sin reembolso». Sin aumento anunciado se informa solo la cuota vigente con las mismas condiciones de baja. Los valores salen de la cotización individual. El resumen distingue la fecha del primer cobro de la vigencia publicada. Rige D4 ante preaviso incompleto o cambio tardío. Una nueva cotización exige volver a aceptar. La tarjeta la toma MercadoPago.js, y al servidor llega solo el token de un uso.
   - Mientras Mercado Pago no confirma, la pantalla dice «Estamos confirmando el pago» (0066).
   - Si rechaza la tarjeta, la pantalla da el motivo, de una lista cerrada, y pide otra.
 - **Cambiar tarjeta:** con la suscripción viva. En «Cobro rechazado» es lo primero que se ofrece.
@@ -154,6 +154,10 @@ Van a cada persona activa con `modules.manage` en la organización y con el corr
 
 ## Pantallas ✓
 
+**Diseño MS aprobado el 16/12/2026.** El usuario aprobó las 13 pantallas con las correcciones de 02, 08 y 12 para Genérico, Nexobyte, Tower Travel y Del Sud. El [recorrido aprobado](../2026-12-16-modulos-diseno.md) identifica las parejas de escritorio y celular, incluidos los mensajes. Para la implementación usar los 56 pasos por dispositivo y las [regresiones de la matriz](../2026-12-16-modulos-matriz-de-operaciones.md). En 08 la ayuda de Guardar precio deja visible la advertencia. En 12 las ayudas quedan dentro de la pantalla sin cubrir otros plazos. La versión v4 queda como antecedente.
+
+En orden de recorrido usar `MS-Modulos`, `MS-Suscribir`, `MS-Pedir`, `MS-Confirmar`, `MS-Exportar`, `MS-Catalogo`, `MS-Ficha`, `MS-Precio`, `MS-Pedidos`, `MS-Suscripciones`, `MS-Organizacion`, `MS-Configuracion`, `MS-Mensajes`. Cada teléfono antepone `M-` al id completo.
+
 **KAN-825.** El 16/12/2026 se aprobaron los [pares T22-Reactivar y T22-Pendientes](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en las cuatro marcas. El primero informa la disponibilidad efectiva y el segundo corresponde a la bandeja autorizada de WhatsApp. Esta aprobación se limita a la decisión 323.
 
 **Aprobados** por el usuario el 2026-11-24, en su lienzo aparte (v4, página «Módulos y suscripciones», con su índice `Indice-modulos`), porque el principal no tiene lugar: lo abre la tarjeta «Contrata módulos» del índice del lienzo v183, y la guía los recorre en el capítulo del mismo nombre. Cada uno lleva su teléfono a 390 px (`M-`), salvo `Mensajes-Modulos`, y estos estados: cargando, vacío, error con «Reintentar», sin permiso, un módulo suspendido y, en Plataforma, una organización suspendida o cerrada. Valen las de toda la app (160 a 164, 173 a 175, 180, 261 a 264 y 269): las acciones de una fila van en su ⋮. Los tableros fijan además que «Suscribirme» también va en el ⋮, que el detalle de un estado (hasta cuándo, el próximo cobro o el motivo de un rechazo) va en su (i), y que el pedido de una organización cerrada muestra Aprobar y Rechazar apagados, con su motivo. Los precios que muestran son de ejemplo.
@@ -237,7 +241,7 @@ Dos hitos según el plan MS. Al revisar y verificar incluir:
 
 ## Requisitos previos
 
-- K0 documenta las dependencias de E10-H, mensajería y calificación de proveedor. Para la galería definitiva se aprueban las nuevas variantes del Estudio. La aprobación de las siete decisiones ya está registrada.
+- K0 documenta las dependencias de E10-H, mensajería y calificación de proveedor. La galería definitiva compara la implementación con las variantes MS aprobadas. La decisión visual no acredita K0.
 
 - La E25 y las Costuras de módulos, cerradas.
 - Los tableros de «Pantallas» del 24/11/2026 y la ampliación de KAN-825 del 16/12/2026.
