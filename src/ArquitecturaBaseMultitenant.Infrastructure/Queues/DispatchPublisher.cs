@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
 /// Publica un origen. La sesión directa conserva la titularidad y los avisos, sin abrir una transacción
-/// mientras espera a RabbitMQ. No se registra como servicio durante la convivencia de M1.
+/// mientras espera a RabbitMQ. Se inicia solo en las copias habilitadas.
 /// </summary>
 internal sealed class DispatchPublisher(string database, string origin, ConnectionFactory factory, TimeProvider clock,
     DispatchMetrics metrics)

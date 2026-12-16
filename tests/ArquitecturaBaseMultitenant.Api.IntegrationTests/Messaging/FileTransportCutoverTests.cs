@@ -605,6 +605,53 @@ public sealed class FileTransportCutoverTests
         }
     }
 
+    [Fact]
+    public async Task Api_hosts_file_transport_without_switching_the_route_and_drains_after_rollback()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = ApiFactory.WithOwnServer();
+        await app.InitializeAsync();
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        var (publisher, receiver) = await CreateRolesAsync(app, ct);
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        await using var broker = BuildBroker(password);
+        var factory = await StartBrokerAsync(broker, password, ct);
+        await using var connection = await factory.CreateConnectionAsync(ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
+        await using (var host = app.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("FileDispatch:Enabled", "true");
+            builder.UseSetting("FileDispatch:Origin", "local");
+            builder.UseSetting("ConnectionStrings:file-broker", $"amqp://files:{password}@{factory.HostName}:{factory.Port}");
+            builder.UseSetting("ConnectionStrings:file-publisher", publisher);
+            builder.UseSetting("ConnectionStrings:file-receiver", receiver);
+        }))
+        {
+            var services = host.Services;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            var token = timeout.Token;
+            Assert.Single(services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
+                service => service.GetType().Name == "FileDispatchHost");
+            var first = await ReleaseAsync(services, TimeSpan.Zero, token);
+            Assert.Equal(1, await SwitchAsync(admin, 1, token));
+            var delayed = await ReleaseAsync(services, TimeSpan.FromSeconds(3), token);
+            await WaitForAsync(admin, "SELECT published_at IS NOT NULL FROM dispatch.dispatch_events", null, token);
+            Assert.Equal(1, await SwitchAsync(admin, 2, token));
+            var last = await ReleaseAsync(services, TimeSpan.Zero, token);
+            await WaitForAsync(admin, """
+                SELECT (SELECT count(*)=1 FROM dispatch.dispatch_effects WHERE status='done')
+                    AND (SELECT count(*)=2 FROM messaging.wolverine_incoming_envelopes
+                         WHERE message_type='files.delete-stored-files' AND status='Handled')
+                """, null, token);
+            foreach (var file in new[] { first, delayed, last }) await AssertFileAsync(services, file, false, token);
+            Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch.files", token));
+        }
+        Assert.Equal(0u, await channel.ConsumerCountAsync("dispatch.files", ct));
+        Assert.Equal(0u, await channel.MessageCountAsync("failed.files", ct));
+    }
+
     private static async Task InstallOriginAsync(NpgsqlDataSource admin, CancellationToken ct)
     {
         await using var command = admin.CreateCommand("INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local')");

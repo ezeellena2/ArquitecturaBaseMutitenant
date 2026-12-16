@@ -140,20 +140,7 @@ public static class QueuesRegistration
             return services;
         }
 
-        services.TryAddSingleton<QueuedMessageRunner>();
-        services.AddSingleton<IMissingHandler, QueuedMessageMissingHandler>();
-        services.AddScoped<IMessageQueue, WolverineMessageQueue>();
-        services.AddWolverineExtension<QueuedMessageContributorsExtension>();
-        services.AddSingleton<DeadLetterHealthSampler>();
-        services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetRequiredService<DeadLetterHealthSampler>());
-        services.AddHealthChecks().AddCheck<DeadLetterHealthCheck>(DeadLetterHealthCheck.Name, HealthStatus.Degraded);
-        services.Configure<HealthCheckPublisherOptions>(options =>
-        {
-            options.Period = TimeSpan.FromSeconds(60);
-            options.Timeout = TimeSpan.FromSeconds(5);
-            // Solo ejecuta el muestreador. Los checks de HTTP se siguen evaluando a pedido.
-            options.Predicate = static _ => false;
-        });
+        RegisterQueueServices(services, configuration);
 
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
         // inscribe y valida al arrancar; el singleton DatabaseConnections de DI sigue resolviéndose perezosamente en
@@ -230,6 +217,29 @@ public static class QueuesRegistration
         {
             listener.MaximumParallelMessages(maxParallelMessages);
         }
+    }
+
+    private static void RegisterQueueServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton<QueuedMessageRunner>();
+        if (configuration.GetValue<bool>("FileDispatch:Enabled"))
+        {
+            services.AddSingleton<DispatchMetrics>();
+            services.AddHostedService<FileDispatchHost>();
+        }
+        services.AddSingleton<IMissingHandler, QueuedMessageMissingHandler>();
+        services.AddScoped<IMessageQueue, WolverineMessageQueue>();
+        services.AddWolverineExtension<QueuedMessageContributorsExtension>();
+        services.AddSingleton<DeadLetterHealthSampler>();
+        services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetRequiredService<DeadLetterHealthSampler>());
+        services.AddHealthChecks().AddCheck<DeadLetterHealthCheck>(DeadLetterHealthCheck.Name, HealthStatus.Degraded);
+        services.Configure<HealthCheckPublisherOptions>(options =>
+        {
+            options.Period = TimeSpan.FromSeconds(60);
+            options.Timeout = TimeSpan.FromSeconds(5);
+            // Solo ejecuta el muestreador. Los checks de HTTP se siguen evaluando a pedido.
+            options.Predicate = static _ => false;
+        });
     }
 
     internal static QueueOptions ReadQueueOptions(IConfiguration configuration) =>

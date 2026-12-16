@@ -5,32 +5,34 @@ using System.Security.Cryptography;
 var builder = DistributedApplication.CreateBuilder(args);
 
 var isolatedE2e = Environment.GetEnvironmentVariable("MT_E2E_ISOLATED") == "1";
+var sandbox = builder.UseFileSandbox(isolatedE2e);
+var ephemeral = isolatedE2e || sandbox;
 // La corrida efímera nunca lee parámetros guardados de Development.
-var postgresPassword = isolatedE2e
+var postgresPassword = ephemeral
     ? builder.AddParameter("e2e-postgres-password", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), secret: true)
     : builder.AddParameter("postgres-password", secret: true);
-var ownerPassword = isolatedE2e
+var ownerPassword = ephemeral
     ? builder.AddParameter("e2e-owner-password", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), secret: true)
     : builder.AddParameter("mt-owner-password", secret: true);
-var runtimePassword = isolatedE2e
+var runtimePassword = ephemeral
     ? builder.AddParameter("e2e-app-password", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), secret: true)
     : builder.AddParameter("mt-app-password", secret: true);
 // ADR 0052: Redis es la caché compartida. En desarrollo la clave se genera una vez y queda en los user-secrets del AppHost.
-var redisPassword = isolatedE2e
+var redisPassword = ephemeral
     ? builder.AddParameter("e2e-redis-password", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), secret: true)
     : builder.AddParameter("redis-password", new GenerateParameterDefault { MinLength = 32, Special = false },
         secret: true, persist: true);
 var issuer = "https://localtest.me:5174/";
 
-var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isolatedE2e ? 5435 : 5434);
-if (!isolatedE2e)
+var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: sandbox ? null : isolatedE2e ? 5435 : 5434);
+if (!ephemeral)
 {
     postgres.WithDataVolume("arquitecturabase-multitenant-pgdata")
         .WithLifetime(ContainerLifetime.Persistent);
 }
 
 var cache = builder.AddRedis("cache", password: redisPassword);
-if (!isolatedE2e)
+if (!ephemeral)
 {
     cache.WithDataVolume("arquitecturabase-multitenant-redisdata")
         .WithLifetime(ContainerLifetime.Persistent);
@@ -48,22 +50,18 @@ var appDbAdmin = builder.AddConnectionString("appdb-admin",
 var appDb = builder.AddConnectionString("appdb",
     ReferenceExpression.Create($"Host={host};Port={port};Database=appdb;Username=mt_app;Password={runtimePassword}"));
 
-var front = builder.AddViteApp("front", "../../../ArquitecturaBaseMutitenantFront")
-    .WithNpm()
-    .WithEnvironment("MT_E2E_ISOLATED", isolatedE2e ? "1" : "0")
-    .WithEnvironment("VITE_AUTH_ISSUER", issuer)
-    .WithHttpsEndpoint(port: 5174, env: "PORT", isProxied: false)
-    .WithHttpsDeveloperCertificate()
-    // El panel arma los links con localhost, pero el front solo reconoce el host del issuer: con localhost
-    // muestra «Esta página no está disponible». El otro endpoint, el que agrega AddViteApp, Vite no lo atiende.
-    .WithUrls(context =>
-    {
-        foreach (var url in context.Urls)
-        {
-            if (url.Endpoint?.EndpointName == "https") url.Url = issuer;
-            else url.DisplayLocation = UrlDisplayLocation.DetailsOnly;
-        }
-    });
+// La prueba aislada levanta el proyecto real sin Vite, túnel ni los puertos y volúmenes de desarrollo.
+if (sandbox)
+{
+    var standaloneApi = builder.AddFileSandboxApi(postgres)
+        .WithReference(appDb).WithReference(appDbAdmin).WithReference(postgresBootstrap).WithReference(cache)
+        .WaitFor(postgres).WaitFor(cache);
+    builder.AddFileDispatch(standaloneApi, postgres, sandbox);
+    builder.Build().Run();
+    return;
+}
+
+var front = builder.AddFront(issuer, isolatedE2e);
 
 if (isolatedE2e)
 {
@@ -97,6 +95,8 @@ else
         .WithEnvironment("Authentication__Issuer", issuer)
         .WithReference(appDb).WithReference(appDbAdmin).WithReference(postgresBootstrap).WithReference(cache)
         .WaitFor(postgres).WaitFor(cache);
+    if (bool.TryParse(builder.Configuration["FileDispatch:Enabled"], out var dispatch) && dispatch)
+        builder.AddFileDispatch(api, postgres, sandbox);
     front.WithReference(api).WaitFor(api);
     // Copiado de ArquitecturaBase: el túnel local expone sólo HTTPS de la API para Meta.
     if (bool.TryParse(builder.Configuration["DevTunnel:Enabled"], out var enabled) && enabled)

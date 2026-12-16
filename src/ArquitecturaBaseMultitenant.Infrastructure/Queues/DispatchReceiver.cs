@@ -9,7 +9,7 @@ using NpgsqlTypes;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Receptor pasivo de M1. Del broker solo se acepta la referencia al evento de la base asignada.
+/// Receptor de archivos. Del broker solo se acepta la referencia al evento de la base asignada.
 /// Solo se repite el borrado idempotente de archivos ante una reserva vencida (ADR 0083).
 /// </summary>
 internal sealed class DispatchReceiver(

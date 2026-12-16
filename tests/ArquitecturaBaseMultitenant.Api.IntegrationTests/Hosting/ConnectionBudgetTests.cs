@@ -194,6 +194,8 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         Assert.Equal(1, CountOptionsConfigurations<QueueOptions>(services));
         Assert.Equal(1, CountOptionsConfigurations<ScheduledJobOptions>(services));
         Assert.Single(services, descriptor => descriptor.ServiceType == typeof(DatabaseConnections));
+        Assert.DoesNotContain(services, descriptor => descriptor.ImplementationType ==
+            typeof(ArquitecturaBaseMultitenant.Infrastructure.Queues.FileDispatchHost));
     }
 
     private static int CountOptionsConfigurations<TOptions>(IServiceCollection services) where TOptions : class =>

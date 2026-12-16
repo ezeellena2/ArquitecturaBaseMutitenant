@@ -42,9 +42,35 @@ SELECT current_setting('max_connections')::int
      - current_setting('superuser_reserved_connections')::int AS disponibles_para_usuarios;
 ```
 
+## Arranque de la cola de archivos en Aspire
+
+La configuración predeterminada conserva Wolverine y no abre conexiones de transporte de archivos. El interruptor por proceso agrega el publicador y la suscripción. **Elegir la ruta de nuevas bajas es otra operación**, compartida en PostgreSQL. Para ensayar usar una base descartable y el [procedimiento de activación y reversión](#ensayo-de-activación-y-reversión-de-archivos).
+
+| Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
+|---|---|---|
+| Aislado | `FileDispatch__Sandbox=true` | API real en Development, PostgreSQL con 35 plazas de usuario y estadísticas de sentencias, Redis y RabbitMQ en puertos propios. Sin front ni túnel. Datos descartables y almacenamiento en una carpeta temporal del ensayo. Incompatible con el recorrido E2E aislado. |
+| Desarrollo habitual | `FileDispatch__Enabled=true` | Suma RabbitMQ 4.4 con volumen al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
+
+Para el ensayo, en PowerShell y desde la raíz del back, sin otro AppHost del mismo proyecto en ejecución:
+
+```powershell
+$env:FileDispatch__Sandbox = 'true'
+try {
+    aspire run --apphost src/ArquitecturaBaseMultitenant.AppHost --detach
+} finally {
+    Remove-Item Env:FileDispatch__Sandbox
+}
+```
+
+Al terminar, volver las altas a Wolverine, conciliar y ejecutar `aspire stop --apphost src/ArquitecturaBaseMultitenant.AppHost`. La ruta se conserva al reiniciar la API sobre la misma base. El entorno aislado crea recursos nuevos al reconstruir el AppHost.
+
+**Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Mantener el publicador limitado por política a los eventos de archivos del origen. No trasladar la cuenta de creación de colas de Aspire al despliegue.
+
+El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. El receptor usa otra conexión AMQP, dos entregas en paralelo y un pool de PostgreSQL de una plaza. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de volver las altas a Wolverine. La preparación no agrega verificaciones periódicas a la API.
+
 ## Ensayo de activación y reversión de archivos
 
-**Solo en una base descartable.** La API elige la ruta en la transacción de negocio. El publicador y el receptor de RabbitMQ todavía se inician desde las pruebas. La salud de la API por sí sola no valida el transporte.
+**Solo en una base descartable.** La API elige la ruta en la transacción de negocio. El publicador y el receptor de RabbitMQ deben estar habilitados antes del cambio. La salud de la API por sí sola no valida el transporte.
 
 1. Confirmar que todas las versiones que escriben respetan `dispatch.routes`. Verificar las colas quorum `dispatch.files` y `failed.files`, las credenciales separadas de ejecución, publicación y recepción, un publicador titular, suscripciones conectadas y una entrega de prueba de extremo a extremo en el entorno aislado. Conservar Wolverine en servicio.
 2. Inventariar los archivos por ID y organización. En Wolverine mirar la salida, la entrada (incluidos los `Scheduled`), las tablas de la cola y los fallidos. En RabbitMQ mirar listos, diferidos, en curso y fallidos. Usar la consulta de eventos de la sección siguiente para distinguir pendientes del outbox, confirmados y efectos terminados. Conciliar cualquier diferencia antes de cambiar la ruta.

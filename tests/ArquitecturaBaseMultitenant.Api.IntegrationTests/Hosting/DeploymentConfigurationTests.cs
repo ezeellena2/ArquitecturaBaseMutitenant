@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 
@@ -7,6 +8,35 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 public sealed class DeploymentConfigurationTests
 {
+    [Fact]
+    public void File_transport_requires_distinct_roles_on_the_application_database()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:appdb"] = "Host=localhost;Database=budget;Username=mt_app",
+            ["ConnectionStrings:file-publisher"] = "Host=localhost;Database=budget;Username=file_publisher",
+            ["ConnectionStrings:file-receiver"] = "Host=localhost;Database=budget;Username=file_receiver",
+            ["ConnectionStrings:file-broker"] = "amqp://files:example@localhost",
+            ["FileDispatch:Origin"] = "local"
+        }).Build();
+        var database = DatabaseConnections.FromConfiguration(configuration, new DatabasePoolOptions());
+        Assert.False(FileDispatchSettings.Read(configuration, database).Broker.AutomaticRecoveryEnabled);
+        foreach (var (key, value) in new[]
+        {
+            ("FileDispatch:Origin", ""),
+            ("ConnectionStrings:file-broker", "https://localhost"),
+            ("ConnectionStrings:file-publisher", "Host=localhost;Database=budget;Username=mt_app"),
+            ("ConnectionStrings:file-receiver", "Host=localhost;Database=other;Username=file_receiver"),
+            ("ConnectionStrings:file-receiver", "Host=other;Database=budget;Username=file_receiver"),
+        })
+        {
+            var previous = configuration[key];
+            configuration[key] = value;
+            Assert.Throws<InvalidOperationException>(() => FileDispatchSettings.Read(configuration, database));
+            configuration[key] = previous;
+        }
+    }
+
     [Fact]
     public void B1ms_allows_two_versions_with_the_file_transport_and_operational_headroom()
     {

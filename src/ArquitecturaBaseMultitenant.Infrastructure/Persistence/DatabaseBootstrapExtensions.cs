@@ -98,7 +98,7 @@ public static class DatabaseBootstrapExtensions
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
 
-    private static async Task EnsureRoleAsync(
+    internal static async Task EnsureRoleAsync(
         NpgsqlConnection connection, string role, string password, CancellationToken cancellationToken)
     {
         await using var lookup = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", connection);

@@ -6,7 +6,7 @@ Esta sección junta todo lo que hace falta para configurar, levantar y desplegar
 
 | Pieza | Estado | Evidencia |
 |---|---|---|
-| AppHost de Aspire: PostgreSQL, Redis, Api, front y túnel opcional | existe, solo para desarrollo y la prueba E2E aislada | [`AppHost.cs`](../../src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs) |
+| AppHost de Aspire con PostgreSQL, Redis, Api, front, túnel y [RabbitMQ opcional](base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) | existe, solo para desarrollo y la prueba E2E aislada | [`AppHost.cs`](../../src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs) |
 | Preparación de la base al arrancar (roles, base ICU, migraciones, Hangfire, datos de referencia) | existe, solo en Development | [`Program.cs`](../../src/ArquitecturaBaseMultitenant.Api/Program.cs), [`DatabaseBootstrapExtensions.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/DatabaseBootstrapExtensions.cs) |
 | Control del rol de la base al arrancar fuera de Development | existe | [`RuntimeRoleValidator.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/RuntimeRoleValidator.cs) |
 | Validación de la configuración al arrancar | existe | [Qué frena el arranque](arranque.md) |
