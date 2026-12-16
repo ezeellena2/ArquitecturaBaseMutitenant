@@ -35,6 +35,7 @@ Wolverine conserva el tráfico por defecto. `FileDispatchHost` coordina la sesi�
 - `Api/Authentication/OpsDashboardGate.cs` y `Api/Hosting/OpsDashboardExtensions.cs` (E17).
 
 ## Lo verifica
+- El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa al registrar un trabajo por reloj o declarar el reparto. Selecciona pruebas de reentrega, reversión del relevo y aislamiento de carriles según la fuente. Verificá aparte el transporte instalado y la ausencia de sondeos en reposo.
 - `BackgroundExecutionArchitectureTests` (KAN-428), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
 - `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436), `BackgroundCatalogTests` (E17, KAN-404)
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)

@@ -58,7 +58,17 @@ test('trabajos de fondo detecta sondeos, atajos de Hangfire y transacciones auto
   assert.deepEqual(revisar('class NewHost : IHostedService {}',job), [['trabajos-de-fondo',true,1]]);
   assert.deepEqual(revisar('new Timer(f);',job), [['trabajos-de-fondo',true,1]]);
   assert.deepEqual(revisar('new System.Timers.Timer(5000);',job), []);
-  assert.deepEqual(revisar('services.AddScheduledJob<Cleanup>();\nawait queue.EnqueueAsync(item, ct);',job), []);
+  assert.deepEqual(revisar('await queue.EnqueueAsync(item, ct);',job), []);
+});
+
+test('un alta por reloj o una declaración de mensaje pide revisar transporte y reparto, solo en las líneas tocadas',()=>{
+  const codigo = 'services.AddScheduledJob<Sync>();\nvar reparto = QueuedMessageFairness.\n  PerOrganizationTurn(options);';
+  assert.deepEqual(revisar(codigo,job),[['trabajos-de-fondo',true,1],['trabajos-de-fondo',true,2]]);
+  assert.deepEqual(revisar(codigo,job,'@@ -3 +3 @@\n-  Bounded(motivo);\n+  PerOrganizationTurn(options);'),
+    [['trabajos-de-fondo',true,3]]);
+  assert.deepEqual(revisar(codigo+'\nint x = 1;',job,'@@ -4 +4 @@\n-int x = 0;\n+int x = 1;'),[]);
+  assert.deepEqual(revisar('// services.AddScheduledJob<A>();\nvar s = "QueuedMessageFairness.Bounded(";',job),[]);
+  assert.deepEqual(revisar('QueuedMessageFairness.PerItemUntilTurn(reason)',servicio),[['trabajos-de-fondo',true,1]]);
 });
 
 test('el mínimo entre ejecuciones es cinco minutos y el control se limita al cron del trabajo', () => {

@@ -48,6 +48,7 @@
 - **Webhook y outbox:** `Api/Modules/WhatsApp/Controllers/WhatsAppWebhookController.cs` e `Infrastructure/Modules/WhatsApp/WhatsAppChannelSender.cs`.
 
 ## Lo verifica
+- El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa por matrices faltantes y selecciona pruebas de permisos vigentes y módulos apagados al editar el catálogo MCP.
 - `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests` (E18) cruzan declaraciones de acciones, escrituras Business y documentación del catálogo. La revisión compara la matriz con las pruebas del área.
 - `ModuleIsolationTests` (E8) comprueba que el núcleo y los demás módulos no dependan de un módulo opcional fuera de la composición.
 - `ModuleControllersTests` (E8): los controllers de un módulo declaran su módulo del catálogo y el núcleo no tiene ninguno.

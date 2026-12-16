@@ -1,5 +1,5 @@
 const fondo = 'trabajos-de-fondo';
-const usarCola = 'Encolá el hecho con IMessageQueue en la unidad de trabajo. Para tareas por reloj usá IScheduledJob.';
+const usarCola = 'Encolá el hecho con IMessageQueue en la unidad de trabajo y verificá la ruta RabbitMQ. Reservá IScheduledJob para calendario o rescates existentes.';
 
 // El analizador ya identificó el literal. Solo se usa su posición y nunca se muestra el contenido.
 export function revisarLiteral(archivo, valor, posicion, codigo, marcar) {
@@ -22,7 +22,7 @@ function cache(archivo, buscar) {
       'cache','Accedé a la caché por SharedCache. Los adaptadores de Redis van en Infrastructure/Caching.');
   if (!archivo.endsWith('.Infrastructure/Caching/CacheTagInvalidator.cs'))
     buscar(/\.\s*RemoveByTagAsync\s*\(/g, 'cache',
-      'Revisá la invalidación manual. CacheGenerationInterceptor avanza las generaciones con el cambio.',true);
+      'Revisá la invalidación manual. Para datos comunes usá CacheTagInvalidator al confirmar y para datos sensibles conservá las generaciones.',true);
 }
 
 function cuotas(buscar) {
@@ -35,6 +35,10 @@ function cuotas(buscar) {
 }
 
 function trabajos(archivo, buscar) {
+  buscar(/\.\s*AddScheduledJob\s*<[^;{}()]+>\s*\(/g,fondo,
+    'Confirmá que es mantenimiento por calendario o un rescate existente. Para pendientes nuevos usá una señal transaccional y verificá la ruta RabbitMQ.',true);
+  buscar(/\bQueuedMessageFairness\s*\.\s*(?:PerOrganizationTurn|Bounded|PerItemUntilTurn)\s*\(/g,fondo,
+    'Revisá transporte, reparto y reentrega. Para ráfagas por organización usá PerOrganizationTurn y probá el relevo en el mismo carril. Justificá los casos acotados.',true);
   buscar(/\bPeriodicTimer\b|\bSystem\s*\.\s*Threading\s*\.\s*Timer\b/g,fondo,usarCola);
   buscar(/\bnew\s+Timer\s*\(/g,fondo,'Si es System.Threading.Timer, reemplazalo por una señal o un trabajo recurrente.',true);
   if (/\.(?:Infrastructure|Api)\//.test(archivo)) {
@@ -53,6 +57,6 @@ function trabajos(archivo, buscar) {
 export function revisarReplicas(archivo, codigo, buscar) {
   if (/Cache|Redis|Multiplexer|RemoveByTagAsync/.test(codigo)) cache(archivo,buscar);
   if (/RateLimit/.test(codigo)) cuotas(buscar);
-  if (/Timer|HostedService|Background|RecurringJob|GlobalJobFilters|JobStorage|DisableConcurrentExecution|PrepareSchema|FlushMessages|Transaction|Wolverine/.test(codigo))
+  if (/AddScheduledJob|QueuedMessageFairness|Timer|HostedService|Background|RecurringJob|GlobalJobFilters|JobStorage|DisableConcurrentExecution|PrepareSchema|FlushMessages|Transaction|Wolverine/.test(codigo))
     trabajos(archivo,buscar);
 }

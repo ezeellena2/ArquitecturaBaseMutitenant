@@ -61,6 +61,21 @@ test('el formato recibe solo C# preparado y su configuración del índice', asyn
 
 const fuente = ruta => 'src/ArquitecturaBaseMultitenant.' + ruta + '.cs';
 
+test('cambios de réplicas, transporte y MCP solo convocan sus pruebas directas',()=>{
+  const casos = (...rutas) => seleccionar(rutas.map(fuente)).map(p=>p.caso);
+  assert.deepEqual(casos('Infrastructure/Caching/RedisRateLimitCounter'),[24,24]);
+  assert.deepEqual(casos('Infrastructure/Caching/RedisExclusiveSlots'),[25]);
+  assert.deepEqual(casos('Application/Modules/Assistant/Services/AssistantAccessPolicy',
+    'Application/Modules/Assistant/Services/AssistantNoticePolicy'),[26]);
+  for (const ruta of ['Application/Modules/Assistant/Services/AssistantSessionPolicy',
+    'Application/Interfaces/Persistence/IActiveSessionReader','Infrastructure/Persistence/Readers/UserTenantAccessReader'])
+    assert.deepEqual(casos(ruta),[26]);
+  assert.deepEqual(casos('Api/Modules/Integrations/Mcp/McpCapabilityCatalog'),[27,27]);
+  assert.deepEqual(casos('Infrastructure/Queues/DispatchReceiver'),[28]);
+  assert.deepEqual(casos('Infrastructure/Queues/OrganizationTurnConsumer','Infrastructure/Queues/OrganizationTurnQueue'),[29,29]);
+  assert.deepEqual(casos('Infrastructure/Queues/OrganizationTurnMetrics','Infrastructure/Queues/OtherDispatchReceiver'),[]);
+});
+
 test('la invalidación y la lectura de permisos eligen su propia prueba de caché', () => {
   const metodos = ruta => seleccionar([fuente(ruta)]).map(p=>p.metodo);
   assert.deepEqual(metodos('Infrastructure/Caching/CacheTagInvalidator'),
@@ -92,7 +107,7 @@ test('se agrupa por proyecto, con métodos exactos, sin repetir los de dos pieza
 
 test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 en el front', () => {
   assert.deepEqual([...new Set(catalogo.map(p=>p.caso))].sort((a,b)=>a-b),
-    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23]);
+    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]);
   for (const {fuentes, proyecto, metodo, parte} of catalogo) {
     for (const ruta of fuentes) {
       assert.ok(readFileSync(ruta).length, ruta);
@@ -100,7 +115,7 @@ test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 e
     }
     const segmentos = metodo.split('.');
     const nombre = segmentos.pop();
-    const archivo = 'tests/'+proyecto+'/'+segmentos.join('/')+(parte ?? '')+'.cs';
+    const archivo = 'tests/'+proyecto+'/'+(parte ?? segmentos.join('/')+'.cs');
     const texto = readFileSync(archivo,'utf8');
     assert.ok(texto.includes('namespace '+proyecto+'.'+segmentos.slice(0,-1).join('.')+';'), archivo);
     assert.ok(texto.includes(' '+nombre+'('), nombre);

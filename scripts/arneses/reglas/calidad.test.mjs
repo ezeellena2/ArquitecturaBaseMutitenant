@@ -49,6 +49,46 @@ const ficha = '# Ficha\n**Regla:** algo\n## Cómo se hace\n## Prohibido\n## Copi
 const regla = 'docs/rules/ejemplo.md';
 const guia = 'docs/guides/guia.md';
 
+test('una parte de la spec que contiene la matriz avisa si queda solo la plantilla', async t=>{
+  const {dir,escribir,commit} = await entorno(t);
+  const parte = 'docs/plans/formularios/soporte-parte-matriz.md';
+  const texto = '# Soporte\n**Estado:** pendiente\n## Matriz por operación\n'+
+    '| Operación | Permiso | Acción | Reporte | MCP | Prueba |\n|---|---|---|---|---|---|\n';
+  await escribir(parte,texto+'| Ver | Leer | Consulta | Solo propios | Lectura | A |');
+  await commit();
+  await escribir(parte,texto);
+  await escribir('docs/plans/formularios/99-cerrada.md',texto.replace('pendiente','cerrado'));
+  assert.deepEqual((await controlar(dir)).map(h=>h.archivo),[parte]);
+});
+
+test('una spec o ficha nueva necesita su matriz, también si se retira la última fila', async t=>{
+  const {dir,escribir,commit} = await entorno(t);
+  const spec = 'docs/plans/formularios/30-pagos.md', ficha = 'docs/features/pagos.md';
+  const base = '# Pagos\n**Estado:** pendiente\n## Acciones del asistente\n';
+  const resumen = '# Pagos\n## Carpetas\nÁrea\n## Lo verifica\nCaso de pago\n';
+  const tabla = '| Operación | Acceso y permiso | Acción y confirmación | Lectura y reporte | MCP externo | Prueba |\n'+
+    '|---|---|---|---|---|---|\n';
+  const fila = '| Pagar | Empresa | Confirmar | Saldo | Excluido por alcance | Caso A |';
+  await escribir(spec,base+'~~~\n'+tabla+fila+'\n~~~');
+  await escribir(ficha,resumen);
+  await escribir('docs/features/pagos/consulta.md','# Detalle');
+  await escribir('docs/features/pagos-canales.md','# Subpágina del módulo');
+  await escribir('docs/plans/formularios/30-parte-canal.md',base);
+  assert.deepEqual((await controlar(dir)).map(h=>[h.archivo,h.tipo,h.aviso]),[[ficha,'modulos',true],[spec,'modulos',true]]);
+  await escribir(spec,base+tabla+fila);
+  await escribir(ficha,resumen+'[Matriz por operación](pagos/consulta.md)');
+  assert.deepEqual(await controlar(dir),[]);
+  await commit();
+  await escribir(spec,base+tabla);
+  await escribir(ficha,resumen.replace('## Carpetas\nÁrea\n','')+'[Matriz por operación](pagos/consulta.md)');
+  const cambios = await controlar(dir);
+  assert.deepEqual(cambios.map(h=>[h.archivo,h.tipo]),[[ficha,'documentacion'],[spec,'modulos']]);
+  assert.match(cambios[0].real,/Carpetas/);
+  await commit();
+  await escribir(spec,base+tabla+'\nAclaración');
+  assert.deepEqual(await controlar(dir),[]);
+});
+
 test('una ficha nueva o con criterios modificados recuerda revisar el test y el arnés del cambio', async t=>{
   const {dir,escribir,commit,run} = await entorno(t);
   const inicial = ficha.replace('## Copiá de','No repetir.\n## Copiá de');

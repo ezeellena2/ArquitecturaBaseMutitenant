@@ -14,8 +14,12 @@ public sealed class MainBranchGuardTests
     {
         var hook = Hook("pre-commit");
 
-        Assert.Contains("git diff --cached --name-only", hook, StringComparison.Ordinal);
-        Assert.Contains("dotnet format whitespace \"$proyecto\" --folder --verify-no-changes", hook, StringComparison.Ordinal);
+        const string formatter = "scripts/arneses/reglas/indice.mjs";
+        Assert.Contains("node " + formatter, hook, StringComparison.Ordinal);
+        var script = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, formatter));
+        Assert.Contains("'diff','--cached','--name-only','--diff-filter=ACMR','-z','--','*.cs'", script, StringComparison.Ordinal);
+        Assert.Contains("'checkout-index'", script, StringComparison.Ordinal);
+        Assert.Contains("'dotnet',['format','whitespace','.','--folder','--verify-no-changes']", script, StringComparison.Ordinal);
     }
 
     [Fact]

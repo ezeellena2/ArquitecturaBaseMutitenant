@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { git } from '../comun/git.mjs';
-import { anclas, enlaces, secciones } from '../comun/markdown.mjs';
+import { anclas, enlaces, filasDeTabla, secciones } from '../comun/markdown.mjs';
 import { clase, ESTADOS_DE_PASO, lineaDeEstado, palabraDe } from '../estado-docs/clases.mjs';
 
 export const esDocumento = ruta => /^docs\/.+\.mdx?$/.test(ruta);
@@ -50,6 +50,50 @@ function primeraDiferencia(antes, despues) {
   return Math.min(i+1,b.length);
 }
 
+// Las referencias de una spec partida pueden vivir en otra página. Solo se mira
+// el documento cambiado. El control de enlaces comprueba los destinos nuevos.
+function tieneMatriz(texto) {
+  if (enlaces(texto).some(e=>e.ruta && !e.ruta.includes('/guides/') &&
+    /matriz/i.test(e.texto+' '+e.ruta+' '+e.ancla))) return true;
+  const columnas = [/operación/i,/acceso|permiso/i,/acción|asistente/i,/lectura|reporte/i,/\bMCP\b/i,/prueba/i];
+  const filas = filasDeTabla(texto);
+  return filas.some(({celdas,linea},i)=>{
+    const datos = filas[i+1];
+    return celdas.length >= columnas.length && columnas.every(p=>celdas.some(c=>p.test(c))) &&
+      datos?.linea === linea+2 && datos.celdas.length === celdas.length && datos.celdas.every(Boolean);
+  });
+}
+
+function revisarEntregables(archivo,antes,despues,salida) {
+  const ficha = /^docs\/features\/(?!README\.md$)[^/]+\.md$/.test(archivo);
+  const spec = /^docs\/plans\/formularios\/(?!README\.md$|plantilla\.md$)[^/]+\.md$/.test(archivo);
+  if (!ficha && !spec) return;
+  const titulos = texto=>secciones(texto ?? '').map(s=>s.titulo);
+  const previos = titulos(antes), actuales = titulos(despues);
+  const linea = primeraDiferencia(antes,despues);
+  const matriz = t=>/^Matriz por operación\b/i.test(t);
+  let aplica;
+  if (ficha) {
+    // Las subpáginas pueden omitir ambas secciones. estado-docs controla el árbol completo.
+    const seccionesFicha = ['Carpetas','Lo verifica'];
+    const resumen = !archivo.includes('-') || [...previos,...actuales].some(t=>seccionesFicha.includes(t));
+    aplica = lista=>lista.some(t=>seccionesFicha.includes(t) || matriz(t));
+    const faltan = seccionesFicha.filter(t=>!actuales.includes(t) && (!antes || previos.includes(t)));
+    if (resumen && faltan.length) salida.push({archivo,linea,tipo:'documentacion',aviso:true,
+      real:'Revisá las secciones del resumen funcional. Completá '+faltan.join(' y ')+'.'});
+  } else {
+    const estado = lineaDeEstado(despues);
+    if (!estado || !['pendiente','en curso'].includes(palabraDe(estado))) return;
+    aplica = lista=>lista.some(t=>matriz(t) ||
+      (!archivo.includes('-parte-') && /^(?:\d+\.\s*)?Acciones del asistente\b/i.test(t)));
+  }
+  const estaba = aplica(previos);
+  if (!estaba && !aplica(actuales)) return;
+  if ((!estaba || tieneMatriz(antes)) && !tieneMatriz(despues))
+    salida.push({archivo,linea,tipo:'modulos',aviso:true,
+      real:'Si describe un módulo, incluí o enlazá la matriz por operación con permisos, Asistente, reportes, MCP y pruebas. Justificá cada exclusión.'});
+}
+
 // Comparar los dos textos evita cobrar deudas previas al editar otro párrafo.
 // Una sección eliminada se informa donde empieza la diferencia.
 export function revisarDocumento(archivo,antes,despues) {
@@ -65,6 +109,7 @@ export function revisarDocumento(archivo,antes,despues) {
     salida.push({archivo,linea:primeraDiferencia(antes,despues),tipo:'tests',aviso:true,
       real:'Revisá qué test cubre la regla, completalo si falta cobertura y creá o actualizá el arnés del cambio. Indicá en «Lo verifica» qué controla y qué queda para revisión manual.'});
   }
+  revisarEntregables(archivo,antes,despues,salida);
   const destino = e => e.ruta+'#'+e.ancla;
   const previos = new Set(enlaces(antes ?? '').map(destino));
   const nuevos = enlaces(despues).filter(e=>!previos.has(destino(e)));

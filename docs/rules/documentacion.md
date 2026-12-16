@@ -49,6 +49,7 @@ Con la implementación, creá o actualizá la ficha funcional con la matriz real
 - `docs/decisions/0046-nombre-y-apellido.md`, para una decisión.
 - `docs/plans/formularios/plantilla.md`, para una spec.
 ## Lo verifica
+- El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa por matrices ausentes o retiradas y secciones perdidas del resumen funcional. Compará las operaciones reales con la spec y la ficha.
 - `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).
 - `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos.
 - `build.test.mjs` (E0) controla menú, guías, casos y capturas. `impacto.test.mjs` (E0) prueba el control por cambio que usan el coordinador, Git y CI.

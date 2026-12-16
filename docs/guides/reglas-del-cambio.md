@@ -2,13 +2,13 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
-[Ver los 18 casos de revisión manual del front](#los-18-casos-de-revisión-manual-del-front) · [Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+[Ver los 18 casos de revisión manual del front](#los-18-casos-de-revisión-manual-del-front) · [Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los casos 24 a 29](#seis-casos-de-réplicas-mcp-y-colas) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
 ## Cobertura y alcance
 
 | Repositorio | Fichas con algún control | Fuentes con prueba asociada | Selección máxima del catálogo |
 |---|---|---|---|
-| Back | 32 de 32 | 89 rutas | 37 métodos de xUnit |
+| Back | 32 de 32 | 101 rutas | 46 métodos de xUnit |
 | Front | 15 de 15 | 22 rutas | 20 archivos de Vitest |
 
 Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. También verifican que existan las fuentes y las pruebas del [catálogo](#cómo-ver-la-selección). Por ejemplo, al preparar solo `requestUuid.ts` se ejecuta `useIdempotentMutation.test.ts`. Al preparar solo `CacheTagInvalidator.cs` se comprueba que el cambio llegue a la otra réplica.
@@ -197,6 +197,23 @@ flowchart TD
 | 21 · [Teléfonos en logs](../rules/telefonos.md) | Lector del webhook | El teléfono completo queda fuera del mensaje y de los campos estructurados del log. |
 | 22 · [Textos opcionales](../rules/textos-libres.md) | Guardado del perfil | Tanto el vacío como los espacios se releen como `null`. |
 | 23 · [Enums](../rules/textos-y-traducciones.md) | Configuración de JSON | En español e inglés la API conserva el mismo código. El front traduce la etiqueta. |
+
+### Seis casos de réplicas, MCP y colas
+
+Estos seis casos agregan nueve métodos del [catálogo del back](../../scripts/arneses/reglas/comportamiento.mjs). Se seleccionan por archivo. Si cambiás solo una ficha, el control documental no levanta Redis ni PostgreSQL.
+
+| Caso | Cambio de ejemplo | Resultado que se exige |
+|---|---|---|
+| 24 · [Cuotas](../rules/cache.md) | `RedisRateLimitCounter` | Dos API comparten el consumo sin Redis. Si Redis cae y vuelve durante la ventana, se conserva el consumo. |
+| 25 · [Reservas](../rules/cache.md) | `RedisExclusiveSlots` | Cuando se pierde la clave, el titular recibe la señal de pérdida de la reserva y deja de renovarla. |
+| 26 · [Permisos del Asistente](../rules/cache.md) | `AssistantNoticePolicy` o `AssistantSessionPolicy` | El worker consulta la vigencia una vez por decisión. La siguiente detecta una revocación en otra copia y conserva el acceso de la otra organización. |
+| 27 · [Catálogo MCP](../rules/modulos.md) | `McpCapabilityCatalog` | El catálogo excluye acciones si se apaga un módulo requerido. Al ejecutar una consulta, se revisan los permisos antes y después de leer. |
+| 28 · [Reentrega](../rules/trabajos-de-fondo.md) | `DispatchReceiver` | Se conservan el alcance, la reserva y el límite de reintentos hasta el cierre durable. |
+| 29 · [Relevo por organización](../rules/trabajos-de-fondo.md) | `OrganizationTurnQueue` | Un relevo fallido se revierte. El último intento interrumpido permite una recuperación acotada. Cada carril reemplaza solo su propio turno. |
+
+**Avisos del cambio.** Al registrar un trabajo con `AddScheduledJob`, confirmá que sea mantenimiento por calendario o un rescate existente. Al declarar el reparto con `QueuedMessageFairness`, revisá la ruta de RabbitMQ, la reentrega y qué ocurre si una organización manda una ráfaga. La conmutación real de Redis, el transporte de cada instalación y las consultas en reposo se comprueban en el entorno correspondiente.
+
+**Matriz por operación.** En una spec activa con sección de acciones del asistente o en un resumen funcional, el arnés avisa si falta la [matriz](nuevo-desarrollo.md#matriz-por-operación) al crear el documento o si se pierde una matriz reconocida. Busca las seis columnas con una fila completa o un enlace local a la matriz. También reconoce una parte titulada «Matriz por operación» y avisa si se retira «Carpetas» o «Lo verifica» del resumen. Revisá que estén todas las operaciones, permisos, exclusiones y pruebas. La [guía de desarrollo](nuevo-desarrollo.md) explica cómo comparar la spec con la implementación.
 
 ### Cómo ver la selección
 

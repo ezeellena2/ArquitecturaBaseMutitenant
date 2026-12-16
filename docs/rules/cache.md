@@ -46,6 +46,7 @@
 - `Infrastructure/Caching/RolePermissionCache.cs` para una clave privada y una carga con seguridad por fila.
 
 ## Lo verifica
+- El [selector del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) vincula los contadores HTTP, las reservas y la autorización del Asistente con pruebas de caída, pérdida de titularidad y revocación entre copias.
 - `DistributedRateLimitTests` (E9) cubre cuotas entre dos API con caída y vuelta de Redis. `RedisExclusiveSlotsTests` (E18) cubre pérdida de la reserva. La conmutación entre nodos se verifica aparte en la topología del despliegue.
 - `CacheArchitectureTests` (E9): solo `Infrastructure/Caching` toca Redis, toda lectura sale del inventario, guarda DTO y no arma claves a mano.
 - `BannedSymbols.txt` (E12): las cachés en memoria rompen el build.
