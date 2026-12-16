@@ -1,6 +1,6 @@
-# Soporte de la app · Especificación preliminar
+# Soporte de la app · Especificación de producto
 
-**Estado:** pendiente · Preparación posterior al Centro de avisos y anterior a ARCA. Sin programación iniciada. Para emitir el plan ejecutable faltan las cuatro definiciones y los tableros de la [revisión independiente](../2026-12-16-revision-soporte.md). Las claves S1–S7 identifican recorridos de este documento, sin asignar números de etapa.
+**Estado:** pendiente · [D1–D4 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d4). Después del Centro de avisos y antes de ARCA. Faltan tableros aprobados y plan ejecutable. Sin programación iniciada. S1–S7 identifican recorridos.
 
 ## Qué leer ✓
 
@@ -25,14 +25,14 @@
 |---|---|---|
 | Solicitante | Propios desde el 202 y novedades propias | Responder con clave mientras no esté eliminado. Confirmar su problema resuelto en plazo. Borrar los propios cerrados según reglas de retención. |
 | Seguidor | Seguidos en «Míos», incluso al resolverse | Responder y leer sus novedades. Nunca confirmar en nombre del autor. |
-| Compañero | Solo abiertos humanos recibidos que admita D1 | Buscar, abrir y adherirse una vez. Leer sin consumir novedades de otro. |
-| Lectura total | «De todos», incluidos cerrados, en envío y el alcance de Sistema según D2 | Inspeccionar. No adquiere la voz del solicitante. |
+| Compañero | Abiertos humanos compartidos y recibidos de su organización | Buscar, abrir y adherirse una vez. Leer sin consumir novedades de otro. |
+| Lectura total | «De todos», incluidos privados, cerrados, en envío y fallas propias con estado, fecha, referencia y resumen seguro | Inspeccionar sin responder por otro. Diagnóstico técnico y fallas globales reservados a Plataforma. |
 | Borrado de ajenos | Igual a lectura total | Además, eliminar cerrados autorizados. Nunca borrar el ticket remoto. |
 | Persona, sitio público o Plataforma | Sin acceso a las rutas empresariales | Plataforma gestiona topes y el ámbito global independiente. Toda intervención operativa sobre una organización exige autorización, `SecurityEvent` e `ITenantScope.Enter` fuera de transacción. |
 
 Aplicar la misma política a adjuntos, consultas por id, búsqueda, totales, sugerencias, conteos, avisos, reportes y exportaciones. Revalidar cuenta, membresía, legales, módulo, acceso y recurso al ejecutar y al entregar. La baja o suspensión corta enlaces, chat, permisos de reproducción y entregas. No transferir la autoría al siguiente ocupante de un correo o teléfono.
 
-Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveedor. Derivar nombre y contacto verificable de la cuenta, admitir identidad sin nombre ni correo y nunca sustituirlos por el teléfono. Sanitizar ruta con el patrón de navegación, sin identificadores personales, query ni fragmento. Solo traza W3C del mismo acceso. Excluir secretos, texto, PII, URLs firmadas y cuerpos de logs, auditoría técnica, caché compartida y telemetría. Incluir baja, exportación, anonimización de identidad, índice de búsqueda y copias del canal en el inventario de datos. Documentar tratamiento y plazo en Jira por separado del borrado local.
+Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveedor. «Privado» limita la lectura interna al autor y a quienes tienen lectura total. Excluirlo siempre de similares y adhesiones. Derivar nombre y contacto verificable de la cuenta, admitir identidad sin nombre ni correo y nunca sustituirlos por el teléfono. Sanitizar ruta con el patrón de navegación, sin identificadores personales, query ni fragmento. Solo traza W3C del mismo acceso. Excluir secretos, texto, PII, URLs firmadas y cuerpos de logs, auditoría técnica, caché compartida y telemetría. Incluir baja, exportación, anonimización de identidad, índice de búsqueda y copias del canal en el inventario de datos. Documentar tratamiento y plazo en Jira por separado del borrado local.
 
 ## Pantallas ✓
 
@@ -40,13 +40,13 @@ Referencias SO de origen para redibujar. No son identificadores aprobados de Mul
 
 | Recorrido | Tableros de origen | Adaptación y estados obligatorios |
 |---|---|---|
-| S1 · Pedir | SO1, SO2, SO3, SO5 y SO30-B | Menú, «Míos / De todos», vacío orientativo, filtros en URL, selección, anterior/siguiente entre páginas, envío y retorno. Alta propia con capturas, previsualización, quitar, duplicada, campo inválido, 429 y resultado incierto. Inicio abre el mismo editor con propuesta revisable. |
-| S2 · Seguir | SO6-A, SO7-A, SO8 | Panel y enlace directo, indicador accesible, mensajes y autor opcional, actualización en curso o fallida, respuesta pendiente o fallida. Campana, preferencias y apertura desde WhatsApp. |
+| S1 · Pedir | SO1, SO2, SO3, SO5 y SO30-B | Menú, «Míos / De todos», vacío orientativo, filtros en URL, selección, anterior/siguiente entre páginas, envío y retorno. Alta con «Privado», aviso de audiencia, capturas, previsualización, quitar, duplicada, campo inválido, 429 y resultado incierto. Inicio abre el mismo editor con propuesta revisable. |
+| S2 · Seguir | SO6-A, SO7-A, SO8 | Panel y enlace directo, indicador accesible, mensajes y autor opcional, actualización en curso o fallida, respuesta pendiente o fallida. Campana, preferencias, avisos agrupados D4 y apertura desde WhatsApp. |
 | S3 · Video | SO30-B, SO31-A, SO32–SO35 | Barra visible al navegar, detener, corte y regreso, cámara/galería, permiso denegado, navegador incompatible, previsualizar, quitar, reanudar y descargar. Configuración de Plataforma, conflicto y confirmación de borrado. |
 | S4 · Sumarse | SO40-A, SO41–SO43 | Sugerencias tras una pausa, ver conservando borrador, «A mí también me pasa», ya seguido, cierre concurrente y visibilidad D1. |
 | S5 · Clasificar | SO50-A | Indicar quién ordena solo si corresponde. No exponer prioridad, componente ni motivo al cliente. |
 | S6 · Resolver | SO60-A, SO61-A, SO62-A, SO63–SO64 | Aviso con código, cancelar o volver al origen, pregunta de cierre, reabrir, nueva resolución, vencimiento, Sistema según D2, ajuste de días. |
-| S7 · WhatsApp | SO70, SO71-A, SO72-A | Entrada y elección D3, caso del agente, previsualización, cambiar, confirmar, propuesta vieja, derivar, acuse y enlace. Origen visible en detalle. |
+| S7 · WhatsApp | SO70, SO71-A, SO72-A | Entrada por Plataforma, selección de organización y privacidad, caso del agente, previsualización, cambiar, confirmar, propuesta vieja, derivar, acuse y enlace. Origen visible en detalle. |
 
 En las siete familias, escritorio y teléfono, teclado y foco de retorno, lector de pantalla, es/en, fechas en zona local, carga, vacío, error, sin permiso y módulo apagado. Sin desplazamiento horizontal de la página. Limpiar la memoria de borrador, contexto de error, consultas, URLs de objetos y pistas de grabación al cerrar sesión o cambiar de acceso. Abortos y respuestas tardías no repueblan la vista.
 
@@ -57,9 +57,9 @@ Propuesta K1. Tomar los cuerpos y códigos base de la [matriz de origen](../2026
 | Ruta relativa | Entrada y resultado |
 |---|---|
 | `GET limits` y `GET requests` | 200. Topes efectivos, tipos y versión de aplicación. Lista paginada con filtros de origen y orden por número, fecha, tipo, título, solicitante o estado, desempate id. `scope=all` exige lectura total. |
-| `POST requests` | Multipart con `type,title,description,screenName,screenPath,lastTraceId?,files[],videoKey?` y visibilidad según D1. 202 con `id,ticketKey?,type,title,createdAtUtc,state`. Acepta trabajo local sin esperar a Jira. |
+| `POST requests` | Multipart con `type,title,description,screenName,screenPath,lastTraceId?,files[],videoKey?` y `visibility` (`shared` o `private`) elegida al crear. 202 con `id,ticketKey?,type,title,createdAtUtc,state`. Acepta trabajo local sin esperar a Jira. |
 | `GET requests/similar` | `title` acotado, 200 con hasta tres resúmenes autorizados. Evitar registrar valores de búsqueda. |
-| `GET requests/{id}` y `GET requests/{id}/messages` | 200. Cabecera, versión, revisión de novedades, origen, autor opcional, vínculo propio/seguido, acciones permitidas y archivos. Mensajes por cursor estable fecha/id, dirección, tipo, autor opcional y estado de entrega. |
+| `GET requests/{id}` y `GET requests/{id}/messages` | 200. Cabecera, visibilidad, versión, revisión de novedades, origen, autor opcional, vínculo propio/seguido, acciones permitidas y archivos. Mensajes por cursor estable fecha/id, dirección, tipo, autor opcional y estado de entrega. |
 | `PUT requests/{id}/seen` | `seenRevision` observada. 204, avance monótono solo del lector al mostrar el detalle. Nunca consumir revisiones nuevas ni las del Centro por accidente. |
 | `POST requests/{id}/joins`, `/replies` y `/confirmation` sobre el mismo id | Adhesión con contexto y texto opcional, respuesta con texto, confirmación con `fixed` y texto obligatorio si sigue fallando. Incluir versión del caso o resolución correspondiente. 202 con mensaje. Revalidar bajo bloqueo. |
 | `DELETE requests/{id}` | Versión, pertenencia o permiso de borrado y estado válido. 204. Bloquear efectos pendientes o inciertos antes de purgar. |
@@ -74,7 +74,7 @@ Errores ProblemDetails con `code` y `traceId`. 400 por campos o clave faltante, 
 ## Datos ✓
 
 - En el destino operativo de [0081](../../decisions/0081-almacenamiento-hibrido.md), esquema `tenant`, `ITenantOwned`, filtros, `FORCE RLS`, rol restringido e inmutabilidad incluso en base exclusiva. Identificadores UUID, fechas UTC, estados cerrados, versión `xmin` para ediciones. Claves foráneas compuestas por organización y recurso. Identidad, permisos, asignación de destino y configuración de Plataforma permanecen centrales. Sin transacciones distribuidas ni FK entre bases.
-- Pedido con autor opcional solo para Sistema, origen, tipo, título, descripción, contexto, visibilidad, marca de propuesta, estado de envío, incidencia externa estable, clave visible, estado del ticket, resolución, confirmación, ocurrencias, revisión de novedades y proyección de búsqueda. Unicidad por ámbito para propuesta, vínculo externo y huella aplicable. Índices con organización primero para autor/fecha/id, ordenamientos, retención y vencimientos. `ApplySearch` y trigramas en listados. Prefijos normalizados y GIN para similares con política de visibilidad antes de ordenar.
+- Pedido con autor opcional solo para Sistema, origen, tipo, título, descripción, contexto, visibilidad obligatoria en altas humanas, marca de propuesta, estado de envío, incidencia externa estable, clave visible, estado del ticket, resolución, confirmación, ocurrencias, revisión de novedades y proyección de búsqueda. Unicidad por ámbito para propuesta, vínculo externo y huella aplicable. Índices con organización primero para autor/fecha/id, ordenamientos, retención y vencimientos. `ApplySearch` y trigramas en listados. Prefijos normalizados y GIN para similares con política de visibilidad antes de ordenar.
 - Participantes únicos por pedido y actor con última revisión vista. Mensajes por pedido/fecha/id, respuesta saliente con identidad durable y comentario entrante único por incidencia e id de Jira. Adjuntos por posición y `FileId`. Clasificación con instantánea acotada, operación y vencimiento. Sincronización por organización, progreso por ticket y bloqueo por recurso. Índices parciales para reservas, reintentos y candidatos. Incidentes globales separados en Plataforma sin organización ficticia.
 - Registro de negocio, vínculos de repetición, hechos del Centro y outbox operativo en el mismo commit cuando corresponda. Particionar caché y señales por ámbito, actor y permiso. Generaciones en el commit y lectura directa en transacción. Solo opciones técnicas comunes por sitio/proyecto/tipo/cuenta, sin token. Ninguna copia compartida de conversaciones.
 - Migración aditiva. Desplegar lectores tolerantes de campos, estados, origen, acción del agente, contratos de cola y capacidades antes de habilitar escritores. En una reversión mantener consumidores compatibles y pendientes. En traslados bloquear lecturas y escrituras de la organización, cercar el origen, mover ids, archivos, cursores, obligaciones y reservas, renovar linaje al restaurar y conciliar antes de emitir. Sin destino válido, fallar cerrado.
@@ -86,13 +86,13 @@ Todas las filas quedan pendientes. Cada fila B y F se desarrolla contra el contr
 | Orden | Back y modelo local | Front y modelo local | Prueba dirigida que debe fallar primero |
 |---|---|---|---|
 | K0 y K1 | Verificar prerrequisitos. Publicar DTO, errores es/en, permisos y ejemplos como `BusinessFormCatalogsController` y `PlatformFormSettingsController`. | Generar contratos, preparar fixtures y registro de rutas como Formularios. | Contrato, permisos y aislamiento de todas las rutas, incluidas versiones anteriores. |
-| B1/F1 | `HelpdeskRequestService`, persistencia, contribuidor de módulo, admisión, Jira, despachador y acción de Inicio. Modelos `RoleActionSource`, `FormsFileUseContributor` y `BusinessFormCatalogsController`. | Lista, editor, detalles y adaptador como `RolesPage.tsx`, `assistantActions.ts` y `useFileUpload.ts`. | Dos hosts, mismo multipart, A y B con el mismo actor, Jira incierto, permiso retirado. |
-| B2/F2 | `HelpdeskSyncService`, respuestas, acuses, guardia SSE y origen del Centro como `FormsLiveNoticeGuard` y contrato N1–N12. | Panel, mensajes, avisos y preferencias con `useLiveNotices.ts`. | Comentario privado, edición, retirada, página incompleta, doble entrega y cambio durante lectura. |
+| B1/F1 | `HelpdeskRequestService`, privacidad D1, persistencia, contribuidor de módulo, admisión, Jira, despachador y acción de Inicio. Modelos `RoleActionSource`, `FormsFileUseContributor` y `BusinessFormCatalogsController`. | Lista, editor, detalles y adaptador como `RolesPage.tsx`, `assistantActions.ts` y `useFileUpload.ts`. | Dos hosts, mismo multipart, A y B con el mismo actor, Jira incierto, permiso retirado. |
+| B2/F2 | `HelpdeskSyncService`, respuestas, agrupación D4, acuses, guardia SSE y origen del Centro como `FormsLiveNoticeGuard` y contrato N1–N12. | Panel, mensajes, avisos y preferencias con `useLiveNotices.ts`. | Comentario privado, edición, retirada, página incompleta, doble entrega y cambio durante lectura. |
 | B3/F3 | Concesión y rangos en núcleo, ajustes y purga con `StoredFileWriter` y `PlatformFormSettingsController`. | Grabador en shell, visor compartido y ajustes como `PlatformFormSettingsPage.tsx`. | Reutilización, corte, revocación entre rangos, dos purgas y respuesta pendiente. |
 | B4/F4 | `HelpdeskSimilarReader` y adhesión como búsqueda de `FormCatalogReader` y bloqueo de Roles. | Candidatos, lectura y adhesión con los controles comunes de selección. | Prefijos, acentos, privacidad, dos adhesiones simultáneas y cierre concurrente. |
 | B5/F5 | Puerto neutral de clasificación y adaptador del motor según `IAssistantDurableService`. | Indicador en la revisión de datos del alta. | Límite de tiempo, id inválido, doble señal, un cargo, un ticket. |
-| B6/F6 | Confirmación, reapertura y fallas con `IQueuedMessageConsumer` y servicios transaccionales separados. | Aviso global, retorno y estados de confirmación y Sistema. | Dos resoluciones, transición ya aplicada, fallo global y tormenta acotada. |
-| B7/F7 | Puerto neutral con implementación apagada y adaptadores en WhatsApp y Asistente. Revisar `PlatformWhatsAppInboundWriter` y `IWhatsAppAssistantTurnService`. | Caso de agente, simulación y enlace al panel. | Foto sola, propuesta mixta, botón antiguo, operador, vencimiento, membresía revocada y reentrega. |
+| B6/F6 | Confirmación, reapertura y fallas separadas por ámbito D2 con `IQueuedMessageConsumer` y servicios transaccionales separados. | Aviso global, retorno y estados de confirmación y Sistema. | Dos resoluciones, transición ya aplicada, fallo global y tormenta acotada. |
+| B7/F7 | Entrada D3 por Plataforma. Puerto neutral con implementación apagada y adaptadores en WhatsApp y Asistente. Revisar `PlatformWhatsAppInboundWriter` y `IWhatsAppAssistantTurnService`. | Caso de agente, simulación y enlace al panel. | Foto sola, propuesta mixta, botón antiguo, operador, vencimiento, membresía revocada y reentrega. |
 
 ### Texto para los chats cuando se apruebe el diseño
 
@@ -110,16 +110,16 @@ El conductor reúne revisión, arreglos, última revisión y cierre. La verifica
 4. **Transporte.** [0080](../../decisions/0080-turno-por-organizacion-en-las-colas.md) y [0083](../../decisions/0083-transporte-rabbitmq.md). `IMessageQueue`, un productor por familia según E10, lecturas compatibles y salida reversible. Turnos `PerOrganizationTurn` por organización y carril, lotes y tiempo acotados, concurrencia local y global, presupuesto compartido de Jira. Separar video lento de respuestas. No ocupar `work` ni retener conexión de negocio durante HTTP. Señal transaccional, escucha antes del drenaje, reanudación al arrancar, reconectar y reactivar. Confirmar consumo solo tras resultado durable o continuación recuperable. Cola de fallidos, conciliación explícita y métricas sin contenido. Hangfire para limpieza por calendario.
 5. **Archivos.** Contribuir usos a `IFileUseContributor`. Inicializar carga privada de una clave sin listado ni lectura. Bloques de 4 MiB con progreso, tres intentos por paso transitorio, cierre condicional y renovación previa al vencimiento. Validar versión inmutable, firma, tamaño y hash antes de registrar con el núcleo. Controlar CORS, CSP, cuota de bytes temporales, limpieza de huérfanos y streaming. `IStoredFileService` y `StoredFileResults` con doble autorización, rangos, `nosniff` y sin caché. Copia independiente del chat. Retención y borrado liberan vínculos por el núcleo.
 6. **Sistema.** Captura acotada sin bloquear el registro, contadores de descartes, categoría y ruta parametrizada. Nunca cuerpo, excepción completa o credenciales. Incluir RabbitMQ en exclusiones. Identificar ámbito técnico confiable al capturar y revalidarlo al consumir. Una huella por ámbito, contador concurrente, control por día UTC y protección global. Consultar estado ante recurrencia. Una reapertura automática por resolución. Alertas de infraestructura independientes.
-7. **IA y chat.** Clasificar mediante operación durable con clave estable, cupo antes de usar el modelo, financiación efectiva y señal de finalización o vencimiento. Recortar descripción antes que opciones, cancelar resultados tardíos y validar solo contra la instantánea. Sin IA, seguir el despacho. En chat sellar propuesta, organización, cuenta, equipo, número, conversación, versión y fotos. Revalidar al confirmar, deduplicar antes de cobrar o copiar y conservar marca al borrar. No inferir organización por texto. Sin sesión autorizada, orientar sin enumerar membresías. Con número de Plataforma, validar el vínculo central y transferir una intención mínima al destino operativo con acuse durable. Correlacionar la respuesta sin copiar el chat central. La organización decide el acceso con su propia autorización vigente. Mantener el orden con Formularios y aislar la espera de Jira.
+7. **IA y chat.** Clasificar mediante operación durable con clave estable, cupo antes de usar el modelo, financiación efectiva y señal de finalización o vencimiento. Recortar descripción antes que opciones, cancelar resultados tardíos y validar solo contra la instantánea. Sin IA, seguir el despacho. En el número de Plataforma, entrar explícitamente a Soporte y verificar identidad. Sin organización elegible, no crear. Con varias, pedir elección. Mostrar siempre organización y privacidad al confirmar. Sellarlas con propuesta, cuenta, número, conversación, versión y fotos. Revalidar al confirmar, deduplicar antes de cobrar o copiar y conservar marca al borrar. No inferir organización por texto. Sin sesión autorizada, orientar sin enumerar membresías. Validar el vínculo central y transferir una intención mínima al destino operativo con acuse durable. Correlacionar la respuesta sin copiar el chat central. La organización decide el acceso con su propia autorización vigente. Mantener el orden con Formularios y aislar la espera de Jira.
 
 ### Origen del Centro de avisos
 
 | Ficha N1, N2 y N8 | Soporte desde S2 |
 |---|---|
 | Autoridad, episodio y salida | Confirmar `support.reply.published@1` o cambio de estado con id de pedido, episodio, id externo y revisión. Solo comentarios publicados. Edición o retiro invalida contenido y pasos cancelables. Reabrir inicia otro episodio. |
-| Destinatarios y campos | Organización del caso. Autor y seguidores elegibles según D4. Revalidar al proyectar, enviar y abrir. Referencia opaca, tipo y estado. Sin texto, correo, trazas, capturas ni URL de Jira. |
+| Destinatarios y campos | Autor y seguidores habilitados según preferencias. En privados solo el autor. Revalidar al proyectar, enviar y abrir. Solo referencia opaca, tipo y estado. |
 | Acciones y condiciones | Abrir con acceso correcto. Responder o confirmar vuelve al servicio de Soporte. Preferencias y políticas del Centro. Bandeja independiente de `automations`. No reutilizar una aceptación comercial. |
-| Entrega y plantillas | Una obligación por hecho, destinatario y canal en el destino operativo. Número de Plataforma por puerto autorizado, sin transacción cruzada. Incorporar `soporte_novedad` es/en al [inventario](../../operations/whatsapp-plantillas.md) en S2, registrar y aprobar antes de enviar. Recalcular ventana al despachar. Sin plantilla, autorización o canal, mantener bandeja y motivo. Conciliar recibos y envíos inciertos. |
+| Entrega y plantillas | WhatsApp por respuesta pública nueva, resolución y reapertura. Agrupar cambios del episodio por destinatario y canal sin perder identidad por hecho. Ediciones y cambios menores solo en la app. Número de Plataforma por puerto autorizado, sin transacción cruzada. Incorporar `soporte_novedad` es/en al [inventario](../../operations/whatsapp-plantillas.md) en S2, registrar y aprobar antes de enviar. Recalcular ventana al despachar. Sin plantilla, autorización o canal, mantener bandeja y motivo. Conciliar recibos y envíos inciertos. |
 | Consulta y retiro | Proyección por lote y métricas agregadas autorizadas. Al apagar, ocultar el origen, suspender salidas y preservar obligaciones inciertas. Reanudar solo las vigentes. |
 
 ## Acciones del asistente ✓
@@ -137,7 +137,7 @@ K0 debe verificar contra código las ubicaciones de E10-H, transporte habilitado
 
 ## Requisitos previos
 
-[Almacenamiento](../2026-12-12-etapa-10-almacenamiento-hibrido.md), [mensajería](../2026-12-15-etapa-10-mensajeria.md), [Módulos y suscripciones](modulos-y-suscripciones.md), [Centro N0–N12](../2026-12-15-notificaciones.md), D1–D4 y Diseño. Deja a las áreas siguientes un ejemplo de extensión del Centro y entrega privada al proveedor.
+[Almacenamiento](../2026-12-12-etapa-10-almacenamiento-hibrido.md), [mensajería](../2026-12-15-etapa-10-mensajeria.md), [Módulos y suscripciones](modulos-y-suscripciones.md), [Centro N0–N12](../2026-12-15-notificaciones.md) y Diseño. Deja a las áreas siguientes un ejemplo de extensión del Centro y entrega privada al proveedor.
 
 ## Fuera de esta etapa
 
@@ -146,6 +146,13 @@ Atención B2C, Jira por cliente, formularios de biblioteca, automatizaciones de 
 ## Cambios al contrato
 
 K0 registrará aquí diferencias con esta propuesta antes de publicar K1.
+
+## Aceptación de D1 a D4
+
+- **D1.** Crear privados en app, Inicio y chat. Un compañero recibe 404 por id y archivo, sin rastros en búsqueda, avisos ni reportes. Lectura total permite abrir, nunca adherirse a un privado.
+- **D2.** Misma falla en A, B y Plataforma. Verificar tres ámbitos independientes y ausencia de diagnóstico en respuestas empresariales.
+- **D3.** Probar cero, una y varias membresías, identidad sin verificar y revocación antes de confirmar. Rechazar botones viejos sin redirigir el pedido.
+- **D4.** Respuesta pública y resolución juntas producen un aviso agrupado. Reapertura inicia otro episodio. Reentrega, edición, nota interna, acuse y llegada de clave no generan otro WhatsApp. Probar baja de seguidor por pérdida de acceso y preferencias desactivadas.
 
 ## Cómo se cierra ✓
 
