@@ -1,8 +1,8 @@
 # Soporte · Contratos y pruebas de los nueve hallazgos
 
-**Estado:** pendiente · Parte de la [especificación de Soporte](soporte.md), con las mismas dependencias y cierre. Trabajo de diseño y contrato previo a implementar. H1–H9 son controles de S1–S7, no etapas adicionales. La [revisión](../2026-12-16-revision-soporte.md#contraste-de-los-nueve-hallazgos) identifica el código que motiva cada cambio.
+**Estado:** pendiente · Parte de la [especificación de Soporte](soporte.md), con las mismas dependencias y cierre. Diseño aprobado. El [plan](../2026-12-16-etapa-soporte.md) asigna las pruebas a tareas pendientes. H1–H9 son controles de S1–S7, no etapas adicionales. La [revisión](../2026-12-16-revision-soporte.md#contraste-de-los-nueve-hallazgos) identifica el código que motiva cada cambio.
 
-## Antes de cerrar Diseño y K1
+## Controles previos a K1
 
 ### H1 · Inaccesibilidad y eliminación en Jira · B2/F2, B3/F3 y B6/F6
 
@@ -90,9 +90,9 @@ K1 registra ruta exacta, permisos, actor, idempotencia y cada writer habilitado 
 
 ### H9 · Descubrimiento del plan · K0
 
-Registrar la clave `soporte`, la spec y esta parte, futuro plan, manifiesto, tableros aprobados y recorridos S1–S7 en el índice común previsto por [N0](n0-cimientos.md). Confirmar qué reconoce el arnés ya instalado antes de extenderlo. S1–S7 son recorridos de una sola spec. No modificar el detector desde esta revisión.
+Registrar la clave `soporte`, la spec y esta parte, [plan](../2026-12-16-etapa-soporte.md), manifiesto, 36 tableros aprobados y recorridos S1–S7 en el índice común previsto por [N0](n0-cimientos.md). Confirmar qué reconoce el arnés ya instalado antes de extenderlo. S1–S7 son recorridos de una sola spec. No modificar el detector desde esta revisión.
 
-**Prueba prevista.** Con una copia válida verificar el hallazgo de una spec principal y su parte, un plan y siete recorridos. Omitir por separado una referencia, una parte, un tablero y un recorrido, y comprobar que el control falla con la ruta exacta. Probar también cero resultados y colisión de claves. Hasta entonces, revisar la cobertura manualmente y no inferirla de un informe vacío.
+**Prueba prevista.** Con una copia válida verificar el hallazgo de una spec principal y su parte, un plan y siete recorridos funcionales. Cotejar las 28 guías, sus 144 pasos y las 288 variantes aprobadas contra el manifiesto versionado. Omitir por separado una referencia, una parte, un tablero, una marca, un idioma y un recorrido, y comprobar que el control falla con la ruta exacta. Probar también cero resultados y colisión de claves. Hasta entonces, revisar la cobertura manualmente y no inferirla de un informe vacío.
 
 ## D5 Historial al volver a la organización
 
@@ -111,3 +111,29 @@ Registrar la clave `soporte`, la spec y esta parte, futuro plan, manifiesto, tab
 | B1/F1 y B6/F6 · Otorgar lectura total después del reingreso y luego retirarla. | El histórico retenido se ve en «De todos» mientras rige el permiso. Nunca se ofrece confirmar ni borrar como antiguo autor. Al revocar, el privado deja de ser visible también por enlace. |
 | B2/F2, B3/F3 y B7/F7 · Reentregar aviso, acuse, permiso de video y botón del período cerrado en otra réplica. | Ninguna entrega, lectura o alta nueva por esas referencias. Se conservan el caso, su vínculo Jira y los derechos de los demás participantes. |
 | B1/F1 y B2/F2 · Suspender y reactivar sin quitar a la persona. | Durante la suspensión no accede. Al volver, mantiene los propios y seguidos aún autorizados del mismo período. |
+
+## Pruebas cruzadas de las siete fases
+
+K1 prepara los escenarios con reloj controlado, dos réplicas y proveedores simulados. Cada tarea indicada completa su parte y conserva la prueba en la suite del área. Son condiciones de aceptación de las decisiones vigentes.
+
+### X1 · Repetición de una operación privada · B1, B2 y B6
+
+En `HelpdeskIdempotencyTests` perder la respuesta del 202, dar de baja y reinvitar con el mismo rol. Repetir desde otra réplica el multipart y la clave originales. `IdempotencyStore.FindAsync` puede encontrar la misma combinación de organización, cuenta y clave. Comprobar período, recurso y permiso **antes** de entregar la respuesta reciente y al resolver `DurableReference`. El privado invisible da 404 sin título, id ni vínculo. La clave ya consumida impide otra alta, cargo, reserva o envío a Jira. Repetir con respuesta al pedido y con borrado local. Control positivo con suspensión y reactivación del mismo período, sin acceso durante la suspensión y un único resultado autorizado al volver.
+
+### X2 · Retirada y hueco simultáneos · B2 y B6
+
+En `HelpdeskPublicationTests` acreditar la retirada de `#cliente` en la primera página, fallar la siguiente con un aviso pendiente y repetir en orden inverso. Invalidar de inmediato la publicación retirada, sus acuses y salidas cancelables, también en detalle, Asistente, MCP, reportes y exportación. Una ausencia en una página parcial jamás acredita retirada. Conservar el hueco, reanudar desde el último corte completo y comprobar que no se duplica el aviso ni se pierde la respuesta siguiente.
+
+### X3 · Autoridad sobre cada entrega · B2, B4 y B7
+
+En `HelpdeskDeliveryTests` evaluar en orden participación vigente y acceso al pedido por Soporte, seguimiento o silencio del objeto por N8 y autorización del canal por N11 para organización, período, emisor de Plataforma y finalidad. Una restricción vigente impide la salida correspondiente. Seguir nunca abre privados. N1 configura el resumen. Mantener la bandeja según su política, independiente de la automatización comercial. En K0 contrastar el selector de canal con el PUT de seguimientos de N8. Si sigue ausente, resolver con el dueño de N8 el alcance por canal compatible con clientes anteriores y probarlo en K1.
+
+Con la misma cuenta en A y B y un grupo D4 ya en cola, desactivar WhatsApp solo en A. Al despachar, conservar la bandeja autorizada, cancelar la salida A y entregar B una sola vez por el número de 305. Repetir con silencio, vencimiento, baja y nuevo período.
+
+### X4 · Redis aislado en una sola API · K1, B1 y B2
+
+En `HelpdeskIsolationTests` calentar ambas cachés, cortar Redis solo en una réplica y revocar `helpdesk.readall` desde la sana. Verificar que el privado ajeno desaparece también por enlace, descarga, SSE y herramientas. Fallar de forma cerrada cuando no se pueda verificar el acceso. Disputar el último cupo entre ambas y repetir al cambiar de primario en la topología multinodo. Una reserva local de `RedisExclusiveSlots` no concede autoridad. PostgreSQL conserva el tope y los efectos únicos.
+
+### X5 · Pérdida del broker · K1 y B1–B7
+
+En `HelpdeskRecoveryTests` perder el broker después de publicar y antes del acuse. Para cada familia del inventario K1 comprobar contrato, versión, dueño, generación de destino y clave del efecto con el procedimiento E10 y la lista admitida por `scripts/despliegue/recuperar-colas.sql`. Cubrir también versiones desconocidas y cambio de base. Recuperar pendientes desde la autoridad durable, saltar confirmados y separar inciertos para conciliar con el proveedor. Retener contradicciones para intervención auditada. Verificar un solo efecto externo por operación en Jira y WhatsApp, sin duplicar archivos ni cargos y sin buscar pendientes mediante sondeo SQL. Documentar diagnóstico, reanudación y reversión en la guía operativa.

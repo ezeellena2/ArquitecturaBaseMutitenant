@@ -1,6 +1,6 @@
 # Soporte de la app · Especificación de producto
 
-**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. Faltan aprobación visual y plan ejecutable. Sin programación iniciada.
+**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. [Diseño aprobado y plan S1–S7](../2026-12-16-etapa-soporte.md). Programación pendiente.
 
 **Parte de esta spec.** [Contratos y pruebas H1–H9](soporte-parte-contratos-y-pruebas.md). Aplicar a K0, K1, Diseño y S1–S7.
 
@@ -38,17 +38,17 @@ Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveed
 
 ## Pantallas ✓
 
-[Propuesta multitenant](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/121682cdb7b1fdda5b6868a5a9b186767abcf8a8/docs/design/estudio/SO-Pedidos) · 18 parejas revisadas en cuatro marcas y 14 recorridos S1–S7 por idioma (es/en). Pendiente de aprobación por vista, idioma y marca. [Referencias de origen](../2026-12-16-revision-soporte.md#evidencia-y-próximos-pasos).
+**Aprobación del usuario · 16/12/2026.** [36 tableros](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/24953655b71d7cc289874c6ecc8dd7d3c78e2e46/docs/design/estudio/SO-Pedidos/canvas.json) del [corte presentado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/121682cdb7b1fdda5b6868a5a9b186767abcf8a8/docs/design/estudio/SO-Pedidos) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. Cada ID incluye su par `M-`. Las 288 variantes corresponden a esas revisiones. [Guías de Diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/24953655b71d7cc289874c6ecc8dd7d3c78e2e46/docs/design/recorridos) por fase `soporte-s01` a `soporte-s07`, sufijo `-escritorio` o `-telefono` y `-en` para inglés.
 
-| Recorrido | Tableros de origen | Adaptación y estados obligatorios |
+| Recorrido | Tableros multitenant aprobados | Adaptación y estados obligatorios |
 |---|---|---|
-| S1 · Pedir | SO1, SO2, SO3, SO5 y SO30-B | Menú, «Míos / De todos», vacío inicial y tras reingreso, filtros en URL, selección, anterior/siguiente entre páginas, envío y retorno. Alta con «Privado», aviso de audiencia, capturas, previsualización, quitar, duplicada, campo inválido, 429 y resultado incierto. Inicio abre el mismo editor con propuesta revisable. |
-| S2 · Seguir | SO6-A, SO7-A, SO8 | Panel y enlace directo, indicador accesible, mensajes y autor opcional, lectura parcial, acceso a Jira sin verificar, eliminación confirmada, respuesta pendiente o fallida. Campana, preferencias, avisos agrupados D4 y apertura desde WhatsApp. |
-| S3 · Video | SO30-B, SO31-A, SO32–SO35 | Barra visible al navegar, detener, corte y regreso, cámara/galería, permiso denegado, navegador incompatible, previsualizar, quitar, reanudar, renovar permiso y descargar. Configuración de Plataforma, conflicto y confirmación de borrado. |
-| S4 · Sumarse | SO40-A, SO41–SO43 | Sugerencias tras una pausa, ver conservando borrador, «A mí también me pasa», ya seguido, cierre concurrente y visibilidad D1. |
-| S5 · Clasificar | SO50-A | Indicar quién ordena solo si corresponde. No exponer prioridad, componente ni motivo al cliente. |
-| S6 · Resolver | SO60-A, SO61-A, SO62-A, SO63–SO64 | Aviso con código, cancelar o volver al origen, pregunta de cierre, reabrir, nueva resolución, vencimiento, Sistema según D2, ajuste de días. |
-| S7 · WhatsApp | SO70, SO71-A, SO72-A | Entrada por Plataforma con consultas activas y sin operador, selección de organización y privacidad, caso del agente, previsualización, cambiar, confirmar, propuesta vieja, derivar, acuse y enlace. Origen visible en detalle. |
+| S1 · Pedir | `SO-Pedidos`, `SO-Nuevo`, `SO-Inicio` | Menú, «Míos / De todos», vacío inicial y tras reingreso, filtros en URL, selección, anterior/siguiente entre páginas, envío y retorno. Alta con «Privado», aviso de audiencia, capturas, previsualización, quitar, duplicada, campo inválido, 429 y resultado incierto. Inicio abre el mismo editor con propuesta revisable. En teléfono, revisar destinatario y audiencia antes de enviar. |
+| S2 · Seguir | `SO-Detalle`, `SO-Avisos`, `SO-Preferencias` | Panel y enlace directo, indicador accesible, mensajes y autor opcional, lectura parcial, acceso a Jira sin verificar, eliminación confirmada, respuesta pendiente o fallida. Campana, preferencias, avisos agrupados D4 y apertura desde WhatsApp. |
+| S3 · Video | `SO-Grabacion`, `SO-Video`, `SO-Limites`, `SO-Borrar` | Barra visible al navegar, detener, corte y regreso, cámara/galería, permiso denegado, navegador incompatible, previsualizar, quitar, reanudar, renovar permiso y descargar. Configuración de Plataforma, conflicto y confirmación de borrado. |
+| S4 · Sumarse | `SO-Similares`, `SO-Adhesion` | Sugerencias tras una pausa, ver conservando borrador, «A mí también me pasa», ya seguido, cierre concurrente y visibilidad D1. |
+| S5 · Clasificar | `SO-Clasificacion` | Indicar quién ordena solo si corresponde. No exponer prioridad, componente ni motivo al cliente. |
+| S6 · Resolver | `SO-Falla`, `SO-Sistema`, `SO-Resolucion` | Aviso con código, cancelar o volver al origen, pregunta de cierre, reabrir, nueva resolución, vencimiento, Sistema según D2, ajuste de días. |
+| S7 · WhatsApp | `SO-WhatsApp`, `SO-Agente` | Entrada por Plataforma con consultas activas y sin operador, selección de organización y privacidad, caso del agente, previsualización, cambiar, confirmar, propuesta vieja, derivar, acuse y enlace. Origen visible en detalle. |
 
 En las siete familias, escritorio y teléfono, teclado y foco de retorno, lector de pantalla, es/en, fechas en zona local, carga, vacío, error, sin permiso y módulo apagado. Sin desplazamiento horizontal de la página. Limpiar la memoria de borrador, contexto de error, consultas, URLs de objetos y pistas de grabación al cerrar sesión o cambiar de acceso. Abortos y respuestas tardías no repueblan la vista.
 
@@ -97,13 +97,7 @@ Todas las filas quedan pendientes. Cada fila B y F se desarrolla contra el contr
 | B6/F6 | Confirmación, reapertura y proyección segura D2/H4 con `IQueuedMessageConsumer` y servicios transaccionales separados. | Aviso global, retorno y estados de confirmación y Sistema. | Dos resoluciones, transición ya aplicada, fallo global y tormenta acotada. |
 | B7/F7 | Entrada D3/H7 por Plataforma. Puerto neutral con implementación apagada y adaptadores en WhatsApp y Asistente. Revisar `PlatformWhatsAppInboundWriter` y `IWhatsAppAssistantTurnService`. | Caso de agente, simulación y enlace al panel. | Foto sola, propuesta mixta, botón antiguo, operador, vencimiento, membresía revocada y reentrega. |
 
-### Texto para los chats cuando se apruebe el diseño
-
-1. **Contrato.** «Contrastá K0 con los dos repos actualizados y los tableros aprobados. Registrá cambios al contrato. Cerrá K1 para S1–S7, incluido el catálogo de mensajes, versiones, recursos, fixtures y generación en ambos repos. Verificá compatibilidad y avisá antes de dividir back y front».
-2. **Back.** «Sobre K1, implementá B1–B7 en orden. Cada tarea empieza con su prueba roja, termina con su prueba dirigida y build, y respeta las secciones Datos, Entrega, Centro e IA. Revisá con especial atención permisos, datos personales, efectos inciertos y aislamiento en todas las tareas».
-3. **Front.** «En paralelo al back tras K1, implementá F1–F7 contra fixtures y tableros aprobados. Cubrí teclado, teléfono, revocación, borradores y efectos tardíos con dos organizaciones. Cerrá cada tarea con prueba dirigida, tsc -b, lint de los archivos y contracts:check».
-
-El conductor reúne revisión, arreglos, última revisión y cierre. La verificación posterior usa el corte de Código listo.
+El [plan ejecutable](../2026-12-16-etapa-soporte.md) contiene las instrucciones de cada carril, los criterios de aceptación y el cierre.
 
 ### Entrega y recuperación
 
@@ -162,7 +156,7 @@ K1 debe incluir H1–H8 y aplicar D5-A. H9 comprueba el alcance antes del contra
 
 **Código listo.** Test dirigido y build por tarea. Revisión conjunta de datos, permisos, efectos, aislamiento y volumen. Suites completas una vez, contrato sin 501, ficha con Carpetas y Lo verifica, manual con capturas, guía de retiro y operación. Transferir esta verificación al backlog al retirar el plan.
 
-**Verificada.** En copia del corte, contrato y E2E con tres personas, dos organizaciones y una cuenta común. Ejecutar la [matriz de pruebas](../2026-12-16-traspaso-soporte.md#adaptaciones-y-pruebas-para-cerrar-la-etapa), incluidos duplicados, revocación y cambio de acceso en vuelo. Recorrido S1–S7 a 1440 y 390, galería también a 320 y ambos idiomas. Quitar el módulo una vez con base vacía. Verificar dos binarios, dos hosts, base compartida y exclusiva, traslado y vuelta, caída de Redis, broker y Jira, y restauración con efecto incierto.
+**Verificada.** En copia del corte, contrato y E2E con tres personas, dos organizaciones y una cuenta común. Ejecutar la [matriz de pruebas](../2026-12-16-traspaso-soporte.md#adaptaciones-y-pruebas-para-cerrar-la-etapa), incluidos duplicados, revocación y cambio de acceso en vuelo. Recorrido S1–S7 a 1440 y 390, galería también a 320 en cuatro marcas y ambos idiomas. Quitar el módulo una vez con base vacía. Verificar dos binarios, dos hosts, base compartida y exclusiva, traslado y vuelta, caída de Redis, broker y Jira, y restauración con efecto incierto.
 
 Medir contra línea base con y sin módulo. Sin vínculos ni trabajo, cero sondeos de pendientes, consultas a Jira o refrescos periódicos propios durante más de dos intervalos de origen. Medir aparte la conciliación H2 con cerrados retenidos. Con actividad, medir llamadas, consultas, planes SQL, conexiones, memoria, CPU, cola y p95 por organización. Inyectar 1.000 entregas repetidas y una organización ruidosa entre cientos. Comprobar progreso de las demás, memoria acotada y un efecto por identidad.
 

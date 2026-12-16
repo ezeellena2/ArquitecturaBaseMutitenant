@@ -4,6 +4,8 @@ Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](p
 
 La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes. Las verificaciones de E12–E25 siguen referidas al alcance original.
 
+**Soporte · clave `soporte`.** Una etapa independiente después de N0–N12, antes de ARCA. [Spec y 36 tableros aprobados](soporte.md) · [Parte H1–H9](soporte-parte-contratos-y-pruebas.md) · [Plan S1–S7](../2026-12-16-etapa-soporte.md). El descubrimiento automático de esta clave queda en K0. Hasta acreditarlo, verificar manualmente los siete recorridos funcionales y las 28 guías de Diseño.
+
 **Cómo se sabe qué falta.** `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no gasta tokens y dice qué etapa no está lista: secciones que le faltan, tableros que no coinciden con el lienzo, y permisos, decisiones, enlaces y estados que no cierran. No reemplaza leer las specs de punta a punta: una contradicción de sentido no la ve ningún script.
 
 **Cómo se usa.** Antes de programar la base, [`/plan-etapa`](../../../.agents/skills/plan-etapa/SKILL.md) arma el plan de cada etapa. Toma su spec y contrasta «Qué verificar al arrancar» con el código real, y lo que deja una etapa anterior, con su spec y su plan. El contrato, los datos y los pasos ya están escritos: el plan corto anota solo lo que cambió, y suma el texto para cada chat. Al arrancar cada etapa, su chat del contrato confirma lo que dejó la anterior.

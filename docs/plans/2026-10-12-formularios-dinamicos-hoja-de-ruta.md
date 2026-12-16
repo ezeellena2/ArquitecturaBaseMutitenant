@@ -973,7 +973,7 @@ Aprobadas el 16/12/2026. [Spec complementaria por operación](formularios/amplia
 
 ### Decisiones de Soporte D1 a D5
 
-**Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. Alcance de las siete fases en la [especificación de Soporte](formularios/soporte.md).
+**Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. El usuario también aprobó el 16/12/2026 los [36 tableros de Soporte](formularios/soporte.md#pantallas-) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. El [plan S1–S7](2026-12-16-etapa-soporte.md) organiza una etapa después del Centro de avisos y antes de ARCA. Programación pendiente.
 
 | Decisión | Conducta aprobada |
 |---|---|
