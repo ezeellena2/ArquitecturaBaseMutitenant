@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. [Diseño aprobado y plan S1–S7](../2026-12-16-etapa-soporte.md). Programación pendiente.
 
-**Parte de esta spec.** [Contratos y pruebas H1–H9](soporte-parte-contratos-y-pruebas.md). Aplicar a K0, K1, Diseño y S1–S7.
+**Partes de esta spec.** [Contratos y pruebas H1–H9 y X1–X5](soporte-parte-contratos-y-pruebas.md) y [matriz por operación y auditoría](soporte-parte-matriz-y-auditoria.md). Aplicar ambas a K0, K1 y S1–S7.
 
 ## Qué leer ✓
 
@@ -68,11 +68,11 @@ Propuesta K1. Tomar los cuerpos y códigos base de la [matriz de origen](../2026
 | `POST videos`, `POST requests/{id}/captures/{fileId}/playback` y `GET requests/{id}/captures/{fileId}` | H6. `previousGrantId` al renovar. 200 con concesión o referencia verificada, 204 con permiso de reproducción, 200/206 al leer, 416 por rango imposible. Sin almacenamiento, 409 al pedir subida. |
 | `POST refresh` | `requestId?` autorizado o ronda agrupada. 200 con `syncRevision,syncing,lastSyncFailed`. `statusOnly` consulta sin disparar otra ronda. Acotar la señal a lo visible para el receptor. |
 | `POST /webhooks/helpdesk/jira` | Señal firmada de Plataforma (H2). 204 al admitir o descartar de forma definitiva. Sin sesión humana. |
-| `GET/PUT /api/platform/helpdesk/settings` | `[InstalledModuleRoute]`, acceso Plataforma y `PlatformPermissions.Settings.Manage`. GET 200 con versión y límites. PUT con `version`, motivo y valores, 200 con `VersionResponse`. Sin cambios, mantener versión. Incluir altas, capturas, permisos de video, tamaño, minutos, retención, días de confirmación y tope de Sistema por ámbito. |
+| `GET/PUT /api/platform/helpdesk/settings` | `[InstalledModuleRoute]`, acceso Plataforma y `PlatformPermissions.Settings.Manage`. GET 200 con versión y límites. PUT solo manual con segundo factor reciente, `version`, motivo y valores, 200 con `VersionResponse`. Sin cambios, mantener versión. Incluir altas, capturas, permisos de video, tamaño, minutos, retención, días de confirmación y tope de Sistema por ámbito. |
 
 Errores ProblemDetails con `code` y `traceId`. 400 por campos o clave faltante, 401 sin sesión, 403 por permiso, 404 indistinguible para módulo apagado o recurso invisible, 409 por adhesión inválida, confirmación vencida, borrado pendiente o `General.ConcurrencyConflict`, 413 por tamaño, 429 con espera y 503 por indisponibilidad operativa. Jira caído conserva la lectura local.
 
-`[Idempotent]` para POST con efecto, incluido refresco que encola. Aplicar `DurableReference` y `IDurableIdempotencyContributor` a altas y mensajes privados. Mismo multipart normalizado, misma clave. `Request.InProgress` da 409 y `Request.IdempotencyKeyReused` da 422. Al borrar conservar marca técnica y responder 404 al repetir. Nunca almacenar SAS o cookies para repetir un permiso. Vincular concesión a cuenta, sesión, organización y objeto. La repetición autorizada conserva el vencimiento y no vuelve a contar cupo. Aplicar perfiles existentes y sumar el tope de negocio distribuido bajo bloqueo por organización y actor a web, Inicio y chat, después de deduplicar.
+`[Idempotent]` en POST humanos con efecto, incluido refresco que encola. Webhook por identidad del evento firmado, sin clave humana. Aplicar `DurableReference` y `IDurableIdempotencyContributor` a altas y mensajes privados. Mismo multipart normalizado, misma clave. `Request.InProgress` da 409 y `Request.IdempotencyKeyReused` da 422. Al borrar conservar marca técnica y responder 404 al repetir. Nunca almacenar SAS o cookies para repetir un permiso. Vincular concesión a cuenta, sesión, organización y objeto. La repetición autorizada conserva el vencimiento y no vuelve a contar cupo. Aplicar perfiles existentes y sumar el tope de negocio distribuido bajo bloqueo por organización y actor a web, Inicio y chat, después de deduplicar.
 
 ## Datos ✓
 
@@ -123,14 +123,14 @@ El [plan ejecutable](../2026-12-16-etapa-soporte.md) contiene las instrucciones 
 
 | Base comprobada | Pendiente de Soporte |
 |---|---|
-| `RoleActionSource` y adaptador de Roles | Preparar alta, adhesión, respuesta, confirmación, borrado y ajustes del acceso correspondiente. Solo lectura al preparar. Confirmación humana y envío por la ruta real con versión y clave. No aceptar permisos ni archivos inventados por el modelo. |
+| `RoleActionSource` y adaptador de Roles | Preparar alta, adhesión, respuesta, confirmación y borrado. Excluir ajustes de Plataforma por prueba reciente (0068). Solo lectura al preparar. Confirmación humana y envío por la ruta real con versión y clave. No aceptar permisos ni archivos inventados por el modelo. |
 | `RoleReadSource`, `FormCatalogDatasetSource` | Lectura autorizada sin marcar leído. Dataset `READ ONLY` con RLS, conteos por estado, tipo, origen y fecha, sin contenido ni identidad. Filtrar antes de agregar y exportar. |
-| `McpCapabilityCatalog` y `IMcpActionWriter` | Aplicar la matriz H8 a cada ruta, lectura, reporte y exclusión. Exigir credencial vigente, `integrationCall`, permisos, auditoría e idempotencia por credencial. |
+| `McpCapabilityCatalog` y `IMcpActionWriter` | Aplicar [H8 por operación](soporte-parte-matriz-y-auditoria.md#matriz-por-operación). Exigir credencial vigente, `integrationCall`, permisos, auditoría e idempotencia por credencial. |
 | Fichas de Asistente, reportes, MCP y WhatsApp | Actualizar junto al contrato vivo de Soporte, ejemplos, manual, privacidad, despliegue y retiro. Calificar capacidades antes de ofrecerlas. |
 
 ## Qué verificar al arrancar ✓
 
-Verificar descubrimiento H9, ubicación E10-H, transporte y reversión, módulos, archivos, motor IA, canal, etapas N0–N12, períodos, plantillas y tableros. Comprobar webhook y permisos de historial en SOP. Registrar diferencias antes de K1.
+Verificar perfil de auditoría, licencias, descubrimiento H9, ubicación E10-H, transporte y reversión, módulos, archivos, motor IA, canal, etapas N0–N12, períodos, plantillas y tableros. Comprobar webhook y permisos de historial en SOP. Registrar diferencias antes de K1.
 
 ## Requisitos previos
 
