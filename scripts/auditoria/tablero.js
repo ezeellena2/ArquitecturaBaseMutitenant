@@ -26,7 +26,7 @@ function barra(padre,valor,clase='') {
 }
 
 el('commits').textContent='Back '+corte.back.slice(0,9)+'   /   Front '+corte.front.slice(0,9);
-el('fecha').textContent=corte.horizonte+' · '+corte.perfil+' · '+fecha(datos.fecha);
+el('fecha').textContent=corte.horizonte+' · '+corte.perfil+' · CI '+fecha(datos.fecha)+' · Tablero '+fecha(datos.actualizado);
 el('alerta').textContent=(datos.bloqueado?'Bloqueado':total.avance===100?'Revisión completa':'Revisión parcial')+
   ' · '+total.evaluados+' de '+total.aplicables+' controles evaluados · '+total.cumplen+' cumplen · '+
   (total.aplicables-total.evaluados)+' pendientes · '+hallazgos.length+' hallazgos';
@@ -74,7 +74,7 @@ function filas() {
   lista.replaceChildren();
   const filtro=el('filtro').value;
   const visibles=areas.filter(a=>filtro==='todas'||(filtro==='medidas'&&a.evaluados>0)||
-    (filtro==='pendientes'&&a.evaluados===0)||(filtro==='fallos'&&hallazgos.some(h=>h.id.startsWith(a.id+'.'))));
+    (filtro==='pendientes'&&a.evaluados<a.aplicables)||(filtro==='fallos'&&hallazgos.some(h=>h.id.startsWith(a.id+'.'))));
   document.querySelector('aside').hidden=!visibles.length;
   if (!visibles.length) crear(lista,'p','No hay áreas con ese filtro.','fila');
   for (const a of visibles) {
@@ -90,6 +90,29 @@ function filas() {
   if (visibles.length) {grafico.resize(); detalle(visibles.find(a=>a.evaluados>0)??visibles[0]);}
 }
 el('filtro').onchange=filas;
+if (datos.entradas?.length) {
+  crear(el('medidas'),'h2','Descarga inicial · JS y CSS con gzip');
+  for (const e of datos.entradas) {
+    const fila=crear(el('medidas'),'div',null,'nota');
+    crear(fila,'h3',e.nombre+' · '+formato(e.kb)+' de '+formato(e.tope)+' kB');
+    barra(fila,100*e.kb/e.tope,'azul');
+  }
+}
+for (const grupo of datos.medidas) {
+  crear(el('medidas'),'h2',grupo.titulo);
+  const maximo = Math.max(0,...grupo.filas.map(m=>m.p95??0));
+  if (maximo) crear(el('medidas'),'p','Latencia p95 por escenario. La barra más larga equivale a '+formato(maximo)+
+    ' ms. Las metas de cada operación se consultan en A11.');
+  for (const m of grupo.filas) {
+    const fila=crear(el('medidas'),'div',null,'nota');
+    crear(fila,'h3',m.nombre+' · '+m.valor);
+    if (maximo && m.p95!=null) {
+      const fondo=crear(fila,'div',null,'bar');
+      crear(fondo,'i').style.width=(100*m.p95/maximo)+'%';
+    }
+    crear(fila,'p',m.detalle);
+  }
+}
 for (const m of datos.indicadores) {
   const fila=crear(el('lineas'),'div',null,'nota');
   crear(fila,'h3',m.proyecto+' · '+formato(m.cubiertas)+' de '+formato(m.lineas)+' líneas');
@@ -119,6 +142,16 @@ for(const h of hallazgos) {
   crear(d,'h3',h.nombre); crear(d,'p',h.motivo); crear(d,'p',h.propuesta); enlace(d,h.fuente);
 }
 if(!hallazgos.length) crear(el('pendientes'),'p','Sin hallazgos confirmados en la evidencia disponible. Quedan '+(total.aplicables-total.evaluados)+' controles pendientes.');
+const faltan=controles.filter(c=>c.estado==='pendiente');
+if(faltan.length) {
+  crear(el('pendientes'),'h2','Qué falta verificar · '+faltan.length);
+  for (const c of faltan) {
+    const d=crear(el('pendientes'),'div',null,'nota');
+    crear(d,'strong',c.id+' · '+c.nombre);
+    for(const p of c.pruebas) crear(d,'p',p.motivo);
+    if(!c.pruebas.length) crear(d,'p','Sin evidencia suficiente en este corte.');
+  }
+}
 for(const f of datos.fuentes) {
   const d=crear(el('origen'),'div',null,'nota');
   crear(d,'h3',f.repo+' · '+f.estado);

@@ -26,6 +26,17 @@ async function leerRepo(sha, front, carpeta) {
   const origen = { repo, sha, pasos:{}, fuente:ci?.html_url ?? '', conclusion:ci?.conclusion,
     estado:ci?.conclusion ?? ci?.status ?? 'sin corrida', avisos:[], xml:[], cobertura:[],
     secretos:secretos?.conclusion==='success' ? secretos.html_url : null, tamano:tamano?.conclusion };
+  if (front && tamano?.conclusion==='success') {
+    try {
+      const {jobs} = await obtener(repo,'runs/'+tamano.id+'/jobs');
+      const job = jobs.find(j=>j.name==='Paquetes de entrada' && j.head_sha===sha && j.conclusion==='success');
+      const log = (await obtener(repo,'jobs/'+job.id+'/logs',true)).toString();
+      origen.fuenteTamano = tamano.html_url;
+      origen.entradas = [...log.matchAll(/^\S+Z bien\s+(Portada pública|Ingreso|App de la organización): ([\d.]+) kB de (\d+) kB\s*$/gm)]
+        .map(([,nombre,kb,tope])=>({nombre,kb:Number(kb),tope:Number(tope)}));
+      if (origen.entradas.length!==3) origen.avisos.push('Faltan entradas del informe de tamaño.');
+    } catch { origen.avisos.push('Sin detalle del tamaño de las entradas.'); }
+  }
   if (!ci) return origen;
   const [{jobs},{artifacts}] = await Promise.all(['jobs','artifacts'].map(tipo=>obtener(repo,'runs/'+ci.id+'/'+tipo)));
   const principal = jobs.find(j=>j.name===(front?'build-and-test':'Compilar y tests rápidos') && j.head_sha===sha);
@@ -103,7 +114,7 @@ export async function medir(corte, carpeta) {
   }
   const fuentes = [b,f].map(({repo,sha,fuente,estado,pasos,avisos,secretos,tamano}) =>
     ({repo,sha,fuente,estado,pasos,avisos,secretos,tamano}));
-  return { ...corte, casos, fuentes, indicadores, partes:b.xml.length, vitest:f.vitest,
+  return { ...corte, casos, fuentes, indicadores, entradas:f.entradas, partes:b.xml.length, vitest:f.vitest,
     pruebas:{ metodos:pruebas.size, aprobados:[...pruebas.values()].filter(v=>v==='Pass').length },
     fecha:new Date().toISOString() };
 }

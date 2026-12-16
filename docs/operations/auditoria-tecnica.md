@@ -19,6 +19,15 @@ Los XML se verifican por el SHA y el digest del artefacto. El informe agrupa por
 
 Para agregar una revisión manual, copiá `corte.json` como `revision.json` dentro de la carpeta del corte, agregá la lista `casos` y reconstruí con `--sin-red`. Cada caso requiere `id`, `estado` (cumple, pendiente, reserva, falla o excluido), `motivo` y `fuente`. Para un problema, indicá `gravedad` y `propuesta`. Usá evidencia saneada de esa misma pareja. Un fallo confirmado tiene prioridad sobre un resultado favorable.
 
+## Agregar mediciones locales
+
+Trabajá con los dos commits de `corte.json`. Verificá el origen antes de copiar un informe. En la carpeta de esa pareja guardá cada archivo con su copia de `corte.json` como `<archivo>.corte.json`. El motor comprueba la declaración del corte al importar. Esta declaración manual no certifica el origen del archivo.
+
+1. Para medir la API, usá la [prueba de carga](../../scripts/carga/README.md) completa en una copia aislada, con las opciones de volumen predeterminadas y sin otra carga pesada. Guardá el Markdown saneado como `carga.md` junto a `carga.md.corte.json`. No copies la carpeta temporal del preparador. Se comparan las metas por paso, las tasas y las dos organizaciones por separado. Un escenario incompleto no da por aprobado su grupo. El p95 global que ves por escenario sirve de contexto.
+2. Para medir la portada, compilá en el front con `node scripts/tamano.mjs` y ejecutá desde el back `node scripts/auditoria/navegador.mjs <carpeta-del-corte>/navegador.json`. Requiere las dependencias del front y Chrome. Adjuntá `navegador.json.corte.json`. Se interceptan todas las solicitudes, con el catálogo de prueba y un directorio vacío. Se miden cinco cargas a 390 y 1440 px por idioma, el primer foco y axe. El heap de JavaScript es una estimación del navegador. La mediana incluye la espera del enlace, del idioma y de las fuentes. Estos datos dejan abiertos los controles de recorridos completos, teclado y presupuesto.
+3. Para un ensayo de restauración o consumo, agregá en `revision.json` una lista `medidas`. Cada grupo tiene `titulo` y `filas`, cada fila tiene `nombre`, `valor` y `detalle`. Indicá el volumen y las condiciones. En `casos` registrá qué falta para el dictamen. Sin metas aprobadas o tarifas aplicables, conservá las unidades observadas y el control pendiente.
+4. Repetí el comando del corte con los dos SHA y `--sin-red`. Recargá el tablero y revisá **Mediciones**, **Mejoras** y las evidencias de cada área.
+
 ## Aprovechar los controles existentes
 
 | Fuente | Qué recuperar | Qué comprobar antes de usarla |
@@ -32,7 +41,7 @@ Para agregar una revisión manual, copiá `corte.json` como `revision.json` dent
 
 ## Conectar las fuentes previstas
 
-Esta tabla especifica el objetivo de cada integración. El tablero local usa Apache ECharts y lee CI, Gitleaks, cobertura e informes xUnit. Los demás conectores quedan pendientes, aunque algunos motores ya se usen por separado. Los conectores no deben enviar el código ni el informe a servicios públicos.
+Esta tabla especifica el objetivo de cada integración. El tablero local usa Apache ECharts y lee CI, Gitleaks, cobertura, informes xUnit, presupuestos de descarga, k6 y las muestras de Playwright con axe-core. Las demás fuentes requieren revisión manual o un conector pendiente. Los conectores no deben enviar el código ni el informe a servicios públicos.
 
 | Área | Fuente prevista y formato | Gráfico o lectura |
 |---|---|---|

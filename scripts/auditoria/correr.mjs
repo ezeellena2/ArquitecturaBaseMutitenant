@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, openSyn
 import { join, resolve } from 'node:path';
 import { catalogo, comparar, evaluar, validarRevision } from './motor.mjs';
 import { medir } from './github.mjs';
+import { carga, navegador, comprobarActualizacion } from './mediciones.mjs';
 import { html, markdown, csv } from './informe.mjs';
 
 const repo = resolve(import.meta.dirname,'../..');
@@ -34,15 +35,26 @@ const fd = openSync(lock,'wx');
 try {
   const archivo = join(carpeta,'evidencia.json');
   const evidencia = argumentos.includes('--sin-red') ? cargar(archivo) : await medir(corte,carpeta);
-  if (existsSync(archivo)) {
-    const previo = cargar(archivo);
-    if (previo.partes > evidencia.partes || previo.indicadores.length > evidencia.indicadores.length)
-      throw new Error('Faltan artefactos ya importados. Se conserva la medición anterior.');
-  }
+  if (existsSync(archivo)) comprobarActualizacion(cargar(archivo),evidencia);
   let casos = [...validarRevision(corte,evidencia)];
+  const medidas = [];
+  for (const [nombre,titulo,lector] of [
+    ['carga.md','k6 · Una réplica local',carga],
+    ['navegador.json','Chrome · Portada con datos simulados',texto=>navegador(JSON.parse(texto))],
+  ]) {
+    const ruta=join(carpeta,nombre);
+    if (!existsSync(ruta)) continue;
+    const perfil=cargar(join(carpeta,nombre+'.corte.json'));
+    validarRevision(corte,{...perfil,casos:[]});
+    const resultado = lector(readFileSync(ruta,'utf8'));
+    casos.push(...resultado.casos);
+    medidas.push({titulo,filas:resultado.medidas});
+  }
   const revision = join(carpeta,'revision.json');
   if (existsSync(revision)) {
-    const manual = validarRevision(corte,cargar(revision));
+    const revisado = cargar(revision);
+    const manual = validarRevision(corte,revisado);
+    if (revisado.medidas) medidas.push(...revisado.medidas);
     if (manual.some(c=>c.id==='A03.1' && c.estado==='falla' && c.detalle==='rapidas'))
       casos = casos.filter(c=>c.motivo!=='Falló el paso de pruebas rápidas del back.');
     if (manual.some(c=>c.id==='A03.1' && c.estado==='falla' && c.detalle==='vitest'))
@@ -55,7 +67,8 @@ try {
   const anterior = previos.filter(p=>p.fecha<evidencia.fecha).at(-1);
   const historial = [...previos,{id,corte,fecha:evidencia.fecha,areas:informe.areas,
     controles:informe.controles.map(({id,estado})=>({id,estado}))}].sort((a,b)=>a.fecha.localeCompare(b.fecha));
-  const datos = {...evidencia,...informe,id,historial,variaciones:comparar(informe,anterior)};
+  const datos = {...evidencia,...informe,id,medidas,historial,actualizado:new Date().toISOString(),
+    variaciones:comparar(informe,anterior)};
   const knip = join(carpeta,'knip.json');
   if (existsSync(knip)) {
     const r = cargar(knip);
@@ -70,7 +83,7 @@ try {
   guardar(carpeta,'controles.json',json(informe.controles));
   guardar(carpeta,'hallazgos.json',json(informe.hallazgos));
   for (const dir of [carpeta,raiz]) {
-    guardar(dir,'resumen.md',markdown(informe));
+    guardar(dir,'resumen.md',markdown(datos));
     guardar(dir,'mejoras.csv',csv(informe));
     guardar(dir,'resumen.json',json(datos));
     guardar(dir,'index.html',pagina);

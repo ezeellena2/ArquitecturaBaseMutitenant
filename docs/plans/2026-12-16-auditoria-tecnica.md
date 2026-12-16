@@ -79,7 +79,7 @@ Cada fase actualiza el resumen y emite un apartado de hallazgos, descartes justi
 | Método, catálogo, spec, plan y simulador en documentación | Preparados |
 | K0–K3 y V1 | Parcial. Cálculo, catálogo de la guía, historial por pareja, HTML, JSON, Markdown y CSV. Faltan inventario completo, esquemas formales, cortes de Gran escala y matriz de arquitectura |
 | B1–B2 y F1 | Parcial. Lectores de CI, pruebas xUnit y cobertura. Faltan conectores externos y mutantes |
-| B3–B5 y F2–F3 | Pendientes |
+| B3–B5 y F2–F3 | Parcial. Casos de integración por control, lectura de k6, presupuesto de entradas, Chrome y axe en portada. Quedan los recorridos completos, dos versiones reales, telemetría y recuperación integral |
 | Primera medición, dictamen y selección de mejoras | Empezó la medición con evidencia del CI. Quedan el dictamen y la priorización completa |
 
 La programación de herramientas y la auditoría son trabajos separados. La priorización produce una lista local para decidir. Crear tickets, corregir la aplicación o convertir indicadores en bloqueos del CI queda fuera de este plan.
