@@ -4,11 +4,12 @@
 set -euo pipefail
 
 mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
-if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.resx' 'docs/*.md' 'docs/*.mdx' \
+if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.cs' 'src/*.resx' 'docs/*.md' 'docs/*.mdx' \
   ':(icase,glob)**/appsettings*.json' ':(icase)*.log' ':(icase)*.binlog' ':(icase)*.trx' \
   ':(icase,glob)**/TestResults/**' ':(icase,glob)**/evidencia/**' ':(icase,glob)**/evidencias/**' \
   ':(icase,glob)**/recibos/**' ':(icase,glob)**/logs/**'; then exit 0; fi
 node scripts/arneses/reglas/cambio.mjs
+node scripts/arneses/reglas/comportamiento.mjs
 [ "${#archivos[@]}" -eq 0 ] && exit 0
 command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
 

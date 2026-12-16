@@ -12,10 +12,13 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Json;
 [Collection(ApiTestGroup.Name)]
 public sealed class EnumAndOffsetJsonTests(ApiFactory factory)
 {
-    [Fact]
-    public async Task Http_accepts_enum_names()
+    [Theory]
+    [InlineData("es-AR")]
+    [InlineData("en-US")]
+    public async Task Http_accepts_enum_names(string culture)
     {
         using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(culture);
         using var content = Json("""{"status":"Ready"}""");
         using var response = await client.PostAsync("/test/enum", content, TestContext.Current.CancellationToken);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));

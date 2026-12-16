@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { anclas, enlaces } from '../comun/markdown.mjs';
 import { planDe, resumenDeTests } from '../verificar.mjs';
+import { comandos as dirigidos, seleccionar } from '../reglas/comportamiento.mjs';
 
 // Señales de un ticket y de su diff. Se acumulan, nunca se elige una sola.
 const matriz = [
@@ -142,6 +143,9 @@ export function comandos(roots, rutas, cambios, riesgos) {
     for (const [p,lista] of porProyecto)
       agregar('back',['dotnet','test','--project','tests/'+p+'/'+p+'.csproj','--no-build','--',
         ...[...lista].flatMap(c=>['--filter-class',c])],'net');
+    const extra = seleccionar(cambios.filter(r=>r.startsWith('back/')).map(r=>r.slice(5)))
+      .filter(p=>!porProyecto.get(p.proyecto)?.has(p.proyecto+'.'+p.metodo.slice(0,p.metodo.lastIndexOf('.'))));
+    for (const cmd of dirigidos(extra,['--no-build'])) agregar('back',cmd,'net');
   }
   if (web) {
     const cli = (p,...args) => [process.execPath, 'node_modules/'+p,...args];

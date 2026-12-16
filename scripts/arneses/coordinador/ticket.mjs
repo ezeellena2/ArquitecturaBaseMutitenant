@@ -201,6 +201,13 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     + (excluidas.length ? '\nFuera de la copia y de la entrega · '+excluidas.length+' cambios ajenos.' : '');
   const rojo = accion==='rojo';
   const pasos = rojo ? pruebasRojas(roots,cambios) : comandos(roots,reserva.rutas,cambios,riesgos);
+  const vitest = pasos.find(p=>p.tipo==='web');
+  const selector = join(roots.front,'scripts/reglas/comportamiento.mjs');
+  if (!rojo && vitest && existsSync(selector)) {
+    const { seleccionar } = await import(pathToFileURL(selector).href);
+    const plan = seleccionar(cambios.filter(r=>r.startsWith('front/')).map(r=>r.slice(6)));
+    for (const {prueba} of plan) if (!vitest.cmd.includes(prueba)) vitest.cmd.push(prueba);
+  }
   if (accion==='verificar' || (accion==='entregar' && reserva.verificado)) {
     const presentes = cambios.filter(r=>existsSync(archivo(roots,r)));
     await comprobarTicket(roots.back,presentes,cambios.filter(r=>!presentes.includes(r)),

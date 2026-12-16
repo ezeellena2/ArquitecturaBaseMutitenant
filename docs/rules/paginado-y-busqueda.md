@@ -41,7 +41,7 @@ var page = await ordered.ToPagedResultAsync(request, cancellationToken);
 | Una columna buscable sin su índice trigram | la búsqueda recorre la tabla entera | `SearchIndexTests` |
 | Sustituir la búsqueda de texto por `Contains` o un patrón manual | puede cambiar el tratamiento de acentos y comodines | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa en lectores y repositorios ante `Contains(request.Search)` y `Like` o `ILike` sin escape explícito |
 | Repetir la fórmula de paginado por número y tamaño en un lector o repositorio | se pierden las guardas del total y del rango | el arnés frena el cálculo directo con `Page` y `PageSize` y avisa ante `new PagedResult<T>` |
-| Contar sobre una tabla que solo crece | el total cuesta cada vez más | la revisión (ningún test) |
+| Pedir el total de filas al recorrer por cursor una tabla que crece | el total cuesta cada vez más | `CursorPaginationTests` captura el SQL de las tres páginas del helper de cursor y rechaza `COUNT`. Revisá también los readers propios |
 
 ## Copiá de
 - `Infrastructure/Persistence/Readers/RoleReader.cs` y `Application/Models/Roles/ListRolesRequest.cs`; `Infrastructure/Persistence/Readers/CompanyReader.cs` para un listado con sus conteos por filtro.

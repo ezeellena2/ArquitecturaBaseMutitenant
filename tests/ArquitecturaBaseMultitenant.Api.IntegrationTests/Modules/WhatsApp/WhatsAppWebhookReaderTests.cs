@@ -208,16 +208,18 @@ public sealed class WhatsAppWebhookReaderTests
         Assert.True(result.IsSuccess);
         Assert.Equal("+541143215678", Assert.Single(result.Value.Messages).Sender);
         Assert.Empty(result.Value.MessageEchoes);
-        var warnings = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ToArray();
-        Assert.Equal(3, warnings.Length);
-        Assert.All(warnings, record =>
+        var records = logger.Collector.GetSnapshot();
+        Assert.Equal(3, records.Count(record => record.Level == LogLevel.Warning));
+        Assert.All(records, record =>
         {
+            Assert.DoesNotContain("541143215678", record.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(invalidFrom, record.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(invalidTo, record.Message, StringComparison.Ordinal);
             if (record.StructuredState is not null)
             {
                 Assert.All(record.StructuredState, field =>
                 {
+                    Assert.DoesNotContain("541143215678", field.Value ?? string.Empty, StringComparison.Ordinal);
                     Assert.DoesNotContain(invalidFrom, field.Value ?? string.Empty, StringComparison.Ordinal);
                     Assert.DoesNotContain(invalidTo, field.Value ?? string.Empty, StringComparison.Ordinal);
                 });

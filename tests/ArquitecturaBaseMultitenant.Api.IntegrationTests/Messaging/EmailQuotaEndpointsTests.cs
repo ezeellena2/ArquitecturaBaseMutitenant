@@ -7,8 +7,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -98,8 +100,11 @@ public sealed class EmailQuotaEndpointsTests(ApiFactory factory) : IClassFixture
         var first = await AccountJourney.RegisterAsync(factory, firstClient, Ct);
         var firstId = await OrganizationJourney.StageAsync(factory, first, "Primera con tope", Ct);
         await AccountJourney.AuthorizeAsync(firstClient, "business", Ct);
-        using var secondClient = Client();
-        var second = await AccountJourney.RegisterAsync(factory, secondClient, Ct);
+        // ApiFactory genera una clave por host. Las réplicas de la misma instalación comparten las huellas.
+        var key = factory.Services.GetRequiredService<IOptions<LoginCodeHashOptions>>().Value.HashKey;
+        await using var replica = factory.WithWebHostBuilder(builder => builder.UseSetting("Authentication:LoginCode:HashKey", key));
+        using var secondClient = replica.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var second = await AccountJourney.RegisterAsync(replica, secondClient, Ct);
         var secondId = await OrganizationJourney.StageAsync(factory, second, "Segunda con tope", Ct);
         await AccountJourney.AuthorizeAsync(secondClient, "business", Ct);
 
@@ -116,6 +121,10 @@ public sealed class EmailQuotaEndpointsTests(ApiFactory factory) : IClassFixture
             using var shared = await PlatformJourney.PostAsync(secondClient, "/api/users/invitations",
                 new { email = NewEmail(), roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct);
             await AssertLimitedAsync(shared, "second organization");
+            await ClearAsync(Key(MessageQuotaScope.Organization, firstId));
+            using var firstShared = await PlatformJourney.PostAsync(firstClient, "/api/users/invitations",
+                new { email = NewEmail(), roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct);
+            await AssertLimitedAsync(firstShared, "first organization");
         }
         finally
         {

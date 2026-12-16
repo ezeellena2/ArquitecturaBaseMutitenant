@@ -38,11 +38,11 @@
 | Qué | Por qué | Lo frena |
 |---|---|---|
 | Un `POST` que crea o envía sin `[Idempotent]`, o uno durable sin verificador | el reintento duplicaría | [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) y `IdempotentActionsTests`. Si el efecto no se deduce de la respuesta, lo confirma la revisión |
-| Generar la clave en cada envío | el reintento traería otra | la revisión (ningún test) |
-| Preguntar «¿ya existe?» sin reserva con índice único | dos pedidos simultáneos pasarían | la revisión (ningún test) |
+| Generar la clave en cada envío | el reintento traería otra | En el front, `useIdempotentMutation.test.ts` y `RoleEditorPage.test.tsx` distinguen reintentar de corregir la operación |
+| Preguntar «¿ya existe?» sin reserva con índice único | dos pedidos simultáneos pasarían | `AuditAndIdempotencyModelTests` exige unicidad. `IdempotencyTests` comprueba el 409, una ejecución y la respuesta repetida. `DurableIdempotencyTests` verifica de nuevo el acceso al repetir |
 | Guardar la respuesta antes de que el caso de uso confirme | un rollback dejaría un replay falso | `IdempotencyTests` |
 | `IdempotencyKey` o `BodyHash` en una tabla de negocio, o un vínculo durable propio | se duplica la pieza del núcleo | `DurableIdempotencyArchitectureTests` |
-| Confiar solo en deshabilitar el botón | no cubre reintentos ni dos pestañas | la revisión (ningún test) |
+| Confiar solo en deshabilitar el botón | no cubre reintentos ni dos pestañas | `IdempotencyTests` repite la misma clave desde otro cliente. Con claves distintas hace falta la restricción de negocio correspondiente |
 
 ## Copiá de
 - `Api/Idempotency/IdempotencyFilter.cs` · front `../ArquitecturaBaseMutitenantFront/src/shared/api/useIdempotentMutation.ts`.

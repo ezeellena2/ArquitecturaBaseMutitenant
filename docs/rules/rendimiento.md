@@ -41,7 +41,7 @@
 | Un trabajo recurrente que recorre todas las organizaciones sin descubrir antes cuáles | su costo crece con el total | `ScheduledJobDiscoveryArchitectureTests` |
 | `refetchInterval` o `for (let page = 1; ; page++)` en el front | sondeo por reloj y descargas enteras | `datos-y-api-guard.test.ts` |
 | Consultar opciones con el selector oculto o enviar un token en la URL de `EventSource` | genera pedidos inútiles o expone credenciales en los logs | el arnés del front avisa al reconocer apertura y consulta incondicional. Frena parámetros de autenticación explícitos en `new EventSource`. Revisá las URL armadas en otro lugar |
-| Verificar un cupo y escribir en un paso aparte | dos pasan a la vez | la revisión (ningún test) |
+| Comprobar un cupo estricto y escribir sin una reserva atómica ni exclusión que proteja ambos pasos | dos pasan a la vez | `FormWorkLeaseTests` y `WhatsAppCodeQuotaPersistenceTests` hacen competir dos pedidos por el último lugar |
 
 ## Copiá de
 - `Infrastructure/Persistence/Readers/RoleReader.cs` y `Infrastructure/Persistence/Readers/CompanyReader.cs`.

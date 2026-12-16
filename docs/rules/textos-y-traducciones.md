@@ -39,7 +39,7 @@ public static class ErrorTexts
 |---|---|---|
 | Un literal visible o usar `IStringLocalizer` | se pierde el circuito de traducción del tema | el [arnés del cambio](../guides/reglas-del-cambio.md) detecta `IStringLocalizer` y los literales en `WithMessage`. Los otros literales requieren revisión |
 | Una clave en un solo idioma, o argumentos distintos entre idiomas | el otro idioma muestra la clave o falla al formatear | el arnés compara las claves agregadas, editadas y retiradas en los pares de recursos de Application y Api. `ResourceParityTests` comprueba las familias registradas de Application |
-| Mandar el texto de un enum | el back manda el valor (`"Active"`) y el front lo traduce | la revisión (ningún test) |
+| Sustituir el código de un enum por su traducción en la API | el back manda el valor (`"Active"`) y el front lo traduce | `EnumAndOffsetJsonTests` confirma el mismo nombre en español e inglés. Revisá los campos que se construyen manualmente |
 | Tuteo, «tenant» o una palabra retirada en un resource | rompe el estilo del producto | el arnés frena «tenant» visible en ambos idiomas y respeta nombres como `{TenantName}`. `VoseoTests` y `RetiredWordsTests` revisan el vocabulario en Application |
 | Un texto del núcleo que nombra a un módulo | queda colgado al quitar el módulo | `CoreTextsNeutralTests` |
 

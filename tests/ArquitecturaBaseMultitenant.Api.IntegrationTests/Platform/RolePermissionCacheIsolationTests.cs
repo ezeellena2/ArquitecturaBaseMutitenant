@@ -73,6 +73,54 @@ public sealed class RolePermissionCacheIsolationTests
             .GetRequiredService<IRolePermissionCache>().GetOrganizationPermissionsAsync(other.Id, owner.UserId, Ct));
     }
 
+    [Fact]
+    public async Task Changing_a_role_refreshes_every_member_of_the_organization()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var ownerClient = Client(factory);
+        using var firstClient = Client(factory);
+        using var secondClient = Client(factory);
+        var owner = await AccountJourney.RegisterAsync(factory, ownerClient, Ct);
+        var first = await AccountJourney.RegisterAsync(factory, firstClient, Ct);
+        var second = await AccountJourney.RegisterAsync(factory, secondClient, Ct);
+        var space = await CreateSpaceAsync(factory, owner.UserId, false);
+        var people = new[] { first.UserId, second.UserId };
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(space.Id);
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var assigned = await work.ExecuteInTransactionAsync(async ct =>
+        {
+            var role = await db.Roles.SingleAsync(row => !row.IsSystemRole, ct);
+            foreach (var userId in people)
+            {
+                var member = Member.Invite(userId);
+                Assert.True(member.Activate(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime).IsSuccess);
+                db.Members.Add(member);
+                db.RoleAssignments.Add(RoleAssignment.Assign(member.Id, role.Id, role.Scope, null, null).Value);
+            }
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(assigned.IsSuccess);
+        foreach (var id in people)
+            Assert.Contains(Permissions.Roles.Read, await OrganizationAsync(factory, space.Id, id));
+
+        var changed = await work.ExecuteInTransactionAsync(async ct =>
+        {
+            var role = await db.Roles.SingleAsync(row => !row.IsSystemRole, ct);
+            return role.Update(role.Name, role.Description, role.Scope, null, [Permissions.Users.Read]);
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(changed.IsSuccess);
+        foreach (var id in people)
+        {
+            var fresh = await OrganizationAsync(factory, space.Id, id);
+            Assert.DoesNotContain(Permissions.Roles.Read, fresh);
+            Assert.Contains(Permissions.Users.Read, fresh);
+        }
+    }
+
     private static async Task<IReadOnlyList<string>> OrganizationAsync(ApiFactory factory, Guid tenantId, Guid userId)
     {
         await using var scope = factory.Services.CreateAsyncScope();

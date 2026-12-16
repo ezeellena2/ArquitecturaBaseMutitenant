@@ -29,7 +29,8 @@ public sealed class IdempotencyTests(ApiFactory factory)
         var body = new IdempotencyTestRequest(probe.Id, "uno");
 
         using var first = await SendAsync(client, "create", body, key);
-        using var replay = await SendAsync(client, "create", body, key);
+        using var anotherClient = factory.CreateClient();
+        using var replay = await SendAsync(anotherClient, "create", body, key);
 
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         Assert.Equal(new Uri($"/test/idempotency/resources/{probe.Id:D}", UriKind.Relative), first.Headers.Location);

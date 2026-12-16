@@ -2,6 +2,8 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
+[Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+
 ## Qué falta comprobar
 
 Cada ficha tiene al menos un control automático. Una sola ficha puede reunir varias obligaciones. Por ejemplo, el arnés reconoce una escritura directa en `AuditEntries`. Para comprobar si el historial ocultó el correo de la persona hay que mirar qué quedó guardado después de la operación.
@@ -14,6 +16,69 @@ Cada ficha tiene al menos un control automático. Una sola ficha puede reunir va
 | ¿El cambio tiene sentido para quien usa la pantalla? | Revisá el flujo real, la accesibilidad, los textos y el diseño en el navegador. |
 
 Para ubicar controles pendientes en el back, buscá `ningún test` en las tablas de las [fichas](../rules/README.md). Es una marca de revisión manual. Una misma fila puede reunir más de un caso y tener cobertura parcial en otro control. Para decidir qué automatizar primero, priorizá el aislamiento, los permisos, los reintentos y el tratamiento de datos personales.
+
+## Los 23 casos de comportamiento
+
+Si cambiás `IdempotencyStore.cs`, dos pruebas intentan repetir un pedido. Si solo editás su ficha, ninguna de las dos arranca. **La unidad de selección es el archivo de producción preparado en Git.** Dos archivos pueden activar el mismo caso. El arnés elimina las repeticiones y muestra el número de caso en la terminal.
+
+```mermaid
+flowchart TD
+  A["Cambio preparado o archivos del ticket"] --> B{"¿Hay una fuente del catálogo?"}
+  B -->|No| C["Sin pruebas de comportamiento adicionales"]
+  B -->|Sí| D["Agrupar y quitar repetidos"]
+  D --> E["Back · métodos de xUnit por proyecto"]
+  D --> F["Front · archivos de Vitest afectados"]
+  E --> G{"¿Pasaron las pruebas elegidas?"}
+  F --> G
+  G -->|Sí| H["Continúa el cierre"]
+  G -->|No| I["Se frena el cierre y se ve el error en la terminal"]
+  style C fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  style H fill:#dcfce7,stroke:#15803d,color:#14532d
+  style I fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+```
+
+### Qué se comprueba
+
+| Caso | Cambio de ejemplo | Resultado que se exige |
+|---|---|---|
+| 1 · [Archivos privados](../rules/archivos.md) | Descarga en Formularios o WhatsApp | Sin sesión se recibe 401. Otra organización no puede abrir el adjunto. La descarga exige el vínculo correcto. |
+| 2 · [Permisos en caché](../rules/cache.md) | Etiquetas o permisos de roles | Dos miembros que ya consultaron el rol ven los permisos nuevos después del commit. |
+| 3 · [Carga fallida](../rules/cache.md) | Carga de caché compartida | Tras una excepción se vuelve a consultar. La siguiente lectura reutiliza la respuesta exitosa. |
+| 4 · [Generaciones](../rules/cache.md) | Lectura de versiones de caché | Una escritura sin confirmar queda fuera de la lectura. Una carga que cruza un commit descarta el valor anterior. |
+| 5 · [Dos versiones](../rules/cache.md) | Etiquetas y claves de roles | Una escritura que omite la etiqueta deja el valor anterior. Avanzarla permite leer el nuevo. Revisá el orden del despliegue. |
+| 6 · [Estado de cuenta](../rules/concurrencia.md) | Acciones de Plataforma | Suspender, reactivar, cerrar sesiones o pedir la baja funciona sin enviar la versión de una ficha de edición. |
+| 7 · [Edición en el front](../rules/concurrencia.md) | Formulario de edición o editor de Roles | Una relectura en segundo plano conserva la versión del borrador. Un cambio ajeno produce 409. |
+| 8 · [Correo](../rules/cuotas.md) | Contadores de invitaciones | Dos instancias de la API comparten el límite global. Agotar solo el de una organización deja enviar a la otra. |
+| 9 · [Cuota de ruta](../rules/cuotas.md) | Validación de una clave del asistente | El 429 deja intacto el contador de llamadas al proveedor simulado. |
+| 10 · [Baja](../rules/datos-personales.md) | Ciclo de cuenta y procesamiento | Antes de vencer la gracia se impide completar la baja. Al vencer se permite y ya no se puede cancelar. |
+| 11 · [Métodos de ingreso](../rules/datos-personales.md) | Alta, verificación y retiro | El método pendiente exige prueba de posesión. Se protege el último método propio activo. |
+| 12 · [Identidad del correo](../rules/emails.md) | Normalizador de direcciones | Se conservan los puntos y el sufijo con `+` incluso en Gmail. |
+| 13 · [Comparación de correos](../rules/emails.md) | Registro o búsqueda del método | Las formas equivalentes se comparan normalizadas. Cambiar mayúsculas no permite registrar otra cuenta. |
+| 14 · [Reintento en el front](../rules/idempotencia.md) | Mutación o alta de un rol | Reintentar tras un corte conserva la clave. Corregir la operación puede requerir una nueva. |
+| 15 · [Reserva](../rules/idempotencia.md) | Índice, filtro o servicio durable | La reserva es única. Dos pedidos con la misma clave en el mismo alcance ejecutan una vez y el concurrente recibe 409. |
+| 16 · [Repetición desde otro cliente](../rules/idempotencia.md) | Almacén de idempotencia | El segundo cliente recupera el resultado y la ubicación de la creación. El efecto se produce una sola vez. |
+| 17 · [Ventana de WhatsApp](../rules/modulos.md) | Chat o envío en cola | La ventana está abierta justo antes de las 24 horas. Al cumplirse el plazo, el envío libre se rechaza sin llamar a Meta. |
+| 18 · [Porcentajes](../rules/numeros-y-moneda.md) | Campo, formateador o presupuesto del asistente | Para 12,5 % se emite `0.125`. La API devuelve el gasto guardado dividido por el presupuesto, incluso si supera el 100 %. |
+| 19 · [Paginado](../rules/paginado-y-busqueda.md) | Consulta común por cursor | Cada una de las tres páginas emite una consulta sin `COUNT`, incluida la primera. |
+| 20 · [Último cupo](../rules/rendimiento.md) | Reservas de Formularios o códigos de WhatsApp | Dos pedidos compiten por el último lugar y solo uno lo obtiene. |
+| 21 · [Teléfonos en logs](../rules/telefonos.md) | Lector del webhook | El teléfono completo queda fuera del mensaje y de los campos estructurados del log. |
+| 22 · [Textos opcionales](../rules/textos-libres.md) | Guardado del perfil | Tanto el vacío como los espacios se releen como `null`. |
+| 23 · [Enums](../rules/textos-y-traducciones.md) | Configuración de JSON | En español e inglés la API conserva el mismo código. El front traduce la etiqueta. |
+
+### Cómo ver la selección
+
+Desde la raíz de cada repositorio, después de preparar los archivos, podés anticipar qué va a correr.
+
+| Repositorio | Vista previa | Mapa de archivos y pruebas |
+|---|---|---|
+| Back | `node scripts/arneses/reglas/comportamiento.mjs --listar` | [Métodos de xUnit](../../scripts/arneses/reglas/comportamiento.mjs) |
+| Front | `node scripts/reglas/comportamiento.mjs --listar` | [Archivos de Vitest](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/comportamiento.mjs) |
+
+Sin `--listar` se ejecuta la selección. Si la lista queda vacía, el comando termina sin abrir un ejecutor de pruebas. El hook lo hace automáticamente después del control estático. Cuando hay cambios de código sin preparar, usa una copia temporal del índice en `.local/` y la retira al terminar. Al verificar un ticket se usa su copia con los cambios reservados y se conservan las pruebas dirigidas de la tarea.
+
+**Costo y fallas.** Las pruebas de integración pueden levantar PostgreSQL y Redis con Docker. Los proveedores externos se simulan. Si falta una dependencia o falla una prueba, el detalle queda en la terminal y se frena el commit. Las suites de CI mantienen su alcance habitual.
+
+**Límites.** El catálogo sigue las rutas indicadas. Al crear otra pantalla, reader o módulo, agregá su prueba y su asociación. En el caso 5 se simula un escritor que omite el avance de la etiqueta. La secuencia de publicación se revisa con la [guía de migraciones](migracion.md). En el 10, [Exportar mis datos](../features/identidad.md) todavía no tiene ruta. En el 18, cada campo persistido debe probar su escala al guardar y releer. La regla de los archivos privados también requiere revisar que el almacenamiento externo no exponga enlaces directos.
 
 ## Los 13 casos de revisión manual
 
@@ -65,7 +130,11 @@ flowchart TD
   F --> G["Corregí y volvé a preparar"]
   G --> A
   E -->|No| H["Muestra los avisos si los hay"]
-  H --> C
+  H --> K{"¿Se seleccionaron pruebas?"}
+  K -->|No| C
+  K -->|Sí| L{"¿Pasaron?"}
+  L -->|Sí| C
+  L -->|No| F
   classDef freno fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
   classDef aviso fill:#fef3c7,stroke:#b45309,color:#78350f
   classDef sigue fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -470,6 +539,6 @@ Desde la raíz del backend, prepará en Git las líneas que querés incluir. Ele
 | Revisar el último commit | `node scripts/arneses/reglas/cambio.mjs --ultimo` |
 | Generar un informe local del cambio preparado | `node scripts/arneses/arnes.mjs reglas --detectar` |
 
-El control usa Git y Node. Puede reconocer una llamada escrita en el código sin compilar, levantar servicios ni consultar un modelo. Para comprobar que dos organizaciones sigan aisladas, que un reintento no duplique un envío o que un listado no consulte una vez por fila, hacen falta pruebas de comportamiento y revisión.
+El análisis estático usa Git y Node. Para ver también qué pruebas ejecutaría el hook, consultá la [selección de comportamiento](#cómo-ver-la-selección). Los flujos nuevos necesitan su prueba dirigida y la revisión de los permisos, los efectos y el costo de las consultas.
 
 [Cómo se organizan las reglas](../architecture/arnes.md) · [Agregar un arnés](agregar-un-arnes.md) · [Guía de tickets](../../scripts/arneses/README.md#flujo-de-un-ticket)

@@ -17,6 +17,7 @@ public sealed class AccountProfileNamesTests(ApiFactory factory)
     [InlineData("  Jose\u0301  Luis  ", "  de  la Cruz  ", "José Luis", "de la Cruz", "José Luis de la Cruz")]
     [InlineData("Lucía", null, "Lucía", null, "Lucía")]
     [InlineData(null, "Fernández", null, "Fernández", "Fernández")]
+    [InlineData("", "", null, null, null)]
     [InlineData("  ", "\t", null, null, null)]
     public async Task Parts_are_independent_optional_normalized_and_persist_the_full_name(
         string? firstName, string? lastName, string? expectedFirst, string? expectedLast, string? expectedDisplay)

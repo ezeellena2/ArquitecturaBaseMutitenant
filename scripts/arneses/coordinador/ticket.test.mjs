@@ -9,9 +9,18 @@ import { preparar } from './cola.mjs';
 import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
 import { afecta } from './alcance.mjs';
-import { analizar, exigirResultado } from './controles.mjs';
+import { analizar, comandos, exigirResultado } from './controles.mjs';
 import { consumo, resumir } from './metricas.mjs';
 import { exigirRojo } from './entrega.mjs';
+
+test('el cierre suma solo métodos de las fuentes cambiadas y respeta la clase que ya corre', () => {
+  const roots = { back:raizBackPorDefecto(), front:'' };
+  const reserva = ['back/tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ValueObjects/EmailTests.cs'];
+  const plan = comandos(roots,reserva,['back/src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs'],{controles:[]});
+  const metodos = plan.flatMap(p => p.cmd).filter(arg => arg.includes('SignupTests.'));
+  assert.equal(metodos.length,1);
+  assert.equal(plan.flatMap(p => p.cmd).filter(arg => arg.includes('EmailTests.')).length,0);
+});
 
 const key = 'KAN-90001';
 const service = 'back/src/App.Application/Services/Forms/ReadingService.cs';

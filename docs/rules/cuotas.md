@@ -36,8 +36,8 @@
 | Contar pedidos con `UseRateLimiter`, `[EnableRateLimiting]` o un limitador por proceso | cada réplica admitiría su propio cupo | el [arnés](../guides/reglas-del-cambio.md) reconoce los atajos y avisa si se retira un perfil. `BannedSymbols.txt` prohíbe los dos primeros |
 | Un perfil fuera de `RateLimitProfile` | el contrato y la pantalla de Plataforma son cerrados | `PlatformRateLimitsTests` |
 | Partir por algo que elige el cliente (un header, el subdominio) o guardar la IP completa | se esquiva o expone datos | `DistributedRateLimitTests` |
-| Un tope de correo por proceso, o uno por organización sin el global | el cupo es de la cuenta que manda | la revisión (ningún test) |
-| Llamar al proveedor antes de admitir la cuota de la ruta | se gasta sin permiso | la revisión (ningún test) |
+| Un tope de correo por proceso, o uno por organización sin el global | el cupo es de la cuenta que manda | `EmailQuotaEndpointsTests` prueba dos organizaciones en dos instancias de la API con el mismo almacenamiento y la misma [clave para las huellas](../despliegue/identidad-y-certificados.md) |
+| Llamar al proveedor antes de admitir la cuota de la ruta | se gasta sin permiso | `AssistantRateLimitTests` verifica el 429 sin otra llamada al validar la clave del proveedor |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|

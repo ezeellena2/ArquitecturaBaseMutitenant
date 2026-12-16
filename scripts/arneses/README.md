@@ -18,6 +18,8 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 ## Reglas del cambio
 
+Los [23 casos de comportamiento](../../docs/guides/reglas-del-cambio.md#los-23-casos-de-comportamiento) usan los catálogos del [back](reglas/comportamiento.mjs) y el [front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/comportamiento.mjs). El hook elige por ruta de producción preparada. En el back, `node scripts/arneses/reglas/comportamiento.mjs --listar` muestra los métodos y sin la opción los ejecuta. En el front, usá `node scripts/reglas/comportamiento.mjs --listar`. En tickets se agregan a la verificación de los cambios reservados. Las pruebas de integración requieren Docker.
+
 Los [13 casos revisados](../../docs/guides/reglas-del-cambio.md#los-13-casos-de-revisión-manual) se integran en el control existente. Una alta de evidencia se identifica por la ruta, sin analizar el adjunto para clasificarlo. Para `appsettings*.json` se inspeccionan las activaciones explícitas de detalle de errores en las líneas del cambio. Los diagnósticos omiten los valores de configuración y las URL.
 
 El front tiene su propio [hook](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) y [control](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/cambio.mjs). En ese repo, usá `node scripts/reglas/cambio.mjs` o agregá `--ultimo` para revisar el último commit. El coordinador usa ese mismo módulo sobre la reserva. En GitHub buscá **CI → Summary → Reglas del cambio del front**. La [guía de los dos repos](../../docs/guides/reglas-del-cambio.md) explica qué se comprueba antes del commit y qué requiere ejecutar las pruebas.

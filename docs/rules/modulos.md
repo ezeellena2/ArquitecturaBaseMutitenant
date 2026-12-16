@@ -39,7 +39,7 @@
 | Mezclar en un controller la ruta global instalada y la habilitación por organización, u omitir ambas | la disponibilidad depende del tipo de ruta | el arnés revisa la declaración y `ModuleControllersTests` comprueba el catálogo, la categoría y los permisos de las rutas globales |
 | Un texto del núcleo que nombra un módulo | quedaría al quitarlo | `CoreTextsNeutralTests` |
 | Algo de afuera que usa el módulo y no figura en su guía de retiro | el retiro rompería el build | `ModuleRemovalGuideTests` |
-| Un mensaje libre fuera de la ventana de 24 horas | Meta lo rechaza | la revisión (ningún test) |
+| Un mensaje libre al cumplirse 24 horas desde el último mensaje entrante o después | Meta lo rechaza | `WhatsAppPhoneEchoTests` comprueba el instante de cierre. `WhatsAppInboxTests` y `WhatsAppOutboxTests` prueban el rechazo y la ausencia de envío al vencer |
 | Cambiar las variables o la categoría de una plantilla aprobada (se crea otra con sufijo `_v2`; corregir solo el texto se edita en Meta) | rompe los envíos en curso | la revisión (ningún test) |
 
 ## Copiá de

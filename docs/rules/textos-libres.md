@@ -36,7 +36,7 @@
 |---|---|---|
 | Repetir `.Trim()` en una entrada JSON ya limpia | el conversor ya recortó los bordes | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa en campos de texto reconocidos del pedido |
 | Un largo escrito como número (`HasMaxLength(100)`, `MaxLength(100)`) | la base, el validador y el front se desalinean | el arnés y `TextLimitsTests` reconocen llamadas con primer argumento numérico |
-| Guardar `""` como «sin dato» | «sin dato» es `null` | la revisión (ningún test) |
+| Persistir `""` como ausencia de un texto opcional | «sin dato» es `null` | `AccountProfileNamesTests` guarda vacíos y espacios y relee `null`. Una orden de limpiar en el contrato puede usar `""` |
 | `[RawText]` en texto libre que se muestra | llegaría con invisibles y espacios | el arnés avisa en nombres, títulos, descripciones, comentarios, notas y mensajes reconocibles |
 ## Copiá de
 - `Application/Common/Text/TextNormalizer.cs` · `Api/Json/NormalizedStringJsonConverter.cs`

@@ -50,6 +50,9 @@ public sealed class WhatsAppPhoneEchoTests
         Assert.False(chat.AwaitingReply);
         Assert.Null(chat.WaitingSinceUtc);
         Assert.Equal(windowBefore, chat.WindowOpenUntilUtc);
+        var closes = BaseTime.AddMinutes(1).AddHours(24);
+        Assert.True(chat.IsWindowOpen(closes.AddTicks(-1)));
+        Assert.False(chat.IsWindowOpen(closes));
         Assert.Equal((teamId, (Guid?)null, (DateTime?)null), (chat.TeamId, chat.AssigneeUserId, chat.TakenAtUtc));
         Assert.Equal("Hola, te ayudo", chat.LastMessagePreview);
 

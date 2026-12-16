@@ -113,10 +113,12 @@ public sealed class CursorPaginationTests(ApiFactory factory)
             await fixture.AddAsync(tenantId, ids[index], $"Fila {index}", baseline.AddMinutes(-index), cancellationToken);
         }
 
+        capture.Clear();
         var first = await fixture.Rows.ToCursorResultAsync(
             new WidgetCursorRequest { Limit = 1 }, widget => widget.CreatedAtUtc, widget => widget.Id,
             cancellationToken);
         Assert.NotNull(first.NextCursor);
+        var firstSql = Assert.Single(capture.Commands);
 
         capture.Clear();
         var second = await fixture.Rows.ToCursorResultAsync(
@@ -134,6 +136,8 @@ public sealed class CursorPaginationTests(ApiFactory factory)
         Assert.Equal([ids[0]], first.Items.Select(widget => widget.Id));
         Assert.Equal([ids[1]], second.Items.Select(widget => widget.Id));
         Assert.Equal([ids[2]], third.Items.Select(widget => widget.Id));
+        Assert.All(new[] { firstSql, secondSql, thirdSql }, sql =>
+            Assert.DoesNotMatch(@"(?i)\bcount\s*\(", sql));
         Assert.Equal(secondSql, thirdSql);
         Assert.DoesNotContain(ids[0].ToString("D"), secondSql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(ids[1].ToString("D"), thirdSql, StringComparison.OrdinalIgnoreCase);

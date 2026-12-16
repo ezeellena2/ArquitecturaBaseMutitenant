@@ -32,8 +32,8 @@ public static Result<Email> Parse(string? value, string field)
 |---|---|---|
 | Un `string` suelto para un correo en una entidad, un modelo o una respuesta | se saltea la normalización | [arnés del cambio](../guides/reglas-del-cambio.md) y `EmailPropertyTests` para propiedades públicas terminadas en `Email` |
 | Validar o normalizar por cuenta propia | ya lo resuelve `Email.Create` | el arnés avisa ante usos de `Regex.IsMatch`, `.EmailAddress()` o conversión manual a minúsculas en Application |
-| Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail | mezclarían personas distintas | la revisión (ningún test) |
-| Comparar sin normalizar | dos escrituras del mismo correo no coinciden | la revisión (ningún test) |
+| Trucos de un proveedor, como sacar los puntos o lo que va después del `+` en Gmail | mezclarían personas distintas | `EmailTests` conserva puntos y sufijos también en Gmail |
+| Comparar sin normalizar | dos escrituras del mismo correo no coinciden | `EmailTests` comprueba igualdad y `SignupTests` rechaza otra alta con distintas mayúsculas |
 | Mostrar un correo completo en un log | es un dato personal: va `PersonalDataMask.Email` (`lu•••@gmail.com`) | `SensitiveToStringLoggingTests` (solo los contratos), la revisión |
 
 | Excepción | Dónde | Motivo |

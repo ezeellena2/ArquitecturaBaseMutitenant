@@ -41,8 +41,8 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 | Responder 204 a un guardado con `version` que deja el recurso editable, o devolver una versión releída | la pantalla tomaría una versión que no vio | `VersionedContractTests` comprueba el contrato declarado. La revisión comprueba el origen de la versión |
 | Incrementar a mano la versión de una entidad `IVersioned` | `xmin` ya la lleva | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta incrementos explícitos y avisa si se retira la versión del contrato |
 | Atrapar `DbUpdateConcurrencyException` en un servicio para reintentar | se pierde el cambio del otro | el arnés avisa de la captura y la revisión comprueba qué hace |
-| Pedir `version` en las transiciones de la cuenta sin formulario (suspender, reactivar, cerrar sesiones, la baja) | un ingreso daría un 409 falso; las protege su estado bajo el lock | la revisión (ningún test) |
-| En el front, guardar con la versión de una relectura posterior | pisa el cambio del otro sin 409 | la revisión (ningún test) |
+| Pedir `version` en las transiciones de la cuenta sin formulario (suspender, reactivar, cerrar sesiones, la baja) | un ingreso daría un 409 falso; las protege su estado bajo el lock | `PlatformAccountStateTests` y `PlatformAccountDeletionTests` ejecutan las acciones sin versión del formulario |
+| En el front, guardar con la versión de una relectura posterior | pisa el cambio del otro sin 409 | En el front, `useEditForm.test.tsx` y `RoleEditorPage.test.tsx` conservan la base y prueban el conflicto |
 
 ## Copiá de
 - `Domain/Common/IVersioned.cs` y `Infrastructure/Persistence/Configurations/Tenant/RoleConfiguration.cs`.

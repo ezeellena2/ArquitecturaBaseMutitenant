@@ -32,10 +32,10 @@
 | Una clave armada a mano con `t:`, `s:`, `u:` o `p:` fuera de `CacheKeys` (y de `AdvisoryLockKeys`, que arma las de los locks) | se pierde el alcance de la organización | `CacheArchitectureTests` |
 | `IMemoryCache`, `MemoryCache`, `MemoryDistributedCache` o `AddMemoryCache` | una copia local que otra copia no invalida | `BannedSymbols.txt` (rompe el build) |
 | Invalidar a mano desde el servicio | depender de un borrado posterior al commit deja una ventana de lecturas viejas. Al confirmar la generación con los datos, las claves anteriores dejan de usarse aunque falle la limpieza de Redis | el arnés avisa por `RemoveByTagAsync` fuera del adaptador y la revisión confirma el alcance |
-| Una etiqueta por persona para datos que cambian por organización | un cambio del rol no llega a todos | la revisión (ningún test) |
-| Guardar la falla de un proveedor externo (un padrón caído) | el próximo pedido no vuelve a probar | la revisión (ningún test) |
-| Leer las generaciones con el contexto de quien llama | vería lo que todavía no se confirmó | la revisión (ningún test) |
-| Leer de una caché nueva en el mismo despliegue que suma su etiqueta a `CacheTags.Changed`, si una tabla vieja escribe sus datos | la versión anterior guarda sin avanzarla; el avance va un despliegue antes ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)) | la revisión (ningún test) |
+| Una etiqueta por persona para datos que cambian por organización | un cambio del rol no llega a todos | `RolePermissionCacheIsolationTests` comprueba que un cambio del rol alcance a dos miembros |
+| Guardar la falla de un proveedor externo (un padrón caído) | el próximo pedido no vuelve a probar | `DistributedCacheTests` prueba una carga fallida y el reintento. Distinguí una respuesta vacía válida de una falla devuelta como dato |
+| Leer las generaciones con el contexto de quien llama | vería lo que todavía no se confirmó | `DistributedCacheTests` lee con una generación sin confirmar y cruza una carga con un commit |
+| Leer de una caché nueva en el mismo despliegue que suma su etiqueta a `CacheTags.Changed`, si una tabla vieja escribe sus datos | la versión anterior guarda sin avanzarla; el avance va un despliegue antes ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)) | `RolePermissionCacheIsolationTests` reproduce una escritura sin avance y otra lectura tras avanzarla. El orden entre versiones requiere revisar el despliegue |
 | Filtrar lo que se guarda por el catálogo que conoce esta versión | la otra versión perdería lo que solo ella conoce; se guarda lo leído y cada una filtra al usarlo | `PermissionInclusionAdversarialTests` |
 
 ## Copiá de

@@ -98,7 +98,7 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             { outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), options: new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: clock.GetUtcNow().UtcDateTime.AddHours(48))); return Task.FromResult(Result.Success()); }, CommitPolicy.OnSuccess, Ct);
             id = Assert.Single(context.OutboxMessages.Local).Id;
         }
-        clock.Advance(TimeSpan.FromHours(25));
+        clock.Advance(TimeSpan.FromHours(24));
         await using var read = host.Services.CreateAsyncScope();
         var processor = read.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
         Assert.Equal(1, await processor.ProcessOnceAsync([sender], Ct)); Assert.Equal(0, await processor.ProcessOnceAsync([sender], Ct));

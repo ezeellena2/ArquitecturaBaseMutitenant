@@ -1,0 +1,137 @@
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { conIndice } from './indice.mjs';
+
+// Los números coinciden con la guía. Rutas exactas, sin adivinar por palabras en el diff.
+const producto = 'ArquitecturaBaseMultitenant.';
+const integracion = 'Api.IntegrationTests';
+const dominio = 'Domain.UnitTests';
+function prueba(caso, fuentes, metodo, proyecto = integracion, parte) {
+  return { caso, metodo, proyecto: producto+proyecto, parte,
+    fuentes: fuentes.map(f => 'src/'+producto+f+'.cs') };
+}
+
+const archivos = ['Api/Files/StoredFileResults','Application/Services/Files/StoredFileService'];
+const cache = ['Infrastructure/Caching/SharedCache','Infrastructure/Caching/HybridCacheExtensions'];
+const etiquetas = ['Infrastructure/Caching/CacheTags','Infrastructure/Caching/CacheGenerationInterceptor',
+  'Infrastructure/Caching/CacheTagCollector'];
+const permisos = ['Infrastructure/Caching/RolePermissionCache','Infrastructure/Persistence/Readers/RoleReader'];
+const cuenta = ['Api/Controllers/Platform/PlatformAccountsController','Domain/Users/AccountLifecycle'];
+const baja = ['Application/Services/Legal/AccountDeletionService','Application/Services/Legal/AccountDeletionScheduler',
+  'Application/Services/Legal/AccountDeletionRequester','Api/Controllers/Account/AccountDeletionController'];
+const metodos = ['Domain/Authentication/LoginMethod','Application/Services/Identity/LoginMethodEditor',
+  'Application/Services/Identity/AccountLoginMethodsService','Api/Controllers/Account/AccountLoginMethodsController'];
+const correo = ['Domain/ValueObjects/Email'];
+const reserva = ['Api/Idempotency/IdempotencyFilter','Infrastructure/Idempotency/IdempotencyStore',
+  'Infrastructure/Persistence/Configurations/Platform/IdempotencyKeyConfiguration'];
+
+export const catalogo = [
+  prueba(1, [...archivos,'Api/Modules/Forms/Controllers/BusinessFormRecordsController',
+    'Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Files','Application/Modules/Forms/Services/FormRecordQueryService'],
+    'Modules.Forms.FormRecordIsolationTests.File_routes_require_the_exact_private_link_and_deliver_only_the_verified_variant',
+    integracion, '.FileDownloads'),
+  prueba(1, [...archivos,'Api/Modules/WhatsApp/Controllers/WhatsAppConversationsControllerBase',
+    'Application/Modules/WhatsApp/Services/WhatsAppChatFileReadService','Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatFileReader'],
+    'Modules.WhatsApp.WhatsAppInboxTests.Attachment_is_projected_only_in_detail_and_only_its_inbox_can_open_it',
+    integracion, '.Files'),
+  prueba(2, [...permisos,...etiquetas,'Domain/Authorization/Role','Domain/Authorization/RoleAssignment'],
+    'Platform.RolePermissionCacheIsolationTests.Changing_a_role_refreshes_every_member_of_the_organization'),
+  prueba(3, [...cache,'Infrastructure/Caching/CacheEntry'],
+    'Persistence.DistributedCacheTests.A_failed_load_is_retried_and_only_the_recovered_value_is_cached'),
+  prueba(4, [...cache,...etiquetas,'Infrastructure/Caching/TenantStatusCache'],
+    'Persistence.DistributedCacheTests.A_reader_inside_a_transaction_uses_the_committed_generation'),
+  prueba(4, [...cache,...etiquetas],
+    'Persistence.DistributedCacheTests.A_load_that_crosses_a_commit_never_caches_the_old_value_under_the_new_generation'),
+  prueba(5, [...permisos,...etiquetas,'Infrastructure/Caching/CacheKeys'],
+    'Platform.RolePermissionCacheIsolationTests.Legacy_entries_are_ignored_role_changes_advance_the_cache_and_other_tenants_are_isolated'),
+  prueba(6, [...cuenta,'Application/Services/Platform/PlatformAccountStateService'],
+    'Platform.PlatformAccountStateTests.Suspension_revokes_every_session_reactivation_restores_access_and_revoke_keeps_the_state'),
+  prueba(6, [...cuenta,'Application/Services/Platform/PlatformAccountDeletionService'],
+    'Platform.PlatformAccountDeletionTests.An_active_account_goes_to_pending_deletion_with_the_operator_and_the_person_can_cancel'),
+  prueba(8, ['Application/Services/Messaging/EmailQuotaGuard','Application/Services/Messaging/MessageQuotaGuard',
+    'Infrastructure/Persistence/Repositories/MessageQuotaRepository','Domain/Messaging/MessageQuotaWindow'],
+    'Messaging.EmailQuotaEndpointsTests.Each_organization_has_its_own_limit_and_the_global_is_shared'),
+  prueba(9, ['Api/Modules/Assistant/AssistantNewKeyRateLimitFilter','Api/RateLimiting/RateLimitMiddleware',
+    'Infrastructure/Caching/RedisWindowQuotaCounter','Infrastructure/Persistence/WindowQuotaCounter'],
+    'Modules.Assistant.AssistantRateLimitTests.A_new_key_over_its_quota_never_reaches_the_provider_and_keeping_the_key_is_free'),
+  prueba(10, ['Domain/Users/AccountLifecycle'],
+    'Users.AccountLifecycleTests.Grace_boundary_cannot_be_cancelled_and_can_be_completed', dominio),
+  prueba(10, baja, 'Legal.AccountDeletionTests.Request_commits_grace_and_revokes_consumer_business_and_cookie_sessions'),
+  prueba(10, ['Infrastructure/BackgroundJobs/AccountDeletionJob','Infrastructure/Persistence/Repositories/AccountDeletionRepository',
+    'Application/Services/Legal/AccountDeletionProcessor','Application/Services/Legal/AccountDeletionProcessingService'],
+    'Legal.AccountDeletionProcessingTests.Durable_claim_resumes_partial_cleanup_and_anonymizes_pending_or_suspended_once'),
+  prueba(11, [...metodos,'Application/Services/Identity/LoginMethodVerifier','Application/Services/Identity/LoginMethodIssuer'],
+    'Identity.AccountMethodsHttpTests.An_unverified_reservation_is_preserved_until_proof_and_its_code_keeps_attempts_and_resends'),
+  prueba(11, [...metodos,'Application/Services/Identity/LoginMethodGuard'],
+    'Identity.AccountSessionActionsTests.Primary_and_removal_need_no_ticket_and_keep_a_verified_primary_and_the_last_method'),
+  prueba(12, correo, 'ValueObjects.EmailTests.Dots_and_plus_tags_are_part_of_the_identity_even_for_gmail', dominio),
+  prueba(13, correo, 'ValueObjects.EmailTests.Emails_with_the_same_normalized_value_are_equal', dominio),
+  prueba(13, [...correo,'Application/Services/Auth/SignupPolicy','Application/Services/Auth/SignupCodeRequester',
+    'Infrastructure/Persistence/Readers/LoginMethodReader','Api/Json/EmailJsonConverter'],
+    'Auth.SignupTests.Existing_email_with_different_case_is_rejected_without_creating_second_account'),
+  prueba(15, reserva, 'Api.IdempotencyTests.Parallel_requests_with_the_same_key_execute_once_and_replay_the_response'),
+  prueba(15, ['Infrastructure/Persistence/Configurations/Platform/IdempotencyKeyConfiguration','Infrastructure/Idempotency/IdempotencyKey'],
+    'Persistence.AuditAndIdempotencyModelTests.Idempotency_keys_use_platform_and_enforce_uniqueness_even_without_a_tenant'),
+  prueba(15, ['Api/Idempotency/IdempotencyDurableAttribute','Application/Services/Idempotency/DurableIdempotencyService',
+    'Application/Services/Idempotency/DurableIdempotencyWriter','Infrastructure/Persistence/Repositories/DurableIdempotencyRepository'],
+    'Api.DurableIdempotencyTests.In_flight_returns_409_and_replay_revalidates_current_permission_403_and_target_existence_404'),
+  prueba(16, [...reserva,'Api/Idempotency/IdempotentAttribute'],
+    'Api.IdempotencyTests.Created_response_replays_the_original_location_without_executing_again'),
+  prueba(17, ['Domain/WhatsApp/WhatsAppChatBase','Domain/WhatsApp/WhatsAppChat'],
+    'WhatsApp.WhatsAppPhoneEchoTests.Phone_echo_marks_chat_answered_and_clears_waiting_without_opening_window_or_changing_assignment', dominio),
+  prueba(17, ['Application/Modules/WhatsApp/Services/WhatsAppConversationService','Application/Modules/WhatsApp/Services/WhatsAppReplyIssuer',
+    'Domain/WhatsApp/WhatsAppChatBase'],
+    'Modules.WhatsApp.WhatsAppInboxTests.Nobody_replies_after_the_24_hour_window_or_once_the_number_is_disconnected'),
+  prueba(17, ['Infrastructure/Modules/WhatsApp/WhatsAppChannelSender','Infrastructure/Modules/WhatsApp/WhatsAppCloudClient'],
+    'Modules.WhatsApp.WhatsAppOutboxTests.Queue_delayed_past_inbound_window_rejects_terminally_and_erases_payload_without_HTTP'),
+  prueba(18, ['Application/Modules/Assistant/Services/AssistantStateBuilder','Application/Modules/Assistant/Models/AssistantBudgetProgressResponse'],
+    'Modules.Assistant.AssistantStateBudgetTests.Monthly_progress_preserves_decimal_thresholds_and_unclipped_over_budget_cost'),
+  prueba(18, ['Application/Modules/Assistant/Services/AssistantUsageBuilder'],
+    'Modules.Assistant.AssistantUsageFinanceTests.Single_funding_uses_latest_completed_budget_snapshot_and_exact_unclipped_progress'),
+  prueba(18, ['Application/Common/Formatting/DisplayFormatter'],
+    'Common.DisplayFormatterTests.Typed_methods_share_one_culture_profile_and_match_display_contract','Application.UnitTests'),
+  prueba(19, ['Infrastructure/Persistence/Extensions/QueryableExtensions','Infrastructure/Persistence/Extensions/CursorCodec',
+    'Application/Common/Pagination/CursorResult','Application/Common/Pagination/CursorRequest'],
+    'Persistence.CursorPaginationTests.Consecutive_cursor_pages_generate_identical_parameterized_sql'),
+  prueba(20, ['Domain/Forms/FormWorkLease','Infrastructure/Modules/Forms/Persistence/Repositories/FormWorkLeaseStore',
+    'Infrastructure/Modules/Forms/Persistence/Configurations/FormWorkLeaseConfiguration'],
+    'Modules.Forms.FormWorkLeaseTests.Two_people_asking_for_the_last_place_at_once_take_turns_and_only_one_gets_it'),
+  prueba(20, ['Infrastructure/Modules/WhatsApp/Persistence/WhatsAppCodeQuotaRepository',
+    'Application/Modules/WhatsApp/Services/WhatsAppCodeQuotaIssuer'],
+    'Modules.WhatsApp.WhatsAppCodeQuotaPersistenceTests.Two_emitters_compete_for_last_slot_and_UTC_rollover_renews_it'),
+  prueba(21, ['Infrastructure/Modules/WhatsApp/Webhook/WhatsAppWebhookReader','Infrastructure/Phones/LibPhoneNumberParser'],
+    'Modules.WhatsApp.WhatsAppWebhookReaderTests.Invalid_phones_and_missing_fields_are_skipped_and_logged_without_raw_phone_numbers'),
+  prueba(22, ['Application/Common/Text/TextNormalizer','Api/Json/NormalizedStringJsonConverter',
+    'Application/Services/Profile/ProfileService','Api/Json/JsonConfiguration'],
+    'Identity.AccountProfileNamesTests.Parts_are_independent_optional_normalized_and_persist_the_full_name'),
+  prueba(23, ['Api/Json/JsonConfiguration'], 'Json.EnumAndOffsetJsonTests.Http_accepts_enum_names'),
+];
+
+export function seleccionar(rutas) {
+  const cambios = new Set(rutas);
+  return catalogo.filter(p => p.fuentes.some(f => cambios.has(f)));
+}
+
+export function comandos(plan, opciones = []) {
+  const grupos = new Map();
+  for (const {proyecto,metodo} of plan) {
+    if (!grupos.has(proyecto)) grupos.set(proyecto,new Set());
+    grupos.get(proyecto).add(proyecto+'.'+metodo);
+  }
+  return [...grupos].map(([p,metodos]) => ['dotnet','test','--project','tests/'+p+'/'+p+'.csproj',
+    ...opciones,'--minimum-expected-tests',String(metodos.size),'--',
+    ...[...metodos].flatMap(m => ['--filter-method',m])]);
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const rutas = execFileSync('git',['diff','--cached','--no-renames','--name-only','-z','--','src'],
+    {encoding:'utf8'}).split('\0');
+  const plan = seleccionar(rutas);
+  for (const p of plan) console.log('Comportamiento · '+p.caso+' · '+p.metodo);
+  if (plan.length && !process.argv.includes('--listar')) {
+    await conIndice(process.cwd(),cwd => {
+      for (const [bin,...args] of comandos(plan))
+        execFileSync(bin,args,{cwd,stdio:'inherit',timeout:600_000});
+    });
+  }
+}

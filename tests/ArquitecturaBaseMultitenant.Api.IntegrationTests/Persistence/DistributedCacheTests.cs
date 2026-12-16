@@ -105,6 +105,50 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_failed_load_is_retried_and_only_the_recovered_value_is_cached()
+    {
+        await using var host = Host();
+        var cache = host.Services.GetRequiredService<SharedCache>();
+        var entry = new CacheEntry(CacheKeys.Platform($"probe:{Guid.NewGuid():N}"),
+            [CacheTags.References], TimeSpan.FromMinutes(1));
+        var calls = 0;
+        Task<string> ReadAsync() => cache.GetOrLoadAsync(entry, 0, (_, _, _) =>
+            ++calls == 1 ? Task.FromException<string>(new HttpRequestException("offline")) : Task.FromResult("ok"), Ct);
+
+        await Assert.ThrowsAsync<HttpRequestException>(ReadAsync);
+        Assert.Equal("ok", await ReadAsync());
+        Assert.Equal("ok", await ReadAsync());
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task A_reader_inside_a_transaction_uses_the_committed_generation()
+    {
+        var reads = new TenantReads();
+        await using var host = Host(reads);
+        var (id, _) = await NewOrganizationAsync(host.Services);
+        var tag = CacheTags.Organization(id);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var statuses = services.GetRequiredService<ITenantStatusCache>();
+        Assert.Equal(TenantStatus.Active, await statuses.GetStatusAsync(id, Ct));
+        var before = await GenerationAsync(host.Services, tag);
+        Assert.NotNull(before);
+        await Assert.ThrowsAsync<ExpectedCommitFailure>(() =>
+            services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync<Result>(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var changed = await db.Database.ExecuteSqlAsync(
+                    $"""UPDATE platform."CacheTagVersions" SET "Generation" = "Generation" + 1 WHERE "Tag" = {tag}""", ct);
+                Assert.Equal(1, changed);
+                Assert.Equal(TenantStatus.Active, await statuses.GetStatusAsync(id, ct));
+                Assert.Equal(1, reads.Count);
+                throw new ExpectedCommitFailure();
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.Equal(before, await GenerationAsync(host.Services, tag));
+    }
+
+    [Fact]
     public async Task A_failed_commit_neither_advances_the_generation_nor_drops_the_entry()
     {
         var reads = new TenantReads();

@@ -34,7 +34,7 @@ public Money Round(int minorUnits) =>
 | Un importe sin moneda | no se sabe cómo redondear ni mostrar | el arnés avisa por propiedades de monto reconocibles sin moneda visible. La revisión comprueba su significado |
 | Redondear un `decimal` sin indicar `MidpointRounding` | el valor medio se redondea al par por defecto | el arnés detecta casos directos y avisa si duda del tipo. `BannedSymbols.txt` comprueba las sobrecargas decimales. Los cálculos de píxeles con `double` quedan fuera de esta regla |
 | Una lista o un `switch` de monedas o decimales | salen del catálogo | `ReferenceDataHardcodeTests` |
-| Un porcentaje como `12.5` | es una fracción | la revisión (ningún test) |
+| Enviar `12.5` para representar 12,5 % en un campo definido como fracción | el contrato espera `0.125` | `PercentField.test.tsx` y `parsers.test.ts` convierten el valor visible. `DisplayFormatterTests` comprueba la presentación. `AssistantStateBudgetTests` y `AssistantUsageFinanceTests` contrastan la fracción HTTP con el gasto guardado, incluso por encima del 100 % |
 | `ToString("N2")`, `ToString("C")` o `string.Format` con números para mostrar | el formato depende de la cultura | `NoManualFormattingTests` |
 
 | Excepción | Dónde | Motivo |

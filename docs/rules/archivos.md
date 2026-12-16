@@ -30,7 +30,7 @@
 | Una descarga propia, sin `StoredFileResults` | se pueden perder las cabeceras comunes | el arnés avisa ante entregas HTTP directas. `StoredFileServiceTests` comprueba la autorización al abrir |
 | Confiar solo en el nombre o el tipo declarado | el contenido real puede ser distinto | `FileContentInspectorTests` y `FileIntakeTests` |
 | Quitar un vínculo sin liberarlo, o borrar un archivo confirmado por fuera de la cola | pueden quedar archivos huérfanos o perderse uno retenido | el arnés avisa ante escrituras o borrados directos reconocidos en módulos. `StoredFileLifecycleTests` prueba la liberación |
-| Una URL firmada o pública | el archivo sale solo por la Api, con el permiso de su uso | la revisión (ningún test) |
+| Exponer un archivo privado con una URL pública o firmada que evite el control de la API | el archivo sale solo por la Api, con el permiso de su uso | `FormRecordIsolationTests` y `WhatsAppInboxTests` prueban la descarga privada, el rechazo sin sesión y el vínculo. Revisá también que ningún proveedor entregue acceso directo |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|

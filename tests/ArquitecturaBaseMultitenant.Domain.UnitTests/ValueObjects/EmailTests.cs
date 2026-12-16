@@ -20,6 +20,15 @@ public sealed class EmailTests
         Assert.Equal("ana.perez@example.com", result.Value.Value);
     }
 
+    [Fact]
+    public void Dots_and_plus_tags_are_part_of_the_identity_even_for_gmail()
+    {
+        var tagged = Email.Create(" Ana.Perez+ventas@GMAIL.com ").Value;
+        Assert.Equal("ana.perez+ventas@gmail.com", tagged.Value);
+        Assert.NotEqual(Email.Create("anaperez+ventas@gmail.com").Value, tagged);
+        Assert.NotEqual(Email.Create("ana.perez@gmail.com").Value, tagged);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

@@ -30,9 +30,9 @@
 | Guardar solo un sí o un no como prueba, o editar un legal publicado | se pierde la versión aceptada y el momento | `LegalAcceptanceTests` comprueba la versión aceptada. La inmutabilidad del contenido se revisa aparte |
 | Borrar la auditoría, la identidad o la prueba legal en la baja | se pierde el historial | el [arnés del cambio](../guides/reglas-del-cambio.md) frena borrados directos reconocidos. `AccountDeletionProcessingTests` comprueba la anonimización |
 | Abrir otro alcance o transacción en el participante de baja | se puede limpiar la organización equivocada o confirmar solo parte de la baja | el arnés detecta llamadas directas. `AccountDeletionParticipantsTests` prueba el alcance y la repetición |
-| Saltear la gracia de la baja, o exportar datos de una empresa como personales | la persona puede arrepentirse; lo de la empresa no es suyo | la revisión (ningún test) |
+| Saltear la gracia de la baja o incluir datos privados de la empresa en la futura exportación personal | la persona puede arrepentirse; lo de la empresa no es suyo | `AccountLifecycleTests` comprueba el límite exacto. `AccountDeletionTests` y `AccountDeletionProcessingTests` cubren solicitud y ejecución. La [exportación personal](../features/identidad.md) sigue prevista, sin ruta ni prueba |
 | Usar las copias de `AspNetUsers` como fuente de contactos o consultar identidad desde un módulo | los contactos se resuelven por `LoginMethods` a través de adaptadores autorizados | el arnés avisa en módulos y frena comparaciones directas reconocidas del valor de ingreso en readers y repositorios. `IdentityStorageAccessTests` controla los accesos globales |
-| Activar un método sin probar la posesión, o dejar la cuenta sin un método propio activo | se toma una cuenta ajena | la revisión (ningún test) |
+| Activar un método sin probar la posesión, o dejar la cuenta sin un método propio activo | se toma una cuenta ajena | `AccountMethodsHttpTests` y `AccountSessionActionsTests` prueban la posesión y el rechazo al quitar el último método |
 | Una tabla con datos personales sin purga declarada, o purgar con un rol que saltea RLS | el dato quedaría para siempre o cruzaría organizaciones | `PersonalDataPurgeTests` revisa las tablas del núcleo por nombre de columna. El aislamiento y la cobertura de cada módulo requieren pruebas propias |
 
 ## Copiá de

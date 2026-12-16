@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { catalogo, seleccionar, comandos } from './comportamiento.mjs';
+
+test('con cambios de otra sesión se prueba el índice y se retira solo la copia', async t => {
+  const { conIndice } = await import('./indice.mjs');
+  const raiz = mkdtempSync(join(tmpdir(),'pruebas-indice-'));
+  t.after(()=>rmSync(raiz,{recursive:true,force:true}));
+  const git = (...args) => execFileSync('git',args,{cwd:raiz});
+  git('init','-q');
+  mkdirSync(join(raiz,'src'));
+  const archivo = join(raiz,'src','A.cs');
+  writeFileSync(archivo,'preparado');
+  git('add','src');
+  await conIndice(raiz,dir=>assert.equal(dir,raiz));
+  writeFileSync(archivo,'sin preparar');
+  writeFileSync(join(raiz,'src','Otro.cs'),'ajeno');
+  let copia;
+  await assert.rejects(conIndice(raiz,dir=>{
+    copia = dir;
+    assert.equal(readFileSync(join(dir,'src','A.cs'),'utf8'),'preparado');
+    assert.equal(existsSync(join(dir,'src','Otro.cs')),false);
+    throw new Error('prueba fallida');
+  }),/prueba fallida/);
+  assert.equal(existsSync(copia),false);
+  assert.equal(readFileSync(archivo,'utf8'),'sin preparar');
+});
+
+const fuente = ruta => 'src/ArquitecturaBaseMultitenant.' + ruta + '.cs';
+
+test('sin fuente vinculada no arranca ningún proyecto, ni con una migración o un test', () => {
+  assert.deepEqual(comandos(seleccionar(['docs/rules/cache.md', 'tests/EmailTests.cs',
+    fuente('Infrastructure/Persistence/Migrations/Email'), fuente('Domain/Other/Email'),
+    fuente('Application/Services/Roles/RoleServiceRead') ])), []);
+});
+
+test('se agrupa por proyecto, con métodos exactos, sin repetir los de dos piezas de la misma operación', () => {
+  const plan = seleccionar([fuente('Infrastructure/Idempotency/IdempotencyStore'),
+    fuente('Api/Idempotency/IdempotencyFilter'), fuente('Domain/ValueObjects/Email')]);
+  const pasos = comandos(plan);
+  assert.equal(pasos.length, 2);
+  assert.deepEqual([...new Set(plan.map(p => p.caso))].sort(), [12, 13, 15, 16]);
+  for (const paso of pasos) {
+    const metodos = paso.filter(arg => arg.includes('Tests.') && !arg.includes('/'));
+    assert.ok(metodos.length > 0);
+    assert.equal(metodos.length, new Set(metodos).size);
+    assert.ok(metodos.every(m => !m.includes('*')));
+    assert.equal(paso.filter(arg => arg === '--filter-method').length, metodos.length);
+  }
+});
+
+test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 en el front', () => {
+  assert.deepEqual([...new Set(catalogo.map(p=>p.caso))].sort((a,b)=>a-b),
+    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23]);
+  for (const {fuentes, proyecto, metodo, parte} of catalogo) {
+    for (const ruta of fuentes) {
+      assert.ok(readFileSync(ruta).length, ruta);
+      assert.ok(seleccionar([ruta]).some(p => p.metodo === metodo));
+    }
+    const segmentos = metodo.split('.');
+    const nombre = segmentos.pop();
+    const archivo = 'tests/'+proyecto+'/'+segmentos.join('/')+(parte ?? '')+'.cs';
+    const texto = readFileSync(archivo,'utf8');
+    assert.ok(texto.includes('namespace '+proyecto+'.'+segmentos.slice(0,-1).join('.')+';'), archivo);
+    assert.ok(texto.includes(' '+nombre+'('), nombre);
+  }
+});
