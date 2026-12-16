@@ -19,7 +19,7 @@ La misma ejecución puede consultarse en la app y solicitarse desde un sistema e
 
 ## Pantallas
 
-[Encargo de Diseño](../2026-12-15-notificaciones-diseno.md). Nombres propuestos en lienzo separado. El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
+[Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). Propuesta en el [lienzo separado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json), pendiente de aprobación. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n09-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/recorridos/avisos-n09-telefono.json). El par móvil usa el prefijo `M-`. Cada fila es una escena verificable, incluidos los componentes incrustados.
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|

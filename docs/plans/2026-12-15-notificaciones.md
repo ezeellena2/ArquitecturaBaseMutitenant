@@ -7,7 +7,7 @@ La propuesta permite que Plataforma informe a sus clientes por organización, qu
 | Necesito | Documento de trabajo |
 |---|---|
 | Ver cómo lo usa cada persona y quién controla cada opción | [Comunicaciones y pantallas](../features/notificaciones-comunicaciones.md) |
-| Empezar los lienzos | [Texto para Diseño, mapa de pantallas y escenas](2026-12-15-notificaciones-diseno.md) |
+| Revisar los lienzos | [Seguimiento, mapa de pantallas y escenas](2026-12-15-notificaciones-diseno.md) |
 | Integrar un área nueva, el Asistente o un sistema externo | [Orígenes e integraciones](../features/notificaciones-integracion.md) |
 | Implementar con contratos consistentes | [API, registros y autoridades](2026-12-15-notificaciones-contratos.md) |
 | Dimensionar réplicas y recuperar trabajo | [Entrega y recuperación](../features/notificaciones-entrega.md) |
@@ -85,7 +85,7 @@ El orden de la tabla es una propuesta de ejecución. N11 puede trabajar con los 
 
 ## Cómo arrancar
 
-1. Pasar a Multitenant · Diseño el [pedido con escenas](2026-12-15-notificaciones-diseno.md#texto-para-diseño). Revisar con el usuario la tanda correspondiente antes de programar. Registrar tableros y recorridos definitivos.
+1. Revisar las [parejas y recorridos de Diseño](2026-12-15-notificaciones-diseno.md#texto-para-diseño) con el usuario. Registrar en la spec la decisión sobre la vista exacta, marca, tamaño y recorrido. Los originales de Claude y las propuestas locales siguen separados.
 2. Abrir el texto **Contrato** del [plan N0](2026-12-16-etapa-n0-cimientos.md). Confirmar K0 contra el código del momento y cerrar K1. Los desvíos de producto vuelven al usuario. Los técnicos se anotan en el plan.
 3. Con el contrato generado, usar los textos **Back** y **Front** de esa etapa en paralelo. El conductor reúne la revisión, los arreglos y el cierre. Verificar sobre el corte y repetir la secuencia para la siguiente.
 4. Al cerrar, pasar conducta y pruebas a la ficha y al manual. Retirar cada plan y reemplazar sus vínculos por las fuentes vigentes. Conservar los indicadores de Código listo y Verificada por separado. Al final del bloque, revisión de arquitectura y recorrido integral con el usuario.

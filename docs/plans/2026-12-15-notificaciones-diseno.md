@@ -1,12 +1,12 @@
-# Centro de avisos · pedido para Multitenant · Diseño
+# Centro de avisos · revisión en Multitenant · Diseño
 
 **Estado:** insumo · se retira cuando estén publicados los tableros y sus recorridos en el lienzo y las specs enlacen los nombres definitivos.
 
 ## Texto para Diseño
 
-> Diseñá el Centro de avisos del [programa de notificaciones](2026-12-15-notificaciones.md). Abrí un lienzo independiente «Centro de avisos · Automatizaciones y campañas», como el de Módulos y suscripciones. N0 verifica el registro y el vínculo del lienzo. Dibujá por tandas N1–N12. Antes de cada tanda, contrastá los nombres propuestos abajo con el lienzo vigente y la spec correspondiente. Usá datos ficticios y las piezas de Gestión de usuarios. Entregá tableros de escritorio y teléfono, comportamiento a 768 y control a 320, estados, navegación y recorridos JSON. Devolvé los nombres definitivos y el enlace al lienzo para reemplazar los propuestos. No mezcles controles de etapas futuras en una pantalla anterior.
+El [manifiesto de la propuesta](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json) declara 12 páginas, 61 parejas y un control por pantalla. Abrí el [panel local](http://127.0.0.1:4179/?tablero=NT-Bandeja&marca=generico&panel=seguimiento) con el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) iniciado. **Abrir** lleva al tablero editable. **Recorrer** presenta el caso en su tamaño y su estado alternativo. Los 24 recorridos de diseño viven en `docs/design/recorridos/avisos-nNN-{escritorio,telefono}.json`. Los recorridos de aplicación indicados en los planes son entregables posteriores.
 
-La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Los nombres siguientes son encargos pendientes, **no tableros aprobados**. Cada nombre incluye su par `M-`. Verificá en `canvas.json` qué versión sigue publicada. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
+La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Los nombres siguientes identifican propuestas existentes, **pendientes de aprobación de producto**. Cada nombre incluye su par `M-`. Verificá en `canvas.json` qué versión sigue publicada. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
 
 ## Personas y datos de muestra
 
@@ -46,6 +46,20 @@ Las especificaciones enlazadas detallan para cada referencia entrada, campos, ac
 | [N10 · MCP saliente y bases externas](formularios/n10-fuentes-externas.md#pantallas) | `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion`, `NT-Entrada` | `MCP-Cliente`, `MCP-Cliente-Probar`, `Config-Plat-BX` |
 | [N11 · Push, SMS, avisos internos, webhooks y chat](formularios/n11-canales.md#pantallas) | `Plat-NT-Canales`, `NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal`, `NT-Aviso-Interno` | `Config-Plat`, `Cuenta` |
 | [N12 · Resultados, operación y cierre integral](formularios/n12-operacion.md#pantallas) | `NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion`, `Plat-NT-Recuperacion` | `Config-Plat`, `WA-Difusion-Resultados` |
+
+## Criterio de revisión adversarial
+
+Cada par se contrasta con la tabla «Pantallas» de su spec. El panel muestra el resultado y el caso límite. Filtrá por marca, página o dispositivo antes de exportar la selección. **Lista para presentar** identifica la versión revisada. **Aprobada** requiere la decisión de una persona sobre la vista concreta. Una copia, una marca distinta o un cambio de fuente no reciben esa aprobación.
+
+| Frontera | Intento que hay que repetir | Resultado esperado |
+|---|---|---|
+| Identidad | Revocar acceso con el recurso abierto y regresar desde teléfono | Desaparecen datos del recurso, acciones y referencias de fondo, incluso en un diálogo. |
+| Autorización | Intentar aprobar como autor, usar la cuenta de otro emisor o consultar una cohorte pequeña | Bloqueo también desde el menú móvil, sin descarga, totales derivados o detalles alternativos. |
+| Tiempo y entrega | Repetir la solicitud, recibir evidencia tardía o cambiar de canal antes del recibo | Se conserva la operación anterior, la incertidumbre queda en la cronología y no se simula un segundo envío. |
+| Origen | Cambiar el esquema, la empresa o la fuente entre estimación y revisión | Se descarta el alcance previo o se exige nueva revisión según el caso. |
+| Diseño reutilizable | Alterar texto, marca o estado después de revisar, importar o duplicar | Cada decisión queda circunscrita a su variante. Los cambios requieren revisión propia. |
+
+La comprobación del Estudio cubre montaje, acceso a controles, composición y casos simulados. La prueba negativa de N0 y las pruebas reales de cada etapa siguen pendientes. Antes de promover una pareja, registrar la decisión humana en la spec junto con sus dos identificadores, la marca, el estado, el recorrido y la versión del lienzo.
 
 ## Orden de navegación y entregas
 

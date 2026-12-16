@@ -2,6 +2,19 @@
 
 Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. Las pantallas y operaciones siguientes están pendientes. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
 
+## Cómo revisar los prototipos
+
+El [lienzo del Centro de avisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json) reúne 61 escenas con su versión de escritorio y teléfono. En el [Estudio de diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) abrí **Seguimiento**, elegí el Centro de avisos y filtrá por etapa y marca. **Recorrer** muestra la situación inicial, el resultado esperado y un caso límite. **Abrir** permite probar el tablero y cambiar su estado.
+
+| Tanda | Qué contrastar con el diseño |
+|---|---|
+| N1–N3 | Abrí una tarea de Delta desde Bosque, cancelá el cambio de acceso y repetí con el vínculo vencido. En la entrega incierta comprobá que no haya reenvío. |
+| N4–N6 | Compará la confirmación propia con la revisión independiente. Sumá destinatarios, cambiá de responsable y revisá un contacto que ya pidió la baja. |
+| N7–N9 | Retirá el acceso a la conversación. Contrastá la regla de empresa con el permiso de organización. Ante dos segmentos posibles, el Asistente debe pedir una elección antes de preparar la revisión. |
+| N10–N12 | Compará lectura incompleta y vacía, frená el cambio de canal ante un resultado incierto y revisá que nadie pueda abrir un lote sin conciliación. |
+
+Los datos son ficticios. Los recorridos de diseño no contactan proveedores. El registro local del Estudio no concede permisos ni acredita una implementación. La comprobación de aislamientos, entregas, réplicas y recuperación se realiza sobre la aplicación al ejecutar cada etapa.
+
 ## Recorrido por acceso
 
 | Quién | Desde dónde | Qué puede hacer en el diseño |
