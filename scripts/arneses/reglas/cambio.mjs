@@ -5,6 +5,7 @@ import { esConfiguracion, inspeccionar } from './reglas.mjs';
 import { esDocumento, revisarDocumento, revisarDestinos } from './documentacion.mjs';
 import { detectorDeCopias } from './duplicacion.mjs';
 import { esControlador } from './http.mjs';
+import { revisarPlantillas } from './modulos.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
 
@@ -37,7 +38,9 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
   const retiros = new Map();
   const avisos = [];
   let bloque;
+  const plantillas = archivo.endsWith('.Infrastructure/Modules/WhatsApp/WhatsAppTemplateCatalog.cs');
   function cerrarBloque() {
+    if (plantillas && bloque && !prueba) revisarPlantillas(archivo,bloque,avisos);
     if (configuracion || prueba || !bloque?.quita.length) {
       bloque = null;
       return;
@@ -77,7 +80,7 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
     } else if (linea && /^[+-]/.test(fila)) {
       bloque ??= {linea, suma:[], quita:[]};
       if (fila.startsWith('+')) {
-        if (!/^\+\s*\/\//.test(fila)) bloque.suma.push(fila);
+        if (plantillas || !/^\+\s*\/\//.test(fila)) bloque.suma.push(fila);
         nuevas.add(linea++);
       } else {
         if (!/^-\s*\/\//.test(fila)) bloque.quita.push(fila);

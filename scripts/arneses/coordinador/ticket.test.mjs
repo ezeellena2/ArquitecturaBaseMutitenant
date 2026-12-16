@@ -272,17 +272,23 @@ test('el arnés del front recibe solo la reserva y compara con HEAD, incluso con
     export function revisarCambio(raiz, archivos) {
       const a = archivos.find(a=>a.ruta.endsWith("RolePage.tsx"));
       const b = archivos.find(a=>a.ruta.endsWith(".test.tsx"));
-      if (archivos.length !== 2 || !a.diff.includes("-export const a = 2") || b.diff || !b.texto.includes("nuevo")) throw Error("Alcance incorrecto");
+      const recorrido = archivos.find(a=>a.ruta === "scripts/test-e2e-real.test.mjs");
+      if (archivos.length !== 3 || !recorrido?.texto.includes("route") ||
+          !a.diff.includes("-export const a = 2") || b.diff || !b.texto.includes("nuevo")) throw Error("Alcance incorrecto");
       return [{real:"Hallazgo en la reserva", aviso:!a.texto.includes("fetch")}];
     }
   `);
   await poner('front/src/ajeno.ts','fetch(url)');
-  await ejecutar(['iniciar',key,ui,uiTest]);
+  const recorrido = 'front/scripts/test-e2e-real.test.mjs';
+  await ejecutar(['iniciar',key,ui,uiTest,recorrido]);
+  await poner(recorrido,'route.fulfill({json: dato})');
   await poner(ui,'fetch(url)');
   await poner(uiTest,'// nuevo');
   await assert.rejects(ejecutar(['revisar',key]),/Hallazgo en la reserva/);
   await poner(ui,'export const a = 3;');
   assert.match(await ejecutar(['revisar',key]),/Hallazgo en la reserva/);
+  await poner(recorrido,'test.only("route", fn)');
+  await assert.rejects(ejecutar(['revisar',key]),/prueba omitida o exclusiva/);
 });
 
 test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin agregar al índice', async t => {

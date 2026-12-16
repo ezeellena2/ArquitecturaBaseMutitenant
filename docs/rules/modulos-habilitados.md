@@ -35,7 +35,7 @@
 | Omitir la declaración del controller, mezclar las dos modalidades o condicionar el núcleo a un módulo | la ruta quedaría sujeta a una comprobación incorrecta | el arnés revisa declaraciones directas y retiros. Si la clase es parcial, el retiro se avisa porque la declaración puede estar en otra parte. `ModuleControllersTests` valida todas las partes y las claves del catálogo |
 | Chequear el módulo solo en el front | el back es el que protege | `ModuleControllersTests` |
 | Un máximo de un tope leído fuera de su aporte y su pantalla, o la configuración de otro módulo | cada módulo es dueño de sus topes | `ModuleLimitArchitectureTests` |
-| Dejar flags viejos | un módulo prendido para todos sale del catálogo con su ADR | la revisión (ningún test) |
+| Conservar una habilitación temporal después de decidir su retiro | estar activo para todos puede ser compatible con planes, pruebas o apagado de emergencia | revisión manual de la decisión y su ADR. `FeatureGateTests` comprueba el acceso y el vencimiento |
 
 ## Copiá de
 - `Infrastructure/Features/TenantFeatureFilter.cs` · la guía [`agregar-un-area.md`](../guides/agregar-un-area.md), paso «¿es un módulo?».

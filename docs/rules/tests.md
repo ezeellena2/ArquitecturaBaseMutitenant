@@ -25,7 +25,7 @@
 - Las clases de `ApiTestGroup` corren en colecciones paralelas (`ApiTestCollectionFactory`): no comparten datos, pero sí el proceso, así que una escucha de trazas o métricas elige lo suyo por un id del escenario.
 - Los códigos de los correos se leen con `Support/PickupCodeReader`, por destinatario. Las tablas de prueba del aislamiento (`Widget`, `Poster`, `Deal`) las crea `TestFeatures/Isolation/IsolationSchema.cs` con las plantillas de `RlsSql`.
 - **Con la app abierta en el IDE,** `dotnet build` y `dotnet test` llevan `--artifacts-path .local/artifacts`; nunca el temporal del sistema, porque los ArchitectureTests buscan la solución subiendo desde su ensamblado.
-- El E2E real del front (`npm run test:e2e:real`) recorre front, Api y una base PostgreSQL propia con Playwright, sin dobles de red, sesión, correo ni base.
+- El E2E real del front (`npm run test:e2e:real`) recorre front, Api y una base PostgreSQL propia con Playwright, sin dobles de API, sesión, correo ni base.
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
@@ -34,7 +34,7 @@
 | Tests que dependen del orden o del reloj real | fallan según la máquina y la corrida | el arnés avisa ante `Thread.Sleep` y lecturas directas del reloj en `*Tests.cs`. Revisá el orden y las esperas de integración según el escenario |
 | Una ruta de negocio sin su caso de aislamiento | una fuga entre organizaciones no la vería nadie | `RouteIsolationMatrixTests` |
 | Fijar `appdb` en una prueba de servidor compartido o leer vistas globales sin filtrar por la base | se mezclan los datos de distintas colecciones | `SharedPostgresRulesTests` |
-| Sustituir el recorrido Playwright real por dobles de API, sesión, correo o base | deja de probar lo que ve la persona | la revisión (ningún test) |
+| Sustituir la API, sesión, correo o base del recorrido Playwright real por dobles | el flujo debe comprobar la aplicación en el entorno aislado | el arnés del front avisa por `fulfill` y `routeFromHAR`. Revisá la procedencia de los datos. Se admiten los proveedores externos simulados y los cortes para probar reintentos |
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica

@@ -2,7 +2,7 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
-[Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+[Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
 ## Qué falta comprobar
 
@@ -15,7 +15,41 @@ Cada ficha tiene al menos un control automático. Una sola ficha puede reunir va
 | ¿La consulta sigue siendo económica al crecer los datos? | Medí consultas y planes de ejecución con volumen representativo. |
 | ¿El cambio tiene sentido para quien usa la pantalla? | Revisá el flujo real, la accesibilidad, los textos y el diseño en el navegador. |
 
-Para ubicar controles pendientes en el back, buscá `ningún test` en las tablas de las [fichas](../rules/README.md). Es una marca de revisión manual. Una misma fila puede reunir más de un caso y tener cobertura parcial en otro control. Para decidir qué automatizar primero, priorizá el aislamiento, los permisos, los reintentos y el tratamiento de datos personales.
+En las [fichas](../rules/README.md), leé la columna «Lo frena». Distingue las pruebas existentes, los avisos del cambio y las decisiones que requieren revisión manual.
+
+## Los 9 casos de revisión manual
+
+**Cinco tienen un aviso nuevo y cuatro quedan a criterio de quien revisa.** Los avisos aparecen en la terminal al hacer el commit y en el resumen de GitHub Actions. Permiten continuar. Cada uno señala una línea del cambio y la ficha que explica qué decidir.
+
+```mermaid
+flowchart TD
+  A["Cambio preparado o reservado"] --> B{"¿Qué se puede reconocer?"}
+  B --> C["4 avisos del back"]
+  B --> D["1 aviso del front"]
+  B --> E["4 decisiones manuales"]
+  C --> F["Limpieza de archivos, zona, país del teléfono o plantilla"]
+  D --> G["Respuesta simulada en un recorrido real"]
+  E --> H["Fuente vigente, uso de antecedentes, lógica común o retiro de un módulo"]
+  F --> I["Revisá la línea y el motivo"]
+  G --> I
+  H --> J["Revisá la decisión si tocaste ese tema"]
+```
+
+La columna de pruebas indica **qué cobertura ya existía**. Estos avisos usan el código que el arnés ya lee y, en el front, los scripts del recorrido que cambiaste. Por sí solos no arrancan Docker, Playwright ni una suite, ni consultan Meta. La [selección de pruebas de comportamiento](#los-23-casos-de-comportamiento) es independiente.
+
+| Caso | Qué cubre la prueba existente | Qué hacer al revisar el cambio |
+|---|---|---|
+| 1 · [Archivos](../rules/archivos.md) | `StoredFileArchitectureTests` limita quién guarda las claves. `StoredFileLifecycleTests` comprueba liberaciones y reintentos. | **Aviso** ante nombres como `OrderFileCleanupJob` o `PendingFileDeletion`. El módulo puede vencer un vínculo. Confirmá que el núcleo haga el borrado físico y que no haya otra cola o categoría del diario. |
+| 2 · [Zonas y referencias](../rules/datos-de-referencia.md) | `NoManualFormattingTests` detecta formatos manuales. `ReferenceDataHardcodeTests` busca valores fijos. | **Aviso** por propiedades como `UtcOffsetMinutes` o `TimeZoneOffset`. Para calcular fechas futuras guardá la zona IANA. Un comprobante puede conservar la hora o el texto emitido. |
+| 3 · [Datos repetidos en documentos](../rules/documentacion.md) | `estado-docs` encuentra documentos huérfanos y problemas de formato. | **Manual**. Si mañana cambia un límite, ¿hay dos lugares que obligan a corregirlo? Elegí una fuente y enlazala desde el ejemplo. |
+| 4 · [Uso de antecedentes](../rules/documentacion.md) | El arnés comprueba estados de planes y destinos de enlaces. | **Manual**. Se puede citar un plan cerrado como antecedente. Para exigir una conducta, enlazá la ficha o la decisión vigente. |
+| 5 · [Lógica duplicada](../rules/duplicacion.md) | `DuplicateCodeTests` busca 100 tokens iguales seguidos. El control local compara los archivos tocados. | **Manual**. Si cambia la regla, ¿habría que editar ambos métodos? Revisá el propósito aunque cambien nombres u orden. |
+| 6 · [Habilitaciones antiguas](../rules/modulos-habilitados.md) | `FeatureGateTests` comprueba el acceso y el vencimiento de pruebas. | **Manual**. Antes de retirar una clave, comprobá planes, excepciones y apagado de emergencia. Que hoy esté activa para todos no alcanza. Registrá la decisión en un ADR. |
+| 7 · [Plantillas de WhatsApp](../rules/modulos.md) | `WhatsAppTemplateTests` verifica idiomas, parámetros y botones del sistema. | **Aviso** al reemplazar una definición de la misma clave en el formato actual de una línea o cambiar una línea de categoría en `WhatsAppTemplateCatalog.cs`. Verificá el nombre configurado y lo aprobado por idioma en Meta. Si cambian variables o categoría, versioná la plantilla. |
+| 8 · [País del teléfono](../rules/telefonos.md) | `PhonePropertyTests` comprueba el tipo y `LibPhoneNumberParserTests` la conversión a E.164. | **Aviso** ante propiedades como `PhoneCountryCode`. Si el país solo servía para interpretar la entrada, alcanza con el teléfono normalizado. El país de residencia tiene otro uso. |
+| 9 · [Recorrido real](../rules/tests.md) | `test-e2e-real.test.mjs` usa la API, la sesión, PostgreSQL y el correo del entorno aislado. | **Aviso del front** por `routeFromHAR` o `fulfill`. Confirmá que el sistema produjo la respuesta, la sesión y el correo. Demorar una respuesta real o simular un proveedor externo puede ser válido. |
+
+**Alcance de los avisos.** Para datos de referencia y teléfono se revisan propiedades automáticas de clases de dominio que heredan directamente de `Entity`. El nombre orienta la revisión. Para los recorridos se inspeccionan los scripts `.mjs` de `test-e2e-real*`, `recorrido-usuario*`, `e2e-completo*` y `e2e/`. Se excluyen las pruebas de los propios scripts, salvo la entrada real `test-e2e-real.test.mjs`. Pasar solo `{ response }` o declarar HTML explícito sin JSON queda fuera del aviso. Comprobá a mano el origen de esos datos y de los dobles introducidos por otras vías.
 
 ## Los 23 casos de comportamiento
 
@@ -172,7 +206,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 
 ## Los 15 temas del front
 
-El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) usa el TypeScript instalado en el proyecto para leer los archivos `.ts` y `.tsx` modificados dentro de `src/`. Excluye los contratos generados. Para cada JSON de traducciones del núcleo o de un módulo, compara las claves tocadas con el otro idioma del mismo índice o commit. La prueba global de paridad revisa el conjunto completo.
+El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) usa el TypeScript instalado en el proyecto para leer los archivos `.ts` y `.tsx` modificados dentro de `src/`. Excluye los contratos generados. Para cada JSON de traducciones del núcleo o de un módulo, compara las claves tocadas con el otro idioma del mismo índice o commit. La prueba global de paridad revisa el conjunto completo. En los [scripts del recorrido real](#los-9-casos-de-revisión-manual) solo busca señales de respuestas simuladas.
 
 | Ficha del front | Qué frena el commit | Qué queda por comprobar |
 |---|---|---|
@@ -189,7 +223,7 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 | [Pantallas y UI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/pantallas-y-ui.md) | Importar las pestañas fuera de `Page`, `SidePanel` e `ImportReview` | Comparación con el tablero aprobado |
 | [Accesibilidad](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesibilidad.md) | Usar `onClick` en `div` o `span`, crear un archivo `pages/*Page.test.tsx` sin axe o retirar su comprobación | Foco, teclado y contraste reales. El control reconoce las llamadas, el test las ejecuta |
 | [Responsive](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/responsive.md) | Declarar las columnas de `DataTable` en el JSX con valores literales y sin exactamente una columna `primary` | Las columnas calculadas se validan al renderizar. Probar los anchos 320, 390, 768 y 1440 px |
-| [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico solo avisa | Que la prueba falle cuando se rompe la conducta |
+| [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico solo avisa | Que la prueba falle cuando se rompe la conducta. Revisá también las respuestas simuladas del recorrido real. |
 | [Duplicación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/duplicacion.md) | Repetir 100 tokens de producción dentro de los archivos modificados | La prueba global busca también copias contra archivos intactos |
 
 ### Ejemplo de una pantalla de roles
@@ -260,7 +294,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
 | [Correos](../rules/emails.md) | Declarar una propiedad pública de instancia `string` terminada en `Email` en Domain, Infrastructure.Identity o Application.Models, salvo entradas `*Request` y `*Query` de este último | Validar el correo con una expresión regular o `.EmailAddress()`, o pasarlo a minúsculas a mano en Application |
-| [Teléfonos](../rules/telefonos.md) | Declarar una propiedad de instancia `string` terminada en `Phone` o `PhoneNumber` en Domain o Infrastructure.Identity | Usar `PhoneNumber.Create` sobre el pedido, una expresión regular o la biblioteca directamente en Application |
+| [Teléfonos](../rules/telefonos.md) | Declarar una propiedad de instancia `string` terminada en `Phone` o `PhoneNumber` en Domain o Infrastructure.Identity | Usar `PhoneNumber.Create` sobre el pedido, una expresión regular o la biblioteca directamente en Application. También avisa por un país del teléfono guardado aparte. |
 | [Identificación fiscal](../rules/identificacion-fiscal.md) | Escribir el tipo fijo `"AR-CUIT"`, `"AR-CUIL"` o `"AR-DNI"` en código de producción | Declarar un documento como texto o entero suelto en Domain, o pasar datos del pedido a `TaxId.Restore` |
 
 ### Textos libres, traducciones y datos personales
@@ -276,8 +310,8 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
 | [Paginado y búsqueda](../rules/paginado-y-busqueda.md) | Repetir en un lector o repositorio la fórmula `Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)` | Armar un `PagedResult` a mano, buscar con `Contains(request.Search)` o usar `Like` o `ILike` sin escape explícito |
-| [Datos de referencia](../rules/datos-de-referencia.md) | Fijar en C# un código reconocido de país, moneda, zona o cultura, o declarar un enum de catálogo | La habilitación para un uso concreto se comprueba al validar el dato. El arnés no consulta la base. |
-| [Archivos](../rules/archivos.md) | Declarar `StorageKey` o `ThumbnailKey` en una entidad de negocio que hereda directamente de `Entity`, o importar SkiaSharp u OpenMcdf en Application | Devolver un archivo directamente desde un controller o escribir o borrar contenido desde un módulo |
+| [Datos de referencia](../rules/datos-de-referencia.md) | Fijar en C# un código reconocido de país, moneda, zona o cultura, o declarar un enum de catálogo | La habilitación para un uso concreto se comprueba al validar el dato. El arnés no consulta la base. Revisá si un desplazamiento fijo reemplaza una zona. |
+| [Archivos](../rules/archivos.md) | Declarar `StorageKey` o `ThumbnailKey` en una entidad de negocio que hereda directamente de `Entity`, o importar SkiaSharp u OpenMcdf en Application | Devolver un archivo directamente desde un controller o escribir o borrar contenido desde un módulo. También avisa por nombres de trabajos y entidades de limpieza. |
 
 ### Persistencia EF, API HTTP y capas y flujo
 
@@ -291,7 +325,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
-| [Módulos](../rules/modulos.md) | El núcleo o un módulo importa tipos de otro módulo con el namespace completo. La composición en `Api/Program.cs` está permitida | Las referencias indirectas y la posibilidad de retirar cada módulo se comprueban con las pruebas de arquitectura |
+| [Módulos](../rules/modulos.md) | El núcleo o un módulo importa tipos de otro módulo con el namespace completo. La composición en `Api/Program.cs` está permitida | Las referencias indirectas y la posibilidad de retirar cada módulo se comprueban con las pruebas de arquitectura. Revisá los cambios del catálogo de plantillas de WhatsApp. |
 | [Módulos habilitados](../rules/modulos-habilitados.md) | Omitir la protección en un controller de módulo, mezclar `FeatureGate` con `InstalledModuleRoute` o aplicar esas restricciones al núcleo | Comparar el plan de la organización con un literal o quitar la protección en una clase parcial. Otra parte de la clase puede conservarla |
 | [Duplicación](../rules/duplicacion.md) | La prueba completa de arquitectura rechaza copias exactas de 100 tokens en el código de producción | El arnés estima el mismo umbral solo en los archivos del cambio. Muestra dónde están los dos tramos |
 

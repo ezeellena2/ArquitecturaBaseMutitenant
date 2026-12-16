@@ -40,7 +40,7 @@
 | Un texto del núcleo que nombra un módulo | quedaría al quitarlo | `CoreTextsNeutralTests` |
 | Algo de afuera que usa el módulo y no figura en su guía de retiro | el retiro rompería el build | `ModuleRemovalGuideTests` |
 | Un mensaje libre al cumplirse 24 horas desde el último mensaje entrante o después | Meta lo rechaza | `WhatsAppPhoneEchoTests` comprueba el instante de cierre. `WhatsAppInboxTests` y `WhatsAppOutboxTests` prueban el rechazo y la ausencia de envío al vencer |
-| Cambiar las variables o la categoría de una plantilla aprobada (se crea otra con sufijo `_v2`; corregir solo el texto se edita en Meta) | rompe los envíos en curso | la revisión (ningún test) |
+| Cambiar las variables o la categoría de una plantilla del sistema aprobada bajo el mismo nombre | creá otra con sufijo `_v2` y mantené ambas durante la migración. Si solo cambia el texto, corregilo en Meta | el arnés avisa por cambios de definición o categoría en `WhatsAppTemplateCatalog`. `WhatsAppTemplateTests` prueba el armado. Revisá el nombre y la aprobación por idioma |
 
 ## Copiá de
 - **Una funcionalidad dentro de un módulo:** el Asistente. La composición, en `Application/Modules/Assistant/AssistantModule.cs`; el módulo, en `Application/Modules/Assistant/Services/AssistantFeatureDefinitionContributor.cs`; las rutas, en `Api/Modules/Assistant/Controllers/BusinessAssistantController.cs`.

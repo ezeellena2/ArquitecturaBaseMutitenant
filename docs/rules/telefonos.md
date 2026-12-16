@@ -6,7 +6,7 @@
 1. **Entrada.** `{ "phone": { "country": "AR", "number": "11 2345-6789" } }` es un ejemplo con país ISO 3166-1 alfa-2. Con `+` el parser determina la región por el prefijo. El contrato puede exigir igualmente un país válido.
 2. **País:** `ValidCountry()` lo controla contra `ICountryCatalog`; el selector se llena con `GET /api/reference-data`.
 3. **Servicio:** `phoneParser.Parse(country, number, PhoneUsage.X)` devuelve `Result<PhoneNumber>`, y el error va al campo con `FieldErrors.On`: `Users.Phone.Invalid` o `Users.Phone.NotMobile`.
-4. **Salida (JSON):** el E.164 como texto; el país no se manda, sale del número.
+4. **Salida (JSON)**. Devolvé el E.164 como texto. El país elegido para interpretar la entrada no acredita residencia y un prefijo internacional puede ser compartido.
 
 ```csharp
 var phone = phoneParser.Parse(request.ContactPhoneCountry, request.ContactPhoneNumber, PhoneUsage.Any);
@@ -34,7 +34,7 @@ return phone.Value;
 |---|---|---|
 | Un teléfono como `string` crudo en Domain o en una entidad | se saltea el E.164 | [arnés del cambio](../guides/reglas-del-cambio.md) en Domain e Infrastructure.Identity y `PhonePropertyTests` también en entidades EF |
 | Interpretar texto de entrada solo con `PhoneNumber.Create` | tras recortar bordes solo verifica `+` y de 8 a 15 dígitos ASCII sin cero inicial | el arnés avisa ante llamadas directas con datos del pedido en Application |
-| Guardar el país aparte del número | sale del número | la revisión (ningún test) |
+| Guardar el país de entrada solo para volver a interpretar el teléfono ya normalizado | el E.164 permite usar el número. La residencia es un dato independiente | el arnés avisa por propiedades como `PhoneCountryCode` en entidades. `PhonePropertyTests` controla el tipo. Revisá para qué se guarda el país |
 | Validar con una expresión regular propia | lo decide libphonenumber | el arnés avisa ante usos de `Regex.IsMatch` o `PhoneNumberUtil` en Application |
 | Emojis de banderas en teléfonos | pueden verse como letras en lugar de la bandera | el arnés del front frena pares de indicadores regionales en literales de teléfono. `countries.test.ts` y `CountryFlag.failure.test.tsx` comprueban la carga del SVG y su respaldo |
 | Loguear un número completo | es un dato personal | `WhatsAppWebhookReaderTests` inspecciona los mensajes y campos estructurados del webhook. Revisá los demás destinos de log |

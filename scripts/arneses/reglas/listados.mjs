@@ -53,13 +53,27 @@ function paginado(codigo,buscar,marcar) {
   }
 }
 
-function clavesDeArchivo(archivo,codigo,marcar) {
-  if (archivo.includes('.Domain/Files/') || !/(?:Storage|Thumbnail)Key/.test(codigo)) return;
+const limpieza = 'Si el archivo es de StoredFiles, liberá el vínculo en la transacción del dueño y dejá el borrado a la cola del núcleo.';
+
+function revisarEntidades(archivo,codigo,marcar) {
+  if (!/(?:Storage|Thumbnail)Key|File(?:s?Cleanup|Deletion)|Phone(?:Number)?Country|(?:Utc|TimeZone)Offset/.test(codigo)) return;
   for (const clase of codigo.matchAll(/\bclass\s+(\w+)[^;{}]*:\s*(?:[\w.]+\.)?Entity\b/g)) {
     const nombre = clase[1];
-    if (['AssistantAttachmentBase','AssistantFileCleanup','PlatformAssistantFileCleanup'].includes(nombre)
-      && archivo === 'src/ArquitecturaBaseMultitenant.Domain/Assistant/'+nombre+'.cs') continue;
     const cuerpo = codigo.slice(clase.index,finDeclaracion(codigo,clase.index));
+    // Una propiedad calculada, el país de residencia y los datos de entrada son independientes.
+    const propiedad = /\b(?:public|private|internal|protected)\s+(?:(?:required|virtual|override|new|sealed)\s+)*[\w.]+\s*\??\s+(\w*(?:Phone(?:Number)?Country(?:Code)?|(?:Utc|TimeZone)Offset(?:Minutes|Hours)?))\b(?=\s*\{\s*get\s*;)/g;
+    for (const p of cuerpo.matchAll(propiedad)) {
+      if (p[1].includes('Phone'))
+        marcar(clase.index+p.index,p[0].length,'telefonos',
+          'Si el país solo sirve para interpretar el teléfono, guardá el E.164. Un país de residencia tiene otro propósito.',true);
+      else
+        marcar(clase.index+p.index,p[0].length,referencia,
+          'Para una zona horaria guardá su identificador IANA. Verificá si el desplazamiento pertenece a un hecho histórico.',true);
+    }
+    if (archivo.includes('.Domain/Files/') || (['AssistantAttachmentBase','AssistantFileCleanup','PlatformAssistantFileCleanup'].includes(nombre)
+      && archivo === 'src/ArquitecturaBaseMultitenant.Domain/Assistant/'+nombre+'.cs')) continue;
+    if (/(?:Files?Cleanup|PendingFileDeletion|FileDeletionPending)$/.test(nombre))
+      marcar(clase.index,clase[0].indexOf(nombre)+nombre.length,archivos,limpieza,true);
     for (const p of cuerpo.matchAll(/\b(?:public|private|internal|protected)\s+(?:(?:required|virtual|override|new|sealed)\s+)*[\w.]+\s*\??\s+(?:StorageKey|ThumbnailKey)\b(?=\s*(?:\{|=>))/g))
       marcar(clase.index+p.index,p[0].length,archivos,
         'Guardá el vínculo por FileId. Las claves del original y la miniatura pertenecen a la entidad de Files.');
@@ -71,7 +85,9 @@ export function revisarListados(archivo,codigo,buscar,marcar) {
     'Usá el catálogo en vez de declarar un enum de datos de referencia. Consultá ReferenceDataHardcodeTests.');
   if (/\.Infrastructure\/.*(?:\/Readers\/|\/Repositories\/|Reader\.cs$|Repository\.cs$)/.test(archivo))
     paginado(codigo,buscar,marcar);
-  if (archivo.includes('.Domain/')) clavesDeArchivo(archivo,codigo,marcar);
+  if (archivo.includes('.Domain/')) revisarEntidades(archivo,codigo,marcar);
+  if (archivo.includes('.Infrastructure/Modules/'))
+    buscar(/\bclass\s+\w*Files?(?:Cleanup|Deletion|Purge)(?:Job|Worker|Service)\b/g,archivos,limpieza,true);
   if (archivo.includes('.Application/'))
     buscar(/\busing\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:SkiaSharp|OpenMcdf)\b/g,archivos,
       'Dejá la inspección de archivos en Infrastructure. Application usa los puertos del núcleo.');

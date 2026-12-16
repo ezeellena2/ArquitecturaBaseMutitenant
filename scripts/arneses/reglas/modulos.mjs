@@ -1,6 +1,25 @@
 import { esControlador } from './http.mjs';
 import { finDeclaracion } from './operaciones.mjs';
 
+// El catálogo declara una plantilla por línea. El estado de aprobación y el
+// nombre efectivo dependen de cada instalación y se revisan fuera del repo.
+export function revisarPlantillas(archivo,{quita,suma,linea},avisos) {
+  const normalizar = fila => fila.slice(1).split('//')[0].replace(/\s/g,'');
+  const clave = codigo => /^new\("(\w+)",templates\.\w+,\[/.exec(codigo)?.[1];
+  const categoria = codigo => codigo.includes('WhatsAppTemplateCategory.');
+  const antes = quita.map(normalizar), despues = suma.map(normalizar);
+  const firmas = new Map(antes.map(codigo=>[clave(codigo),codigo]));
+  const cambio = despues.findIndex(codigo=>{
+    const nombre = clave(codigo);
+    return nombre && firmas.has(nombre) && firmas.get(nombre)!==codigo;
+  });
+  const cambioCategoria = antes.filter(categoria).join('') !== despues.filter(categoria).join('');
+  if (cambio < 0 && !cambioCategoria) return;
+  const fila = cambio >= 0 ? cambio : Math.max(0,despues.findIndex(categoria));
+  avisos.push({archivo,linea:linea+fila,tipo:'modulos',aviso:true,
+    real:'Contrastá variables, orden, botón y categoría por idioma con la plantilla aprobada en Meta. Si cambia su contrato, versioná el nombre.'});
+}
+
 const habilitados = 'modulos-habilitados';
 const puerta = /\bFeatureGate(?:Attribute)?\s*\(/;
 const instalada = /\bInstalledModuleRoute(?:Attribute)?\s*\(/;

@@ -30,7 +30,7 @@
 |---|---|---|
 | Copiar un bloque de otro archivo o de otro método en lugar de sacar la pieza común | la próxima corrección se hace en un lugar y se olvida en el otro | `DuplicateCodeTests` |
 | Aumentar la línea base, el techo o `MinimumTokens` | encubre copias nuevas | `Baseline_only_shrinks` compara el total con el techo. La revisión protege el techo y el umbral definidos en el [ADR 0072](../decisions/0072-detector-de-copias.md) |
-| Esconder una copia cambiando nombres u orden sin sacar lo común | sigue siendo la misma lógica dos veces | la revisión (ningún test) |
+| Mantener dos implementaciones de una misma regla que deben cambiar juntas, aunque cambien nombres u orden | los arreglos pueden llegar a una sola copia | revisión manual de la lógica. El arnés y `DuplicateCodeTests` buscan tramos iguales de 100 tokens |
 | Llamar a un helper estático de otro `*Service` para no copiar | ata dos casos de uso entre sí | `ApplicationServicesTests` |
 | Validar en `Api/Contracts` o en un controller | la validación vive en Application | `ControllerInputContractTests` (correos y errores armados a mano); lo demás, la revisión |
 ## Copiá de

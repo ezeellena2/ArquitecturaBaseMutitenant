@@ -26,7 +26,7 @@
 |---|---|---|
 | Una entidad con `StorageKey` o `ThumbnailKey` fuera de `Domain/Files/` | el archivo se registra una sola vez | el [arnés del cambio](../guides/reglas-del-cambio.md) reconoce herencia directa de `Entity`. `StoredFileArchitectureTests` comprueba también la indirecta |
 | Usar SkiaSharp u OpenMcdf en Application | la inspección pertenece a Infrastructure | el arnés detecta directivas `using` y `StoredFileArchitectureTests` comprueba las dependencias compiladas |
-| Una limpieza propia (un worker, una tabla de pendientes o una categoría del diario por módulo) | borra la cola cuando el dueño libera | la revisión (ningún test) |
+| Crear otra cola, trabajo o categoría de borrado para archivos de `StoredFiles` | el módulo decide cuándo liberar el vínculo y el núcleo borra al quedar libre | el arnés avisa por nombres de trabajos y entidades de limpieza. `StoredFileLifecycleTests` prueba la liberación. Revisá las otras vías de borrado |
 | Una descarga propia, sin `StoredFileResults` | se pueden perder las cabeceras comunes | el arnés avisa ante entregas HTTP directas. `StoredFileServiceTests` comprueba la autorización al abrir |
 | Confiar solo en el nombre o el tipo declarado | el contenido real puede ser distinto | `FileContentInspectorTests` y `FileIntakeTests` |
 | Quitar un vínculo sin liberarlo, o borrar un archivo confirmado por fuera de la cola | pueden quedar archivos huérfanos o perderse uno retenido | el arnés avisa ante escrituras o borrados directos reconocidos en módulos. `StoredFileLifecycleTests` prueba la liberación |

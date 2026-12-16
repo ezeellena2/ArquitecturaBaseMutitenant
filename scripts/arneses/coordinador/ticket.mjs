@@ -154,7 +154,9 @@ async function inspeccionarCambios(roots, cambios) {
     hash.update(JSON.stringify([ruta,bytes?.length ?? -1]));
     if (bytes) hash.update(bytes);
     const documento = repo === 'back' && esDocumento(rel);
-    const front = conReglas && /^front\/src\/(?:.*\.tsx?|(?:modules\/[^/]+\/)?locales\/[^/]+\/[^/]+\.json)$/.test(ruta);
+    const front = conReglas && repo === 'front' && (
+      /^src\/(?:.*\.tsx?|(?:modules\/[^/]+\/)?locales\/[^/]+\/[^/]+\.json)$/.test(rel) ||
+      /^scripts\/(?:test-e2e-real|recorrido-usuario|e2e-completo|e2e\/).*\.mjs$/.test(rel));
     const contexto = documento || front;
     const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color',contexto ? '-U9999999' : '-U0','HEAD','--',rel]);
     const lineas = diff.split('\n');
@@ -162,7 +164,7 @@ async function inspeccionarCambios(roots, cambios) {
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
     if (/^(?:<<<<<<< |=======\r?$|>>>>>>> )/m.test(agregado)) errores.push('Conflicto sin resolver en '+ruta);
     if (front) fuentes.push({ruta:rel,texto:bytes?.toString() ?? null,diff});
-    else errores.push(...revisarLineas(ruta,agregado));
+    if (!front || rel.endsWith('.mjs')) errores.push(...revisarLineas(ruta,agregado));
     if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
     if (repo === 'back' && existe && (!diff || /^new file mode /m.test(diff)))
       avisos.push(...revisarSalida(rel).map(describir));
