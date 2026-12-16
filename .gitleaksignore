@@ -1,6 +1,12 @@
 # Huellas de gitleaks que no son secretos (KAN-684). Una por línea: commit:ruta:regla:línea.
 # Vale solo para ese commit y esa línea. Un secreto real se rota primero y recién después se anota acá, con el motivo.
 
+# En las pruebas del coordinador, key identifica el ticket y el argumento siguiente indica la vuelta de revisión.
+e341d957864edcad9eb310262451aae2dcac1a6d:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:586
+e341d957864edcad9eb310262451aae2dcac1a6d:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:606
+e341d957864edcad9eb310262451aae2dcac1a6d:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:619
+e341d957864edcad9eb310262451aae2dcac1a6d:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:624
+
 # Falsos positivos en planes viejos que ya no están en HEAD: la regla genérica toma «token» seguido de texto.
 a06530db6971cf06be69dcf2185e23e2fbfdcf75:docs/plans/2026-10-07-etapa-8-whatsapp.md:generic-api-key:44
 53282c18242b5d74378b6068ffce5e75c5719568:docs/plans/2026-10-07-etapa-8-whatsapp.md:generic-api-key:39
