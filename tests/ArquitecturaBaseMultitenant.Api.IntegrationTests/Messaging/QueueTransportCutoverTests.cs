@@ -142,23 +142,27 @@ public sealed partial class FileTransportCutoverTests
             Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         }
 
-        async Task ChangeAsync(string queue, int generation, string target)
-        {
-            await using var db = await admin.OpenConnectionAsync(ct);
-            await using var tx = await db.BeginTransactionAsync(ct);
-            await using var request = new NpgsqlCommand("""
-                CREATE TEMP TABLE queue_cutover ON COMMIT DROP AS
-                SELECT current_database() AS db, origin, lineage_id, $1 AS family, $2::bigint AS generation, $3 AS target
-                FROM dispatch.dispatch_owner WHERE origin='local'
-                """, db, tx);
-            request.Parameters.AddWithValue(queue);
-            request.Parameters.AddWithValue(generation);
-            request.Parameters.AddWithValue(target);
-            await request.ExecuteNonQueryAsync(ct);
-            await using var apply = new NpgsqlCommand(script, db, tx);
-            await apply.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);
-        }
+        Task ChangeAsync(string queue, int generation, string target) =>
+            ChangeRouteAsync(admin, script, queue, generation, target, ct);
+    }
+
+    private static async Task ChangeRouteAsync(NpgsqlDataSource admin, string script, string queue,
+        int generation, string target, CancellationToken ct)
+    {
+        await using var db = await admin.OpenConnectionAsync(ct);
+        await using var tx = await db.BeginTransactionAsync(ct);
+        await using var request = new NpgsqlCommand("""
+            CREATE TEMP TABLE queue_cutover ON COMMIT DROP AS
+            SELECT current_database() AS db, origin, lineage_id, $1 AS family, $2::bigint AS generation, $3 AS target
+            FROM dispatch.dispatch_owner WHERE origin='local'
+            """, db, tx);
+        request.Parameters.AddWithValue(queue);
+        request.Parameters.AddWithValue(generation);
+        request.Parameters.AddWithValue(target);
+        await request.ExecuteNonQueryAsync(ct);
+        await using var apply = new NpgsqlCommand(script, db, tx);
+        await apply.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     private static async Task DeclareQueuesAsync(RabbitMQ.Client.IChannel channel, string[] queues, CancellationToken ct)

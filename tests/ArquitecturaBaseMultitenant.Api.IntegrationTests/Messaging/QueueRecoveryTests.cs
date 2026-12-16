@@ -33,6 +33,13 @@ public sealed partial class FileTransportCutoverTests
         }
 
         await RejectAsync("UPDATE queue_recovery SET generation=generation-1");
+        if (queues is ["outbox"])
+        {
+            // El ensayo de reservas solo tiene una señal compartida, sin filas de las otras familias.
+            await RestoreAsync("", "");
+            await RejectAsync("");
+            return;
+        }
         await RejectAsync("UPDATE queue_recovery SET tenant_id=gen_random_uuid() WHERE queue='forms'");
         await RejectAsync("INSERT INTO queue_recovery SELECT * FROM queue_recovery LIMIT 1");
         await RejectAsync("UPDATE dispatch.routes SET rabbit=true WHERE family='assistant'");

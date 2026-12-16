@@ -32,10 +32,17 @@ public sealed partial class FileTransportCutoverTests
     [Theory]
     [InlineData(120)]
     [InlineData(1000, Explicit = true)]
-    public async Task Interactive_messages_finish_while_a_broadcast_is_still_sending(int audience)
+    public Task Interactive_messages_finish_while_a_broadcast_is_still_sending(int audience) =>
+        RunTrafficAsync(audience, grouped: false);
+
+    [Fact(Explicit = true)]
+    public Task Two_replicas_share_wakeups_during_a_broadcast_with_interactive_traffic() =>
+        RunTrafficAsync(1000, grouped: true);
+
+    private static async Task RunTrafficAsync(int audience, bool grouped)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromMinutes(6));
+        limit.CancelAfter(TimeSpan.FromMinutes(grouped ? 16 : 6));
         var ct = limit.Token;
         await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false, ownServer: true);
         var app = session.Factory;
@@ -58,7 +65,10 @@ public sealed partial class FileTransportCutoverTests
 
         var phone = "interactive-" + Guid.NewGuid().ToString("N")[..12];
         var http = new BroadcastTraffic(audience);
-        await using var consumer = session.Replica(builder =>
+        var first = new SharedLeaseProbe();
+        var second = new SharedLeaseProbe();
+        if (grouped) await SharedLeaseProbe.InstallAsync(admin, ct);
+        void Configure(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder, SharedLeaseProbe probe)
         {
             builder.UseSetting("WhatsApp:PhoneNumberId", phone);
             builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
@@ -76,13 +86,17 @@ public sealed partial class FileTransportCutoverTests
             {
                 ApiFactory.RemoveNonWolverineHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
+                if (grouped) probe.Register(services);
                 services.RemoveAll<IWhatsAppInboundConsumer>();
                 services.AddScoped<IWhatsAppInboundConsumer, InteractiveReply>();
                 services.Replace(ServiceDescriptor.Singleton<IWhatsAppTemplateClient>(new WhatsAppBroadcastPacingTests.UnlimitedTemplateClient()));
                 services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => http);
             });
-        });
+        }
+        await using var consumer = session.Replica(builder => Configure(builder, first));
+        await using var other = grouped ? session.Replica(builder => Configure(builder, second)) : null;
         using var client = consumer.CreateClient();
+        using var otherClient = other?.CreateClient();
         var (tenant, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(app, true, audience, 0,
             TimeProvider.System.GetUtcNow().UtcDateTime);
         Assert.NotEqual(session.TenantId, tenant);
@@ -101,7 +115,7 @@ public sealed partial class FileTransportCutoverTests
         var assistant = SendTurnAsync();
         await Task.WhenAll(Enumerable.Range(0, 3).Select(async i =>
         {
-            using var result = await WhatsAppInboundDrainTests.PostSignedWebhookAsync(client, phone, $"+549114000000{i + 1}",
+            using var result = await WhatsAppInboundDrainTests.PostSignedWebhookAsync(i == 1 ? otherClient ?? client : client, phone, $"+549114000000{i + 1}",
                 "wamid.interactive." + Guid.NewGuid().ToString("N"), "Consulta");
             Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         }));
@@ -140,6 +154,41 @@ public sealed partial class FileTransportCutoverTests
         foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"Audience={audience}, total={timer.ElapsedMilliseconds} ms, replies={repliesMs} ms at {whenReplied}, assistant={assistantMs} ms at {whenAnswered}");
+        if (grouped)
+        {
+            await WaitForAsync(admin, $"""
+                SELECT count(*)={audience + 3} FROM platform."OutboxMessages"
+                WHERE "Channel"='whatsapp' AND "Status"='Sent' AND "Attempts"=1
+                """, null, ct);
+            await using var count = admin.CreateCommand("""
+                SELECT count(*)::int FROM dispatch.dispatch_events WHERE queue='outbox' AND delivery_at IS NOT NULL
+                """);
+            var alarms = Assert.IsType<int>(await count.ExecuteScalarAsync(ct));
+            var claims = first.Claims.Concat(second.Claims).ToArray();
+            var deferred = first.Deferred.Concat(second.Deferred).ToArray();
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"Reservas por copia={first.Claims.Count}/{second.Claims.Count}, avisos diferidos={alarms}, postergaciones={deferred.Length}");
+            Assert.NotEmpty(first.Claims);
+            Assert.NotEmpty(second.Claims);
+            Assert.Equal(audience + 3, claims.Distinct().Count());
+            Assert.Equal(deferred.Order(), claims.GroupBy(id => id).SelectMany(g => g.Skip(1)).Order());
+            Assert.InRange(alarms, 1, audience);
+            await using var remaining = admin.CreateCommand("""
+                SELECT greatest(interval '0', max(delivery_at)-clock_timestamp())
+                FROM dispatch.dispatch_events WHERE queue='outbox'
+                """);
+            await Task.Delay(Assert.IsType<TimeSpan>(await remaining.ExecuteScalarAsync(ct)), ct);
+            await WaitForAsync(admin, """
+                SELECT NOT EXISTS (SELECT FROM dispatch.dispatch_events e LEFT JOIN dispatch.dispatch_effects f
+                    USING(origin,effect_key,revision) WHERE e.queue='outbox'
+                    AND (e.published_at IS NULL OR f.status IS DISTINCT FROM 'done'))
+                """, null, ct);
+            Assert.Equal(alarms, await count.ExecuteScalarAsync(ct));
+            Assert.Equal(audience, http.Sent.Count);
+            Assert.Equal(3, http.Replies.Count);
+            Assert.Equal(1, session.Provider.Calls);
+            foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
+        }
 
         async Task<(long, int)> SendTurnAsync()
         {
