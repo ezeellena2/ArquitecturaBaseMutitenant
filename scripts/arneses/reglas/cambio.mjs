@@ -4,6 +4,7 @@ import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
 import { esControlador } from './http.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
+import { lectorDeCodigos } from './listados.mjs';
 
 function esFuente(archivo) {
   return /^src\/.*\.cs$/.test(archivo) && !archivo.includes('/Migrations/');
@@ -24,7 +25,7 @@ const marcasPost = [
 
 // Los tickets ya tienen el texto y un diff -U0. El hook reconstruye el texto del índice
 // desde el propio parche, sin leer archivos del directorio de trabajo ni lanzar Git por archivo.
-export function revisarArchivo(archivo, texto, diff) {
+export function revisarArchivo(archivo, texto, diff, codigos) {
   if (!esFuente(archivo)) return [];
   const nuevas = new Set(), bajas = new Set();
   const retiros = new Map();
@@ -91,7 +92,7 @@ export function revisarArchivo(archivo, texto, diff) {
     for (let n = desde; n <= hasta; n++)
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;
     return 0;
-  });
+  },codigos);
   return [...controles, ...avisos];
 }
 
@@ -103,6 +104,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);
+  const codigos = lectorDeCodigos(raiz,destino);
   for (const parche of diff.split(/^diff --git /m)) {
     const anterior = /^(?:--- a\/|rename from )([^\r\n\t]+)/m.exec(parche)?.[1];
     const ruta = /^(?:\+\+\+ b\/|rename to )([^\r\n\t]+)/m.exec(parche)?.[1];
@@ -114,7 +116,10 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     if (esRecurso(ruta))
       recursos.push({archivo:ruta,antes:anterior === ruta ? version('-') : '',
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
-    if (ruta && esFuente(ruta) && filas.length) salida.push(...revisarArchivo(ruta,version('+'),parche));
+    if (ruta && esFuente(ruta) && filas.length) {
+      const agregado = filas.filter(l => l.startsWith('+')).join('\n');
+      salida.push(...revisarArchivo(ruta,version('+'),parche,await codigos(agregado)));
+    }
   }
   return salida.concat(await revisarRecursos(raiz,recursos,destino));
 }

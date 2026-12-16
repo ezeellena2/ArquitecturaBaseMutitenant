@@ -4,6 +4,7 @@ import { revisarReplicas, revisarLiteral } from './replicas.mjs';
 import { revisarValores, revisarFormato } from './valores.mjs';
 import { revisarContactos } from './contactos.mjs';
 import { revisarTextos } from './textos.mjs';
+import { revisarListados, revisarCodigo } from './listados.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -11,11 +12,11 @@ const escritores = new Set([persistencia+'Repositories/AuditLog.cs', persistenci
 const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRepository.cs';
 
 // Conserva posiciones y saltos para ubicar llamadas partidas. Solo se inspeccionan
-// literales concretos de filtros, SQL, claves, horarios, formatos y tipos fiscales.
+// literales concretos de filtros, SQL, claves, horarios, formatos y catálogos.
 const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
 const ocultar = valor => valor.replace(/[^\n]/g, ' ');
 
-export function inspeccionar(archivo, texto, tocada) {
+export function inspeccionar(archivo, texto, tocada, codigos) {
   const hallazgos = [];
   const inicios = [0];
   for (const m of texto.matchAll(/\n/g)) inicios.push(m.index + 1);
@@ -43,6 +44,8 @@ export function inspeccionar(archivo, texto, tocada) {
     if (valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
     if (produccion && /^@?"AR-(?:CUIT|CUIL|DNI)"$/.test(valor))
       marcar(posicion,valor.length,'identificacion-fiscal','Resolvé el tipo fiscal habilitado con ITaxIdTypeCatalog en vez de fijar el código en C#.');
+    else if (produccion && codigos?.has(valor.slice(valor.startsWith('@') ? 2 : 1,-1)))
+      revisarCodigo(archivo,texto,valor,posicion,marcar);
     if (produccion && /^@?"(?:[tsup]:|\s*\*)/.test(valor)) clavesYHorarios.push({valor,posicion});
     if (produccion && /^"(?:[CcPp]\d*|[NnFf]\d+|(?:yyyy-MM-dd|dd\/MM\/yyyy|MM\/dd\/yyyy|HH:mm)(?:[ T:0-9Hms]*)?)"$/.test(valor))
       formatos.push({valor,posicion});
@@ -63,6 +66,7 @@ export function inspeccionar(archivo, texto, tocada) {
     revisarValores(archivo,codigo,buscar,marcar);
     revisarContactos(archivo,codigo,buscar,marcar);
     revisarTextos(archivo,codigo,buscar,marcar);
+    revisarListados(archivo,codigo,buscar,marcar);
   }
   return hallazgos;
 }

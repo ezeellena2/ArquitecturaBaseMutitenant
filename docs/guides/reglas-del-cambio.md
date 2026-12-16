@@ -1,6 +1,6 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 21 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 24 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
@@ -47,7 +47,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 21 temas
+## Los 24 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -106,6 +106,45 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Textos libres](../rules/textos-libres.md) | Repetir el largo como número en una llamada como `HasMaxLength(100)` o `MaximumLength(100)` | Usar `RawText` en una descripción o volver a recortar un nombre del pedido con `Trim()` |
 | [Textos y traducciones](../rules/textos-y-traducciones.md) | Dejar una clave sin pareja, cambiar los argumentos en un idioma, mostrar «tenant» o usar `IStringLocalizer` | El estilo, el sentido de la traducción y el contexto de los literales requieren revisión humana |
 | [Datos personales](../rules/datos-personales.md) | Borrar directamente una cuenta o una aceptación legal, o abrir otra transacción o alcance desde un participante de baja | Consultar datos globales de identidad desde un módulo |
+
+### Paginado y búsqueda, datos de referencia y archivos
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Paginado y búsqueda](../rules/paginado-y-busqueda.md) | Repetir en un lector o repositorio la fórmula `Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)` | Armar un `PagedResult` a mano, buscar con `Contains(request.Search)` o usar `Like` o `ILike` sin escape explícito |
+| [Datos de referencia](../rules/datos-de-referencia.md) | Fijar en C# un código reconocido de país, moneda, zona o cultura, o declarar un enum de catálogo | La habilitación para un uso concreto se comprueba al validar el dato. El arnés no consulta la base. |
+| [Archivos](../rules/archivos.md) | Declarar `StorageKey` o `ThumbnailKey` en una entidad de negocio que hereda directamente de `Entity`, o importar SkiaSharp u OpenMcdf en Application | Devolver un archivo directamente desde un controller o escribir o borrar contenido desde un módulo |
+
+## Cuándo se borra un archivo compartido
+
+Una respuesta de formulario y un documento conservan el mismo adjunto. Si se borra la respuesta primero, el documento todavía necesita el archivo. El núcleo conserva una sola copia y registra los vínculos que siguen vigentes.
+
+```mermaid
+flowchart TD
+  A["Se quita un vínculo en la transacción"] --> B{"¿Queda el uso original u otro vínculo?"}
+  B -->|Sí| C["Se conserva el archivo"]
+  B -->|No| D["Se marca como liberado y se encola el borrado"]
+  D --> E["Después del commit, el consumidor verifica la liberación"]
+  E --> F["Borra el original, la miniatura si existe y el registro"]
+  style C fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  style F fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+
+El módulo guarda el `FileId`. Para descargar un archivo guardado, `OpenAsync` vuelve a comprobar el permiso y la identidad del archivo después de abrirlo. Si se perdió el acceso, cierra el flujo y devuelve 404. Una planilla generada al vuelo puede salir directamente con `ToFileResult` sin crear un registro permanente.
+
+## Una página vacía puede tener resultados
+
+Supongamos que una búsqueda devuelve **23 filas** y se muestran 10 por página.
+
+| Página pedida | Filas que se devuelven | Total que debe ver la pantalla |
+|---|---|---|
+| 1 | 1 a 10 | 23 |
+| 3 | 21 a 23 | 23 |
+| 4 | Ninguna | 23 |
+
+Para la cuarta página, `ToPagedResultAsync` conserva el total. Usar `PagedResult.Empty` daría cero y la persona perdería la referencia de las tres páginas disponibles. Si varias filas tienen el mismo nombre, una clave única como `MemberId` permite desempatar. En un historial por cursor alcanza con saber si quedan filas.
+
+**Un código deshabilitado puede seguir apareciendo en la lista.** Si una moneda deja de estar habilitada, los registros históricos conservan el código y su nombre traducido. Al cargar un importe nuevo, Application verifica la habilitación con `ICurrencyCatalog`. Que el código tenga tres letras solo demuestra que cumple el formato.
 
 ## Cómo cambiar un mensaje en dos idiomas
 

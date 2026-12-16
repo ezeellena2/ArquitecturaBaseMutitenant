@@ -1,14 +1,14 @@
 # Archivos: una sola pieza en el núcleo
 
-**Regla:** un archivo vive solo en `StoredFiles` (o `PlatformStoredFiles`), y un módulo guarda solo el vínculo, con su `FileId`. Todo archivo entra por un solo camino, se ve por una sola pieza y lo borra la cola cuando su dueño lo libera ([ADR 0075](../decisions/0075-archivos-en-el-nucleo.md)).
+**Regla:** el núcleo registra los metadatos de cada archivo persistido en `StoredFiles` o `PlatformStoredFiles` y guarda su contenido con `IFileStore`. El módulo conserva el vínculo por `FileId`. La cola puede borrar el archivo cuando terminan el uso original y los vínculos que lo retienen ([ADR 0075](../decisions/0075-archivos-en-el-nucleo.md)).
 
 ## Cómo se hace
 1. **Declarar el uso.** El módulo implementa `IFileUseContributor` en sus `Services` y lo registra en su composición: la clave (`forms:record`), los tipos que admite, de dónde sale su tope por archivo, si lleva miniatura, quién lo lee, su error de «no encontrado» y si se entrega en línea o adjunto.
 2. Un uso nuevo no suma tabla, categoría del diario ni limpieza: todo archivo nuevo comparte las del núcleo.
-3. **Entrar.** Fuera de toda unidad de trabajo, `IFileIntake` cuenta los bytes y corta en el tope, verifica el tipo real y las medidas con `IFileContentInspector`, deja el lugar del antivirus, guarda con `IFileStore` en streaming y arma la miniatura. Devuelve el archivo verificado o un motivo neutral, que el módulo traduce a su error.
+3. **Entrar.** Fuera de la transacción, `IFileIntake` limita la lectura en un búfer privado, contrasta tamaño y hash si se declararon, e inspecciona el contenido antes de guardarlo y generar la miniatura si corresponde. El punto para integrar un antivirus sigue pendiente de proveedor.
 4. **Agregarlo** dentro de la unidad de trabajo del dueño, con `StoredFileWriter`, junto con su vínculo. Después del commit, `IFileIntake.ConfirmAsync`; si no se guardó, `DiscardAsync`. Bajar de un proveedor y subir van siempre afuera de la transacción ([guardado](guardado.md)).
-5. **Verlo y bajarlo.** La ruta es del módulo, con su permiso y su módulo habilitado, y delega en `IStoredFileService.OpenAsync` y en `StoredFileResults`: el permiso del uso antes y después de abrir, `no-store`, `nosniff`, el nombre con la extensión verificada y sin caracteres de formato, y el 404 del uso si falta.
-6. **Liberarlo.** En la unidad de trabajo que quita el vínculo, `StoredFileWriter` marca `ReleasedAtUtc` y encola el borrado por el outbox. Su consumidor borra el original, la miniatura y la fila, y es idempotente.
+5. **Verlo y bajarlo.** La ruta autoriza el uso y delega en `IStoredFileService.OpenAsync`. Antes y después de abrir el contenido se verifican el permiso y la identidad del archivo. Si dejan de coincidir se cierra el flujo y se devuelve el mismo 404. `StoredFileResults.ToFileResult` aplica `no-store` y `nosniff`.
+6. **Liberarlo.** En la transacción del dueño, `StoredFileWriter.ReleaseAsync` libera el uso original y `ReleaseRetainedAsync` quita un vínculo retenido. Solo se encola el borrado cuando ya se puede liberar el archivo. El consumidor borra el original, la miniatura y la fila de forma idempotente.
 
 ### Detalles que importan
 
@@ -18,16 +18,18 @@
 - **La red de seguridad:** un trabajo recurrente, cada hora y una vez entre copias, confirma o borra lo subido sin confirmar (el diario, con una sola categoría y el dueño anotado) y vuelve a encolar lo liberado sin borrar. Cada archivo cuenta sus rescates (`CleanupAttempts`) y espera el doble entre uno y otro, hasta un día; después de `MaxRescueAttempts` (unos cinco días) no vuelve a la cola, queda la fila y sale un Warning con su id. Es una excepción acotada a la regla de no sumar columnas de reintento: sin ella, un borrado que falla siempre vuelve a la cola cada hora (KAN-707). Para reintentarlo, poné `CleanupAttempts` en 0 y `CleanupDueAtUtc` en null. Un archivo que falla no retiene a los demás de su lote. Recorre por página y entra solo a las organizaciones que tienen algo ([concurrencia](concurrencia.md)).
 - **El nombre** se guarda cifrado en todos los usos, con la mecánica del [ADR 0065](../decisions/0065-contenido-del-chat-cifrado.md): no se busca ni se ordena en SQL.
 - **En el front:** una sola miniatura, el visor, el enlace de descarga y `useFileUpload`, en `src/shared/`.
+- **Descarga generada al vuelo.** Un reporte o plantilla que implementa `IGeneratedFileResponse` usa la sobrecarga de `ToFileResult` para adjuntos. No necesita un registro permanente solo para enviarlo.
 - **La inspección PDF.** La entrada y la lectura de Formularios abren los PDF en un proceso del propio ejecutable de la Api. Sólo `PdfInspectionWorker` llama al parser de `FileDocumentInspection`. El proceso recibe sólo bytes, devuelve la clase de PDF y las páginas, y termina al superar el plazo, el tope del heap administrado o el presupuesto acumulado de asignaciones. El archivo temporal se libera aunque se corte ese proceso. Los demás usos conservan el rechazo de PDF cifrados. La revisión privada de WhatsApp conserva el que pide contraseña y puede leer el que sólo restringe permisos.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Una entidad con `StorageKey` o `ThumbnailKey` fuera de `Domain/Files/` | el archivo se registra una sola vez | `StoredFileArchitectureTests` |
+| Una entidad con `StorageKey` o `ThumbnailKey` fuera de `Domain/Files/` | el archivo se registra una sola vez | el [arnés del cambio](../guides/reglas-del-cambio.md) reconoce herencia directa de `Entity`. `StoredFileArchitectureTests` comprueba también la indirecta |
+| Usar SkiaSharp u OpenMcdf en Application | la inspección pertenece a Infrastructure | el arnés detecta directivas `using` y `StoredFileArchitectureTests` comprueba las dependencias compiladas |
 | Una limpieza propia (un worker, una tabla de pendientes o una categoría del diario por módulo) | borra la cola cuando el dueño libera | la revisión (ningún test) |
-| Una descarga propia, sin `StoredFileResults` | se pierde el permiso después de abrir, `nosniff` o el nombre limpio | la revisión (ningún test) |
-| Leer el tipo de la extensión, del nombre o de lo que declara el proveedor | sale del contenido | `FileContentInspectorTests` |
-| Quitar un vínculo sin liberar su archivo, o borrar del almacenamiento sin la cola | quedarían archivos huérfanos | `StoredFileLifecycleTests` |
+| Una descarga propia, sin `StoredFileResults` | se pueden perder las cabeceras comunes | el arnés avisa ante entregas HTTP directas. `StoredFileServiceTests` comprueba la autorización al abrir |
+| Confiar solo en el nombre o el tipo declarado | el contenido real puede ser distinto | `FileContentInspectorTests` y `FileIntakeTests` |
+| Quitar un vínculo sin liberarlo, o borrar un archivo confirmado por fuera de la cola | pueden quedar archivos huérfanos o perderse uno retenido | el arnés avisa ante escrituras o borrados directos reconocidos en módulos. `StoredFileLifecycleTests` prueba la liberación |
 | Una URL firmada o pública | el archivo sale solo por la Api, con el permiso de su uso | la revisión (ningún test) |
 
 | Excepción | Dónde | Motivo |
@@ -46,7 +48,8 @@
 - `DispatchOutboxMigrationTests` (E10) comprueba la protección del historial de rutas.
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo las excepciones declaradas.
 - `FileContentInspectorTests` (E18): el tipo por el contenido, las medidas antes de decodificar, lo dañado o cifrado y el nombre sin U+202E.
-- `StoredFileLifecycleTests` (E18): la entrada corta en el tope sin tocar la base, otra organización da 404, el borrado es idempotente y la red de seguridad recorre por página.
+- `FileIntakeTests` (E18) comprueba el tope de lectura y los datos del proveedor. `StoredFileServiceTests` (E18) comprueba la segunda autorización, el cierre del flujo y el 404.
+- `StoredFileLifecycleTests` (E18) comprueba los vínculos retenidos, la transacción de liberación, los reintentos y el recorrido por páginas.
 
 ## Detalle
 [ADR 0075](../decisions/0075-archivos-en-el-nucleo.md) · [concurrencia](concurrencia.md) (varias copias) · [antivirus, en la lista de lanzamiento](../despliegue/azure.md#al-lanzar-un-producto)

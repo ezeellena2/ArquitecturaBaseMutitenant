@@ -1,6 +1,6 @@
 {
   "nombre": "reglas",
-  "descripcion": "Auditoría, multitenancy, guardado, permisos, validación, errores, concurrencia, idempotencia, rendimiento, caché, cuotas, trabajos de fondo, logs, fechas y zonas, números y moneda, correos, teléfonos, identificación fiscal, textos libres, textos y traducciones y datos personales en el cambio preparado del back. Solo --detectar.",
+  "descripcion": "Auditoría, multitenancy, guardado, permisos, validación, errores, concurrencia, idempotencia, rendimiento, caché, cuotas, trabajos de fondo, logs, fechas y zonas, números y moneda, correos, teléfonos, identificación fiscal, textos libres, textos y traducciones, datos personales, paginado y búsqueda, datos de referencia y archivos en el cambio preparado del back. Solo --detectar.",
   "repos": ["back"],
   "detectores": ["cambio"],
   "excluir": [],

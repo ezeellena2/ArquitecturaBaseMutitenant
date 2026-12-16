@@ -1,19 +1,17 @@
 # Paginado, orden y búsqueda
 
-**Regla:** todo listado pagina en el backend, **por páginas** y con 10 filas por defecto. Las tablas que solo crecen (auditoría, eventos, mensajes) paginan **por cursor**.
+**Regla:** todo listado que puede crecer se acota en el backend. Usá páginas cuando la pantalla necesita el total y cursor para recorridos cronológicos como auditoría, eventos y mensajes. Ambos parten de 10 filas por defecto. Un catálogo cerrado puede devolverse completo.
 
 ## Cómo se hace
 1. **El pedido:** `record ListXRequest : PagedRequest` con sus `SortableFields`. Los tamaños son los de `PagedRequest.AllowedPageSizes`, y `PagedRequestValidator<ListXRequest>` valida contra ellos; una lectura que trae menos filas le pasa su tope, un subconjunto de esos tamaños.
-2. **El lector** filtra con una sola función `ApplyXFilters` (la usa también `GET …/filter-counts`), busca con `ApplySearch`, ordena con `ApplySort` (siempre con el `Id` como desempate) y pagina con `ToPagedResultAsync`:
+2. **El lector** comparte `ApplyXFilters` con los conteos, busca con `ApplySearch`, ordena con `ApplySort` y pagina con `ToPagedResultAsync`. La última clave de orden debe ser única, por ejemplo `Id` o `MemberId`.
 
 ```csharp
-var roles = context.Roles.AsNoTracking().Where(role => role.TenantId == tenantId)
-    .ApplySearch(request.Search, role => role.Name, role => role.Description);
-// …
-    .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, role => role.Id);
-var page = await roles.ToPagedResultAsync(request, cancellationToken);
+// En RoleReader, roles ya tiene los filtros y la proyección RoleSortRow.
+var ordered = roles.ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, role => role.Id);
+var page = await ordered.ToPagedResultAsync(request, cancellationToken);
 ```
-3. **La respuesta:** `PagedResult<XRow>`. Una página fuera de rango devuelve `items` vacío con el `totalCount` real, sin error. Para cambiar las filas sin tocar el total: `page.Map(...)` o `page.WithItems(...)`; una vacía es `PagedResult.Empty<T>(request)`, y un catálogo cerrado que se pagina en memoria usa `PagedResult.Slice(...)`.
+3. **La respuesta.** Una página válida posterior a la última devuelve `items` vacío y el `totalCount` real. `page.Map(...)` y `page.WithItems(...)` conservan ese total. Usá `PagedResult.Empty<T>(request)` solo cuando el total sea cero y `PagedResult.Slice(...)` para colecciones acotadas en memoria.
 4. **El contrato HTTP:** `<X>Query` con `page`, `pageSize`, `sort`, `search` y los filtros, mapeado a mano. OpenAPI publica los tamaños permitidos en cada ruta paginada.
 
 ### La búsqueda
@@ -30,7 +28,8 @@ var page = await roles.ToPagedResultAsync(request, cancellationToken);
 - Los textos los ordena la collation ICU `es-AR` de la base, sin `ToLower` ni `COLLATE` a mano ([persistencia-ef](persistencia-ef.md)).
 
 ### Cuándo cambia algo
-- **Por cursor:** `CursorRequest`, `CursorResult<T>` y `ToCursorResultAsync`, del más nuevo al más viejo por instante UTC e `Id`, sin total. Un cursor inválido devuelve 400 `Validation.Failed` con `errors.after`.
+- **Por cursor.** `ToCursorResultAsync` ordena por instante UTC e `Id` descendentes. Lee una fila extra para saber si hay más, sin calcular el total. Un cursor inválido devuelve 400 `Validation.Failed` con `errors.after`.
+- **Tandas con tope.** `MemberDirectoryReader` y `WhatsAppContactReader` usan `Skip(query.Offset).Take(query.Limit + 1)` para detectar si hay más. También son válidos los topes de lotes internos.
 - **Filtros privados** (las respuestas de un formulario) van en el cuerpo de un `POST …/search`, nunca en la dirección: solo lee, responde 200 y no lleva `[Idempotent]`. El `ToString` del pedido no muestra los filtros, y la dirección que se comparte lleva solo el orden, las columnas y lo que no es privado (en el front, los filtros quedan en memoria).
 - **Un arreglo viejo** de un recurso que crece devuelve solo la primera página de 10, lleva `BoundedLegacyCollection` con su ruta paginada sucesora y se publica como `deprecated`.
 
@@ -40,8 +39,8 @@ var page = await roles.ToPagedResultAsync(request, cancellationToken);
 | Una lista sin paginar en el contrato HTTP | crece sin tope | `GrowingCollectionContractTests` |
 | Un campo de `SortMap` sin su índice | el orden recorre la tabla entera | `SortIndexTests` |
 | Una columna buscable sin su índice trigram | la búsqueda recorre la tabla entera | `SearchIndexTests` |
-| `Contains` o `ToLower` a mano para buscar | no ignora acentos ni escapa comodines | la revisión (ningún test) |
-| `Skip`/`Take` fuera de `ToPagedResultAsync` y `PagedResult.Slice`, o armar una página a mano | se pierden las guardas del total y del rango | la revisión (ningún test) |
+| Sustituir la búsqueda de texto por `Contains` o un patrón manual | puede cambiar el tratamiento de acentos y comodines | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa en lectores y repositorios ante `Contains(request.Search)` y `Like` o `ILike` sin escape explícito |
+| Repetir la fórmula de paginado por número y tamaño en un lector o repositorio | se pierden las guardas del total y del rango | el arnés frena el cálculo directo con `Page` y `PageSize` y avisa ante `new PagedResult<T>` |
 | Contar sobre una tabla que solo crece | el total cuesta cada vez más | la revisión (ningún test) |
 
 ## Copiá de

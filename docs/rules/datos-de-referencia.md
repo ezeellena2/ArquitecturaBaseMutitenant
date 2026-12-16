@@ -1,13 +1,13 @@
 # Datos de referencia (monedas, países, zonas, culturas, identificación fiscal)
 
-**Regla:** ninguna moneda, país, zona horaria, cultura ni tipo de identificación fiscal se escribe a mano en el código. Salen de las tablas de `platform`, cargadas con un seed idempotente desde JSON generados de fuentes oficiales (ISO 4217, ISO 3166, IANA y CLDR), y se leen siempre por su catálogo.
+**Regla:** resolvé monedas, países, zonas horarias, culturas y tipos fiscales con los catálogos de `platform`. La carga idempotente combina fuentes oficiales (ISO 4217, ISO 3166, IANA y CLDR) con decisiones del producto sobre culturas, tipos fiscales, habilitación y orden.
 
 ## Cómo se hace
 1. **Leer:** inyectar el catálogo (`ICurrencyCatalog`, `ICountryCatalog`, `ITimeZoneCatalog`, `ICultureCatalog` o `ITaxIdTypeCatalog`). Nunca se leen las tablas directo desde un servicio.
 2. **Validar un código nuevo:** `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` o `ValidTaxIdType()`. Un código deshabilitado es inválido para un dato nuevo, pero el ya guardado se sigue leyendo y mostrando.
 3. **Guardar un código:** una tabla nueva que guarda una moneda, un país, una zona, una cultura o un tipo fiscal lleva FK a su tabla de referencia.
 4. **Formatear y resolver la cultura:** con `DisplayFormatter` o `shared/format`, que toman los patrones de `Cultures`; `CultureProfiles` es el único que resuelve la cultura y su caída en el back.
-5. **Ordenar:** `SortOrder` primero; a igual valor, el nombre traducido con la cultura efectiva, nunca en orden ordinal.
+5. **Ordenar.** `ReferenceDataService` deja al final los registros sin `SortOrder` y desempata por el nombre traducido con la cultura efectiva. Para las zonas usa la ciudad.
 
 ```csharp
 public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
@@ -20,7 +20,7 @@ public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
 }
 ```
 ### Límite entre capas
-- `CurrencyCode.Create(code)` en Domain valida solo la forma alfa-3 y nunca inyecta un catálogo.
+- `CurrencyCode.Create(code)` en Domain acepta tres letras ASCII y devuelve mayúsculas. La existencia y habilitación para un dato nuevo se comprueban en Application.
 - `Money.Round(minorUnits)` recibe de Application los decimales del catálogo; Domain redondea sin consultarlo ([numeros-y-moneda](numeros-y-moneda.md)).
 ### Sumar o cambiar datos
 - Se cambian las entradas de `scripts/datos-de-referencia/` (`habilitados.json` para `IsEnabled` y `SortOrder`; `cultures.source.json` y `tax-id-types.source.json` si cambia una decisión del producto) y se regenera con `generar.mjs` (`--refresh` si cambiaron ISO, IANA o CLDR).
@@ -36,7 +36,7 @@ public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un `enum`, una constante o un `switch` con monedas, países, zonas o culturas (`if (currency == "ARS")`, `["ARS", "USD"]`) | se desalinea del catálogo | `ReferenceDataHardcodeTests` |
+| Fijar códigos de catálogo en una lista, comparación, constante, `switch` o `enum` | se desalinea del catálogo | el [arnés del cambio](../guides/reglas-del-cambio.md) frena literales reconocidos y declaraciones de enums en C# productivo. `ReferenceDataHardcodeTests` también cubre miembros de enums, código compilado y JSON |
 | Editar a mano un JSON generado | lo pisa la próxima generación | `generar.test.mjs` (compara la salida byte a byte) |
 | Guardar un offset o un texto ya formateado | cambia con la fecha y la cultura | la revisión (ningún test) |
 | Una lista de opciones escrita en un componente del front | el selector sale del catálogo | la revisión (ningún test) |
@@ -45,7 +45,7 @@ public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
 | Excepción | Dónde | Motivo |
 |---|---|---|
 | El país inicial de WhatsApp en `Api/appsettings.json` y su valor por defecto en `WhatsAppOptions` | módulo WhatsApp | respaldo de la configuración de Plataforma; lo declara `ReferenceDataHardcodeTests` |
-| La cultura ICU del arranque de la base | bootstrap de la base | la necesita antes de que exista el catálogo; la declara `ReferenceDataHardcodeTests` |
+| La cultura ICU de la base | declaración de `DatabaseIcuLocale` al arrancar y su uso compilado en `RuntimeRoleValidator` | se necesita antes de que exista el catálogo. El arnés permite solo la declaración original |
 ## Copiá de
 - `Application/Interfaces/ReferenceData/ICurrencyCatalog.cs` · `Infrastructure/Persistence/Seed/ReferenceDataSeeder.cs` · el diseño: `docs/architecture/datos-de-referencia.md`
 ## Lo verifica
