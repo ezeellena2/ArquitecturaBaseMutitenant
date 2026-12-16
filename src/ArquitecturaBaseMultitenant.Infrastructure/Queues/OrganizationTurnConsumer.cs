@@ -13,10 +13,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// El turno de una organización en su cola (ADR 0080 §2): corre ya dentro del alcance del mensaje (<see cref="QueuedMessageRunner"/>).
 /// Primero toma la marca del turno vigente de la organización (<see cref="OrganizationTurnQueue"/>): si es de otro turno, este
 /// es de más y termina sin trabajar ni volver a encolar (un turno de la versión anterior, sin id, solo trabaja si no hay
-/// marca). Después toma el lugar <c>turn:&lt;cola&gt;:&lt;mensaje&gt;[:&lt;carril&gt;]</c> entre copias y, si otro lo tiene, suelta la marca y termina: el
-/// dueño del lugar vuelve a encolar, o el rescate. Con el lugar, reclama y procesa ítems vencidos hasta el tope de cantidad o
-/// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar y
-/// la marca y recién ahí vuelve a encolar el turno, con una marca nueva: al final de la cola si queda algo vencido, o agendado
+/// marca). Después toma el lugar <c>turn:&lt;cola&gt;:&lt;mensaje&gt;[:&lt;carril&gt;]</c> entre copias. Si otro lo tiene,
+/// conserva la marca de PostgreSQL para la reentrega o suelta la de Redis. Con el lugar, reclama y procesa ítems hasta el tope de cantidad o
+/// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar.
+/// La transacción de relevo libera la marca y encola el siguiente turno: al final de la cola si queda algo vencido, o agendado
 /// para el próximo vencimiento. Si el tramo lanza, la marca queda: el reintento del mismo sobre la vuelve a tomar. Cada ítem se
 /// procesa y anota en su propio scope, en la misma organización (como lo hacía su sobre por ítem): lo que cargó uno no llega al
 /// siguiente, aunque sean de la misma respuesta.
@@ -53,7 +53,8 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
 
         // Un turno de la versión anterior no trae id: toma la marca con uno propio solo si no hay otro vigente (0060).
         var turnId = message.TurnId ?? Guid.NewGuid();
-        if (!await turns.TryHoldAsync(message, turnId, definition.EffectiveExecutionTimeout, ct))
+        var (held, durable) = await turns.TryHoldAsync(message, turnId, definition.EffectiveExecutionTimeout, ct);
+        if (!held)
         {
             metrics.Superseded(definition.Queue);
             return Result.Success();
@@ -62,17 +63,21 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
         var processed = 0;
         try
         {
-            await using var slot = await slots.TryTakeAsync(SlotScope(definition, message.Lane), message.TenantId ?? PlatformHolder, ct);
-            if (slot is null)
+            await using (var slot = await slots.TryTakeAsync(SlotScope(definition, message.Lane), message.TenantId ?? PlatformHolder, ct))
             {
-                // Lo trabaja otra copia: sin la marca de este, su dueño (o el rescate) vuelve a encolar.
-                await turns.ReleaseAsync(message, turnId, ct);
-                metrics.Skipped(definition.Queue);
-                return Result.Success();
-            }
+                if (slot is null)
+                {
+                    // Ceder la marca acá dejaría al dueño sin posibilidad de entregar el relevo.
+                    metrics.Skipped(definition.Queue);
+                    if (durable) throw new InvalidOperationException("The organization turn slot is still occupied.");
+                    await turns.ReleaseAsync(message, turnId, ct);
+                    return Result.Success();
+                }
 
-            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
-            processed = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
+                processed = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
+            }
+            await RequeueAsync(message, turnId, definition, ct);
         }
         catch when (message.TurnId is null)
         {
@@ -83,8 +88,6 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
         }
 
         metrics.Worked(definition.Queue, processed);
-        await turns.ReleaseAsync(message, turnId, ct);
-        await RequeueAsync(message, definition, ct);
         return Result.Success();
     }
 
@@ -155,9 +158,9 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             : tenants.RunInScopeAsync(message.TenantId, Job, ct);
     }
 
-    private async Task RequeueAsync(TTurn message, QueuedMessageDefinition definition, CancellationToken ct)
+    private async Task RequeueAsync(TTurn message, Guid turnId, QueuedMessageDefinition definition, CancellationToken ct)
     {
-        if (await work.RequeueIfPendingAsync(message, ct) is { } delay)
+        if (await work.RequeueIfPendingAsync(message, turnId, ct) is { } delay)
             metrics.Requeued(definition.Queue, scheduled: delay > TimeSpan.Zero);
     }
 

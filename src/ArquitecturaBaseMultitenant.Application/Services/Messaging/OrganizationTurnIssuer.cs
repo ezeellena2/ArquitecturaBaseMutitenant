@@ -45,14 +45,15 @@ internal sealed class OrganizationTurnIssuer(IOrganizationTurnQueue turns, TimeP
         /// pendiente, encola el turno al final de la cola, agendado para su vencimiento (cero si ya venció), salvo que otro turno
         /// de la organización ya haya tomado la marca.
         /// </summary>
-        internal async Task<Result> RequeueAsync(Func<CancellationToken, Task<DateTime?>> findNextDueAtUtc,
+        internal async Task<Result> RequeueAsync(TTurn turn, Guid turnId, Func<CancellationToken, Task<DateTime?>> findNextDueAtUtc,
             Func<Guid, int, TTurn> create, CancellationToken ct)
         {
+            if (!await turns.TryReleaseForHandoffAsync(turn, turnId, ct)) return Result.Success();
             if (await findNextDueAtUtc(ct) is not { } dueAtUtc) return Result.Success();
 
             var wait = dueAtUtc - clock.GetUtcNow().UtcDateTime;
             _delay = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
-            _sent = await turns.TrySendAsync(create, _delay.Value, ct);
+            _sent = await turns.TrySendOnLaneAsync(create, turn.Lane, _delay.Value, ct);
             return Result.Success();
         }
 

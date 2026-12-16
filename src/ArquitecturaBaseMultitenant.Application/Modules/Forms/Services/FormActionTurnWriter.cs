@@ -59,6 +59,9 @@ internal sealed class FormActionTurnWriter(IFormActionRepository executions, IOr
         return turns.TrySendAsync(id => new ExecuteFormAction(tenantId, id), delay ?? TimeSpan.Zero, ct);
     }
 
+    internal Task<bool> TryReleaseForHandoffAsync(ExecuteFormAction turn, Guid turnId, CancellationToken ct) =>
+        turns.TryReleaseForHandoffAsync(turn, turnId, ct);
+
     /// <summary>Suelta la marca del turno que encoló una transacción que no se confirmó.</summary>
     internal Task ReleaseAsync(ExecuteFormAction turn) => turns.ReleaseAsync(turn, CancellationToken.None);
 }

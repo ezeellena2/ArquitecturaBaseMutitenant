@@ -52,11 +52,11 @@ internal sealed class WhatsAppFormActionMirrorService(ITenantContext current, IT
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct));
 
-    public Task<TimeSpan?> RequeueIfPendingAsync(CopyWhatsAppFormActionNotices turn, CancellationToken ct) =>
+    public Task<TimeSpan?> RequeueIfPendingAsync(CopyWhatsAppFormActionNotices turn, Guid turnId, CancellationToken ct) =>
         OperationLog.RunValueAsync(logger, clock, "RequeueWhatsAppFormActionNoticeCopies", async () =>
         {
             await using var send = issuer.Begin<CopyWhatsAppFormActionNotices>();
-            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(
+            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId,
                 async t => Owns(turn) ? await chats.FindNextDueAtUtcAsync(WhatsAppTurnItemKind.NoticeCopy, t) : null,
                 (id, _) => turn with { TurnId = id }, c),
                 CommitPolicy.OnSuccess, ct));

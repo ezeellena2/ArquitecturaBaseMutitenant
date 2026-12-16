@@ -69,7 +69,13 @@ internal sealed class DispatchReceiver(
             if (claim.Message is not (DeleteStoredFiles or IOrganizationTurnMessage) && !definition.IsDrainSignal) return new("review", true, Reject);
         }
 
-        if (claim.Attempt > definition.RetryDelays.Count) return new("failed", true, Reject);
+        if (claim.Attempt > definition.RetryDelays.Count)
+        {
+            if (claim.Message is not IOrganizationTurnMessage) return new("failed", true, Reject);
+            if (claim.Attempt > definition.RetryDelays.Count + 1) return new("review", true, Reject);
+            // El mismo evento conserva el presupuesto. Si la copia cae antes del cierre, Decide cuenta este intento.
+            return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow()));
+        }
         var delay = definition.RetryDelays[claim.Attempt - 1];
         var jitter = TimeSpan.FromMilliseconds(Math.Floor(delay.TotalMilliseconds * QueuedMessageRetryPolicy.RetryJitter * Random.Shared.NextDouble()));
         return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + delay + jitter));
@@ -155,7 +161,14 @@ internal sealed class DispatchReceiver(
             // La copia anterior no llegó al cierre. Contar ese intento al cambiar el token bajo el mismo xmin.
             var interrupted = abandoned ? 1 : 0;
             var attempts = checked(snapshot.Attempts + interrupted);
-            if (abandoned && attempts > definition.RetryDelays.Count)
+            // Solo los turnos tienen una última recuperación. Los efectos externos se reclaman por ítem.
+            // Una segunda interrupción queda visible en revisión sin crear otra cadena de turnos.
+            if (message is IOrganizationTurnMessage)
+            {
+                if (attempts > definition.RetryDelays.Count + 1)
+                    return new("review", snapshot.FirstUnknown, Interrupted: interrupted);
+            }
+            else if (abandoned && attempts > definition.RetryDelays.Count)
                 return new("failed", snapshot.FirstUnknown, Interrupted: interrupted);
             var claim = new Claim(Guid.NewGuid(), message, definition, checked(attempts + 1));
             return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout, Interrupted: interrupted);

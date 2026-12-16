@@ -31,13 +31,26 @@ internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessa
         return TrySendAsync((id, _) => create(id), delay, ct);
     }
 
-    public async Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, int, TTurn> create, TimeSpan delay, CancellationToken ct)
+    public Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, int, TTurn> create, TimeSpan delay, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage => SendAsync(create, null, delay, ct);
+
+    public Task<TTurn?> TrySendOnLaneAsync<TTurn>(Func<Guid, int, TTurn> create, int lane, TimeSpan delay, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(lane);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(lane, Lanes(typeof(TTurn)));
+        return SendAsync(create, lane, delay, ct);
+    }
+
+    private async Task<TTurn?> SendAsync<TTurn>(Func<Guid, int, TTurn> create, int? currentLane, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage
     {
         ArgumentNullException.ThrowIfNull(create);
         ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
-        // Prueba los carriles en orden: el primero libre (o agendado para más tarde que este) toma la marca.
-        for (var lane = 0; lane < Lanes(typeof(TTurn)); lane++)
+        // Un productor prueba los carriles en orden. El relevo ya bloqueó el suyo y nunca debe volver
+        // a tomar uno anterior, para evitar un ciclo con un productor que va en sentido creciente.
+        var end = currentLane + 1 ?? Lanes(typeof(TTurn));
+        for (var lane = currentLane ?? 0; lane < end; lane++)
         {
             var turnId = Guid.NewGuid();
             var turn = create(turnId, lane);
@@ -82,18 +95,28 @@ internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessa
     /// Toma o renueva la marca para el turno que empieza ahora; <paramref name="turnId"/> es el suyo o, para un turno de la
     /// versión anterior sin id, uno nuevo. False si otro turno de la organización es el vigente, aunque esté agendado.
     /// </summary>
-    internal async Task<bool> TryHoldAsync(IOrganizationTurnMessage turn, Guid turnId, TimeSpan duration, CancellationToken ct)
+    internal async Task<(bool Held, bool Durable)> TryHoldAsync(IOrganizationTurnMessage turn, Guid turnId, TimeSpan duration, CancellationToken ct)
     {
         // Un carril fuera de los declarados no es vigente: termina sin trabajar.
-        if (turn.Lane < 0 || turn.Lane >= Lanes(turn.GetType())) return false;
-        return await ReserveAsync(turn, turnId, "consume", TimeSpan.Zero, duration + MarkMargin, ct)
-            ?? await marks.TryHoldAsync(Key(turn), turnId, clock.GetUtcNow(), replaceLater: false, duration + MarkMargin, ct);
+        if (turn.Lane < 0 || turn.Lane >= Lanes(turn.GetType())) return (false, false);
+        if (await ReserveAsync(turn, turnId, "consume", TimeSpan.Zero, duration + MarkMargin, ct) is { } held)
+            return (held, true);
+        return (await marks.TryHoldAsync(Key(turn), turnId, clock.GetUtcNow(), replaceLater: false, duration + MarkMargin, ct), false);
     }
 
-    internal async Task ReleaseAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct)
+    public Task<bool> TryReleaseForHandoffAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct)
     {
-        if (await ReserveAsync(turn, turnId, "release", TimeSpan.Zero, TimeSpan.Zero, ct) is null)
-            await marks.ReleaseAsync(Key(turn), turnId, ct);
+        db?.RequireTransaction();
+        return ReleaseAsync(turn, turnId, ct);
+    }
+
+    internal async Task<bool> ReleaseAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct)
+    {
+        if (await ReserveAsync(turn, turnId, "release", TimeSpan.Zero, TimeSpan.Zero, ct) is { } released)
+            return released;
+
+        await marks.ReleaseAsync(Key(turn), turnId, ct);
+        return true;
     }
 
     // Solo NULL permite usar Redis. Ante un error SQL se aborta. Un productor concurrente espera a que el

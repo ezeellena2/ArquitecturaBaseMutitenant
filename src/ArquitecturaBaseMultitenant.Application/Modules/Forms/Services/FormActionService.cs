@@ -95,11 +95,12 @@ internal sealed class FormActionService(
             }, CommitPolicy.OnSuccess, ct);
         });
 
-    public async Task<TimeSpan?> RequeueIfPendingAsync(ExecuteFormAction turn, CancellationToken ct)
+    public async Task<TimeSpan?> RequeueIfPendingAsync(ExecuteFormAction turn, Guid turnId, CancellationToken ct)
     {
         TimeSpan? delay = null;
         var (_, sent) = await SendTurnAsync("RequeueFormActionTurn", async c =>
         {
+            if (!await plan.TryReleaseForHandoffAsync(turn, turnId, c)) return null;
             if (!Owns(turn) || await executions.FindNextDueAtUtcAsync(c) is not { } dueAtUtc) return null;
             delay = Wait(dueAtUtc);
             return await plan.SendTurnAsync(c, delay);

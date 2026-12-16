@@ -25,6 +25,13 @@ public interface IOrganizationTurnQueue
     Task<TTurn?> TrySendAsync<TTurn>(Func<Guid, int, TTurn> create, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;
 
+    /// <summary>Encola el sucesor en su propio carril sin tomar bloqueos sobre los demás.</summary>
+    Task<TTurn?> TrySendOnLaneAsync<TTurn>(Func<Guid, int, TTurn> create, int lane, TimeSpan delay, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage;
+
+    /// <summary>Dentro de la transacción del relevo, suelta la marca vigente. False si otro turno ya tomó su lugar.</summary>
+    Task<bool> TryReleaseForHandoffAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct);
+
     /// <summary>Suelta la marca de <paramref name="turn"/>, solo si sigue siendo suya.</summary>
     Task ReleaseAsync<TTurn>(TTurn turn, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;
