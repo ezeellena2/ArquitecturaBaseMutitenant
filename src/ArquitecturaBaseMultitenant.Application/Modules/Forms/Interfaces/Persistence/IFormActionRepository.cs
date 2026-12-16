@@ -27,6 +27,9 @@ public interface IFormActionRepository
     Task<IReadOnlyList<Guid>> ListDormantReadyAsync(DateTime createdBeforeUtc, IReadOnlyCollection<FormRuleActionKind> supported,
         int limit, CancellationToken ct);
 
+    Task<IReadOnlyList<Guid>> ListDormantPageAsync(DateTime activatedAtUtc, IReadOnlyCollection<FormRuleActionKind> supported,
+        Guid after, int take, CancellationToken ct);
+
     /// <summary>Las organizaciones activas con Formularios y alguna acción vencida hace más de <paramref name="dueBeforeUtc"/> (ADR 0080 §4).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, int limit, CancellationToken ct);
 

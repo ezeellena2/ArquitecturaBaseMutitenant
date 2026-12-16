@@ -33,6 +33,9 @@ public static class FormsModule
         services.AddScoped<IModuleCapabilityContributor, FormsCapabilityContributor>();
         services.AddScoped<IModuleLimitContributor, FormsModuleLimitContributor>();
         services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
+        services.AddScoped<FormActivationWriter>();
+        services.AddScoped<IFormActivationService, FormActivationService>();
+        services.AddScoped<IQueuedMessageConsumer<ResumeFormActivation>>(provider => provider.GetRequiredService<IFormActivationService>());
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();

@@ -77,6 +77,11 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
         await Ready(createdBeforeUtc, supported).Where(action => action.NextAttemptAtUtc == null)
             .OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id).Take(limit).Select(action => action.Id).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Guid>> ListDormantPageAsync(DateTime activatedAtUtc, IReadOnlyCollection<FormRuleActionKind> supported,
+        Guid after, int take, CancellationToken ct) =>
+        await Ready(activatedAtUtc, supported).Where(action => action.NextAttemptAtUtc == null && action.Id.CompareTo(after) > 0)
+            .OrderBy(action => action.Id).Take(take).Select(action => action.Id).ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, int limit,
         CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(

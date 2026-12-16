@@ -15,6 +15,9 @@ public interface IFormPublicationRepository
 
     Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorksForTenantAsync(Guid tenantId, DateTime nowUtc, CancellationToken ct);
 
+    Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorkPageAsync(DateTime activatedAtUtc, Guid after, Guid through,
+        int take, CancellationToken ct);
+
     Task<FormPublicationWork?> ClaimWorkAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
     Task<FormPublicationWork?> GetWorkForUpdateAsync(Guid publicationId, CancellationToken ct);

@@ -17,6 +17,10 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "formpublications",
             executionTimeout: TimeSpan.FromMinutes(30)));
+        messages.Add(ExpectedQueuedMessage.For<ResumeFormActivation>(
+            "forms.resume-activation",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            queue: "forms", runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormAction>(
             "forms.execute-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
