@@ -1126,9 +1126,24 @@
       "tarea": null
     },
     {
+      "clave": "FileDispatch:AdditionalQueues",
+      "grupo": "Colas y trabajos",
+      "descripcion": "Colas adicionales separadas por comas para el transporte optativo de RabbitMQ. Sin valor solo se suscribe a files. No cambia la ruta de escritura.",
+      "tipo": "string",
+      "defecto": "",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
+      "enLocal": "AppHost",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "FileDispatch:Enabled",
       "grupo": "Colas y trabajos",
-      "descripcion": "Inicia el transporte de archivos en esta copia. En el AppHost también agrega RabbitMQ. La ruta de altas se cambia aparte en la base.",
+      "descripcion": "Inicia el transporte de archivos y las colas adicionales configuradas para esta copia. En el AppHost también agrega RabbitMQ. La ruta de altas se cambia aparte en la base.",
       "tipo": "bool",
       "defecto": "false",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",

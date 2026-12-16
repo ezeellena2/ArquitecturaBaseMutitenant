@@ -34,7 +34,8 @@ public sealed partial class FileTransportCutoverTests
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(TimeSpan.FromSeconds(10));
             await using var blocked = admin.CreateCommand("""
-                SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='transactionid' AND NOT granted)
+                SELECT EXISTS(SELECT FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid
+                    WHERE a.datname = current_database() AND l.locktype='transactionid' AND NOT l.granted)
                 """);
             while (!second.IsCompleted && await blocked.ExecuteScalarAsync(limit.Token) is not true)
                 await Task.Delay(50, limit.Token);
