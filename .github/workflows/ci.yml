@@ -163,9 +163,24 @@ jobs:
         with:
           global-json-file: global.json
 
-      # El runner de Ubuntu trae Docker para los tests de integración con Testcontainers.
-      - name: Verificar Docker
-        run: docker info
+      # Docker Hub rechazó la descarga de Ryuk en las cuatro partes (401/429). Docker consulta primero
+      # la caché pública de Google y recurre a Hub si falta la imagen. Testcontainers conserva sus referencias.
+      - name: Configurar y verificar Docker para la integración
+        run: |
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("/etc/docker/daemon.json")
+          path.parent.mkdir(exist_ok=True)
+          config = json.loads(path.read_text()) if path.exists() else {}
+          mirrors = config.setdefault("registry-mirrors", [])
+          if "https://mirror.gcr.io" not in mirrors:
+              mirrors.insert(0, "https://mirror.gcr.io")
+          path.write_text(json.dumps(config))
+          PY
+          sudo systemctl restart docker
+          docker info
 
       - name: Compilar la integración
         run: dotnet build tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj --configuration Release
