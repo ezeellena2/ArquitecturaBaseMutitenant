@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · spec de la etapa «Módulos y suscripciones», que va después de la E25 y programa la [ADR 0069](../../decisions/0069-modulos-y-suscripciones.md), aprobada por el usuario el 2026-11-23. Da por cerradas las «Costuras de módulos» (0069 §4 y §8), cuya spec va aparte ([costuras de módulos](../../rules/modulos-habilitados.md)). Sus trece tableros están aprobados desde el 2026-11-24, en su lienzo aparte (v4), que abre la tarjeta «Contrata módulos» del índice del lienzo principal (v183). Se contrasta con el código real con `/plan-etapa` cuando cierre la E25.
 
+**Revisión previa.** [Hallazgos y decisiones pendientes](../2026-12-16-revision-modulos-suscripciones.md) · [Operaciones, avisos y pruebas de aceptación](../2026-12-16-modulos-matriz-de-operaciones.md).
+
 **Partes.** Lo que no está en la tabla está acá.
 
 | Secciones | Archivo |
