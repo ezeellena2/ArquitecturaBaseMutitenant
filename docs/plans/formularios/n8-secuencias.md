@@ -57,19 +57,20 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 |---|---|---|---|---|
 | `GET /api/organization/automations/origins` | B+ · `automations.read` | `scope?, search?, page` | 200 página de descriptores | `GET` |
 | `GET /api/organization/automations/origins/{key}/fields` | B+ · `automations.read` | `revision` | 200 campos,operadores,capacidades | `GET` |
+| `POST /api/organization/automations/origins/{sourceRef}/rules` | B+ · `automations.manage` | `sourceRevision, name, templateRef` | 201 borrador de organización | `W originrules.create@1` |
 | `GET /api/organization/automations/calendars` | B+ · `automations.read` | `page` | 200 página de calendarios | `GET` |
 | `GET /api/organization/automations/calendars/{id}` | B+ · `automations.read` | — | 200 Calendar,version | `GET` |
 | `POST /api/organization/automations/calendars` | B+ · `automations.manage` | `name, zone, week, exceptions` | 201 calendario | `H` |
 | `PUT /api/organization/automations/calendars/{id}` | B+ · `automations.manage` | `name, zone, week, exceptions, version` | 200 versión | `H` |
 | `DELETE /api/organization/automations/calendars/{id}` | B+ · `automations.manage` | `version` | 204 sin uso | `H` |
-| `PUT /api/organization/automations/rules/{id}/sequence` | B+ · `automations.manage` | `sourceRevision, scope, steps, calendarId, ends, version` | 200 versión | `H` |
+| `PUT /api/organization/automations/rules/{id}/sequence` | B+ · `automations.manage` | `sourceRef, sourceRevision, scope, steps, calendarId, calendarRevision, ends, version` | 200 versión | `H` |
 | `POST /api/organization/automations/rules/timeline` | B+ · `automations.manage` | `draft, exampleRef, range` | 200 lista temporal acotada | `L` |
 | `GET /api/companies/{companyId}/automations/rules` | E+ · `company.automations.read` | `page, source?` | 200 página del ámbito | `GET` |
 | `GET /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.read` | — | 200 Rule,version | `GET` |
 | `POST /api/companies/{companyId}/automations/rules` | E+ · `company.automations.manage` | `sourceRef, name, templateRef` | 201 borrador | `W companyrules.create@1` |
 | `PUT /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.manage` | `name, templateRef, version` | 200 versión | `W companyrules.edit@1` |
 | `DELETE /api/companies/{companyId}/automations/rules/{id}` | E+ · `company.automations.manage` | `version` | 204 borrador | `W companyrules.remove@1` |
-| `PUT /api/companies/{companyId}/automations/rules/{id}/sequence` | E+ · `company.automations.manage` | `sourceRevision, steps, calendarId, ends, version` | 200 versión | `H` |
+| `PUT /api/companies/{companyId}/automations/rules/{id}/sequence` | E+ · `company.automations.manage` | `sourceRef, sourceRevision, steps, calendarId, calendarRevision, ends, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/submit` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/pause` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/timeline` | E+ · `company.automations.manage` | `draft, exampleRef, range` | 200 simulación de empresa | `L` |
@@ -96,13 +97,14 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `AutomationCalendars` | `CalendarId:g, Revision:i, Zone:k, Week:j, Exceptions:j, State:k` | Única calendario y revisión. Validar excepción por fecha |
-| T | `AutomationSequences` | `RuleId:g, Revision:i, CompanyId:g?, SourceRevision:i, CalendarRevision:i, Steps:j, Ends:j, Digest:h` | Única regla y revisión. Índice por empresa y vigencia |
+| T | `AutomationRuleRevisions` (ampliación de N2) | `Kind:k, SourceRef:g?, SourceRevision:i?, TemplateRef:g?, CompanyId:g?` | Misma clave. Tipo simple conserva FormId, RoleId y DelayMinutes. Para origen general esos tres admiten ausencia y se exigen origen, revisión y plantilla |
+| T | `AutomationSequences` | `RuleId:g, Revision:i, CompanyId:g?, SourceRef:g, SourceRevision:i, CalendarId:g, CalendarRevision:i, Steps:j, Ends:j, Digest:h` | Única regla y revisión. Índice por empresa y vigencia |
 | T | `AutomationEpisodes` | `Origin:k, OriginId:g, EpisodeId:g, CompanyId:g?, OpenedAtUtc:t, ClosedAtUtc:t?, Generation:i` | Única apertura y cierre por hecho del origen |
 | T | `AutomationInteractions` | `EffectKey:h, Kind:k, EventRef:h, OccurredAtUtc:t, ReceivedAtUtc:t` | Única señal verificable por canal y emisor. Índice efecto y tipo |
-| P | `PersonalNoticeFollows` | `OwnerId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única titular y objeto |
-| T | `MemberNoticeFollows` | `MembershipPeriodId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única período y objeto. Depurar tras perder acceso |
+| P | `PersonalNoticeFollows` | `OwnerId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única por titular, origen y objeto |
+| T | `MemberNoticeFollows` | `MembershipPeriodId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única por período, origen y objeto. Depurar tras perder acceso |
 
-**Despliegue y reversión.** Publicar primero lectores de tipos y calendario. Representar la regla sencilla como una secuencia equivalente de un paso conservando episodio y claves anteriores. Validar paridad por simulación. Congelar secuencias incompatibles al revertir.
+**Despliegue y reversión.** Añadir discriminador compatible y referencias opcionales. Publicar primero el lector con los campos originales anulables y las restricciones por tipo. Mientras exista un escritor anterior, impedir que reciba o reemplace el tipo general. La edición simple rechaza ese tipo. El editor de secuencia guarda sus pasos sobre la versión leída y contrasta el origen con el borrador. Los episodios de Forms conservan EpisodeId y Generation, incluso tras la conversión. Publicar primero lectores de tipos y calendario. Representar la regla sencilla como una secuencia equivalente de un paso conservando episodio y claves anteriores. Validar paridad por simulación. Congelar secuencias incompatibles al revertir.
 
 **Carga y aislamiento.** Limitar nodos, expansión, horizonte, repeticiones y coincidencias en pantalla. Persistir la próxima ocurrencia y resolver por rango, sin materializar años de agenda.
 
@@ -120,9 +122,27 @@ El [plan de N8](../2026-12-15-etapa-n8-secuencias.md#back) asigna archivos y pru
 
 ## Acciones del asistente
 
-NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
+NT-Origenes prepara el borrador de organización mediante `originrules.create@1`. NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-08A · Alta general y compatibilidad
+
+El catálogo de orígenes devuelve sourceRef y revisión autorizada. El alta desde ese recurso crea un borrador apagado y devuelve Location al detalle de regla de organización. Usar la revisión común para identidad y versiones. Desde N8 los campos específicos de Forms solo son obligatorios para el tipo simple. El borrador general conserva origen y plantilla, aun antes de recibir pasos. En empresa resolver siempre la empresa de la ruta. La publicación fija ambas identidades y versiones de origen y calendario.
+
+**Prueba.** Crear desde dos catálogos con revisión 1, cruzar referencias, cambiar calendario y migrar una regla simple de un paso mientras hay episodios abiertos. Desinstalar uno de los orígenes.
+
+**Resultado exigido.** No se requiere formulario ficticio. El cruce se rechaza. Conservar episodio, generación y efectos en la conversión. La regla sin origen queda inactiva. El cliente anterior no edita una variante desconocida.
+
+### AV-08B · Seguimiento y calendario
+
+La clave de seguimiento incluye el acceso efectivo, titular o período, origen tipado e ID local. Verificar empresa al listar, simular y ejecutar. Resolver fechas civiles con la zona y calendario sellados. Conservar la clave de la ocurrencia elegida aunque se reinicie la réplica.
+
+**Prueba.** Silenciar un objeto y abrir otro con igual ID en otra fuente. Revocar una empresa entre simulación y ejecución. Simular la excepción de la 41 a la 01:30 del 07/11/2027 en Nueva York y procesar desde dos copias.
+
+**Resultado exigido.** El segundo objeto sigue visible. Sin asignación no hay efecto. La hora repetida genera solo la ocurrencia de las 05:30 UTC. La segunda aparición a las 06:30 UTC y la reentrega no generan otra.
 
 ## Qué verificar al arrancar
 

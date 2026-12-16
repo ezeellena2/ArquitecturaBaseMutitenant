@@ -70,7 +70,7 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `AutomationWhatsAppBindings` | `DefinitionRef:g, Revision:i, SenderRef:g, TemplateRef:g, Locale:k, BindingsRef:g` | Única por definición y versión. Sin secretos ni contenido de conversación |
-| T | `WhatsAppEffectLinks` | `EffectKey:h, BroadcastRef:g?, MessageRef:g?, ProviderRef:h?, State:k` | Dueño WhatsApp. Única por efecto y emisor. Correlación aun con módulo comercial retirado |
+| T | `WhatsAppEffectLinks` | `EffectKey:h, SenderRef:g, BroadcastRef:g?, MessageRef:g?, ProviderRef:h?, State:k` | Dueño WhatsApp. Única por efecto y emisor. Correlación aun con módulo comercial retirado |
 | T | `WhatsAppConsentPositions` | `ContactRef:g, SourceSequence:i, DestinationRevision:i, AppliedAtUtc:t` | Posición de proyección por vínculo. No contiene una segunda elección editable |
 
 **Despliegue y reversión.** Copiar al padrón solo evidencia válida y retiros del canal, conservando la procedencia. Comparar decisiones en lectura paralela sin emitir. Cortar por número y finalidad. Si difieren, mantener supresión y devolver el control al flujo previo sin duplicar la obligación.
@@ -94,6 +94,16 @@ El [plan de N7](../2026-12-15-etapa-n7-whatsapp.md#back) asigna archivos y prueb
 NT-WhatsApp usa dos IDs separados para los dos recursos, con referencias ya validadas. org_automation_whatsapp_availability y dimensión WhatsApp en automation_deliveries. Para conversaciones se conservan los permisos, lector y exclusiones del propio módulo.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-07A · Un solo envío de WhatsApp
+
+Relacionar emisor y efecto con la difusión o mensaje original. El módulo comercial solicita por puerto y consulta ese resultado. WhatsApp valida estado del número, vínculo, ventana, plantilla e idioma, conserva el transporte y aplica retiros. El núcleo conserva la finalidad. Separar el remitente de Plataforma reservado para Soporte y su acuse de chat.
+
+**Prueba.** Abrir el mismo envío desde campaña y Difusiones. Repetir con número caído, versión de plantilla desplazada, retiro durante la migración, vínculo de conversación revocado y acuse en chat.
+
+**Resultado exigido.** Una sola entrega correlacionada y un cargo. Los cambios bloquean lo pendiente sin probar otro número. Sin permiso no se abre la conversación. El acuse de chat no desencadena un aviso adicional.
 
 ## Qué verificar al arrancar
 

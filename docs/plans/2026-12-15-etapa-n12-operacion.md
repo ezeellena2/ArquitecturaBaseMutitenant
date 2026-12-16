@@ -34,16 +34,25 @@ N11 y matriz de certificación de canales. Reunir versiones habilitadas, cuotas,
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **12 operaciones** del [contrato de la spec](formularios/n12-operacion.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **13 operaciones** del [contrato de la spec](formularios/n12-operacion.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
-| `Api/Modules/Automations/Controllers/BusinessNoticeOperationsController.cs` | 4 · `automations.read`, `automations.export` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/BusinessNoticeOperationsController.cs` | 5 · `automations.read`, `automations.export` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
 | `Api/Controllers/Platform/PlatformNoticeOperationsController.cs` | 8 · `platform.notifications.read`, `platform.notifications.operate` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `NoticeOperationsContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Contar efectos únicos, señalar cobertura y separar monedas.**
 
-> Contrato N12. Tomá docs/plans/2026-12-15-etapa-n12-operacion.md. Completá K0 y K1. Comprobá en particular «Recibos duplicados y tardíos». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B4 aplica al archivo agregado el ciclo de autorización de entrega sin compartir el permiso de origen implícitamente. B6 y B8 fijan tramo y generación en la transición. F3 conserva estado de regreso y F4 aplica solo el avance elegido y vuelve a consultar.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-12A · Apertura por tramos](formularios/n12-operacion.md#aceptación-de-contrato) | B1, B5–B7, B9, F2–F4 |
+| [AV-12B · Medición y descarga](formularios/n12-operacion.md#aceptación-de-contrato) | B2–B4, B7–B10, F1, F3 |
+
+> Contrato N12. Incluí AV-12A, AV-12B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n12-operacion.md. Completá K0 y K1. Comprobá en particular «Recibos duplicados y tardíos». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -102,6 +111,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Recuperación completa.** Una orden de freno tiene revisión ascendente. Para reabrir deben estar levantados todos los frenos aplicables. Jamás liberar una reserva incierta por antigüedad sola ni mezclar monedas. Plataforma observa salud sin reconstruir contenido. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, entrega y operación, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n12-operacion
+
+Cruzar AV-12A, AV-12B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Combinar restauración, pérdida de Redis, consumidor reiniciado, dos versiones y destino trasladado. Conciliar costos antes de reabrir. Repetir los recorridos de Plataforma, Organización y Personal y el alta de un origen ficticio.
 

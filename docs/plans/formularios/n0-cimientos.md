@@ -60,6 +60,40 @@ El [plan de N0](../2026-12-16-etapa-n0-cimientos.md#back) asigna archivos y prue
 
 No hay acciones de negocio, herramientas ni datasets para publicar. Definir el test de clasificación que diferencia sesión propia, edición estructurada, propuesta simple, operación con mandato y acción exclusiva humana. Probar que el alta de un writer sin acción y una ruta sin clasificación fallen.
 
+## Aceptación de contrato
+
+### AV-00A · Descubrimiento completo
+
+El índice parte de la clave y la línea Spec del plan. Resolver la ruta exacta, el manifiesto separado NT y sus pares móviles antes de evaluar alineación, galería, recorrido y estado documental. Contar también lo esperado cuando la búsqueda devuelve cero.
+
+**Prueba.** Sobre una copia de las 13 parejas y 24 recorridos, ocultar una spec, apuntar N1 a N10, quitar M-NT-Abrir y borrar el estado alternativo de la 41 en cuatro variantes distintas.
+
+**Resultado exigido.** El control sano encuentra 13 pares, 122 tableros y 244 pasos. Cada variante falla por archivo, pareja, tablero o estado, con la clave precisa. Un plan solo nunca da conformidad.
+
+### AV-00B · Cierre sin colisiones
+
+La clave lleva familia e identificador íntegros desde la extracción de tareas hasta el cierre. Leer formatos históricos sin reinterpretar un número de E como N. Resolver el conjunto explícito de cerradas por repo y comprobar la paridad, sin inferir cierres consecutivos.
+
+**Prueba.** Cerrar E1 en la muestra, dejar N1 abierta e insertar un 501 temporal en N10. Seleccionar N0 y extraer las tareas de los dos carriles desde K1.
+
+**Resultado exigido.** N1 sigue abierta. El 501 impide cerrar solo N10. N0 se valida sin inventar una pantalla. El conductor conserva las dependencias de cada tarea sin mezclar planes.
+
+### AV-00C · Clasificación de capacidades
+
+Cruzar verbo y plantilla normalizados con acceso efectivo, acción, adaptador del editor y writer. Incluir los accesos compartidos y Company con Business. Las excepciones humanas y lecturas con cuerpo deben ser exactas y tener motivo y prueba negativa. Contrastar contra el inventario de cada etapa al incorporarla.
+
+**Prueba.** Quitar un writer declarado, publicar una confirmación humana, dejar un POST compartido sin clasificar e intentar usar una lectura para reservar un cupo.
+
+**Resultado exigido.** Cada variación se rechaza por separado. GET tampoco concede una herramienta automáticamente. El límite de excepciones históricas se mantiene en 105. Registrar el recuento del corte en K0.
+
+### AV-00D · Propiedad de cada origen
+
+El descriptor declara tipo y versión, autoridad, ámbito, episodio, referencia causal, vigencia, política de visibilidad por lote y recuperación. Clasificar las nueve fuentes actuales según la ficha de Notificaciones. Una fuente calculada conserva la decisión en su área. El historial requiere una transición identificable y confirmada.
+
+**Prueba.** Simular fuente ausente, respuesta parcial, versión futura, permiso retirado y pérdida de la señal tras el commit. Comparar dos copias y un lector anterior.
+
+**Resultado exigido.** Un origen incompatible queda aislado. Parcial no significa cierre. Sin autorización no aparecen datos ni contadores. La recuperación usa la misma identidad. Sin módulo el núcleo sigue resolviendo los orígenes restantes.
+
 ## Qué verificar al arrancar
 
 Comparar el corte del back, front y E10. Verificar compatibilidad de claves, catálogo de permisos, topología y lectores anteriores. La validación de N0 admite dobles. Ningún resultado simulado acredita capacidad productiva.

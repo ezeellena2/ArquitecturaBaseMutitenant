@@ -33,19 +33,28 @@ N4 políticas, N6 supresión, N7 transporte por puerto y N8 secuencias. N10 apor
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **26 operaciones** del [contrato de la spec](formularios/n11-canales.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **28 operaciones** del [contrato de la spec](formularios/n11-canales.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
 | `Api/Controllers/Platform/PlatformChannelController.cs` | 2 · `platform.notifications.read`, `platform.notifications.manage` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
 | `Api/Modules/Automations/Controllers/BusinessChannelController.cs` | 11 · `automations.channels.manage`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
-| `Api/Controllers/Account/PersonalChannelController.cs` | 6 · `propio` | Un usuario con dos accesos conserva el estado personal. |
-| `Api/Controllers/Account/BusinessSelfChannelController.cs` | 6 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
+| `Api/Controllers/Account/PersonalChannelController.cs` | 7 · `propio` | Un usuario con dos accesos conserva el estado personal. |
+| `Api/Controllers/Account/BusinessSelfChannelController.cs` | 7 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
 | `Api/Controllers/Notifications/CallbackChannelController.cs` | 1 · `proveedor` | Validar emisor y duplicación antes de crear efectos. Dar acuse sin revelar información interna. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `ChannelContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Aviso genérico sin contenido y vínculo anterior inservible.**
 
-> Contrato N11. Tomá docs/plans/2026-12-15-etapa-n11-canales.md. Completá K0 y K1. Comprobá en particular «Push en navegador compartido». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B2 fija entorno y clave, B4 resuelve detalle por acceso y revoca la instalación. B12 incorpora emisor y período de costo. F4 prueba ambos Location y F5 el aislamiento por emisor. Probar cada adaptador con su evidencia y corte independientes.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-11A · Emisor, entorno y dispositivos](formularios/n11-canales.md#aceptación-de-contrato) | B2–B4, B12–B13, F1, F4–F5 |
+| [AV-11B · Certificación de cada canal](formularios/n11-canales.md#aceptación-de-contrato) | B1, B3, B5–B11, F2–F3, F6 |
+
+> Contrato N11. Incluí AV-11A, AV-11B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n11-canales.md. Completá K0 y K1. Comprobá en particular «Push en navegador compartido». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -114,6 +123,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Certificación de seis familias.** Separar el segundo proveedor del mismo canal del salto entre canales. Una aceptación, una duda o un freno de política bloquean repeticiones automáticas. Ante certeza de no aceptación se reevalúan todas las condiciones para cada alternativa. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, entrega y operación, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n11-canales
+
+Cruzar AV-11A, AV-11B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Para cada adaptador probar rechazo, respuesta dudosa, aceptación, recibo tardío, baja y pérdida de configuración. En web y móvil usar dos cuentas en el mismo dispositivo. Marcar expresamente toda certificación pendiente.
 

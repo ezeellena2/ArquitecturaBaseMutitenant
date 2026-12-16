@@ -51,6 +51,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/notifications/{id}/read` | C/B/P · `propio+Platform` | — | 204 incluso si ya no está | `H` |
 | `GET /api/notifications/entries` | C/B · `propio` | `after?, search?, area?, state?, kind?, saved?` | 200 cursor de Entry | `GET` |
 | `GET /api/notifications/entries/{id}` | C/B · `propio` | — | 200 Entry con destino autorizado | `GET` |
+| `GET /api/notifications/links/{ref}` | C/B · `propio` | — | 200 entryId y acción registrada | `GET` |
 | `PUT /api/notifications/entries/{id}/read` | C/B · `propio` | — | 204 | `H` |
 | `PUT /api/notifications/entries/{id}/saved` | C/B · `propio` | — | 204 | `H` |
 | `DELETE /api/notifications/entries/{id}/saved` | C/B · `propio` | — | 204 | `H` |
@@ -100,6 +101,24 @@ El [plan de N1](../2026-12-15-etapa-n1-bandeja.md#back) asigna archivos y prueba
 Propuesta de preferencia en NT-Preferencias por acceso, sin exponer datos de bandeja ni operaciones de sesión a credenciales. Leer y guardar son marcas del titular. Sin dataset de entradas personales.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-01A · Campana y novedad 51
+
+Conservar la lectura rápida y su POST sin requisito nuevo de clave. El detalle paginado se consulta por cursor estable sujeto al acceso, filtros y período. Guardado, leído y resolución del objeto son estados independientes. SSE solo indica que corresponde releer.
+
+**Prueba.** Crear 51 novedades, empatar las dos últimas por fecha, desconectar una pestaña y marcar una entrada desde el cliente anterior. Repetir el leído cuando ya salió de la lista.
+
+**Resultado exigido.** El POST devuelve 204. El cursor recupera la novedad desplazada una sola vez. Tras reconectar coinciden pestañas, sin duplicados, falsa resolución del pendiente ni inclusión de elementos revocados.
+
+### AV-01B · Retorno autorizado
+
+El vínculo opaco no contiene asunto, URL arbitraria ni autorización. Antes de resolver, pasar por ingreso y selección explícita de acceso ya existentes. En el contexto elegido, el resolvedor valida titular, período activo, vigencia, origen y permiso. Obtiene el ID de entrada y una acción interna registrada. El detalle reautoriza. Evitar registrar la referencia. Limpiar las consultas del acceso saliente.
+
+**Prueba.** Abrir desde Bosque el vínculo de Delta. Cancelar, repetir, completar el cambio y después dar de baja y reinvitar al mismo miembro. Repetir desde una pestaña anterior y desde Personal.
+
+**Resultado exigido.** Al cancelar se vuelve sin detalle. Solo el período original autorizado resuelve la referencia. Vencida, ajena o anterior devuelven 404 con la misma salida segura. Sin sesión se requiere ingreso. Ningún período hereda caché, contadores o enlaces.
 
 ## Qué verificar al arrancar
 

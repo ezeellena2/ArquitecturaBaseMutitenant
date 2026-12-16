@@ -68,7 +68,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/automations/campaigns` | B+ · `automations.campaigns.manage` | `purpose?, state?, page` | 200 página de Campaign | `GET` |
 | `GET /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | — | 200 Campaign,revision,version | `GET` |
 | `POST /api/organization/automations/campaigns` | B+ · `automations.campaigns.manage` | `name, snapshotRef, templateRef, purpose, channel, senderRef, budget` | 201 borrador | `W campaigns.create@1` |
-| `PUT /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | `name, snapshotRef, templateRef, senderRef, budget, version` | 200 versión | `W campaigns.edit@1` |
+| `PUT /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | `name, snapshotRef, templateRef, purpose, channel, senderRef, budget, version` | 200 versión | `W campaigns.edit@1` |
 | `DELETE /api/organization/automations/campaigns/{id}` | B+ · `automations.campaigns.manage` | `version` | 204 borrador | `W campaigns.remove@1` |
 | `POST /api/organization/automations/campaigns/{id}/estimate` | B+ · `automations.campaigns.manage` | `revision` | 200 cantidad,costo máximo,cobertura | `L` |
 | `POST /api/organization/automations/campaigns/{id}/test` | B+ · `automations.campaigns.manage` | `revision, testEndpointRef` | 202 testId | `H` |
@@ -115,8 +115,8 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | P | `PersonalSubscriptions` | `OwnerId:g, PartyRef:g, IssuerRef:g, Purpose:k, Channel:k, State:k, Position:i` | Proyección personal. Única por titular, vínculo, finalidad y canal |
 | T | `AutomationAudiences` | `AudienceId:g, Revision:i, Name:s, Criteria:j, Purpose:k` | Única audiencia y revisión |
 | T | `AudienceSnapshots` | `AudienceId:g, Revision:i, SourcePosition:s, Digest:h?, State:k, LastKey:s?, Total:i` | Índice por estado. Sin sellar hasta completar |
-| T | `CampaignRecipients` | `SnapshotId:g, ContactRef:g, DestinationRevision:i, PartyRef:g?, Eligibility:k` | Única corte y contacto. Cursor por corte e Id |
-| T | `AutomationCampaigns` | `CampaignId:g, Revision:i, SnapshotId:g, TemplateRef:g, SenderRef:g, Schedule:j, Budget:m, State:k` | Única revisión, índice por estado e inicio |
+| T | `CampaignRecipients` | `SnapshotId:g, ContactRef:g, DestinationRevision:i, PartyRef:g?, RecipientKey:h, Eligibility:k` | Única por corte y destinatario autorizado. Cursor por corte e Id |
+| T | `AutomationCampaigns` | `CampaignId:g, Revision:i, SnapshotId:g, Purpose:k, Channel:k, TemplateRef:g, TemplateRevision:i, SenderRef:g, SenderRevision:i, PolicyRevision:i, Digest:h, Schedule:j, Budget:m, State:k` | Única revisión, índice por estado e inicio |
 | T | `ConsentImportRuns` | `FileRef:g, SourceRevision:i, Position:i, State:k, ExpiresAtUtc:t` | Clave por archivo, procedencia y versión. Purga del vínculo |
 | T | `SendingIdentities` | `DomainRef:g, ProfileRef:g, Purpose:k, State:k, VerifiedAtUtc:t?` | Única por remitente y versión de destino |
 | G | `UnsubscribeProofs` | `ProofHash:h, AuthorityRef:g, BindingRef:g, ExpiresAtUtc:t, ConsumedAtUtc:t?` | Núcleo. Huella única y ruta de autoridad protegida |
@@ -145,6 +145,24 @@ El [plan de N6](../2026-12-15-etapa-n6-clientes.md#back) asigna archivos y prueb
 NT-Publicos y NT-Campana aceptan borradores con referencias existentes. La edición de condiciones anidadas queda en el editor. org_campaign_status, org_audience_estimate y dataset campaign_outcomes por canal, período y propósito con grupos protegidos. El padrón, los desafíos y las autorizaciones no se exponen a credenciales.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-06A · Público y revisión inmutables
+
+Materializar un corte con posición y huella verificables. Derivar RecipientKey dentro de la organización de la identidad autorizada para la finalidad, el canal y la versión de destino. Unificar alias solo con equivalencia acreditada. Sellar corte, finalidad, canal, variantes de contenido y plantilla, remitente, política, presupuesto y programación. Un cambio posterior crea borrador.
+
+**Prueba.** Probar cuenta vinculada y contacto equivalente, dos personas distintas que comparten teléfono, una autorización de otra organización y reanudación tras importar contactos nuevos.
+
+**Resultado exigido.** Una obligación por equivalencia acreditada. No transferir permisos ni fusionar personas por dirección. Excluir no autorizados. Reanudar conserva el corte, sin ampliarlo. Un cambio de versión invalida la aprobación correspondiente.
+
+### AV-06B · Retiro durante indisponibilidad
+
+El núcleo acepta la baja aun con el módulo suspendido. Verificar la prueba opaca por vínculo, finalidad y canal. Antes de confirmar el retiro dejar la barrera mínima central por generación y continuar hacia el destino de forma durable. La admisión debe probar vigencia de esa barrera o detenerse. Una importación antigua no revierte el retiro.
+
+**Prueba.** Abrir el enlace por GET, enviar dos POST de baja, interrumpir el destino, restaurar un respaldo anterior y volver a contratar.
+
+**Resultado exigido.** GET no cambia nada. La respuesta pública es neutra. Una baja efectiva prevalece sobre el corte y el respaldo. Conciliar antes de reabrir, conservar en pausa y omitir fechas pasadas. No se borra evidencia de lo ya aceptado.
 
 ## Qué verificar al arrancar
 

@@ -86,6 +86,34 @@ Preparar áreas, organizaciones, miembros, contactos con y sin cuenta, empresas 
 - Contrastar cada `F` con la escena y los estados móviles, y cada `B` con archivo, orden de espera y caso dirigido. Comparar `H` y `L` de Business con las categorías HTTP exactas. Las rutas `W` requieren acción y writer. `A` jamás se expone a una credencial.
 - El montaje del sitio verifica cuatro páginas de Notificaciones y navegación a los Markdown de trabajo. El [registro de 54 puntos](2026-12-16-notificaciones-trazabilidad.md) vincula decisión, entrega y prueba. El [contrato de extensión](2026-12-15-notificaciones-contratos.md) conserva las fronteras compartidas.
 
+## Aceptación por etapa
+
+La fase 4 deja 27 casos con resultado exigido. Elegir la fila, leer el ejemplo en la spec y ejecutar en las tareas indicadas del plan. Los títulos de cada caso conservan el identificador de la [revisión integral](2026-12-16-notificaciones-revision-integral.md). La ficha explica el recorrido esperado. Ningún caso de aplicación está ejecutado en esta fase.
+
+| Spec | Identificadores | Plan | Ficha de Mintlify |
+|---|---|---|---|
+| [N0](formularios/n0-cimientos.md#aceptación-de-contrato) | AV-00A, AV-00B, AV-00C, AV-00D | [Tareas](2026-12-16-etapa-n0-cimientos.md#contrato-y-casos-dirigidos) | [Campana](../features/notificaciones.md#criterios-de-historial-y-acceso-n0-y-n1) |
+| [N1](formularios/n1-bandeja.md#aceptación-de-contrato) | AV-01A, AV-01B | [Tareas](2026-12-15-etapa-n1-bandeja.md#contrato-y-casos-dirigidos) | [Campana](../features/notificaciones.md#criterios-de-historial-y-acceso-n0-y-n1) |
+| [N2](formularios/n2-escalamientos.md#aceptación-de-contrato) | AV-02A, AV-02B | [Tareas](2026-12-15-etapa-n2-escalamientos.md#contrato-y-casos-dirigidos) | [Comunicación](../features/notificaciones-comunicaciones.md#casos-de-aceptación-por-acceso-n2-a-n7) |
+| [N3](formularios/n3-correo.md#aceptación-de-contrato) | AV-03A, AV-03B | [Tareas](2026-12-15-etapa-n3-correo.md#contrato-y-casos-dirigidos) | [Entrega](../features/notificaciones-entrega.md#pruebas-de-entrega-y-recuperación-n3-n11-y-n12) |
+| [N4](formularios/n4-politicas.md#aceptación-de-contrato) | AV-04A, AV-04B | [Tareas](2026-12-15-etapa-n4-politicas.md#contrato-y-casos-dirigidos) | [Comunicación](../features/notificaciones-comunicaciones.md#casos-de-aceptación-por-acceso-n2-a-n7) |
+| [N5](formularios/n5-plataforma.md#aceptación-de-contrato) | AV-05A, AV-05B | [Tareas](2026-12-15-etapa-n5-plataforma.md#contrato-y-casos-dirigidos) | [Comunicación](../features/notificaciones-comunicaciones.md#casos-de-aceptación-por-acceso-n2-a-n7) |
+| [N6](formularios/n6-clientes.md#aceptación-de-contrato) | AV-06A, AV-06B | [Tareas](2026-12-15-etapa-n6-clientes.md#contrato-y-casos-dirigidos) | [Comunicación](../features/notificaciones-comunicaciones.md#casos-de-aceptación-por-acceso-n2-a-n7) |
+| [N7](formularios/n7-whatsapp.md#aceptación-de-contrato) | AV-07A | [Tareas](2026-12-15-etapa-n7-whatsapp.md#contrato-y-casos-dirigidos) | [Comunicación](../features/notificaciones-comunicaciones.md#casos-de-aceptación-por-acceso-n2-a-n7) |
+| [N8](formularios/n8-secuencias.md#aceptación-de-contrato) | AV-08A, AV-08B | [Tareas](2026-12-15-etapa-n8-secuencias.md#contrato-y-casos-dirigidos) | [Integración](../features/notificaciones-integracion.md#pruebas-de-extensión-n8-a-n10) |
+| [N9](formularios/n9-asistente-mcp.md#aceptación-de-contrato) | AV-09A, AV-09B | [Tareas](2026-12-15-etapa-n9-asistente-mcp.md#contrato-y-casos-dirigidos) | [Integración](../features/notificaciones-integracion.md#pruebas-de-extensión-n8-a-n10) |
+| [N10](formularios/n10-fuentes-externas.md#aceptación-de-contrato) | AV-10A, AV-10B | [Tareas](2026-12-15-etapa-n10-fuentes-externas.md#contrato-y-casos-dirigidos) | [Integración](../features/notificaciones-integracion.md#pruebas-de-extensión-n8-a-n10) |
+| [N11](formularios/n11-canales.md#aceptación-de-contrato) | AV-11A, AV-11B | [Tareas](2026-12-15-etapa-n11-canales.md#contrato-y-casos-dirigidos) | [Entrega](../features/notificaciones-entrega.md#pruebas-de-entrega-y-recuperación-n3-n11-y-n12) |
+| [N12](formularios/n12-operacion.md#aceptación-de-contrato) | AV-12A, AV-12B | [Tareas](2026-12-15-etapa-n12-operacion.md#contrato-y-casos-dirigidos) | [Entrega](../features/notificaciones-entrega.md#pruebas-de-entrega-y-recuperación-n3-n11-y-n12) |
+
+### Cómo llevar cada caso a pruebas
+
+1. **K0.** Contrastar el contrato, los datos migrados y el estado del módulo con lo que realmente quedó en el corte anterior. Registrar desvíos técnicos en el plan. Las 242 operaciones son inventario propuesto. La detección de claves N y de tableros NT sigue siendo trabajo de N0.
+2. **K1.** Cada caso aporta entrada válida y rechazo con el mismo recurso. Anotar precondición, actor y acceso, versión, reloj, política, dependencia ausente y estado observable después. Para HTTP incluir también el ejemplo 4xx o 503 autorizado con código y traceId. Para protocolo técnico comprobar el acuse seguro. Para N0 usar muestras positivas y defectuosas de los lectores.
+3. **Back.** Probar en la tarea dueña el cambio de estado y su ausencia cuando se rechaza. Consultar el origen y el destino con el rol de ejecución. Comparar efecto, aceptación, costo, auditoría segura y trabajo recuperable. Repetir con el mismo identificador en otra réplica. Para permisos incluir acceso ajeno, período anterior y revocación entre llamadas.
+4. **Front.** Cubrir éxito, ausencia, respuesta parcial, conflicto, navegación atrás y pérdida de acceso donde correspondan. Comprobar teclado, foco tras cierre, lector de pantalla, textos es/en, cuatro marcas y los dos tamaños aprobados. Verificar también quiebre a 768 y desborde a 320 sin cambiar la aprobación de diseño. En N0 se prueban lectores y selección de galería.
+5. **Salida.** Un control defectuoso que queda verde, un cruce de acceso, una entrega repetida o una baja ignorada impiden cerrar la tarea. Una integración sin certificación real conserva esa validación pendiente. Ejecutar las suites y la verificación de la etapa una sola vez en su hito correspondiente.
+
 ## Cómo correr cada etapa
 
 - K0 contrasta el [contrato](2026-12-15-notificaciones-contratos.md) y la [guía de ejecución](../guides/etapa-en-paralelo.md). Confirmar reconocimiento de la clave N por el conductor, `ClosedStages`, detectores, recorrido y galería. Los detectores de etapas numéricas por sí solos no validan las doce parejas de este programa.

@@ -168,6 +168,30 @@ La selección de destinatarios sigue siendo local. Un dato externo no puede orde
 - [ ] Declarar consulta, propuesta, writer permitido o excepción humana específica. Probar rechazo al revocar acceso.
 - [ ] Verificar retiro del módulo y que otro origen siga operando. Actualizar ficha funcional y ejemplo del manual una vez implementado.
 
+## Pruebas de extensión (N8 a N10)
+
+### Del catálogo al calendario (AV-08A y AV-08B)
+
+Desde **Orígenes**, elegí un catálogo de la organización con una transición publicada. El editor crea un borrador inactivo con esa fuente, su versión y una plantilla permitida. Antes de publicar exige pasos y calendario. Se conserva la identidad de cada recurso junto con su revisión. En una empresa hay que verificar además la asignación correspondiente. Una regla sencilla de Formularios conserva su episodio y sus entregas al pasar al editor de secuencias.
+
+**Para probar.** Elegí dos catálogos con la misma revisión y el mismo número de objeto. Silenciá el primero y comprobá que el segundo sigue visible. En la pantalla 41, la apertura excepcional de Nueva York del 7 de noviembre de 2027 a la 01:30 se ejecuta una vez a las 05:30 UTC. Si se retira el origen, el editor explica la indisponibilidad y la secuencia se detiene.
+
+### Qué permite la credencial de la pantalla 46 (AV-09A y AV-09B)
+
+| Elección humana | Consulta dentro del ámbito | Pedido de ejecución | Ampliar alcance |
+|---|---|---|---|
+| Solo consulta | Datos y resultados habilitados | Oculto y denegado por llamada directa | Requiere revisión humana |
+| Consulta y disparo autorizado | Los mismos límites de lectura | Solo una revisión vigente sobre un hecho real, dentro de plazo y cupo | Requiere revisión humana |
+| Revocada o vencida | Sin acceso por ese mandato, incluso a respuestas guardadas | Denegado | Requiere autorización nueva |
+
+**Para probar.** Consultá el mandato desde la administración y verificá que no expone secretos. Dos réplicas disputan la última ejecución disponible. Una sola reserva se consume. Repetir una solicitud admitida no duplica el efecto. Revocá antes de volver a consultar. La integración ya no puede recuperar el resultado privado. Ninguna credencial elige direcciones, texto libre o público para sustituir lo aprobado.
+
+### Una prueba de entrada y una lectura interrumpida (AV-10A y AV-10B)
+
+La pantalla 51 prueba una muestra ficticia contra el contrato del emisor. No envía al receptor productivo ni certifica la identidad real del emisor. Al recibir el hecho auténtico se verifican firma, vigencia y autorización de nuevo. La misma referencia del ensayo sigue disponible para ese primer hecho.
+
+En la 50, una página vacía con final confirmado puede terminar una lectura. Una página perdida deja cobertura parcial. La próxima ejecución continúa desde la última posición confirmada. Ninguna de las dos situaciones autoriza inventar bajas de clientes. Un dato externo que parezca una instrucción se trata únicamente como dato. Una herramienta MCP modificada o una consulta diferente por túnel requiere revisar la versión permitida antes de continuar.
+
 ## Carpetas
 
 Los puertos del núcleo se localizan en `Application/Interfaces/Services/` y `Application/Interfaces/Integrations/`. Cada módulo conserva sus implementaciones en `Modules/` de cada capa.

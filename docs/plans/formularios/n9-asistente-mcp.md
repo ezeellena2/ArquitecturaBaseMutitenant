@@ -49,7 +49,8 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 |---|---|---|---|---|
 | `GET /api/organization/automations/capabilities` | B+ · `automations.read` | `operation?, scope?` | 200 capacidades habilitadas y motivos seguros | `GET` |
 | `GET /api/organization/automations/rules/{id}/mandates` | B+ · `automations.read` | `page` | 200 mandatos sin secretos | `GET` |
-| `POST /api/organization/automations/rules/{id}/mandates` | B+ · `automations.approve` | `revision, actorRef, scope, purpose, limit, expiresAtUtc, approvalRef` | 201 mandato | `H` |
+| `GET /api/organization/automations/mandates/{id}` | B+ · `automations.read` | — | 200 estado, operations, límites y version sin secretos | `GET` |
+| `POST /api/organization/automations/rules/{id}/mandates` | B+ · `automations.approve` | `revision, actorRef, operations, scope, purpose, limit, expiresAtUtc, approvalRef` | 201 mandato | `H` |
 | `POST /api/organization/automations/mandates/{id}/revoke` | B+ · `automations.approve` | `reason, version` | 200 versión revocada | `H` |
 | `POST /api/organization/automations/executions` | B+ · `automations.execute` | `ruleId, revision, originRef, occurrenceRef` | 202 executionId,state | `W executions.create@1` |
 | `GET /api/organization/automations/executions/{id}` | B+ · `automations.read` | — | 200 state,revision,reason?,updatedAtUtc | `GET` |
@@ -57,6 +58,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ### Errores propios
 
+- `Notifications.Mandate.InvalidOperations` · 422 si el conjunto de operaciones no está admitido
 - `Notifications.Execution.NotApproved` · 409 ante revisión obsoleta
 - `Notifications.Execution.OutsideMandate` · 403 solo sobre recurso autorizado
 - `Notifications.Execution.PayloadMismatch` · 409 para clave repetida con cambio
@@ -70,7 +72,7 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
-| T | `AutomationExecutionMandates` | `RuleId:g, Revision:i, ActorRef:g, ScopeRef:g, Purpose:k, Limit:i, ExpiresAtUtc:t, RevokedAtUtc:t?, ApprovalRef:g` | Índice actor, regla y revisión. Revocar por credencial e identidad |
+| T | `AutomationExecutionMandates` | `RuleId:g, Revision:i, ActorRef:g, Operations:j, ScopeRef:g, Purpose:k, Limit:i, ExpiresAtUtc:t, RevokedAtUtc:t?, ApprovalRef:g` | Índice actor, regla y revisión. Revocar por credencial e identidad |
 | T | `AutomationExecutionRequests` | `MandateId:g, OccurrenceId:g, InputDigest:h, EffectKey:h, State:k, OperationRef:g, RequestedAtUtc:t` | Única clave causal y binding por actor. Conservar durante replay |
 | T | `AutomationMandateUsage` | `MandateId:g, WindowStartUtc:t, Reserved:i, Consumed:i` | Única mandato y ventana. Bloquear al reservar incluso en múltiples réplicas |
 
@@ -95,6 +97,24 @@ El [plan de N9](../2026-12-15-etapa-n9-asistente-mcp.md#back) asigna archivos y 
 NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-09A · Operaciones delegadas
+
+operations admite exclusivamente [read] o [read, execute]. Una entrada desconocida, vacía, repetida o execute aislado da 422. La identidad autenticada debe corresponder al actor aprobado. Intersectar permisos de la credencial, mandato, ámbito, origen y revisión al descubrir, invocar, reintentar y leer. Reservar cupo por mandato y ventana de forma atómica. El receptor recupera por identidad de hecho. La reserva no sustituye la autorización.
+
+**Prueba.** Crear «Solo consulta» en la 46 y llamar directamente al disparo. Autorizar ejecución con otra revisión y disputar el último cupo desde dos réplicas. Revocar antes de repetir la clave y probar una ampliación de público.
+
+**Resultado exigido.** Con lectura no se descubre ni se ejecuta la escritura. Una sola reserva se consume por efecto. Sin mandato vigente no se devuelve el cuerpo privado anterior. Ningún parámetro externo modifica público o contenido. Ampliar exige nueva decisión humana.
+
+### AV-09B · Recurso creado y lectura segura
+
+El 201 de mandato señala el detalle singular de mandato mediante Location. Exigir lectura y pertenencia al recurso al seguirlo. El actor humano que gestiona requiere lectura además de aprobación. Una persona autorizada ve el estado revocado sin credenciales. Una credencial de ejecución nunca gestiona ese recurso.
+
+**Prueba.** Seguir Location como administrador autorizado, otro miembro sin permiso y otra organización. Revocar, repetir desde la integración y consultar desde la administración.
+
+**Resultado exigido.** 200 con límites y acciones efectivas sin secretos para el autorizado. 403 al miembro sin permiso, 404 al ámbito ajeno. Tras revocar se conserva evidencia administrativa sin facultad de disparo.
 
 ## Qué verificar al arrancar
 

@@ -44,7 +44,16 @@ Publicar las **20 operaciones** del [contrato de la spec](formularios/n2-escalam
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `EscalationContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Solo la identidad final genera la novedad.**
 
-> Contrato N2. Tomá docs/plans/2026-12-15-etapa-n2-escalamientos.md. Completá K0 y K1. Comprobá en particular «A las 9 fijar el lunes, pasar al martes y volver al lunes». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+Separar los cuerpos de alta en B2 y F2. B6 obtiene de Forms la transición durable, B7 consume su generación y B9 prueba el índice de ocurrencia. F3 muestra el efecto de pausar antes de confirmar.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-02A · Recurso del recordatorio](formularios/n2-escalamientos.md#aceptación-de-contrato) | B1–B3, F1–F2 |
+| [AV-02B · Identidad del episodio](formularios/n2-escalamientos.md#aceptación-de-contrato) | B4–B7, B9, F3–F6 |
+
+> Contrato N2. Incluí AV-02A, AV-02B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n2-escalamientos.md. Completá K0 y K1. Comprobá en particular «A las 9 fijar el lunes, pasar al martes y volver al lunes». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -113,6 +122,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Retiro de Automatizaciones y campañas.** Usar TenantId del espacio Personal con el turno registrado y guardar propietario en la fila. Reservar Lane a definiciones que lo declaren. La espera por hora no ocupa hilo ni conexión. Calendario descubre vencimientos. El rescate técnico depende de la familia de transporte. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, bandeja y fuentes de Forms, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n2-escalamientos
+
+Cruzar AV-02A, AV-02B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Programar recordatorio como persona y miembro. Crear regla en Delta, simular, pausar y reactivar. Usar Bosque sin módulo y repetir al retirar físicamente Automations. La difusión simple y Forms continúan disponibles.
 

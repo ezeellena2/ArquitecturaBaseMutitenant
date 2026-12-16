@@ -1,6 +1,6 @@
 # Notificaciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
@@ -13,7 +13,7 @@ El manual describe la campana que funciona hoy. El [programa N0–N12](../plans/
 | Quién comunica, quién recibe, quién aprueba y cómo se administra | [Comunicaciones y pantallas](notificaciones-comunicaciones.md) |
 | Cómo integrar un área nueva, el Asistente, catálogos y sistemas externos | [Orígenes e integraciones](notificaciones-integracion.md) |
 | Qué se confirma, cómo se recupera un envío y cómo crece el sistema | [Entrega y operación](notificaciones-entrega.md) |
-| Qué tiene que dibujar Diseño y qué se recorre por acceso | [Encargo de pantallas](../plans/2026-12-15-notificaciones-diseno.md) |
+| Qué se aprobó en las cuatro marcas y qué se recorre por acceso | [61 pantallas aprobadas](../plans/2026-12-15-notificaciones-diseno.md) |
 
 ### Cómo recorrer el diseño de Automatizaciones y campañas
 
@@ -36,6 +36,30 @@ El núcleo conserva la campana. El programa prevé sumar historial, recordatorio
 | N12 · Resultados, operación y cierre integral | Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos. | [Spec](../plans/formularios/n12-operacion.md) · [Plan](../plans/2026-12-15-etapa-n12-operacion.md) |
 
 **Si administrás Plataforma**, empezá por [políticas y comunicaciones](notificaciones-comunicaciones.md) y seguí por [operación](notificaciones-entrega.md). **Si incorporás un área**, usá la [ficha para orígenes](notificaciones-integracion.md) y su caso de Soporte. **Si vas a dibujar**, el [pedido a Diseño](../plans/2026-12-15-notificaciones-diseno.md) enlaza cada escena con su spec.
+
+## Criterios de historial y acceso (N0 y N1)
+
+Las 61 pantallas de escritorio y sus pares móviles tienen aprobación de diseño en Genérico, Nexobyte, Tower Travel y Del Sud. Cada una tiene un recorrido y un caso límite. La aplicación todavía ofrece la campana descrita abajo. Las pruebas que siguen corresponden al desarrollo previsto.
+
+**Qué cuenta como novedad.** Una tarea que sigue abierta se calcula con los datos y permisos de su área. Una novedad histórica requiere una transición confirmada con identidad propia. Un mismo objeto puede generar ambas. Leer «Solicitud recibida» no aprueba la solicitud. Si un origen responde parcialmente, la ausencia de una fila no demuestra su resolución.
+
+| Autoridad | Qué se consulta hoy | Qué se debe comprobar antes de guardar una novedad |
+|---|---|---|
+| Identidad | Método de acceso propio, alta de organización y recuperación pendientes | La condición se vuelve a evaluar en el acceso autorizado. Una alerta de Plataforma no se copia al historial de un miembro. |
+| Formularios | Aprobaciones, revisión y sugerencias de documentos, publicación y aviso fallido | El área identifica la transición y el objeto visible. La decisión de una solicitud se conserva con el período habilitado, sin duplicar una tarea abierta. |
+| WhatsApp | Temas sin respuesta | Mantener el vínculo con la conversación solo mientras exista acceso. El aviso no contiene el cuerpo del chat. |
+| Integraciones | Credencial próxima a vencer | Revalidar permiso y estado. No guardar claves ni recuperar el aviso por el mero conocimiento de la referencia. |
+
+### Preparación sin emisión (N0)
+
+| Caso | Qué se cambia en la muestra | Resultado esperado |
+|---|---|---|
+| AV-00A · Inventario | Cruzar dos parejas de diseño o quitar una especificación | Se identifica el archivo faltante o el par incorrecto. Una búsqueda vacía no se interpreta como éxito. |
+| AV-00B · Cierre | Cerrar una etapa anterior con el mismo número | Cada familia conserva su estado. Una operación temporal pendiente impide el cierre de su propia etapa. |
+| AV-00C · Herramientas | Publicar por error una aprobación humana | Se detecta la exposición. La integración tampoco debe poder invocarla directamente. |
+| AV-00D · Orígenes | Desconectar una fuente o conservar una versión anterior | Las demás siguen disponibles. La falta de datos no resuelve tareas. Las nueve fuentes concretas pueden producir más de un tipo de aviso. |
+
+**Para probar en N1 · AV-01A y AV-01B.** Lucía tiene 51 novedades de Delta. Desde otra pestaña lee una de las 50 recientes. Al reconectar recupera la más antigua en el historial sin repetir las demás. Después abre desde Bosque un enlace de Delta. Puede cancelar sin ver el asunto. Si elige cambiar, se comprueba de nuevo el acceso antes de mostrar el detalle. Tras salir de Delta y volver a ingresar, el enlace del período anterior ya no abre el aviso.
 
 ## La campana
 

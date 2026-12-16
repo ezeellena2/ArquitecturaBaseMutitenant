@@ -4,7 +4,7 @@
 
 ## Cómo leer las tablas de las specs
 
-En K0, contrastar cada tabla con la [revisión integral previa al desarrollo](2026-12-16-notificaciones-revision-integral.md#hallazgos-por-etapa-y-prueba-que-los-cierra). Antes de cerrar K1, resolver las diferencias de la etapa en su contrato y sus ejemplos. Las variantes de producto aprobadas se conservan.
+La fase 4 incorpora los hallazgos de la [revisión de partida](2026-12-16-notificaciones-revision-integral.md). En K0 comparar el corte vigente con la spec. En K1 comprobar los [casos de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa) y sus rechazos. Cada operación pertenece a una sola etapa de alta. Las ampliaciones de una ruta anterior se prueban también con el cliente anterior.
 
 Cada fila contiene un verbo y una ruta completa. Las etiquetas de la columna de acceso explican quién puede llegar al servicio. La columna de borde declara cómo entra la solicitud. Una capacidad habilitada para lectura no obtiene automáticamente permisos de escritura. El inventario abarca las operaciones previstas y los puntos actuales que se reutilizan, sin cambiar el contrato de producción en la fase documental.
 
@@ -29,7 +29,7 @@ Los accesos se obtienen de la autenticación y de la autoridad registrada del jo
 | GET | Consulta autenticada. Para exponerla como herramienta se declara una proyección y permiso por separado. |
 | H | Exclusiva de sesión humana. Confirmaciones, cambios de autorización, preferencias propias sin requisito de acción compatible, estructuras complejas y vínculos con dispositivos. Se enlaza al editor. |
 | A | Acción de propuesta en la aplicación. Se guarda en el diálogo normal, con la identidad humana y una ruta compatible. |
-| W | Acción declarada y writer MCP con permiso de negocio. Solo borra o modifica borradores. La única ejecución de regla es la operación explícita de N9 con mandato. |
+| W | Acción declarada y writer MCP con permiso de negocio. Las altas, cambios y eliminaciones se limitan a borradores. La única ejecución de regla es la operación explícita de N9 con mandato. |
 | L | Lectura con cuerpo para simulación o cálculo. Sin persistir, enviar ni reservar. La herramienta usa la misma evaluación autorizada. |
 | P | Ruta reservada a operador. Sin credencial Business, writer o sesión empresarial. |
 | T | Protocolo técnico. Verificación, protección de replay y cuota específica del contrato. No se expone como acción del Asistente. |
@@ -41,18 +41,21 @@ En rutas Business de uso propio sin permiso administrativo, `AssistantActionDecl
 | Etapa | Rutas | Guardados app A | Writers W | Humanas H | Lecturas con cuerpo L | Plataforma P | Técnicas T | GET |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | [N0](formularios/n0-cimientos.md#contrato) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [N1](formularios/n1-bandeja.md#contrato) | 11 | 1 | 0 | 5 | 0 | 0 | 0 | 5 |
+| [N1](formularios/n1-bandeja.md#contrato) | 12 | 1 | 0 | 5 | 0 | 0 | 0 | 6 |
 | [N2](formularios/n2-escalamientos.md#contrato) | 20 | 3 | 3 | 6 | 1 | 0 | 0 | 7 |
-| [N3](formularios/n3-correo.md#contrato) | 13 | 0 | 0 | 3 | 0 | 2 | 0 | 8 |
+| [N3](formularios/n3-correo.md#contrato) | 16 | 0 | 0 | 4 | 0 | 2 | 0 | 10 |
 | [N4](formularios/n4-politicas.md#contrato) | 36 | 0 | 3 | 9 | 1 | 12 | 0 | 11 |
-| [N5](formularios/n5-plataforma.md#contrato) | 21 | 0 | 0 | 5 | 0 | 9 | 0 | 7 |
+| [N5](formularios/n5-plataforma.md#contrato) | 22 | 0 | 0 | 5 | 0 | 9 | 0 | 8 |
 | [N6](formularios/n6-clientes.md#contrato) | 37 | 0 | 6 | 15 | 1 | 0 | 3 | 12 |
 | [N7](formularios/n7-whatsapp.md#contrato) | 6 | 0 | 2 | 0 | 0 | 0 | 0 | 4 |
-| [N8](formularios/n8-secuencias.md#contrato) | 24 | 1 | 3 | 10 | 2 | 0 | 0 | 8 |
-| [N9](formularios/n9-asistente-mcp.md#contrato) | 7 | 0 | 1 | 2 | 0 | 0 | 1 | 3 |
-| [N10](formularios/n10-fuentes-externas.md#contrato) | 18 | 0 | 3 | 9 | 1 | 0 | 1 | 4 |
-| [N11](formularios/n11-canales.md#contrato) | 26 | 0 | 3 | 13 | 0 | 1 | 1 | 8 |
-| [N12](formularios/n12-operacion.md#contrato) | 12 | 0 | 0 | 1 | 0 | 4 | 0 | 7 |
+| [N8](formularios/n8-secuencias.md#contrato) | 25 | 1 | 4 | 10 | 2 | 0 | 0 | 8 |
+| [N9](formularios/n9-asistente-mcp.md#contrato) | 8 | 0 | 1 | 2 | 0 | 0 | 1 | 4 |
+| [N10](formularios/n10-fuentes-externas.md#contrato) | 19 | 0 | 3 | 9 | 2 | 0 | 1 | 4 |
+| [N11](formularios/n11-canales.md#contrato) | 28 | 0 | 3 | 13 | 0 | 1 | 1 | 10 |
+| [N12](formularios/n12-operacion.md#contrato) | 13 | 0 | 0 | 1 | 0 | 4 | 0 | 8 |
+| **Total** | 242 | 5 | 25 | 79 | 7 | 28 | 6 | 92 |
+
+De las 242 operaciones, 106 son candidatas a `BusinessWrites` según los accesos de las specs. Se distribuyen en 25 W, 74 H y 7 L. El leído compartido ya tiene motivo en el inventario. Clasificar las 105 restantes por separado. El techo de 105 excepciones históricas se calcula de forma independiente. Las cinco A son personales.
 
 Solo las escrituras con Business entran en `BusinessWrites`. El conteo por borde incluye otros accesos y nunca se suma al techo histórico. Para registrar una ruta H o L incluida en Business se exige nombre exacto, motivo, prueba de ausencia en herramientas, prueba de denegación y categoría acotada revisada por arquitectura en N0. Las comprobaciones se ejecutan por etapa, aunque el servidor completo se verifique en N9.
 
@@ -64,6 +67,14 @@ Solo las escrituras con Business entran en `BusinessWrites`. El conteo por borde
 - **Escritura.** Alta 201 con `Location` al recurso autorizado. POST o PUT de guardado con `version` devuelve 200 con `VersionResponse`, o DTO declarado con `ResponseVersion` que expone la nueva versión `uint` del mismo UPDATE. Un borrado responde 204. Un comando asíncrono independiente sin edición por versión devuelve 202 y referencia consultable. La simulación pura devuelve 200. Un ensayo persistido N4 es una operación distinta. Conservar leído histórico. Declarar `Idempotent` para POST de alta y envío autenticados y usar una sola `Idempotency-Key` desde la apertura del formulario. Las entradas técnicas usan su identidad de evento o comprobante propio.
 - **Validación.** `*HttpRequest` y `*HttpInput` no validan. Proteger `ToString()` de campos sensibles. FluentValidation en Application, invariantes en Domain, `Result` y `<Entidad>Errors`. `ProblemDetails` con `code` y `traceId`. 400 formato, 401 sesión ausente, 403 operación denegada sobre alcance propio, 404 ajeno, oculto o módulo apagado, 409 conflicto de estado o `General.ConcurrencyConflict`, 413 tamaño, 422 combinación inválida, 429 cuota y 503 mantenimiento después de autorizar. Para baja anónima, el estado de la prueba no se distingue en la respuesta.
 - **Fechas y formatos.** Instantes UTC con Z y sufijo Utc, fecha civil ISO, hora local y referencia IANA para calendario. `TimeProvider`, `Money` con moneda ISO y decimal, porcentajes como fracción. Resources es/en, claves y parámetros tipados en lugar de HTML. `DisplayFormatter` con cultura y zona. Los parámetros de una novedad no transportan datos revocables del recurso.
+
+### Identidad y respuestas de la fase 4
+
+- Una referencia opaca resuelve una identidad dentro del acceso elegido. Nunca selecciona organización, eleva permisos ni sustituye la lectura del recurso. Las claves de historial, cursores y respuestas guardadas se invalidan al cambiar de acceso o período.
+- En una política, verificar ámbito, finalidad, canal, riesgo, revisión y transición. El sello se calcula en el servidor a partir de referencias resueltas, orden estable y revisiones efectivas. Un cambio de política o público obliga a revisar. Los mandatos solo admiten consulta o consulta con disparo. El actor efectivo procede de la autenticación.
+- Para un 201 seguir Location con el titular y un acceso ajeno. El alta general de N8 apunta al detalle de regla de N2. El mandato de N9 y las instalaciones de N11 tienen detalle singular. Un 202 autenticado identifica un estado consultable. En N5 se consulta la preparación por boletín y revisión y la prueba de destino por desafío. Un webhook devuelve acuse técnico sin habilitar una consulta pública.
+- En N3 y N12 el POST de exportación devuelve 202. El GET de estado comunica preparación, disponibilidad, fallo o expiración. GET del archivo verifica otra vez alcance, origen y vigencia. Un archivo en preparación devuelve 409. Una baja de permiso prevalece sobre cualquier repetición. No exponer claves de almacenamiento.
+- El ensayo de entrada de N10 recibe solo una muestra y revisión. No comparte identidad con el hecho real. La recuperación de N12 exige generación, tramo y evidencia del mismo ámbito. Ningún cliente aporta por sí solo la prueba de autorización.
 
 ### Ejemplo de revisión y ejecución
 
@@ -112,6 +123,7 @@ Las tablas usan tipos abreviados para dejar juntos el modelo y su restricción. 
 | C | Privada central de organización, `ITenantOwned`, esquema `tenant`, filtro y RLS. La autoridad de miembros emite la identidad del período. |
 | P | Privada central del espacio personal, `TenantKind.Personal`, `ITenantOwned` y defensa de propietario. Probar con el rol de ejecución y dos espacios separados. |
 | T | Privada de la organización en su destino operativo vigente, `ITenantOwned`, esquema `tenant`, filtro y RLS. Referencias escalares a la central incluso cuando coincidan físicamente. |
+| D | Comprobante de la autoridad receptora H07 en el mismo destino que su outbox. Hereda clasificación y aislamiento del receptor. Para un receptor privado conserva ámbito y RLS. Una autoridad central solo se admite con justificación explícita de H01. La clase D no crea un esquema. |
 | G | Central con dueño técnico o de Plataforma en `platform`. Justificar inclusión exacta en el inventario de globales. Ningún acceso general de negocio mediante una tabla global. Una autoridad central de supresión guarda una clave opaca y estado mínimo, no la ficha de contacto. |
 
 Cada tabla declara explícitamente en K1 si es nueva, proyección o extensión de autoridad existente. En los índices de revisiones la identidad de negocio es estable y el ID de fila es distinto por versión. Las FK dentro de un destino validan pertenencia. No mezclar dos clasificadores de aislamiento. En una operación de período, verificar propietario, estado activo y generación antes de leer historia, emitir señal, construir reporte o mostrar vínculo.

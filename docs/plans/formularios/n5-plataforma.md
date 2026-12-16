@@ -52,12 +52,12 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
 | `GET /api/platform/notifications/bulletins` | P · `platform.notifications.read` | `state?, topic?, page` | 200 página de Bulletin | `GET` |
-| `GET /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.read` | — | 200 Bulletin,revision,version | `GET` |
+| `GET /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.read` | — | 200 Bulletin,revision,version y estado del corte | `GET` |
 | `POST /api/platform/notifications/bulletins` | P · `platform.notifications.manage` | `topic, severity, selection, templateRevision, startsAtUtc, endsAtUtc, ackRequired` | 201 borrador | `P` |
 | `PUT /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.manage` | `selection, templateRevision, startsAtUtc, endsAtUtc, ackRequired, version` | 200 versión | `P` |
 | `DELETE /api/platform/notifications/bulletins/{id}` | P · `platform.notifications.manage` | `version` | 204 borrador | `P` |
 | `POST /api/platform/notifications/bulletins/{id}/preview` | P · `platform.notifications.read` | `revision` | 200 proyección de cobertura | `P` |
-| `POST /api/platform/notifications/bulletins/{id}/prepare` | P · `platform.notifications.manage` | `revision` | 202 corte en preparación | `P` |
+| `POST /api/platform/notifications/bulletins/{id}/prepare` | P · `platform.notifications.manage` | `revision` | 202 bulletinId, revision y estado del corte | `P` |
 | `POST /api/platform/notifications/bulletins/{id}/schedule` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
 | `POST /api/platform/notifications/bulletins/{id}/update` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
 | `POST /api/platform/notifications/bulletins/{id}/stop` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 versión | `P` |
@@ -66,15 +66,17 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/communications/topics/{key}` | B · `notifications.responsibles.manage` | — | 200 roleIds,memberRefs,verifiedEndpointId?,version | `GET` |
 | `PUT /api/organization/communications/topics/{key}` | B · `notifications.responsibles.manage` | `roleIds, memberRefs, verifiedEndpointId?, version` | 200 versión | `H` |
 | `POST /api/organization/communications/endpoints/verify` | B · `notifications.responsibles.manage` | `topic, channel, destination` | 202 challengeId | `H` |
+| `GET /api/organization/communications/endpoint-challenges/{id}` | B · `notifications.responsibles.manage` | — | 200 estado, expiresAtUtc, destino enmascarado | `GET` |
 | `POST /api/organization/communications/endpoints/confirm` | B · `notifications.responsibles.manage` | `challengeId, proof` | 200 endpointRef | `H` |
 | `DELETE /api/organization/communications/endpoints/{id}` | B · `notifications.responsibles.manage` | `version` | 204 | `H` |
 | `GET /api/organization/communications/bulletins` | B · `notifications.receive` | `after?, topic?` | 200 cursor de Bulletin | `GET` |
 | `GET /api/organization/communications/bulletins/{id}` | B · `notifications.receive` | — | 200 texto habilitado,estado de acuse | `GET` |
-| `POST /api/organization/communications/bulletins/{id}/ack` | B · `notifications.ack` | `incidentRevision` | 200 primer acuse | `H` |
+| `POST /api/organization/communications/bulletins/{id}/ack` | B · `notifications.ack` | `incidentRevision` | 200 primer acuse y revisión reconocida | `H` |
 | `GET /api/organization/communications/endpoints/{id}` | B · `notifications.responsibles.manage` | — | 200 canal enmascarado,estado,version | `GET` |
 
 ### Errores propios
 
+- `Notifications.Bulletin.StaleRevision` · 409 si se intenta acusar una revisión desplazada sin acuse previo
 - `Notifications.Topic.Unverified` · 409 antes de usar un destino
 - `Notifications.Bulletin.Closed` · 409 al acusar fuera de plazo
 - `Notifications.Bulletin.InvalidScope` · 422 ante segmento imposible
@@ -89,9 +91,9 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | G | `PlatformBulletins` | `IncidentId:g, Revision:i, Topic:k, Severity:k, Selection:j, TemplateRevision:i, StartsAtUtc:t, EndsAtUtc:t, AckRequired:b, State:k` | Única incidente y revisión. Índice estado y vigencia |
-| G | `PlatformBulletinTargets` | `BulletinId:g, Revision:i, OrganizationRef:g, State:k, Reason:k?, AcknowledgedAtUtc:t?` | Única por comunicado, revisión y organización sin personas |
+| G | `PlatformBulletinTargets` | `BulletinId:g, Revision:i, OrganizationRef:g, State:k, Reason:k?, AcknowledgedAtUtc:t?, AcknowledgedRevision:i?` | Única por comunicado, revisión y organización sin personas |
 | T | `OrganizationNoticeResponsibles` | `Topic:k, RoleId:g?, MembershipPeriodId:g?, EndpointRef:g?` | Una referencia tipada por fila. Índice por tema |
-| T | `VerifiedInstitutionalEndpoints` | `Channel:k, DestinationRef:g, ChallengeHash:h?, ExpiresAtUtc:t?, VerifiedAtUtc:t?, RevokedAtUtc:t?` | Reemplazo revoca versión anterior. Purgar desafío al consumirse |
+| T | `VerifiedInstitutionalEndpoints` | `Channel:k, DestinationRef:g, ChallengeId:g?, ChallengeHash:h?, ExpiresAtUtc:t?, VerifiedAtUtc:t?, RevokedAtUtc:t?` | Reemplazo revoca versión anterior. Purgar desafío al consumirse |
 | T | `BulletinReceipts` | `IncidentId:g, Revision:i, MembershipPeriodId:g, AcknowledgedAtUtc:t` | Primer acuse por incidente y organización. Confirmar al agregado por referencia |
 
 **Despliegue y reversión.** Dar de alta temas sin completar direcciones por inferencia. Comenzar por una organización de control y cobertura sin envío. Al volver, detener nuevas selecciones y mantener acuses y soluciones del incidente ya abiertos.
@@ -115,6 +117,24 @@ El [plan de N5](../2026-12-15-etapa-n5-plataforma.md#back) asigna archivos y pru
 org_service_bulletins y dataset service_bulletin_coverage limitados al tema propio con resultados por estado. Los cambios de responsables y de canal institucional afectan autorización, por eso se confirma en la pantalla humana. Sin writers sobre identidad, acuse ni Plataforma.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-05A · Primer acuse institucional
+
+El primer acuse válido es único por incidente y organización. Conservar revisión efectivamente leída, período y fecha. Primero comprobar permiso vigente. Si ya hay acuse devolver ese mismo comprobante. En ausencia de acuse exigir incidente abierto y revisión vigente. La actualización mantiene el acuse institucional sin afirmar lectura de la revisión nueva. Resolver cierra recordatorios.
+
+**Prueba.** Con revisión 2 vigente enviar el primer acuse desde la 1. Dos responsables confirman la 2 al mismo tiempo. Actualizar a la 3, repetir y retirar el permiso a uno.
+
+**Resultado exigido.** El primer intento obsoleto da 409. Las dos confirmaciones autorizadas obtienen el mismo recibo de la 2. Hay una sola confirmación central. La 3 no figura como leída por inferencia. Al saliente se le deniega el detalle.
+
+### AV-05B · Destinatario y verificación
+
+El desafío pertenece al ámbito, tema, canal y candidato exactos. Su consulta muestra solo vigencia y estado. Reemplazar destino invalida el desafío y verificación anteriores. Resolver responsables por tema y permiso en cada salida. El operador recibe cobertura y motivo general. Nunca se delega en todos los miembros.
+
+**Prueba.** Cruzar dos desafíos entre organizaciones, sustituir el destino y dejar el tema sin responsable. Repetir un aviso esencial y una promoción con suscripción suspendida.
+
+**Resultado exigido.** El desafío ajeno es invisible y el reemplazado no verifica el canal. Informar cobertura faltante sin padrón. Solo el esencial con destinatario y canal válidos puede salir durante suspensión.
 
 ## Qué verificar al arrancar
 

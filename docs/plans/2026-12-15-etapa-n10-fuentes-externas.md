@@ -33,16 +33,25 @@ N9 para identidad y credenciales. Verificar por separado KAN-476 más autorizaci
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **18 operaciones** del [contrato de la spec](formularios/n10-fuentes-externas.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **19 operaciones** del [contrato de la spec](formularios/n10-fuentes-externas.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
-| `Api/Modules/Automations/Controllers/BusinessObservationController.cs` | 17 · `automations.sources.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/BusinessObservationController.cs` | 18 · `automations.sources.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
 | `Api/Modules/Automations/Controllers/InboundObservationController.cs` | 1 · `proveedor` | Validar emisor y duplicación antes de crear efectos. Dar acuse sin revelar información interna. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `ObservationContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Se mantiene la primera posición, se deduplica al volver y no se infiere baja por vacío.**
 
-> Contrato N10. Tomá docs/plans/2026-12-15-etapa-n10-fuentes-externas.md. Completá K0 y K1. Comprobá en particular «Consulta externa de facturas». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B3 expone la evaluación pura de la muestra registrada a B7 sin invocar el receptor real. B8 prueba reanudación por generación. F4 muestra motivos seguros. F3 contrasta falta de página con final vacío confirmado.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-10A · Recepción ficticia](formularios/n10-fuentes-externas.md#aceptación-de-contrato) | B3, B7, B9–B10, F4 |
+| [AV-10B · Posición y cobertura externa](formularios/n10-fuentes-externas.md#aceptación-de-contrato) | B1–B6, B8, F1–F3 |
+
+> Contrato N10. Incluí AV-10A, AV-10B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n10-fuentes-externas.md. Completá K0 y K1. Comprobá en particular «Consulta externa de facturas». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -106,6 +115,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Conectores y datos parciales.** Separar reserva local, espera remota y confirmación local. El permiso de chat no autoriza lectura programada. El dato observado nunca se convierte en instrucción del modelo ni modifica audiencia, permisos, consulta o remitente. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n10-fuentes-externas
+
+Cruzar AV-10A, AV-10B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Con dobles, dos túneles, herramienta saliente y emisor entrante, interrumpir la segunda página, atrasar eventos, cambiar versión y anular posición. Comprobar que ningún valor observado se transforme en una instrucción para la IA.
 

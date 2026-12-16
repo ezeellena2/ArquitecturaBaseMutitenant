@@ -34,16 +34,25 @@ N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **13 operaciones** del [contrato de la spec](formularios/n3-correo.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **16 operaciones** del [contrato de la spec](formularios/n3-correo.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
-| `Api/Modules/Automations/Controllers/BusinessDeliveryController.cs` | 8 · `propio`, `automations.read`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/BusinessDeliveryController.cs` | 11 · `propio`, `automations.read`, `automations.manage`, `automations.export` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
 | `Api/Controllers/Platform/PlatformDeliveryController.cs` | 5 · `platform.notifications.read`, `platform.notifications.manage` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `DeliveryContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Recuperar una aceptación y rechazar el segundo contenido.**
 
-> Contrato N3. Tomá docs/plans/2026-12-15-etapa-n3-correo.md. Completá K0 y K1. Comprobá en particular «Receptor confirma y se corta la respuesta». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+Incluir el comprobante del receptor H07 en B4–B6. En B7 sumar DeliveryExportService y el despacho paginado por el puerto de archivos, sin ampliar las responsabilidades de revisión. B9 incorpora DeliveryExports y la liberación de sus vínculos. B11 registra automations.export y mantiene separadas la consulta semántica y la exportación humana. F2 solicita, sigue y descarga mediante el cliente común.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-03A · Aceptación local y efecto](formularios/n3-correo.md#aceptación-de-contrato) | B1, B4–B7, B9–B10, F2–F4 |
+| [AV-03B · Exportación de entregas](formularios/n3-correo.md#aceptación-de-contrato) | B7, B9–B11, F2 |
+
+> Contrato N3. Incluí AV-03A, AV-03B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n3-correo.md. Completá K0 y K1. Comprobá en particular «Receptor confirma y se corta la respuesta». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -104,6 +113,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Continuidad del despacho operativo.** La aceptación y el mensaje se confirman en el destino receptor. Ante pérdida de respuesta, consultar la clave original. No confundir intento de transporte con nueva intención humana. El proveedor se espera fuera de toda transacción y una revisión no libera una reserva incierta. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n3-correo
+
+Cruzar AV-03A, AV-03B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Ejecutar la misma ocurrencia contra base compartida y dedicada, simular respuesta perdida, observar reserva incierta y medir que siga entrando un código de acceso. Hacer la prueba real solo con remitente y destino controlados.
 

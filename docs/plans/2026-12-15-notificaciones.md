@@ -15,6 +15,14 @@ La propuesta permite que Plataforma informe a sus clientes por organización, qu
 | Preparar el inicio | [Revisión integral y condiciones de avance](2026-12-16-notificaciones-revision-integral.md) |
 | Comprobar el resultado | [Reglas, pruebas y condiciones de salida](2026-12-15-notificaciones-verificacion.md) |
 
+## Consolidación documental de fase 4
+
+**Contratos y criterios de aceptación incorporados el 16/12/2026.** Los 27 casos de la [matriz de verificación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa) cubren los cuatro controles técnicos de N0 y los 23 hallazgos de N1–N12. Se mantienen las 61 pantallas y las decisiones NOT-048 a NOT-054. El [informe de revisión](2026-12-16-notificaciones-revision-integral.md) conserva el punto de partida. Para implementar mandan las specs consolidadas y el [inventario actual](2026-12-15-notificaciones-contratos.md#inventario-para-k1).
+
+Las 11 operaciones adicionales cubren resolución de vínculo, exportación y descarga de entregas, consulta de desafío, alta desde un origen, consulta del mandato, ensayo entrante, detalle de instalaciones y descarga de resultados. En total hay 242 operaciones previstas. Ninguna se publica por actualizar este documento. Hay 73 registros de diseño de datos, incluida la exportación de entregas. La ampliación de revisiones de reglas se cuenta una sola vez. H07 define dónde reside el comprobante del receptor.
+
+**Siguiente condición.** Respetar las dependencias del bloque antes de iniciar N0. Al cerrar su contrato comprobar lectura, cierre, herramientas y autoridad por origen. Antes de habilitar emisión exigir también el ensayo del transporte de la familia, su recuperación y los límites operativos. Las tareas y ambos hitos continúan pendientes.
+
 ## Decisiones y alcance
 
 ### Las cinco decisiones de la revisión
@@ -52,18 +60,18 @@ Las decisiones son locales a este programa. No se cambia la política de confirm
 | Etapa | Insumos directos | Especificación | Plan | Operaciones HTTP | Escenas | Estado |
 |---|---|---|---|---:|---:|---|
 | N0 · Preparación, identidad y contratos de extensión | Base vigente | [Spec](formularios/n0-cimientos.md) | [Plan N0](2026-12-16-etapa-n0-cimientos.md) | 0 | 0 | Pendiente |
-| N1 · Bandeja e historial del núcleo | N0 | [Spec](formularios/n1-bandeja.md) | [Plan N1](2026-12-15-etapa-n1-bandeja.md) | 11 | 3 | Pendiente |
+| N1 · Bandeja e historial del núcleo | N0 | [Spec](formularios/n1-bandeja.md) | [Plan N1](2026-12-15-etapa-n1-bandeja.md) | 12 | 3 | Pendiente |
 | N2 · Recordatorios y escalamientos | N1 | [Spec](formularios/n2-escalamientos.md) | [Plan N2](2026-12-15-etapa-n2-escalamientos.md) | 20 | 6 | Pendiente |
-| N3 · Correo, resúmenes y diagnóstico | N2 | [Spec](formularios/n3-correo.md) | [Plan N3](2026-12-15-etapa-n3-correo.md) | 13 | 5 | Pendiente |
+| N3 · Correo, resúmenes y diagnóstico | N2 | [Spec](formularios/n3-correo.md) | [Plan N3](2026-12-15-etapa-n3-correo.md) | 16 | 5 | Pendiente |
 | N4 · Políticas, plantillas y aprobaciones | N3 | [Spec](formularios/n4-politicas.md) | [Plan N4](2026-12-15-etapa-n4-politicas.md) | 36 | 8 | Pendiente |
-| N5 · Plataforma comunica a organizaciones | N4 | [Spec](formularios/n5-plataforma.md) | [Plan N5](2026-12-15-etapa-n5-plataforma.md) | 21 | 5 | Pendiente |
+| N5 · Plataforma comunica a organizaciones | N4 | [Spec](formularios/n5-plataforma.md) | [Plan N5](2026-12-15-etapa-n5-plataforma.md) | 22 | 5 | Pendiente |
 | N6 · Clientes, consentimientos y campañas | N5 | [Spec](formularios/n6-clientes.md) | [Plan N6](2026-12-15-etapa-n6-clientes.md) | 37 | 8 | Pendiente |
 | N7 · WhatsApp y conversaciones | N6 | [Spec](formularios/n7-whatsapp.md) | [Plan N7](2026-12-15-etapa-n7-whatsapp.md) | 6 | 3 | Pendiente |
-| N8 · Catálogo de eventos, empresas y secuencias | N7 | [Spec](formularios/n8-secuencias.md) | [Plan N8](2026-12-15-etapa-n8-secuencias.md) | 24 | 6 | Pendiente |
-| N9 · Asistente y servidor MCP | N8 | [Spec](formularios/n9-asistente-mcp.md) | [Plan N9](2026-12-15-etapa-n9-asistente-mcp.md) | 7 | 3 | Pendiente |
-| N10 · MCP saliente y bases externas | N9 | [Spec](formularios/n10-fuentes-externas.md) | [Plan N10](2026-12-15-etapa-n10-fuentes-externas.md) | 18 | 4 | Pendiente |
-| N11 · Push, SMS, avisos internos, webhooks y chat | N4, N6, N8 | [Spec](formularios/n11-canales.md) | [Plan N11](2026-12-15-etapa-n11-canales.md) | 26 | 6 | Pendiente |
-| N12 · Resultados, operación y cierre integral | N9, N10, N11 | [Spec](formularios/n12-operacion.md) | [Plan N12](2026-12-15-etapa-n12-operacion.md) | 12 | 4 | Pendiente |
+| N8 · Catálogo de eventos, empresas y secuencias | N7 | [Spec](formularios/n8-secuencias.md) | [Plan N8](2026-12-15-etapa-n8-secuencias.md) | 25 | 6 | Pendiente |
+| N9 · Asistente y servidor MCP | N8 | [Spec](formularios/n9-asistente-mcp.md) | [Plan N9](2026-12-15-etapa-n9-asistente-mcp.md) | 8 | 3 | Pendiente |
+| N10 · MCP saliente y bases externas | N9 | [Spec](formularios/n10-fuentes-externas.md) | [Plan N10](2026-12-15-etapa-n10-fuentes-externas.md) | 19 | 4 | Pendiente |
+| N11 · Push, SMS, avisos internos, webhooks y chat | N4, N6, N8 | [Spec](formularios/n11-canales.md) | [Plan N11](2026-12-15-etapa-n11-canales.md) | 28 | 6 | Pendiente |
+| N12 · Resultados, operación y cierre integral | N9, N10, N11 | [Spec](formularios/n12-operacion.md) | [Plan N12](2026-12-15-etapa-n12-operacion.md) | 13 | 4 | Pendiente |
 
 **Preparación, N0.** Las trece parejas deben ser identificables por el lector de contrato. Comprobar claves N, cierre, validación de etapas, catálogo de orígenes y autoridad por dato. La lectura de una spec no prueba por sí sola que la etapa esté alineada con el código. Los ajustes de arneses, identidad y contratos internos se programan en sus etapas. El conteo incluye operaciones vigentes reutilizadas y distingue variantes por acceso. Una escena puede ser un diálogo o componente.
 
@@ -87,7 +95,7 @@ El orden de la tabla es una propuesta de ejecución. N11 puede trabajar con los 
 
 ## Cómo arrancar
 
-1. **Fase 2 cerrada el 16/12/2026.** Las [61 pantallas](2026-12-15-notificaciones-diseno.md#texto-para-diseño) están aprobadas con las correcciones de la 06 y la 41. Conservar las versiones de cada spec. Antes de programar, cotejar las dependencias y las condiciones de la [revisión integral](2026-12-16-notificaciones-revision-integral.md).
+1. **Fase 2 cerrada el 16/12/2026.** Las [61 pantallas](2026-12-15-notificaciones-diseno.md#texto-para-diseño) están aprobadas con las correcciones de la 06 y la 41. Conservar las versiones de cada spec. Antes de programar, comprobar las dependencias y la [consolidación de fase 4](#consolidación-documental-de-fase-4).
 2. Abrir el texto **Contrato** del [plan N0](2026-12-16-etapa-n0-cimientos.md). Confirmar K0 contra el código del momento y cerrar K1. Los desvíos de producto vuelven al usuario. Los técnicos se anotan en el plan.
 3. Con el contrato generado, usar los textos **Back** y **Front** de esa etapa en paralelo. El conductor reúne la revisión, los arreglos y el cierre. Verificar sobre el corte y repetir la secuencia para la siguiente.
 4. Al cerrar, pasar conducta y pruebas a la ficha y al manual. Retirar cada plan y reemplazar sus vínculos por las fuentes vigentes. Conservar los indicadores de Código listo y Verificada por separado. Al final del bloque, revisión de arquitectura y recorrido integral con el usuario.

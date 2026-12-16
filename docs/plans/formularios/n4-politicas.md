@@ -61,8 +61,8 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/automations/policies/{purpose}` | B+ · `automations.read` | `channel, risk` | 200 inherited,requested,effective,version | `GET` |
 | `PUT /api/platform/notifications/policies/{purpose}` | P · `platform.notifications.manage` | `channel, risk, limits, minimumApproval, reason, version` | 200 versión de propuesta | `P` |
 | `PUT /api/organization/automations/policies/{purpose}` | B+ · `automations.manage` | `channel, risk, limits, minimumApproval, reason, version` | 200 versión de propuesta | `H` |
-| `POST /api/platform/notifications/policies/{purpose}/apply` | P · `platform.notifications.approve` | `revision, approvalRef, version, reason` | 200 versión | `P` |
-| `POST /api/organization/automations/policies/{purpose}/apply` | B+ · `automations.approve` | `revision, approvalRef, version, reason` | 200 versión | `H` |
+| `POST /api/platform/notifications/policies/{purpose}/apply` | P · `platform.notifications.approve` | `channel, risk, revision, approvalRef, version, reason` | 200 versión | `P` |
+| `POST /api/organization/automations/policies/{purpose}/apply` | B+ · `automations.approve` | `channel, risk, revision, approvalRef, version, reason` | 200 versión | `H` |
 | `GET /api/platform/notifications/templates` | P · `platform.notifications.read` | `search?, purpose?, channel?, page` | 200 página de Template | `GET` |
 | `GET /api/organization/automations/templates` | B+ · `automations.read` | `search?, purpose?, channel?, page` | 200 página de Template | `GET` |
 | `GET /api/platform/notifications/templates/{id}` | P · `platform.notifications.read` | — | 200 Template,variables,revision,version | `GET` |
@@ -83,8 +83,8 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/automations/approvals` | B+ · `automations.approve` | `state?, purpose?, page` | 200 página de Approval | `GET` |
 | `GET /api/platform/notifications/approvals/{id}` | P · `platform.notifications.approve` | — | 200 revisión,diferencias,version | `GET` |
 | `GET /api/organization/automations/approvals/{id}` | B+ · `automations.approve` | — | 200 revisión,diferencias,version | `GET` |
-| `POST /api/platform/notifications/approvals` | P · `platform.notifications.manage` | `resourceRef, revision, reason` | 201 solicitud sellada | `P` |
-| `POST /api/organization/automations/approvals` | B+ · `automations.manage` | `resourceRef, revision, reason` | 201 solicitud sellada | `H` |
+| `POST /api/platform/notifications/approvals` | P · `platform.notifications.manage` | `resourceRef, revision, transition, reason` | 201 solicitud sellada | `P` |
+| `POST /api/organization/automations/approvals` | B+ · `automations.manage` | `resourceRef, revision, transition, reason` | 201 solicitud sellada | `H` |
 | `POST /api/platform/notifications/approvals/{id}/confirm` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
 | `POST /api/platform/notifications/approvals/{id}/approve` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
 | `POST /api/platform/notifications/approvals/{id}/return` | P · `platform.notifications.approve` | `revision, version, reason, reviewDigest` | 200 versión | `P` |
@@ -114,8 +114,8 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | T | `AutomationPolicies` | `Purpose:k, Channel:k, Risk:k, Limits:j, MinimumApproval:k, PlatformRevision:i, Revision:i` | Índice por clave y revisión. Recalcular al subir el mínimo |
 | G | `PlatformNoticeTemplates` | `TemplateId:g, Revision:i, Locale:k, Subject:s, Body:s, Fields:j, ActionRef:k?, State:k` | Única por plantilla, versión e idioma. Paridad del sistema |
 | T | `AutomationTemplates` | `TemplateId:g, Revision:i, Locale:k?, Subject:s?, Body:s, Fields:j, ActionRef:k?, State:k` | Variantes explícitas, una predeterminada por plantilla y revisión |
-| G | `PlatformNoticeApprovals` | `ResourceRef:g, Revision:i, Digest:h, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Índice por objeto y estado, identidad de operador |
-| T | `AutomationApprovals` | `ResourceRef:g, Revision:i, Digest:h, PolicyRevision:i, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Única decisión por revisión y transición. Conservar motivo mínimo |
+| G | `PlatformNoticeApprovals` | `ResourceRef:g, Revision:i, Transition:k, Digest:h, PolicyRevision:i, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Única decisión efectiva por objeto, revisión y transición. Índice por objeto y estado |
+| T | `AutomationApprovals` | `ResourceRef:g, Revision:i, Transition:k, Digest:h, PolicyRevision:i, AuthorId:g, ReviewerId:g?, State:k, ExpiresAtUtc:t, Reason:k` | Única decisión efectiva por objeto, revisión y transición. Conservar motivo mínimo |
 | T | `AutomationSimulationRuns` | `RevisionRef:g, ActorRef:g, FixtureRef:g, ClockUtc:t, State:k, ExpiresAtUtc:t` | Por actor autorizado y vencimiento. Sin contenido real |
 
 **Despliegue y reversión.** Sembrar categorías y bloquear las sin política. Migrar reglas internas a revisiones sin ampliar facultades. Informar las que requieran revisión y pausar solo las incompatibles. Al volver, mantener la política más restrictiva vigente.
@@ -139,6 +139,24 @@ El [plan de N4](../2026-12-15-etapa-n4-politicas.md#back) asigna archivos y prue
 NT-Plantilla prepara un idioma por operación. org_automation_templates, org_automation_policy y dataset automation_approvals por estado y finalidad, sin texto, prueba ni autor. La simulación persistida es una orden humana, distinta de la vista previa de lectura. Políticas y aprobaciones tienen trámite propio. Las operaciones P quedan fuera del catálogo Business.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-04A · Política exacta
+
+La combinación de acceso, ámbito, finalidad, canal, riesgo y revisión identifica una política. Aplicar exige coincidencia de ruta, cuerpo y aprobación. La decisión identifica además el recurso tipado, la transición, la revisión de contenido, la versión efectiva de política y su huella. Comprobar todo dentro de la escritura. Los mínimos efectivos se calculan con la alternativa más restrictiva de ambas capas.
+
+**Prueba.** Crear dos canales con el mismo número de revisión. Usar la aprobación de correo en SMS, luego endurecer el mínimo entre lectura y aplicación.
+
+**Resultado exigido.** El cruce y la revisión obsoleta devuelven 409 sin mutación. Un intento de debilitar el mínimo se rechaza con 422. La interfaz recarga el cambio sin emitir ni activar.
+
+### AV-04B · Confirmación y autoría
+
+Sellar también identidad del público materializado, costo máximo, remitente, idioma efectivo, texto y conjunto de canales. Comparar identidades humanas, no sesiones. La confirmación propia es explícita y requiere evidencia admitida cuando corresponde. Si falta, queda la revisión independiente según riesgo. Mantener la prueba individual de Plataforma. Los ensayos usan muestras sin audiencia productiva.
+
+**Prueba.** Probar segunda sesión del autor, evidencia vencida, dos aprobadores simultáneos, modificación de plantilla y ampliación de audiencia por el Asistente.
+
+**Resultado exigido.** El autor no actúa de segundo revisor. Una sola decisión efectiva prevalece. Cada cambio que excede lo autorizado invalida el sello y requiere revisión humana. Una aprobación pendiente no habilita salidas.
 
 ## Qué verificar al arrancar
 

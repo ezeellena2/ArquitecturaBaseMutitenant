@@ -33,16 +33,25 @@ N4, canal institucional verificable, contactos temáticos y reglas de mantenimie
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **21 operaciones** del [contrato de la spec](formularios/n5-plataforma.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **22 operaciones** del [contrato de la spec](formularios/n5-plataforma.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
 | `Api/Controllers/Platform/PlatformBulletinController.cs` | 12 · `platform.notifications.read`, `platform.notifications.manage` | Operador individual, evidencia y motivo donde corresponda. Sin entrar a una organización desde la transacción. |
-| `Api/Controllers/Organization/OrganizationBulletinController.cs` | 9 · `notifications.responsibles.manage`, `notifications.receive`, `notifications.ack` | Disponible sin compra. Probar exmiembro y miembro sin permiso. |
+| `Api/Controllers/Organization/OrganizationBulletinController.cs` | 10 · `notifications.responsibles.manage`, `notifications.receive`, `notifications.ack` | Disponible sin compra. Probar exmiembro y miembro sin permiso. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `BulletinContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **No aumenta el corte y se distinguen omisiones sin personas.**
 
-> Contrato N5. Tomá docs/plans/2026-12-15-etapa-n5-plataforma.md. Completá K0 y K1. Comprobá en particular «5.000 organizaciones con estados mixtos». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B4 vincula desafío, candidato y vencimiento y da la consulta de estado. B7 conserva la revisión del primer acuse y B8 la proyecta a cobertura. F3 y F5 distinguen la revisión reconocida del contenido posterior.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-05A · Primer acuse institucional](formularios/n5-plataforma.md#aceptación-de-contrato) | B1–B3, B6–B9, F3, F5 |
+| [AV-05B · Destinatario y verificación](formularios/n5-plataforma.md#aceptación-de-contrato) | B2–B6, F1–F4 |
+
+> Contrato N5. Incluí AV-05A, AV-05B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n5-plataforma.md. Completá K0 y K1. Comprobá en particular «5.000 organizaciones con estados mixtos». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -103,6 +112,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Cobertura B2B y acuse.** Durante suspensión admitir únicamente seguridad de cuenta, privacidad, avisos legales o facturación esenciales según política. Resolver solo responsables autorizados o canal institucional verificado. Un operador no puede imponer otro destino. Cierre definitivo excluye. Aceptar acuse solo dentro de un acceso permitido. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n5-plataforma
+
+Cruzar AV-05A, AV-05B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Segmentar activas, suspendidas y cerradas. Publicar un mantenimiento con actualización, resolverlo, simular correos aceptados sin lectura y comprobar que solo el acuse institucional cuenta. Probar sin suscripción.
 

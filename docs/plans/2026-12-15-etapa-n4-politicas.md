@@ -42,7 +42,16 @@ Publicar las **36 operaciones** del [contrato de la spec](formularios/n4-politic
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `NoticeGovernanceContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Se rechaza y sigue vigente la anterior.**
 
-> Contrato N4. Tomá docs/plans/2026-12-15-etapa-n4-politicas.md. Completá K0 y K1. Comprobá en particular «Mínimo independiente de Plataforma». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+En B1–B4 fijar la clave completa en lectura, edición y aplicación. B7 y B8 sellan transición y versión efectiva. El front envía la misma combinación que mostró y exige nueva lectura tras conflicto. B9 prueba plantillas y reglas con muestras, sin depender de campañas futuras.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-04A · Política exacta](formularios/n4-politicas.md#aceptación-de-contrato) | B1–B4, B7–B8, F1–F2 |
+| [AV-04B · Confirmación y autoría](formularios/n4-politicas.md#aceptación-de-contrato) | B2, B5–B9, F4–F8 |
+
+> Contrato N4. Incluí AV-04A, AV-04B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n4-politicas.md. Completá K0 y K1. Comprobá en particular «Mínimo independiente de Plataforma». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -111,6 +120,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Aprobaciones y ediciones indirectas.** Sellar contenido, audiencia, reglas referenciadas, dominio, costo, moneda, vigencia, canal y versión de política. Comparar contra lo efectivamente mostrado. Rechazar mutaciones indirectas. El autor no se convierte en revisor por cambiar de rol. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n4-politicas
+
+Cruzar AV-04A, AV-04B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 En dos sesiones comparar una revisión, retirar un permiso en la segunda, cambiar una variante asociada y confirmar el bloqueo. Repetir en Plataforma, como Business con riesgo bajo y con revisión independiente obligatoria.
 

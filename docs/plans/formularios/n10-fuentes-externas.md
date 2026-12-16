@@ -66,6 +66,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/organization/automations/inbound-sources/{id}/rotate` | B+ · `automations.sources.manage` | `approvalRef, version, reason` | 200 versión | `H` |
 | `POST /api/organization/automations/inbound-sources/{id}/revoke` | B+ · `automations.sources.manage` | `approvalRef, version, reason` | 200 versión | `H` |
 | `GET /api/organization/automations/inbound-sources/{id}` | B+ · `automations.sources.manage` | — | 200 estado,alcance,versión | `GET` |
+| `POST /api/organization/automations/inbound-sources/{id}/preview` | B+ · `automations.sources.manage` | `fixtureRef, schemaRevision` | 200 validación ficticia, campos admitidos y motivo | `L` |
 | `POST /api/webhooks/notifications/facts/{issuerRef}` | W · `proveedor` | `eventRef, kind, schemaRevision, occurredAtUtc, externalRef, revision, fields` | 202 receiptRef | `T` |
 
 ### Errores propios
@@ -87,7 +88,7 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | T | `ObservationCheckpoints` | `ObservationId:g, PartitionRef:h, SourceRevision:i, Position:s, LastSuccessUtc:t?, Generation:i` | Única por observación, revisión y partición. Cambio con página confirmada |
 | T | `ObservedFacts` | `SourceRef:g, ExternalDigest:h, SourceRevision:i, EventRef:h, LocalRef:g, ObservedAtUtc:t, ExpiresAtUtc:t` | Única fuente, referencia y versión o evento estable. Retener huellas |
 | T | `ObservationRuns` | `ObservationId:g, Generation:i, StartedAtUtc:t, FinishedAtUtc:t?, Coverage:k, State:k, Reason:k?` | Cursor por origen y fecha, sin filas crudas |
-| T | `InboundFactSources` | `IssuerRef:g, SchemaRevision:i, ScopeRef:g, AllowedFacts:j, CredentialRef:g, State:k` | Emisor y contrato únicos por ámbito. Claves en autoridad de conexión |
+| T | `InboundFactSources` | `IssuerRef:g, SchemaRevision:i, ScopeRef:g, AllowedFacts:j, CredentialRef:g, CredentialGeneration:i, State:k` | Emisor y contrato únicos por ámbito. Claves en autoridad de conexión |
 
 **Despliegue y reversión.** Introducir la conexión apagada, certificar la lectura, completar línea base sin disparos y activar solo tras mandato humano. Al cambiar esquema, conservar posición anterior, bloquear hechos nuevos y exigir nueva validación de campos y alcance.
 
@@ -110,6 +111,24 @@ El [plan de N10](../2026-12-15-etapa-n10-fuentes-externas.md#back) asigna archiv
 NT-Fuente-Externa trabaja con una referencia de lectura previamente autorizada. org_automation_source_health y dataset automation_source_runs por estado, ventana y cobertura sin parámetros, secretos ni filas. MCP propio no obtiene una herramienta para invocar MCP ajeno. La línea base, mapeo y altas de emisor requieren persona.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-10A · Recepción ficticia
+
+El ensayo de la 51 admite exclusivamente una muestra catalogada de la organización. Reutiliza validación de tipo, esquema, emisor y mapeo. No usa el webhook de hechos ni autentica un envío real. Devuelve nombres de campos permitidos y motivos seguros. La recepción real revalida estado y generación de credencial en la admisión y distingue eventos por emisor e identidad.
+
+**Prueba.** Ensayar antes de activar. Presentar después un hecho real con la misma referencia ficticia, repetirlo y revocar al emisor entre verificación y aceptación de otro hecho.
+
+**Resultado exigido.** El ensayo no escribe hechos ni reservas, no adelanta posición y no consume el identificador real. Un único recibo durable para el repetido. La revocación impide admitir el siguiente. El 202 técnico solo confirma recepción.
+
+### AV-10B · Posición y cobertura externa
+
+Separar consentimiento interactivo de mandato programado por conexión, herramienta o consulta, versión, parámetros, empresa y caducidad. En bases usar únicamente la lectura declarada por túnel. Tratar campos devueltos como datos. La línea base aceptada no envía. Comparar generación al avanzar cada posición y confirmar solo el prefijo continuo verificado.
+
+**Prueba.** Cortar la página dos, devolver una página vacía con final acreditado, insertar una instrucción en un campo y alterar el esquema. Repetir con dos lectores, datos viejos y conexión revocada.
+
+**Resultado exigido.** La cobertura parcial conserva el último punto seguro sin deducir bajas. El vacío válido permite terminar el corte. Una sola copia avanza. Instrucciones, deriva, falta de permiso o caducidad nunca autorizan llamadas ni avisos.
 
 ## Qué verificar al arrancar
 

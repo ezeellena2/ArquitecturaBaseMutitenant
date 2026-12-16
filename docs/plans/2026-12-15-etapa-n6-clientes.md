@@ -46,7 +46,16 @@ Publicar las **37 operaciones** del [contrato de la spec](formularios/n6-cliente
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `CampaignContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **El corte no crece y el retirado no recibe otra admisión.**
 
-> Contrato N6. Tomá docs/plans/2026-12-15-etapa-n6-clientes.md. Completá K0 y K1. Comprobá en particular «100.000 contactos y un retiro a mitad de lote». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B5 y B6 congelan el conjunto verificable y la identidad autorizada. B7 protege el digest de revisión. B8 exige la barrera vigente al admitir. F3 compara diferencias antes de pedir aprobación y F7 prueba la respuesta neutra aun en suspensión.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-06A · Público y revisión inmutables](formularios/n6-clientes.md#aceptación-de-contrato) | B5–B8, B11, F1–F3 |
+| [AV-06B · Retiro durante indisponibilidad](formularios/n6-clientes.md#aceptación-de-contrato) | B1–B4, B8–B10, F4–F7 |
+
+> Contrato N6. Incluí AV-06A, AV-06B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n6-clientes.md. Completá K0 y K1. Comprobá en particular «100.000 contactos y un retiro a mitad de lote». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -119,6 +128,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Control de consentimiento y costo.** Preparar un corte recuperable fuera de HTTP. Fijar posición de origen, versión de segmento y hash del conjunto antes de aprobar. Una fuente sin instantánea reproducible necesita materialización completa verificada. Cada envío vuelve a comprobar supresión y autorización. Una importación nunca otorga derechos por coincidencia de correo. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, comunicaciones, remitentes y permisos, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n6-clientes
+
+Cruzar AV-06A, AV-06B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Ejecutar el corte de 100.000 con dobles y contacto duplicado, retirar consentimientos por las tres entradas y perder la conexión con el destino. Inspeccionar cobertura, costo y retiro persistente después de recontratar.
 

@@ -203,6 +203,38 @@ En Argentina, el control previo de publicidad incluye revisar el artículo 27 de
 
 El panel distingue población seleccionada, elegibles, exclusiones, admisiones, aceptaciones, entregas confirmadas, incertidumbres y acuses. La cobertura de un incidente usa organizaciones objetivo como denominador. La tasa de entrega confirmada identifica los canales que reportan entrega. El costo reservado no se suma al costo consumido de la misma obligación. Una comparación de dos audiencias pequeñas no debe revelar a un contacto.
 
+## Pruebas de entrega y recuperación (N3, N11 y N12)
+
+### Una obligación y sus intentos (AV-03A y AV-03B)
+
+El emisor conserva lo que debe hacer. La autoridad que recibe confirma localmente su comprobante y el trabajo de salida. Si están en bases diferentes, cada una usa su propia transacción. La referencia del efecto permite preguntar por lo que ya se aceptó, incluso al trasladar la organización. La generación impide escribir desde una réplica que perdió su turno. Un cambio de generación no vuelve a crear el aviso.
+
+**Para probar.** La campana ya figura en Delta y se perdió la respuesta al enviar el correo. Desde la pantalla 11 se distingue el comprobante interno del resultado del proveedor. La conciliación recupera el resultado original. Nadie vuelve a emitir la campana ni usa un canal alternativo por la sola falta de respuesta.
+
+La exportación de la 11 contiene entregas permitidas por los filtros y la fecha de corte, sin direcciones privadas. La de resultados de la 58 agrupa indicadores. En ambas se vuelve a comprobar quién pide, genera, consulta y descarga. Si se pierde autorización sobre una parte, la persona debe preparar un corte nuevo. No se devuelve el archivo anterior ni una dirección de almacenamiento.
+
+### Certificación por familia (AV-11A y AV-11B)
+
+La certificación vale para un perfil y entorno concretos. Una prueba local no habilita la salida real. La preferencia de un miembro distingue organización, período, emisor y tema.
+
+| Canal | Caso que debe superar antes de habilitarse |
+|---|---|
+| Push web | Cerrar sesión en navegador compartido. El vínculo anterior ya no abre el dato privado. |
+| Push móvil | Revocar la instalación y repetir desde otra cuenta. No exponer el registro ni entregar contenido al vínculo anterior. |
+| SMS | Recalcular segmentos y costo con el texto final. Si supera el presupuesto, detener antes de llamar al proveedor. |
+| Mensaje dentro de la aplicación | Descartar desde dos pestañas sin duplicar el estado ni marcar resuelta la tarea. |
+| Webhook | Validar receptor y recibo. Repetir el identificador deja un resultado y un solo costo. |
+| Chat | Retirar autorización al espacio entre preparación y entrega. No publicar ni elegir otro espacio por defecto. |
+
+**Pantalla 54.** Si el primer proveedor rechazó sin aceptar, se revalidan las condiciones del segundo. Si su resultado queda en duda, la cadena se detiene. Cambiar de canal requiere estar incluido en la revisión y volver a comprobar las autorizaciones.
+
+### Recuperación por tramos (AV-12A y AV-12B)
+
+1. Desde la 60, abrir la entrega de la 11 y volver con la evidencia del recibo tardío. Mantener el incidente seleccionado.
+2. Verificar el corte del informe, atraso y cobertura. Comparar aceptaciones y costos por moneda. Un dato faltante no es un cero y una aceptación tampoco significa lectura.
+3. En la 61, validar generación, ámbito y tramo. Si faltan bajas por conciliar, evidencia o posiciones, mantener el freno. Repetir la misma orden no avanza dos veces.
+4. Abrir solo el tramo autorizado y comprobar que el siguiente sigue bloqueado. Una evidencia anterior no se reutiliza para un tramo diferente.
+
 ## Carpetas
 
 `Application/Services/Messaging/` administra el despacho. `Infrastructure/Notifications/` implementa los avisos en vivo y `Infrastructure/Queues/` reúne el transporte. La ubicación definitiva de los nuevos registros depende del inventario de E10-H.

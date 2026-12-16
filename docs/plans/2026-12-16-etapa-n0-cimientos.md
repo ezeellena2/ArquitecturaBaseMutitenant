@@ -35,7 +35,18 @@ Validar el contrato de descriptor, período, asiento de entrega y manifiesto. Us
 
 Preparar casos válidos y negativos de `leerSpec`, registro de módulos y claves de cierre. Verificar las etapas históricas y las nuevas. Todo cambio de convención requiere ficha y prueba dirigidas. N0 no añade rutas HTTP.
 
-> Contrato N0. Tomá docs/plans/2026-12-16-etapa-n0-cimientos.md. Completá K0 y K1. Comprobá en particular «Una pareja bien formada». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+Probar el registro de etapa con la pareja válida y los cuatro defectos de descubrimiento. Incluir las etapas numéricas legadas, el lector de 501 y la selección de recorrido por clave completa. Comparar el catálogo de orígenes y el de herramientas con el inventario de los dos repos.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-00A · Descubrimiento completo](formularios/n0-cimientos.md#aceptación-de-contrato) | B1–B3, F2–F3 |
+| [AV-00B · Cierre sin colisiones](formularios/n0-cimientos.md#aceptación-de-contrato) | B4–B5, F1 |
+| [AV-00C · Clasificación de capacidades](formularios/n0-cimientos.md#aceptación-de-contrato) | B9, F1 |
+| [AV-00D · Propiedad de cada origen](formularios/n0-cimientos.md#aceptación-de-contrato) | B6–B8, F2 |
+
+> Contrato N0. Incluí AV-00A, AV-00B, AV-00C, AV-00D en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-16-etapa-n0-cimientos.md. Completá K0 y K1. Comprobá en particular «Una pareja bien formada». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ## Back
 
@@ -88,6 +99,8 @@ Mantener la clasificación de escrituras compartidas con Business y el rechazo d
 **Cierre de claves y compatibilidad.** El falso verde consiste en contar el plan como si fuera su propia spec. Ejecutar una prueba negativa por cada detector. No confundir aprobación de Diseño con existencia del nombre de un archivo. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, bandeja y fuentes de Forms, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n0-cimientos
+
+Cruzar AV-00A, AV-00B, AV-00C, AV-00D con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). Usar una muestra aislada para cada defecto. Conservar los casos de etapas legadas y evitar efectos de negocio.
 
 Diagnóstico de claves, lectura negativa de una spec, contador MCP y verificación de un lector anterior. Mantener una sola fuente para identidad de etapa.
 

@@ -52,18 +52,20 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/automations/results` | B+ · `automations.read` | `from, to, zone, channel?, purpose?, scope?, after?` | 200 resultados,denominadores,cobertura | `GET` |
 | `GET /api/organization/automations/results/{id}/timeline` | B+ · `automations.read` | `after?` | 200 cronología autorizada | `GET` |
 | `POST /api/organization/automations/results/exports` | B+ · `automations.export` | `period, dimensions, format` | 202 exportId | `H` |
-| `GET /api/organization/automations/results/exports/{id}` | B+ · `automations.export` | — | 200 estado,archivo temporal autorizado | `GET` |
+| `GET /api/organization/automations/results/exports/{id}` | B+ · `automations.export` | — | 200 estado, vencimiento y motivo seguro | `GET` |
+| `GET /api/organization/automations/results/exports/{id}/file` | B+ · `automations.export` | — | 200 archivo autorizado | `GET` |
 | `GET /api/platform/notifications/operations` | P · `platform.notifications.read` | `period, family?, provider?, organizationRef?, page` | 200 salud y alertas | `GET` |
 | `GET /api/platform/notifications/operations/{id}` | P · `platform.notifications.read` | — | 200 alcance,restricciones,versión | `GET` |
 | `POST /api/platform/notifications/operations/{id}/freeze` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
 | `POST /api/platform/notifications/operations/{id}/reconcile` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
 | `POST /api/platform/notifications/operations/{id}/resume` | P · `platform.notifications.operate` | `reason, scope, version` | 200 versión y operationId | `P` |
 | `GET /api/platform/notifications/recoveries/{id}` | P · `platform.notifications.operate` | — | 200 verificaciones,estado,version | `GET` |
-| `POST /api/platform/notifications/recoveries/{id}/advance` | P · `platform.notifications.operate` | `phase, evidenceRef, reason, version` | 200 versión | `P` |
+| `POST /api/platform/notifications/recoveries/{id}/advance` | P · `platform.notifications.operate` | `phase, scopeRef, trancheRef, generation, evidenceRef, reason, version` | 200 versión | `P` |
 | `GET /api/platform/notifications/operations/{id}/orders/{operationId}` | P · `platform.notifications.operate` | — | 200 fase y estado | `GET` |
 
 ### Errores propios
 
+- `Notifications.Export.NotReady` · 409 si la exportación sigue en preparación
 - `Notifications.Operation.Unreconciled` · 409 si quedan dudas de la fase
 - `Notifications.Operation.StaleScope` · 409 al cambiar el alcance
 - `Notifications.Export.Forbidden` · 403 ante revocación propia
@@ -80,8 +82,8 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | T | `AutomationResultBuckets` | `PeriodStartUtc:t, Channel:k, Purpose:k, ScopeRef:g, Currency:k, Count:i, Amount:m, SourcePosition:s` | Única período, dimensiones y moneda. Reconstruible |
 | G | `NoticeHealthBuckets` | `WindowUtc:t, Family:k, ProviderRef:g, OrganizationRef:g?, OldestUtc:t?, Coverage:k, Position:s` | Índice familia y fecha, sin titulares |
 | G | `NoticeOperationOrders` | `ScopeRef:g, Family:k, Kind:k, Generation:i, Reason:k, ActorRef:g, CreatedAtUtc:t, State:k` | Única generación por alcance. Conservar motivo auditable |
-| G | `NoticeRecoverySteps` | `IncidentId:g, Phase:k, EvidenceRef:g, ActorRef:g, CompletedAtUtc:t?` | Única fase e incidente. Sin contenido ni secretos |
-| T | `AutomationResultExports` | `RequestedBy:g, ScopeDigest:h, FileRef:g?, ExpiresAtUtc:t, State:k` | Vínculo a StoredFiles y sujetos. Depuración y revocación |
+| G | `NoticeRecoverySteps` | `IncidentId:g, Phase:k, ScopeRef:g, TrancheRef:g, Generation:i, EvidenceRef:g, ActorRef:g, CompletedAtUtc:t?` | Única por incidente, generación, ámbito, tramo y fase. Sin contenido ni secretos |
+| T | `AutomationResultExports` | `RequestedBy:g, MembershipPeriodId:g, ScopeDigest:h, Filters:j, CutoffUtc:t, FileRef:g?, ExpiresAtUtc:t, State:k` | Vínculo a StoredFiles y sujetos. Depuración y revocación |
 
 **Despliegue y reversión.** Reconstruir agregados hasta una posición estable. Comparar totales y moneda con un conjunto de efectos conciliados. Activar vista y después órdenes. Ante divergencia, retirar los agregados de lectura y preservar el freno efectivo mientras se reconstruyen.
 
@@ -105,6 +107,24 @@ org_automation_results y datasets automation_channel_performance y automation_co
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
+## Aceptación de contrato
+
+### AV-12A · Apertura por tramos
+
+El detalle devuelve fase, ámbito, tramo habilitable, generación, requisitos y versión. La evidencia corresponde al mismo incidente, linaje, ámbito, fase y tramo. Comparar orden, versión y generación al confirmar. Repetir una clave idéntica autorizada recupera el resultado. Una orden antigua o de otro tramo no sustituye evidencia.
+
+**Prueba.** Desde la 60 abrir la 11, conciliar un recibo tardío y volver. En la 61 intentar habilitar sin evidencia, repetir un avance confirmado y aplicar esa evidencia a otro tramo de la misma fase.
+
+**Resultado exigido.** Conservar el contexto de retorno. Sin evidencia o con dudas queda bloqueado. Un único avance por orden válida. 409 ante ámbito obsoleto y ninguna apertura adicional. La restauración requiere conciliar supresiones y escrituras anteriores.
+
+### AV-12B · Medición y descarga
+
+Cada agregado expone corte, posición, cobertura, zona, numerador y denominador. Distinguir intento, aceptación, entrega, lectura y acuse. Separar monedas, preservar ausencia de dato sin convertirla en cero y proteger grupos pequeños. Las exportaciones agregadas usan la disciplina de autorización y archivo temporal de N3 con alcance propio.
+
+**Prueba.** Inyectar recibos tardíos, repetidos y fuera de orden sobre un período incompleto en dos monedas. Retirar acceso entre generación y descarga y consultar un grupo por debajo del mínimo.
+
+**Resultado exigido.** Un efecto aceptado mantiene un solo costo. La cobertura incompleta se ve, las monedas quedan separadas, sin razón calculada sobre denominador cero. Ni pantalla ni exportación revelan el grupo protegido o el archivo revocado.
+
 ## Qué verificar al arrancar
 
 N11 y matriz de certificación de canales. Reunir versiones habilitadas, cuotas, dependencias reales, telemetría y condiciones de recuperación de cada entrega.
@@ -118,6 +138,8 @@ Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notif
 ## Fuera de esta etapa
 
 Administración de secretos desde reportes, acceso a mensajes privados o recuperación que fuerce un reenvío.
+
+El estado de la exportación identifica el corte y el vencimiento. Aplicar el control de descarga y liberación del [archivo de N3](n3-correo.md#aceptación-de-contrato) con la autorización específica de resultados. Verificar nuevamente el alcance al abrir el flujo.
 
 ## Cómo se cierra
 

@@ -1,10 +1,10 @@
 # Comunicaciones y pantallas
 
-Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. Las pantallas y operaciones siguientes están pendientes. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. El diseño de las 61 pantallas está aprobado. Las operaciones siguientes están pendientes de implementación. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
 
 ## Cómo revisar los prototipos
 
-El [lienzo del Centro de avisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json) reúne 61 escenas con su versión de escritorio y teléfono. En el [Estudio de diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) abrí **Seguimiento**, elegí el Centro de avisos y filtrá por etapa y marca. **Recorrer** muestra la situación inicial, el resultado esperado y un caso límite. **Abrir** permite probar el tablero y cambiar su estado.
+El [lienzo del Centro de avisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) reúne 61 escenas con su versión de escritorio y teléfono. En el [Estudio de diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) abrí **Seguimiento**, elegí el Centro de avisos y filtrá por etapa y marca. **Recorrer** muestra la situación inicial, el resultado esperado y un caso límite. **Abrir** permite probar el tablero y cambiar su estado.
 
 | Tanda | Qué contrastar con el diseño |
 |---|---|
@@ -177,6 +177,34 @@ El destinatario puede seguir o silenciar un recurso que todavía puede consultar
 ### Cancelar y volver a contratar
 
 Al cancelar, se detienen nuevas admisiones y se distinguen los mensajes todavía cancelables de los que un proveedor ya aceptó. Los retiros, quejas, conciliación y vencimientos siguen funcionando. Al volver, la configuración conservada dentro de retención se presenta en pausa. La pantalla muestra cambios de remitente, miembro, plantilla, conexión y consentimiento. El administrador resuelve cada impedimento y reanuda las versiones válidas. No se reproducen campañas terminadas ni períodos omitidos.
+
+## Casos de aceptación por acceso (N2 a N7)
+
+Estos recorridos usan datos ficticios y describen el resultado esperado del diseño. Para el caso de correo de la pantalla 11, consultá [Entrega y recuperación](notificaciones-entrega.md#pruebas-de-entrega-y-recuperación-n3-n11-y-n12).
+
+### Mis recordatorios y los del equipo (AV-02A y AV-02B)
+
+En Personal, Lucía puede programar «Revisar mis pendientes» sin asociar un recurso. En Delta el recordatorio exige un objeto que pueda abrir y pertenece a su período en la organización. Al llegar la fecha se revisa otra vez el permiso. El Asistente debe respetar la misma diferencia al preparar el formulario.
+
+**Para probar.** Pausá la regla de la pantalla 06 mientras Martín resuelve la solicitud. La pausa cancela los pasos todavía recuperables. Si una entrega ya fue aceptada se conserva su resultado. Al reanudar no se recupera la agenda vencida. Una corrección que abre otra aprobación inicia un episodio diferente.
+
+### Quién confirma y qué queda autorizado (AV-04A y AV-04B)
+
+Elegí el mismo tema para correo y SMS. Una aprobación para correo vale solo para la política, riesgo, contenido, público y gasto revisados. Una segunda sesión de la misma persona sigue siendo la misma autoría. Si se exige independencia, otra persona habilitada tiene que revisar el cambio. Si se admite confirmación propia, debe ser explícita y cumplir la prueba exigida.
+
+**Para probar.** Endurecé el mínimo de Plataforma con una propuesta abierta. Al volver, la versión anterior no se aplica. La organización puede pedir más control. Agregar destinatarios, incluso desde el Asistente, exige volver a presentar el alcance a una persona.
+
+### Un comunicado con varias actualizaciones (AV-05A y AV-05B)
+
+Delta verifica su dirección institucional para el tema. Al reemplazarla se invalida la prueba del canal anterior. Sin responsable habilitado o canal exigido, Plataforma ve el motivo de cobertura faltante sin recibir la lista interna de miembros.
+
+**Para probar.** Abrí la primera revisión, publicá una actualización y tratá de acusar desde la vista anterior. Hay que leer la vigente para dar el primer acuse. Si dos responsables confirman juntos, queda un solo acuse institucional. Al actualizar de nuevo se conserva qué revisión se reconoció. La última actualización no figura leída por ese motivo. Al cerrar el incidente dejan de programarse recordatorios.
+
+### Un cliente con más de un vínculo (AV-06A, AV-06B y AV-07A)
+
+Prepará una campaña de Delta con una cuenta vinculada y un contacto externo. Un mismo destino autorizado se unifica cuando hay evidencia de que los vínculos representan al mismo destinatario para ese uso. Un teléfono compartido por dos personas no permite intercambiar sus permisos. La autorización comercial de Delta tampoco sirve para Bosque.
+
+**Para probar.** Retirá la autorización después de preparar el público. Al volver a contratar, la campaña queda pausada y respeta la baja aun si la organización recuperó una copia anterior. Reanudar no añade contactos nuevos al conjunto aprobado. Desde WhatsApp y desde la campaña debe verse la misma entrega. Una plantilla vencida o un número inhabilitado detienen lo pendiente. El acuse inmediato en el chat de Soporte no genera un segundo envío.
 
 ## Carpetas
 

@@ -41,7 +41,15 @@ Publicar las **6 operaciones** del [contrato de la spec](formularios/n7-whatsapp
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `WhatsAppDeliveryContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **El historial permanece y no se repite la difusión.**
 
-> Contrato N7. Tomá docs/plans/2026-12-15-etapa-n7-whatsapp.md. Completá K0 y K1. Comprobá en particular «Solo WhatsApp instalado». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B2 y B3 correlacionan con la difusión existente. B6 verifica emisor y efecto. F2 y F3 contrastan la pérdida de plantilla y la revocación del vínculo antes de navegar. Probar con dobles y dejar separada la certificación del número real.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-07A · Un solo envío de WhatsApp](formularios/n7-whatsapp.md#aceptación-de-contrato) | B1–B7, F1–F3 |
+
+> Contrato N7. Incluí AV-07A en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n7-whatsapp.md. Completá K0 y K1. Comprobá en particular «Solo WhatsApp instalado». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -101,6 +109,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Una entrega por destinatario autorizado.** No copiar el consentimiento local de WhatsApp en dos campos editables. Para un destino migrado, el registro de autorización del núcleo es autoridad de finalidad. WhatsApp sigue siendo autoridad de vínculo, estado del número, plantilla, ventana y baja del canal. Una negativa de cualquiera impide admitir. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n7-whatsapp
+
+Cruzar AV-07A con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Comparar Difusiones, campaña y conversación sobre un número propio. Cambiar la ventana entre selección y salida. Simular permiso perdido antes de abrir el chat. Certificación real solo con autorización y caso de prueba propio.
 

@@ -34,17 +34,26 @@ N0 resuelve las parejas. Inventariar accesos, altas y reingresos, destino híbri
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **11 operaciones** del [contrato de la spec](formularios/n1-bandeja.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **12 operaciones** del [contrato de la spec](formularios/n1-bandeja.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
-| `Api/Controllers/Account/SharedNoticeHistoryController.cs` | 7 · `propio+Platform`, `propio` | Preservar cliente anterior y no dar a Platform el historial nuevo. |
+| `Api/Controllers/Account/SharedNoticeHistoryController.cs` | 8 · `propio+Platform`, `propio` | Preservar cliente anterior y no dar a Platform el historial nuevo. |
 | `Api/Controllers/Account/PersonalNoticeHistoryController.cs` | 2 · `propio` | Un usuario con dos accesos conserva el estado personal. |
 | `Api/Controllers/Account/BusinessSelfNoticeHistoryController.cs` | 2 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `NoticeHistoryContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Solo la transición válida produce entrada y el otro intento devuelve conflicto.**
 
-> Contrato N1. Tomá docs/plans/2026-12-15-etapa-n1-bandeja.md. Completá K0 y K1. Comprobá en particular «Aprobación en una copia y rechazo en otra». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+Encargar a B5 el resolvedor de referencias y a B8 la consulta por período con cursor y desempate. F3 conserva la referencia solo durante la selección de acceso. F1 compara dos pestañas y el cliente anterior con 51 entradas.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-01A · Campana y novedad 51](formularios/n1-bandeja.md#aceptación-de-contrato) | B4–B6, B8, F1 |
+| [AV-01B · Retorno autorizado](formularios/n1-bandeja.md#aceptación-de-contrato) | B1–B3, B5, B10, F3 |
+
+> Contrato N1. Incluí AV-01A, AV-01B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n1-bandeja.md. Completá K0 y K1. Comprobá en particular «Aprobación en una copia y rechazo en otra». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -105,6 +114,8 @@ Mantener la clasificación de escrituras compartidas con Business y el rechazo d
 **No ampliar el alcance de la campana.** La fila Member y JoinedAtUtc permanecen al volver. Capturar MembershipPeriodId desde la autoridad de membresía, nunca del cliente. Cerrar el período previo antes de abrir otro. Suspender oculta, la baja termina. Revalidar al abrir y al entregar. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, bandeja y fuentes de Forms, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n1-bandeja
+
+Cruzar AV-01A, AV-01B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Partir de 50 tareas actuales y una novedad adicional. Abrir desde el historial en teléfono, marcar desde cliente anterior, cambiar de acceso y revertir una decisión. Un enlace de vuelta conserva solo filtros autorizados.
 

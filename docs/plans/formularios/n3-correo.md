@@ -59,6 +59,9 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/organization/automations/deliveries/{id}/review` | B+ · `automations.manage` | `reason, version` | 200 versión | `H` |
 | `POST /api/organization/automations/deliveries/{id}/retry` | B+ · `automations.manage` | `reason, version` | 200 versión y operationId | `H` |
 | `GET /api/organization/automations/delivery-operations/{id}` | B+ · `automations.read` | — | 200 state,reason,retryAtUtc? | `GET` |
+| `POST /api/organization/automations/delivery-exports` | B+ · `automations.export` | `from, to, channel?, purpose?, state?, format` | 202 exportId | `H` |
+| `GET /api/organization/automations/delivery-exports/{id}` | B+ · `automations.export` | — | 200 estado, vencimiento y motivo seguro | `GET` |
+| `GET /api/organization/automations/delivery-exports/{id}/file` | B+ · `automations.export` | — | 200 archivo autorizado | `GET` |
 | `GET /api/platform/notifications/operational-senders` | P · `platform.notifications.read` | `page` | 200 página remitentes | `GET` |
 | `PUT /api/platform/notifications/operational-senders/{id}` | P · `platform.notifications.manage` | `profileRef, domainRef, limits, version, reason` | 200 versión | `P` |
 | `POST /api/platform/notifications/operational-senders/{id}/test` | P · `platform.notifications.manage` | `testEndpointRef, revision` | 202 operationId | `P` |
@@ -67,6 +70,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ### Errores propios
 
+- `Notifications.Export.NotReady` · 409 al intentar descargar antes de estar disponible
 - `Notifications.Delivery.Uncertain` · 409 bloquea reenvío
 - `Notifications.Delivery.Expired` · 409 al vencer
 - `Notifications.Delivery.NotApplicable` · 409 sin rechazo comprobado
@@ -83,9 +87,10 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 |---|---|---|---|
 | T | `AutomationDigests` | `MembershipPeriodId:g, Mode:k, NextDueAtUtc:t?, LocalTime:time, Zone:k, QuietFrom:time?, QuietTo:time?, PausedUntilUtc:t?` | Única por período. Índice próxima ventana |
 | T | `DigestWindows` | `SubscriptionId:g, CivilDate:date, DueAtUtc:t, State:k, LastEntryId:g?` | Única suscripción y día civil. Índice vencimientos |
-| T | `AutomationDeliveries` | `EffectKey:h, SubjectRef:g, OccurrenceId:g, Channel:k, Purpose:k, State:k, AcceptanceRef:g?, ExpiresAtUtc:t, Reason:k?` | Única efecto y canal, índice estado y vencimiento |
+| T | `AutomationDeliveries` | `ObligationKey:h, EffectKey:h, SubjectRef:g, OccurrenceId:g, Channel:k, Purpose:k, State:k, AcceptanceRef:g?, ExpiresAtUtc:t, Reason:k?` | Única por efecto. Índices por obligación y por estado y vencimiento |
 | T | `DeliveryAttempts` | `DeliveryId:g, AttemptId:g, ProviderRef:g?, StartedAtUtc:t, FinishedAtUtc:t?, Outcome:k, ParentAttemptId:g?` | Única por intento. No destruir evidencia abierta |
-| G | `DeliveryAcceptances` | `AuthorityId:g, ScopeRef:g, EffectKey:h, PayloadDigest:h, MessageId:g, AcceptedAtUtc:t` | Contrato a cargo de H07. Única autoridad, ámbito y efecto. Mismo destino que outbox, sin segunda tabla si H07 ya lo resuelve |
+| D | `DeliveryAcceptances` | `AuthorityId:g, ScopeRef:g, EffectKey:h, PayloadDigest:h, Generation:i, MessageId:g, AcceptedAtUtc:t` | Contrato a cargo de H07. Única autoridad, ámbito y efecto. Mismo destino que outbox, sin segunda tabla si H07 ya lo resuelve |
+| T | `DeliveryExports` | `MembershipPeriodId:g, ScopeDigest:h, Filters:j, CutoffUtc:t, State:k, FileRef:g?, ExpiresAtUtc:t` | Índices por período y fecha de corte y por vencimiento. Vínculo temporal a StoredFiles |
 | G | `OperationalSenderProfiles` | `Purpose:k, DomainRef:g, ProfileRef:g, State:k, LimitRef:g` | Único perfil activo por entorno y finalidad. Reserva separada de identidad |
 
 **Despliegue y reversión.** Instalar primero el lector de resultados y el comprobante de aceptación H07. Poner el canal en modo de ensayo. Comparar un día civil de ventanas. Abrir un perfil de prueba controlada. Para revertir, congelar admisión, drenar y consultar efectos existentes por clave.
@@ -110,6 +115,24 @@ NT-Resumen solo admite preferencia del miembro. org_automation_delivery_status y
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
 
+## Aceptación de contrato
+
+### AV-03A · Aceptación local y efecto
+
+Un paso tiene una obligación por sujeto, finalidad y destino lógico. Canales independientes generan obligaciones independientes. Una alternativa comparte obligación y compite por una sola admisión. Cada efecto identifica obligación, destino autorizado y versión, canal y ocurrencia. Cambiar de intento o transporte no renueva el efecto. H07 conserva aceptación y outbox en la misma transacción local de recepción. La generación valida al escritor y no integra la clave de deduplicación.
+
+**Prueba.** Confirmar campana, cortar la respuesta del correo tras aceptar, trasladar la organización, repetir el turno desde una réplica anterior y presentar el mismo efecto con otro contenido.
+
+**Resultado exigido.** La barrera rechaza al escritor viejo. Se recupera el comprobante original sin repetir campana ni correo. Una huella incompatible produce conflicto. Ante duda no se habilita alternativa. Un recibo tardío se concilia sin otra reserva.
+
+### AV-03B · Exportación de entregas
+
+El permiso automations.export se registra desde esta etapa. Exigir además lectura de entregas y autorización vigente sobre el origen, al pedir, generar, consultar y descargar. El servicio del módulo conserva corte y filtros autorizados, pagina y genera fuera de HTTP. El reporte semántico permanece agregado. El archivo temporal tiene un solo vínculo a StoredFiles y carece de direcciones, contenido, enlaces privados y credenciales.
+
+**Prueba.** Desde la 11 exportar un rango permitido, repetir la clave, revocar acceso a un origen antes de descargar y probar otra cuenta, otro ámbito y el vencimiento.
+
+**Resultado exigido.** Una clave produce un trabajo y un archivo. Un alcance reducido invalida la descarga completa y exige nuevo corte. 403 sin facultad propia, 404 para recurso ajeno o purgado. Liberar el vínculo al vencer. Ni el estado ni los errores filtran filas.
+
 ## Qué verificar al arrancar
 
 N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto SMTP, contratos de vigencia y observadores de salida.
@@ -123,6 +146,8 @@ Trazabilidad de los criterios en la [matriz de correcciones](../2026-12-16-notif
 ## Fuera de esta etapa
 
 Direcciones externas arbitrarias, WhatsApp y reporte nominal.
+
+**Protección del archivo.** Registrar el uso correspondiente según [archivos](../../rules/archivos.md). Persistir solo el vínculo con StoredFiles. Al descargar, abrir por IStoredFileService, verificar de nuevo el permiso y la identidad después de abrir. Si cambian, cerrar el flujo y devolver 404. Liberar el uso en la transacción del dueño al caducar. El 403 indicado para falta de permiso de ruta es previo a resolver el archivo.
 
 ## Cómo se cierra
 

@@ -4,6 +4,18 @@
 
 El inventario convierte la revisión de la propuesta en acciones de desarrollo. La severidad original no equivale a un fallo observado. Todas las pruebas siguientes están pendientes de implementación o verificación en la etapa dueña. Las siete decisiones finales están aprobadas. Conservar el identificador en el caso de aceptación hasta su cierre.
 
+## Relación con la fase 4
+
+Los 54 criterios originales conservan sus identificadores. Los [27 casos adicionales](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa) concretan qué ejemplo llevar al contrato, qué tarea lo prueba y qué resultado observable impide darlo por cerrado. La [revisión](2026-12-16-notificaciones-revision-integral.md) señala el caso de cada hallazgo. Una referencia documental no sustituye el test.
+
+| Comprobación adicional | Criterios relacionados |
+|---|---|
+| AV-00A a AV-00D · detectores, cierres, capacidades y autoridad | NOT-004, NOT-007, NOT-013 a NOT-015, NOT-030 |
+| AV-01A a AV-03B · acceso, episodio, efecto y archivo | NOT-003, NOT-008, NOT-010, NOT-017 a NOT-019, NOT-022, NOT-028, NOT-037 |
+| AV-04A a AV-07A · revisión, acuse, padrón y transporte | NOT-002, NOT-011, NOT-023, NOT-031, NOT-041, NOT-048 a NOT-054 |
+| AV-08A a AV-10B · extensión, mandato y observación | NOT-005, NOT-020, NOT-021, NOT-033, NOT-035, NOT-045, NOT-046 |
+| AV-11A a AV-12B · canal, recuperación y resultados | NOT-024 a NOT-026, NOT-034, NOT-044, NOT-047 |
+
 ## Arquitectura y prerrequisitos
 
 | ID y tema | Etapas | Tratamiento | Condición verificable |

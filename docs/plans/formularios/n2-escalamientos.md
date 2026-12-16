@@ -60,7 +60,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/me/notifications/reminders/{id}` | C · `propio` | — | 200 Reminder,version | `GET` |
 | `GET /api/organization/me/notifications/reminders/{id}` | B · `propio` | — | 200 Reminder,version | `GET` |
 | `POST /api/me/notifications/reminders` | C · `propio` | `origin?, localDate, time, zone` | 201 Reminder | `A personalreminders.create@1` |
-| `POST /api/organization/me/notifications/reminders` | B · `propio` | `origin?, localDate, time, zone` | 201 Reminder | `H` |
+| `POST /api/organization/me/notifications/reminders` | B · `propio` | `origin, localDate, time, zone` | 201 Reminder | `H` |
 | `PUT /api/me/notifications/reminders/{id}` | C · `propio` | `localDate, time, zone, version` | 200 versión | `A personalreminders.edit@1` |
 | `PUT /api/organization/me/notifications/reminders/{id}` | B · `propio` | `localDate, time, zone, version` | 200 versión | `H` |
 | `DELETE /api/me/notifications/reminders/{id}` | C · `propio` | `version` | 204 | `A personalreminders.remove@1` |
@@ -78,6 +78,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ### Errores propios
 
+- `Notifications.Reminder.OriginRequired` · 400 ante falta de origen en Organización
 - `Notifications.Rule.Duplicate` · 409 ante la misma firma activa
 - `Notifications.Rule.InvalidOrigin` · 422 por rol u origen incompatible
 - `Notifications.Reminder.Past` · 422 si ya venció
@@ -95,7 +96,7 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | T | `MemberReminders` | `MembershipPeriodId:g, OriginId:g, OccurrenceId:g, DueAtUtc:t, Zone:k, State:k` | Índice por período y fecha. Cancelar al cerrar |
 | T | `AutomationRules` | `Name:s, ActiveRevision:i?, DraftRevision:i?, State:k` | Índice estado y nombre. Única firma funcional activa en la revisión |
 | T | `AutomationRuleRevisions` | `RuleId:g, Revision:i, FormId:g, RoleId:g, DelayMinutes:i, Signature:h, EffectiveAtUtc:t?` | Única regla y revisión. Evitar dos activas con firma idéntica |
-| T | `AutomationScheduledSteps` | `RuleId:g, Revision:i, EpisodeId:g, OccurrenceId:g, StepKey:k, DueAtUtc:t, State:k, Attempts:i, NextAttemptAtUtc:t?` | Única por episodio, regla, ocurrencia y paso. Índice parcial vencimientos y reintentos |
+| T | `AutomationScheduledSteps` | `RuleId:g, Revision:i, EpisodeId:g, EpisodeGeneration:i, OccurrenceId:g, StepKey:k, DueAtUtc:t, State:k, Attempts:i, NextAttemptAtUtc:t?` | Única por regla, revisión, episodio, generación, ocurrencia y paso. Índice parcial vencimientos y reintentos |
 
 **Despliegue y reversión.** Probar la instalación sin reglas y con una aprobación abierta anterior al alta. Sembrar solo el catálogo y los límites en pantalla. Activar para episodios posteriores. Al retirar Automations invalidar su agenda, mantener los recordatorios y ejecutar la guía de retiro con base vacía.
 
@@ -118,6 +119,24 @@ El [plan de N2](../2026-12-15-etapa-n2-escalamientos.md#back) asigna archivos y 
 NT-Recordatorio prepara operaciones propias. NT-Regla permite writer sobre el borrador apagado. NT-Simulacion usa org_automation_preview y el origen autoriza la muestra. org_automation_rules y org_automation_schedule consultan estado. Dataset automation_schedule por estado, tipo y día con cantidad de ocurrencias. Activar, pausar y reanudar conservan intervención humana.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-02A · Recurso del recordatorio
+
+Personal permite omitir el recurso con el asunto fijo aprobado. Organización requiere referencia resoluble y período activo, incluso al confirmar una propuesta. Al vencer se revalida el origen en el contexto de creación. No asociar por coincidencia de identificadores.
+
+**Prueba.** Omitir el origen en ambos accesos, usar un recurso ajeno y perder permiso después de crear uno válido.
+
+**Resultado exigido.** Personal crea «Revisar mis pendientes». En Organización el faltante se rechaza como entrada inválida, el ajeno devuelve 404 y una pérdida posterior suprime el aviso. Ningún rechazo registra una fecha de ejecución.
+
+### AV-02B · Identidad del episodio
+
+Forms entrega una referencia estable de la transición que abre la aprobación y su generación. Repetir el mismo hecho conserva ambas. Una corrección que reabre crea una identidad nueva y cierra la anterior. El paso se identifica por ámbito, regla y revisión, episodio, generación, paso y ocurrencia. Serializar vencimiento y resolución con el orden de locks del origen. No depende del registro general de secuencias.
+
+**Prueba.** Disputar en dos copias un vencimiento, el cierre y la pausa de la pantalla 06. Corregir y reabrir, reanudar la regla y repetir el primer hecho.
+
+**Resultado exigido.** El cierre o pausa que gana impide admisión nueva. La admisión previa se revalida antes de salir. No se repone lo cancelado. Solo una apertura posterior habilitada produce otro paso. Rol vacío no redirige.
 
 ## Qué verificar al arrancar
 

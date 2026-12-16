@@ -53,7 +53,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
-| `GET /api/platform/notifications/channels` | P · `platform.notifications.read` | `page` | 200 familias y certificaciones | `GET` |
+| `GET /api/platform/notifications/channels` | P · `platform.notifications.read` | `page` | 200 clave, familia, perfil, entorno y certificación | `GET` |
 | `PUT /api/platform/notifications/channels/{key}` | P · `platform.notifications.manage` | `enabled, limits, capabilities, reason, version` | 200 versión | `P` |
 | `GET /api/organization/automations/channel-bindings` | B+ · `automations.channels.manage` | `kind?, page` | 200 conexiones por canal | `GET` |
 | `GET /api/organization/automations/channel-bindings/{id}` | B+ · `automations.channels.manage` | — | 200 Binding,version | `GET` |
@@ -66,7 +66,9 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/organization/automations/channel-bindings/{id}/disable` | B+ · `automations.channels.manage` | `approvalRef, version, reason` | 200 versión | `H` |
 | `PUT /api/organization/automations/rules/{id}/alternatives` | B+ · `automations.manage` | `providerOrder, channelOrder, version` | 200 versión borrador | `H` |
 | `GET /api/me/notifications/devices` | C · `propio` | `page` | 200 instalaciones propias | `GET` |
+| `GET /api/me/notifications/devices/{id}` | C · `propio` | — | 200 kind, estado, lastSeenUtc y version | `GET` |
 | `GET /api/organization/me/notifications/devices` | B · `propio` | `page` | 200 instalaciones propias | `GET` |
+| `GET /api/organization/me/notifications/devices/{id}` | B · `propio` | — | 200 kind, estado, lastSeenUtc y version | `GET` |
 | `POST /api/me/notifications/devices` | C · `propio` | `installationProof, kind, subscription` | 201 instalación | `H` |
 | `POST /api/organization/me/notifications/devices` | B · `propio` | `installationProof, kind, subscription` | 201 instalación | `H` |
 | `DELETE /api/me/notifications/devices/{id}` | C · `propio` | `version` | 204 | `H` |
@@ -96,15 +98,15 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
-| G | `PlatformChannelPolicies` | `Kind:k, ProfileRef:g, Capabilities:j, CertifiedAtUtc:t?, Limits:j, Enabled:b` | Única familia, perfil y entorno |
+| G | `PlatformChannelPolicies` | `Kind:k, ProfileRef:g, Environment:k, Capabilities:j, CertifiedAtUtc:t?, Limits:j, Enabled:b` | Única familia, perfil y entorno |
 | T | `AutomationChannelBindings` | `Kind:k, SenderRef:g, ProfileRef:g, ScopeRef:g, State:k, VerifiedAtUtc:t?` | Índice por ámbito y canal. Sin secretos |
 | T | `AutomationRoutingPolicies` | `RuleId:g, Revision:i, ProviderOrder:j, ChannelOrder:j` | Una por revisión. Orden finito sin repetir candidatos |
-| P | `PersonalNoticeDevices` | `OwnerId:g, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Titular y huella. Purgar al desvincular |
-| T | `MemberNoticeDevices` | `MembershipPeriodId:g, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Período y huella. Revocar al terminar la relación |
+| P | `PersonalNoticeDevices` | `OwnerId:g, Kind:k, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Titular y huella. Purgar al desvincular |
+| T | `MemberNoticeDevices` | `MembershipPeriodId:g, Kind:k, InstallationDigest:h, SubscriptionRef:g, LastSeenUtc:t, RevokedAtUtc:t?` | Período y huella. Revocar al terminar la relación |
 | T | `ChannelDeliveryReceipts` | `ProfileRef:g, EventRef:h, EffectKey:h, Kind:k, ReceivedAtUtc:t` | Única perfil y evento. Conservar incertidumbre pendiente |
-| T | `AutomationChannelCosts` | `EffectKey:h, ProfileRef:g, Units:i, Amount:m, State:k` | Reserva única por candidato, efecto y período |
+| T | `AutomationChannelCosts` | `EffectKey:h, ProfileRef:g, PeriodStartUtc:t, Units:i, Amount:m, State:k` | Reserva única por candidato, efecto y período |
 | P | `PersonalChannelChoices` | `OwnerId:g, IssuerRef:g, Purpose:k, Choices:j` | Única cuenta, emisor y tema |
-| T | `MemberChannelChoices` | `MembershipPeriodId:g, Purpose:k, Choices:j` | Única período y tema |
+| T | `MemberChannelChoices` | `MembershipPeriodId:g, IssuerRef:g, Purpose:k, Choices:j` | Única por período, emisor y tema |
 
 **Despliegue y reversión.** Registrar todos los adaptadores desactivados. Certificar cada familia con su entorno, capacidades, costo y recuperación. Habilitar organización de control por perfil. Al retirar, detener admisiones y procesar recibos y bajas de lo ya aceptado.
 
@@ -129,6 +131,24 @@ El [plan de N11](../2026-12-15-etapa-n11-canales.md#back) asigna archivos y prue
 NT-Canal permite preparar una selección de referencias preexistentes. org_automation_channel_health y dimensión adaptador en automation_deliveries. Sin activación, secretos, dispositivos o destinos arbitrarios en herramientas. Las preferencias sensibles y el orden de alternativas se revisan en pantalla.
 
 El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../2026-12-15-notificaciones-contratos.md#asistente-reportes-y-mcp).
+
+## Aceptación de contrato
+
+### AV-11A · Emisor, entorno y dispositivos
+
+La clave opaca del perfil identifica familia, perfil y entorno definidos por Plataforma. Una habilitación requiere certificación en ese entorno. Las preferencias distinguen emisor y tema dentro del período. Location de cada instalación apunta a su detalle bajo el mismo acceso. Revalidar titular o período, purgar vínculo al vencer y revocar al cambiar acceso. Nunca devolver suscripción ni clave.
+
+**Prueba.** Configurar el mismo tema para dos emisores. Intentar usar certificación de ensayo en producción. Registrar dispositivos en Personal y Organización, intercambiar sus enlaces y cambiar de cuenta antes de recibir un push.
+
+**Resultado exigido.** Las preferencias no se pisan. Producción sigue bloqueada. El dueño recibe metadatos mínimos y el acceso cruzado devuelve 404. Tras revocar se impide el uso y la apertura anterior. Una señal ya emitida carece de detalle privado.
+
+### AV-11B · Certificación de cada canal
+
+Probar independientemente push web, push móvil, SMS, aviso en la aplicación, webhook y chat. Separar orden de proveedor y cambio de canal autorizados. Antes de cada candidato revalidar habilitación, destinatario, autorización, costo y señal requerida. La reserva de costo distingue efecto, candidato y período. Bloquear al aceptar, dudar o incumplir una política.
+
+**Prueba.** En la 54 rechazar inequívocamente el primer intento y perder la respuesta del segundo. Repetir ante aumento de segmentos SMS, baja de chat, instalación revocada y recibo repetido.
+
+**Resultado exigido.** La duda bloquea cualquier candidato posterior. La suspensión por política tampoco habilita alternativas. Solo un cargo por aceptación. Una familia sin prueba real permanece sin certificar, independientemente de las demás.
 
 ## Qué verificar al arrancar
 

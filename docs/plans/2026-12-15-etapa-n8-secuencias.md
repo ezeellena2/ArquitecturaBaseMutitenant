@@ -33,18 +33,27 @@ N7 y módulos de Forms, catálogos y atención. Verificar permisos efectivos y l
 
 ### K1 · Espera K0 (R) · pendiente
 
-Publicar las **24 operaciones** del [contrato de la spec](formularios/n8-secuencias.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
+Publicar las **25 operaciones** del [contrato de la spec](formularios/n8-secuencias.md#contrato). La [base común](2026-12-15-notificaciones-contratos.md) fija tipos, cuotas, privacidad, headers y errores. La siguiente tabla separa las familias de controllers. Dividir cada familia por recurso cuando cambie el permiso o la capacidad.
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |
 |---|---|---|
-| `Api/Modules/Automations/Controllers/BusinessAutomationSequenceController.cs` | 9 · `automations.read`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
+| `Api/Modules/Automations/Controllers/BusinessAutomationSequenceController.cs` | 10 · `automations.read`, `automations.manage` | 404 con módulo apagado antes de comprobar el permiso. Validar un recurso ajeno. |
 | `Api/Modules/Automations/Controllers/CompanyAutomationSequenceController.cs` | 11 · `company.automations.read`, `company.automations.manage` | Comparar empresa ajena, permiso específico, cualquier empresa y delegación revocada. |
 | `Api/Controllers/Account/PersonalAutomationSequenceController.cs` | 2 · `propio` | Un usuario con dos accesos conserva el estado personal. |
 | `Api/Controllers/Account/BusinessSelfAutomationSequenceController.cs` | 2 · `propio` | Miembro activo sin rol de administración y credencial sin persona. |
 
 Los contratos van en la carpeta hermana `Contracts` del dueño, por recurso y verbo. Formar `AutomationSequenceContractTests.cs` con éxito, entrada inválida, ámbito ajeno y conflicto. Comparar con `Api/Controllers/Account/NotificationsController.cs` y `Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs`. Generar OpenAPI y ejecutar `npm run contracts` en el front. La primera prueba de aceptación debe distinguir este resultado concreto. **Ningún dato de Sur en listado, herramientas ni reporte.**
 
-> Contrato N8. Tomá docs/plans/2026-12-15-etapa-n8-secuencias.md. Completá K0 y K1. Comprobá en particular «Empresa Norte delegada». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
+#### Contrato y casos dirigidos
+
+B1 y B8 evolucionan el esquema de revisiones simples con lectura compatible. B4 crea el borrador de origen por el servicio del módulo y B10 añade la acción y writer originrules.create@1. F1 usa el editor de F2 y su adaptador. Probar el contrato anterior antes de habilitar el nuevo tipo.
+
+| Caso y resultado en la spec | Tareas responsables |
+|---|---|
+| [AV-08A · Alta general y compatibilidad](formularios/n8-secuencias.md#aceptación-de-contrato) | B1–B5, B8, B10, F1–F4 |
+| [AV-08B · Seguimiento y calendario](formularios/n8-secuencias.md#aceptación-de-contrato) | B2, B5–B7, F3–F6 |
+
+> Contrato N8. Incluí AV-08A, AV-08B en los ejemplos de K1 y en los tests dirigidos de las tareas indicadas. Tomá docs/plans/2026-12-15-etapa-n8-secuencias.md. Completá K0 y K1. Comprobá en particular «Empresa Norte delegada». Anotá toda diferencia en Cambios al contrato y dejá los ejemplos del caso válido, del rechazo y del cambio concurrente disponibles para los dos carriles.
 
 ### Límites físicos de esta entrega
 
@@ -92,7 +101,7 @@ Al completar el primer componente de cada acceso, enlazar la ruta del dueño, co
 
 ## IA, reportes y MCP de la etapa
 
-NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
+NT-Origenes prepara el borrador de organización mediante `originrules.create@1`. NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. Los grafos, calendarios y condiciones complejas se preparan en el editor, con enlace desde la propuesta sin Items anidados.
 
 Guardados que se prueban con una propuesta tipada por acceso y recurso, cada uno con su versión separada.
 
@@ -110,6 +119,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 **Alcance empresarial y precisión temporal.** Una respuesta, lectura, acuse y resolución son señales diferentes. Una lectura desconocida jamás dispara por sí sola una condición negativa. Revalidar el permiso de cada ámbito y el grafo de referencias completo incluidas las publicaciones anteriores. Cruzar con el [backlog](../backlog.md) y las [reglas de verificación](2026-12-15-notificaciones-verificacion.md). Al cerrar, actualizar `docs/features/notificaciones.md`, integraciones, Asistente y MCP, el manual de las tareas verificables y los AGENTS de carpetas nuevas. La revisión de E10 conserva los ensayos que requieran topología de despliegue. Trasladar la sección siguiente al backlog y conservar el vínculo a la spec hasta completar el cierre.
 
 ## Verificación de la etapa n8-secuencias
+
+Cruzar AV-08A, AV-08B con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 En Norte editar un calendario y simular una secuencia. En Sur intentar abrirla. Repetir el caso al quitar permiso específico, al conservar AnyCompany y al reasignar el caso. Confirmar que la opción de catálogo usa ID estable.
 
