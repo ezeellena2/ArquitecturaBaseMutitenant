@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -7,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
@@ -17,6 +20,64 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 public sealed partial class WhatsAppBroadcastTests
 {
+    [Fact]
+    public async Task A_fresh_campaign_lock_reads_the_row_and_its_version_once()
+    {
+        var counter = new QueryCounter();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(counter))));
+        var (tenantId, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(factory, true, 1, 0,
+            factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var row = await db.Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(Ct);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            counter.Target = db;
+            var locked = await services.GetRequiredService<IWhatsAppBroadcastRepository>().GetForUpdateAsync(row.Id, row.Version, ct);
+            Assert.Equal(row.Version, locked!.Version);
+            Assert.Equal(1, counter.Count);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tracked_campaign_is_refreshed_after_another_scope_dispatches(bool checkVersion)
+    {
+        await using var host = MetaHost(new FakeMeta());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo anterior", "promo_anterior",
+            WhatsAppAttentionJourney.NewPhone());
+        await using var scope = host.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        using var entered = sp.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = sp.GetRequiredService<ApplicationDbContext>();
+        var old = await db.Set<WhatsAppBroadcast>().AsTracking().SingleAsync(x => x.Id == id, Ct);
+        var version = old.Version;
+        await DispatchAsync(host);
+        var fresh = await db.Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(x => x.Id == id, Ct);
+        Assert.NotEqual(version, fresh.Version);
+        Assert.NotEqual(old.Status, fresh.Status);
+        Task<Result> ReadAsync() => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var current = await sp.GetRequiredService<IWhatsAppBroadcastRepository>().GetForUpdateAsync(id, checkVersion ? version : null, ct);
+            Assert.Same(old, current);
+            Assert.Equal(fresh.Status, current!.Status);
+            Assert.Equal(fresh.Version, current.Version);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        if (checkVersion)
+            await Assert.ThrowsAsync<ConcurrencyConflictException>(ReadAsync);
+        else
+            Assert.True((await ReadAsync()).IsSuccess);
+    }
+
     [Theory]
     [InlineData(false, "Sent", 1)]
     [InlineData(true, "Unsubscribed", 0)]

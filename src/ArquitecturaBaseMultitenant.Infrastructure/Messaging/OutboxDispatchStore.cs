@@ -149,8 +149,9 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         for (var scan = 0; scan < settings.BatchSize; scan++)
         {
             if (await LockNextIdAsync(channels.ToArray(), skipped.ToArray(), nowUtc, ct) is not { } id) return null;
+            var tracked = WasTracked(id);
             var message = await context.OutboxMessages.SingleAsync(value => value.Id == id, ct);
-            await context.Entry(message).ReloadAsync(ct);
+            if (tracked) await context.Entry(message).ReloadAsync(ct);
             var claimed = message.TryClaim(Guid.CreateVersion7(), nowUtc, TimeSpan.FromSeconds(settings.LeaseSeconds),
                 settings.MaxAttemptsFor(message.Channel));
             if (claimed == OutboxClaimResult.Claimed)
@@ -228,14 +229,18 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         return rows.Count > 0 && rows[0];
     }
 
+    // Incluye las entidades marcadas para borrar. El lock no actualiza una copia ya seguida por EF.
+    private bool WasTracked(Guid id) => context.ChangeTracker.Entries<OutboxMessage>().Any(entry => entry.Entity.Id == id);
+
     private async Task<OutboxMessage?> LockAsync(Guid messageId, CancellationToken ct)
     {
         context.RequireTransaction();
+        var tracked = WasTracked(messageId);
         var rows = await context.OutboxMessages.FromSqlInterpolated($"""
             SELECT * FROM platform."OutboxMessages" WHERE "Id" = {messageId} FOR UPDATE
             """).ToArrayAsync(ct);
         var message = rows.SingleOrDefault();
-        if (message is not null) await context.Entry(message).ReloadAsync(ct);
+        if (message is not null && tracked) await context.Entry(message).ReloadAsync(ct);
         return message;
     }
 

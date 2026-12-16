@@ -129,6 +129,81 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    public async Task Fresh_scopes_read_the_outbox_row_once_per_claim_and_confirmation()
+    {
+        var channel = $"fresh-{Guid.NewGuid():N}"[..24];
+        var counter = new QueryCounter();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(counter));
+            services.AddScoped<IChannelSender>(_ => new NotifyingChannelSender(channel));
+            services.RemoveAll<IMessageQueue>();
+            services.AddSingleton<IMessageQueue>(new RecordingMessageQueue());
+        }));
+        await EnqueuePayloadAsync(host.Services, channel, "single-read");
+        OutboxDispatchClaim? claim = null;
+        await MeasureAsync(async (store, ct) =>
+            claim = Assert.IsType<OutboxDispatchClaim>(await store.ClaimNextAsync([channel], ct)));
+        await MeasureAsync(async (store, ct) =>
+            Assert.Equal(channel, await store.CompleteAsync(claim!.MessageId, claim.LeaseId, OutboxDeliveryReceipt.Accepted(), ct)));
+
+        async Task MeasureAsync(Func<IOutboxDispatchStore, CancellationToken, Task> action)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                // El selector de ID usa ADO.NET. Contamos solo las lecturas EF de la entidad, antes de guardar.
+                counter.Target = services.GetRequiredService<ApplicationDbContext>();
+                counter.Reset();
+                await action(services.GetRequiredService<IOutboxDispatchStore>(), ct);
+                Assert.Equal(1, counter.Count);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("release")]
+    [InlineData("reclaim")]
+    public async Task An_old_tracked_lease_cannot_replace_another_reservation(string action)
+    {
+        var channel = $"old-{Guid.NewGuid():N}"[..24];
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IChannelSender>();
+            services.AddScoped<IChannelSender>(_ => new NotifyingChannelSender(channel));
+            services.RemoveAll<IMessageQueue>();
+            services.AddScoped<IMessageQueue>(_ => new RecordingMessageQueue());
+        }));
+        using var client = host.CreateClient();
+        await EnqueuePayloadAsync(host.Services, channel, "previous-lease");
+        await using var a = host.Services.CreateAsyncScope();
+        await using var b = host.Services.CreateAsyncScope();
+        var first = a.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+        var second = b.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+        var db = a.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var old = Assert.IsType<OutboxDispatchClaim>((await first.ClaimNextAsync([channel], Ct)).Value);
+        var id = old.MessageId;
+        var tracked = await db.OutboxMessages.AsTracking().SingleAsync(m => m.Id == id, Ct);
+        Assert.True((await second.ReleaseAsync(id, old.LeaseId, Ct)).IsSuccess);
+        Assert.Equal(old.LeaseId, tracked.LeaseId);
+        var owner = action == "reclaim" ? first : second;
+        var next = Assert.IsType<OutboxDispatchClaim>((await owner.ClaimNextAsync([channel], Ct)).Value);
+        Assert.Equal(id, next.MessageId);
+        Assert.NotEqual(old.LeaseId, next.LeaseId);
+        if (action == "complete") await first.CompleteAsync(id, old.LeaseId, OutboxDeliveryReceipt.Accepted(), Ct);
+        if (action == "release") await first.ReleaseAsync(id, old.LeaseId, Ct);
+        var saved = await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.Id == id, Ct);
+        Assert.Equal(next.LeaseId, saved.LeaseId);
+        Assert.Equal(OutboxStatus.Pending, saved.Status);
+        Assert.Equal(1, saved.Attempts);
+        Assert.True((await owner.CompleteAsync(id, next.LeaseId, OutboxDeliveryReceipt.Accepted(), Ct)).IsSuccess);
+        Assert.Equal(OutboxStatus.Sent, (await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.Id == id, Ct)).Status);
+    }
+
+    [Fact]
     public async Task Reserving_persists_a_wakeup_and_an_interrupted_attempt_is_not_sent_twice()
     {
         await using var isolated = new ApiFactory();

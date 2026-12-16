@@ -26,12 +26,14 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
+        // El SELECT con bloqueo ya trae la versión actual si EF no seguía la entidad.
+        var tracked = context.ChangeTracker.Entries<WhatsAppBroadcast>().Any(entry => entry.Entity.Id == id);
         var rows = await context.Set<WhatsAppBroadcast>().FromSqlInterpolated($"""
             SELECT *, xmin FROM tenant."WhatsAppBroadcasts" WHERE "TenantId" = {tenantId} AND "Id" = {id} FOR UPDATE
             """).ToArrayAsync(ct);
         var broadcast = rows.SingleOrDefault();
         if (broadcast is null) return null;
-        await context.Entry(broadcast).ReloadAsync(ct);
+        if (tracked) await context.Entry(broadcast).ReloadAsync(ct);
         if (expectedVersion is { } version)
         {
             if (broadcast.Version != version) throw new ConcurrencyConflictException();
