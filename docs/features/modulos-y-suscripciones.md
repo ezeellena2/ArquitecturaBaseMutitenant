@@ -60,6 +60,12 @@ Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote,
 
 ## Qué administra Plataforma
 
+En el **Catálogo**, el operador compara las modalidades ofrecidas y los contratos activos. Retirar un módulo de la oferta cierra las altas y conserva la gestión de contratos y datos anteriores. Desde la **Ficha** puede revisar el motivo del último cambio, el historial de precios y el detalle de cada vigencia.
+
+Al registrar un **Nuevo precio** se muestran los topes del plan, el motivo y las organizaciones que recibirán el aviso. El precio publicado queda en el historial. Si el aviso llega el 16 de diciembre y se requieren 30 días, la cuota del 5 de enero mantiene el importe anterior. La del 5 de febrero puede aplicar el aumento si el proveedor lo confirma a tiempo.
+
+En **Pedidos**, se puede volver del detalle sin perder los filtros. Aprobar requiere motivo interno y permite fijar un vencimiento. Rechazar comunica exclusivamente el motivo destinado a la organización. Si otra persona ya resolvió el pedido, se actualiza la bandeja sin repetir la decisión.
+
 En **Suscripciones**, el operador filtra por estado y módulo. Al abrir un contrato puede comparar los cobros del mismo período por importe e identificador. Al cerrar la ficha recupera los filtros. El aviso de cobro repetido requiere revisión manual en Mercado Pago.
 
 En **Organización → Módulos**, la vista **Orígenes** permite identificar qué habilitación sostiene el acceso. En **Topes** se comparan el máximo de Plataforma, el plan y la excepción particular con el valor que rige. Por ejemplo, al vencer una excepción de 800 respuestas diarias vuelve a regir el plan de 500, aunque el máximo sea 2.000. Una organización suspendida o cerrada conserva la consulta autorizada y bloquea los cambios.
