@@ -6,7 +6,7 @@
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
 
-El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ce08917d2c930cd6e73b1ce7f448def82922c0aa/docs/design/estudio/modernizacion.md) clasifica 828 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 124 recorridos. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/estudio/modernizacion.md) clasifica 874 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 128 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las futuras renovaciones V1–V6. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
 
 | Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
 | --- | ---: | --- |
@@ -14,11 +14,11 @@ El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitena
 | V1 · Pendiente | 24 | Las otras doce parejas MS. Probar contratación, continuidad, gestión comercial y avisos según las cuatro entregas de abajo. |
 | V2 · Pendiente | 87 | Organización y Plataforma. Usuarios y roles, empresas, organizaciones, tareas, auditoría, recuperación, configuración y legales. Empezar por una consulta y una edición de cada acceso. Conservar las diferencias entre operador, organización y empresa. |
 | V3 · Pendiente | 232 | Mensajería, WhatsApp, Asistente, Notificaciones, Soporte y decisiones 321/323. Comparar primero bandeja, conversación y propuesta del Asistente. Después N1–N3, N4–N6, N7–N9 y N10–N12, luego S1–S7 por recorrido. Respetar las 61 aprobaciones previas mientras se revisan las diferencias. |
-| V4 · Pendiente | 260 | Formularios y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
+| V4 · Pendiente | 272 | Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
 | V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
-| V6 · Pendiente | 93 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
+| V6 · Pendiente | 95 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
 | Control transversal | 26 | Criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
-| Referencias | 60 | Archivo y fuente histórica de Módulos. Preservar para comparación. Excluir de la cola de rediseño. |
+| Referencias | 92 | Archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
 
 El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desarrollo.md) conserva las dependencias de implementación. Cuando una etapa vaya a programarse antes de su tanda, revisar sus pantallas en ese momento o mantener el diseño vigente. Ninguna tanda visual obliga a desplegar un módulo futuro.
 

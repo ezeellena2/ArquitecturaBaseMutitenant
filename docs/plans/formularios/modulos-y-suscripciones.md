@@ -156,7 +156,7 @@ Van a cada persona activa con `modules.manage` en la organización y con el corr
 
 **Aprobadas el 16/12/2026.** Las 13 parejas y sus 56 pasos en Genérico, Nexobyte, Tower Travel y Del Sud siguen el [recorrido MS](../2026-12-16-modulos-diseno.md) y [sus regresiones](../2026-12-16-modulos-matriz-de-operaciones.md). En 02 manda [Suscribirme combinado](../2026-12-16-modulos-diseno.md#suscribirme-combinado), pasos 05–08. Preservar las ayudas corregidas de 08 y 12. El teléfono antepone `M-`.
 
-**KAN-825.** El 16/12/2026 se aprobaron los [pares T22-Reactivar y T22-Pendientes](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en las cuatro marcas. El primero informa la disponibilidad efectiva y el segundo corresponde a la bandeja autorizada de WhatsApp. Esta aprobación se limita a la decisión 323.
+**KAN-825.** El 16/12/2026 se aprobaron los [pares T22R-Reactivar y T22R-Pendientes](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en las cuatro marcas. El primero informa la disponibilidad efectiva y el segundo corresponde a la bandeja autorizada de WhatsApp. Esta aprobación se limita a la decisión 323.
 
 La v4 del 24/11 queda como antecedente. Conservar carga, vacío, reintento, falta de permiso y suspensión. «Suscribirme» va en el ⋮ de la fila. El detalle del estado va en (i). Para organizaciones cerradas deshabilitar Aprobar y Rechazar con motivo.
 

@@ -2,7 +2,7 @@
 
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
 
-La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes según la [secuencia aprobada](ampliaciones-traspaso-22.md#secuencia-de-implementación). La [matriz de diseño aprobada](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) vincula los 16 pares de escritorio y teléfono con sus recorridos en las cuatro marcas. Las verificaciones de E12–E25 siguen referidas al alcance original.
+La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes según la [secuencia aprobada](ampliaciones-traspaso-22.md#secuencia-de-implementación). La [matriz de diseño aprobada](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) vincula los 17 pares T22R con sus recorridos en las cuatro marcas. Los cuatro pares de SQL quedan sujetos a K0 de KAN-477. Las verificaciones de E12–E25 siguen referidas al alcance original.
 
 **Soporte · clave `soporte`.** Una etapa independiente después de N0–N12, antes de ARCA. [Spec y 36 tableros aprobados](soporte.md) · [H1–H9 y X1–X5](soporte-parte-contratos-y-pruebas.md) · [Matriz y auditoría](soporte-parte-matriz-y-auditoria.md) · [Plan S1–S7](../2026-12-16-etapa-soporte.md). El descubrimiento automático de esta clave queda en K0. Hasta acreditarlo, verificar manualmente los siete recorridos funcionales y las 28 guías de Diseño.
 
@@ -37,7 +37,7 @@ Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las
 - la [ADR 0082](../../decisions/0082-decisiones-tecnicas-de-formularios.md), con las decisiones técnicas `C1`–`C14` y `T1`–`T27` que cita el código;
 - el [backlog](../../backlog.md), con lo que espera a la prueba integral y a Meta real.
 
-[E26](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) prepara CM1–CM6, spec y contrato durante E10/MS. Programación pendiente, en paralelo con Centro o Soporte. La 191 queda en listas dependientes para los casos de ARCA de la 253. La preparación de [Módulos y suscripciones](modulos-y-suscripciones.md) se coordina con E10 según el [orden aprobado](../2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).
+[E26](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) tiene [spec funcional](26-carpetas.md) y seis pares CM1–CM6 aprobados. Completar contrato y plan durante E10/MS. Programación pendiente, en paralelo con Centro o Soporte. La 191 queda en listas dependientes para los casos de ARCA de la 253. La preparación de [Módulos y suscripciones](modulos-y-suscripciones.md) se coordina con E10 según el [orden aprobado](../2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).
 
 **En la columna «Tableros»** de una spec abierta, cada estado va con su etiqueta, y `alinear-etapas` la compara con el lienzo:
 - **Aprobados:** listos y al día.

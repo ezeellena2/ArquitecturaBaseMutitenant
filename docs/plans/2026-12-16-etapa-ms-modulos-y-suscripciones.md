@@ -110,7 +110,7 @@ Antes de cerrar actualizar fichas, manuales es/en cuando correspondan, soporte o
 2. Con proveedor falso, alta en prueba, cambio de precio, rechazo, recuperación, tarjeta, baja, recontratación y acuse del contrato anterior. Conciliar después de restaurar y acreditar un solo derecho por período.
 3. Ensayar corte parcial de Redis, pérdida de una réplica y pérdida total del broker. Conservar entrega aceptada, recuperar pendiente e investigar incierta. Medir reposo sin sondeo. Simular traslado durante exportación y disputa en primer lote.
 4. En entorno de prueba autorizado ejecutar la matriz K0, plantillas y canales permitidos. Registrar qué se observó y qué queda fuera del simulador. Real sigue cerrado.
-5. Galería y recorrido del [diseño](2026-12-16-modulos-diseno.md). Verificar controles de accesibilidad, 320, 390, 768 y 1440, textos largos, ambos idiomas y cuatro marcas. Para KAN-825 recorrer `T22-Reactivar` y `T22-Pendientes` en ambos tamaños. Verificación del diseño y de la implementación son hitos distintos.
+5. Galería y recorrido del [diseño](2026-12-16-modulos-diseno.md). Verificar controles de accesibilidad, 320, 390, 768 y 1440, textos largos, ambos idiomas y cuatro marcas. Para KAN-825 recorrer `T22R-Reactivar` y `T22R-Pendientes` en ambos tamaños. Contrastar «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo» con el caso de revisión humana. Verificación del diseño y de la implementación son hitos distintos.
 6. Entregar a N0 identidad, revisión, política del efecto, vigencia, anulación, canal activo, permisos y procedimiento de rescate. Confirmar que E10 y MS cumplieron las condiciones de la hoja de ruta antes de arrancar N0.
 
 ## Para decidir con el usuario

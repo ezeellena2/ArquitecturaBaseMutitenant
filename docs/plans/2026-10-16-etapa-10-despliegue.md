@@ -153,7 +153,7 @@ Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-cont
 
 ### F8 · Configurar y ejecutar tareas (319)
 
-Desde K1, lista, detalle, edición, historial y confirmación según `T22-Tareas` y `T22-Horario`. Probar permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
+Desde K1, lista, detalle, edición, historial y confirmación según `T22R-Tareas` y `T22R-Horario`. Probar rótulos móviles, coincidencia de horario, permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
 
 ### F6 · Explicar qué pasó cuando falla el servicio
 
@@ -224,7 +224,7 @@ Completar [Despliegue](../despliegue/azure.md) con los comandos concretos de P1�
 
 ### F4 · Preparar el recorrido de las pantallas
 
-Verificar F8 con `traspaso22-319-escritorio.json` y `traspaso22-319-telefono.json` en cuatro marcas. Incluir permisos separados, horario, confirmación, historial y resultado incierto.
+Verificar F8 en cuatro marcas con los pasos 319 de `ajustes-traspaso22-escritorio.json` y `ajustes-traspaso22-telefono.json`. Conservar los casos compatibles de los recorridos originales de 319 sin repetir pasos. Incluir permisos separados, horario, confirmación, historial y resultado incierto.
 
 MSW, e2e, captura/galería y recorrido E10, documentación de la conducta cambiada
 

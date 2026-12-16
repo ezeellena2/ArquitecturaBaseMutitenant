@@ -185,7 +185,7 @@ Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5)
 
 ## 12. Tableros aprobados
 
-El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Para KAN-784 se suman los [pares aprobados de la decisión 322](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) del 16/12/2026. Usar `T22-Bases` en la lista, `T22-Conexion` para alcance, prueba y suspensión, y `T22-Asistencia` para el operador autorizado. Tras K0, contrastar identidad y visibilidad con BX-Probar y estas vistas. Presentar solo diferencias nuevas.
+El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Para KAN-784 se suman los [cuatro pares de la decisión 322 aprobados con condición de K0](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) del 16/12/2026. Usar `T22R-Bases` en la lista, `T22R-Conexion` para alcance, certificado, prueba y suspensión, `T22R-Consulta` para el constructor declarativo y `T22R-Asistencia` para el operador autorizado. Tras K0, contrastar identidad y visibilidad con BX-Probar y estas vistas. Presentar solo diferencias nuevas.
 
 - `/org/configuracion` › Bases externas:
   - lista vacía y con datos;
@@ -195,7 +195,7 @@ El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenant
   - el login SQL;
   - «Probar», con cada resultado (anda, no responde, sin Access, con permisos de escritura, llave vencida);
   - pausar.
-- Plataforma conserva la asistencia con motivo, las definiciones permitidas y el uso de cuentas Cloudflare (n de 50). Tras K0 diseñar y aprobar solo las vistas nuevas o cambiadas del constructor y la verificación de identidad en ambas dimensiones y cuatro marcas. Conservar los pares BX y T22 aprobados.
+- Plataforma conserva la asistencia con motivo, las definiciones permitidas y el uso de cuentas Cloudflare (n de 50). La aprobación visual en cuatro marcas y ambos tamaños no cierra K0. Validar sus cinco puntos, incluidos los supuestos de identidad y del constructor. Si se cumplen sin cambios visibles, conservar los pares BX y T22R sin repetir la aprobación. Si cambia una vista, presentar solo la diferencia antes de implementarla.
 - La fila del módulo y el área del permiso.
 
 ## 13. ADR y enmiendas
