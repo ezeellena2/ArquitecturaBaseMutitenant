@@ -54,9 +54,15 @@ La baja es definitiva y conserva el período pagado, sin reembolso. Si la contra
 
 Al vencer la última habilitación comercial comienza la guarda de datos. Durante ese tiempo el administrador puede pedir un archivo. Solo la persona solicitante con permiso vigente puede descargarlo. Otro administrador puede generar uno nuevo. El archivo anterior permanece hasta que el nuevo esté listo. Si no hay un destino autorizado para el aviso previo al borrado se bloquea el borrado y se escala la incidencia.
 
+En el diseño aprobado de **Exportar datos**, el solicitante ve el progreso, el tamaño y el vencimiento del ZIP. La acción de descarga aparece cuando el archivo está preparado. Para otra persona autorizada, la acción disponible es generar su propio archivo. La eliminación en curso informa los lotes ya procesados.
+
 Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote, se informa «Eliminación en curso». Al terminar se permite una nueva alta sin los datos anteriores. Los comprobantes conservan su tratamiento propio.
 
 ## Qué administra Plataforma
+
+En **Suscripciones**, el operador filtra por estado y módulo. Al abrir un contrato puede comparar los cobros del mismo período por importe e identificador. Al cerrar la ficha recupera los filtros. El aviso de cobro repetido requiere revisión manual en Mercado Pago.
+
+En **Organización → Módulos**, la vista **Orígenes** permite identificar qué habilitación sostiene el acceso. En **Topes** se comparan el máximo de Plataforma, el plan y la excepción particular con el valor que rige. Por ejemplo, al vencer una excepción de 800 respuestas diarias vuelve a regir el plan de 500, aunque el máximo sea 2.000. Una organización suspendida o cerrada conserva la consulta autorizada y bloquea los cambios.
 
 | Panel | Controles previstos |
 | --- | --- |

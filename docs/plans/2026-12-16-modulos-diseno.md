@@ -8,14 +8,14 @@ Los 13 originales v4 del 24/11 son antecedentes. D1–D7 fueron aprobadas el 16/
 
 ## Abrir el Estudio
 
-Desde el front usar `node scripts/estudio-diseno/servidor.mjs 4197` si el visor de esta revisión está apagado. El Estudio local usa ese puerto para conservar otras sesiones. Abrir Biblioteca → Módulos y suscripciones · D1–D7. Elegir una de las tres páginas. En Recorridos buscar «Módulos y suscripciones · Escritorio» o «Módulos y suscripciones · Teléfono». Hay 56 pasos por recorrido. Las flechas cambian el paso. Estados permite revisar también las situaciones de v4. Probar habilita las interacciones de la maqueta. Las confirmaciones son ficticias y se descartan al volver a montar la vista.
+Desde el front usar `node scripts/estudio-diseno/servidor.mjs 4198` si el visor de esta revisión está apagado. El Estudio local usa ese puerto para conservar otras sesiones. Abrir Biblioteca → Módulos y suscripciones · D1–D7. Elegir una de las tres páginas. En Recorridos buscar «Módulos y suscripciones · Escritorio» o «Módulos y suscripciones · Teléfono». Hay 56 pasos por recorrido. Las flechas cambian el paso. Estados permite revisar también las situaciones de v4. Probar habilita las interacciones de la maqueta. Las confirmaciones son ficticias y se descartan al volver a montar la vista.
 
 | Marca | Organización | Plataforma | Mensajes |
 | --- | --- | --- | --- |
-| Genérico | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Modulos&marca=generico) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Modulos&marca=generico) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscripciones&marca=generico) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscripciones&marca=generico) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Mensajes&marca=generico) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Mensajes&marca=generico) |
-| Nexobyte | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Modulos&marca=nexobyte) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Modulos&marca=nexobyte) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscripciones&marca=nexobyte) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscripciones&marca=nexobyte) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Mensajes&marca=nexobyte) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Mensajes&marca=nexobyte) |
-| Tower Travel | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Modulos&marca=tower-travel) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Modulos&marca=tower-travel) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscripciones&marca=tower-travel) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscripciones&marca=tower-travel) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Mensajes&marca=tower-travel) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Mensajes&marca=tower-travel) |
-| Del Sud | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Modulos&marca=del-sud) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Modulos&marca=del-sud) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscripciones&marca=del-sud) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscripciones&marca=del-sud) | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Mensajes&marca=del-sud) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Mensajes&marca=del-sud) |
+| Genérico | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Modulos&marca=generico) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Modulos&marca=generico) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscripciones&marca=generico) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscripciones&marca=generico) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Mensajes&marca=generico) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Mensajes&marca=generico) |
+| Nexobyte | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Modulos&marca=nexobyte) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Modulos&marca=nexobyte) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscripciones&marca=nexobyte) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscripciones&marca=nexobyte) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Mensajes&marca=nexobyte) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Mensajes&marca=nexobyte) |
+| Tower Travel | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Modulos&marca=tower-travel) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Modulos&marca=tower-travel) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscripciones&marca=tower-travel) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscripciones&marca=tower-travel) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Mensajes&marca=tower-travel) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Mensajes&marca=tower-travel) |
+| Del Sud | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Modulos&marca=del-sud) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Modulos&marca=del-sud) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscripciones&marca=del-sud) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscripciones&marca=del-sud) | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Mensajes&marca=del-sud) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Mensajes&marca=del-sud) |
 
 ## V1A aprobada
 
@@ -27,7 +27,28 @@ El 16/12/2026 el usuario aprobó [las tres parejas V1A](https://github.com/ezeel
 | 03 · MS-Pedir y M-MS-Pedir · 09–11 | Pedido directo o propuesta del asistente. Solicitar requiere confirmación humana. Probar pedido pendiente, cancelación, doble intento y rechazo. Sin permiso o sin oferta se bloquea el envío. |
 | 04 · MS-Confirmar y M-MS-Confirmar · 12–15 | Calendario de prueba, cortesía independiente y baja con tiempo pagado, en prueba o sin cobertura. Antes de confirmar mostrar el fin de uso, reembolso y retención. |
 
-**V1B se revisa por separado.** Las parejas de 05, 10 y 11 en este inventario siguen vigentes. Para comparar usar los pasos 16–19, 29–32 y 33–35. El [plan visual](2026-12-16-modernizacion-visual.md) enumera la cobertura. Los ejemplos no envían solicitudes, cobran, descargan archivos ni cambian derechos.
+## V1B aprobada
+
+El 16/12/2026 el usuario aprobó [las seis fuentes de V1B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/commit/278330d17f4b5286a79b06a77d974eac24770e02) en Genérico, Nexobyte, Tower Travel y Del Sud para escritorio y celular. Se conservan las 13 parejas, los 56 pasos por dispositivo y el prefijo M- del teléfono. Las acciones de decisión del celular mantienen 38 px visibles y 44 px táctiles.
+
+| Acceso y pareja | Recorrido aprobado | Control al implementar |
+| --- | --- | --- |
+| Lucía · Grupo Delta · 05 MS-Exportar | 16–19. Ver solicitud, preparación, tamaño, vencimiento y descarga. Comparar archivo ajeno, borrado en curso y reactivación previa. | O y D6. Volver a validar solicitante y permiso vigente. El reemplazo invalida el archivo anterior al finalizar. No entregar un enlace anticipado ni permitir restauración después del primer lote. |
+| Martín · Plataforma · 10 MS-Suscripciones | 29–32. Filtrar Activa, abrir Grupo Delta y Formularios, comparar dos cobros, volver con filtros. Contracargo, devolución y aviso sin destino son casos separados. | No duplicar devoluciones, desactivar otros orígenes ni borrar datos con aviso pendiente. Ocultar datos al perder la lectura. |
+| Martín · Plataforma · 11 MS-Organizacion | 33–35. Pasar de Orígenes a Topes. Comparar máximo, plan y excepción. Revisar presupuesto, cancelar y consultar gracia con cortesía y excepción vencida. | Respetar lectura y gestión por separado. Conservar el motivo de la excepción. Recalcular al vencer. Bloquear cambios ante suspensión o cierre. |
+
+## V1C en revisión
+
+Comparar con las parejas MS vigentes y sus originales v4. Se conservan la matriz P01–P08, el operador de Plataforma y la corrección de 08. La propuesta se revisa fuera del catálogo aprobado. Los ejemplos de cada estado son independientes y no realizan operaciones.
+
+| Pareja | Acción en la propuesta | Decisión que revisar |
+| --- | --- | --- |
+| 06 MS-Catalogo · 20–21 | Comparar ofertas y entrar en Formularios. Revisar qué pasa al dejar de ofrecerlo. | Poder leer disponibilidad, modalidades, contratos y ambos precios sin perder la gestión de contratos existentes. |
+| 07 MS-Ficha · 22–23 | Comparar oferta, autoría, historial y cobertura del aumento. | Distinguir la fecha del catálogo de la primera cuota alcanzada por D4. |
+| 08 MS-Precio · 24–25 | Revisar valores, fecha, topes, motivo, ayuda y preaviso insuficiente. | Mantener a la vista la advertencia sobre las cinco organizaciones y la inmutabilidad del precio. No reemplazar precios anteriores. |
+| 09 MS-Pedidos · 26–28 | Filtrar pendientes y abrir un pedido. Revisar aprobación, rechazo y resolución simultánea. | Motivo obligatorio, vencimiento opcional al aprobar, rechazo visible sin notas internas. La aprobación habilita sin cobrar. |
+
+Antes de implementar, comprobar los estados de carga, vacíos, revocación, concurrencia, límites, reintentos y textos largos en ambos idiomas. Las credenciales, el envío de avisos, el cobro y la persistencia quedan fuera de la demostración.
 
 ## Suscribirme combinado
 
@@ -35,10 +56,10 @@ El 16/12/2026 el usuario aprobó [las tres parejas V1A](https://github.com/ezeel
 
 | Marca | Escritorio | Celular |
 | --- | --- | --- |
-| Genérico | [1440 × 900](http://127.0.0.1:4197/?tablero=MS-Suscribir&marca=generico) | [390 × 844](http://127.0.0.1:4197/?tablero=M-MS-Suscribir&marca=generico) |
-| Nexobyte | [1440 × 900](http://127.0.0.1:4197/?tablero=MS-Suscribir&marca=nexobyte) | [390 × 844](http://127.0.0.1:4197/?tablero=M-MS-Suscribir&marca=nexobyte) |
-| Tower Travel | [1440 × 900](http://127.0.0.1:4197/?tablero=MS-Suscribir&marca=tower-travel) | [390 × 844](http://127.0.0.1:4197/?tablero=M-MS-Suscribir&marca=tower-travel) |
-| Del Sud | [1440 × 900](http://127.0.0.1:4197/?tablero=MS-Suscribir&marca=del-sud) | [390 × 844](http://127.0.0.1:4197/?tablero=M-MS-Suscribir&marca=del-sud) |
+| Genérico | [1440 × 900](http://127.0.0.1:4198/?tablero=MS-Suscribir&marca=generico) | [390 × 844](http://127.0.0.1:4198/?tablero=M-MS-Suscribir&marca=generico) |
+| Nexobyte | [1440 × 900](http://127.0.0.1:4198/?tablero=MS-Suscribir&marca=nexobyte) | [390 × 844](http://127.0.0.1:4198/?tablero=M-MS-Suscribir&marca=nexobyte) |
+| Tower Travel | [1440 × 900](http://127.0.0.1:4198/?tablero=MS-Suscribir&marca=tower-travel) | [390 × 844](http://127.0.0.1:4198/?tablero=M-MS-Suscribir&marca=tower-travel) |
+| Del Sud | [1440 × 900](http://127.0.0.1:4198/?tablero=MS-Suscribir&marca=del-sud) | [390 × 844](http://127.0.0.1:4198/?tablero=M-MS-Suscribir&marca=del-sud) |
 
 | Paso | Acción y resultado |
 | --- | --- |
@@ -63,19 +84,19 @@ Las fuentes editables viven en `docs/design/estudio/MS-Modulos/` del front. Las 
 
 | Pantalla y pasos | Original | Comparar en el Estudio | Casos incorporados |
 | --- | --- | --- | --- |
-| 01 · Módulos (01–04) | `MOD-Modulos` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Modulos&marca=generico&comparar=MOD-Modulos) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Modulos&marca=generico&comparar=M-MOD-Modulos) | Oferta retirada · Acceso por dos vías · Consulta del asistente |
-| 02 · Suscribirme (05–08) | `MOD-Suscribir` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscribir&marca=generico&comparar=MOD-Suscribir) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscribir&marca=generico&comparar=M-MOD-Suscribir) | Primer cobro individual · Pago sin confirmar · Cotización vencida |
-| 03 · Pedir un módulo (09–11) | `MOD-Pedir` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Pedir&marca=generico&comparar=MOD-Pedir) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Pedir&marca=generico&comparar=M-MOD-Pedir) | Propuesta sin autorización · Oferta retirada antes de confirmar |
-| 04 · Prueba y baja (12–15) | `MOD-Confirmar` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Confirmar&marca=generico&comparar=MOD-Confirmar) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Confirmar&marca=generico&comparar=M-MOD-Confirmar) | Cortesía finalizada · Baja durante la prueba · Baja sin período pago |
-| 05 · Exportar datos (16–19) | `MOD-Exportar` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Exportar&marca=generico&comparar=MOD-Exportar) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Exportar&marca=generico&comparar=M-MOD-Exportar) | Archivo de otro administrador · Eliminación en curso · Reactivación antes del borrado |
-| 06 · Catálogo (20–21) | `Plat-MOD-Catalogo` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Catalogo&marca=generico&comparar=Plat-MOD-Catalogo) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Catalogo&marca=generico&comparar=M-Plat-MOD-Catalogo) | Retiro con contratos activos |
-| 07 · Ficha del módulo (22–23) | `Plat-MOD-Modulo` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Ficha&marca=generico&comparar=Plat-MOD-Modulo) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Ficha&marca=generico&comparar=M-Plat-MOD-Modulo) | Cobertura del aumento |
-| 08 · Nuevo precio (24–25) | `Plat-MOD-Precio` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Precio&marca=generico&comparar=Plat-MOD-Precio) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Precio&marca=generico&comparar=M-Plat-MOD-Precio) | Preaviso insuficiente |
-| 09 · Pedidos (26–28) | `Plat-MOD-Pedidos` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Pedidos&marca=generico&comparar=Plat-MOD-Pedidos) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Pedidos&marca=generico&comparar=M-Plat-MOD-Pedidos) | Rechazo con motivo público · Pedido resuelto en otra sesión |
-| 10 · Suscripciones (29–32) | `Plat-MOD-Suscripciones` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Suscripciones&marca=generico&comparar=Plat-MOD-Suscripciones) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Suscripciones&marca=generico&comparar=M-Plat-MOD-Suscripciones) | Contracargo · Devolución registrada · Eliminación bloqueada |
-| 11 · Módulos y topes (33–35) | `Plat-Org-Modulos` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Organizacion&marca=generico&comparar=Plat-Org-Modulos) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Organizacion&marca=generico&comparar=M-Plat-Org-Modulos) | Fuentes independientes · Excepción vencida |
-| 12 · Configuración de cobros (36–38) | `Config-Plat-Modulos` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Configuracion&marca=generico&comparar=Config-Plat-Modulos) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Configuracion&marca=generico&comparar=M-Config-Plat-Modulos) | Rotación con pendientes · Facturación pendiente |
-| 13 · Avisos de módulos (39–56) | `Mensajes-Modulos` | [Escritorio](http://127.0.0.1:4197/?tablero=MS-Mensajes&marca=generico&comparar=Mensajes-Modulos) · [Teléfono](http://127.0.0.1:4197/?tablero=M-MS-Mensajes&marca=generico) | Precio diferido · Vigencia por cortesía |
+| 01 · Módulos (01–04) | `MOD-Modulos` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Modulos&marca=generico&comparar=MOD-Modulos) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Modulos&marca=generico&comparar=M-MOD-Modulos) | Oferta retirada · Acceso por dos vías · Consulta del asistente |
+| 02 · Suscribirme (05–08) | `MOD-Suscribir` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscribir&marca=generico&comparar=MOD-Suscribir) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscribir&marca=generico&comparar=M-MOD-Suscribir) | Primer cobro individual · Pago sin confirmar · Cotización vencida |
+| 03 · Pedir un módulo (09–11) | `MOD-Pedir` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Pedir&marca=generico&comparar=MOD-Pedir) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Pedir&marca=generico&comparar=M-MOD-Pedir) | Propuesta sin autorización · Oferta retirada antes de confirmar |
+| 04 · Prueba y baja (12–15) | `MOD-Confirmar` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Confirmar&marca=generico&comparar=MOD-Confirmar) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Confirmar&marca=generico&comparar=M-MOD-Confirmar) | Cortesía finalizada · Baja durante la prueba · Baja sin período pago |
+| 05 · Exportar datos (16–19) | `MOD-Exportar` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Exportar&marca=generico&comparar=MOD-Exportar) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Exportar&marca=generico&comparar=M-MOD-Exportar) | Archivo de otro administrador · Eliminación en curso · Reactivación antes del borrado |
+| 06 · Catálogo (20–21) | `Plat-MOD-Catalogo` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Catalogo&marca=generico&comparar=Plat-MOD-Catalogo) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Catalogo&marca=generico&comparar=M-Plat-MOD-Catalogo) | Retiro con contratos activos |
+| 07 · Ficha del módulo (22–23) | `Plat-MOD-Modulo` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Ficha&marca=generico&comparar=Plat-MOD-Modulo) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Ficha&marca=generico&comparar=M-Plat-MOD-Modulo) | Cobertura del aumento |
+| 08 · Nuevo precio (24–25) | `Plat-MOD-Precio` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Precio&marca=generico&comparar=Plat-MOD-Precio) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Precio&marca=generico&comparar=M-Plat-MOD-Precio) | Preaviso insuficiente |
+| 09 · Pedidos (26–28) | `Plat-MOD-Pedidos` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Pedidos&marca=generico&comparar=Plat-MOD-Pedidos) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Pedidos&marca=generico&comparar=M-Plat-MOD-Pedidos) | Rechazo con motivo público · Pedido resuelto en otra sesión |
+| 10 · Suscripciones (29–32) | `Plat-MOD-Suscripciones` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Suscripciones&marca=generico&comparar=Plat-MOD-Suscripciones) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Suscripciones&marca=generico&comparar=M-Plat-MOD-Suscripciones) | Contracargo · Devolución registrada · Eliminación bloqueada |
+| 11 · Módulos y topes (33–35) | `Plat-Org-Modulos` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Organizacion&marca=generico&comparar=Plat-Org-Modulos) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Organizacion&marca=generico&comparar=M-Plat-Org-Modulos) | Fuentes independientes · Excepción vencida |
+| 12 · Configuración de cobros (36–38) | `Config-Plat-Modulos` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Configuracion&marca=generico&comparar=Config-Plat-Modulos) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Configuracion&marca=generico&comparar=M-Config-Plat-Modulos) | Rotación con pendientes · Facturación pendiente |
+| 13 · Avisos de módulos (39–56) | `Mensajes-Modulos` | [Escritorio](http://127.0.0.1:4198/?tablero=MS-Mensajes&marca=generico&comparar=Mensajes-Modulos) · [Teléfono](http://127.0.0.1:4198/?tablero=M-MS-Mensajes&marca=generico) | Precio diferido · Vigencia por cortesía |
 
 ## Cómo revisar
 
