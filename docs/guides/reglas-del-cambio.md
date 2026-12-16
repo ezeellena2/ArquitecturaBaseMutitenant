@@ -2,7 +2,7 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
-[Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+[Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
 ## Qué falta comprobar
 
@@ -204,6 +204,45 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
+## Los 12 controles del front
+
+**Diez frenan el commit y dos avisan.** Son controles dentro de los [15 temas del front](#los-15-temas-del-front). Se ejecutan en el mismo arnés. Podés ver el resultado en la salida de Git y en **GitHub Actions → CI → Summary → Reglas del cambio del front**.
+
+```mermaid
+flowchart TD
+  A["Preparás archivos con Git"] --> B{"¿Qué tocaste?"}
+  B --> C["Código y pruebas · líneas y protecciones retiradas"]
+  B --> D["Traducciones · claves cambiadas y su par"]
+  B --> E["Duplicación · límites anteriores y nuevos"]
+  C --> F["10 controles con error"]
+  D --> F
+  E --> F
+  C --> G["2 avisos · permisos y snapshots"]
+  F --> H["Si falla alguno, corregí y volvé a preparar"]
+  G --> I["Revisá el contexto. Podés continuar"]
+  style F fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style G fill:#fef3c7,stroke:#b45309,color:#78350f
+```
+
+| Control | Qué mira antes del commit | Qué cubrían las pruebas y qué queda |
+|---|---|---|
+| 1 · Claves anidadas | **Error** si agregás, modificás o quitás una clave y queda sin pareja en español o inglés, incluso dentro de subcarpetas de módulos. | `parity.test.ts` comprueba los recursos cargados. El hook también considera qué versión preparaste. |
+| 2 · Variables | **Error** si una traducción pierde o cambia una variable como `{{nombre}}`. Podés reordenarlas o repetirlas. | Comparte con `parity.test.ts` la lista de nombres. Leé la frase para validar su sentido. |
+| 3 · Permisos planos | **Aviso** al leer, por ejemplo, `me.permissions`. Para decidir acceso usá `usePermissions`. | `usePermissions.test.ts` prueba el permiso efectivo. Revisá si la lectura decide acceso o muestra información. `role.permissions` puede describir un catálogo. |
+| 4 · Accesibilidad | **Error** al crear o renombrar un test de pantalla sin axe o quitar su comprobación, incluso fuera de `pages/`. | `harness.test.ts` amplió su alcance a nombres con inicial mayúscula y sufijo `Page.test.tsx` o `Page.spec.tsx`. `FormSettingsPage` ahora ejecuta axe en Vitest. El teclado, el foco y el contraste se prueban en navegador. |
+| 5 · Columnas móviles | **Error** si un array estático de columnas de `DataTable` o de `columns.tsx` queda sin una única columna principal. | `columns-mobile.test.ts` ahora cubre módulos además de áreas. Las columnas calculadas se comprueban al construir la tabla. |
+| 6 · Sesión | **Error** por acceso directo a `sessionStorage` fuera de los adaptadores y las excepciones de ingreso. | `datos-y-api-guard.test.ts` comparte la lista de excepciones. Revisá qué se conserva al salir o cambiar de acceso. |
+| 7 · Errores de la API | **Error** por decidir según el texto de un error, leer `traceId` o repetir el código de conflicto fuera de la capa correspondiente. | `error-usage.test.ts` revisa el proyecto. Probá la recuperación del formulario ante un conflicto. |
+| 8 · Límites | **Error** por `maxLength="12"` o `.max(12)` en áreas y módulos. Se admiten `Math.max` y límites del contrato. | `validation-limits.test.ts` busca límites fijos. Probá que el formulario use el dato correcto del contrato. |
+| 9 · Tipado | **Error** por agregar `@ts-ignore` o `as any`. Una conversión como `as const` sigue permitida. | El compilador y el lint siguen verificando tipos. Revisá si las demás conversiones son válidas. |
+| 10 · Presentación e idioma | **Error** por usar `Intl` fuera de los formatos y el tiempo compartidos, fijar rótulos visibles o introducir vocabulario prohibido. | `format-usage`, `text-props` y `vocabulary` ya revisaban el proyecto. Para registros decimos «Reactivar». Para el segundo factor vale «Activar». |
+| 11 · Duplicación | **Error** al agregar o aumentar una excepción de la línea base, subir el techo o el umbral de tokens o quitar el detector. Se permite reducirlos. | `duplicate-code.test.ts` busca copias en todo el árbol. El arnés compara la configuración con la anterior solo si la tocaste. |
+| 12 · Snapshots | **Aviso** por capturar `document.body`, `container` o `asFragment()` completos en una prueba. | Un contenedor puede incluir solo un componente. Revisá si conviene afirmar qué cambió al interactuar. Un snapshot de datos queda fuera. |
+
+**Probalo con una traducción.** Prepará una clave con `{{nombre}}` en español y dejá el inglés sin preparar. El arnés informa el archivo y la clave aunque ya hayas escrito el inglés en el editor. Prepará la pareja y repetí `node scripts/reglas/cambio.mjs` desde el front. Una clave vieja sin modificar queda fuera del control.
+
+El [arnés del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) lee el contexto de los archivos tocados. En tickets usa la reserva. Estos doce controles no inician Vitest ni el navegador. Las [pruebas de comportamiento](#los-23-casos-de-comportamiento) mantienen su selección independiente.
+
 ## Los 15 temas del front
 
 El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/hooks/pre-commit) usa el TypeScript instalado en el proyecto para leer los archivos `.ts` y `.tsx` modificados dentro de `src/`. Excluye los contratos generados. Para cada JSON de traducciones del núcleo o de un módulo, compara las claves tocadas con el otro idioma del mismo índice o commit. La prueba global de paridad revisa el conjunto completo. En los [scripts del recorrido real](#los-9-casos-de-revisión-manual) solo busca señales de respuestas simuladas.
@@ -213,18 +252,18 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 | [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
 | [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
 | [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
-| [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` fuera de los adaptadores, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
-| [Errores](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/errores.md) | Buscar palabras en `error.detail` con `includes` o construir `new ApiError` fuera de la capa de API | Mensaje y recuperación según el código devuelto |
-| [Formatos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formatos.md) | Usar `toFixed` o `new Date` fuera de los formatos y el tiempo compartidos | Zona, moneda y valores vacíos en pantalla |
+| [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` o `sessionStorage` fuera de las excepciones permitidas, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
+| [Errores](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/errores.md) | Decidir por `detail`, `title` o `message` o construir `new ApiError` fuera de la capa de API | Mensaje y recuperación según el código devuelto |
+| [Formatos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formatos.md) | Usar `Intl`, `toFixed` o `new Date` fuera de los formatos y el tiempo compartidos | Zona, moneda y valores vacíos en pantalla |
 | [Teléfonos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/telefonos.md) | Usar un input de tipo `tel` fuera de `PhoneField` o un emoji de bandera en un campo de teléfono | Número enmascarado, cambio de país y error del servidor |
-| [Formularios](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formularios.md) | Fijar un `maxLength` numérico en un área o módulo o usar una fecha HTML cruda | Que un error o un conflicto conserve lo escrito |
+| [Formularios](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formularios.md) | Fijar un `maxLength` o `.max()` con un número en un área o módulo o usar una fecha HTML cruda | Que un error o un conflicto conserve lo escrito |
 | [Paginado y listados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/paginado-y-listados.md) | Llamar a `useInfiniteQuery` fuera de `useCursorList` | Cambio de filtro, última página y respuestas fuera de orden |
-| [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o cambiar una clave sin su pareja en español e inglés | Plurales, contexto y vocabulario en ambos idiomas |
+| [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o dejar claves o variables desparejas en español e inglés | Plurales, contexto y vocabulario en ambos idiomas |
 | [Pantallas y UI](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/pantallas-y-ui.md) | Importar las pestañas fuera de `Page`, `SidePanel` e `ImportReview` | Comparación con el tablero aprobado |
-| [Accesibilidad](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesibilidad.md) | Usar `onClick` en `div` o `span`, crear un archivo `pages/*Page.test.tsx` sin axe o retirar su comprobación | Foco, teclado y contraste reales. El control reconoce las llamadas, el test las ejecuta |
-| [Responsive](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/responsive.md) | Declarar las columnas de `DataTable` en el JSX con valores literales y sin exactamente una columna `primary` | Las columnas calculadas se validan al renderizar. Probar los anchos 320, 390, 768 y 1440 px |
-| [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico solo avisa | Que la prueba falle cuando se rompe la conducta. Revisá también las respuestas simuladas del recorrido real. |
-| [Duplicación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/duplicacion.md) | Repetir 100 tokens de producción dentro de los archivos modificados | La prueba global busca también copias contra archivos intactos |
+| [Accesibilidad](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesibilidad.md) | Usar `onClick` en `div` o `span`, crear una prueba `*Page.test.tsx` o `*Page.spec.tsx` de pantalla sin axe o retirar su comprobación | Foco, teclado y contraste reales. El control reconoce las llamadas, el test las ejecuta |
+| [Responsive](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/responsive.md) | Declarar las columnas de `DataTable` en el JSX o en `columns.tsx` con valores literales y sin exactamente una columna `primary` | Las columnas calculadas se validan al renderizar. Probar los anchos 320, 390, 768 y 1440 px |
+| [Tests](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/tests.md) | Dejar `.only` o `.skip` en un caso o grupo. Un `setTimeout` con plazo numérico y los snapshots de contenedores solo avisan | Que la prueba falle cuando se rompe la conducta. Revisá también las respuestas simuladas del recorrido real. |
+| [Duplicación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/duplicacion.md) | Repetir 100 tokens de producción dentro de los archivos modificados o ampliar la línea base | La prueba global busca también copias contra archivos intactos |
 
 ### Ejemplo de una pantalla de roles
 

@@ -273,14 +273,20 @@ test('el arnés del front recibe solo la reserva y compara con HEAD, incluso con
       const a = archivos.find(a=>a.ruta.endsWith("RolePage.tsx"));
       const b = archivos.find(a=>a.ruta.endsWith(".test.tsx"));
       const recorrido = archivos.find(a=>a.ruta === "scripts/test-e2e-real.test.mjs");
-      if (archivos.length !== 3 || !recorrido?.texto.includes("route") ||
+      const anidada = archivos.some(a=>a.ruta.endsWith("/es/enums/chats.json"));
+      const base = archivos.some(a=>a.ruta === "src/test/duplicate-code-baseline.txt");
+      if (archivos.length !== 5 || !base || !anidada || !recorrido?.texto.includes("route") ||
           !a.diff.includes("-export const a = 2") || b.diff || !b.texto.includes("nuevo")) throw Error("Alcance incorrecto");
       return [{real:"Hallazgo en la reserva", aviso:!a.texto.includes("fetch")}];
     }
   `);
   await poner('front/src/ajeno.ts','fetch(url)');
   const recorrido = 'front/scripts/test-e2e-real.test.mjs';
-  await ejecutar(['iniciar',key,ui,uiTest,recorrido]);
+  const anidada = 'front/src/modules/whatsapp/locales/es/enums/chats.json';
+  const base = 'front/src/test/duplicate-code-baseline.txt';
+  await ejecutar(['iniciar',key,ui,uiTest,recorrido,anidada,base]);
+  await poner(anidada,'{}');
+  await poner(base,'# base');
   await poner(recorrido,'route.fulfill({json: dato})');
   await poner(ui,'fetch(url)');
   await poner(uiTest,'// nuevo');
