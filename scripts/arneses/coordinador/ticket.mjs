@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
 import { describir, revisarArchivo } from '../reglas/cambio.mjs';
+import { detectorDeCopias } from '../reglas/duplicacion.mjs';
 import { esRecurso, revisarRecursos } from '../reglas/recursos.mjs';
 import { lectorDeCodigos } from '../reglas/listados.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
@@ -137,6 +138,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion) {
 async function inspeccionarCambios(roots, cambios) {
   const errores = [], textos = [], avisos = [], recursos = [];
   const codigos = lectorDeCodigos(roots.back,'HEAD');
+  const copias = detectorDeCopias();
   const hash = createHash('sha256');
   for (const ruta of cambios.sort()) {
     const nombre = archivo(roots,ruta);
@@ -154,7 +156,7 @@ async function inspeccionarCambios(roots, cambios) {
     errores.push(...revisarLineas(ruta,agregado));
     if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
     if (repo === 'back' && bytes && rel.endsWith('.cs')) {
-      for (const h of revisarArchivo(rel,bytes.toString(),diff,await codigos(agregado)))
+      for (const h of revisarArchivo(rel,bytes.toString(),diff,await codigos(agregado),copias))
         (h.aviso ? avisos : errores).push(describir(h));
     }
     if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));

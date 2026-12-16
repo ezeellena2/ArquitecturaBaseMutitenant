@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { revisarArchivo } from './cambio.mjs';
+
+const app = 'src/App.Application/';
+const nucleo = app+'Services/Roles/RoleService.cs';
+const modulo = app+'Modules/Forms/Services/FormService.cs';
+const api = 'src/App.Api/';
+const controller = api+'Modules/Forms/Controllers/FormsController.cs';
+const comun = api+'Controllers/Account/AccountController.cs';
+const mod = 'modulos', habilitados = 'modulos-habilitados';
+const revisar = (ruta,codigo,diff = '') => revisarArchivo(ruta,codigo,diff).map(h=>[h.tipo,h.aviso,h.linea]);
+
+test('el núcleo y otro módulo usan puertos neutrales. Program compone y el módulo accede a su propio dominio', () => {
+  const forms = 'using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;';
+  const dominio = 'using ArquitecturaBaseMultitenant.Domain.Forms;';
+  for (const texto of [forms, dominio, 'global using Datos = global::ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;',
+    'ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition? form;']) {
+    assert.deepEqual(revisar(nucleo,texto),[[mod,false,1]]);
+    assert.deepEqual(revisar(modulo.replace('Forms','WhatsApp'),texto),[[mod,false,1]]);
+    assert.deepEqual(revisar(modulo,texto),[]);
+    assert.deepEqual(revisar(api+'Program.cs',texto),[]);
+  }
+  assert.deepEqual(revisar('src/App.Domain/Forms/Form.cs',dominio),[]);
+  assert.deepEqual(revisar(modulo,'using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;'),[]);
+  assert.deepEqual(revisar(nucleo,'// '+forms+'\nvar ejemplo = "'+dominio+'";'),[]);
+  assert.deepEqual(revisar(nucleo,forms+'\nvoid Editar() {}','@@ -2 +2 @@\n-void F() {}\n+void Editar() {}'),[]);
+});
+
+const clase = 'public sealed class FormsController : ControllerBase {}';
+const gate = '[FeatureGate(RequirementType.All, "forms", "assistant")]';
+const global = '[ArquitecturaBaseMultitenant.Api.Features.InstalledModuleRoute(FormsApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]';
+
+test('el controller de módulo tiene una sola modalidad. Una acción o un comentario no cubren la clase', () => {
+  for (const marca of [gate,global,'[FeatureGate(FormsFeature.Key)]','[InstalledModuleRoute(WhatsAppApiModule.WebhookRoute)]'])
+    assert.deepEqual(revisar(controller,marca+'\n'+clase),[]);
+  assert.deepEqual(revisar(controller,clase),[[habilitados,false,1]]);
+  assert.deepEqual(revisar(controller,'// '+gate+'\n'+clase.replace('{}','{ [FeatureGate("forms")] public void Run() {} }')),[[habilitados,false,2]]);
+  assert.deepEqual(revisar(controller,gate+'\n'+global+'\n'+clase),[[habilitados,false,2]]);
+  assert.deepEqual(revisar(controller,global+'\n'+clase.replace('{}','{\n'+gate+' public void Run() {} }')),[[habilitados,false,3]]);
+  assert.deepEqual(revisar(controller,global+'\n'+clase+'\n'+gate+'\n'+clase.replace('Forms','Other')),[]);
+  assert.deepEqual(revisar(controller,clase.replace('sealed','sealed partial')),[]);
+  assert.deepEqual(revisar(controller,clase.replace('sealed','abstract')),[]);
+  assert.deepEqual(revisar(comun,gate+'\n'+clase),[[habilitados,false,1]]);
+  assert.deepEqual(revisar(comun,global+'\n'+clase),[[habilitados,false,1]]);
+  assert.deepEqual(revisar(nucleo,'if (tenant.Plan == "Pro") return;'),[[habilitados,true,1]]);
+});
+
+test('retirar la última protección del controller se detecta aunque no se agregue ninguna línea', () => {
+  const quitar = '@@ -2 +1,0 @@\n-'+gate;
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+clase,quitar),[[habilitados,false,2]]);
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+clase,quitar.replace(gate,'// '+gate)),[]);
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+global+'\n'+clase,quitar+'\n+'+global),[]);
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+clase,quitar.replace(gate,global)),[[habilitados,false,2]]);
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+clase.replace('sealed','partial'),quitar),[[habilitados,true,2]]);
+  assert.deepEqual(revisar(controller,'[ApiController]\n'+clase+'\n// cambio','@@ -3 +3 @@\n-// antes\n+// cambio'),[]);
+});
+
+const bloque = Array.from({length:20},(_,i)=>'valor += dato'+i+';').join('\n');
+const cien = bloque+'\n'+bloque.split('\n').slice(0,5).join('\n');
+const copia = 'duplicacion';
+
+test('100 tokens sin solapar, incluso con comentarios. Una sola advertencia con ambas ubicaciones', () => {
+  const texto = cien+'\n'+cien.replaceAll('+=',' /* nota */ += ')+'\n';
+  const hallazgos = revisarArchivo(nucleo,texto,'');
+  assert.deepEqual(revisar(nucleo,texto),[[copia,true,26]]);
+  assert.match(hallazgos[0].real,/RoleService\.cs:1\b/);
+  assert.doesNotMatch(hallazgos[0].real,/dato|valor/);
+  assert.deepEqual(revisar(nucleo,cien+'\n'+cien.slice(0,-1)),[]);
+  assert.deepEqual(revisar(nucleo,'x++;'.repeat(50)),[]);
+  assert.deepEqual(revisar(nucleo,'// <auto-generated/>\n'+texto),[]);
+  assert.deepEqual(revisar(nucleo,texto+'// otro tema','@@ -51 +51 @@\n-// x\n+// otro tema'),[]);
+  assert.deepEqual(revisar(nucleo,texto,'@@ -6 +6 @@\n-antes\n+después'),[[copia,true,6]]);
+});
+
+test('sin confundir atributos, imports, namespaces o literales diferentes con una copia', () => {
+  for (const item of ['using App.Modules.X;\n','[Range(0, 42)]\n','// x += y;\n','namespace App.X;\n'])
+    assert.deepEqual(revisar(nucleo,item.repeat(80)),[]);
+  const cadena = 'x = "privado";\n'.repeat(25);
+  assert.deepEqual(revisar(nucleo,cadena+cadena.replaceAll('privado','publico')),[]);
+  assert.deepEqual(revisar(nucleo,cadena+cadena),[[copia,true,26]]);
+});

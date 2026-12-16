@@ -1,13 +1,13 @@
 # Módulos habilitados por organización (feature flags)
 
-**Regla:** una funcionalidad **vendible u opcional** es un **módulo**. Su controller lleva `[FeatureGate]` y Plataforma decide qué módulos tiene cada organización. **Módulo no es permiso:** primero se pregunta si la organización tiene el módulo (si no, 404, como si no existiera) y después si la persona tiene el permiso (si no, 403).
+**Regla:** en una ruta por organización, primero se resuelven la identidad y el acceso activo. Si el módulo está apagado, la ruta responde 404. Si está disponible y falta el permiso, responde 403. Las rutas globales de un módulo instalado tienen su propia comprobación de disponibilidad.
 
 ## Cómo se hace
 1. **Declararlo:** un `IFeatureDefinitionContributor` registrado en Application, como `AssistantFeatureDefinitionContributor`, con la clave, de qué lado vive (`FeatureScope`: `Consumer`, `Business` o `Both`) y si arranca prendido. El núcleo no declara módulos (`Features.All` está vacío); cada módulo instalado aporta el suyo, y `IFeatureCatalog` rechaza claves repetidas.
-2. **Configurarlo** en `appsettings` con `EnabledFor: [{ "Name": "Tenant" }]`. Ponerlo en `false` es el **apagado de emergencia** para todos, y manda sobre todo lo demás.
-3. **Su controller:** `[FeatureGate("clave")]` (como `[FeatureGate("assistant")]` en `BusinessAssistantController`), más `[Access]` y el permiso real. Apagado, responde 404 ProblemDetails (`DisabledFeatureHandler`).
+2. **Configuración.** `FeaturesRegistration` genera `EnabledFor` con el filtro `Tenant` para cada clave del catálogo. No hace falta repetirlo en `appsettings`. `FeatureManagement:<clave>` en `false` es el apagado de emergencia en `FeatureService`. La disponibilidad de las rutas globales se decide por separado.
+3. **Controller por organización.** Declará `[FeatureGate("clave")]` en la clase, además del acceso y los permisos. Si requiere dos módulos, usá `RequirementType.All` con las dos claves. `FeatureGateMiddleware` comprueba la disponibilidad antes de los permisos y devuelve 404 con ProblemDetails cuando corresponde.
 4. **Sus trabajos de fondo, consumidores y correos** preguntan `IFeatureService.IsEnabledAsync(clave, ct)`, con la clave del módulo (como `IntegrationsFeature.Key`), antes de hacer algo por una organización.
-5. **Una ruta global de un módulo instalado** usa `[InstalledModuleRoute]` con su categoría (`InstalledModuleRouteCategory`): el webhook técnico es anónimo y sin permisos; el chat y la gestión de Plataforma piden `[Access(Platform)]` y `[HasPlatformPermission]`.
+5. **Controller global.** Declará `[InstalledModuleRoute]` sin `[FeatureGate]`. Registrá la disponibilidad de esa ruta mediante `IInstalledModuleRouteAvailability`. El webhook técnico usa la categoría por defecto, es anónimo y no pide permisos. El chat y la gestión de Plataforma exigen `[Access(Access.Platform)]` en la clase. Declará `[HasPlatformPermission]` en la clase o en cada acción.
 6. **Sus topes** con máximo de Plataforma: un `IModuleLimitContributor` (como `AssistantModuleLimitContributor`) declara la clave `<módulo>.<campo>`, su clase (`Count` o `Amount`), el valor de entrada, el mínimo y de dónde lee su máximo. Se leen solo con `ModuleLimitResolver.ResolveAsync(key, organizationId, ct)`, y en cada uso vale `Effective(lo elegido)`, que solo existe para un `Count`: pedírselo a un `Amount` es un bug y lanza.
 
 ### Dónde se decide
@@ -25,14 +25,14 @@
 
 ### Cuándo cambia algo
 - **Apagar no toca los roles:** los permisos del módulo siguen guardados y vuelven a valer al prenderlo.
-- **Apagar no borra datos:** las rutas dan 404 y los trabajos no lo atienden, pero las filas siguen y la purga de siempre corre igual.
+- **Apagar conserva los datos.** Las rutas sujetas a la habilitación responden 404 y los trabajos funcionales omiten esa organización. La purga sigue corriendo. Una ruta global de gestión puede seguir disponible para administrar el módulo.
 - **El núcleo no es un módulo:** usuarios, roles, empresas, configuración, auditoría y la página pública están siempre prendidos; publicar la página es su estado (`Draft` o `Published`).
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `if (tenant.Plan == "Pro")` en el código, o un permiso que simula un plan | el módulo lo decide `TenantFeatures` | la revisión (ningún test) |
-| Un controller de módulo sin `[FeatureGate]`, o con una clave fuera del catálogo | no se podría apagar | `ModuleControllersTests` |
+| `if (tenant.Plan == "Pro")` o un permiso que simula un plan | una prueba vencida puede coexistir con otra habilitación vigente | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa ante comparaciones directas de `tenant.Plan` u `organization.Plan` con un literal. Revisá el caso con `IFeatureService` |
+| Omitir la declaración del controller, mezclar las dos modalidades o condicionar el núcleo a un módulo | la ruta quedaría sujeta a una comprobación incorrecta | el arnés revisa declaraciones directas y retiros. Si la clase es parcial, el retiro se avisa porque la declaración puede estar en otra parte. `ModuleControllersTests` valida todas las partes y las claves del catálogo |
 | Chequear el módulo solo en el front | el back es el que protege | `ModuleControllersTests` |
 | Un máximo de un tope leído fuera de su aporte y su pantalla, o la configuración de otro módulo | cada módulo es dueño de sus topes | `ModuleLimitArchitectureTests` |
 | Dejar flags viejos | un módulo prendido para todos sale del catálogo con su ADR | la revisión (ningún test) |

@@ -268,6 +268,20 @@ test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin
   assert.match(await ejecutar(['revisar',key]),/Aviso.*Nuevo.cs:1.*guardado/);
 });
 
+test('una copia entre dos fuentes reservadas avisa una vez y no conserva el índice para la próxima revisión', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  const otro = 'back/src/App.Application/Services/Forms/OtherService.cs';
+  await ejecutar(['iniciar',key,service,prueba,otro]);
+  const bloque = Array.from({length:25},(_,i)=>'valor += dato'+i+';').join('\n');
+  await poner(service,bloque);
+  await poner(otro,bloque);
+  const salida = await ejecutar(['revisar',key]);
+  assert.equal(salida.split(' · duplicacion · ').length,2);
+  assert.match(salida,/ReadingService.cs:1 .*OtherService.cs:1/);
+  await poner(otro,'class OtherService {}');
+  assert.doesNotMatch(await ejecutar(['revisar',key]),/ · duplicacion · /);
+});
+
 test('el coordinador informa las tres reglas HTTP una vez y antes de ejecutar las pruebas', async t => {
   const {ejecutar, poner} = await entorno(t);
   const controller = 'back/src/App.Api/Controllers/ReadingController.cs';

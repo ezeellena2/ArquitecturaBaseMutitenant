@@ -2,6 +2,7 @@ import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
+import { detectorDeCopias } from './duplicacion.mjs';
 import { esControlador } from './http.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
@@ -18,14 +19,15 @@ const protecciones = [
   [/\[\s*NotAudited\s*\]/, 'auditoria', 'Al quitar NotAudited, comprobá que el historial no exponga datos sensibles.'],
   [/\.\s*RequireTransaction\s*\(/, 'guardado', 'Comprobá que la operación siga exigiendo una transacción.'],
 ];
-const marcasPost = [
+const marcasController = [
+  ['rutaModulo', /(?:\[|,)\s*(?:[\w.]+\.)?(?:FeatureGate|InstalledModuleRoute)(?:Attribute)?\s*\(/],
   ['Idempotent', /(?:\[|,)\s*Idempotent(?:Attribute)?\b/],
   ['IdempotencyDurable', /(?:\[|,)\s*IdempotencyDurable(?:Attribute)?\b/],
 ];
 
 // Los tickets ya tienen el texto y un diff -U0. El hook reconstruye el texto del índice
 // desde el propio parche, sin leer archivos del directorio de trabajo ni lanzar Git por archivo.
-export function revisarArchivo(archivo, texto, diff, codigos) {
+export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorDeCopias()) {
   if (!esFuente(archivo)) return [];
   const nuevas = new Set(), bajas = new Set();
   const retiros = new Map();
@@ -39,7 +41,7 @@ export function revisarArchivo(archivo, texto, diff, codigos) {
     const retiradas = patron => bloque.quita.filter(l=>patron.test(l)).length - bloque.suma.filter(l=>patron.test(l)).length;
     const accionesQuitadas = Math.min(retiradas(/\[\s*Http(?:Get|Post|Put|Delete|Patch|Head|Options)\b/), retiradas(/\bpublic\s+.*\(/));
     if (accionesQuitadas <= 0 && esControlador(archivo)) {
-      for (const [marca, patron] of marcasPost) {
+      for (const [marca, patron] of marcasController) {
         if (retiradas(patron) > 0) {
           if (!retiros.has(marca)) retiros.set(marca, new Set());
           retiros.get(marca).add(bloque.linea);
@@ -93,7 +95,7 @@ export function revisarArchivo(archivo, texto, diff, codigos) {
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;
     return 0;
   },codigos);
-  return [...controles, ...avisos];
+  return [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
 }
 
 export async function controlar(raiz, revisiones = ['--cached']) {
@@ -105,6 +107,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);
   const codigos = lectorDeCodigos(raiz,destino);
+  const copias = detectorDeCopias();
   for (const parche of diff.split(/^diff --git /m)) {
     const anterior = /^(?:--- a\/|rename from )([^\r\n\t]+)/m.exec(parche)?.[1];
     const ruta = /^(?:\+\+\+ b\/|rename to )([^\r\n\t]+)/m.exec(parche)?.[1];
@@ -118,7 +121,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
     if (ruta && esFuente(ruta) && filas.length) {
       const agregado = filas.filter(l => l.startsWith('+')).join('\n');
-      salida.push(...revisarArchivo(ruta,version('+'),parche,await codigos(agregado)));
+      salida.push(...revisarArchivo(ruta,version('+'),parche,await codigos(agregado),copias));
     }
   }
   return salida.concat(await revisarRecursos(raiz,recursos,destino));

@@ -1,10 +1,10 @@
 # Módulos quitables
 
-**Regla:** un módulo (hoy Asistente, Formularios, Integraciones y WhatsApp) vive en `Modules/<Módulo>/` en cada capa, más `Domain/<Módulo>`, y se enchufa al núcleo **solo por puertos**. El núcleo nunca referencia `*.Modules.*`.
+**Regla:** cada módulo quitable vive en `Modules/<Módulo>/` en Api, Application e Infrastructure y puede tener tipos en `Domain/<Módulo>`. El núcleo y los otros módulos se comunican con él mediante puertos neutrales. `Api/Program.cs` es la excepción de composición, donde se registran los módulos instalados.
 
 ## Cómo se hace
-1. **Registrarlo:** un `Add<Módulo>Module()` por capa, llamado desde `Program.cs`. El módulo aplica sus propias configuraciones EF y sus resources; nunca se registra Application desde Infrastructure ni un módulo desde otro.
-2. **Enchufarlo por los puertos del núcleo**, en `Application/Interfaces/Integrations/` (y la CSP, en `Api/Hosting`):
+1. **Registralo desde `Program.cs`.** Cada capa aporta su registro. Por ejemplo, Integraciones usa `AddIntegrations()`, `AddIntegrationsModule()` y `AddIntegrationsApiModule()`. El módulo aplica sus propias configuraciones EF y sus recursos. Evitá registrar Application desde Infrastructure o un módulo desde otro.
+2. **Usá el puerto que corresponda.** La mayoría vive en `Application/Interfaces/Integrations/`. Para el modelo EF usá `Infrastructure/Persistence` y para la CSP, `Api/Hosting`.
 
 | Puerto | Qué aporta el módulo |
 |---|---|
@@ -22,19 +22,19 @@
 6. **Su guía de retiro:** [WhatsApp](../guides/quitar-whatsapp.md), [Asistente](../guides/quitar-asistente.md), [Formularios](../guides/quitar-formularios.md) e [Integraciones](../guides/quitar-integraciones.md). Nombra lo que queda afuera de las carpetas del módulo y lo usa (un test, su grupo de permisos, un `EmbeddedResource` con la ruta literal), con qué hacer.
 
 ### Cuándo cambia algo
-- **Un módulo se retira, no se apaga:** se borran sus carpetas, sus registros y sus tablas, y se prueba compilando y corriendo los tests sin él, una vez, en la etapa del módulo y con la base vacía. Apagarlo (`FeatureGateMiddleware` responde 404) no es retirarlo.
+- **Apagar y retirar son operaciones distintas.** Al apagar para una organización se conservan tablas, datos y permisos. Al retirar se eliminan carpetas, registros y tablas según la guía. Probá el retiro una vez en la etapa del módulo, con base vacía, compilando y corriendo los tests sin él.
 - Lo que la migración del módulo creó por SQL a mano (una clave diferida) EF no lo ve: la migración que lo quita lo suelta en su `Up` y lo recrea en su `Down` ([migración](../guides/migracion.md)).
 - **Instalado pero no disponible:** sin número de Plataforma conectado, el canal de WhatsApp dice «no disponible» y no publica sus capacidades; su modelo EF conserva las tablas y el webhook responde 404.
-- Una ruta técnica global usa `InstalledModuleRoute`, sin `[FeatureGate]` por organización.
+- Una ruta global declara `[InstalledModuleRoute]` y su disponibilidad depende de `IInstalledModuleRouteAvailability`. Una ruta por organización declara `[FeatureGate]`. Ver [módulos habilitados](modulos-habilitados.md).
 - **WhatsApp:** envía siempre por el outbox, cifrado, nunca en línea con el pedido. Los países admitidos, el bot y sus reglas están en [WhatsApp](../features/whatsapp.md).
 - **Plantillas de WhatsApp:** un mensaje que inicia la plataforma (fuera de las 24 horas desde que la persona escribió) usa una plantilla aprobada por Meta, registrada en `WhatsApp:Templates:<Nombre>` con el orden de sus variables ([whatsapp-plantillas](../operations/whatsapp-plantillas.md)).
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `using …Modules.<Módulo>` o un tipo de un módulo en el núcleo | el núcleo tiene que compilar sin él | `ModuleIsolationTests` |
+| Referenciar un módulo desde el núcleo o desde otro módulo | ambos deben compilar si se retira | el [arnés del cambio](../guides/reglas-del-cambio.md) reconoce referencias con el namespace completo, incluidos los cuatro dominios opcionales actuales. `ModuleIsolationTests` revisa los tipos compilados |
 | `if (channel == "whatsapp")` en el núcleo, o leer `WhatsApp:*` fuera de `Modules/WhatsApp` | el núcleo no conoce canales | la revisión (ningún test) |
-| Un controller de módulo sin `[FeatureGate]` de su catálogo | no se podría apagar | `ModuleControllersTests` |
+| Mezclar en un controller la ruta global instalada y la habilitación por organización, u omitir ambas | la disponibilidad depende del tipo de ruta | el arnés revisa la declaración y `ModuleControllersTests` comprueba el catálogo, la categoría y los permisos de las rutas globales |
 | Un texto del núcleo que nombra un módulo | quedaría al quitarlo | `CoreTextsNeutralTests` |
 | Algo de afuera que usa el módulo y no figura en su guía de retiro | el retiro rompería el build | `ModuleRemovalGuideTests` |
 | Un mensaje libre fuera de la ventana de 24 horas | Meta lo rechaza | la revisión (ningún test) |
@@ -46,7 +46,7 @@
 - **Webhook y outbox:** `Api/Modules/WhatsApp/Controllers/WhatsAppWebhookController.cs` e `Infrastructure/Modules/WhatsApp/WhatsAppChannelSender.cs`.
 
 ## Lo verifica
-- `ModuleIsolationTests` (E8): ninguna referencia del núcleo a un módulo, leída del IL.
+- `ModuleIsolationTests` (E8) comprueba que el núcleo y los demás módulos no dependan de un módulo opcional fuera de la composición.
 - `ModuleControllersTests` (E8): los controllers de un módulo declaran su módulo del catálogo y el núcleo no tiene ninguno.
 - `CoreTextsNeutralTests` (E12): los textos del núcleo no nombran un módulo, y un resto olvidado de un retiro falla.
 - `ModuleRemovalGuideTests` (E13): cada módulo instalado tiene su guía, con todo lo de afuera que deja de compilar sin él.

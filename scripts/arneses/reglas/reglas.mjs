@@ -6,6 +6,7 @@ import { revisarContactos } from './contactos.mjs';
 import { revisarTextos } from './textos.mjs';
 import { revisarListados, revisarCodigo } from './listados.mjs';
 import { revisarArquitectura } from './arquitectura.mjs';
+import { revisarModulos } from './modulos.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -14,7 +15,7 @@ const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRep
 
 // Conserva posiciones y saltos para ubicar llamadas partidas. Solo se inspeccionan
 // literales concretos de filtros, SQL, claves, horarios, formatos y catálogos.
-const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
+export const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
 const ocultar = valor => valor.replace(/[^\n]/g, ' ');
 
 export function inspeccionar(archivo, texto, tocada, codigos) {
@@ -69,6 +70,7 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     revisarTextos(archivo,codigo,buscar,marcar);
     revisarListados(archivo,codigo,buscar,marcar);
     revisarArquitectura(archivo,codigo,buscar,marcar);
+    revisarModulos(archivo,codigo,buscar,marcar);
   }
   return hallazgos;
 }

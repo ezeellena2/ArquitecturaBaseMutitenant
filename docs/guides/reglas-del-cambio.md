@@ -1,6 +1,6 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 27 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 30 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
@@ -47,7 +47,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 27 temas
+## Los 30 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -122,6 +122,41 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Persistencia EF](../rules/persistencia-ef.md) | Llamar a `ExecuteSqlRawAsync`, comparar `ConstraintName` con un literal o declarar `Get…` con `Task` en un puerto de lectura de persistencia | `EF.CompileQuery` y `EF.CompileAsyncQuery` pueden dejar a un conversor sin el contexto de la operación |
 | [API HTTP](../rules/api-http.md) | Registrar una ruta con `MapPost` o sus equivalentes, quitar el límite del cuerpo o exponer `DateTimeOffset` en un contrato | Un parámetro `[FromBody]` o `[FromQuery]` con nombre de tipo terminado en `Request` sin `HttpRequest` puede ser un modelo de Application. El test de arquitectura comprueba el tipo |
 | [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico o inyectar un reader o repositorio en un controller | El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
+
+### Módulos, módulos habilitados y duplicación
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Módulos](../rules/modulos.md) | El núcleo o un módulo importa tipos de otro módulo con el namespace completo. La composición en `Api/Program.cs` está permitida | Las referencias indirectas y la posibilidad de retirar cada módulo se comprueban con las pruebas de arquitectura |
+| [Módulos habilitados](../rules/modulos-habilitados.md) | Omitir la protección en un controller de módulo, mezclar `FeatureGate` con `InstalledModuleRoute` o aplicar esas restricciones al núcleo | Comparar el plan de la organización con un literal o quitar la protección en una clase parcial. Otra parte de la clase puede conservarla |
+| [Duplicación](../rules/duplicacion.md) | La prueba completa de arquitectura rechaza copias exactas de 100 tokens en el código de producción | El arnés estima el mismo umbral solo en los archivos del cambio. Muestra dónde están los dos tramos |
+
+## Qué pasa al apagar un módulo
+
+Una organización deja de usar Formularios. Sus datos y permisos siguen guardados. Si vuelve a habilitarlo, recupera el acceso según los permisos de cada persona. La ruta de gestión de Plataforma puede seguir disponible para administrarlo.
+
+```mermaid
+flowchart TD
+  A{"¿Qué ruta se pidió?"}
+  A -->|Organización| B["FeatureGate con acceso válido"]
+  B --> C{"¿Está habilitado el módulo?"}
+  C -->|No| D["404 · Módulo apagado"]
+  C -->|Sí| E{"¿Tiene el permiso?"}
+  A -->|Gestión de Plataforma| F["InstalledModuleRoute"]
+  F --> G{"¿Está disponible la ruta global?"}
+  G -->|No| H["404 · Ruta no disponible"]
+  G -->|Sí, con acceso de Plataforma| E
+  E -->|No| I["403 · Falta permiso"]
+  E -->|Sí| J["Se ejecuta la acción"]
+  style D fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style H fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style I fill:#fef3c7,stroke:#b45309,color:#78350f
+  style J fill:#dcfce7,stroke:#15803d,color:#14532d
+```
+
+**Retirar un módulo** implica sacar su código, sus registros y sus tablas. Para que el resto compile, Formularios y WhatsApp intercambian información mediante interfaces del núcleo. Por ejemplo, si necesitás los datos de un formulario desde otro módulo, buscá primero el puerto compartido.
+
+**Si copiás un bloque**, el aviso puede mencionar una parte intacta del mismo archivo. Al menos uno de los dos tramos debe tener un token en una línea que preparaste. Si el original está en otro archivo que quedó fuera del cambio, lo puede encontrar `DuplicateCodeTests` al revisar todo el código de producción.
 
 ## Cómo se consulta y se edita un rol
 

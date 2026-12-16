@@ -26,7 +26,9 @@ El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrat
 
 Si una línea agregada en C# contiene un posible código de país, moneda, zona o cultura, el arnés consulta los códigos de las semillas en una sola llamada a Git por corrida. Usa el índice en el hook, el commit en CI y HEAD como referencia en tickets. La revisión de JSON y del código compilado queda en `ReferenceDataHardcodeTests`.
 
-Consultá la [guía visual de los 27 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
+Para detectar posibles copias de 100 tokens, el arnés compara los archivos C# del cambio en memoria, sin lecturas adicionales de Git. Solo avisa si hay un token en una línea modificada de alguno de los dos tramos. El índice de coincidencias se descarta después de cada corrida. `DuplicateCodeTests` usa Roslyn y compara también con los archivos intactos.
+
+Consultá la [guía visual de los 30 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 
