@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
@@ -12,9 +13,33 @@ internal static class AssistantChannelProposalPolicy
     private static readonly ConversationProposedAction IgnoreAction = new(null, ConversationActionKind.Ignore, null, null, null, [], []);
     internal static readonly ConversationProposal Ignore = new([IgnoreAction]);
 
+    // Solo la misma ráfaga durable puede recuperar una propuesta. El contexto de trazas cambia entre copias.
+    internal static string? RecoveryKey(ConversationTurn turn, ConversationAgentConfig agent, bool manual)
+    {
+        if (turn.BurstDueAtUtc is not { Kind: DateTimeKind.Utc } dueAtUtc
+            || turn.Messages.LastOrDefault(message => message.IsIncoming)?.Id != turn.TurnId) return null;
+        var input = new
+        {
+            turn = turn with { TraceParent = null },
+            dueAtUtc,
+            manual,
+            agentId = agent.Identity?.Id,
+            agent.Version,
+            agent.KnowledgeVersion,
+        };
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input, AssistantChannelTurnBuilder.Json)));
+    }
+
     internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > TextLimits.LegalDocument) return null;
+        return Restore(text, turn, config);
+    }
+
+    // La copia autenticada ya pasó el límite del proveedor. El escape JSON puede ampliar su representación
+    // sin cambiar la respuesta. Se revalidan igualmente las acciones y el contexto actual del canal.
+    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config)
+    {
         ConversationProposal? supplied;
         try { supplied = JsonSerializer.Deserialize<ConversationProposal>(text, AssistantChannelTurnBuilder.Json); }
         catch (JsonException) { return null; }

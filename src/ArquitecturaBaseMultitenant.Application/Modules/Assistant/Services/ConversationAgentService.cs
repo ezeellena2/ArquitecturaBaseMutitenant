@@ -17,7 +17,7 @@ internal sealed class ConversationAgentService(AssistantChannelContextResolver c
     AssistantChannelExecutionRequester runtime, ITenantContext tenant, TimeProvider clock, ILogger<ConversationAgentService> logger) : IAssistantConversationChannelService
 {
     public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct) =>
-        OperationLog.RunAsync<ConversationProposal>(logger, clock, "AssistantChannelPropose", () => ProposeCoreAsync(turn, ct));
+        OperationLog.RunAsync<ConversationProposal>(logger, clock, "AssistantChannelPropose", () => ProposeCoreAsync(turn, false, ct));
 
     public Task<Result<string>> SuggestReplyAsync(ConversationTurn turn, CancellationToken ct) =>
         OperationLog.RunAsync<string>(logger, clock, "AssistantChannelSuggest", async () =>
@@ -26,13 +26,13 @@ internal sealed class ConversationAgentService(AssistantChannelContextResolver c
             {
                 AllowedActions = turn.AllowedActions.Where(item => item.Kind is ConversationActionKind.AnswerFromKnowledge
                     or ConversationActionKind.ExactReply or ConversationActionKind.Ignore).ToArray(),
-            }, ct);
+            }, true, ct);
             if (suggested.IsFailure) return suggested.Error;
             return suggested.Value.Actions.FirstOrDefault(action => !string.IsNullOrWhiteSpace(action.Reply))?.Reply
                 ?? string.Empty;
         });
 
-    private async Task<Result<ConversationProposal>> ProposeCoreAsync(ConversationTurn turn, CancellationToken ct)
+    private async Task<Result<ConversationProposal>> ProposeCoreAsync(ConversationTurn turn, bool manual, CancellationToken ct)
     {
         var oldestUtc = clock.GetUtcNow().UtcDateTime.AddHours(-24);
         var window = AssistantChannelTurnBuilder.StableMessages(turn.Messages.Where(message => message.AtUtc > oldestUtc).ToArray(), turn.TurnId);
@@ -51,6 +51,6 @@ internal sealed class ConversationAgentService(AssistantChannelContextResolver c
         turn = turn with { AllowedActions = allowed };
 
         var binding = new AssistantFinancialBinding(null, Access.Business, tenantId, turn.ChannelId, turn.ChannelConversationId);
-        return await runtime.ExecuteAsync(turn, binding, place, agent.Value, ct);
+        return await runtime.ExecuteAsync(turn, binding, place, agent.Value, manual, ct);
     }
 }

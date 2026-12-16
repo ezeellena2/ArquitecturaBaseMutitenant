@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -56,6 +57,8 @@ public sealed class AssistantConversationAgentTests
         var channelId = Guid.CreateVersion7();
         await ExpireBeforeProviderAsync(session.Host.Services, tenantId, CreateTurn(session.Host.Services, channelId, "Entrada vencida"));
         var turns = Enumerable.Range(1, 3).Select(i => CreateTurn(session.Host.Services, channelId, $"Contexto de conversación {i}")).ToArray();
+        var input = Assert.Single(turns[2].Messages);
+        turns[2] = turns[2] with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
         var pending = turns.Select(turn => ProposeAsync(session.Host.Services, tenantId, turn)).ToArray();
         try
         {
@@ -79,6 +82,15 @@ public sealed class AssistantConversationAgentTests
 
         var finishedReplay = await ProposeAsync(session.Host.Services, tenantId, turns[0]);
         Assert.Equal(ConversationAgentErrors.UncertainCode, finishedReplay.Error.Code);
+        // Otro alcance retoma la ráfaga tras la liquidación y antes de escribir el chat.
+        var recovered = await ProposeAsync(session.Host.Services, tenantId, turns[2]);
+        Assert.True(recovered.IsSuccess, recovered.Error.Code);
+        Assert.Equal("Respuesta corta", Assert.Single(recovered.Value.Actions).Reply);
+        var stale = await ProposeAsync(session.Host.Services, tenantId, turns[2] with { BurstDueAtUtc = input.AtUtc.AddSeconds(1) });
+        Assert.Equal(ConversationAgentErrors.UncertainCode, stale.Error.Code);
+        var changed = await ProposeAsync(session.Host.Services, tenantId, turns[2] with { Messages = [input with { Text = "Otra entrada" }] });
+        Assert.Equal(ConversationAgentErrors.UncertainCode, changed.Error.Code);
+        await AssertReceiptIsolationAsync(session.Host.Services, tenantId, turns[2]);
         Assert.Equal(3, probe.Contexts.Count);
         using var scope = session.Host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -86,6 +98,27 @@ public sealed class AssistantConversationAgentTests
             && row.ChannelId == channelId && row.UserId == null && row.BudgetMonthId != null
             && row.State == AssistantFinancialState.Completed, Ct));
         Assert.False(await db.Set<AssistantPlatformKeyDailyQuota>().AnyAsync(row => row.OrganizationId == tenantId, Ct));
+    }
+
+    private static async Task AssertReceiptIsolationAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var draft = await services.GetRequiredService<IConversationAgent>().SuggestReplyAsync(turn, Ct);
+        Assert.Equal(ConversationAgentErrors.UncertainCode, draft.Error.Code);
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var receipt = await db.Set<AssistantDocumentWorkResult>().SingleAsync(row => row.Id == turn.TurnId, Ct);
+        Assert.InRange(receipt.ExpiresAtUtc, now.AddHours(23), now.AddHours(24));
+        var config = await services.GetRequiredService<IChannelCapabilityReadOnlyScope>()
+            .RunForChannelAsync<IConversationAgentReader, Result<ConversationAgentConfig>>(
+                (reader, token) => reader.GetRuntimeAsync(turn.AgentId, token), Ct);
+        var key = AssistantChannelProposalPolicy.RecoveryKey(turn, config.Value, false);
+        var results = services.GetRequiredService<IAssistantDocumentWorkResultRepository>();
+        Assert.Null(await results.FindAsync(turn.TurnId, now, Ct));
+        Assert.NotNull(await results.FindAsync(turn.TurnId, now, Ct, key));
+        Assert.Null(await results.FindAsync(turn.TurnId, receipt.ExpiresAtUtc, Ct, key));
     }
 
     [Fact]

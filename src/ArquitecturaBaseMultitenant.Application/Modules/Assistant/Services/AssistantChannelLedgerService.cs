@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
@@ -57,16 +58,27 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
             token => channel.FinishAuthoringAsync(AssistantChannelWorkIdentity.From(turn), binding, lease, succeeded, token),
             CommitPolicy.OnSuccess, ct));
 
+    public Task<Result<string?>> ReplayProposalAsync(ConversationTurn turn, AssistantFinancialBinding binding, string recoveryKey,
+        CancellationToken ct) =>
+        OperationLog.RunAsync<string?>(logger, clock, "AssistantChannelReplayProposal", () =>
+            channel.ReplayResultAsync(AssistantChannelWorkIdentity.From(turn), binding, ct, recoveryKey));
+
     public Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
-        bool validProposal, CancellationToken ct) =>
-        FinishCoreAsync(AssistantChannelWorkIdentity.From(turn), binding, response, validProposal, ct);
+        ConversationProposal? proposal, string? recoveryKey, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantChannelFinish", () =>
+        {
+            var receipt = recoveryKey is not null && proposal is not null
+                ? JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json) : null;
+            return unitOfWork.ExecuteInTransactionAsync(token => channel.FinishAsync(AssistantChannelWorkIdentity.From(turn),
+                binding, response, proposal is not null, token, receipt, recoveryKey), CommitPolicy.OnSuccess, ct);
+        });
 
     public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelProviderResponse response, bool succeeded, CancellationToken ct) =>
         FinishCoreAsync(turn, binding, response, succeeded, ct);
 
     public Task<Result<string?>> ReplayDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct) =>
-        OperationLog.RunAsync<string?>(logger, clock, "AssistantChannelReplayDocument", () => channel.ReplayDocumentAsync(turn, binding, ct));
+        OperationLog.RunAsync<string?>(logger, clock, "AssistantChannelReplayDocument", () => channel.ReplayResultAsync(turn, binding, ct));
 
     public Task<Result> FinishDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
         string? validatedResult, CancellationToken ct) =>

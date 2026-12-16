@@ -28,7 +28,8 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
         var history = await reader.ListHistoryAsync(chat.Id, message.MessageId, nowUtc - WhatsAppChatBase.Window, ct);
         if (history.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != message.MessageId) return null;
         if (await RecipientAsync(chat, ct) is not { } recipient) return null;
-        return await BuildAsync(chat, trigger, recipient, history, config, nowUtc, ct);
+        var prepared = await BuildAsync(chat, trigger, recipient, history, config, nowUtc, ct);
+        return prepared is null ? null : prepared with { Turn = prepared.Turn with { BurstDueAtUtc = message.DueAtUtc } };
     }
 
     internal Task<WhatsAppPreparedConversationTurn?> BuildDocumentAsync(WhatsAppChat chat, ConversationTurnMessage trigger,

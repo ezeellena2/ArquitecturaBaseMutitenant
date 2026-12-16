@@ -22,6 +22,9 @@ public sealed record ConversationTurn(
     /// <summary>Asistente que resolvió el canal. Si falta, el módulo Assistant usa el principal.</summary>
     public Guid? AgentId { get; init; }
 
+    /// <summary>El canal habilita la recuperación únicamente al volver a procesar esta ráfaga durable.</summary>
+    internal DateTime? BurstDueAtUtc { get; init; }
+
     public override string ToString() => nameof(ConversationTurn);
 }
 

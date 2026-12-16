@@ -13,27 +13,29 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal sealed class AssistantDocumentWorkResultRepository(ApplicationDbContext db, ITenantContext tenant, IDataProtectionProvider protection)
     : IAssistantDocumentWorkResultRepository
 {
-    public async Task<string?> FindAsync(Guid operationId, DateTime nowUtc, CancellationToken ct)
+    public async Task<string?> FindAsync(Guid operationId, DateTime nowUtc, CancellationToken ct, string? proposalKey = null)
     {
         var scope = tenant.RequiredTenantId;
         var ciphertext = await db.Set<AssistantDocumentWorkResult>().AsNoTracking()
             .Where(row => row.TenantId == scope && row.Id == operationId && row.ExpiresAtUtc > nowUtc)
             .Select(row => row.ProtectedResult).SingleOrDefaultAsync(ct);
         if (ciphertext is null) return null;
-        try { return Encoding.UTF8.GetString(For(scope, operationId).Unprotect(ciphertext)); }
+        try { return Encoding.UTF8.GetString(For(scope, operationId, proposalKey).Unprotect(ciphertext)); }
         catch (CryptographicException) { return null; }
     }
 
-    public void Add(Guid operationId, string validatedResult, DateTime nowUtc)
+    public void Add(Guid operationId, string validatedResult, DateTime nowUtc, string? proposalKey = null)
     {
         db.RequireTransaction();
         var scope = tenant.RequiredTenantId;
         var retention = AssistantSnapshotRetentionIndex.Create(operationId, scope, nowUtc);
-        var encrypted = For(scope, operationId).Protect(Encoding.UTF8.GetBytes(validatedResult));
+        var encrypted = For(scope, operationId, proposalKey).Protect(Encoding.UTF8.GetBytes(validatedResult));
         db.Add(AssistantDocumentWorkResult.Create(operationId, encrypted, retention.ExpiresAtUtc));
         db.Add(retention);
     }
 
-    private IDataProtector For(Guid scope, Guid operationId) =>
-        protection.CreateProtector("ArquitecturaBaseMultitenant.Assistant.DocumentWorkResult.v1", scope.ToString("N"), operationId.ToString("N"));
+    private IDataProtector For(Guid scope, Guid operationId, string? proposalKey) => proposalKey is null
+        ? protection.CreateProtector("ArquitecturaBaseMultitenant.Assistant.DocumentWorkResult.v1", scope.ToString("N"), operationId.ToString("N"))
+        : protection.CreateProtector("ArquitecturaBaseMultitenant.Assistant.ChannelProposal.v1", scope.ToString("N"),
+            operationId.ToString("N"), proposalKey);
 }

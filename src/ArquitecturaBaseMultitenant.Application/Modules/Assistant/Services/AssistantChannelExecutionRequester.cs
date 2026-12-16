@@ -15,8 +15,11 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
     TimeProvider clock, IOptions<AssistantOptions> options)
 {
     internal async Task<Result<ConversationProposal>> ExecuteAsync(ConversationTurn turn, AssistantFinancialBinding binding,
-        AssistantRequestPlace place, ConversationAgentConfig agent, CancellationToken ct)
+        AssistantRequestPlace place, ConversationAgentConfig agent, bool manual, CancellationToken ct)
     {
+        var recoveryKey = AssistantChannelProposalPolicy.RecoveryKey(turn, agent, manual);
+        if (recoveryKey is not null && await ReplayAsync(turn, binding, agent, recoveryKey, ct) is { } replay) return replay;
+
         var configured = await models.ResolveAsync(ct);
         if (configured.IsFailure)
             return configured.Error.Code == ConversationAgentErrors.UnavailableCode ? configured.Error : ConversationAgentErrors.ProviderFailed;
@@ -34,6 +37,9 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         var admitted = await AdmitAsync(turn, binding, model, place, ct);
         if (admitted.IsFailure) return ChannelError(admitted.Error);
         var previous = admitted.Value;
+        // Otra copia pudo liquidar entre la lectura anterior y el bloqueo de admisión.
+        if (previous.IsTerminal && previous.Id == turn.TurnId && recoveryKey is not null)
+            return await ReplayAsync(turn, binding, agent, recoveryKey, ct) ?? ConversationAgentErrors.Uncertain;
         if (previous.IsTerminal) return previous.CallSequence > 0 ? ConversationAgentErrors.Uncertain : ConversationAgentErrors.ProviderFailed;
         if (previous.CallStarted)
             return previous.DeadlineAtUtc > clock.GetUtcNow().UtcDateTime ? ConversationAgentErrors.Retryable : ConversationAgentErrors.Uncertain;
@@ -49,12 +55,22 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { response = new(null, null, AssistantErrors.ProviderUncertainCode); }
         using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
         var proposal = response.FailureCode is null ? AssistantChannelProposalPolicy.Parse(response.Text, turn, agent) : null;
-        var finished = await ledger.FinishAsync(turn, binding, response, proposal is not null, finish.Token);
+        var finished = await ledger.FinishAsync(turn, binding, response, proposal, recoveryKey, finish.Token);
         if (finished.IsFailure) return ConversationAgentErrors.Uncertain;
         await settings.RecordProviderOutcomeAsync(model.Binding.Mode, response.FailureCode, model.Version, finish.Token);
         if (proposal is not null) return proposal;
         return response.FailureCode == AssistantErrors.ProviderUncertainCode
             ? ConversationAgentErrors.Uncertain : ConversationAgentErrors.ProviderFailed;
+    }
+
+    private async Task<Result<ConversationProposal>?> ReplayAsync(ConversationTurn turn, AssistantFinancialBinding binding,
+        ConversationAgentConfig agent, string recoveryKey, CancellationToken ct)
+    {
+        var replay = await ledger.ReplayProposalAsync(turn, binding, recoveryKey, ct);
+        if (replay.IsFailure) return replay.Error;
+        if (replay.Value is not { } stored) return null;
+        return AssistantChannelProposalPolicy.Restore(stored, turn, agent) is { } recovered
+            ? recovered : ConversationAgentErrors.Uncertain;
     }
 
     private static Error ChannelError(Error error) => error.Code switch

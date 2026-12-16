@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -10,6 +11,46 @@ public sealed class AssistantChannelProposalTests
 {
     private static readonly DateTime Now = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
     private static readonly ConversationAgentInboxLimits Limits = new(400, 20, 2, null);
+
+    [Fact]
+    public void The_provider_limit_does_not_reject_the_same_authenticated_proposal_after_unicode_escaping()
+    {
+        var config = new ConversationAgentConfig(null, [], new(Limits, Limits), 1, null, null);
+        var turn = Turn(ConversationActionKind.AnswerFromKnowledge);
+        var reply = new string('ñ', TextLimits.LegalDocument / 5);
+        var raw = $$"""
+            {"actions":[{"kind":"AnswerFromKnowledge","reply":"{{reply}}","used":[],"prefill":[]}]}
+            """;
+        var valid = AssistantChannelProposalPolicy.Parse(raw, turn, config);
+        Assert.NotNull(valid);
+        var receipt = JsonSerializer.Serialize(valid, AssistantChannelTurnBuilder.Json);
+        Assert.True(receipt.Length > TextLimits.LegalDocument);
+        Assert.Null(AssistantChannelProposalPolicy.Parse(receipt, turn, config));
+        Assert.Null(AssistantChannelProposalPolicy.Restore(receipt, turn with { AllowedActions = [] }, config));
+        var restored = AssistantChannelProposalPolicy.Restore(receipt, turn, config);
+        Assert.NotNull(restored);
+        Assert.Equal(reply, Assert.Single(restored.Actions).Reply);
+    }
+
+    [Fact]
+    public void Recovery_is_bound_to_one_recipient_inbox_burst_and_agent_configuration()
+    {
+        var config = new ConversationAgentConfig(null, [], new(Limits, Limits), 1, null, null);
+        var original = Turn(ConversationActionKind.AnswerFromKnowledge);
+        var turn = original with { TurnId = original.Messages[0].Id, BurstDueAtUtc = Now };
+        string? Key(ConversationTurn value) => AssistantChannelProposalPolicy.RecoveryKey(value, config, false);
+        var key = Key(turn);
+        Assert.NotNull(key);
+        Assert.Null(Key(original));
+        Assert.Equal(key, Key(turn with { TraceParent = "Otra copia" }));
+        Assert.NotEqual(key, Key(turn with { Recipient = StructuredRecipient.Contact(Guid.NewGuid()) }));
+        Assert.NotEqual(key, Key(turn with { Recipient = StructuredRecipient.Member(Guid.NewGuid()) }));
+        Assert.NotEqual(key, Key(turn with { Inbox = StructuredConversationInbox.Internal }));
+        Assert.NotEqual(key, Key(turn with { ChannelConversationId = Guid.NewGuid() }));
+        Assert.NotEqual(key, Key(turn with { AgentId = Guid.NewGuid() }));
+        Assert.NotEqual(key, AssistantChannelProposalPolicy.RecoveryKey(turn, config with { Version = 2 }, false));
+        Assert.NotEqual(key, AssistantChannelProposalPolicy.RecoveryKey(turn, config, true));
+    }
 
     [Fact]
     public void Keeps_the_latest_ten_messages_in_stable_order()

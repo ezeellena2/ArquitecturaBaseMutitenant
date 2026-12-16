@@ -68,7 +68,8 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         return Result.Success();
     }
 
-    internal async Task<Result<string?>> ReplayDocumentAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding, CancellationToken ct)
+    internal async Task<Result<string?>> ReplayResultAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
+        CancellationToken ct, string? proposalKey = null)
     {
         var work = await turns.GetWorkAsync(turn.TurnId, false, ct);
         if (work is null) return Result.Success<string?>(null);
@@ -77,19 +78,20 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         if (!work.IsTerminal)
             return work.CallStarted && work.DeadlineAtUtc > now ? ConversationAgentErrors.Retryable : Result.Success<string?>(null);
         if (work.Status != AssistantTurnStatus.Complete
-            || await documentResults.FindAsync(turn.TurnId, now, ct) is not { } stored) return ConversationAgentErrors.Uncertain;
+            || await documentResults.FindAsync(turn.TurnId, now, ct, proposalKey) is not { } stored) return ConversationAgentErrors.Uncertain;
         return stored;
     }
 
     internal async Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
-        AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct, string? validatedDocument = null)
+        AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct, string? validatedResult = null,
+        string? proposalKey = null)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
         var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
         if (work is null || !Matches(work, binding) || work.OffersChannelAuthoring()) return AssistantErrors.TurnNotFound;
         var settled = await finalizer.FinishAsync(work, binding, response, validProposal, ct);
-        if (settled.IsSuccess && validatedDocument is not null)
-            documentResults.Add(turn.TurnId, validatedDocument, clock.GetUtcNow().UtcDateTime);
+        if (settled.IsSuccess && validatedResult is not null)
+            documentResults.Add(turn.TurnId, validatedResult, clock.GetUtcNow().UtcDateTime, proposalKey);
         return settled;
     }
 
