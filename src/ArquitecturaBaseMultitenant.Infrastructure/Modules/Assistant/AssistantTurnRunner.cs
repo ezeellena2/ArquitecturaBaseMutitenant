@@ -426,7 +426,7 @@ internal sealed partial class AssistantTurnRunner(
                 : await notifier.SubscribeStopAsync(candidate.TurnId, execution.Token);
             while (!execution.IsCancellationRequested)
             {
-                var wait = NextMonitorWait(renewedAt);
+                var wait = options.Value.LeaseHeartbeatInterval - clock.GetElapsedTime(renewedAt);
                 if (wait > TimeSpan.Zero)
                 {
                     if (subscription is not null) await subscription.WaitAsync(wait, execution.Token);
@@ -437,25 +437,21 @@ internal sealed partial class AssistantTurnRunner(
                 if (actor.IsFailure) { execution.Cancel(); break; }
                 using var entered = scope.ServiceProvider.GetRequiredService<IExecutionActorScope>().Enter(actor.Value);
                 var service = scope.ServiceProvider.GetRequiredService<IAssistantTurnService>();
-                var checkedTurn = await service.CheckExecutionAsync(candidate.TurnId, lease, execution.Token);
-                if (checkedTurn.IsFailure || !checkedTurn.Value) { execution.Cancel(); break; }
-                if (clock.GetElapsedTime(renewedAt) >= options.Value.LeaseHeartbeatInterval)
+                if (clock.GetElapsedTime(renewedAt) < options.Value.LeaseHeartbeatInterval)
                 {
-                    var renewed = await service.HeartbeatAsync(candidate.TurnId, lease, execution.Token);
-                    if (renewed.IsFailure) { execution.Cancel(); break; }
-                    renewedAt = clock.GetTimestamp();
+                    // La señal de Detener sólo despierta. El estado confirmado decide si se cancela.
+                    var checkedTurn = await service.CheckExecutionAsync(candidate.TurnId, lease, execution.Token);
+                    if (checkedTurn.IsFailure || !checkedTurn.Value) { execution.Cancel(); break; }
+                    continue;
                 }
+                // La renovación valida identidad, autorización, privacidad, plazo, Detener y la reserva bajo lock.
+                var renewed = await service.HeartbeatAsync(candidate.TurnId, lease, execution.Token);
+                if (renewed.IsFailure) { execution.Cancel(); break; }
+                renewedAt = clock.GetTimestamp();
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { ExceptionLog.Write(logger, "AssistantTurn", exception); execution.Cancel(); }
-    }
-
-    private TimeSpan NextMonitorWait(long renewedAt)
-    {
-        var untilHeartbeat = options.Value.LeaseHeartbeatInterval - clock.GetElapsedTime(renewedAt);
-        if (untilHeartbeat <= TimeSpan.Zero) return TimeSpan.Zero;
-        return untilHeartbeat < options.Value.ExecutionCheckInterval ? untilHeartbeat : options.Value.ExecutionCheckInterval;
     }
 
     private static async Task GenerateTitleAsync(IServiceProvider services, IAssistantTurnService service,

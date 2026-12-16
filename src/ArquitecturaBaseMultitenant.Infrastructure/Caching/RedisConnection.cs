@@ -57,10 +57,11 @@ internal sealed class RedisConnection(IOptions<CacheOptions> options) : IDisposa
         }
     }
 
-    internal async Task<(IAsyncDisposable? Subscription, string? FailureExceptionType)> TrySubscribeLiteralAsync(
+    internal async Task<(LiteralSubscription? Subscription, string? FailureExceptionType)> TrySubscribeLiteralAsync(
         string channel,
         Action<string> onMessage,
-        Action<string>? onUnsubscribeFailure = null)
+        Action<string>? onUnsubscribeFailure = null,
+        Action? onRestored = null)
     {
         try
         {
@@ -75,7 +76,9 @@ internal sealed class RedisConnection(IOptions<CacheOptions> options) : IDisposa
                     onMessage(message.Message.ToString());
                 }
             });
-            return (new LiteralSubscription(queue, onUnsubscribeFailure), null);
+            var subscription = new LiteralSubscription(connection, channel, queue, onUnsubscribeFailure, onRestored);
+            if (onRestored is not null) connection.ConnectionRestored += subscription.OnRestored;
+            return (subscription, null);
         }
         catch (Exception exception) when (IsTransientFailure(exception))
         {
@@ -89,12 +92,21 @@ internal sealed class RedisConnection(IOptions<CacheOptions> options) : IDisposa
     private static async Task<IConnectionMultiplexer> ConnectAsync(CacheOptions options) =>
         await ConnectionMultiplexer.ConnectAsync(Configuration(options));
 
-    private sealed class LiteralSubscription(ChannelMessageQueue queue, Action<string>? onUnsubscribeFailure) : IAsyncDisposable
+    internal sealed class LiteralSubscription(IConnectionMultiplexer connection, string channel, ChannelMessageQueue queue,
+        Action<string>? onUnsubscribeFailure, Action? onRestored) : IAsyncDisposable
     {
+        internal bool IsConnected => connection.GetSubscriber().IsConnected(RedisChannel.Literal(channel));
+
+        internal void OnRestored(object? sender, ConnectionFailedEventArgs args)
+        {
+            if (args.ConnectionType == ConnectionType.Subscription) onRestored?.Invoke();
+        }
+
         public async ValueTask DisposeAsync()
         {
             try
             {
+                if (onRestored is not null) connection.ConnectionRestored -= OnRestored;
                 await queue.UnsubscribeAsync().ConfigureAwait(false);
             }
             catch (Exception exception) when (IsTransientFailure(exception))

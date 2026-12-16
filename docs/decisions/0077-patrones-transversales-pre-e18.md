@@ -20,8 +20,8 @@
 - `AssistantStreamResult` y `AssistantTurnRunner.MonitorAsync` dejan de sondear PostgreSQL cada `100 ms` y `200 ms`.
 - Nace `IAssistantTurnNotifier`, en `Application/Modules/Assistant/Interfaces/Integrations/`, implementado en Infrastructure con dos vías complementarias sin estado de negocio:
   1. notificación inmediata en memoria para los lectores/ejecutores de la misma copia;
-  2. publicación liviana por Redis Pub/Sub (`mt:assistant:turn:{turnId}`, llevando únicamente la señal técnica `"frame"` o `"stop"`, nunca texto, prompts ni datos personales) para despertar otra copia.
-- PostgreSQL sigue siendo la única fuente de verdad y seguridad: al despertarse por señal —o al cumplirse el intervalo de respaldo espaciado (`2 s`), que mantiene el funcionamiento completo sin Redis ([ADR 0058](0058-sin-redis-la-copia-sigue-en-el-trafico.md))—, el lector vuelve a ejecutar las validaciones de autorización y privacidad antes de emitir tramas, y `MonitorAsync` revalida al actor.
+  2. publicación liviana por Redis Pub/Sub (`mt:assistant:turn:{turnId}`, llevando únicamente la señal técnica `"u"` o `"s"` (también acepta `"frame"` y `"stop"`), nunca texto, prompts ni datos personales) para despertar otra copia.
+- **Enmienda del 16/12/2026.** Retiramos los dos sondeos cada 2 s. El lector se despierta por señal o reconexión y reautoriza antes de emitir tramas. Hay una única lectura al plazo del turno más el cierre. Solo si falta la suscripción remota, el latido HTTP de un lector activo también comprueba el turno ([ADR 0058](0058-sin-redis-la-copia-sigue-en-el-trafico.md)). El monitor controla Detener por señal y revalida al renovar la reserva del turno.
 - Las lecturas internas de espera que no devuelven tramas nuevas ni cambio terminal no emiten `OperationLog` de nivel `Information`.
 
 ### 2. Descubrimiento previo obligatorio en todo trabajo recurrente multi-organización (`KAN-456`)

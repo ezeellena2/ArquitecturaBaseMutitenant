@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// <summary>
 /// Notificador de turnos activos del Asistente en dos vías sin estado de negocio (<c>ADR 0077 §1</c>, <c>KAN-455</c>):
 /// señal inmediata en memoria dentro de la misma copia y Redis Pub/Sub (<c>mt:assistant:turn:{turnId}</c>, payload fijo
-/// <c>"u"</c> o <c>"s"</c> sin PII) entre réplicas, degradando sin fallar al sondeo espaciado de 2 s cuando Redis no responde
+/// <c>"u"</c> o <c>"s"</c> sin PII) entre réplicas, con respaldo durante una caída de Redis
 /// (<c>ADR 0058</c>).
 /// </summary>
 internal sealed partial class RedisAssistantTurnNotifier(
@@ -60,13 +60,14 @@ internal sealed partial class RedisAssistantTurnNotifier(
         var hub = _hubs.GetOrAdd(turnId, static _ => new TurnHub());
         hub.Add(subscriber);
 
-        IAsyncDisposable? remoteSubscription = null;
+        RedisConnection.LiteralSubscription? remoteSubscription = null;
         if (redis is not null)
         {
             var (subscription, failureType) = await redis.TrySubscribeLiteralAsync(
                     ChannelName(turnId),
                     payload => OnRedisMessage(subscriber, payload),
-                    unsubscribeFailure => LogSubscribeFallback(logger, unsubscribeFailure))
+                    unsubscribeFailure => LogSubscribeFallback(logger, unsubscribeFailure),
+                    wakeOnUpdate ? () => subscriber.Signal(isStop: false) : null)
                 .ConfigureAwait(false);
             remoteSubscription = subscription;
             if (failureType is not null)
@@ -242,9 +243,10 @@ internal sealed partial class RedisAssistantTurnNotifier(
         RedisAssistantTurnNotifier owner,
         Guid turnId,
         LocalSubscriber subscriber,
-        IAsyncDisposable? remoteSubscription) : IAssistantTurnSignalSubscription
+        RedisConnection.LiteralSubscription? remoteSubscription) : IAssistantTurnSignalSubscription
     {
         private int _disposed;
+        public bool RemoteUnavailable => remoteSubscription?.IsConnected != true;
 
         public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
             subscriber.WaitAsync(timeout, cancellationToken);
@@ -260,9 +262,9 @@ internal sealed partial class RedisAssistantTurnNotifier(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Assistant turn Redis signal publish skipped; spaced fallback remains active: {ExceptionType}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Assistant turn Redis signal publish skipped; local signal remains active: {ExceptionType}")]
     private static partial void LogPublishFallback(ILogger logger, string exceptionType);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Assistant turn Redis signal subscription fell back to spaced polling: {ExceptionType}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Assistant turn Redis signal subscription unavailable: {ExceptionType}")]
     private static partial void LogSubscribeFallback(ILogger logger, string exceptionType);
 }

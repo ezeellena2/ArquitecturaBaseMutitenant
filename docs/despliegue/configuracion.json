@@ -376,21 +376,6 @@
       "tarea": null
     },
     {
-      "clave": "Assistant:ExecutionCheckInterval",
-      "grupo": "Asistente",
-      "descripcion": "Cada cuánto se revisa la ejecución de un turno.",
-      "tipo": "TimeSpan",
-      "defecto": "00:00:02",
-      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
-      "secreto": false,
-      "obligatoriaEnProduccion": false,
-      "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
-      "enLocal": "no hace falta",
-      "estado": "existe",
-      "tarea": null
-    },
-    {
       "clave": "Assistant:FinalizationTimeout",
       "grupo": "Asistente",
       "descripcion": "Plazo para cerrar un turno.",
@@ -501,21 +486,6 @@
       "descripcion": "Cada cuánto el stream de respuesta manda una señal de vida.",
       "tipo": "TimeSpan",
       "defecto": "00:00:15",
-      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
-      "secreto": false,
-      "obligatoriaEnProduccion": false,
-      "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
-      "enLocal": "no hace falta",
-      "estado": "existe",
-      "tarea": null
-    },
-    {
-      "clave": "Assistant:StreamPollInterval",
-      "grupo": "Asistente",
-      "descripcion": "Cada cuánto el stream revisa si hay texto nuevo.",
-      "tipo": "TimeSpan",
-      "defecto": "00:00:02",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
       "secreto": false,
       "obligatoriaEnProduccion": false,

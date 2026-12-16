@@ -17,5 +17,8 @@ public interface IAssistantTurnNotifier
 
 public interface IAssistantTurnSignalSubscription : IAsyncDisposable
 {
+    /// <summary>La copia lectora no tiene una suscripción remota operativa.</summary>
+    bool RemoteUnavailable { get; }
+
     Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken);
 }

@@ -35,11 +35,15 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
         var clock = http.RequestServices.GetRequiredService<TimeProvider>();
         var options = http.RequestServices.GetRequiredService<IOptions<AssistantOptions>>().Value;
         var lastHeartbeat = clock.GetTimestamp();
+        long? started = lastHeartbeat;
         var sequence = -1;
         var queue = new AssistantStreamQueue(admission.TurnId, http.RequestServices.GetRequiredService<IAssistantTurnQueueService>());
         await using var subscription = notifier is null ? null : await notifier.SubscribeUpdatesAsync(admission.TurnId, ct);
         while (!ct.IsCancellationRequested)
         {
+            // Una lectura al plazo recupera una última señal perdida. La espera en cola puede superar ese plazo.
+            if (started is { } since && clock.GetElapsedTime(since) >= options.TurnTimeout + options.FinalizationTimeout)
+                started = null;
             var read = await service.ReadAsync(admission.TurnId, sequence, ct);
             if (read.IsFailure)
             {
@@ -71,26 +75,33 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
                 await http.Response.Body.FlushAsync(ct);
                 lastHeartbeat = clock.GetTimestamp();
             }
-            if (clock.GetElapsedTime(lastHeartbeat) >= options.StreamHeartbeatInterval)
-            {
-                await http.Response.WriteAsync(": heartbeat\n\n", ct);
-                await http.Response.Body.FlushAsync(ct);
-                lastHeartbeat = clock.GetTimestamp();
-            }
-            var wait = NextStreamWait(clock, lastHeartbeat, options);
-            if (wait > TimeSpan.Zero)
-            {
-                if (subscription is not null) await subscription.WaitAsync(wait, ct);
-                else await Task.Delay(wait, clock, ct);
-            }
+            lastHeartbeat = await WaitForUpdateAsync(http, subscription, clock, options, started, lastHeartbeat, ct);
         }
     }
 
-    private static TimeSpan NextStreamWait(TimeProvider clock, long lastHeartbeat, AssistantOptions options)
+    // Un latido mantiene abierta la conexión HTTP. Con Redis disponible no provoca lecturas de PostgreSQL.
+    private static async Task<long> WaitForUpdateAsync(HttpContext http, IAssistantTurnSignalSubscription? subscription,
+        TimeProvider clock, AssistantOptions options, long? started, long lastHeartbeat, CancellationToken ct)
     {
-        var untilHeartbeat = options.StreamHeartbeatInterval - clock.GetElapsedTime(lastHeartbeat);
-        if (untilHeartbeat <= TimeSpan.Zero) return TimeSpan.Zero;
-        return untilHeartbeat < options.StreamPollInterval ? untilHeartbeat : options.StreamPollInterval;
+        while (true)
+        {
+            var wait = options.StreamHeartbeatInterval - clock.GetElapsedTime(lastHeartbeat);
+            if (started is { } since)
+            {
+                var remaining = options.TurnTimeout + options.FinalizationTimeout - clock.GetElapsedTime(since);
+                if (remaining <= TimeSpan.Zero) return lastHeartbeat;
+                if (wait > remaining) wait = remaining;
+            }
+            if (wait > TimeSpan.Zero)
+            {
+                if (subscription is null) await Task.Delay(wait, clock, ct);
+                else if (await subscription.WaitAsync(wait, ct)) return lastHeartbeat;
+            }
+            await http.Response.WriteAsync(": heartbeat\n\n", ct);
+            await http.Response.Body.FlushAsync(ct);
+            lastHeartbeat = clock.GetTimestamp();
+            if (subscription is null || subscription.RemoteUnavailable) return lastHeartbeat;
+        }
     }
 }
 /// <summary>
