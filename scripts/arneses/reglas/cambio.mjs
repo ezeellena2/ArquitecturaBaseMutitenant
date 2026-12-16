@@ -2,13 +2,14 @@ import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
+import { esDocumento, revisarDocumento, revisarDestinos } from './documentacion.mjs';
 import { detectorDeCopias } from './duplicacion.mjs';
 import { esControlador } from './http.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
 
 function esFuente(archivo) {
-  return /^src\/.*\.cs$/.test(archivo) && !archivo.includes('/Migrations/');
+  return /^(?:src|tests)\/.*\.cs$/.test(archivo) && !/\/(?:Migrations|bin|obj)\//.test(archivo);
 }
 
 const protecciones = [
@@ -30,11 +31,13 @@ const marcasController = [
 export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorDeCopias()) {
   if (!esFuente(archivo)) return [];
   const nuevas = new Set(), bajas = new Set();
+  const prueba = archivo.startsWith('tests/');
+  if (prueba && !/\b(?:Skip|Moq|NSubstitute|FluentAssertions|Sleep|UtcNow|Now|Today|None)\b|\basync\s+void\b/.test(texto)) return [];
   const retiros = new Map();
   const avisos = [];
   let bloque;
   function cerrarBloque() {
-    if (!bloque?.quita.length) {
+    if (prueba || !bloque?.quita.length) {
       bloque = null;
       return;
     }
@@ -95,14 +98,14 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;
     return 0;
   },codigos);
-  return [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
+  return prueba ? controles : [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
 }
 
 export async function controlar(raiz, revisiones = ['--cached']) {
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
     '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACDMR','-U9999999', ...revisiones,
-    '--','src/*.cs','src/*.resx',':(exclude)**/Migrations/**']);
-  const salida = [], recursos = [];
+    '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(exclude)**/Migrations/**']);
+  const salida = [], recursos = [], documentos = [];
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);
@@ -114,17 +117,24 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     const inicio = parche.indexOf('\n@@ ');
     const filas = inicio < 0 ? [] : parche.slice(inicio).split(/\r?\n/).slice(2);
     const version = signo => filas.filter(l => l.startsWith(signo) || l.startsWith(' ')).map(l => l.slice(1)).join('\n');
+    if (esDocumento(ruta)) {
+      const despues = filas.length ? version('+')+'\n' : await leerRecurso(raiz,destino,ruta);
+      const antes = anterior === ruta ? version('-')+'\n' : null;
+      const {salida:formato,nuevos} = revisarDocumento(ruta,antes,despues);
+      salida.push(...formato);
+      if (nuevos.length) documentos.push({archivo:ruta,despues,nuevos});
+    }
     if (esRecurso(anterior) && anterior !== ruta)
       recursos.push({archivo:anterior,antes:filas.length ? version('-') : await leerRecurso(raiz,base,anterior),despues:''});
     if (esRecurso(ruta))
       recursos.push({archivo:ruta,antes:anterior === ruta ? version('-') : '',
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
     if (ruta && esFuente(ruta) && filas.length) {
-      const agregado = filas.filter(l => l.startsWith('+')).join('\n');
-      salida.push(...revisarArchivo(ruta,version('+'),parche,await codigos(agregado),copias));
+      const catalogo = ruta.startsWith('src/') ? await codigos(filas.filter(l => l.startsWith('+')).join('\n')) : undefined;
+      salida.push(...revisarArchivo(ruta,version('+'),parche,catalogo,copias));
     }
   }
-  return salida.concat(await revisarRecursos(raiz,recursos,destino));
+  return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos));
 }
 
 export function describir(h) {

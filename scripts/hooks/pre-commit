@@ -4,7 +4,7 @@
 set -euo pipefail
 
 mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
-if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.resx'; then exit 0; fi
+if [ "${#archivos[@]}" -eq 0 ] && git diff --cached --quiet -- 'src/*.resx' 'docs/*.md' 'docs/*.mdx'; then exit 0; fi
 node scripts/arneses/reglas/cambio.mjs
 [ "${#archivos[@]}" -eq 0 ] && exit 0
 command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }

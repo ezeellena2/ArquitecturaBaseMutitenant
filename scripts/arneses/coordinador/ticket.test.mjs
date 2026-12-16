@@ -379,6 +379,23 @@ test('una comprobación dirigida de Node funciona sin Jira ni proveedor', async 
   assert.match(await ejecutar(['verificar',key]),/verificados/i);
 });
 
+test('un ticket usa las reglas de pruebas y documentación una sola vez, sin exigir corregir deuda de otro párrafo',async t=>{
+  const {ejecutar,poner}=await entorno(t);
+  const plan='back/docs/plans/plan.md';
+  await ejecutar(['iniciar',key,prueba,plan]);
+  await poner(prueba,'[Fact(\n Skip = "privado")]\npublic void Run() {}');
+  await poner(plan,'# Plan\n**Estado:** borrador');
+  await assert.rejects(ejecutar(['revisar',key]),e=>{
+    assert.match(e.message,/ReadingTests.cs:2 · tests ·/);
+    assert.match(e.message,/plan.md:2 · documentacion ·/);
+    assert.doesNotMatch(e.message,/privado/);
+    return true;
+  });
+  await poner(prueba,'namespace App.UnitTests;\npublic class ReadingTests { [Fact] public void Run() {} }');
+  await poner(plan,'Resolver KAN-90001 dentro de E1.\nUna aclaración');
+  assert.match(await ejecutar(['revisar',key]),/Solo revisión estática/);
+});
+
 test('un cambio exclusivamente documental verifica enlaces y anclas sin pedir código ficticio',async t=>{
   const {ejecutar,poner}=await entorno(t);
   const ruta='back/docs/guia.md';

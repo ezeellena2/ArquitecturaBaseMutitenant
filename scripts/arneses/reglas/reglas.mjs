@@ -7,6 +7,7 @@ import { revisarTextos } from './textos.mjs';
 import { revisarListados, revisarCodigo } from './listados.mjs';
 import { revisarArquitectura } from './arquitectura.mjs';
 import { revisarModulos } from './modulos.mjs';
+import { revisarPruebas } from './pruebas.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -40,10 +41,11 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     for (const m of codigo.matchAll(patron)) marcar(m.index, m[0].length, tipo, mensaje, aviso);
   }
 
-  const produccion = /\.(?:Domain|Application|Infrastructure|Api)\//.test(archivo);
+  const prueba = archivo.startsWith('tests/');
+  const produccion = !prueba && /\.(?:Domain|Application|Infrastructure|Api)\//.test(archivo);
   const sql = [], clavesYHorarios = [], formatos = [];
   const codigo = texto.replace(literal, (valor, posicion) => {
-    if (valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
+    if (prueba || valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
     if (produccion && /^@?"AR-(?:CUIT|CUIL|DNI)"$/.test(valor))
       marcar(posicion,valor.length,'identificacion-fiscal','Resolvé el tipo fiscal habilitado con ITaxIdTypeCatalog en vez de fijar el código en C#.');
     else if (produccion && codigos?.has(valor.slice(valor.startsWith('@') ? 2 : 1,-1)))
@@ -56,6 +58,10 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     return '"' + ocultar(valor.slice(1,-1)) + '"';
   });
 
+  if (prueba) {
+    revisarPruebas(archivo,codigo,buscar,marcar);
+    return hallazgos;
+  }
   if (/AuditEntr/.test(codigo) || sql.length) auditoria(archivo, codigo, sql, marcar, buscar);
   if (codigo.includes('IgnoreQueryFilters')) multitenancy(archivo, codigo, marcar);
   if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);

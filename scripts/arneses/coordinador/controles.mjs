@@ -61,14 +61,21 @@ export function analizar(rutas, texto = '') {
   return { lecturas:[...lecturas], controles:[...controles], revisar:[...revisar] };
 }
 
-export function revisarEnlaces(roots, nombre, texto) {
+export function revisarEnlaces(roots, nombre, texto, seleccion = enlaces(texto)) {
   const errores = [];
-  for (const enlace of enlaces(texto)) {
+  for (const enlace of seleccion) {
     if (/^(?:[a-z]+:|\/)/i.test(enlace.ruta)) continue;
-    const destino = enlace.ruta ? resolve(dirname(nombre),decodeURIComponent(enlace.ruta)) : nombre;
+    let destino, ancla;
+    try {
+      destino = enlace.ruta ? resolve(dirname(nombre),decodeURIComponent(enlace.ruta)) : nombre;
+      ancla = decodeURIComponent(enlace.ancla);
+    } catch {
+      errores.push('Enlace local inválido en '+nombre+':'+enlace.linea);
+      continue;
+    }
     if (!Object.values(roots).some(r=>destino.startsWith(r+sep))) continue;
     if (!existsSync(destino) || (enlace.ancla && destino.endsWith('.md') &&
-        !anclas(readFileSync(destino,'utf8')).has(decodeURIComponent(enlace.ancla))))
+        !anclas(readFileSync(destino,'utf8')).has(ancla)))
       errores.push('Enlace local inválido en '+nombre+' · '+enlace.ruta+'#'+enlace.ancla);
   }
   return errores;
@@ -82,7 +89,7 @@ export function revisarLineas(ruta, agregado) {
     if (/\.Domain\//.test(ruta) && /using ArquitecturaBaseMultitenant\.(Application|Infrastructure|Api)\b/.test(agregado))
       errores.push('Dependencia prohibida desde Domain.');
   }
-  if (/\.(?:cs|tsx?|mjs)$/.test(ruta) && /\b(?:it|test|describe)\.only\s*\(|\[(?:Fact|Theory)\(\s*Skip\s*=/.test(agregado))
+  if (!/^back\/tests\/.*\.cs$/.test(ruta) && /\.(?:cs|tsx?|mjs)$/.test(ruta) && /\b(?:it|test|describe)\.only\s*\(|\[(?:Fact|Theory)\(\s*Skip\s*=/.test(agregado))
     errores.push('Revisar prueba omitida o exclusiva.');
   return errores.map(e => ruta + ' · ' + e);
 }

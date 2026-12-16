@@ -1,15 +1,15 @@
 # Documentación
 
-**Regla:** todo documento es de una de tres clases, y la carpeta dice cuál. **Vivo:** cuenta lo que existe hoy; si no coincide con el código, es un error. **Decisión:** cuenta por qué se eligió algo; no se reescribe, se reemplaza. **De paso:** sirve hasta que algo termina; declara su estado y, al terminar, lo que vale pasa a un vivo y el archivo se retira.
+**Regla:** un documento vivo explica lo que funciona hoy. Una decisión conserva el motivo original y se actualiza con una enmienda o se reemplaza. Un documento de paso declara su estado y se retira cuando cumple su propósito. Antes de retirarlo, trasladá lo que sigue vigente al documento que corresponda.
 
 ## Cómo se hace
 1. **Antes de crear un archivo,** buscá su lugar en esta tabla. Si ya hay un documento del tema, se suma ahí. No hay otras carpetas.
 
 | Si vas a contar… | Clase | Va en | Forma |
 |---|---|---|---|
-| cómo se hace algo, siempre igual | vivo | `docs/rules/` | esta misma, en 60 líneas como mucho |
+| cómo se hace algo, siempre igual | vivo | `docs/rules/` | hasta 60 líneas, título, `**Regla:**` y cinco secciones en orden. Usá `Cómo se hace`, `Prohibido`, `Copiá de`, `Lo verifica` y `Detalle`. El índice tiene su propio formato |
 | cómo usa una persona un proceso del producto | vivo | `docs/manual/<área>/` | `.mdx` con el molde de [Identidad](../manual/identidad/index.mdx): portada con el circuito y una página por tarea («Dónde está», «Antes de empezar», «Paso a paso», «Qué cambia», «Comportamientos no obvios», «Errores comunes» con el texto exacto de los resources, «Seguí con»); sin nombres de clases ni rutas de la API |
-| qué hace un área hoy | vivo | `docs/features/` | como [Roles](../features/roles.md): termina en `Carpetas` y `Lo verifica` |
+| qué hace un área hoy | vivo | `docs/features/` | como [Roles](../features/roles.md). El resumen incluye `Carpetas` y `Lo verifica`. Las subpáginas del área pueden omitirlas |
 | cómo está armado el sistema | vivo | `docs/architecture/` | secciones numeradas |
 | una receta paso a paso | vivo | `docs/guides/` | para qué sirve y los pasos |
 | cómo configurar, levantar y desplegar | vivo | `docs/despliegue/` | una página por tema; cada clave de configuración, en `configuracion.json` (lo compara con el código `ConfigurationInventoryTests`), del que la web arma la referencia |
@@ -22,13 +22,14 @@
 | lo que una revisión dejó para después | de paso | `docs/backlog.md` | una sección por origen |
 
 2. **Un documento de paso** lleva debajo del título `**Estado:** <palabra> · <detalle>`. Hay cuatro palabras: `pendiente`, `en curso`, `cerrado` e `insumo`, que además dice `se retira cuando …`.
-3. **Una spec que no entra en 4.000 palabras** sigue en `NN-parte-<tema>.md`, con secciones enteras y sus mismos números, y la principal dice en una tabla qué hay en cada parte. Es la misma etapa: `alinear-etapas` cuenta las secciones de todas sus partes.
+3. **Planes y specs.** Apuntá a 4.000 palabras por archivo. El detector de formato admite hasta 4.500 en los planes de etapa y las specs abiertas. Si hace falta dividir una spec, continuá en `NN-parte-<tema>.md` con secciones enteras y su numeración. La principal indica qué contiene cada parte.
 4. **Un vivo** no declara estado. Si está ahí, vale hoy. Cambia junto con el código y lo planeado lleva `(E#)`. Cada cambio funcional actualiza la explicación y el caso «Para probar» de la misma tarea en el manual, con resultado esperado y una prueba automatizada en cada repo de código afectado. Si cambia la pantalla, renová la captura enlazada con datos ficticios. Si la tarea es nueva, sumala en el área que corresponda. Seguí el [flujo de un ticket](../../scripts/arneses/README.md#flujo-de-un-ticket) también para vincular el front y declarar los cambios internos.
 5. **Una ficha funcional que el detector marca** y sigue siendo cierta lleva `**Revisado:** AAAA-MM-DD` debajo del título.
 6. **Una decisión** cambia con una enmienda fechada al final de su archivo, en «Enmiendas» (si la enmienda no entra en la fila, la decisión recibe archivo), o con una decisión nueva que la reemplaza. El cuerpo no se reescribe; cambian el estado y la fila, que dice siempre lo vigente.
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
-8. **La web (Mintlify)** se arma sola en cada push a `main` con `manual/`, `despliegue/`, `rules/`, `features/`, `architecture/`, `guides/`, `operations/` y `decisions/` ([`scripts/docs-site/`](../../scripts/docs-site/build.mjs) y la rama `docs-site`, que escribe solo CI). Se edita siempre el Markdown de `docs/`, nunca la web ni esa rama.
+8. **Mintlify.** Editá los archivos `.md` o `.mdx` de `docs/`. Al subir cambios de documentación o del generador a `main`, [el workflow](../../.github/workflows/docs-site.yml) arma y valida el sitio. Solo CI escribe la rama `docs-site`. Comprobá la página publicada y los enlaces en la web.
 9. **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Una contradicción de sentido solo la ve quien lee.
+10. **Antes del commit**, el [arnés del cambio](../guides/reglas-del-cambio.md) revisa problemas nuevos en las fichas, los estados de planes e insumos, la sección «Para probar» de las tareas del manual y los enlaces locales nuevos. Avisa ante un estado en un documento vivo. La revisión de huérfanos y de vigencia sigue en `estado-docs`.
 ### Entregables de un desarrollo
 Antes de programar una funcionalidad nueva, creá o actualizá su [spec](../plans/formularios/plantilla.md) y enlazala desde el índice o la hoja de ruta. La spec incluye la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación). El plan de etapa asigna tareas y pruebas. Verificá que el detector reconozca la spec y sus partes antes de interpretar un informe vacío.
 

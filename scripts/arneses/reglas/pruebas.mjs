@@ -1,0 +1,23 @@
+export function revisarPruebas(archivo,codigo,buscar,marcar) {
+  buscar(/\busing\s+(?:static\s+|\w+\s*=\s*)?(?:global::)?(?:Moq|NSubstitute|FluentAssertions)\b/g,
+    'tests','Usá dobles escritos a mano y las aserciones de xUnit.');
+  for (const m of codigo.matchAll(/(?:\[|,)\s*(?:Xunit\.)?(?:Fact|Theory)(?:Attribute)?\s*\(([^;\]]*)\)/g)) {
+    const skip = /\bSkip\s*=(?!=)/.exec(m[1]);
+    if (!skip || /\bSkip(?:Unless|When)\s*=/.test(m[1])) continue;
+    const pos = m.index+m[0].indexOf('(')+1+skip.index;
+    const mensaje = 'Quitá Skip para que se ejecute la prueba. Si depende de una condición, declarala con SkipWhen o SkipUnless.';
+    if (!marcar(pos,skip[0].length,'tests',mensaje))
+      marcar(m.index,m[0].length,'tests',mensaje);
+  }
+  buscar(/\[\s*(?:Xunit\.)?(?:Fact|Theory)(?:Attribute)?\b[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:static\s+)?async\s+void\b/g,
+    'tests','Devolvé Task o ValueTask para que xUnit espere la prueba y registre sus fallos.');
+  if (!/Tests(?:\.\w+)*\.cs$/.test(archivo)) return;
+  buscar(/\bThread\s*\.\s*Sleep\s*\(/g,'tests',
+    'Esperá una señal del escenario con cancelación. Un tiempo fijo puede fallar con otra carga.',true);
+  buscar(/\bDateTime(?:Offset)?\s*\.\s*(?:UtcNow|Now|Today)\b/g,'tests',
+    'Si el resultado depende del instante, fijá el reloj con FakeTimeProvider.',true);
+  // Limitá el aviso a llamadas esperadas directamente. Una expresión de Hangfire o
+  // una llamada que prueba argumentos inválidos puede tener un token vacío deliberado.
+  buscar(/\bawait\s+(?!Assert\b)[\w.]+\s*\([^;()]*\bCancellationToken\s*\.\s*None\b/g,'tests',
+    'Revisá si podés propagar TestContext.Current.CancellationToken a la operación.',true);
+}

@@ -1,12 +1,12 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 30 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre los archivos que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 32 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
 ```mermaid
 flowchart TD
-  A["Preparás un cambio"] --> B{"¿Tocaste C# o recursos en src fuera de migraciones?"}
+  A["Preparás un cambio"] --> B{"¿Tocaste código, recursos, tests o documentación del back?"}
   B -->|No| C["Sigue el resto del commit"]
   B -->|Sí| D["El arnés lee el cambio preparado"]
   D --> E{"¿Hay errores?"}
@@ -26,6 +26,8 @@ flowchart TD
 **Ejemplo de un commit parcial.** Cambiaste dos métodos del mismo archivo y preparaste solo el primero. El arnés lee el archivo preparado para entender el contexto, por ejemplo qué atributos tiene el método. Informa las líneas tocadas, las llamadas atravesadas por el cambio y el retiro de protecciones reconocidas. El segundo método queda para cuando lo prepares.
 
 **Si solo cambiaste una traducción**, también se ejecuta el control. Compara las claves que agregaste, editaste o quitaste con su pareja en el otro idioma. Una traducción que todavía no preparaste en Git queda fuera del commit.
+
+**Si preparaste solo documentación**, el hook también corre. Compara las versiones de los archivos `.md` y `.mdx` de `docs/`. No compila la solución ni genera el sitio. Las pruebas en `tests/` tienen controles propios y quedan fuera de la búsqueda de copias de producción.
 
 | Momento | Qué entra | Dónde lo ves |
 |---|---|---|
@@ -47,7 +49,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 30 temas
+## Los 32 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -130,6 +132,37 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Módulos](../rules/modulos.md) | El núcleo o un módulo importa tipos de otro módulo con el namespace completo. La composición en `Api/Program.cs` está permitida | Las referencias indirectas y la posibilidad de retirar cada módulo se comprueban con las pruebas de arquitectura |
 | [Módulos habilitados](../rules/modulos-habilitados.md) | Omitir la protección en un controller de módulo, mezclar `FeatureGate` con `InstalledModuleRoute` o aplicar esas restricciones al núcleo | Comparar el plan de la organización con un literal o quitar la protección en una clase parcial. Otra parte de la clase puede conservarla |
 | [Duplicación](../rules/duplicacion.md) | La prueba completa de arquitectura rechaza copias exactas de 100 tokens en el código de producción | El arnés estima el mismo umbral solo en los archivos del cambio. Muestra dónde están los dos tramos |
+
+### Tests y documentación
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real o pasar `CancellationToken.None` directamente en una llamada con `await` |
+| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
+
+## Cómo corregir una prueba y su explicación
+
+Supongamos que cambiaste la edición de un rol. La prueba tarda demasiado y alguien la deja con `[Fact(Skip = "pendiente")]`. En el manual se explica cómo guardar el rol, pero se borró el caso que mostraba cómo comprobarlo.
+
+```mermaid
+flowchart TD
+  A["Preparás la prueba y el manual"] --> B{"¿Qué encontró el arnés?"}
+  B -->|Prueba omitida| C["Error en el archivo de tests"]
+  B -->|Falta Para probar| D["Error en la tarea del manual"]
+  B -->|Espera con Thread.Sleep| E["Aviso en la línea de la espera"]
+  C --> F["Corregí la causa y ejecutá la prueba"]
+  D --> G["Describí el caso y el resultado esperado"]
+  E --> H["Revisá si podés esperar una señal con cancelación"]
+  F --> I["Volvé a preparar lo corregido"]
+  G --> I
+  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style D fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  style E fill:#fef3c7,stroke:#b45309,color:#78350f
+```
+
+Un caso útil para el manual sería «Cambiá el nombre del rol, guardá y volvé a abrirlo. Debés ver el nombre nuevo y los mismos permisos». El arnés verifica que la sección tenga contenido. La prueba de comportamiento y la revisión confirman que ese resultado se cumple.
+
+**Al agregar enlaces**, el hook comprueba archivos relativos con extensión contra el índice de Git y anclas de la misma página Markdown. Si el archivo de destino existe solo en tu carpeta de trabajo, preparalo también. Los enlaces web y las rutas absolutas de Mintlify quedan fuera de este control. La publicación valida el sitio completo.
 
 ## Qué pasa al apagar un módulo
 

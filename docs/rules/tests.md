@@ -5,10 +5,10 @@
 ## Cómo se hace
 1. **Para un cambio de lógica,** mirá el test rojo por la conducta que falta, implementá y repetí ese test en verde. Para documentación o configuración sin lógica, usá la comprobación pertinente: no escribas un test que solo repita el cambio.
 2. **Ubicalo según la tabla** y nombralo en inglés, como una frase: `Deleted_rows_are_hidden_from_queries_and_endpoints`.
-3. **Una ruta nueva** lleva su fila en `ExplicitRouteInventoryTests`, un test de éxito, sus errores, el 401 y el 403, y su caso en la matriz de aislamiento: el id de otra organización da 404.
+3. **Ruta nueva.** Registrala en `ExplicitRouteInventoryTests`. Probá el éxito y los errores del contrato. Si exige autenticación, probá el 401 sin sesión. Si exige un permiso, probá el 403 sin ese permiso. Para cada identificador cubrí el 404 con datos ajenos en la matriz de aislamiento o justificá por qué el identificador queda fuera de ese caso.
 4. **Una acción nueva del asistente** suma sus casos y su escenario en `TestFeatures/AssistantActions/`; la batería genérica prueba sola permisos, aislamiento, validación, que no escriba y el guardado único ([receta](../guides/agregar-una-accion-al-asistente.md)).
-5. **Los datos de prueba** se preparan dentro de un límite real: `IUnitOfWork.ExecuteInTransactionAsync` desde un scope de la fábrica. Lo que existe solo para probar va en `TestFeatures/`, nunca en `src/`.
-6. **La cancelación** es `TestContext.Current.CancellationToken`, no `CancellationToken.None`.
+5. **Datos de integración.** Para preparar escrituras usá `IUnitOfWork.ExecuteInTransactionAsync` desde un scope de la fábrica. Los adaptadores exclusivos de prueba van en `TestFeatures/`. Las utilidades de la suite van en `Support/` y los dobles unitarios en el proyecto que los usa.
+6. **Cancelación.** Propagá `TestContext.Current.CancellationToken` a las llamadas que espera el test. El [arnés del cambio](../guides/reglas-del-cambio.md) avisa si encuentra `CancellationToken.None` en una llamada directa con `await`. Una expresión que solo describe un trabajo o un doble sin contexto de xUnit puede necesitar otro token.
 7. **Cobertura:** el resumen del job «Compilar y tests rápidos» trae la tabla de líneas por proyecto y el artefacto `cobertura-back`, el detalle. Mide solo Domain y Application con sus tests unitarios ([`cobertura.config`](../../tests/cobertura.config)): lo que cubre la integración figura sin cubrir. No hay umbral.
 8. **Mutantes:** `node scripts/mutantes.mjs` (Stryker sobre Domain; en CI, `mutantes.yml`, semanal o a pedido) deja el informe HTML en `.local/mutantes/reports/`. Un mutante que **sobrevive** es un cambio de conducta que ningún test notó: se agrega o se afina el test, salvo que el cambio no altere nada que importe. No lo corras junto con otro build del mismo checkout.
 
@@ -20,7 +20,7 @@
 | Regla de arquitectura | `ArchitectureTests/` | NetArchTest + Mono.Cecil |
 ### La suite de integración
 - `ApiFactory` arranca con `ValidateOnBuild`: una clase que pide algo sin registrar rompe el arranque de toda la suite. Su configuración base apaga los transportes externos (correo a un pickup `.eml`, WhatsApp y Google); una fixture los sobrescribe solo de forma explícita.
-- **Un solo PostgreSQL por corrida** (`Support/SharedPostgres`): cada `ApiFactory` recibe su copia de una plantilla ya migrada. Por eso una prueba nunca nombra la base `appdb` (usa `factory.DatabaseName`) y filtra por su base lo que lee de `pg_stat_activity` o `pg_locks`.
+- **PostgreSQL compartido.** Cada `ApiFactory` recibe una copia de una plantilla ya migrada. En el servidor compartido usá `factory.DatabaseName` y filtrá por la base al consultar `pg_stat_activity` o `pg_locks`. Las pruebas de servidor propio tienen excepciones explícitas en `SharedPostgresRulesTests`.
 - La prueba que cambia roles del servidor o corre el bootstrap usa `ApiFactory.WithOwnServer()` u `OwnServerFixture`, y va en `DevelopmentHostTestGroup`, en serie.
 - Las clases de `ApiTestGroup` corren en colecciones paralelas (`ApiTestCollectionFactory`): no comparten datos, pero sí el proceso, así que una escucha de trazas o métricas elige lo suyo por un id del escenario.
 - Los códigos de los correos se leen con `Support/PickupCodeReader`, por destinatario. Las tablas de prueba del aislamiento (`Widget`, `Poster`, `Deal`) las crea `TestFeatures/Isolation/IsolationSchema.cs` con las plantillas de `RlsSql`.
@@ -29,10 +29,11 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Moq, NSubstitute o FluentAssertions | los dobles se escriben a mano y las aserciones son las de xUnit | la revisión (ningún test) |
-| Tests que dependen del orden o del reloj real | fallan según la máquina y la corrida | la revisión (ningún test) |
+| Moq, NSubstitute o FluentAssertions | los dobles se escriben a mano y las aserciones son las de xUnit | el arnés frena los `using` de esas bibliotecas en `tests/` |
+| Omitir una prueba con `Skip` incondicional o declarar una prueba `async void` | se puede perder una falla | el arnés detecta `Fact` y `Theory` en C#. Para pruebas asincrónicas devolvé `Task` o `ValueTask` |
+| Tests que dependen del orden o del reloj real | fallan según la máquina y la corrida | el arnés avisa ante `Thread.Sleep` y lecturas directas del reloj en `*Tests.cs`. Revisá el orden y las esperas de integración según el escenario |
 | Una ruta de negocio sin su caso de aislamiento | una fuga entre organizaciones no la vería nadie | `RouteIsolationMatrixTests` |
-| Nombrar `appdb` o leer `pg_stat_activity` o `pg_locks` sin filtrar por la base | el servidor es compartido entre colecciones | `SharedPostgresRulesTests` |
+| Fijar `appdb` en una prueba de servidor compartido o leer vistas globales sin filtrar por la base | se mezclan los datos de distintas colecciones | `SharedPostgresRulesTests` |
 | Sustituir el recorrido Playwright real por dobles de API, sesión, correo o base | deja de probar lo que ve la persona | la revisión (ningún test) |
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`

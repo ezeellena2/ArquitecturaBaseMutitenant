@@ -7,6 +7,7 @@ import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
 import { describir, revisarArchivo } from '../reglas/cambio.mjs';
 import { detectorDeCopias } from '../reglas/duplicacion.mjs';
+import { esDocumento, revisarDocumento } from '../reglas/documentacion.mjs';
 import { esRecurso, revisarRecursos } from '../reglas/recursos.mjs';
 import { lectorDeCodigos } from '../reglas/listados.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
@@ -148,7 +149,8 @@ async function inspeccionarCambios(roots, cambios) {
     const bytes = existe ? readFileSync(nombre) : null;
     hash.update(JSON.stringify([ruta,bytes?.length ?? -1]));
     if (bytes) hash.update(bytes);
-    const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color','-U0','HEAD','--',rel]);
+    const documento = repo === 'back' && esDocumento(rel);
+    const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color',documento ? '-U9999999' : '-U0','HEAD','--',rel]);
     const lineas = diff.split('\n');
     const agregado = diff ? lineas.filter(l=>l.startsWith('+') && !l.startsWith('+++ ')).map(l=>l.slice(1)).join('\n')
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
@@ -156,10 +158,17 @@ async function inspeccionarCambios(roots, cambios) {
     errores.push(...revisarLineas(ruta,agregado));
     if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
     if (repo === 'back' && bytes && rel.endsWith('.cs')) {
-      for (const h of revisarArchivo(rel,bytes.toString(),diff,await codigos(agregado),copias))
+      const catalogo = rel.startsWith('src/') ? await codigos(agregado) : undefined;
+      for (const h of revisarArchivo(rel,bytes.toString(),diff,catalogo,copias))
         (h.aviso ? avisos : errores).push(describir(h));
     }
-    if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
+    if (documento && existe) {
+      const antes = diff ? lineas.slice(lineas.findIndex(l=>l.startsWith('@@ '))+1)
+        .filter(l=>/^[ -]/.test(l)).map(l=>l.slice(1)).join('\n')+'\n' : null;
+      const {salida,nuevos} = revisarDocumento(rel,antes,bytes.toString());
+      for (const h of salida) (h.aviso ? avisos : errores).push(describir(h));
+      errores.push(...revisarEnlaces(roots,nombre,bytes.toString(),nuevos));
+    } else if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
     textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
   }
   for (const h of await revisarRecursos(roots.back,recursos)) errores.push(describir(h));

@@ -1,0 +1,93 @@
+import { posix } from 'node:path';
+import { git } from '../comun/git.mjs';
+import { anclas, enlaces, secciones } from '../comun/markdown.mjs';
+import { clase, ESTADOS_DE_PASO, lineaDeEstado, palabraDe } from '../estado-docs/clases.mjs';
+
+export const esDocumento = ruta => /^docs\/.+\.mdx?$/.test(ruta);
+const plantilla = ['Cómo se hace','Prohibido','Copiá de','Lo verifica','Detalle'];
+
+function formato(archivo,texto) {
+  const fallas = new Map();
+  const falta = (clave,real,linea = 1,aviso = false) => fallas.set(clave,{linea,real,aviso});
+  const tipo = clase(archivo);
+  if (/^docs\/manual\/[^/]+\/(?!index\.mdx$)[^/]+\.mdx$/.test(archivo)) {
+    const casos = secciones(texto).filter(s=>s.titulo === 'Para probar');
+    if (casos.length !== 1 || !casos[0].lineas.some(l=>l.contenido.trim()))
+      falta('caso','Agregá una sección «Para probar» con el caso y su resultado esperado.',casos[0]?.linea);
+  } else if (tipo === 'de-paso' || tipo === 'vivo') {
+    const estado = lineaDeEstado(texto);
+    if (tipo === 'vivo') {
+      if (estado) falta('vivo','Un documento vivo describe lo vigente. Revisá si corresponde declarar Estado.',estado.linea,true);
+    } else if (!estado || !ESTADOS_DE_PASO.includes(palabraDe(estado)))
+      falta(estado ? 'invalido' : 'sin-estado','Debajo del título indicá el estado del plan o insumo según la ficha de documentación.',estado?.linea);
+    else if (palabraDe(estado) === 'insumo' && !estado.texto.includes('se retira cuando'))
+      falta('retiro','Indicá cuándo se retira el insumo con «se retira cuando …».',estado.linea);
+  }
+  if (tipo === 'vivo' && archivo.startsWith('docs/rules/')) {
+    const filas = texto.replace(/\r?\n$/,'').split(/\r?\n/);
+    if (filas.length > 60) falta('largo','La ficha admite hasta 60 líneas. Pasá el detalle a una guía.',61);
+    if (!filas[0].startsWith('# ')) falta('titulo','Empezá la ficha con un título de nivel 1.');
+    if (!filas.some(l=>l.startsWith('**Regla:**'))) falta('regla','Agregá **Regla:** a la ficha.');
+    const lista = filas.filter(l=>l.startsWith('## ')).map(l=>l.slice(3));
+    if (lista.length !== plantilla.length || plantilla.some((s,i)=>s !== lista[i]))
+      falta('secciones','Usá las secciones de la ficha en orden. '+plantilla.join(' · ')+'.');
+  }
+  return fallas;
+}
+
+// Comparar los dos textos evita cobrar deudas previas al editar otro párrafo.
+// Una sección eliminada se informa donde empieza la diferencia.
+export function revisarDocumento(archivo,antes,despues) {
+  const anteriores = antes == null ? new Map() : formato(archivo,antes);
+  const salida = [];
+  for (const [clave,h] of formato(archivo,despues)) {
+    if (anteriores.has(clave)) continue;
+    if (antes && h.linea === 1) {
+      const a = antes.split(/\r?\n/), b = despues.split(/\r?\n/);
+      let i = 0;
+      while (i < b.length && a[i] === b[i]) i++;
+      h.linea = Math.min(i+1,b.length);
+    }
+    salida.push({archivo,tipo:'documentacion',...h});
+  }
+  const destino = e => e.ruta+'#'+e.ancla;
+  const previos = new Set(enlaces(antes ?? '').map(destino));
+  const nuevos = enlaces(despues).filter(e=>!previos.has(destino(e)));
+  return {salida,nuevos};
+}
+
+// Solo se consulta la existencia de destinos explícitos. Sin leer el árbol de trabajo,
+// descargar enlaces ni ejecutar Git por cada archivo.
+export async function revisarDestinos(raiz,revision,documentos) {
+  const pendientes = [], rutas = new Set();
+  for (const {archivo,despues,nuevos} of documentos) {
+    let titulos;
+    for (const e of nuevos) {
+      if (/^(?:[a-z]+:|\/)/i.test(e.ruta)) continue;
+      const error = {archivo,linea:e.linea,tipo:'documentacion',aviso:false,real:'Revisá el enlace local y su destino en la versión preparada.'};
+      let ruta, ancla;
+      try {
+        ruta = decodeURIComponent(e.ruta.split('?')[0]);
+        ancla = decodeURIComponent(e.ancla);
+      } catch {
+        pendientes.push({error});
+        continue;
+      }
+      const destino = ruta ? posix.join(posix.dirname(archivo),ruta) : archivo;
+      if (destino === archivo) {
+        if (ancla && archivo.endsWith('.md') && !(titulos ??= anclas(despues)).has(ancla))
+          pendientes.push({error});
+      } else if (!destino.startsWith('../') && !/[\0\r\n]/.test(destino) && posix.extname(destino)) {
+        rutas.add(destino);
+        pendientes.push({error,destino});
+      }
+    }
+  }
+  const lista = [...rutas], existen = new Set();
+  const comando = revision ? ['ls-tree','-z','--name-only',revision] : ['ls-files','-z'];
+  for (let i = 0; i < lista.length; i += 80) {
+    const encontrados = await git(raiz,['--literal-pathspecs',...comando,'--',...lista.slice(i,i+80)]);
+    for (const ruta of encontrados.split('\0')) existen.add(ruta);
+  }
+  return pendientes.filter(p=>!existen.has(p.destino)).map(p=>p.error);
+}
