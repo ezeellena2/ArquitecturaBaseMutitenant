@@ -2,15 +2,21 @@ import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
+import { esControlador } from './http.mjs';
 
 function esFuente(archivo) {
   return /^src\/.*\.cs$/.test(archivo) && !archivo.includes('/Migrations/');
 }
 
 const protecciones = [
+  [/\buint\s*\??\s+Version\b|\[\s*ResponseVersion(?:Attribute)?\s*\(/, 'concurrencia', 'Verificá la versión de entrada y de salida con VersionedContractTests.'],
   [/\[\s*Has(?:Company|Platform)?Permission(?:Attribute)?\s*\(/, 'permisos', 'Confirmá qué permiso protege ahora la ruta y probá el rechazo sin permiso.'],
   [/\[\s*NotAudited\s*\]/, 'auditoria', 'Al quitar NotAudited, comprobá que el historial no exponga datos sensibles.'],
   [/\.\s*RequireTransaction\s*\(/, 'guardado', 'Comprobá que la operación siga exigiendo una transacción.'],
+];
+const marcasPost = [
+  ['Idempotent', /(?:\[|,)\s*Idempotent(?:Attribute)?\b/],
+  ['IdempotencyDurable', /(?:\[|,)\s*IdempotencyDurable(?:Attribute)?\b/],
 ];
 
 // Los tickets ya tienen el texto y un diff -U0. El hook reconstruye el texto del índice
@@ -18,17 +24,34 @@ const protecciones = [
 export function revisarArchivo(archivo, texto, diff) {
   if (!esFuente(archivo)) return [];
   const nuevas = new Set(), bajas = new Set();
+  const retiros = new Map();
   const avisos = [];
   let bloque;
   function cerrarBloque() {
-    if (!bloque) return;
+    if (!bloque?.quita.length) {
+      bloque = null;
+      return;
+    }
     const retiradas = patron => bloque.quita.filter(l=>patron.test(l)).length - bloque.suma.filter(l=>patron.test(l)).length;
+    const accionesQuitadas = Math.min(retiradas(/\[\s*Http(?:Get|Post|Put|Delete|Patch|Head|Options)\b/), retiradas(/\bpublic\s+.*\(/));
+    if (accionesQuitadas <= 0 && esControlador(archivo)) {
+      for (const [marca, patron] of marcasPost) {
+        if (retiradas(patron) > 0) {
+          if (!retiros.has(marca)) retiros.set(marca, new Set());
+          retiros.get(marca).add(bloque.linea);
+        }
+      }
+    }
     for (const [patron,tipo,real] of protecciones) {
+      if (tipo === 'concurrencia' && !esControlador(archivo) && !/\.Api\/.*Contracts\//.test(archivo)) continue;
       const cantidad = retiradas(patron);
       if (cantidad <= 0) continue;
+      if (tipo === 'concurrencia' && bloque.quita.some(l => {
+        const contrato = /\brecord\s+(\w+)\s*\(.*\buint\s*\??\s+Version\b.*\)\s*;/.exec(l);
+        return contrato && !bloque.suma.some(n => n.includes(contrato[1]));
+      })) continue;
       // Una acción retirada completa también pierde su atributo de permiso.
-      if (tipo === 'permisos' && retiradas(/\[\s*Http(?:Get|Post|Put|Delete|Patch|Head|Options)\b/) >= cantidad &&
-          retiradas(/\bpublic\s+.*\(/) >= cantidad) continue;
+      if ((tipo === 'permisos' || tipo === 'concurrencia') && accionesQuitadas >= cantidad) continue;
       avisos.push({archivo, linea:bloque.linea, tipo, real, aviso:true});
     }
     bloque = null;
@@ -54,7 +77,11 @@ export function revisarArchivo(archivo, texto, diff) {
     }
   }
   cerrarBloque();
-  const controles = inspeccionar(archivo, texto, (desde, hasta) => {
+  const controles = inspeccionar(archivo, texto, (desde, hasta, retiro) => {
+    if (retiro) {
+      for (const n of retiros.get(retiro) ?? []) if (n >= desde && n <= hasta) return n;
+      return 0;
+    }
     if (!diff) return desde; // archivo nuevo de un ticket
     for (let n = desde; n <= hasta; n++)
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;

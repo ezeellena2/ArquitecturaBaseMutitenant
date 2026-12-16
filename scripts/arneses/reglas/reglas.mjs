@@ -1,4 +1,5 @@
 import { revisarHttp } from './http.mjs';
+import { revisarOperaciones } from './operaciones.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -6,7 +7,7 @@ const escritores = new Set([persistencia+'Repositories/AuditLog.cs', persistenci
 const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRepository.cs';
 
 // Conserva posiciones y saltos para ubicar llamadas partidas. Los literales solo interesan
-// como argumentos de filtros o como sentencias sobre la tabla de auditoría.
+// como argumentos de filtros o como SQL de auditoría o de expansión de JSON.
 const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
 const ocultar = valor => valor.replace(/[^\n]/g, ' ');
 
@@ -23,9 +24,10 @@ export function inspeccionar(archivo, texto, tocada) {
     }
     return i + 1;
   }
-  function marcar(inicio, largo, tipo, real, aviso = false) {
-    const n = tocada(linea(inicio), linea(inicio + largo - 1));
+  function marcar(inicio, largo, tipo, real, aviso = false, retiro) {
+    const n = tocada(linea(inicio), linea(inicio + largo - 1), retiro);
     if (n) hallazgos.push({archivo, linea:n, tipo, real, aviso});
+    return Boolean(n);
   }
   function buscar(patron, tipo, mensaje, aviso = false) {
     for (const m of codigo.matchAll(patron)) marcar(m.index, m[0].length, tipo, mensaje, aviso);
@@ -35,7 +37,7 @@ export function inspeccionar(archivo, texto, tocada) {
   const codigo = texto.replace(literal, (valor, posicion) => {
     if (valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
     if (/^"(?:SoftDelete|Tenant|Public|Parties)"$/.test(valor)) return valor;
-    if (/AuditEntries/i.test(valor)) sql.push({valor, posicion});
+    if (/AuditEntries|jsonb_array_elements|jsonb_each_text/i.test(valor)) sql.push({valor, posicion});
     return '"' + ocultar(valor.slice(1,-1)) + '"';
   });
 
@@ -43,6 +45,7 @@ export function inspeccionar(archivo, texto, tocada) {
   if (codigo.includes('IgnoreQueryFilters')) multitenancy(archivo, codigo, marcar);
   if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);
   revisarHttp(archivo, codigo, buscar, marcar);
+  revisarOperaciones(archivo, codigo, sql, buscar, marcar);
   return hallazgos;
 }
 

@@ -8,7 +8,7 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 | Arnés | Qué hace | Repos |
 |---|---|---|
-| [`reglas`](#reglas-del-cambio) | comprueba auditoría, multitenancy, guardado, permisos, validación y errores en el cambio preparado. Solo detección | back |
+| [`reglas`](#reglas-del-cambio) | comprueba nueve temas en el cambio preparado, desde auditoría hasta rendimiento. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
@@ -32,6 +32,9 @@ El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrat
 | [Permisos](../../docs/rules/permisos.md) | rol o política manual en `Authorize`, llamada a `IsInRole` | retiro de un permiso o clave literal en el atributo |
 | [Validación](../../docs/rules/validacion.md) | validación directa de la entrada en HTTP, construcción de un validador de pedido en un servicio o mensaje literal | mensaje interpolado o referencia directa a `IValidator<T>` en servicios fuera de las fuentes de acciones |
 | [Result y errores](../../docs/rules/result-y-errores.md) | respuestas manuales de error reconocibles en controllers | excepciones nuevas en servicios que requieren revisar si representan una regla de negocio |
+| [Concurrencia](../../docs/rules/concurrencia.md) | incrementar a mano la versión de una entidad `IVersioned` | retirar una versión del contrato, capturar un conflicto en un servicio o incrementar una versión de tipo incierto |
+| [Idempotencia](../../docs/rules/idempotencia.md) | `POST` con respuesta 201 o 202 reconocible sin `[Idempotent]`, o modo durable sin verificador | posible alta o envío con otra respuesta, retiro del atributo sin efecto claro o contrato 501 temporal |
+| [Rendimiento](../../docs/rules/rendimiento.md) | esperas síncronas directas sobre tareas, salvo callbacks de infraestructura admitidos | posible espera sobre una variable, paginación en memoria o expansión de JSON en lectores y repositorios |
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 

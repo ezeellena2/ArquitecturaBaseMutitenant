@@ -2,11 +2,15 @@ const permisos = 'Usá HasPermission, HasCompanyPermission o HasPlatformPermissi
 const validar = 'Validá el pedido en Application con IRequestValidator antes de abrir la transacción.';
 const respuesta = 'Devolvé el Result con ToActionResult, ToCreatedResult o ToAcceptedResult para conservar code y traceId.';
 
+export function esControlador(archivo) {
+  return /\.Api\//.test(archivo) && (archivo.includes('/Controllers/') || archivo.endsWith('Controller.cs'));
+}
+
 // El código ya tiene comentarios y contenido de literales en blanco. Las comillas permiten
 // distinguir un mensaje escrito a mano de un recurso sin copiar su contenido al informe.
 export function revisarHttp(archivo, codigo, buscar, marcar) {
   const api = /\.Api\//.test(archivo);
-  const controlador = api && (/\/Controllers\//.test(archivo) || archivo.endsWith('Controller.cs'));
+  const controlador = esControlador(archivo);
   const aplicacion = /\.Application\//.test(archivo);
   const servicio = aplicacion && archivo.includes('/Services/') && !archivo.includes('/Interfaces/');
 

@@ -1,11 +1,11 @@
 # Idempotencia: un doble clic o un reintento no duplica
 
-**Regla:** todo `POST` que **crea** algo o **dispara** un envío (un alta, una invitación, un reenvío, crear una organización) lleva `[Idempotent]`. El front manda `Idempotency-Key`, **generada al abrir el formulario** y repetida en cada reintento.
+**Regla:** todo `POST` que crea o dispara un envío lleva `[Idempotent]`, incluso si responde 200 o 204. Un `POST` de consulta sin efectos no lo necesita. El front genera `Idempotency-Key` al abrir el formulario y la repite en cada reintento de la misma operación.
 
 ## Cómo se hace
 1. **Back:** `[Idempotent]` en la acción; `IdempotencyFilter` hace el resto, con `IIdempotencyStore` (el puerto de Application que implementa Infrastructure).
 2. **Reserva:** `(TenantId?, UserId, Key)` en `platform.IdempotencyKeys`, con índice único, **en su propia transacción**, junto con el hash del cuerpo y la ruta.
-3. **Clave nueva:** ejecuta la acción. Con 2xx o 4xx, **después del commit del caso de uso** guarda el status y el cuerpo, con un token independiente del pedido; con 5xx, libera la reserva para permitir el reintento.
+3. **Clave nueva en `BufferedJson`:** al terminar la acción, el filtro guarda las respuestas de 200 a 499, incluido el encabezado `Location` si existe. Usa un token independiente del pedido. Con 5xx libera la reserva. Los modos durables confirman el vínculo con el efecto.
 4. **Clave terminada:** devuelve la respuesta guardada, con `Idempotent-Replayed: true`, sin ejecutar nada.
 5. **Clave en curso:** 409 `Request.InProgress`.
 6. **Misma clave con otro cuerpo u otra ruta:** 422 `Request.IdempotencyKeyReused`. **Sin encabezado:** 400 `Request.IdempotencyKeyRequired`.
@@ -25,7 +25,7 @@
 - **Escrituras por MCP:** el dueño del vínculo es la credencial de integración firmada, y la ruta lógica es `mcp:<herramienta>`.
 
 ### Qué revalida el replay
-- Toda acción durable declara su verificador (`IdempotencyDurableAttribute`), que autoriza antes de reservar y busca su vínculo privado antes de consultar la reserva global.
+- Toda acción durable declara su verificador. `[IdempotencyDurable]` usa `DurableIdempotencyAdapter` por defecto. Para uno propio se indica su tipo concreto. Autoriza antes de reservar y busca su vínculo privado antes de consultar la reserva global.
 - Antes del replay, el módulo revalida el dueño, el acceso, la organización, la cuenta, la membresía, los legales, la habilitación, los permisos y el objeto. Vencer las 24 h, perder la confirmación o cortar la respuesta después del commit no habilitan repetir un efecto ya confirmado.
 - Lo borrado deja una marca técnica sin contenido: otra ruta o cuerpo da 422, y la misma operación, 404.
 - `[IdempotencyReplay(typeof(...))]` revalida una prueba sensible antes de devolver lo guardado, también un 4xx (`AssistantNoticeReplayVerifier`).
@@ -37,7 +37,7 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Un `POST` que crea o envía sin `[Idempotent]`, o uno durable sin verificador | el reintento duplicaría | `IdempotentActionsTests` |
+| Un `POST` que crea o envía sin `[Idempotent]`, o uno durable sin verificador | el reintento duplicaría | [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) y `IdempotentActionsTests`. Si el efecto no se deduce de la respuesta, lo confirma la revisión |
 | Generar la clave en cada envío | el reintento traería otra | la revisión (ningún test) |
 | Preguntar «¿ya existe?» sin reserva con índice único | dos pedidos simultáneos pasarían | la revisión (ningún test) |
 | Guardar la respuesta antes de que el caso de uso confirme | un rollback dejaría un replay falso | `IdempotencyTests` |
@@ -48,7 +48,7 @@
 - `Api/Idempotency/IdempotencyFilter.cs` · front `../ArquitecturaBaseMutitenantFront/src/shared/api/useIdempotentMutation.ts`.
 
 ## Lo verifica
-- `IdempotentActionsTests` (E1): todo `POST` que crea o envía es idempotente, y uno durable declara su verificador.
+- `IdempotentActionsTests` (E1): comprueba los `POST` que declaran 201 o 202 o llaman a `ToCreatedResult` o `ToAcceptedResult`. Verifica el tipo concreto del verificador durable salvo los contratos 501 temporales admitidos.
 - `IdempotencyTests` (E2): reserva, replay, clave en curso, otra ruta u otro cuerpo.
 - `DurableIdempotencyArchitectureTests` (E18) y `DurableIdempotencyTests` (E18): el modo durable usa la pieza común y no repite un efecto confirmado.
 - `IdempotencyRequestDigestTests` (E13): el multipart, con otro boundary y otro orden, y lo que no se vuelve a leer.

@@ -1,12 +1,12 @@
 # Rendimiento con volumen y tiempo real
 
-**Regla:** toda lectura, exportación y pantalla cuesta un trabajo constante y acotado aunque la organización tenga decenas de miles de filas o cientos de pestañas abiertas. Ninguna espera externa, organización o pedido repetido frena a los demás: se piensa con cientos de organizaciones y la hora pico, desde el plan.
+**Regla:** cada página o lote limita las filas que trae a memoria y evita consultas por fila. El trabajo total de una exportación crece con las filas exportadas. Cada tanda debe dejar recursos disponibles para las demás organizaciones.
 
 ## Cómo se hace
 1. **Un índice para filtrar y ordenar:** cada condición `WHERE` frecuente y cada campo de un `SortMap` tienen su índice compuesto, con `TenantId` adelante en las tablas privadas; la búsqueda usa `ApplySearch` con su índice trigram ([paginado-y-busqueda](paginado-y-busqueda.md)).
 2. **Una cantidad fija de consultas por pedido,** que no crece con `pageSize`: sin `N+1` ni subconsultas que abran `jsonb_array_elements` o `jsonb_each_text` sobre tablas vivas.
 3. **Lo que vive dentro de un JSON se proyecta al escribir:** una tabla hija indexada con `FORCE ROW LEVEL SECURITY`, o columnas de conteo. Las de catálogos (`tenant."FormCatalogReferences"`, `tenant."FormCatalogFieldReferences"` y los contadores de opciones de `FormCatalogs`) las mantienen triggers de PostgreSQL en la misma transacción, así valen también cuando escribe la versión anterior del binario.
-4. **Todo por lotes acotados:** cada consulta lleva `ToPagedResultAsync`, `ToCursorResultAsync` o un `Take`; las exportaciones e importaciones avanzan de a 1.000 filas (`BatchSize` de `FormRecordExportService`), sin traer colecciones enteras a memoria.
+4. **Lotes acotados:** en listados que crecen, aplicá `ToPagedResultAsync`, `ToCursorResultAsync` o `Take` en la base, antes de materializar. Las consultas por clave única y los agregados con salida acotada no requieren un `Take` artificial. Revisá igualmente su plan de ejecución. `FormRecordExportService` exporta de a 1.000 filas.
 5. **Un tiempo máximo por sentencia dentro de un pedido HTTP** (KAN-725): la conexión de la app fija `statement_timeout` en `Database:Timeouts:RequestStatementSeconds` (5 s) al abrirse durante un pedido, y la sentencia que lo pasa responde `General.QueryTimeout` (503) con un log de la ruta. Los trabajos de fondo conservan el valor del rol aunque reciban la misma conexión del pool. Una ruta que exporta o importa una planilla entera lo amplía a `LongRequestStatementSeconds` (30 s) con `[LongRunningStatements]`, y el alcance de reportes fija el suyo con `SET LOCAL statement_timeout` (`CapabilityReadOnlyScope`); un listado nunca lo amplía; `ShortQueryTimeout` (3 s) sigue como el tope más corto de dos listas.
 6. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
 7. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
@@ -30,12 +30,12 @@
 | Qué | Por qué | Lo frena |
 |---|---|---|
 | Una consulta de un pedido HTTP que ocupa la conexión más que su tope | con muchas personas a la vez llena el pool de todas las organizaciones | `RequestStatementTimeoutTests` |
-| `.Result`, `.Wait()` o `.GetAwaiter().GetResult()` en `src/` | bloquea un hilo por pedido | `NoSyncOverAsyncTests` |
+| Esperar sincrónicamente una tarea con `.Result`, `.Wait()`, `Task.WaitAll`, `Task.WaitAny` o `.GetAwaiter().GetResult()` | bloquea un hilo por pedido | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta formas directas. `NoSyncOverAsyncTests` comprueba los tipos y limita las excepciones a los métodos síncronos de infraestructura declarados |
 | Una ruta paginada cuyas consultas crecen con la página | `N+1` con volumen | `ConstantQueryCountTests` y su inventario `ConstantQueryRouteInventoryTests` |
 | Un listado que cuenta todas las filas o salta las anteriores (`ToPagedResultAsync`) sobre una tabla `IGrowsWithoutBound` | cada página recorre millones de filas | `GrowingTablePaging`, dentro de `ConstantQueryCount`, con su línea base que solo baja |
 | Un listado que lee entera una tabla `IGrowsWithoutBound`: un `Seq Scan`, un índice sin condición, o todas las filas de la organización buscando por igualdad columnas sin índice | que el índice exista no garantiza que PostgreSQL lo use | `GrowingTableIndexPlan`, dentro de `ConstantQueryCount`, sobre el plan de cada `SELECT` de la página grande, con su línea base que solo baja |
 | Una lista sin paginar en el contrato | crece sin tope | `GrowingCollectionContractTests` |
-| `jsonb_array_elements`, `jsonb_each_text` o regex sobre JSON de varias filas en un listado o conteo | recorre todo en cada pedido | la revisión; `FormCatalogVolumeTests` lo mira solo en los catálogos |
+| `jsonb_array_elements`, `jsonb_each_text` o regex sobre JSON de varias filas en un listado o conteo | recorre todo en cada pedido | el arnés avisa por expansiones de JSON y paginación en memoria. `FormCatalogVolumeTests` comprueba los catálogos |
 | Un consumidor que espera a un proveedor en la cola `work` | frena a todas las organizaciones | `ExternalWaitQueueTests` |
 | Llamar a un proveedor dentro de `ExecuteInTransactionAsync` | retiene conexión y bloqueos | `NoExternalCallInsideTransactionTests` |
 | Un trabajo recurrente que recorre todas las organizaciones sin descubrir antes cuáles | su costo crece con el total | `ScheduledJobDiscoveryArchitectureTests` |

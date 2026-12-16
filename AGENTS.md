@@ -135,7 +135,6 @@ El inventario de todos los estándares transversales (los definidos y los propue
 - `dotnet test`, o `dotnet test --project tests/<P>/<P>.csproj -- --filter-class "<Clase>"`
 - `aspire run` / `aspire stop`
 - `node scripts/arneses/arnes.mjs realinear-docs --detectar` (0 tokens). Sin `--detectar`, el arnés completo trabaja en una copia de `HEAD` en `.local/arneses/copias/`, sin ramas ni worktrees, y `--fusionar` trae su commit con `--ff-only`. Tests: `node --test "scripts/arneses/**/*.test.mjs"`.
-- `node scripts/arneses/arnes.mjs alinear-etapas --detectar` (0 tokens): dice qué etapa que falta programar no está completa o no está alineada.
-- `node scripts/arneses/arnes.mjs estado-docs --detectar` (0 tokens): dice qué documentos quedaron viejos, terminaron o están fuera de formato.
-- `node scripts/arneses/arnes.mjs conformidad --detectar --plan <plan>` (0 tokens): dice qué sumaron los commits de la etapa que su spec no nombra.
+- `node scripts/arneses/arnes.mjs reglas --detectar` revisa el cambio preparado antes del commit. El hook lo hace automáticamente. [Errores y avisos](scripts/arneses/README.md#reglas-del-cambio).
+- Con el mismo comando, cambiá `reglas` por `alinear-etapas` para detectar etapas pendientes incompletas o desalineadas, por `estado-docs` para detectar documentos viejos, terminados o fuera de formato, o por `conformidad` y agregá `--plan <plan>` para detectar cambios de la etapa que su spec no nombra. Todos usan 0 tokens.
 - Migración: ver [backend.md §9](docs/architecture/backend.md#9-persistencia).

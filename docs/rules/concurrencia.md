@@ -5,7 +5,7 @@
 ## Cómo se hace
 1. **La entidad** implementa `IVersioned` (`uint Version { get; }`). La convención de EF la mapea a la columna de sistema `xmin` de PostgreSQL con `IsRowVersion()`: no hace falta una columna nueva.
 2. **La lectura:** el `*Response` de la ficha trae `version`.
-3. **La escritura:** el `*HttpRequest` de edición o de borrado trae `version`, obligatorio, y el repositorio fija la original: `repository.Get…(id, expectedVersion: request.Version)`.
+3. **La escritura:** para editar o borrar una fila versionada existente, el pedido trae la versión leída y el repositorio fija esa versión original. Un contrato puede usar `uint?` para detectar la omisión. Solo se acepta `null` como versión inicial cuando el caso admite crear la fila ausente y controla dos altas simultáneas.
 4. **La respuesta:** 200 con `VersionResponse` (`{ version }`), armada después de `ExecuteInTransactionAsync` con `VersionResponse.Of(result)`: es la versión que EF trae del mismo `UPDATE`, nunca una relectura. Un `DELETE` responde 204.
 5. **El conflicto:** `SaveChanges` lanza `DbUpdateConcurrencyException`, `UnitOfWork` deshace y la traduce a `ConcurrencyConflictException`, y `GlobalExceptionHandler` responde 409 con `ProblemDetailsMapper`. Es la única excepción que llega como respuesta de negocio.
 6. **El front** manda la versión con la que arrancó o se reinició el formulario (al cargar, con «Ver lo nuevo» o al descartar) y, después de guardar, la que respondió el guardado. Lo lleva `useEditForm` (front: `docs/rules/formularios.md`, «Ediciones simultáneas»).
@@ -38,9 +38,9 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 | Qué | Por qué | Lo frena |
 |---|---|---|
 | Un `PUT` o `DELETE` de una entidad `IVersioned` sin `version` en el contrato | el último que guarda pisa en silencio | `VersionedContractTests` |
-| Responder 204 a un guardado con `version` que deja el recurso editable, o una versión releída | la pantalla tomaría una versión que no vio | `VersionedContractTests` |
-| Una columna `Version` o `RowVersion` incrementada a mano, salvo `ProfileVersion` | `xmin` ya la lleva | la revisión (ningún test) |
-| Atrapar `DbUpdateConcurrencyException` en un servicio para reintentar | se pierde el cambio del otro | la revisión (ningún test) |
+| Responder 204 a un guardado con `version` que deja el recurso editable, o devolver una versión releída | la pantalla tomaría una versión que no vio | `VersionedContractTests` comprueba el contrato declarado. La revisión comprueba el origen de la versión |
+| Incrementar a mano la versión de una entidad `IVersioned` | `xmin` ya la lleva | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta incrementos explícitos y avisa si se retira la versión del contrato |
+| Atrapar `DbUpdateConcurrencyException` en un servicio para reintentar | se pierde el cambio del otro | el arnés avisa de la captura y la revisión comprueba qué hace |
 | Pedir `version` en las transiciones de la cuenta sin formulario (suspender, reactivar, cerrar sesiones, la baja) | un ingreso daría un 409 falso; las protege su estado bajo el lock | la revisión (ningún test) |
 | En el front, guardar con la versión de una relectura posterior | pisa el cambio del otro sin 409 | la revisión (ningún test) |
 
