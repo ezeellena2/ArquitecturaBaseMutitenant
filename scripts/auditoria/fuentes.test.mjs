@@ -1,7 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leerPruebas, controlesCI, integracion, cobertura, extraer } from './fuentes.mjs';
+import { leerPruebas, controlesCI, integracion, cobertura, extraer, sumarEnsayos } from './fuentes.mjs';
 import { zipSync, strToU8 } from 'fflate';
+
+test('el ensayo de convivencia complementa solo la integración aprobada y conserva los dos orígenes', () => {
+  const id = 'A07.3';
+  const nombres = ['A_previous_binary_releases_the_primary_use_without_deleting_a_retained_copy',
+    'An_old_version_envelope_only_wakes_its_row_and_the_turn_runs_it',
+    'The_shared_permission_cache_keeps_a_code_that_only_the_next_version_knows'];
+  const ci = ultimo => integracion(new Map(nombres.map((n,i)=>[n,i===2?ultimo:'Pass'])),'CI').filter(c=>c.id===id);
+  const ensayo = {id,estado:'cumple',ensayo:'convivencia',fuente:'informe local',motivo:'Versión anterior sobre esquema nuevo'};
+  const original = ci('Pass');
+  const resultado = sumarEnsayos(original,[ensayo]);
+  assert.deepEqual(resultado.map(c=>[c.estado,c.fuente]),[['cumple','CI'],['cumple','informe local']]);
+  assert.ok(resultado[0].motivo.includes(nombres[0]) && !resultado[0].motivo.includes('Falta'));
+  assert.equal(original[0].estado,'pendiente');
+  for (const valor of ['Fail','Skip',undefined]) {
+    assert.equal(sumarEnsayos(ci(valor),[ensayo])[0].estado,valor==='Fail'?'falla':'pendiente');
+  }
+  assert.equal(sumarEnsayos(original,[{...ensayo,ensayo:'reconexion'}])[0].estado,'pendiente');
+  assert.equal(sumarEnsayos([],[ensayo])[0].estado,'pendiente');
+  assert.equal(sumarEnsayos(original,[{...ensayo,estado:'falla'}])[1].estado,'falla');
+  assert.deepEqual(sumarEnsayos(original,[]),original);
+});
 
 test('cuenta resultados reales, conserva fallos repetidos y no aprueba una clase salteada', () => {
   const nombre = 'Second_edit_with_stale_xmin_returns_conflict_without_overwriting_first';

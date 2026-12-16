@@ -19,6 +19,8 @@ Los XML se verifican por el SHA y el digest del artefacto. El informe agrupa por
 
 Para agregar una revisión manual, copiá `corte.json` como `revision.json` dentro de la carpeta del corte, agregá la lista `casos` y reconstruí con `--sin-red`. Cada caso requiere `id`, `estado` (cumple, pendiente, reserva, falla o excluido), `motivo` y `fuente`. Para un problema, indicá `gravedad` y `propuesta`. Usá evidencia saneada de esa misma pareja. Un fallo confirmado tiene prioridad sobre un resultado favorable.
 
+Para completar los ensayos de integración, documentá el resultado y el alcance en el caso de la revisión. Agregá el campo `ensayo` con el valor `convivencia` en A07.3, `reversion` en A07.4 o `reconexion` en A15.2. El tablero conserva ambas fuentes y solo acepta el resultado favorable cuando también pasaron todos los métodos requeridos de CI. Si falta el ensayo o se omitió un método, el control queda pendiente.
+
 ## Agregar mediciones locales
 
 Trabajá con los dos commits de `corte.json`. Verificá el origen antes de copiar un informe. En la carpeta de esa pareja guardá cada archivo con su copia de `corte.json` como `<archivo>.corte.json`. El motor comprueba la declaración del corte al importar. Esta declaración manual no certifica el origen del archivo.

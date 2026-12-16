@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, openSyn
 import { join, resolve } from 'node:path';
 import { catalogo, comparar, evaluar, validarRevision } from './motor.mjs';
 import { medir } from './github.mjs';
+import { sumarEnsayos } from './fuentes.mjs';
 import { carga, navegador, comprobarActualizacion } from './mediciones.mjs';
 import { html, markdown, csv } from './informe.mjs';
 
@@ -59,7 +60,7 @@ try {
       casos = casos.filter(c=>c.motivo!=='Falló el paso de pruebas rápidas del back.');
     if (manual.some(c=>c.id==='A03.1' && c.estado==='falla' && c.detalle==='vitest'))
       casos = casos.filter(c=>c.motivo!=='Falló el paso de pruebas de Vitest.');
-    casos.push(...manual);
+    casos = sumarEnsayos(casos,manual);
   }
   const informe = evaluar(corte,casos);
   const historico = join(raiz,'historial.json');

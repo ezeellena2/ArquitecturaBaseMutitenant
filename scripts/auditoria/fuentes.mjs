@@ -140,20 +140,46 @@ export function leerPruebas(xmls) {
   return resultados;
 }
 
+const ensayos = new Map([
+  ['A07.3',['convivencia','Falta ejecutar la versión anterior sobre el esquema nuevo.']],
+  ['A07.4',['reversion','Falta revertir el binario y comprobar las escrituras compatibles.']],
+  ['A15.2',['reconexion','Falta cortar y reconectar la base y la cola con operaciones confirmadas.']],
+]);
+
+function detalle(nombres, estados, pendiente) {
+  const pasaron = estados.filter(e=>e==='Pass').length;
+  return pasaron+'/'+nombres.length+' casos de integración aprobados. '+(pendiente ? pendiente+' ' : '')+
+    nombres.map((n,i)=>estados[i]+' · '+n).join(' · ');
+}
+
+// El perfil v1 conserva los resultados por método en el motivo. Exigir la fila completa
+// permite releer cortes archivados sin aceptar una omisión, un resumen parcial u otra prueba.
+export function sumarEnsayos(automaticos, manuales) {
+  const filas = [...automaticos];
+  for (const [id,[ensayo,pendiente]] of ensayos) {
+    const pruebas = manuales.filter(c=>c.id===id && c.estado==='cumple');
+    if (!pruebas.length) continue;
+    const nombres = casos[id];
+    const estados = nombres.map(()=>'Pass');
+    const esperado = detalle(nombres,estados,pendiente);
+    const i = filas.findIndex(c=>c.id===id && c.estado==='pendiente' && c.motivo===esperado);
+    if (i>=0 && pruebas.some(c=>c.ensayo===ensayo)) {
+      filas[i] = {...filas[i],estado:'cumple',motivo:detalle(nombres,estados)};
+    } else if (!filas.some(c=>c.id===id)) {
+      filas.push({id,estado:'pendiente',fuente:'Integración',motivo:'Falta el resultado de integración del corte.'});
+    }
+  }
+  return filas.concat(manuales);
+}
+
 export function integracion(resultados, fuente) {
-  const pendientes = {
-    'A07.3':'Falta ejecutar la versión anterior sobre el esquema nuevo.',
-    'A07.4':'Falta revertir el binario y comprobar las escrituras compatibles.',
-    'A15.2':'Falta cortar y reconectar la base y la cola con operaciones confirmadas.',
-  };
   const filas = Object.entries(casos).map(([id,nombres])=>{
     const pasaron = nombres.filter(n=>resultados.get(n)==='Pass');
     const fallo = nombres.some(n=>resultados.get(n)==='Fail');
-    const completo = !pendientes[id] && pasaron.length===nombres.length;
+    const completo = !ensayos.has(id) && pasaron.length===nombres.length;
     return { id, estado: fallo?'falla':completo?'cumple':'pendiente', fuente,
       ...(fallo?{gravedad:'Alta',propuesta:'Revisar la variante fallida en el XML y repetir el caso aislado.'}:{}),
-      motivo: pasaron.length+'/'+nombres.length+' casos de integración aprobados. '+(pendientes[id]??'')+' '+
-        nombres.map(n=>(resultados.get(n)??'Ausente')+' · '+n).join(' · ') };
+      motivo: detalle(nombres,nombres.map(n=>resultados.get(n)??'Ausente'),ensayos.get(id)?.[1]) };
   });
   const fallos = [...resultados].filter(([,v])=>v==='Fail').map(([nombre])=>nombre);
   if (fallos.length) filas.push({id:'A03.1',estado:'falla',fuente,gravedad:'Alta',
