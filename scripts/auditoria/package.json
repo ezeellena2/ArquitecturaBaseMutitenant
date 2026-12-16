@@ -1,0 +1,13 @@
+{
+  "name": "auditoria-tecnica-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "medir": "node correr.mjs"
+  },
+  "dependencies": {
+    "echarts": "6.1.0",
+    "fflate": "0.8.4"
+  }
+}

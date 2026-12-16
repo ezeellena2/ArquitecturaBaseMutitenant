@@ -1,6 +1,23 @@
 # Fuentes y gráficos de la auditoría técnica
 
-Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-tecnica.md). El [simulador](../manual/pruebas/auditoria-tecnica.mdx) permite ensayar la lectura de un área. El [plan de integración](../plans/2026-12-16-auditoria-tecnica.md) describe el tablero privado y los conectores que falta implementar. Esta página no publica resultados del sistema.
+Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-tecnica.md). El [simulador](../manual/pruebas/auditoria-tecnica.mdx) permite ensayar la lectura de un área. El [plan de integración](../plans/2026-12-16-auditoria-tecnica.md) detalla los conectores pendientes. Esta página no publica resultados del sistema.
+
+## Abrir el tablero privado
+
+Desde la raíz del back, con ambos repositorios hermanos, Node, Git y GitHub CLI autenticada con lectura de Actions, instalá el motor una vez y generá el informe.
+
+```powershell
+npm ci --prefix scripts/auditoria --ignore-scripts
+node scripts/auditoria/correr.mjs
+```
+
+Abrí `.local/auditoria/index.html` en el navegador. Funciona sin servidor ni CDN. Elegí un área, desplegá su evidencia y consultá **Mediciones**, **Mejoras** y **Fuentes**. El HTML incluye los datos. Conservá junto a él el Markdown y el CSV para que funcionen las descargas. Mantené privada toda la carpeta.
+
+El motor toma los dos HEAD locales. Para fijar el corte, pasá `--back=<SHA completo>` y `--front=<SHA completo>`. El perfil lee los workflows de push a main para esos commits y no corre suites ni proveedores. Si GitHub sigue trabajando, volvé a generar el mismo corte y recargá la página. Se actualiza un punto por pareja de commits. Con `--sin-red` reconstruís el informe desde la evidencia local ya importada.
+
+Los XML se verifican por el SHA y el digest del artefacto. El informe agrupa por nombre de método, sin parámetros. Un método repetido requiere que pasen todas las variantes observadas. El perfil usa casos seleccionados por control. La sección de integración distingue cuántas partes llegaron. Una corrida incompleta deja pendientes los casos ausentes. El origen de cada control y las fallas de importación se consultan en el informe.
+
+Para agregar una revisión manual, copiá `corte.json` como `revision.json` dentro de la carpeta del corte, agregá la lista `casos` y reconstruí con `--sin-red`. Cada caso requiere `id`, `estado` (cumple, pendiente, reserva, falla o excluido), `motivo` y `fuente`. Para un problema, indicá `gravedad` y `propuesta`. Usá evidencia saneada de esa misma pareja. Un fallo confirmado tiene prioridad sobre un resultado favorable.
 
 ## Aprovechar los controles existentes
 
@@ -15,7 +32,7 @@ Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-t
 
 ## Conectar las fuentes previstas
 
-Esta tabla especifica el resultado que debe entregar cada integración pendiente. Algunos motores ya se usan por separado. Los conectores no deben enviar el código ni el informe a servicios públicos.
+Esta tabla especifica el objetivo de cada integración. El tablero local usa Apache ECharts y lee CI, Gitleaks, cobertura e informes xUnit. Los demás conectores quedan pendientes, aunque algunos motores ya se usen por separado. Los conectores no deben enviar el código ni el informe a servicios públicos.
 
 | Área | Fuente prevista y formato | Gráfico o lectura |
 |---|---|---|

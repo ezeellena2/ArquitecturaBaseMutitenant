@@ -1,6 +1,6 @@
 # Plan de auditoría integral del back y del front
 
-**Estado:** pendiente · implementación y primera medición. La [spec](formularios/auditoria-tecnica.md), la [ficha](../features/auditoria-tecnica.md), el [catálogo](../guides/auditoria-tecnica.md) y el [simulador](../manual/pruebas/auditoria-tecnica.mdx) definen qué entregar.
+**Estado:** en curso · motor y tablero local con un primer perfil de CI. La [spec](formularios/auditoria-tecnica.md), la [ficha](../features/auditoria-tecnica.md), el [catálogo](../guides/auditoria-tecnica.md) y el [simulador](../manual/pruebas/auditoria-tecnica.mdx) definen qué entregar.
 
 ## Forma de trabajo
 
@@ -77,7 +77,9 @@ Cada fase actualiza el resumen y emite un apartado de hallazgos, descartes justi
 | Grupo | Estado |
 |---|---|
 | Método, catálogo, spec, plan y simulador en documentación | Preparados |
-| K0–K3, B1–B5, F1–F3 y V1 | Pendientes |
-| Primera medición, dictamen y selección de mejoras | Pendientes |
+| K0–K3 y V1 | Parcial. Cálculo, catálogo de la guía, historial por pareja, HTML, JSON, Markdown y CSV. Faltan inventario completo, esquemas formales, cortes de Gran escala y matriz de arquitectura |
+| B1–B2 y F1 | Parcial. Lectores de CI, pruebas xUnit y cobertura. Faltan conectores externos y mutantes |
+| B3–B5 y F2–F3 | Pendientes |
+| Primera medición, dictamen y selección de mejoras | Empezó la medición con evidencia del CI. Quedan el dictamen y la priorización completa |
 
 La programación de herramientas y la auditoría son trabajos separados. La priorización produce una lista local para decidir. Crear tickets, corregir la aplicación o convertir indicadores en bloqueos del CI queda fuera de este plan.

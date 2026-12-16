@@ -1,6 +1,6 @@
 # Cómo auditar el back y el front
 
-Esta guía permite producir un informe por área con el [método de cálculo](../features/auditoria-tecnica.md) y decidir qué conviene corregir. Se puede completar a mano. El [plan](../plans/2026-12-16-auditoria-tecnica.md) detalla la automatización pendiente.
+Esta guía permite producir un informe por área con el [método de cálculo](../features/auditoria-tecnica.md) y decidir qué conviene corregir. Empezá por el [tablero local](../operations/auditoria-tecnica.md) y completá los casos que necesitan revisión manual. El [plan](../plans/2026-12-16-auditoria-tecnica.md) detalla la automatización pendiente.
 
 ## 1. Fijá el alcance
 

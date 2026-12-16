@@ -1,6 +1,6 @@
 # Auditoría técnica integral · spec
 
-**Estado:** pendiente · automatización de la auditoría interna del back y del front. El método manual y el simulador de documentación se pueden usar por separado. El [plan](../2026-12-16-auditoria-tecnica.md) organiza la implementación.
+**Estado:** en curso · automatización de la auditoría interna del back y del front. El método manual y el simulador de documentación se pueden usar por separado. El [plan](../2026-12-16-auditoria-tecnica.md) organiza la implementación.
 
 ## Qué leer
 

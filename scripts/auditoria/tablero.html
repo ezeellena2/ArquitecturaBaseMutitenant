@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Auditoría técnica · ArquitecturaBase</title>
+<style>/*ESTILO*/</style>
+</head>
+<body>
+<header><div class="wrap top"><div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#57d5bb"/><path d="M7 21V15M15 21V7M23 21V11" stroke="#102c40" stroke-width="4"/></svg> ArquitecturaBase</div><span id="commits"></span></div></header>
+<main class="wrap">
+<div class="head"><div><h1>Auditoría técnica</h1><div id="fecha"></div></div>
+<div class="actions"><a href="resumen.md">Resumen</a><a href="mejoras.csv" download>Descargar mejoras</a></div></div>
+<div id="alerta" role="status"></div>
+<nav aria-label="Informe"><button data-tab="areas">Áreas</button><button data-tab="medidas">Mediciones</button><button data-tab="mejoras">Mejoras</button><button data-tab="fuentes">Fuentes</button></nav>
+<section id="areas">
+<div class="rail"><article>
+<div class="filters"><h2>Controles por área</h2><select aria-label="Filtrar áreas" id="filtro"><option value="todas">Todas las áreas</option><option value="medidas">Con mediciones</option><option value="pendientes">Sin medir</option><option value="fallos">Con hallazgos</option></select></div>
+<div class="fila leyenda"><span>Área</span><span>Cumplimiento</span><span>Avance</span></div>
+<div id="lista"></div>
+</article><aside><div id="detalle"></div><div id="grafico" aria-hidden="true"></div><div id="historia"></div></aside></div>
+</section>
+<section id="medidas" hidden><h2>Cobertura de líneas</h2><p>Pruebas unitarias del back y cobertura de Vitest. Cada proyecto tiene su propio denominador.</p><div id="lineas"></div><h2>Integración</h2><div id="xml"></div></section>
+<section id="mejoras" hidden><h2>Qué revisar primero</h2><div id="pendientes"></div></section>
+<section id="fuentes" hidden><h2>Evidencia del corte</h2><div id="origen"></div></section>
+<footer>El cumplimiento cuenta controles aprobados sobre los aplicables. El avance cuenta los evaluados. Los controles sin evidencia siguen pendientes. <a href="https://arquitectura-base-multitenant.mintlify.app/guides/auditoria-tecnica">Consultar el catálogo</a></footer>
+</main>
+<script>/*GRAFICOS*/</script>
+<script type="application/json" id="datos">/*DATOS*/</script>
+<script>/*VISTA*/</script>
+</body></html>

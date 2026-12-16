@@ -232,7 +232,7 @@ export function checkListed(groups, root = docsRoot) {
 }
 
 // La guía es la única fuente de los nombres y las cuatro condiciones de cada área.
-function auditSimulator(source) {
+export function auditCatalog() {
   const guide = fs.readFileSync(path.join(docsRoot, 'guides/auditoria-tecnica.md'), 'utf8');
   const rows = guide.split(/\r?\n/).filter(line => /^\| A\d\d · /.test(line))
     .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
@@ -240,7 +240,11 @@ function auditSimulator(source) {
     || !row[0].startsWith('A' + String(i + 1).padStart(2, '0') + ' · '))) {
     throw new Error('El simulador de auditoría requiere las áreas A01–A16 en orden con cuatro controles cada una.');
   }
-  return source.replace('/* catálogo de la guía */', () => rows.map(row => JSON.stringify(row)).join(',\n    '));
+  return rows;
+}
+
+function auditSimulator(source) {
+  return source.replace('/* catálogo de la guía */', () => auditCatalog().map(row => JSON.stringify(row)).join(',\n    '));
 }
 
 export function build(outDir) {

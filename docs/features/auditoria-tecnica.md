@@ -1,6 +1,8 @@
 # Auditoría técnica del back y del front
 
-La auditoría ayuda a decidir qué arreglar primero y a comprobar después si el arreglo funcionó. Se puede hacer hoy con la [guía de evaluación](../guides/auditoria-tecnica.md), la evidencia de ambos repositorios y el [simulador de QA](../manual/pruebas/auditoria-tecnica.mdx). La recopilación automática y el tablero histórico están pendientes en el [plan de implementación](../plans/2026-12-16-auditoria-tecnica.md) y su [spec](../plans/formularios/auditoria-tecnica.md).
+La auditoría ayuda a decidir qué arreglar primero y a comprobar después si el arreglo funcionó. El [tablero local](../operations/auditoria-tecnica.md) importa resultados de GitHub Actions de ambos repositorios, calcula el avance y permite abrir la evidencia de cada control. El [simulador de QA](../manual/pruebas/auditoria-tecnica.mdx) sigue siendo un ejemplo independiente.
+
+El primer perfil mide los casos de CI de Hoy definidos en [fuentes](../../scripts/auditoria/fuentes.mjs). Los porcentajes valen para ese conjunto de casos. La [guía de evaluación](../guides/auditoria-tecnica.md) incluye controles que aún requieren evidencia manual. Los conectores de carga, la matriz de arquitectura, Gran escala y el seguimiento de cierres están en el [plan de implementación](../plans/2026-12-16-auditoria-tecnica.md) y su [spec](../plans/formularios/auditoria-tecnica.md).
 
 Es una herramienta de desarrollo. La auditoría de acciones de operadores se consulta en [Plataforma](plataforma-legales-y-auditoria.md).
 
@@ -37,8 +39,10 @@ Por ejemplo, si de cuatro controles pasan dos, falla uno y falta medir otro, ten
 | [CI del back](../../.github/workflows/ci.yml) y CI del repositorio hermano | Pruebas, cobertura y controles de los dos proyectos |
 | [Pruebas](../rules/tests.md) y [carga](../../scripts/carga/README.md) | Alcance de los indicadores disponibles y metas de los escenarios |
 | [Revisiones](../reviews/README.md) | Dictámenes de arquitectura según el desarrollo y los commits revisados |
-| `.local/auditoria/` | Lugar reservado para el trabajo local. Los informes privados y los datos de ejecución quedan fuera de Mintlify |
+| [Motor](../../scripts/auditoria/correr.mjs) y `.local/auditoria/` | El motor genera informes privados e historial fuera de Mintlify |
 
 ## Lo verifica
 
 Los [casos de QA](../manual/pruebas/auditoria-tecnica.mdx#para-probar) comprueban el cálculo. `AccessTests` y `RouteIsolationMatrixTests` sirven para contrastar permisos y aislamiento. `scripts/docs-site/build.test.mjs` comprueba que las páginas se encuentren en el menú y conduzcan al manual.
+
+`node --test "scripts/auditoria/*.test.mjs"` comprueba el cálculo, la selección de evidencia y la exportación local sin usar la red.
