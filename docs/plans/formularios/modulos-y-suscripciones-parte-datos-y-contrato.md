@@ -19,11 +19,11 @@ Las rutas van en `Api/Controllers/Organization/OrganizationModulesController.cs`
 | Ruta | Pide | Devuelve |
 | --- | --- | --- |
 | `GET /` | — | 200 `[OrganizationModuleResponse]` |
-| `GET /{key}/checkout` | — | 200 `{quoteId, priceId, price, firstChargeOn, zone, validUntilUtc, consentRevision, includedLimits[], publicKey, mode}` |
+| `GET /{key}/checkout` | Sin parámetros para cotizar. Con `subscriptionId` para recuperar la continuación de O06 | 200 cotización `{quoteId, priceId, price, firstChargeOn, zone, validUntilUtc, consentRevision, includedLimits[], trialEndsOn?, announcedPrice?, effectiveOn?, noticeDays?, firstAdjustedChargeOn?, coverage, mode}` o continuación `{state, checkoutUrl?}` |
 | `POST /{key}/requests` `[Idempotent]` | `{}` | 201 `{id}` |
 | `DELETE /requests/{id}` | `{version}` | 204: cancela un pedido pendiente |
 | `POST /{key}/trial` `[Idempotent]` | `{}` | 201 `{id, endsAtUtc}` |
-| `POST /{key}/subscription` `[Idempotent]` | `{quoteId, priceId, cardToken, consent, consentRevision}` | 201 `{id, state}`; `state` es `Pending` si Mercado Pago no confirmó |
+| `POST /{key}/subscription` `[Idempotent]` | `{quoteId, priceId, consent, consentRevision}` | 201 `{id, state}` con identificador local. Admite `Pending`. Sin enlace ni token en el replay |
 | `PUT /{key}/subscription/card` | `{version, cardToken}` | 200 `VersionResponse` |
 | `POST /{key}/subscription/cancel` `[Idempotent]` | `{version}` | 200 `VersionResponse` |
 | `POST /{key}/exports` `[Idempotent]` | `{}` | 202 `{id}` |
@@ -37,11 +37,17 @@ Las rutas van en `Api/Controllers/Organization/OrganizationModulesController.cs`
 - `price` es `Money` (`{amount, currency}`), y `nextPrice` suma `startsOn`;
 - `trial` es `{id?, allowed, days, used, endsAtUtc?}`;
 - `request` es `{id, state, publicReason?, version}`, con el motivo del rechazo;
-- `subscription` es `{id, state, nextChargeOn?, endsOn?, graceUntilUtc?, cardLast4?, version}`;
+- `subscription` es `{id, state, nextChargeOn?, endsOn?, graceUntilUtc?, cardLast4?, cardPublicKey?, version}`;
 - `data` es `{offSinceUtc, purgeOn, export?: {id, state}}`;
 - `can` trae `request`, `cancelRequest`, `trial`, `subscribe`, `changeCard`, `cancel` y `export`, y lo calcula el servidor.
 
-**`cardToken`** sobrescribe `ToString()`, igual que el contrato que lo lleva. Nunca se loguea, se guarda ni se audita. `consent` tiene que ser `true`.
+**Alta alojada.** Propuesta de contrato para K1, condicionada a KAN-789. Los importes son Money, las fechas de cuota son civiles en `zone` y el vencimiento es UTC. `coverage` describe la cobertura vigente según O01. En ausencia de aumento omitir los campos del cambio. Con aumento sellar importe, fecha publicada y días de aviso, además de la primera cuota afectada solo si está determinada. O06 exige `consent=true`, la revisión exacta y cotización vigente del actor, organización y módulo. Rechazar `cardToken` en O06. Un cambio de precio o revisión deja la casilla vacía al recotizar.
+
+**Continuación de O02.** La selección por `subscriptionId` local de O06 u O01 es excluyente con cotizar. Tras O06, obtener el destino en lectura privada y sin caché. Revalidar sesión, permiso, actor, organización, módulo, oferta, vigencia, cuenta del proveedor y ambiente. Una referencia ajena devuelve 404. Solo devolver URL HTTPS de origen exacto permitido para esa cuenta y ambiente si la misma intención aún admite continuar y se puede recuperar la URL con seguridad. Nunca aceptar un destino suministrado por el cliente. No guardar el enlace en idempotencia, base, logs, trazas, cola ni estado persistente del navegador. Si falta certeza, omitir URL y conciliar con O01. La consulta no crea adhesiones. K0 debe demostrar recuperación del destino por identidad antes de habilitar este contrato.
+
+**Regreso.** Ruta de interfaz controlada por la aplicación. Ignorar el resultado sugerido por la URL. Consultar O01 al volver o recargar, sin sondeo continuo. Confirmación por consulta autenticada al proveedor y conciliación del aviso verificado. Abandono, salida sin confirmar y vencimiento del enlace no equivalen a cancelación remota. Cerrar la intención solo con evidencia y tratar toda confirmación tardía antes de permitir otra alta.
+
+**Cambio de tarjeta.** Solo O07 utiliza `cardToken`. El token y su contrato sobrescriben `ToString()`. Nunca se loguea, guarda ni audita. O01 entrega `subscription.cardPublicKey` solo con `can.changeCard` y contrato vivo, incluso sin oferta. Es la clave pública del proveedor para ese contrato. No exponerla en D7 ni exigir otra cotización.
 
 ### Plataforma
 
@@ -106,7 +112,7 @@ Los textos van en `Billing.resx` y `.en.resx`.
 | `Billing.Subscription.AlreadyExists` | Conflict | ya hay una suscripción viva de ese módulo |
 | `Billing.Subscription.Unavailable` | Conflict | no hay conexión, o el modo no permite cobrar en ese ambiente |
 | `Billing.Subscription.PriceChanged` | Conflict | `priceId` ya no es el vigente; lleva el nuevo |
-| `Billing.Subscription.CardRejected` | Validation | Mercado Pago rechazó la tarjeta; va en el campo `card`, con un motivo de una lista cerrada |
+| `Billing.Subscription.CardRejected` | Validation | O07 informa el rechazo en `card` con un motivo de lista cerrada. O06 presenta el resultado conciliado en el estado de la contratación |
 | `Billing.Subscription.ProviderUnavailable` | ServiceUnavailable | Mercado Pago no respondió antes de crear nada |
 | `Billing.Subscription.NotActive` | Conflict | cambiar la tarjeta o dar de baja una que no está viva o ya tiene la baja pedida |
 | `Billing.Subscription.NotFound` | NotFound | no existe o es de otra organización |
@@ -124,7 +130,7 @@ Los textos van en `Billing.resx` y `.en.resx`.
 
 **Idempotencia y concurrencia:**
 - **Llevan `[Idempotent]`:** pedir, probar, suscribirse, dar de baja, exportar, un precio nuevo, aprobar y rechazar.
-- **La suscripción:** el front crea la clave al abrir la página. Con 409 en curso o duda de red, conserva la intención, consulta O01 y concilia. Otro cuerpo con igual clave da 422. Solo tras fallo definitivo vuelve a cotizar y pedir un token y clave nuevos.
+- **La suscripción:** el front crea la clave al abrir la página. Con 409 en curso o duda de red, conserva la intención, consulta O01 y concilia. Otro cuerpo con igual clave da 422. Solo tras fallo definitivo vuelve a cotizar y pedir aceptación y clave nuevas.
 - **Llevan `version` y el 409:** las marcas del catálogo, cancelar un pedido, aprobar, rechazar, cambiar la tarjeta, dar de baja, el tope de una organización, la configuración y la conexión.
 - **Los ejemplos** de cada respuesta salen de una corrida real, con sus estados y sus errores.
 

@@ -1,0 +1,78 @@
+# Modernización progresiva de pantallas
+
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 aprobada el 16/12/2026. V1–V6 propuestas. Este plan no habilita programación, publicación externa ni cambios de permisos.
+
+## Alcance y orden
+
+El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
+
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ce08917d2c930cd6e73b1ce7f448def82922c0aa/docs/design/estudio/modernizacion.md) clasifica 828 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 124 recorridos. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+
+| Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
+| --- | ---: | --- |
+| V0 · Aprobada | 2 | Alta de Suscribirme con sus ocho vistas. Mantener O07 separado. Verificar en K0 la viabilidad del checkout y en F4 la experiencia real. |
+| V1 · Pendiente | 24 | Las otras doce parejas MS. Probar contratación, continuidad, gestión comercial y avisos según las cuatro entregas de abajo. |
+| V2 · Pendiente | 87 | Organización y Plataforma. Usuarios y roles, empresas, organizaciones, tareas, auditoría, recuperación, configuración y legales. Empezar por una consulta y una edición de cada acceso. Conservar las diferencias entre operador, organización y empresa. |
+| V3 · Pendiente | 232 | Mensajería, WhatsApp, Asistente, Notificaciones, Soporte y decisiones 321/323. Comparar primero bandeja, conversación y propuesta del Asistente. Después N1–N3, N4–N6, N7–N9 y N10–N12, luego S1–S7 por recorrido. Respetar las 61 aprobaciones previas mientras se revisan las diferencias. |
+| V4 · Pendiente | 260 | Formularios y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
+| V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
+| V6 · Pendiente | 93 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
+| Control transversal | 26 | Criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
+| Referencias | 60 | Archivo y fuente histórica de Módulos. Preservar para comparación. Excluir de la cola de rediseño. |
+
+El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desarrollo.md) conserva las dependencias de implementación. Cuando una etapa vaya a programarse antes de su tanda, revisar sus pantallas en ese momento o mantener el diseño vigente. Ninguna tanda visual obliga a desplegar un módulo futuro.
+
+### V1 · Entregas para decidir
+
+| Grupo | Parejas del Estudio, con su prefijo móvil M- | Qué comparar y qué puede impedir la aprobación |
+| --- | --- | --- |
+| 1A · Contratar | 01 `MS-Modulos`, 03 `MS-Pedir`, 04 `MS-Confirmar` | Conectar con 02. Distinguir uso actual, origen y posibilidad de contratar. Mantener acciones de fila en el menú. Revisar solicitud pendiente y retirada de oferta. Mostrar consecuencia y fecha antes de probar o cancelar. Comprobar prueba y cortesía superpuestas. |
+| 1B · Continuidad | 05 `MS-Exportar`, 10 `MS-Suscripciones`, 11 `MS-Organizacion` | Separar derecho, deuda y datos. Progreso de exportación y vencimiento sin enlace prematuro. En Plataforma, localizar el contrato y volver a la lista conservando filtros. Mostrar organización suspendida o cerrada. |
+| 1C · Oferta | 06 `MS-Catalogo`, 07 `MS-Ficha`, 08 `MS-Precio`, 09 `MS-Pedidos` | Conservar comparación tabular, estado de publicación, precio actual y futuro y vigencia por cuota. Validar advertencia de 08, conflicto de versión, aprobar o rechazar con motivo. |
+| 1D · Configuración y mensajes | 12 `MS-Configuracion`, 13 `MS-Mensajes` | Probar ayuda de cada plazo sin cubrir el siguiente, conexión protegida y bloqueo de Real. Revisar contexto y enlaces de ocho correos y seis plantillas en su medio, sin enviar mensajes. |
+
+Por cada grupo, mostrar la fuente y la propuesta con el mismo dato y estado. En la primera entrega, usar a Lucía de Grupo Delta con y sin `modules.manage`. Mostrar el paso de 01 a 02, la salida y el regreso. Repetir con un módulo que requiere pedido y otro que permite prueba. No confundir aprobación de un pedido con autorización de cobro.
+
+## Decisiones de diseño por tarea
+
+| Tarea | Composición a ensayar | Restricción que se conserva |
+| --- | --- | --- |
+| Revisar y decidir | Un dato dominante con unidad, alcance y vigencia. Condiciones junto a la acción. En teléfono, una columna y orden natural. | Sin casillas premarcadas. Un dato modificado invalida la aceptación. Confirmación destructiva separada y motivo accesible. |
+| Comparar una colección | Filtros, tabla, orden y paginación. Destacar el dato que desambigua la fila. En celular, priorizar la identificación y usar la hoja de acciones existente. | Preservar densidad cuando se comparan muchas filas, una celda por dato, acciones y estado de consulta en URL. |
+| Leer una ficha | Agrupar por significado. Usar lista con iconos para prestaciones, pasos para una secuencia y comparación para dos versiones. | Mantener `DetailGrid` para atributos homogéneos. Conservar valores vacíos, unidades y datos que la persona necesita copiar. |
+| Editar | Agrupar campos por decisión, etiquetas visibles, validación junto al campo, acción principal inequívoca. | Mantener borrador, foco, permisos, salida sin guardar, respuesta 409 y reintento. Nunca perder el trabajo por un cambio de marca. |
+| Conversar o delegar | Priorizar contenido, destinatario, alcance y resultado. Mostrar la diferencia entre propuesta, confirmación y operación terminada. | Ocultar datos ajenos también en enlaces y vistas previas. El Asistente y MCP no ganan acciones ni acceso a pagos por rediseñar una pantalla. |
+| Seguir una tarea | Mostrar etapa actual, próximo paso y quién debe actuar. Separar demora, error recuperable y resultado incierto. | Recuperar por identidad al volver. Conservar el mecanismo existente de avisos y actualización. Sin reenvío automático, consultas periódicas ni efectos duplicados. |
+
+### Marco y cuatro marcas
+
+Trabajar con los tokens y logos vigentes del front. Compartir estructura y semántica entre Genérico, Nexobyte, Tower Travel y Del Sud. Revisar lateral, encabezado, dos paneles, selección, foco, botones, contraste y estados semánticos. Del Sud conserva cabecera azul y lateral claro. En Genérico comprobar Portal, en Nexobyte la legibilidad del verde y en Tower Travel el contraste entre acento y acción. No comunicar estado solo con color. Evitar copiar colores fijos de la maqueta al producto.
+
+Consultar en el front `docs/rules/pantallas-y-ui.md`, `docs/rules/responsive.md`, `docs/architecture/tema.md`, los ocho Criterio y las trece preguntas de `docs/design/lienzo/README.md`. Mantener `Page`, `Surface`, `FilterBar`, `DataTable`, `Pagination` y controles de selección mientras resuelvan la tarea. La composición especial de Suscribirme está aprobada para esa decisión. Para elevarla a regla común, presentar antes dos tareas distintas, verificar que comparten estructura y conducta y registrar el alcance de la excepción. Evitar un rediseño global por CSS.
+
+## Trabajo de cada tanda
+
+1. **Diseño e inventario.** Cruzar manifiestos, recorridos, rutas y componentes de `src/areas`, `src/modules`, `src/auth`, `src/layouts` y `src/shared`. Registrar una fila por acceso y tarea. Identificar diálogos sin URL, vistas sin tablero, duplicados, móviles con nombre alternativo y módulos retirables. Clasificar cada fila como conservar, ajustar, rediseñar o referencia, con motivo. Descubrir un hueco agrega una fila.
+2. **Contrato funcional.** Tomar de la feature o spec quién ve cada dato, permiso, lectura, validación, cambio de estado y regreso. Vincular los casos existentes. Sin cambios de API, permisos, eventos, IA o datos por defecto. Cuando la propuesta afecte una operación, detener esa parte y resolver la decisión con contrato, prueba y responsable antes de promoverla.
+3. **Propuesta aislada.** Reutilizar el antecedente más cercano, crear la pareja en el Estudio con ID libre y anotar la fuente. Una composición por tarea, sin bifurcar cuatro copias. Conservar navegación, estados, acciones accesibles y datos ficticios. Mostrar la misma tarea con un caso breve y otro extremo.
+4. **Revisión adversarial.** Probar entrada directa, volver, recargar, doble toque, revocación de permiso, cambio de organización y versión vencida. Revisar carga, vacío inicial, búsqueda vacía, 403/404 según contrato, 409, 429, desconexión y recuperación donde correspondan. Comprobar que los datos dejan de verse al perder acceso y que ninguna ayuda cubre la acción o la advertencia.
+5. **Decisión.** Presentar el antes y el después por pareja y marca, más los estados corregidos. Registrar aprobado, pendiente o requiere ajuste con ID, marca, tamaño, estado y decisión humana en la spec. Una observación local del Estudio no transfiere una aprobación. Reabrir solo las vistas afectadas por una corrección, incluyendo consumidoras de una pieza común.
+6. **Promoción documental.** Versionar fuente, manifiesto y ambos recorridos, conservar la referencia anterior, enlazar la decisión desde la ficha, actualizar el plan y la documentación de Mintlify que corresponda. El manual operativo cambia cuando exista la función. Dejar la implementación para la etapa autorizada.
+7. **Implementación posterior.** Tras autorización, resolver primero el contrato y luego adaptar el front por familia, con prueba dirigida, tipos y lint. Cambios aditivos para convivir con vistas anteriores. Migrar una pareja antes de ampliar a otras. Comprobar consumidores, cuatro marcas y módulos ausentes antes de retirar una pieza. Si hay regresión, mantener la composición anterior de esa tarea y preservar su estado y contrato.
+
+## Criterios de salida
+
+- En cada decisión mostrar las ocho combinaciones de 1440 × 900 y 390 × 844. A 768 y 320 redistribuir el contenido, evitando desbordes de página, recortes y pérdida de acciones. Probar teclado virtual, zoom, foco visible, orden de tabulación, retorno de diálogo, lector de pantalla y áreas táctiles de 44 px. Textos largos en español e inglés, fechas y moneda regionales.
+- Comparar la misma tarea con el punto de partida. Registrar pasos hasta el objetivo, errores de interpretación y datos ocultos. En contratación la persona debe poder identificar importe de hoy, primer cargo, aumento y cómo salir antes de aceptar. En una tabla debe poder comparar, abrir y volver sin perder filtros. Resolver diferencias de alcance, riesgos de cobro, aislamiento o accesibilidad antes de aprobar.
+- En cada lote contar tareas inventariadas, conservadas con motivo, rediseñadas, pendientes y sin par. No cerrar con una ruta o un acceso sin clasificar. La aprobación visual queda separada del estado implementado y de la verificación en aplicación.
+- Para la futura verificación técnica medir consultas por interacción, tamaño de listas y tiempos con los mismos datos de referencia. No cargar el total para dibujar tarjetas. Comprobar reposo sin sondeo y recuperación en otra réplica cuando la tarea tiene efectos. La evidencia de maqueta cubre solo la interacción simulada.
+
+### Ficha mínima para cada revisión
+
+| Acceso y tarea | Fuente y variante | Estado a comprobar | Decisión y cobertura | Próximo responsable |
+| --- | --- | --- | --- | --- |
+| Business · alta | MS-Suscribir y M-MS-Suscribir, 05–08 | Prueba, preaviso, salida, pendiente y vencimiento | Combinación aprobada en las cuatro marcas y ambos tamaños. Checkout simulado | K0/K1 y F4 cuando corresponda |
+| Business · elegir módulo | MS-Modulos y M-MS-Modulos, 01–04 | Oferta retirada, múltiples derechos y consulta autorizada | Vigente anterior. Modernización pendiente en V1A | Diseño |
+| Business · solicitar y confirmar | MS-Pedir y MS-Confirmar con sus pares móviles | Pedido, prueba, baja y contrato vigente | Vigente anterior. Modernización pendiente en V1A | Diseño |
+
+**Pedido listo para la próxima tanda.** «Prepará V1A con diseno-multitenant. Compará Módulos, Pedir y Confirmar con las versiones aprobadas. Usá Suscribirme como referencia y mantené las tablas que permiten comparar. Mostrá las tres parejas en las cuatro marcas, recorré los casos de V1A y documentá las diferencias y los controles pendientes. Sin programar, publicar ni reemplazar fuentes aprobadas».

@@ -48,11 +48,11 @@ El relevo de `AccountNotice` identifica la versión propietaria por efecto. Prob
 
 | Hallazgo | Tareas responsables | Resultado que se debe demostrar |
 | --- | --- | --- |
-| MS-01 | K0, B5, B7, B8, F4 | Dos organizaciones y un precio conservan distintos primeros cobros. |
+| MS-01 | K0, B5, B7, B8, F4 | Dos organizaciones y un precio conservan distintos primeros cobros al salir al checkout alojado. La vuelta del navegador no concede acceso. |
 | MS-02 | B2, B9, B10, F7 | Una autorización pendiente no acredita cobro. Duplicado técnico y segundo pago real se distinguen. |
 | MS-03 | B4, B8, B10, F3 | Acuse tardío de una baja no recorta el período pagado ni modifica otra contratación. |
 | MS-04 | B5, B8, B10, B12, F5 | El aumento diferido mantiene precio previo y nuevo preaviso por contrato. |
-| MS-05 | B1, B7–B10, F4 | Tras una respuesta perdida hay una intención, ningún token almacenado y una recuperación correlacionada. |
+| MS-05 | B1, B7–B10, F4 | Tras una respuesta perdida hay una intención, una recuperación correlacionada y ningún enlace ni token almacenado. Probar dos pestañas, regreso tardío y permiso revocado. |
 | MS-06 | B7, B9, F9 | Una firma inválida no se guarda. Un evento de Prueba nunca actualiza Real. |
 | MS-07 | B2–B6, F8 | Cortesía, prueba, pedido y pago conservan sus dueños ante escrituras simultáneas. |
 | MS-08 | B1, B4, B11, F2 | Retirar la oferta no impide gestionar obligaciones existentes. |

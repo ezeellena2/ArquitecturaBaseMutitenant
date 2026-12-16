@@ -33,7 +33,7 @@ En P12 devolver por origen `source, state, version, expiresOn, expiresAtUtc, gra
 
 ## Libro de cobros y contrato de proveedor
 
-Las siguientes columnas y estructuras completan las tablas de B3. Todos los identificadores de recursos remotos se acotan por proveedor, modo y referencia de cuenta. Las credenciales de una revisión se protegen por el mecanismo vigente y se retiran cuando ya no hay operaciones dependientes. Conservar las referencias de conciliación, sin guardar tarjeta, token, correo del pagador ni cuerpos crudos.
+Las siguientes columnas y estructuras completan las tablas de B3. Todos los identificadores de recursos remotos se acotan por proveedor, modo y referencia de cuenta. Las credenciales de una revisión se protegen por el mecanismo vigente y se retiran cuando ya no hay operaciones dependientes. Conservar las referencias de conciliación, sin guardar tarjeta, token, enlace de checkout, correo del pagador ni cuerpos crudos.
 
 | Registro central | Campos y garantías adicionales |
 | --- | --- |
@@ -47,15 +47,15 @@ Las siguientes columnas y estructuras completan las tablas de B3. Todos los iden
 
 ### MS-01 y MS-04 · Cotización y precio
 
-O02 emite una cotización opaca con integridad verificable, acotada a organización, actor, módulo, versión de precio y prueba, plazos, cuenta y ambiente. Un GET carece de efecto comercial. O06 revalida bajo bloqueo. Al cambiar el precio o vencer la cotización limpiar aceptación, mostrar importe y fecha nuevos y pedir un nuevo consentimiento. Respetar fin civil local, zona y conversión UTC aun si cambia la configuración después. Cotizar el primer cobro para hoy o al fin de la prueba. Verificar dos organizaciones con dos y diez días restantes y otra sin prueba.
+Sin identificador de suscripción, O02 emite una cotización opaca con integridad verificable, acotada a organización, actor, módulo, versión de precio y prueba, plazos, cuenta y ambiente. Un GET carece de efecto comercial. O06 revalida bajo bloqueo. Al cambiar el precio o vencer la cotización limpiar aceptación, mostrar importe y fecha nuevos y pedir un nuevo consentimiento. Respetar fin civil local, zona y conversión UTC aun si cambia la configuración después. Cotizar el primer cobro para hoy o al fin de la prueba. Verificar dos organizaciones con dos y diez días restantes y otra sin prueba.
 
 Para cada precio inmutable fijar el corte de preaviso y preparar el cambio individual antes del límite remoto. Incluir altas entre aviso y vigencia. D4 difiere al primer período con aviso completo y aplicación comprobada. Conservar precio anterior y sus topes para cuotas ya generadas, reintentos o actualización tardía. Ante importe remoto divergente bloquear nuevo intento y abrir incidencia. Al reanudar un lote, retomar solo contratos pendientes. K0 debe comprobarlo con el [procedimiento del proveedor](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/subscription-management).
 
 ### MS-02, MS-03 y MS-05 · Secuencia de una operación
 
 1. Validar el DTO y reservar intención, referencia y versión bajo una única unidad de trabajo. Asociar `DurableReference` al efecto, con verificador específico y respuesta reconstruible. Nunca guardar el cuerpo sensible en el vínculo.
-2. Hacer la llamada interactiva fuera de la transacción, sin encolar tokens. Tras enviarla, una respuesta perdida queda incierta. Consultar por referencia antes de repetir. Si el intento quedó inequívocamente abandonado antes del envío, cerrar esa intención antes de pedir datos nuevos.
-3. Otra operación pública de escritura confirma el resultado local bajo versión, reserva y referencia vigentes. Para alta sin confirmación devolver `Pending`. O01 recupera el estado tras recarga. Para cambio de tarjeta conservar la anterior hasta confirmación. Para la baja fijar primero causa y límite de acceso y encolar la cancelación recuperable.
+2. Hacer la llamada interactiva fuera de la transacción, sin encolar enlaces ni tokens. O06 crea una intención para el checkout alojado. O07 utiliza el token de reemplazo. Tras enviarla, una respuesta perdida queda incierta. Consultar por referencia antes de repetir. Si el intento quedó inequívocamente abandonado antes del envío, cerrar esa intención antes de pedir datos nuevos.
+3. Otra operación pública de escritura confirma el resultado local bajo versión, reserva y referencia vigentes. Para alta sin confirmación devolver `Pending`. O01 recupera el estado tras recarga. Solo una continuación verificada de O02 puede abrir la misma adhesión pendiente. Un regreso tardío o sin sesión no modifica derechos ni permite una segunda intención. Para cambio de tarjeta conservar la anterior hasta confirmación. Para la baja fijar primero causa y límite de acceso y encolar la cancelación recuperable.
 4. En la misma transacción central guardar la transición de derecho, auditoría local, generación y trabajo pendiente. Resolver efectos entre destinos por acuse. Un fallo después de enviar nunca autoriza por sí solo un segundo cobro.
 
 | Observación | Efecto |

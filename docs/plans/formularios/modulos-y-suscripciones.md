@@ -63,9 +63,9 @@ Es una página nueva, Organización › Módulos (`/org/modulos`), con el permis
 **Lo que se puede hacer** (lo dice el servidor en cada módulo):
 - **Pedir:** un diálogo de confirmación, con un pedido pendiente por módulo, que se puede cancelar mientras espera. Plataforma lo aprueba (prende `Approved`, sin cobrar y con un vencimiento opcional) o lo rechaza con un motivo, que la organización ve.
 - **Probar gratis {n} días:** una confirmación. Va una sola vez por organización y módulo (el registro de pruebas) y sin tarjeta, y prende `SelfTrial` por los días de la configuración. Si termina sin suscripción, llega el aviso y el uso depende de las fuentes restantes.
-- **Suscribirme:** una página con el precio, el primer cobro (hoy, o el fin de la prueba si está en prueba), lo incluido (los topes del plan), el formulario de tarjeta de MercadoPago.js y el consentimiento sin tildar: si hay un aumento anunciado, «Autorizo el cobro mensual con esta tarjeta hasta que dé de baja el módulo. El primer cobro será de {importeInicial}. El precio de {importeNuevo} se aplicará desde el {vigenciaPublicada} a la primera cuota con {plazoDeAviso} días de aviso previo. Hasta entonces pagaré {importeInicial}. La baja rige al fin del período pagado, sin reembolso». Sin aumento anunciado se informa solo la cuota vigente con las mismas condiciones de baja. Los valores salen de la cotización individual. El resumen distingue la fecha del primer cobro de la vigencia publicada. Rige D4 ante preaviso incompleto o cambio tardío. Una nueva cotización exige volver a aceptar. La tarjeta la toma MercadoPago.js, y al servidor llega solo el token de un uso.
-  - Mientras Mercado Pago no confirma, la pantalla dice «Estamos confirmando el pago» (0066).
-  - Si rechaza la tarjeta, la pantalla da el motivo, de una lista cerrada, y pide otra.
+- **Suscribirme.** En la pantalla 02 se revisan precio mensual, prueba restante, beneficios y topes, primer cobro hoy o al terminar la prueba y aumento anunciado cuando exista. El calendario distingue vigencia publicada y primera cuota alcanzada con preaviso completo. Hasta entonces se conserva el precio anterior según D4. El servidor cotiza todo el conjunto. La casilla «Autorizo los cobros mensuales indicados hasta que dé de baja el módulo. La baja rige al final del período pagado, sin reembolso» empieza vacía. Un cambio obliga a volver a aceptar. Solo entonces se habilita «Continuar con Mercado Pago» para el checkout alojado. No se pide tarjeta ni token en el alta.
+  - Al regresar, revalidar el acceso y consultar la intención local. Mientras esté pendiente mostrar «Estamos confirmando tu suscripción», la vigencia efectiva y el regreso a Módulos. Reabrir la página recupera el estado, sin repetir el alta.
+  - Ante rechazo confirmado mostrar un motivo de lista cerrada. Mientras el resultado sea dudoso, conciliar antes de habilitar otro intento. Sin contrato vivo, una nueva alta requiere nueva cotización y consentimiento.
 - **Cambiar tarjeta:** con la suscripción viva. En «Cobro rechazado» es lo primero que se ofrece.
 - **Dar de baja:** una confirmación que dice hasta cuándo funciona, que no hay reembolso y cuántos días se guardan los datos. Se registra y se solicita la baja de inmediato al proveedor. Se conservan el tiempo pagado y toda prueba independiente. Sin ninguno de ellos termina el derecho contratado. Una respuesta incierta se concilia. No se deshace: al terminar el período se puede volver a suscribir.
 - **Exportar datos:** solo con el módulo apagado y los datos guardados. Arma el archivo en segundo plano, avisa al terminar y solo quien lo pidió con permiso vigente lo descarga desde la pantalla. Hay una exportación por módulo: la nueva reemplaza a la anterior, y se borra con los datos.
@@ -130,7 +130,7 @@ Cada cambio de una suscripción escribe su fila `Subscription` en la misma trans
 ### Mercado Pago (0069 §3)
 
 - **El proveedor** queda detrás del puerto `IPaymentProvider`, y Mercado Pago es su primer adaptador. Sus claves se cargan en la pantalla y se guardan cifradas.
-- **La suscripción** conserva precio y fechas locales. K0 valida la modalidad individual con tarjeta tokenizada que respete el primer cobro. Se bloquea una modalidad que dependa de una fecha compartida por plan.
+- **La suscripción** conserva precio y fechas locales. K0 valida la modalidad individual con checkout alojado que respete el primer cobro. Se bloquea una modalidad que dependa de una fecha compartida por plan.
 - **El webhook:** `POST /webhooks/mercadopago`, anónimo, verifica la firma según K0, guarda el aviso por proveedor, modo, cuenta y evento, y devuelve 200 tras confirmar la recepción durable. Un trabajo de fondo, una vez entre copias, le pide el recurso a la API y concilia, aunque el aviso llegue repetido o desordenado.
 - **La conciliación por evento y vencimiento** revisa las suscripciones vivas, las `Pending` sin respuesta (las busca por la referencia externa), las cuotas y precios por contrato, las bajas que falta mandar, los precios que empiezan y las suscripciones de las organizaciones cerradas.
 - **El cobro con dinero real,** apagado: el modo «Real» no se guarda mientras la plataforma no pueda emitir facturas de ARCA (`Billing.Connection.LiveRequiresInvoicing`). En Production, «Suscribirme» aparece solo en modo «Real», y en los demás ambientes, también en «Prueba».
@@ -154,29 +154,27 @@ Van a cada persona activa con `modules.manage` en la organización y con el corr
 
 ## Pantallas ✓
 
-**Diseño MS aprobado el 16/12/2026.** El usuario aprobó las 13 pantallas con las correcciones de 02, 08 y 12 para Genérico, Nexobyte, Tower Travel y Del Sud. El [recorrido aprobado](../2026-12-16-modulos-diseno.md) identifica las parejas de escritorio y celular, incluidos los mensajes. Para la implementación usar los 56 pasos por dispositivo y las [regresiones de la matriz](../2026-12-16-modulos-matriz-de-operaciones.md). En 08 la ayuda de Guardar precio deja visible la advertencia. En 12 las ayudas quedan dentro de la pantalla sin cubrir otros plazos. La versión v4 queda como antecedente.
-
-En orden de recorrido usar `MS-Modulos`, `MS-Suscribir`, `MS-Pedir`, `MS-Confirmar`, `MS-Exportar`, `MS-Catalogo`, `MS-Ficha`, `MS-Precio`, `MS-Pedidos`, `MS-Suscripciones`, `MS-Organizacion`, `MS-Configuracion`, `MS-Mensajes`. Cada teléfono antepone `M-` al id completo.
+**Aprobadas el 16/12/2026.** Las 13 parejas y sus 56 pasos en Genérico, Nexobyte, Tower Travel y Del Sud siguen el [recorrido MS](../2026-12-16-modulos-diseno.md) y [sus regresiones](../2026-12-16-modulos-matriz-de-operaciones.md). En 02 manda [Suscribirme combinado](../2026-12-16-modulos-diseno.md#suscribirme-combinado), pasos 05–08. Preservar las ayudas corregidas de 08 y 12. El teléfono antepone `M-`.
 
 **KAN-825.** El 16/12/2026 se aprobaron los [pares T22-Reactivar y T22-Pendientes](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) en las cuatro marcas. El primero informa la disponibilidad efectiva y el segundo corresponde a la bandeja autorizada de WhatsApp. Esta aprobación se limita a la decisión 323.
 
-**Aprobados** por el usuario el 2026-11-24, en su lienzo aparte (v4, página «Módulos y suscripciones», con su índice `Indice-modulos`), porque el principal no tiene lugar: lo abre la tarjeta «Contrata módulos» del índice del lienzo v183, y la guía los recorre en el capítulo del mismo nombre. Cada uno lleva su teléfono a 390 px (`M-`), salvo `Mensajes-Modulos`, y estos estados: cargando, vacío, error con «Reintentar», sin permiso, un módulo suspendido y, en Plataforma, una organización suspendida o cerrada. Valen las de toda la app (160 a 164, 173 a 175, 180, 261 a 264 y 269): las acciones de una fila van en su ⋮. Los tableros fijan además que «Suscribirme» también va en el ⋮, que el detalle de un estado (hasta cuándo, el próximo cobro o el motivo de un rechazo) va en su (i), y que el pedido de una organización cerrada muestra Aprobar y Rechazar apagados, con su motivo. Los precios que muestran son de ejemplo.
+La v4 del 24/11 queda como antecedente. Conservar carga, vacío, reintento, falta de permiso y suspensión. «Suscribirme» va en el ⋮ de la fila. El detalle del estado va en (i). Para organizaciones cerradas deshabilitar Aprobar y Rechazar con motivo.
 
 | Tablero | Qué muestra |
 | --- | --- |
-| `MOD-Modulos` | la página de la organización con cada estado de un módulo; vacía («Todavía no hay módulos para sumar»), cargando, error, sin permiso; arriba, el aviso de un cobro rechazado, y un módulo suspendido con «Exportar datos» |
-| `MOD-Suscribir` | el precio, el primer cobro, lo incluido, el formulario de MercadoPago.js y el consentimiento; «Estamos confirmando el pago», la tarjeta rechazada con su motivo, el precio que cambió y Mercado Pago no disponible; y «Cambiar tarjeta» |
-| `MOD-Pedir` | el diálogo de pedir, «Pedido enviado» con «Cancelar pedido», el rechazo con su motivo y el diálogo con «Propuesta del asistente» |
-| `MOD-Confirmar` | las confirmaciones de probar (los días, una sola vez) y de dar de baja (hasta cuándo, sin reembolso y los días de los datos) |
-| `MOD-Exportar` | el diálogo de exportar: preparando, lista para descargar, falló y los datos ya borrados |
-| `Plat-MOD-Catalogo` | el catálogo con sus marcas, el precio vigente, el que viene y las suscripciones vivas |
-| `Plat-MOD-Modulo` | la ficha de un módulo: las marcas con motivo y los precios (vigente, el que viene y los anteriores) |
-| `Plat-MOD-Precio` | «Nuevo precio»: monto, desde, topes incluidos y motivo, con el aviso de que avisa a las organizaciones y no se deshace |
-| `Plat-MOD-Pedidos` | la bandeja de pedidos con filtros y el diálogo de aprobar (vencimiento opcional) o rechazar, con motivo |
-| `Plat-MOD-Suscripciones` | la lista y la ficha con sus cobros, el cobro repetido y «Factura pendiente» |
-| `Plat-Org-Modulos` | la pestaña «Módulos» de la ficha de una organización, redibujada: las filas por origen con su estado y la zona «Topes» con el valor de la organización |
-| `Config-Plat-Modulos` | las zonas «Módulos y cobros» (los cinco plazos, cada uno con su (i), su mínimo y su máximo) y «Mercado Pago» (claves, modo y URL del webhook) |
-| `Mensajes-Modulos` | los ocho correos de la tabla de avisos |
+| `MS-Modulos` | la página de la organización con cada estado de un módulo; vacía («Todavía no hay módulos para sumar»), cargando, error, sin permiso; arriba, el aviso de un cobro rechazado, y un módulo suspendido con «Exportar datos» |
+| `MS-Suscribir` | Alta alojada, consentimiento, vencimiento, rechazo, regreso pendiente y proveedor no disponible. Cambio de tarjeta separado. |
+| `MS-Pedir` | el diálogo de pedir, «Pedido enviado» con «Cancelar pedido», el rechazo con su motivo y el diálogo con «Propuesta del asistente» |
+| `MS-Confirmar` | las confirmaciones de probar (los días, una sola vez) y de dar de baja (hasta cuándo, sin reembolso y los días de los datos) |
+| `MS-Exportar` | el diálogo de exportar: preparando, lista para descargar, falló y los datos ya borrados |
+| `MS-Catalogo` | el catálogo con sus marcas, el precio vigente, el que viene y las suscripciones vivas |
+| `MS-Ficha` | la ficha de un módulo: las marcas con motivo y los precios (vigente, el que viene y los anteriores) |
+| `MS-Precio` | «Nuevo precio»: monto, desde, topes incluidos y motivo, con el aviso de que avisa a las organizaciones y no se deshace |
+| `MS-Pedidos` | la bandeja de pedidos con filtros y el diálogo de aprobar (vencimiento opcional) o rechazar, con motivo |
+| `MS-Suscripciones` | la lista y la ficha con sus cobros, el cobro repetido y «Factura pendiente» |
+| `MS-Organizacion` | la pestaña «Módulos» de la ficha de una organización, redibujada: las filas por origen con su estado y la zona «Topes» con el valor de la organización |
+| `MS-Configuracion` | las zonas «Módulos y cobros» (los cinco plazos, cada uno con su (i), su mínimo y su máximo) y «Mercado Pago» (claves, modo y URL del webhook) |
+| `MS-Mensajes` | Ocho correos y seis plantillas de WhatsApp. |
 
 ## Acciones del asistente ✓
 
@@ -192,7 +190,7 @@ En orden de recorrido usar `MS-Modulos`, `MS-Suscribir`, `MS-Pedir`, `MS-Confirm
 
 **Lo que no es una acción:**
 - **probar:** es un botón sin datos que la IA pueda preparar, y se usa una sola vez;
-- **suscribirse y cambiar la tarjeta:** piden la tarjeta en MercadoPago.js, y el consentimiento nunca se propone (0068 §4);
+- **Suscribirse y cambiar la tarjeta.** Operaciones humanas. El Asistente y MCP quedan fuera del consentimiento, el enlace de pago y el cambio de tarjeta, incluso por llamada directa.
 - **dar de baja:** cambia el contrato de pago en Mercado Pago, como pagar, así que queda a mano;
 - **exportar:** extrae datos privados del módulo apagado y queda reservado al solicitante humano;
 - **las pantallas de Plataforma:** Plataforma todavía no tiene acciones.

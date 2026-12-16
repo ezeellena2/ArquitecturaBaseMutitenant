@@ -19,7 +19,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
 - **Stripe, Chargebee y Recurly** separan el **permiso de uso**, que es lo único que mira la aplicación, de la facturación: el catálogo, el precio, la suscripción, el cobro y la cobranza. Stripe recomienda guardar esos permisos en la base propia, y Recurly, manejar el acceso desde sus avisos y no desde el estado de la cobranza.
 - **Stripe no admite comercios de Argentina.**
 - **Mercado Pago Suscripciones** cobra en ARS con débito automático de tarjeta:
-  - la tarjeta se tokeniza en el navegador con MercadoPago.js;
+  - la tokenización en el navegador de la propuesta inicial queda acotada al cambio de tarjeta, según la enmienda de Suscribirme.
   - avisa por webhooks firmados y reintenta hasta 96 horas;
   - un cobro rechazado se reintenta hasta 4 veces en 10 días, y con 3 cuotas rechazadas cancela la suscripción solo;
   - cada suscripción lleva un solo monto;
@@ -43,7 +43,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
      - una bandeja con los avisos del proveedor.
    - **Cada cambio de estado de una suscripción** escribe su fila `Subscription` del permiso en la misma transacción. Un pedido aprobado escribe `Approved`, con un vencimiento opcional.
 3. **El proveedor de pagos queda detrás de un puerto, y el primero es Mercado Pago.**
-   - **La tarjeta:** la toma MercadoPago.js en el navegador. La tarjeta nunca pasa por nuestro servidor, y los orígenes de Mercado Pago se suman a la CSP con `IContentSecurityPolicySource`.
+   - **La tarjeta.** En el alta la toma el checkout alojado. En el reemplazo se prevé MercadoPago.js en el navegador. La tarjeta nunca pasa por nuestro servidor, y los orígenes de Mercado Pago se suman a la CSP con `IContentSecurityPolicySource`.
    - **El webhook:**
      - es una ruta anónima de la lista de `AccessDeclarationTests`;
      - valida la firma con el SDK;
@@ -131,5 +131,11 @@ D1–D7 aprobadas por el usuario. Rigen sobre las formulaciones anteriores. El [
 | D7 · Consulta | Asistente y MCP autorizado pueden consultar estado, vigencia y topes propios. Solo el Asistente puede preparar un pedido, confirmado por una persona. Reservar contratación, pruebas, medios de pago, baja, exportación y administración a la interfaz humana. | Dar información útil sin transferir consentimiento ni autoridad de operador. |
 
 El precio se versiona localmente. El adaptador debe demostrar que respeta la primera fecha individual, el precio de cada cuota y el cambio de tarjeta. [La fecha de inicio con plan asociado la fija el plan](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-associated-plan). K0 compara la autorización individual en Prueba. Queda pendiente la evidencia de proveedor. La facturación de Plataforma sigue siendo condición para Real.
+
+### 2026-12-16 · Suscribirme y checkout alojado
+
+El usuario aprobó [la pantalla combinada](../plans/2026-12-16-modulos-diseno.md#suscribirme-combinado) en las cuatro marcas y ambos tamaños. La organización revisa precio, topes, calendario y condiciones antes de salir. El alta O06 se dirige al checkout individual alojado de Mercado Pago. Se evita capturar la tarjeta en la aplicación y se conserva el consentimiento humano ligado a la cotización. La vuelta del navegador nunca acredita el alta ni un cargo. O07 sigue separado.
+
+La decisión fija el recorrido deseado. KAN-789 debe demostrar fechas individuales, medios admitidos, recuperación, aviso de precio, abandono y cambio de medio. Si falla una condición, la contratación afectada queda bloqueada. Volver a la captura integrada para el alta requiere revisar el diseño y una nueva decisión. Se conservan D1–D7 y las restricciones de Real.
 
 La habilitación comercial y el acceso técnico se evalúan por separado. Una emergencia técnica jamás inicia el borrado. La transición comercial confirma efectos locales y trabajo durable en la misma base según [0081](0081-almacenamiento-hibrido.md) y [0083](0083-transporte-rabbitmq.md). Notificaciones puede incorporar luego los hechos sin duplicar la entrega.

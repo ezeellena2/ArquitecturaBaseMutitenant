@@ -31,9 +31,16 @@ Una cortesía puede terminar el 15 de diciembre. Si Lucía nunca usó la prueba 
 
 ### Contratar y pagar
 
-Antes de confirmar se revisan importe, topes, primer cobro y precio anunciado. La aceptación comienza desmarcada. Si cambia la cotización, se informa la diferencia y se solicita una nueva aceptación. La tarjeta se carga mediante el proveedor de pago.
+Antes de confirmar se revisan importe, topes, primer cobro y precio anunciado. La aceptación comienza desmarcada. Si cambia la cotización, se informa la diferencia y se solicita una nueva aceptación. El diseño aprobado de **Suscribirme** reúne el precio y los beneficios junto al calendario en escritorio. En celular el calendario queda debajo del plan. Genérico, Nexobyte, Tower Travel y Del Sud conservan la misma secuencia.
 
-Si quedan diez días de prueba, el primer cobro respeta esos diez días. Si se pierde la respuesta, la pantalla muestra «Estamos confirmando el pago». Se recupera la misma operación aun después de recargar. Al vencer la prueba sin pago confirmado, el servicio conserva únicamente las demás habilitaciones vigentes.
+1. Revisá cuánto pagarías hoy y en el primer vencimiento. La fecha publicada de un aumento puede ser anterior a la primera cuota que te corresponda con ese precio.
+2. Marcá la autorización de cobros mensuales para habilitar **Continuar con Mercado Pago**. La baja rige al final del período pagado, sin reembolso.
+3. Elegí el medio de pago en el checkout externo. El alta no solicita la tarjeta dentro de la aplicación.
+4. Al volver, revisá el estado en **Módulos**. Si sigue pendiente, esperá la confirmación antes de volver a intentarlo.
+
+Este recorrido está aprobado como diseño. Siguen pendientes la implementación y la prueba de la modalidad alojada. Cambiar la tarjeta de una suscripción vigente es una operación separada.
+
+Si quedan diez días de prueba, el primer cobro respeta esos diez días. Si se pierde la respuesta, la pantalla muestra «Estamos confirmando tu suscripción». Se recupera la misma operación aun después de recargar. Al vencer la prueba sin pago confirmado, el servicio conserva únicamente las demás habilitaciones vigentes.
 
 ### Entender un rechazo
 

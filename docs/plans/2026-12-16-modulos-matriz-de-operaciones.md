@@ -16,11 +16,11 @@ Corte del [contrato propuesto](formularios/modulos-y-suscripciones-parte-datos-y
 | Operación y ruta relativa | Dueño | Acción y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 | --- | --- | --- | --- | --- | --- |
 | O01 `GET /` | O | L en Módulos | Q de estado y topes, elección para pedido | Q limitada | B4/B5/F2, otra fuente vigente y oferta retirada |
-| O02 `GET /{key}/checkout` | O | L antes de aceptar | Privada, cotización y clave del proveedor | Excluido por pago | B5/B7/F4, precio vencido y primer cobro individual |
+| O02 `GET /{key}/checkout` | O | L antes de aceptar | Privada, cotización o continuación verificada sin caché | Excluido por pago | B5/B7/F4, precio vencido y primer cobro individual |
 | O03 `POST /{key}/requests` | O | `modules.request@1`, H en Pedir | Solo opciones válidas, sin reporte de motivos | Excluido por confirmación | B6/B13/F3, retirar oferta tras proponer. Un único pendiente |
 | O04 `DELETE /requests/{id}` | O | H en pedido pendiente | Q solo estado resultante | Excluido por decisión humana | B6/F3, aprobar en otra copia da conflicto al perdedor |
 | O05 `POST /{key}/trial` | O | H en prueba única | Q solo vigencia | Excluido por consumo único | B6/F3, segunda alta y carrera con Plataforma |
-| O06 `POST /{key}/subscription` | O | H con tarjeta y consentimiento | Privada, contrato de pago | Excluido por consentimiento | B8/F4, timeout con alta remota, precio cambiado y token consumido |
+| O06 `POST /{key}/subscription` | O | H con consentimiento y checkout alojado | Privada, contrato de pago | Excluido por consentimiento | B8/F4, timeout con alta remota, precio cambiado, enlace vencido y replay sin URL |
 | O07 `PUT /{key}/subscription/card` | O | H con tarjeta nueva | Privada, medio de pago | Excluido por tarjeta | B8/F4, rechazo conserva situación anterior y no filtra token |
 | O08 `POST /{key}/subscription/cancel` | O | H en baja irreversible | Q solo fin de vigencia | Excluido por baja contractual | B8/B10/F3, acuse propio previo a la respuesta y otro origen activo |
 | O09 `POST /{key}/exports` | O | H para generar ZIP | Privada, datos retenidos | Excluido por extracción masiva | B11/F3, dos altas, reactivación y traslado antes de construir |
@@ -70,7 +70,7 @@ Solo con autorización para la corrida, identidades de prueba, URL pública de e
 
 | Ensayo | Qué debe poder comprobarse |
 | --- | --- |
-| Dos organizaciones, igual precio y distinto fin de prueba | Contrastar modalidad asociada y alternativa. Conservar fechas prometidas y descartar cobros anticipados o un segundo período gratis. |
+| Dos organizaciones, igual precio y distinto fin de prueba | Probar la modalidad individual alojada. Conservar fechas prometidas y descartar cobros anticipados o un segundo período gratis. |
 | Primer cobro y renovación | Distinguir autorización, cargo programado, pago y período. Recuperar el contrato por referencia cuando se pierde la respuesta. |
 | Rechazo y tarjeta nueva | Mostrar motivo traducible sin dato sensible. Confirmar qué cargo se recupera, cuándo y con qué monto. |
 | Precio comunicado y cuota en reintento | Leer valor efectivo de la próxima cuota y de la anterior pendiente. Identificar el último instante posible para cambiarlo. |
@@ -88,7 +88,7 @@ Cada fila es una responsabilidad lógica. El nombre de cola y el contrato físic
 | Responsable y trabajo | Identidad y vencimiento | Fallo a reproducir y resultado exigido |
 | --- | --- | --- |
 | B6/B10 · Prueba o aprobación que vence | Organización, módulo, origen, referencia y vencimiento | Worker tardío. El gate corta por reloj UTC, el cierre omite aviso de apagado si otra fuente habilita. |
-| B7/B8 · Alta, tarjeta y baja | Intención local, cuenta, ambiente y contratación | Respuesta perdida. Una operación incierta se concilia antes de otro intento. Token fuera de la cola. |
+| B7/B8 · Alta, tarjeta y baja | Intención local, cuenta, ambiente y contratación | Respuesta perdida. Una operación incierta se concilia antes de otro intento. Enlace de O02 y token de O07 fuera de la cola. |
 | B9 · Entrada firmada | Cuenta, ambiente, evento y recurso | Evento válido antes de correlacionar el alta. Mantener pendiente hasta recuperar el vínculo. |
 | B10 · Pago, gracia y reanudación | Contratación, cuota, intento, revisión | Dos entregas del mismo pago y dos pagos legítimamente distintos. Distinguir duplicado técnico del financiero. |
 | B5/B10/B12 · Precio futuro | Precio, contrato, hito de aviso y aplicación | Interrumpir tras un lote y reanudar sin mensajes repetidos. Detectar contratación posterior al corte. |
@@ -130,7 +130,7 @@ Se verificó el inventario de archivos de `docs/design/lienzo` del front. El lie
 | `MOD-Modulos` | F2. Activar por dos orígenes y vencer uno. Menú ⋮ e información de estado coherentes. Gestionar una baja tras ocultar la oferta. |
 | `MOD-Pedir` | F3. Pedido manual y propuesta. Confirmar una vez, cancelar y recibir rechazo. Retornar foco al control correcto al cerrar. |
 | `MOD-Confirmar` | F3. Prueba única y baja con fecha final, ausencia de reembolso y días de guarda. Evitar doble confirmación. |
-| `MOD-Suscribir` | F4. Consentimiento inicialmente vacío, precio nuevo, tarjeta rechazada, proveedor caído, alta sin confirmar y reemplazo. Verificar teclado móvil y origen del formulario. |
+| `MS-Suscribir` y `M-MS-Suscribir` | F4, 05–08. Consentimiento vacío, origen verificado, regreso sin alta, pérdida de respuesta y vencimiento. Cambiar de actor o retirar la oferta entre O06 y O02 bloquea el destino. O07 separado, rechazo conserva medio previo. |
 | `MOD-Exportar` | F3. Preparando, lista, fallida, sustituida y datos borrados. Invalidar descarga si cambia acceso o ciclo. |
 | `Plat-MOD-Catalogo` | F5. Separar ofrecer, permitir pedido, prueba y pago. El conteo de suscripciones no equivale al total habilitado. |
 | `Plat-MOD-Modulo` | F5. Guardar motivo, conflicto de versión e historial. Mantener la edición visible tras error. |

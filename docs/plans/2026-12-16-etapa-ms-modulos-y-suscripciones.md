@@ -28,7 +28,7 @@ El [relevamiento K0 por dependencia y operación](2026-12-16-modulos-k0.md) sepa
 
 ### Cambios al contrato
 
-En K1 completar O02 con los datos del aumento y su preaviso, precisar el replay de O06–O08 y agregar en T01 la consulta firmada y la cuota explícita. Contrastar la captura integrada con la redirección individual de Mercado Pago en KAN-789. Esta última es una alternativa por evaluar. Mantener la pantalla 02 y el contrato de tarjeta aprobados hasta resolver la modalidad con el usuario.
+En K1 validar el [contrato de O02, O06 y O07](formularios/modulos-y-suscripciones-parte-datos-y-contrato.md) para el [alta alojada aprobada](2026-12-16-modulos-diseno.md#suscribirme-combinado), precisar el replay de O06–O08 y agregar en T01 la consulta firmada y la cuota explícita. KAN-789 debe probar el calendario, la recuperación segura del destino y el reemplazo. Un fallo bloquea el alta afectada hasta resolver la diferencia.
 
 El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 operaciones, con ampliaciones en P12, P16 y P17. El editor de origen existente permanece como regresión. Registrar cualquier diferencia observada en K0 antes de abrir trabajo simultáneo. Una modalidad de pago que cambie la fecha prometida exige volver a producto.
 
@@ -36,8 +36,8 @@ El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 op
 
 | Grupo | Verbos y rutas de la spec | Permiso y resultados |
 | --- | --- | --- |
-| O01–O05 | Organización, `GET /`, `GET /{key}/checkout`, `POST /{key}/requests`, `DELETE /requests/{id}`, `POST /{key}/trial` | Business y `modules.manage`. Cotización por actor y vencimiento. Altas 201 con lectura autorizada, cancelación 204. |
-| O06–O08 | `POST /{key}/subscription`, `PUT /{key}/subscription/card`, `POST /{key}/subscription/cancel` | Consentimiento humano y versión. 201 admite pendiente. Las modificaciones devuelven versión. |
+| O01–O05 | Organización, `GET /`, `GET /{key}/checkout`, `POST /{key}/requests`, `DELETE /requests/{id}`, `POST /{key}/trial` | Business y `modules.manage`. O02 cotiza por actor y vencimiento o devuelve la continuación segura de la intención existente. Altas 201 con lectura autorizada, cancelación 204. |
+| O06–O08 | `POST /{key}/subscription`, `PUT /{key}/subscription/card`, `POST /{key}/subscription/cancel` | O06 con consentimiento humano y cotización, sin tarjeta ni enlace en el 201. Admite pendiente. O07 con token y versión. Las modificaciones devuelven versión. |
 | O09–O11 | `POST /{key}/exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | 202 y seguimiento. Archivo privado de solicitante, contenido obsoleto o ajeno 404. |
 | P01–P04 | Plataforma, catálogo, ficha, PUT oferta y POST precios | `platform.modules.read/manage`. Motivo y prueba reciente en cambios, 201 para precio. |
 | P05–P08 | Pedidos, página, conteos y POST aprobar o rechazar | Misma separación. 409 si perdió vigencia. Motivo comunicable separado. |
@@ -65,7 +65,7 @@ Los caminos de producción, referencias y pruebas dirigidas de cada fila están 
 | B5 R · B4 | Oferta, precios, cronograma y resolución en lote e individual. | `ModuleLimitResolverTests`, corte por cuota y caché vencida, límite de importe y conteo. |
 | B6 R · B4/B5 | Pedidos, cortesía y registro permanente de prueba. | `ModuleRequestRaceTests`, dos operadores y dos usuarios, zona de cierre, resolución en paralelo. |
 | B7 R · B1/B3 | Adaptador, secreto cifrado por revisión, configuración, CSP y modo. | `SecurityHeadersTests`, rotación pendiente, prueba aislada y rechazo del modo Real. |
-| B8 R · B5/B7 | Reservar, llamar y confirmar en límites separados. Cola sin token. | `PaymentOperationRecoveryTests`, caída antes o después de red y respuesta perdida con alta confirmada. |
+| B8 R · B5/B7 | Reservar, llamar y confirmar en límites separados. Cola sin enlace ni token. | `PaymentOperationRecoveryTests`, caída antes o después de red y respuesta perdida con alta confirmada. |
 | B9 R · B7/B8 | Entrada firmada, bandeja y señal. | `PaymentWebhookTests`, firma, saturación, cuenta obsoleta, orden inverso y webhook antes del alta. |
 | B10 R · B4/B8/B9 | Conciliar cuotas y efectos de precio. Agenda por vencimiento y reserva recuperable. Conciliar ciclo y entradas anteriores de KAN-825. | `SubscriptionReconciliationTests`, dos hosts, desorden, caída de broker, reembolso y cierre. |
 | B11 R · B4/B10 | Aceptación operativa, archivos, exportadores y progreso de purga por módulo. Aplicar [clasificación y recuperación de KAN-825](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). | `ModuleRetentionTests`, RLS, traslado, lote disputado, contacto nuevo, Flow único sin bot, KAN-497 y restauración. |
@@ -83,7 +83,7 @@ Los caminos de producción, referencias y pruebas dirigidas de cada fila están 
 | F1 · K1 | Clientes Business y Platform desde contratos, patrón de recuperaciones | Esquemas estrictos, lector transitorio, `Money`, 422 y clave conservada al reintentar. |
 | F2 R · F1 | `ModulesPage.tsx`, navegación y permisos | Uso, obligación y oferta independientes. Menú, URL, sesión cambiada y baja tras retiro. KAN-825 muestra la reactivación y abre la revisión solo con permiso de bandeja. |
 | F3 R · F2 | Diálogos y adaptador de propuesta según Usuarios | D1, D3, D6 y D7. Confirmación, foco, pedido obsoleto, archivo de otro administrador y eliminación en curso. |
-| F4 R · F1/F2 | `SubscribePage.tsx`, origen del SDK según `embeddedSignup.ts` | Consentimiento vacío, token de un uso, importe nuevo, pendiente tras recarga y cierre del formulario. |
+| F4 R · F1/F2 | `SubscribePage.tsx`, MS-Suscribir y M-MS-Suscribir. SDK según `embeddedSignup.ts` solo en O07. | Pasos 05–08. Cambio de cotización borra aceptación. O06 sin campos de tarjeta. Cancelar, volver, cambiar de organización y recargar sin doble alta. O07 con token de un uso. |
 | F5 R · F1 | Catálogo, ficha y precio según legales | Fechas límite, activación parcial y cuota con aumento diferido. |
 | F6 R · F1 | Bandeja y decisión según recuperaciones | Conteos y filtros, motivo público, prueba reciente y competencia entre operadores. |
 | F7 R · F1 | Lista y detalle de cobros | Duplicado financiero, revisión de contracargo y factura pendiente. |
@@ -115,4 +115,4 @@ Antes de cerrar actualizar fichas, manuales es/en cuando correspondan, soporte o
 
 ## Para decidir con el usuario
 
-D1–D7 resueltas. Sin nuevas decisiones comerciales abiertas. Falta revisión de las propuestas gráficas por marca y autorización independiente para pruebas con proveedores cuando corresponda.
+D1–D7 resueltas. Sin nuevas decisiones comerciales abiertas. Las 13 pantallas están aprobadas en ambas vistas y las cuatro marcas, incluida la renovación de Suscribirme. Las pruebas externas siguen requiriendo autorización independiente.
