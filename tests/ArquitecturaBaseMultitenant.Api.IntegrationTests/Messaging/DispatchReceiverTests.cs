@@ -149,6 +149,29 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         await RaceAsync("delivery_at=clock_timestamp()+interval '1 hour'", DispatchAction.Defer);
         await RaceAsync("quarantined=true", DispatchAction.Defer);
 
+        // Una señal recuperable ya perdió una reserva. Un segundo fallo sigue consumiendo
+        // presupuesto, pero no debe impedir el tercer intento ni duplicar el efecto al repetirlo.
+        probe.Hold = false;
+        probe.Throw = true;
+        probe.Drain = true;
+        var drains = new QueuedMessageCatalog([probe]);
+        var drainRunner = new QueuedMessageRunner(jobs, drains, [probe], [], clock, options, NullLogger<QueuedMessageRunner>.Instance);
+        var drain = new DispatchReceiver(db, new DispatchMessageReader(drains), drainRunner, clock, options);
+        var recovered = await InsertAsync();
+        claim.Parameters[0].Value = recovered;
+        Assert.Equal(1, await claim.ExecuteNonQueryAsync(ct));
+        var before = probe.Calls;
+        var deferred = await drain.ReceiveAsync(origin, lineage, "work", recovered, Contract, ct);
+        Assert.Equal(DispatchAction.Defer, deferred.Action);
+        Assert.Equal("ready:2", await StateAsync(recovered));
+        clock.SetUtcNow(Assert.IsType<DateTimeOffset>(deferred.RetryAt).AddMilliseconds(1));
+        probe.Throw = false;
+        for (var delivery = 0; delivery < 2; delivery++)
+            Assert.Equal(DispatchAction.Ack, (await drain.ReceiveAsync(origin, lineage, "work", recovered, Contract, ct)).Action);
+        Assert.Equal("done:3", await StateAsync(recovered));
+        Assert.Equal(before + 2, probe.Calls);
+        Assert.Equal(1, probe.GiveUps);
+
         async Task RaceAsync(string change, DispatchAction expected)
         {
             var key = await InsertAsync();
@@ -216,6 +239,7 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
     private sealed class Probe : IQueuedMessageContributor, IQueuedMessageConsumer<Signal>, IKeyRingReadiness
     {
         public bool Ready { get; set; }
+        public bool Drain { get; set; }
         public bool Throw { get; set; }
         private int _calls;
         private int _held;
@@ -225,7 +249,8 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int GiveUps { get; private set; }
         public IEnumerable<QueuedMessageDefinition> Messages =>
-            [QueuedMessageDefinition.For<Signal>(Contract, Enumerable.Repeat(TimeSpan.FromSeconds(8), 3).ToArray(), requiresKeyRing: true, runsAsPlatform: true)];
+            [QueuedMessageDefinition.For<Signal>(Contract, Enumerable.Repeat(TimeSpan.FromSeconds(8), 3).ToArray(),
+                requiresKeyRing: true, runsAsPlatform: true) with { IsDrainSignal = Drain }];
 
         public Task<bool> MatchesAsync(CancellationToken cancellationToken) => Task.FromResult(Ready);
 

@@ -222,6 +222,40 @@ public sealed class WhatsAppWebhookConcurrencyTests(ApiFactory factory) : IClass
         });
     }
 
+    [Fact]
+    public async Task A_timed_out_phone_lock_returns_503_and_replaying_the_webhook_stores_the_message_once()
+    {
+        await using var app = Host();
+        var (number, _) = await StageTwoOrganizationNumbersAsync(app);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        var (userId, methodId) = await CreateVerifiedPhoneOwnerAsync(app, phone);
+        var id = $"wamid.retry.{Guid.NewGuid():N}";
+        var body = Envelope(number, [Message(id, phone, "Reintento")]);
+        using var client = AnonymousClient(app);
+        await using var blocker = app.Services.CreateAsyncScope();
+        var services = blocker.ServiceProvider;
+        await using var inspection = app.Services.CreateAsyncScope();
+        var db = inspection.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = db.Set<WhatsAppMessage>().AsNoTracking().Where(row => row.Wamid == id);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await services.GetRequiredService<IExternalLoginLock>().LockPhoneAsync(PhoneNumber.Create(phone).Value, ct);
+            using var blocked = await SendSignedAsync(client, body);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+            Assert.False(await stored.AnyAsync(ct));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var replay = await SendSignedAsync(client, body);
+            Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        }
+        var message = await stored.SingleAsync(Ct);
+        Assert.Equal(userId, message.OriginalUserId);
+        Assert.Equal(methodId, message.OriginalMethodId);
+        Assert.Equal(message.ContactId, (await db.Set<WhatsAppContact>().SingleAsync(row => row.WaId == phone, Ct)).Id);
+    }
+
     private WebApplicationFactory<Program> Host(LookupProbe? probe = null) => factory.WithWebHostBuilder(builder =>
     {
         builder.UseSetting("WhatsApp:PhoneNumberId", "fixture-platform-number");
