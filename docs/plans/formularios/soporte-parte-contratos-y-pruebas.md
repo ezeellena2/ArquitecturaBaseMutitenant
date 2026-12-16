@@ -33,11 +33,11 @@ La ventana de confirmación determina si se puede contestar «¿Se arregló?». 
 
 ### H3 · Período de membresía · S1–S7
 
-Consumir la autoridad de [N1](n1-bandeja.md) antes de K1. Resolver `MembershipPeriodId` y generación en servidor. Incluirlos en destinatarios, entregas, preferencias, seguimiento, acuses, propuestas, autorizaciones de subida y reproducción, enlaces, cursores privados y estado del front. No usar la fecha de ingreso ni pedir el período en el formulario. Mantener estable la identidad de los efectos externos ya realizados. Un reingreso no habilita duplicarlos.
+Consumir la autoridad de [N1](n1-bandeja.md) antes de K1. Resolver `MembershipPeriodId` y generación en servidor. Incluirlos en destinatarios, entregas, preferencias, autoría, seguimiento, acuses, propuestas, autorizaciones de subida y reproducción, enlaces, cursores privados y estado del front. No usar la fecha de ingreso ni pedir el período en el formulario. Mantener estable la identidad de los efectos externos ya realizados. Un reingreso no habilita duplicarlos.
 
 Distinguir suspensión temporal, que impide operar mientras dura, de fin de pertenencia, que cierra el período. Revalidar antes de aceptar, ejecutar, mostrar y enviar. Cerrar entregas cancelables, conservar los resultados inciertos para conciliación y descartar respuestas de la sesión anterior. Las referencias viejas no se reasignan por teléfono, correo, usuario ni miembro.
 
-**Prueba.** Quitar y reinvitar a la misma cuenta en la misma organización con una propuesta, una carga y un aviso diferidos. No reactivar botones, permisos temporales, destinatarios, preferencias ni acuses anteriores, aun con el mismo rol. Probar también suspensión y vuelta sin reemplazar el período. El acceso al historial de negocio se decide aparte en [D5](#d5-historial-al-volver-a-la-organización).
+**Prueba.** Quitar y reinvitar a la misma cuenta en la misma organización con una propuesta, una carga y un aviso diferidos. No reactivar botones, permisos temporales, destinatarios, preferencias ni acuses anteriores, aun con el mismo rol. Probar también suspensión y vuelta sin reemplazar el período. Aplicar también las pruebas de [D5](#d5-historial-al-volver-a-la-organización).
 
 ### H4 · Proyección de Sistema · B6/F6 y H8
 
@@ -96,9 +96,18 @@ Registrar la clave `soporte`, la spec y esta parte, futuro plan, manifiesto, tab
 
 ## D5 Historial al volver a la organización
 
-**Decisión de producto pendiente.** Una persona que salió vuelve a entrar en la misma organización. ¿Recupera en «Míos» los pedidos y conversaciones anteriores por su antigua autoría o seguimiento?
+**Opción A aprobada el 16/12/2026.** [Registro de decisiones](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Si quitan a una persona y la reincorporan a la misma organización, los pedidos de su período anterior permanecen en la organización según la retención vigente. El nuevo período empieza sin recuperar esos pedidos en «Míos».
 
-- **Recomendado, iniciar un período nuevo sin acceso heredado.** Conservar el historial de la organización hasta su vencimiento. La persona solo accede por sus permisos actuales, por ejemplo a un abierto compartido como compañero o con lectura total. La autoría histórica no le devuelve privados, seguimiento, respuesta o confirmación.
-- **Alternativa, recuperar los pedidos propios anteriores.** La misma cuenta vuelve a ver y gestionar sus propios casos, incluidos privados, sin restaurar seguimientos previos. Favorece la continuidad, pero puede devolver información de una función que ya no ejerce.
+- **Autoría y seguimiento.** Conservar el autor histórico. Resolver pertenencia a «Míos», novedades, respuestas, confirmaciones y borrado propio por organización, actor y período activo de N1. Aplicar el filtro antes de unir propios y seguidos, contar u ordenar. La misma cuenta, incluso con el mismo rol, no recupera facultades por su participación anterior.
+- **Acceso actual.** Aplicar D1. Puede abrir un compartido abierto como compañero y adherirse de nuevo si cumple las reglas actuales. Esa adhesión pertenece al período nuevo. Solo una lectura total vigente permite abrir un privado anterior. No confiere facultades de autor. El borrado de ajenos requiere su propio permiso y las condiciones del caso.
+- **Canales.** Revalidar el período en detalle, archivos, permisos temporales, avisos, acuses, propuestas, Inicio, WhatsApp, reportes y exportaciones. No heredar preferencias, enlaces de entrega, botones, borradores ni resultados en caché. Invalidar el acceso al contenido anterior sin duplicar efectos externos ya confirmados. Las obligaciones de otros participantes vigentes continúan.
+- **Suspensión temporal.** Impedir el acceso mientras dure. Al reactivar, conservar el mismo período y los vínculos aún vigentes, sujetos a permisos y retención. Revalidar la sesión y toda concesión temporal.
 
-En ambas opciones, aplicar H3. Ninguna restaura avisos, preferencias, botones o autorizaciones temporales del período anterior. Suspender y reactivar dentro de un mismo período no constituye un reingreso.
+### Pruebas de aceptación de D5-A
+
+| Prueba prevista | Resultado esperado |
+|---|---|
+| B1/F1 y B4/F4 · Crear un privado, uno compartido y seguir otro. Quitar y reinvitar a la misma cuenta con permiso básico. | «Míos» sin filas anteriores ni conteos heredados. Privado y sus archivos devuelven 404. El compartido abierto solo permite acciones de compañero. La adhesión nueva incorpora únicamente ese caso. |
+| B1/F1 y B6/F6 · Otorgar lectura total después del reingreso y luego retirarla. | El histórico retenido se ve en «De todos» mientras rige el permiso. Nunca se ofrece confirmar ni borrar como antiguo autor. Al revocar, el privado deja de ser visible también por enlace. |
+| B2/F2, B3/F3 y B7/F7 · Reentregar aviso, acuse, permiso de video y botón del período cerrado en otra réplica. | Ninguna entrega, lectura o alta nueva por esas referencias. Se conservan el caso, su vínculo Jira y los derechos de los demás participantes. |
+| B1/F1 y B2/F2 · Suspender y reactivar sin quitar a la persona. | Durante la suspensión no accede. Al volver, mantiene los propios y seguidos aún autorizados del mismo período. |
