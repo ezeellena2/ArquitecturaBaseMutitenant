@@ -20,6 +20,7 @@ internal sealed class AssistantNoticePolicy(ICurrentUser user, ILegalReader lega
     internal async Task<Result> CheckVersionAsync(string? version, CancellationToken ct)
     {
         if (user.UserId is not { } owner || user.Access is null) return UserErrors.NotFound;
+        using var decision = access.BeginAuthorization(owner);
         if ((await legal.ListPendingAsync(owner, clock.GetUtcNow().UtcDateTime, ct)).Count != 0)
             return LegalErrors.AcceptanceRequired;
         // Platform HTTP uses InstalledModuleRoute plus HasPlatformPermission, rather than a tenant FeatureGate.

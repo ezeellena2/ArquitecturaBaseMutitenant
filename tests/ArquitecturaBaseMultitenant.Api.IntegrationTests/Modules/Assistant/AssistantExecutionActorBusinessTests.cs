@@ -1,4 +1,6 @@
 using System.Net;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using Microsoft.AspNetCore.TestHost;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -99,6 +101,68 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
         await Task.WhenAll(Parallel(adminActor, true), Parallel(readerActor, false));
     }
 
+    [Fact]
+    public async Task Each_worker_decision_reads_versions_once_and_revocation_in_another_replica_only_affects_its_organization()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var first = await OrganizationJourney.StageAsync(factory, account, "Notice north", Ct);
+        var second = await OrganizationJourney.StageAsync(factory, account, "Notice south", Ct);
+        await AssistantTestData.EnableAsync(factory, first);
+        await AssistantTestData.EnableAsync(factory, second);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, first);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/organization/assistant/notice");
+        var north = await AssistantExecutionActorTests.CaptureAsync(client);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, second);
+        var south = await AssistantExecutionActorTests.CaptureAsync(client);
+        Assert.Equal(first, north.TenantId);
+        Assert.Equal(second, south.TenantId);
+        var reads = new CacheReads();
+        await using var replica = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(reads))));
+        await using var worker = replica.Services.CreateAsyncScope();
+
+        async Task<Result> CheckAsync(IServiceProvider services, ExecutionActor actor, bool measure = false)
+        {
+            var bound = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+            Assert.True(bound.IsSuccess, bound.Error.Code);
+            using var entered = services.GetRequiredService<IExecutionActorScope>().Enter(bound.Value);
+            var notice = services.GetRequiredService<AssistantNoticePolicy>();
+            var before = reads.Generations;
+            var result = await notice.CheckAcceptedAsync(notice.CurrentVersion, Ct);
+            if (measure) Assert.Equal(1, reads.Generations - before);
+            return result;
+        }
+
+        Assert.True((await CheckAsync(worker.ServiceProvider, north)).IsSuccess);
+        Assert.True((await CheckAsync(worker.ServiceProvider, south)).IsSuccess);
+        Assert.True((await CheckAsync(worker.ServiceProvider, north, measure: true)).IsSuccess);
+
+        await using (var writer = factory.Services.CreateAsyncScope())
+        {
+            var services = writer.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(first, TenantKind.Business);
+            var revoked = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var member = await db.Members.SingleAsync(row => row.UserId == account.UserId, ct);
+                var roles = await db.RoleAssignments.Where(row => row.MemberId == member.Id).ToArrayAsync(ct);
+                Assert.NotEmpty(roles);
+                db.RemoveRange(roles);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(revoked.IsSuccess);
+        }
+
+        Assert.Equal(AccessErrors.WrongCode, (await CheckAsync(worker.ServiceProvider, north)).Error.Code);
+        Assert.True((await CheckAsync(worker.ServiceProvider, south, measure: true)).IsSuccess);
+        await using var concurrent = replica.Services.CreateAsyncScope();
+        var decisions = await Task.WhenAll(CheckAsync(worker.ServiceProvider, north),
+            CheckAsync(concurrent.ServiceProvider, south));
+        Assert.Equal(AccessErrors.WrongCode, decisions[0].Error.Code);
+        Assert.True(decisions[1].IsSuccess);
+    }
+
     [Theory]
     [InlineData("account")]
     [InlineData("organization")]
@@ -125,6 +189,8 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
             var tool = catalog.All.Single(row => row.Key == "org_pending");
             Assert.Contains(tool, await catalog.ListAsync(Ct));
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsSuccess);
+            var notice = services.GetRequiredService<AssistantNoticePolicy>();
+            Assert.True((await notice.CheckAcceptedAsync(notice.CurrentVersion, Ct)).IsSuccess);
             var configuration = factory.Services.GetRequiredService<IConfiguration>();
             var previous = configuration["FeatureManagement:assistant"];
             try
@@ -159,6 +225,7 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
                         return Result.Success();
                     }, CommitPolicy.OnSuccess, Ct);
                 }
+                Assert.True((await notice.CheckAcceptedAsync(notice.CurrentVersion, Ct)).IsFailure);
                 Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsFailure);
                 Assert.Empty(await catalog.ListAsync(Ct));
             }

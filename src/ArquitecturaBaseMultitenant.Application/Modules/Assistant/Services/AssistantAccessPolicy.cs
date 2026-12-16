@@ -15,6 +15,10 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
 {
     internal Access? CurrentAccess => user.Access;
 
+    // Los controles anidados comparten la lectura de generaciones sólo durante esta autorización.
+    internal IDisposable? BeginAuthorization(Guid owner) =>
+        generations?.BeginAuthorization(owner, session.BusinessTenantId);
+
     // Aceptar el primer aviso requiere CanUseAsync. Sólo la vía de datos/ejecución exige consentimiento vigente.
     internal async Task<bool> CanExecuteAsync(Access? access, IReadOnlyList<string> permissions,
         Guid? companyId, CancellationToken ct, string? module = null)
@@ -36,7 +40,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (user.UserId is not { } id || user.Access is not { } current || access is { } requested && requested != current)
             return false;
-        using var decision = generations?.BeginAuthorization(id, session.BusinessTenantId);
+        using var decision = BeginAuthorization(id);
         if (!await ActiveAsync(ct)) return false;
         if (current == Access.Business) return await CanUseInBusinessAsync(id, permissions, companyId, ct);
         if (current == Access.Platform && !await platform.HasPermissionAsync(id, PlatformPermissions.Assistant.Use, ct)) return false;
@@ -54,7 +58,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (user.UserId is not { } id || user.Access != Access.Business || session.BusinessTenantId is not { } tenantId)
             return null;
-        using var decision = generations?.BeginAuthorization(id, tenantId);
+        using var decision = BeginAuthorization(id);
         if (!await ActiveAsync(ct)) return null;
         var granted = await organization.GetBusinessPermissionsAsync(id, ct);
         return granted.TenantId == tenantId && HasGate(granted) && await AcceptedAsync(id, ct)
