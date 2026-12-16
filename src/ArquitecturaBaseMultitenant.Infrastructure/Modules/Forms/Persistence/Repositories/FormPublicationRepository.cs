@@ -41,26 +41,20 @@ internal sealed class FormPublicationRepository(
             .ToArrayAsync(ct);
     }
 
-    private IQueryable<FormPublicationWork> OpenWorks(Guid tenantId, DateTime nowUtc) =>
+    private IQueryable<FormPublicationWork> OpenWorks(DateTime nowUtc) =>
         context.Set<FormPublicationWork>().AsNoTracking()
-            .Where(work => work.TenantId == tenantId
+            .Where(work => work.TenantId == tenantContext.RequiredTenantId
                 && (work.Status == FormPublicationWorkStatus.Pending
                     || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)));
 
+    public Task<Guid?> LastOpenWorkIdAsync(DateTime activatedAtUtc, CancellationToken ct) =>
+        OpenWorks(activatedAtUtc).OrderByDescending(work => work.Id).Select(work => (Guid?)work.Id).FirstOrDefaultAsync(ct);
+
     public async Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorkPageAsync(DateTime activatedAtUtc, Guid after, Guid through,
         int take, CancellationToken ct) =>
-        await OpenWorks(tenantContext.RequiredTenantId, activatedAtUtc)
+        await OpenWorks(activatedAtUtc)
             .Where(work => work.Id.CompareTo(after) > 0 && work.Id.CompareTo(through) <= 0)
             .OrderBy(work => work.Id).Take(take)
-            .Select(work => new FormPublicationOpenWorkRow(
-                work.Id,
-                work.Status == FormPublicationWorkStatus.Pending ? work.NextCheckAtUtc : null))
-            .ToArrayAsync(ct);
-
-    public async Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorksForTenantAsync(Guid tenantId, DateTime nowUtc, CancellationToken ct) =>
-        await OpenWorks(tenantId, nowUtc)
-            .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
-            .ThenBy(work => work.Id)
             .Select(work => new FormPublicationOpenWorkRow(
                 work.Id,
                 work.Status == FormPublicationWorkStatus.Pending ? work.NextCheckAtUtc : null))

@@ -11,6 +11,15 @@ internal sealed class FormActivationWriter(IFormPublicationRepository publicatio
 {
     private const int PageSize = 100;
 
+    internal async Task StartAsync(Guid tenantId, CancellationToken ct)
+    {
+        var activatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var last = await publications.LastOpenWorkIdAsync(activatedAtUtc, ct);
+        var first = new ResumeFormActivation(tenantId, activatedAtUtc, last is null ? null : Guid.Empty,
+            last ?? Guid.Empty, Guid.Empty);
+        await WritePageAsync(first, ct);
+    }
+
     internal async Task WritePageAsync(ResumeFormActivation page, CancellationToken ct)
     {
         var publication = page.AfterPublicationId is { } workId

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
@@ -117,6 +118,93 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.True((await FormActionTurns.RunQueuedAsync(host, tenantId, Ct)).IsSuccess);
         Assert.Equal([recordId], built.ToArray());
         Assert.Equal(0, await TurnsAsync(host, tenantId));
+    }
+
+    [Fact]
+    public async Task One_activation_resumes_101_actions_and_pages_publications_across_hosts()
+    {
+        // Sin rescate al arrancar la segunda copia ni por calendario. Solo escucha Wolverine.
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        var built = new ConcurrentQueue<Guid>();
+        WebApplicationFactory<Program> Host(bool consume) => isolated.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Forms:ActionWorkerEnabled", consume ? "true" : "false");
+            builder.UseSetting("Forms:PublicationWorkerEnabled", "false");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IFormActionEffect>();
+                services.AddScoped<IFormActionEffect>(_ => new SlowPdf(built));
+            });
+        });
+
+        await using var producer = Host(false);
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(isolated, producer, "Reactivación por páginas");
+        using var client = owner;
+        var records = await CaptureAsync(producer, tenantId, ownerId, 101);
+        await FormActionTurns.LoseAsync(producer, tenantId, Ct);
+        var ids = Enumerable.Range(0, 103).Select(_ => Guid.NewGuid()).Order().ToArray();
+        var nowUtc = producer.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var dueUtc = nowUtc.AddHours(1);
+        await InTenantAsync(producer, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = Db(sp);
+            await db.Set<FormActionExecution>().Where(action => action.TenantId == tenantId)
+                .ExecuteUpdateAsync(set => set.SetProperty(action => action.NextAttemptAtUtc, (DateTime?)null), ct);
+            foreach (var id in ids.Take(100))
+                db.Add(FormPublicationWork.Create(id, tenantId, ownerId, "es-AR", "UTC"));
+            // La segunda página recupera el lease vencido, respeta el vigente y conserva el horario futuro.
+            var expired = FormPublicationWork.Create(ids[100], tenantId, ownerId, "es-AR", "UTC");
+            var held = FormPublicationWork.Create(ids[101], tenantId, ownerId, "es-AR", "UTC");
+            Assert.True(expired.Claim(nowUtc.AddMinutes(-2), TimeSpan.FromMinutes(1)));
+            Assert.True(held.Claim(nowUtc, TimeSpan.FromHours(1)));
+            db.AddRange(expired, held, FormPublicationWork.Create(ids[102], tenantId, ownerId, "es-AR", "UTC", dueUtc));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+
+        await InTenantAsync(producer, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            foreach (var observer in sp.GetServices<IModuleActivationObserver>())
+                await observer.OnModuleActivatedAsync(tenantId, "forms", ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+        Assert.Equal(100, await DueAsync(producer, tenantId));
+        Assert.Equal(1, await TurnsAsync(producer, tenantId));
+        Assert.Equal(100, await PublicationCountAsync());
+        Assert.Equal(1, await InTenantAsync(producer, tenantId, sp => Db(sp).Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM messaging.wolverine_queue_forms WHERE message_type = 'forms.resume-activation'
+            """).SingleAsync(Ct)));
+
+        await using var consumer = Host(true);
+        using var start = consumer.CreateClient();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        while (built.Count < records.Length || await CountAsync(producer, tenantId, FormActionExecutionState.Done) < records.Length)
+            await Task.Delay(150, timeout.Token);
+
+        Assert.Equal(records.Order(), built.Order());
+        Assert.Equal(101, await PublicationCountAsync());
+        Assert.Equal(0, await DueAsync(producer, tenantId));
+        var scheduled = await InTenantAsync(producer, tenantId, sp => Db(sp).Database.SqlQuery<DateTime>($"""
+            SELECT execution_time AS "Value" FROM messaging.wolverine_queue_formpublications_scheduled
+            WHERE message_type = 'forms.execute-publication'
+            UNION ALL
+            SELECT execution_time AS "Value" FROM messaging.wolverine_incoming_envelopes
+            WHERE message_type = 'forms.execute-publication' AND status = 'Scheduled'
+            """).ToArrayAsync(Ct));
+        Assert.InRange(Assert.Single(scheduled), dueUtc.AddSeconds(-5), dueUtc.AddSeconds(5));
+
+        // Un sobre demorado no reabre un módulo que Plataforma volvió a apagar.
+        await FormPublicationExecutionTests.SetFormsEnabledAsync(producer.Services, tenantId, enabled: false);
+        var late = new ResumeFormActivation(tenantId, nowUtc, ids[99], ids[100], null);
+        var stopped = await InTenantAsync(producer, tenantId, sp =>
+            sp.GetRequiredService<IQueuedMessageConsumer<ResumeFormActivation>>().ConsumeAsync(late, Ct));
+        Assert.True(stopped.IsSuccess);
+        Assert.Equal(101, await PublicationCountAsync());
+
+        Task<int> PublicationCountAsync() => InTenantAsync(producer, tenantId, sp => Db(sp).Database
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM messaging.wolverine_queue_formpublications")
+            .SingleAsync(Ct));
     }
 
     private static async Task<Guid[]> CaptureAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid ownerId, int count)

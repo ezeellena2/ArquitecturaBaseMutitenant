@@ -13,7 +13,7 @@ public interface IFormPublicationRepository
 
     Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct);
 
-    Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorksForTenantAsync(Guid tenantId, DateTime nowUtc, CancellationToken ct);
+    Task<Guid?> LastOpenWorkIdAsync(DateTime activatedAtUtc, CancellationToken ct);
 
     Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorkPageAsync(DateTime activatedAtUtc, Guid after, Guid through,
         int take, CancellationToken ct);
