@@ -1,17 +1,17 @@
 # Modernización progresiva de pantallas
 
-**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 aprobada el 16/12/2026. V1–V6 propuestas. Este plan no habilita programación, publicación externa ni cambios de permisos.
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A aprobadas el 16/12/2026. V1B en revisión. V1C a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
 
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
 
-El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/estudio/modernizacion.md) clasifica 874 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 128 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las futuras renovaciones V1–V6. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/0d85578ca0c85055867667eafebeca242a7ddc0e/docs/design/estudio/modernizacion.md) clasifica 874 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 128 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las futuras renovaciones V1–V6. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
 
 | Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
 | --- | ---: | --- |
 | V0 · Aprobada | 2 | Alta de Suscribirme con sus ocho vistas. Mantener O07 separado. Verificar en K0 la viabilidad del checkout y en F4 la experiencia real. |
-| V1 · Pendiente | 24 | Las otras doce parejas MS. Probar contratación, continuidad, gestión comercial y avisos según las cuatro entregas de abajo. |
+| V1 · En curso | 24 | Las otras doce parejas MS. Probar contratación, continuidad, gestión comercial y avisos según las cuatro entregas de abajo. |
 | V2 · Pendiente | 87 | Organización y Plataforma. Usuarios y roles, empresas, organizaciones, tareas, auditoría, recuperación, configuración y legales. Empezar por una consulta y una edición de cada acceso. Conservar las diferencias entre operador, organización y empresa. |
 | V3 · Pendiente | 232 | Mensajería, WhatsApp, Asistente, Notificaciones, Soporte y decisiones 321/323. Comparar primero bandeja, conversación y propuesta del Asistente. Después N1–N3, N4–N6, N7–N9 y N10–N12, luego S1–S7 por recorrido. Respetar las 61 aprobaciones previas mientras se revisan las diferencias. |
 | V4 · Pendiente | 272 | Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
@@ -26,8 +26,8 @@ El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desa
 
 | Grupo | Parejas del Estudio, con su prefijo móvil M- | Qué comparar y qué puede impedir la aprobación |
 | --- | --- | --- |
-| 1A · Contratar | 01 `MS-Modulos`, 03 `MS-Pedir`, 04 `MS-Confirmar` | Conectar con 02. Distinguir uso actual, origen y posibilidad de contratar. Mantener acciones de fila en el menú. Revisar solicitud pendiente y retirada de oferta. Mostrar consecuencia y fecha antes de probar o cancelar. Comprobar prueba y cortesía superpuestas. |
-| 1B · Continuidad | 05 `MS-Exportar`, 10 `MS-Suscripciones`, 11 `MS-Organizacion` | Separar derecho, deuda y datos. Progreso de exportación y vencimiento sin enlace prematuro. En Plataforma, localizar el contrato y volver a la lista conservando filtros. Mostrar organización suspendida o cerrada. |
+| 1A · Aprobada | 01 `MS-Modulos`, 03 `MS-Pedir`, 04 `MS-Confirmar` | Conectar con 02. Distinguir uso actual, origen y posibilidad de contratar. Mantener acciones de fila en el menú. Revisar solicitud pendiente y retirada de oferta. Mostrar consecuencia y fecha antes de probar o cancelar. Comprobar prueba y cortesía superpuestas. |
+| 1B · En revisión | 05 `MS-Exportar`, 10 `MS-Suscripciones`, 11 `MS-Organizacion` | Separar derecho, deuda y datos. Progreso de exportación y vencimiento sin enlace prematuro. En Plataforma, localizar el contrato y volver a la lista conservando filtros. Mostrar organización suspendida o cerrada. |
 | 1C · Oferta | 06 `MS-Catalogo`, 07 `MS-Ficha`, 08 `MS-Precio`, 09 `MS-Pedidos` | Conservar comparación tabular, estado de publicación, precio actual y futuro y vigencia por cuota. Validar advertencia de 08, conflicto de versión, aprobar o rechazar con motivo. |
 | 1D · Configuración y mensajes | 12 `MS-Configuracion`, 13 `MS-Mensajes` | Probar ayuda de cada plazo sin cubrir el siguiente, conexión protegida y bloqueo de Real. Revisar contexto y enlaces de ocho correos y seis plantillas en su medio, sin enviar mensajes. |
 
@@ -72,7 +72,12 @@ Consultar en el front `docs/rules/pantallas-y-ui.md`, `docs/rules/responsive.md`
 | Acceso y tarea | Fuente y variante | Estado a comprobar | Decisión y cobertura | Próximo responsable |
 | --- | --- | --- | --- | --- |
 | Business · alta | MS-Suscribir y M-MS-Suscribir, 05–08 | Prueba, preaviso, salida, pendiente y vencimiento | Combinación aprobada en las cuatro marcas y ambos tamaños. Checkout simulado | K0/K1 y F4 cuando corresponda |
-| Business · elegir módulo | MS-Modulos y M-MS-Modulos, 01–04 | Oferta retirada, múltiples derechos y consulta autorizada | Vigente anterior. Modernización pendiente en V1A | Diseño |
-| Business · solicitar y confirmar | MS-Pedir y MS-Confirmar con sus pares móviles | Pedido, prueba, baja y contrato vigente | Vigente anterior. Modernización pendiente en V1A | Diseño |
+| Business · elegir módulo | MS-Modulos y M-MS-Modulos, 01–04 | Oferta retirada, múltiples derechos y consulta autorizada | [V1A aprobada](2026-12-16-modulos-diseno.md#v1a-aprobada) en cuatro marcas y ambos tamaños | Implementación futura |
+| Business · solicitar y confirmar | MS-Pedir y MS-Confirmar con sus pares móviles | Pedido, prueba, baja y contrato vigente | [V1A aprobada](2026-12-16-modulos-diseno.md#v1a-aprobada) en cuatro marcas y ambos tamaños | Implementación futura |
+| Business · exportar | MS-Exportar con su par móvil, 16–19 | Titular, plazo, preparación, reemplazo, borrado y reactivación | V1B en revisión. Sigue vigente la pareja anterior | Diseño |
+| Plataforma · revisar contratos | MS-Suscripciones con su par móvil, 29–32 | Filtros, cobro repetido, contracargo y devolución | V1B en revisión | Diseño |
+| Plataforma · acceso y topes | MS-Organizacion con su par móvil, 33–35 | Orígenes, excepción vencida, suspensión y cierre | V1B en revisión | Diseño |
 
-**Pedido listo para la próxima tanda.** «Prepará V1A con diseno-multitenant. Compará Módulos, Pedir y Confirmar con las versiones aprobadas. Usá Suscribirme como referencia y mantené las tablas que permiten comparar. Mostrá las tres parejas en las cuatro marcas, recorré los casos de V1A y documentá las diferencias y los controles pendientes. Sin programar, publicar ni reemplazar fuentes aprobadas».
+**Ajuste móvil de V1A.** Las acciones de decisión pasan de 49 a 38 px visibles en la maqueta, con 44 px de alto interactivo y separación horizontal. El escritorio conserva 48 px. Probarlo también en V1B. Mantener espacio para texto largo y crecimiento de la letra. Este criterio se evalúa por familia antes de aplicarlo al resto del sistema.
+
+**Revisión de V1B.** Comparar las 24 vistas de las tres parejas con el corte vigente, conservando los accesos de muestra. Validar que se entiende quién descarga, qué cargo requiere revisión y qué valor rige. Antes de reemplazar cada par registrar la decisión humana, el estado, la marca y el recorrido. Las pruebas del producto se reservan para la implementación.

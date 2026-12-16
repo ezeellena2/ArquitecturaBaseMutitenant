@@ -21,13 +21,13 @@ La [matriz de operaciones](../plans/2026-12-16-modulos-matriz-de-operaciones.md)
 
 ### Elegir y solicitar
 
-En Organización → Módulos, Lucía encuentra precio mensual en ARS, vigencia, próximo importe cuando corresponde y acciones disponibles. En el menú de Formularios elige Pedir. El pedido se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
+El diseño aprobado presenta los módulos en filas comparables en escritorio y fichas en celular. En Organización → Módulos, Lucía encuentra precio mensual en ARS, vigencia, próximo importe cuando corresponde y acciones disponibles. En el menú de Formularios elige Pedir. Puede pedirlo directamente o revisar una propuesta del asistente. En ambos casos la persona confirma el envío. El pedido no inicia una suscripción ni genera un cargo. Si cambian el permiso o la oferta antes de confirmar, el pedido no se envía. Se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
 
 Al aprobar, Plataforma puede fijar un vencimiento al final de un día en la zona de Grupo Delta. El acceso se habilita sin cargo. Al rechazar, se muestra únicamente el motivo comunicable. La nota de seguridad del operador permanece privada.
 
 ### Probar sin tarjeta
 
-Una cortesía puede terminar el 15 de diciembre. Si Lucía nunca usó la prueba comercial, al día siguiente todavía puede probar el módulo. La prueba se usa una vez por organización y módulo, aunque cambien administradores. La decisión y el vencimiento quedan registrados.
+Una cortesía puede terminar el 15 de diciembre. Si Lucía nunca usó la prueba comercial, al día siguiente todavía puede probar el módulo. Antes de confirmar, el calendario indica el día de inicio y el vencimiento. La prueba se usa una vez por organización y módulo, aunque cambien administradores. La decisión y el vencimiento quedan registrados.
 
 ### Contratar y pagar
 
