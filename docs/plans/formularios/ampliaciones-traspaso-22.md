@@ -1,6 +1,6 @@
 # Ampliaciones del traspaso 22 · spec complementaria
 
-**Estado:** pendiente · Producto y [diseño](#diseño-aprobado-del-traspaso-22) aprobados el 16/12/2026. Falta implementar y verificar cada una en su entrega. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../2026-09-27-plan-de-desarrollo.md) · [Decisiones 317–324](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22).
+**Estado:** pendiente · Producto, [diseño](#diseño-aprobado-del-traspaso-22) y [orden](#secuencia-de-implementación) aprobados el 16/12/2026. Falta implementar y verificar cada una en su entrega. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../2026-09-27-plan-de-desarrollo.md) · [Decisiones 317–324](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22).
 
 ## Qué leer ✓
 
@@ -10,16 +10,20 @@
 
 ## Qué se construye
 
-| Decisión | Entrega responsable | Resultado verificable |
+### Secuencia de implementación
+
+Rige el [orden aprobado el 16/12/2026](../2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22). Contrato primero en cada entrega. El trabajo con datos ficticios puede adelantar validaciones sin activar proveedores. Registrar en [H01](../2026-12-12-etapa-10-almacenamiento-hibrido.md) el destino, las transacciones y la recuperación antes de cerrar cambios de persistencia. La prueba integral del bloque conserva su alcance original.
+
+| Decisión | Cuándo avanzar | Condición para habilitar |
 |---|---|---|
-| 321 | Envío de formularios desde WhatsApp | Retomar o enviar un Flow por plantilla aprobada fuera de ventana. KAN-667 conserva la recuperación del envío. |
-| 317 | Editor de Formularios, WhatsApp y Asistente | Completar conversando y guardar una única respuesta después de confirmar. |
-| 318 | Configuración y consumo del Asistente | Elegir modelos calificados por capacidad y origen de la clave. |
-| 319 | [E10, tareas de Plataforma](../2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) | Consultar, programar o ejecutar solo trabajos habilitados para esa operación. |
-| 320 | Administración de catálogos | Borrar únicamente un catálogo local nunca usado. |
-| 322 | [KAN-784 dentro de KAN-477](../2026-12-07-bases-externas-por-tunel.md#kan-784--alcance-por-empresa) | Probar y mantener el límite de empresa hasta la copia local y el consumo. |
-| 323 | [KAN-825 en Módulos](modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Separar mensajes anteriores pendientes de las entradas descartadas durante el apagado. |
-| 324 | KAN-664, visor de respuestas | Mostrar la fecha del envío de la respuesta con su significado correcto. |
+| 324 · KAN-664 | Desde ahora, en el visor de respuestas. El detalle ya entrega `submittedAtUtc`. | Validar Respuestas y Mis respuestas, dos fotos, zona y ausencia de metadatos. Sin nueva API ni migración. |
+| 320 · Catálogos | En paralelo con 324. Relevar referencias actuales e históricas antes de permitir el borrado. | Bloquear si falta evidencia de que nunca se usó. Probar alta de uso concurrente y conservar el descarte de propuestas. |
+| 318 · Asistente | Siguiente prioridad, en paralelo con 321. Configuración, claves y capacidades → prueba de herramientas → chat OpenAI → Gemini. Mantener Anthropic y voz actual. | Lectores de ambas versiones compatibles antes de escribir valores nuevos. Calificar por proveedor y capacidad en piloto autorizado, con prueba de rotación, límites y recuperación sin doble cargo. |
+| 321 · WhatsApp | Primero resolver [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667) en el envío existente. Después agregar retomar y enviar Flow por plantilla. | Dos operadores y pérdida de respuesta deben recuperar el mismo envío por identidad. Verificar plantilla, ventana, baja y costo con Meta en I1 o piloto autorizado antes de activar. |
+| 317 · Formularios | Después de 321 por prioridad. Dentro de ventana funciona con Anthropic sin depender de Gemini ni de la plantilla. | Modo y publicación → texto → resumen, corrección y confirmación → pausa, descarte y límites → audio, foto y documentos. Probar cortes y duplicados en cada paso, aislamiento, traslado y piloto antes de activar. |
+| 322 · KAN-784 | El [K0 de KAN-477](../2026-12-07-bases-externas-por-tunel.md#kan-784--alcance-por-empresa) puede avanzar desde ahora. KAN-341 está verificada. Tras K0, ADR definitiva y K1 propio. | Validar los cinco puntos, aislamiento de empresa, suspensión y recuperación. KAN-803/804 consumen después las consultas autorizadas. La disponibilidad de SQL no condiciona N0. |
+| 319 · E10 | H01 → [K1 de E10](../2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma). Integrar B5 y F4 con el calendario de J1–J3. | En I1 probar que guardar no ejecuta y que el disparo manual y el vencimiento coincidentes producen un solo efecto entre réplicas. |
+| 323 · KAN-825 | En [MS](modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp), tras validar K0 y fijar K1. B4 determina el último derecho, B10/B11 retienen y revalidan, F2 refleja el estado. | Antes de reanudar, impedir que consumidores antiguos procesen entradas retenidas. Solo el operador autorizado resuelve una vez. Reutilizar 321 fuera de ventana. |
 
 ### Conversación y ventana
 
@@ -108,18 +112,18 @@ Redis comparte caché por generaciones, destino, ámbito y revisión. Su pérdid
 
 ## Pasos ✓
 
-Los identificadores siguientes agrupan trabajo dentro de sus responsables. Cada fila comienza por contrato y prueba dirigida. Las clases indicadas son referencias para ampliar, no evidencia de que las pruebas nuevas ya pasaron.
+Seguir la [secuencia aprobada](#secuencia-de-implementación) con estas referencias por responsable. Cada fila comienza por contrato y prueba dirigida. Las clases indicadas son referencias para ampliar, no evidencia de que las pruebas nuevas ya pasaron.
 
 | Entrega | Back y referencia | Front y referencia | Prueba dirigida |
 |---|---|---|---|
-| 321 | WhatsAppFormSendPolicy, WhatsAppConversationsControllerBase y salida existente | SendFormDialog y selector de plantillas | WhatsAppFormSendServiceTests.ReplyLoss y SendFormDialog.test, cerrar ventana y revocar plantilla al confirmar |
-| 317 | Versión, IStructuredFormSource, WhatsAppFlowPrefillPolicy, ConversationAgentService. Primero texto, después medios | Editor, detalle de chat y límites de agente | Extender WhatsAppFormSendServiceTests.ChatPrefill y ChatsPage.test, corregir, republicar y repetir confirmación en dos copias |
-| 318 | AssistantModelCompatibilityPolicy, AssistantChannelModelPolicy y adaptadores por capacidad | AssistantSettingsEditor y ajustes de Plataforma | AssistantModelCatalogTests, AssistantProviderAdapterTests y AssistantSettings.test, rotación en vuelo y modelo sin herramientas |
-| 319 | E10 B5, ScheduledJobRegistration y ScheduledJobLocks | F4, patrón de ajustes de Plataforma y diálogo con revisión | ScheduledJobClusterTests e I1, dos operadores, mismo vencimiento y horario repetido |
-| 320 | BusinessFormCatalogsController y FormCatalogRepository | CatalogEditorPage y RowActions | Ampliar FormCatalogProposalTests y CatalogEditorPage.test, uso concurrente, dependencia privada y descarte intacto |
-| 322 | KAN-477 K0, K1 y B1–B6. Incluir copia de KAN-803/804 | F1–F3 y BX-Conexion | Prueba Norte y Sur de KAN-784 y AV-10B |
-| 323 | B4, B10 y B11, WhatsAppModuleActivationObserver y WhatsAppInboundService | F2 y bandeja autorizada | WhatsAppOrganizationInboundTests y ChatsPage.test, dos reactivaciones y una resolución por entrada |
 | 324 | Confirmar el DTO de fecha existente | RecordFiles, PhotoViewer y recursos es/en | PhotoViewer.test y FormRecordsPage.test, dos fotos, fechas distintas, cambio de zona y ausencia de metadatos |
+| 320 | BusinessFormCatalogsController y FormCatalogRepository | CatalogEditorPage y RowActions | Ampliar FormCatalogProposalTests y CatalogEditorPage.test, uso concurrente, dependencia privada y descarte intacto |
+| 318 | AssistantModelCompatibilityPolicy, AssistantChannelModelPolicy y adaptadores por capacidad | AssistantSettingsEditor y ajustes de Plataforma | AssistantModelCatalogTests, AssistantProviderAdapterTests y AssistantSettings.test, rotación en vuelo y modelo sin herramientas |
+| 321 | WhatsAppFormSendPolicy, WhatsAppConversationsControllerBase y salida existente | SendFormDialog y selector de plantillas | WhatsAppFormSendServiceTests.ReplyLoss y SendFormDialog.test, KAN-667 con dos operadores, cierre de ventana y revocación al confirmar |
+| 317 | Versión, IStructuredFormSource, WhatsAppFlowPrefillPolicy, ConversationAgentService. Primero texto, después medios | Editor, detalle de chat y límites de agente | Extender WhatsAppFormSendServiceTests.ChatPrefill y ChatsPage.test, corregir, republicar y repetir confirmación en dos copias |
+| 322 | KAN-477 K0, K1 y B1–B6. Preparar el alcance para KAN-803/804 | F1–F3 y BX-Conexion | Prueba Norte y Sur de KAN-784 y AV-10B |
+| 319 | E10 B5, ScheduledJobRegistration y ScheduledJobLocks | F4, patrón de ajustes de Plataforma y diálogo con revisión | ScheduledJobClusterTests e I1, dos operadores, mismo vencimiento y horario repetido |
+| 323 | B4, B10 y B11, WhatsAppModuleActivationObserver y WhatsAppInboundService | F2 y bandeja autorizada | WhatsAppOrganizationInboundTests y ChatsPage.test, dos reactivaciones y una resolución por entrada |
 
 ## Acciones del asistente ✓
 

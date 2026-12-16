@@ -8,6 +8,8 @@
 
 ## Forma de trabajo
 
+**[Orden aprobado](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** Adelantar en paralelo con E10 la preparación de contratos de MS y el relevamiento de K0. Antes de implementar cada operación comercial dependiente, comprobar la ubicación de sus datos, las barreras de traslado y la entrega recuperable de E10. Mantener la calificación de prueba de KAN-789 y la facturación de Plataforma antes del cobro real. MS y E10 preceden a N0.
+
 K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonces back y front en paralelo. Seguir [conducción de una etapa](../guides/conducir-una-etapa.md) y [reglas de desarrollo](../guides/nuevo-desarrollo.md). TDD en lógica, prueba dirigida y build por tarea. Las marcas R identifican riesgos de la revisión conjunta. Programar, revisar con suites y detectores, corregir con prueba dirigida, revisar el diff final y cerrar «Código listo». Luego verificar el corte con su contrato, E2E, galería y recorrido. Conservar en el backlog los pendientes con dueño. Una sola corrida pesada a la vez.
 
 ### K0 · Lo que dejaron las etapas anteriores

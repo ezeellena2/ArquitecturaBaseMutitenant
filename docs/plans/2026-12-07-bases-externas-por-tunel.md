@@ -130,6 +130,8 @@ Esta es la parte que faltó con los workers: cada falla con su respuesta, antes 
 
 ## 9. K0: el spike que da la seguridad de que anda
 
+**[Orden aprobado](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** KAN-341 está verificada. Se puede iniciar K0 de KAN-477 en paralelo con el cierre del bloque y con KAN-476. Incluir desde K0 el caso de dos empresas de KAN-784. Tras validar los cinco puntos, cerrar la ADR y preparar el plan y el contrato K1. Antes de fijar persistencia y entrega comprobar la clasificación de H01 y la recuperación por conexión y revisión. KAN-803/804 reutilizarán después ese alcance para sincronización y catálogos. La prueba de N10 con dobles se conserva si falta el conector.
+
 Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM Windows con SQL Server Express, porque es lo que tienen los clientes, y con una cuenta de prueba de Cloudflare. **Pasa solo si cumple todo:**
 
 1. Los dos modos: con el túnel creado a mano y con el creado por la API, la misma conexión de SqlClient lee con el service token, sin navegador.

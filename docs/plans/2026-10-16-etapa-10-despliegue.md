@@ -1,12 +1,12 @@
 # Etapa 10 · Despliegue y operación
 
-**Estado:** pendiente · después del bloque E12–E25. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md#etapa-10-despliegue-y-operación) · [Decisiones de infraestructura y costos](../despliegue/azure.md#lo-decidido)
+**Estado:** pendiente · E25 verificada el 13/12/2026. Quedan los requisitos de cierre del bloque E12–E25. [Orden aprobado](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22). [Hoja de ruta](2026-09-27-plan-de-desarrollo.md#etapa-10-despliegue-y-operación) · [Decisiones de infraestructura y costos](../despliegue/azure.md#lo-decidido)
 
 La etapa termina cuando podemos publicar la aplicación, actualizarla sin cortar el servicio de las demás organizaciones, recuperar los datos y trasladar una organización completa entre bases. El primer despliegue usa una base compartida. La instalación local de prueba tiene que demostrar también las modalidades dedicadas con todos los módulos.
 
 ## Qué falta y en qué orden
 
-**El próximo paso es cerrar los requisitos previos.** Después viene H01, el inventario de datos y transacciones. Recién entonces se publica el contrato K1. Con el contrato listo, los equipos de back y front trabajan en paralelo. Las filas 3 a 7 se pueden solapar respetando las dependencias de cada tarea.
+**El próximo paso de E10 es cerrar los requisitos previos.** Después viene H01, el inventario de datos y transacciones. Recién entonces se publica el contrato K1. Con el contrato listo, los equipos de back y front trabajan en paralelo. Las filas 3 a 7 se pueden solapar respetando las dependencias de cada tarea.
 
 | Orden | Tema | Qué hay que conseguir | Tareas |
 |---|---|---|---|
@@ -25,20 +25,23 @@ La etapa termina cuando podemos publicar la aplicación, actualizarla sin cortar
 
 ### Antes de programar
 
-- [ ] Cerrar E25, que figura en implementación. E23 y E24 ya figuran verificadas en la [hoja de ruta](2026-09-27-plan-de-desarrollo.md). Sus pruebas con proveedores reales siguen en I1.
+Estos requisitos corresponden al tramo pendiente de E10. Continúan la [mensajería en curso](2026-12-15-etapa-10-mensajeria.md) y las [ampliaciones locales](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) en sus áreas. Relevar sus datos en paralelo con la revisión y consolidar el inventario en H01. No exigir el despliegue en Azure para esos avances.
+
+- [x] E23, E24 y E25 verificadas según la [hoja de ruta](2026-09-27-plan-de-desarrollo.md). Las pruebas con proveedores reales siguen en I1.
 - [ ] Completar la verificación de [Wolverine y Hangfire](../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire) y de la [migración de los trabajos](../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo).
-- [ ] Revisar la arquitectura de Formularios, realizar la prueba integral local de E12–E25 con el usuario y revisar el núcleo, WhatsApp y el Asistente. Incorporar los arreglos de «Hoy» según la [ADR 0059](../decisions/0059-revision-de-arquitectura.md).
+- [ ] Revisar la arquitectura de Formularios, realizar la prueba integral local de E12–E25 con el usuario (incluye Acciones, Costuras y los pendientes de E12 y de la revisión externa según la decisión 313) y revisar el núcleo, WhatsApp y el Asistente. Incorporar los arreglos de «Hoy» según la [ADR 0059](../decisions/0059-revision-de-arquitectura.md).
 
 ### Decisiones y recursos del usuario
 
 | Momento | Falta resolver |
 |---|---|
-| Al ordenar las próximas etapas | Si Módulos y suscripciones va antes o después de E10. Ambas siguen a E25. |
 | Para definir archivos y retención | Retención de respuestas de Formularios y antivirus del almacenamiento. |
 | Para las pruebas en Azure | Suscripción, región, presupuesto y dominio propio. Validar primero ICU en un servidor de descarte antes de comprar más recursos. |
 | Para integrar proveedores | Cuenta de Cloudflare, portafolio y marca de Meta, número y app de producción. Autorizar las pruebas reales de Meta e IA. |
 
-Se puede trabajar en local con emuladores y preparar la imagen sin publicar mientras se reúnen las cuentas. Los [hallazgos de la revisión](../backlog.md#de-la-revisión-del-plan-de-la-etapa-10-contra-el-código-2026-12-12) sobre mensajes recibidos con WhatsApp apagado, alertas del Asistente y degradación con más copias siguen en el backlog. La respuesta del bot al reactivar el módulo queda por decidir.
+Se puede trabajar en local con emuladores y preparar la imagen sin publicar mientras se reúnen las cuentas. Los [hallazgos de la revisión](../backlog.md#de-la-revisión-del-plan-de-la-etapa-10-contra-el-código-2026-12-12) sobre alertas del Asistente y degradación con más copias permanecen en el backlog.
+
+**Reactivación resuelta por la decisión 323.** KAN-57 cubre los mensajes y ecos nuevos durante el apagado. [KAN-825 en Módulos](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) cubre entradas aceptadas antes de la suspensión. E10 verifica la compatibilidad de la entrega y la recuperación sin respuesta automática retroactiva. La revisión humana se implementa en MS.
 
 ### Puerta de costos en producción (obligatoria)
 
@@ -233,6 +236,7 @@ Primero probar ICU `es-AR` en un servidor de descarte y seguir la [lista de arra
 | Formularios E14–E17 | Probar [publicación](../backlog.md#para-después-de-la-etapa-14-formularios), [datos personales en dos zonas](../backlog.md#para-después-de-la-etapa-16-datos-de-las-personas) y [baja, reactivación, borrado y copia](../backlog.md#para-después-de-la-etapa-17-ciclo-de-vida). |
 | E18–E20 | Comprobar [antivirus, adjunto de 100 MB mientras se piden códigos y aviso 131052](../backlog.md#para-después-de-la-etapa-18-fotos-y-documentos), [condiciones y cálculos](../backlog.md#para-después-de-la-etapa-19-condiciones-calculos-y-lineas) y [ubicación por WhatsApp](../backlog.md#para-después-de-la-etapa-20-cargar-desde-la-web). |
 | E21–E25 | Antes de habilitar envíos, probar [plantilla con PDF](../features/formularios.md), [copia de biblioteca](../backlog.md#para-después-de-la-etapa-22-biblioteca), [Casos](../backlog.md#verificación-de-la-etapa-23-asistente), [varios asistentes](../backlog.md#verificación-de-la-etapa-24-varios-asistentes) con Meta e IA y [archivo precargado en un Flow](../features/formularios.md). |
+| [Ampliaciones 318, 321 y 317](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) | Para cada capacidad lista y autorizada, calificar el proveedor, probar los dos envíos por plantilla, la confirmación de la carga y la recuperación sin repetir efectos. Si falta el proveedor o la ampliación, reservar el piloto de su entrega antes de activarla. Conservar las pruebas originales de E12–E25. |
 
 Sumar los casos manuales y bloqueados del informe del front en `docs/design/capturas/e2e-completo/2026-10-20/`. Corregir en E10 los fallos de etapas cerradas.
 
@@ -251,6 +255,9 @@ Leer este plan y sus cuatro anexos antes de programar. Seguir las reglas de cada
 - **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6, F7 y los errores de E10-H. Mantener la sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar los tableros aprobados de Cuenta, M-Cuenta y Mensajes. Para tareas usar los tableros aprobados de F4. Presentar a Diseño solo estados nuevos que no estén cubiertos.
 
 ## Relación con otras etapas
+
+- **[Módulos y suscripciones](2026-12-16-etapa-ms-modulos-y-suscripciones.md).** Orden aprobado el 16/12/2026. Preparar contratos y antecedentes de MS en paralelo. Priorizar H01, asignación, aislamiento y entrega durable de E10 antes de implementar operaciones comerciales que dependan de esas garantías. Completar E10 y MS antes de N0. El cobro real espera facturación de Plataforma.
+- **Tareas de Plataforma (319).** K1 fija el contrato después de H01. B5 y F4 reutilizan el calendario común de [J1–J3](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación). I1 comprueba ejecución única y recuperación en dos copias.
 
 - **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.
 - **E8b/E11:** nube sirve al Asistente; exportación respeta autoría y retención del inventario WhatsApp. WhatsApp funciona en producción desde la 10 (P8), y el acceso del alta embebida de producción no vence.

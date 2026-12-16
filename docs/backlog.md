@@ -456,7 +456,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 ## Después de E20
 
-- **Confirmación del envío de un formulario tras un corte.** En un chat atendido por dos operadores, la relectura puede confundir la tarjeta del segundo envío con la confirmación del primero. Queda por correlacionar el recibo y mantener la clave cuando el resultado sigue ambiguo. [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667).
+- **Confirmación del envío de un formulario tras un corte.** Resolver en KAN-667 antes de ampliar el envío por plantilla de la [decisión 321](plans/formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación). En un chat atendido por dos operadores, la relectura puede confundir la tarjeta del segundo envío con la confirmación del primero. Queda por correlacionar el recibo y mantener la clave cuando el resultado sigue ambiguo. [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667).
 
 ## Para después de la etapa 20-cargar-desde-la-web
 
@@ -511,7 +511,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 | Galería | 106 escenas comparadas a 1440, 390 y 320 px. Las dos pantallas de Meta en el celular se prueban en I1. |
 | I1 de E10 | Calificar los perfiles de leer y armar con IA real y confirmar el Flow r14 con Meta en el celular, incluida la respuesta que omite el original (O38). Probar almacenamiento en la nube y antivirus. |
 
-Después de esta verificación quedan la [revisión de arquitectura de Formularios](guides/revisar-arquitectura.md) y la prueba integral del bloque E12–E25 que incluye Acciones y Costuras.
+Después de esta verificación quedan la [revisión de arquitectura de Formularios](guides/revisar-arquitectura.md) y la prueba integral del bloque E12–E25 que incluye Acciones, Costuras y los pendientes de la decisión 313. [En paralelo](plans/2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) pueden avanzar KAN-664, los controles del borrado de catálogos y K0 de KAN-477. Las ampliaciones tienen sus pruebas en cada entrega.
 
 ## De la revisión de seguridad del borde (2026-12-12)
 

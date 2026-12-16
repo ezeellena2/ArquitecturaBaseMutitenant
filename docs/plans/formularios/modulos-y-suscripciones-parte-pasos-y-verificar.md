@@ -52,7 +52,7 @@ Aplicar [derechos y permisos](../../rules/modulos-habilitados.md) y el [contrast
 
 ### KAN-825 · Reactivación de WhatsApp
 
-[Decisión 323 aprobada](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22). B4 identifica la pérdida y recuperación del último derecho efectivo. B10 y B11 coordinan retención y reactivación. F2 refleja el estado del módulo en `T22-Reactivar`. Para la bandeja aplicar `T22-Pendientes` y, fuera de ventana, `T22-Plantilla` según los [recorridos aprobados 323 y 321](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). La revisión vive en la bandeja autorizada de WhatsApp, separada del permiso de administrar suscripciones.
+[Decisión 323 aprobada](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22). Según la [secuencia aprobada](ampliaciones-traspaso-22.md#secuencia-de-implementación), E10 prepara las garantías de entrega y MS implementa la revisión después de K0 y K1 propios. B4 identifica la pérdida y recuperación del último derecho efectivo. B10 y B11 coordinan retención y reactivación. F2 refleja el estado del módulo en `T22-Reactivar`. Para la bandeja aplicar `T22-Pendientes` y, fuera de ventana, `T22-Plantilla` según los [recorridos aprobados 323 y 321](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). La revisión vive en la bandeja autorizada de WhatsApp, separada del permiso de administrar suscripciones.
 
 | Momento | Conducta y control |
 |---|---|

@@ -98,7 +98,7 @@ El código de hoy **no usa nada de Azure**: PostgreSQL, Redis, SMTP y OTLP son e
 - **Apagado de emergencia parejo:** `FeatureManagement:<clave>=false` hoy apaga la ruta de chat del Asistente, pero las rutas de Plataforma de Formularios e Integraciones siguen respondiendo (`FormsApiModule.cs`, `IntegrationsApiModule.cs`). Que todas las rutas de un módulo respeten el interruptor, con su test.
 - **La ficha [modulos-habilitados](../rules/modulos-habilitados.md)** dice que `appsettings` declara cada módulo con `EnabledFor`, pero los valores de entrada se arman en código (`FeaturesRegistration.cs`): se corrige la ficha.
 
-Queda para decidir con el usuario, en el backlog: qué hace el bot con los mensajes de WhatsApp que llegaron mientras el módulo estaba apagado (hoy se postergan y se responderían todos de golpe al prenderlo).
+**WhatsApp · decisión 323 aprobada.** KAN-57 acusa y descarta mensajes y ecos nuevos durante el apagado. Los estados de entrega de envíos previos se siguen conciliando. Para entradas aceptadas antes de perder el último derecho, [KAN-825](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) exige revisión humana de las vigentes y vencimiento con motivo del resto. Al probar corte y vuelta, impedir que una reserva o un consumidor anterior dispare respuestas al reactivar.
 
 ## 6. Más pruebas en la I1
 

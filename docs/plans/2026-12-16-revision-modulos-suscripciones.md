@@ -20,7 +20,7 @@ Corte documental y de código local del back a `1e75ecb9c` y del front a `e3da0f
 | [Notificaciones](2026-12-15-notificaciones.md) | 61 pantallas aprobadas. N0–N12 en diseño consolidado. | La hoja de ruta pide E10 **y** Módulos antes de N0. N0 prepara contratos y arneses, sin emisión. |
 | [ARCA](2026-11-06-arca-hoja-de-ruta.md) | Pendiente la factura de Plataforma a la organización por cada cobro. | Bloquea dinero real. La etapa comercial se puede verificar en Prueba antes de ARCA. |
 
-**Orden propuesto.** Adelantar en paralelo la revisión de contratos de Módulos y el inventario de E10. Recomiendo estabilizar ubicación y entrega durable de E10 antes del código comercial que depende de ellas. La hoja de ruta fija los dos antecedentes de N0 y deja margen para ordenar E10 y Módulos entre sí. Evitar que Módulos exija un lector o un canal cuya primera implementación esté asignada a N0.
+**[Orden aprobado el 16/12/2026](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** Preparar contratos y antecedentes de MS en paralelo con E10. Estabilizar primero ubicación y entrega durable de E10 para el código comercial dependiente. E10 y MS preceden a N0. Evitar que Módulos exija un lector o un canal cuya primera implementación esté asignada a N0.
 
 **Prioridades.** P0 bloquea congelar el contrato afectado por riesgo de cobro, pérdida de datos o autorización. P1 debe quedar resuelto en contrato y probado al cerrar la entrega correspondiente. El control de modo Real se conserva hasta su propia habilitación.
 

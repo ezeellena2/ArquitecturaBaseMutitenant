@@ -241,7 +241,7 @@ Dos hitos según el plan MS. Al revisar y verificar incluir:
 
 ## Requisitos previos
 
-- K0 documenta las dependencias de E10-H, mensajería y calificación de proveedor. La galería definitiva compara la implementación con las variantes MS aprobadas. La decisión visual no acredita K0.
+- Según el [orden aprobado](../2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22), preparar contratos en paralelo con E10. K0 documenta las dependencias de E10-H, mensajería y calificación de proveedor. Acreditar las garantías que consume cada operación antes de implementarla. La galería definitiva compara la implementación con las variantes MS aprobadas. La decisión visual no acredita K0.
 
 - La E25 y las Costuras de módulos, cerradas.
 - Los tableros de «Pantallas» del 24/11/2026 y la ampliación de KAN-825 del 16/12/2026.
