@@ -79,7 +79,6 @@ export function revisarLineas(ruta, agregado) {
   if (/^back\/src\/.*\.cs$/.test(ruta)) {
     if (/\b(?:DateTime(?:Offset)?\.(?:UtcNow|Now|Today)|TimeProvider\.System)\b/.test(agregado))
       errores.push('Usar TimeProvider inyectado.');
-    if (/\[Authorize\s*\([^)]*Roles\s*=/.test(agregado)) errores.push('Autorizar por permiso.');
     if (/\.Domain\//.test(ruta) && /using ArquitecturaBaseMultitenant\.(Application|Infrastructure|Api)\b/.test(agregado))
       errores.push('Dependencia prohibida desde Domain.');
   }

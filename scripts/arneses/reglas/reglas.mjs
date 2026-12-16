@@ -1,3 +1,5 @@
+import { revisarHttp } from './http.mjs';
+
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
 const escritores = new Set([persistencia+'Repositories/AuditLog.cs', persistencia+'Interceptors/AuditTrailInterceptor.cs']);
@@ -40,6 +42,7 @@ export function inspeccionar(archivo, texto, tocada) {
   if (/AuditEntr/.test(codigo) || sql.length) auditoria(archivo, codigo, sql, marcar, buscar);
   if (codigo.includes('IgnoreQueryFilters')) multitenancy(archivo, codigo, marcar);
   if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);
+  revisarHttp(archivo, codigo, buscar, marcar);
   return hallazgos;
 }
 

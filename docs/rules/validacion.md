@@ -5,7 +5,7 @@
 ## Cómo se hace
 1. Crear `Application/Validation/<Área>/<Acción>RequestValidator.cs`: `internal sealed class X : AbstractValidator<XRequest>`.
 2. Usar las reglas comunes de `ValidationRules` (`Application/Common/Validation`), cada una con su mensaje de `ValidationTexts`.
-3. En el servicio, primera línea del método público: `if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;`.
+3. En el servicio, validá el pedido que se va a usar antes de la transacción y de cualquier efecto de negocio. Pueden precederlo la guarda de nulos, `OperationLog.RunAsync` y la preparación del modelo, como en `RoleService.ListForCompanyAsync`. Si falla, `if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;`.
 4. Lo que necesita la base (unicidad, existencia) va adentro del límite, como `Error` ([result-y-errores](result-y-errores.md)).
 
 ```csharp
@@ -35,9 +35,9 @@ internal sealed class CreateRoleRequestValidator : AbstractValidator<CreateRoleR
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Validar en el controller o dentro del límite | se valida una vez, afuera, sin tocar la base | la revisión (ningún test) |
+| Validar el pedido en un contrato HTTP, en el controller o dentro de la transacción | Application valida los datos de entrada. El enlace HTTP y las reglas que requieren la base cumplen funciones distintas | [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) y `ControllerInputContractTests` para la capa HTTP. El orden dentro del servicio se revisa en el caso de uso |
 | Inyectar un `IValidator<T>` o construir un validador en un servicio | hay una sola entrada de validación | `InjectedValidatorTests` |
-| Una regla sin mensaje propio, o `.WithMessage("texto")` literal | la persona vería el texto genérico en inglés | `ValidationMessageTests` (el literal, la revisión) |
+| Una regla sin mensaje propio o con `.WithMessage("texto")` literal | el mensaje quedaría sin traducir | `ValidationMessageTests` comprueba que haya mensaje. El arnés detecta literales y avisa ante interpolaciones |
 | Unicidad o existencia en el validador | necesitan la base: van en el servicio, como `Error` | la revisión (ningún test) |
 | Validar un teléfono en el validador | lo decide el servicio con `IPhoneNumberParser` | la revisión (ningún test) |
 

@@ -102,6 +102,22 @@ test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin
   assert.match(await ejecutar(['revisar',key]),/Aviso.*Nuevo.cs:1.*guardado/);
 });
 
+test('el coordinador informa las tres reglas HTTP una vez y antes de ejecutar las pruebas', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  const controller = 'back/src/App.Api/Controllers/ReadingController.cs';
+  await ejecutar(['iniciar',key,controller,prueba]);
+  await poner(controller, '[Authorize(Roles = "Admin")]\nif (!ModelState.IsValid)\n    return BadRequest("dato privado");');
+  await assert.rejects(ejecutar(['verificar',key],assert.fail), error => {
+    const lineas = error.message.split('\n');
+    assert.equal(lineas.length,3);
+    for (const [i,tipo] of ['permisos','validacion','result-y-errores'].entries()) {
+      assert.ok(lineas.some(l=>l.includes('ReadingController.cs:'+(i+1)+' · '+tipo)), error.message);
+    }
+    assert.doesNotMatch(error.message,/dato privado|Admin/);
+    return true;
+  });
+});
+
 test('la selección ignora el nombre del proyecto y activa pruebas por operaciones del cambio', () => {
   const back = 'back/src/ArquitecturaBaseMultitenant.Application/';
   assert.deepEqual(analizar([back+'Resources/Audit.en.resx']).controles, []);

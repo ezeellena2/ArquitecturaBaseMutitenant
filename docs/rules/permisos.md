@@ -1,6 +1,6 @@
 # Permisos
 
-**Regla:** las rutas piden **permisos, nunca roles**. Hay cuatro catálogos: organización, empresa, personal (los implícitos de una persona en su espacio personal) y Plataforma.
+**Regla:** cuando una ruta exige una facultad, se autoriza por **permiso, nunca por rol**. Declarar el acceso identifica a quién se dirige la ruta. Los permisos se agrupan en organización, empresa, personal y Plataforma.
 
 ## Cómo se hace
 1. **Organización:** `[Access(Business)] [HasPermission(Permissions.Users.Manage)]`.
@@ -38,7 +38,7 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `[Authorize(Roles = …)]`, `[Authorize(Policy = …)]` a mano o preguntar por el rol | los roles los arma cada organización | la revisión (ningún test) |
+| Autorizar por rol, con `IsInRole` o con una política manual de `[Authorize]` | cada organización define sus roles. Los atributos de permiso generan la política adecuada | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta esos usos y avisa si se retira un permiso o se escribe su clave a mano |
 | Un permiso fuera de su catálogo o sin sus textos | no se podría asignar ni mostrar | `PermissionTextsTests`, `PermissionInclusionsTests` |
 | Prefijar los de la organización (`tenant.users.read`) o sumar uno que ninguna ruta usa | el acceso lo dice `[Access]` | la revisión (ningún test) |
 | Decidir el acceso solo en el front | el back es el que protege | `RouteIsolationMatrixTests` |

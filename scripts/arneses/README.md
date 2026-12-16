@@ -8,7 +8,7 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 | Arnés | Qué hace | Repos |
 |---|---|---|
-| [`reglas`](#reglas-del-cambio) | comprueba auditoría, multitenancy y guardado en el cambio preparado. Solo detección | back |
+| [`reglas`](#reglas-del-cambio) | comprueba auditoría, multitenancy, guardado, permisos, validación y errores en el cambio preparado. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
@@ -18,7 +18,9 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 ## Reglas del cambio
 
-El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un commit parcial. En los tickets, `revisar`, `verificar` y `entregar` usan los archivos modificados de la reserva contra HEAD, incluidos los nuevos sin agregar. En CI se compara HEAD con su primer padre, que en un PR es la base del merge. El análisis automático usa Node y Git sin compilar, invocar modelos, escribir archivos ni iniciar servicios.
+El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un commit parcial. En los tickets, `revisar`, `verificar` y `entregar` usan los archivos modificados de la reserva contra HEAD, incluidos los nuevos sin agregar. En CI se compara HEAD con su primer padre, que en un PR es la base del merge. El análisis usa Node y Git sin compilar, invocar modelos ni iniciar servicios.
+
+**Dónde ver los hallazgos.** En la terminal del commit o del ticket aparece cada error o aviso con archivo, línea y ficha. En GitHub abrí **Actions → Compilar y probar → corrida → Summary → Reglas del cambio**. El detalle también queda en **Compilar y tests rápidos → Revisar reglas del cambio**. Cada aviso indica qué revisar. Un error impide continuar.
 
 El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrations/`. Informa solo las líneas modificadas o una llamada atravesada por un cambio. Si se quita una protección, indica el lugar de la baja. Los errores frenan la entrega. Los avisos piden revisar el caso.
 
@@ -27,6 +29,9 @@ El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrat
 | [Auditoría](../../docs/rules/auditoria.md) | escritura directa reconocida sobre `AuditEntries` fuera de los casos declarados | creación aislada de `AuditEntry`, SQL sin ejecución visible o retiro de `NotAudited` |
 | [Multitenancy](../../docs/rules/multitenancy.md) | `IgnoreQueryFilters` sin filtros o con una lista literal no permitida | argumento que requiere comprobar el código compilado |
 | [Guardado](../../docs/rules/guardado.md) | llamada directa a `SaveChanges` o `SaveChangesAsync` fuera del límite | operaciones masivas, apertura de transacción o retiro de `RequireTransaction` |
+| [Permisos](../../docs/rules/permisos.md) | rol o política manual en `Authorize`, llamada a `IsInRole` | retiro de un permiso o clave literal en el atributo |
+| [Validación](../../docs/rules/validacion.md) | validación directa de la entrada en HTTP, construcción de un validador de pedido en un servicio o mensaje literal | mensaje interpolado o referencia directa a `IValidator<T>` en servicios fuera de las fuentes de acciones |
+| [Result y errores](../../docs/rules/result-y-errores.md) | respuestas manuales de error reconocibles en controllers | excepciones nuevas en servicios que requieren revisar si representan una regla de negocio |
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 

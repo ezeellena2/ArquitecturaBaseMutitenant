@@ -7,7 +7,7 @@
 2. Código **`Area.Entidad.Motivo`** (tres partes o más) y estable, como `Roles.Role.HasUsers`. Es la clave en `Errors.resx` **y** en `Errors.en.resx`.
 3. `Description` en inglés: es el respaldo si falta la traducción, nunca el texto que ve la persona.
 4. Devolverlo en forma implícita: `return RoleErrors.NotFound;`.
-5. El controller responde con `ToActionResult(this)`, `ToCreatedResult(...)` o `ToAcceptedResult(this)`, y el mapper arma el ProblemDetails con `code` y `traceId`.
+5. Para un error de negocio, el controller delega en `ToActionResult(this)`, `ToCreatedResult(...)` o `ToAcceptedResult(this)`. El mapper arma el ProblemDetails con `code` y `traceId`. Un éxito 201 o un 304 de caché no es un error. Las respuestas propias de autenticación, como `Forbid` de OpenIddict en `ConnectController`, siguen [su protocolo](api-http.md#protocolo-antiforgery-y-encabezados).
 
 ```csharp
 public const string HasUsersCode = "Roles.Role.HasUsers";
@@ -32,8 +32,8 @@ Si el estado solo lo puede producir un bug (una fila sembrada que falta, un pedi
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `throw` por una regla de negocio | las excepciones son para bugs | `BusinessExceptionTests` |
-| `IsSuccess ? Ok(...) : BadRequest(...)` a mano en un controller | el status y el ProblemDetails salen del mapper | la revisión (ningún test) |
+| `throw` por una regla de negocio | las excepciones quedan para invariantes y fallas técnicas | el arnés avisa sobre `throw new` en servicios y `BusinessExceptionTests` controla las excepciones admitidas |
+| Traducir un error de negocio a mano con `BadRequest`, `Conflict`, `StatusCode` u otra respuesta de error | el status y el ProblemDetails salen del mapper | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta respuestas directas reconocibles |
 | Texto para la persona en `Description` | el texto sale de `Errors.resx` | la revisión (ningún test) |
 | Un código declarado sin su texto en es y en | la persona vería la clave | `ErrorCodeTests`, `ResourceParityTests` |
 | Un código nuevo de dos partes, o sumarlo a una lista de excepciones | rompe el formato estable que lee el front | `ErrorCodeTests` |

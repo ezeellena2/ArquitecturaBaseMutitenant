@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -95,11 +95,13 @@ test('el índice manda aun con cambios parciales, renombres, archivos ajenos y l
   assert.deepEqual(hallazgos.map(h=>[h.archivo,h.linea,h.tipo]), [[repo,3,'multitenancy']]);
   const ctx = {raiz:dir, opciones:{detectar:true}, crear:h=>h, avisar:assert.fail};
   assert.equal((await detectar(ctx))[0].accion, 'humano');
+  const resumen = join(dir,'github.md');
   const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('./cambio.mjs',import.meta.url)),...args],
-    {cwd:dir,encoding:'utf8'});
+    {cwd:dir,encoding:'utf8',env:{...process.env,GITHUB_STEP_SUMMARY:resumen}});
   assert.equal(cli().status, 1);
   await commit();
   assert.equal(cli('--ultimo').status, 1);
+  assert.match(await readFile(resumen,'utf8'),/Error.*ClienteRepository.cs:3.*multitenancy/);
   assert.equal(cli().status, 0);
   assert.deepEqual(await controlar(dir), []);
   assert.deepEqual(await controlar(dir,['HEAD^','HEAD']), hallazgos);
@@ -110,4 +112,7 @@ test('el índice manda aun con cambios parciales, renombres, archivos ajenos y l
   const aviso = cli();
   assert.equal(aviso.status, 0);
   assert.match(aviso.stderr, /Aviso.*Con espacio.cs:1.*guardado/);
+  await commit();
+  assert.equal(cli('--ultimo').status, 0);
+  assert.match(await readFile(resumen,'utf8'), /Aviso.*Con espacio.cs:1.*guardado/);
 });

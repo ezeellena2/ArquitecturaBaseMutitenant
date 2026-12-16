@@ -1,3 +1,4 @@
+import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
 import { inspeccionar } from './reglas.mjs';
@@ -7,6 +8,7 @@ function esFuente(archivo) {
 }
 
 const protecciones = [
+  [/\[\s*Has(?:Company|Platform)?Permission(?:Attribute)?\s*\(/, 'permisos', 'Confirmá qué permiso protege ahora la ruta y probá el rechazo sin permiso.'],
   [/\[\s*NotAudited\s*\]/, 'auditoria', 'Al quitar NotAudited, comprobá que el historial no exponga datos sensibles.'],
   [/\.\s*RequireTransaction\s*\(/, 'guardado', 'Comprobá que la operación siga exigiendo una transacción.'],
 ];
@@ -20,9 +22,14 @@ export function revisarArchivo(archivo, texto, diff) {
   let bloque;
   function cerrarBloque() {
     if (!bloque) return;
+    const retiradas = patron => bloque.quita.filter(l=>patron.test(l)).length - bloque.suma.filter(l=>patron.test(l)).length;
     for (const [patron,tipo,real] of protecciones) {
-      if (bloque.quita.filter(l=>patron.test(l)).length > bloque.suma.filter(l=>patron.test(l)).length)
-        avisos.push({archivo, linea:bloque.linea, tipo, real, aviso:true});
+      const cantidad = retiradas(patron);
+      if (cantidad <= 0) continue;
+      // Una acción retirada completa también pierde su atributo de permiso.
+      if (tipo === 'permisos' && retiradas(/\[\s*Http(?:Get|Post|Put|Delete|Patch|Head|Options)\b/) >= cantidad &&
+          retiradas(/\bpublic\s+.*\(/) >= cantidad) continue;
+      avisos.push({archivo, linea:bloque.linea, tipo, real, aviso:true});
     }
     bloque = null;
   }
@@ -76,7 +83,13 @@ export function describir(h) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const hallazgos = await controlar(process.cwd(), process.argv[2] === '--ultimo' ? ['HEAD^','HEAD'] : undefined);
-  for (const h of hallazgos) console.error(describir(h));
+  const ultimo = process.argv[2] === '--ultimo';
+  const hallazgos = await controlar(process.cwd(), ultimo ? ['HEAD^','HEAD'] : undefined);
+  const mensajes = hallazgos.map(describir);
+  for (const mensaje of mensajes) console.error(mensaje);
+  if (ultimo && process.env.GITHUB_STEP_SUMMARY) {
+    const detalle = mensajes.length ? mensajes.map(m => '    '+m).join('\n') : 'Sin hallazgos en el cambio.';
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, '### Reglas del cambio\n\n'+detalle+'\n');
+  }
   if (hallazgos.some(h => !h.aviso)) process.exitCode = 1;
 }

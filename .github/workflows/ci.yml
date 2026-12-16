@@ -57,7 +57,7 @@ jobs:
           cache-dependency-path: scripts/datos-de-referencia/package-lock.json
 
       # En un PR el primer padre del merge es la base. También cubre commits hechos sin hooks.
-      - name: Revisar auditoría, multitenancy y guardado del cambio
+      - name: Revisar reglas del cambio
         run: node scripts/arneses/reglas/cambio.mjs --ultimo
 
       - name: Probar generador de datos de referencia
