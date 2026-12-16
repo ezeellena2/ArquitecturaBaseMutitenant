@@ -297,6 +297,29 @@ test('el arnés del front recibe solo la reserva y compara con HEAD, incluso con
   await assert.rejects(ejecutar(['revisar',key]),/prueba omitida o exclusiva/);
 });
 
+test('Vitest suma solo los comportamientos de fuentes modificadas en la reserva, sin repetir la prueba dirigida', async t => {
+  const {ejecutar,poner} = await entorno(t);
+  const permisos = 'front/src/auth/usePermissions.ts';
+  const cliente = 'front/src/shared/api/httpClient.ts';
+  const consulta = 'front/src/shared/api/queryClient.ts';
+  const directa = 'front/src/auth/usePermissions.test.ts';
+  await poner('front/scripts/reglas/comportamiento.mjs',`
+    export function seleccionar(rutas) {
+      return rutas.filter(r => r.endsWith(".ts") && !r.endsWith(".test.ts"))
+        .map(r => ({prueba:r.slice(0,-3)+".test.ts"}));
+    }
+  `);
+  await poner('front/src/ajeno.ts','export const x = 1;');
+  await ejecutar(['iniciar',key,permisos,cliente,consulta,directa]);
+  await poner(permisos,'export const can = true;');
+  await poner(cliente,'export const api = {};');
+  await poner(directa,'test("permisos",()=>{});');
+  const informe = await ejecutar(['revisar',key]);
+  const pasos = informe.split('\n').filter(l=>l.includes('vitest.mjs'));
+  assert.equal(pasos.length,1);
+  assert.deepEqual(pasos[0].match(/src\/\S+\.test\.ts/g),[directa.slice(6),'src/shared/api/httpClient.test.ts']);
+});
+
 test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin agregar al índice', async t => {
   const {ejecutar, poner} = await entorno(t);
   const nuevo = 'back/src/App.Infrastructure/Nuevo.cs';

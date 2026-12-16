@@ -2,7 +2,7 @@
 
 Antes de guardar un commit, Git ejecuta el **arnés de reglas** del repositorio sobre lo que preparaste. Hay controles para [32 temas del back](#los-32-temas-del-back) y [15 del front](#los-15-temas-del-front). Cada hallazgo indica el archivo, la línea, qué corregir y dónde leer la regla.
 
-[Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
+[Ver los 12 casos de comportamiento del front](#los-12-casos-de-comportamiento-del-front) · [Ver los 12 controles del front](#los-12-controles-del-front) · [Ver los 9 casos de revisión manual](#los-9-casos-de-revisión-manual) · [Ver los 23 casos de comportamiento](#los-23-casos-de-comportamiento) · [Ver los 13 controles estáticos incorporados](#los-13-casos-de-revisión-manual)
 
 ## Qué falta comprobar
 
@@ -113,6 +113,57 @@ Sin `--listar` se ejecuta la selección. Si la lista queda vacía, el comando te
 **Costo y fallas.** Las pruebas de integración pueden levantar PostgreSQL y Redis con Docker. Los proveedores externos se simulan. Si falta una dependencia o falla una prueba, el detalle queda en la terminal y se frena el commit. Las suites de CI mantienen su alcance habitual.
 
 **Límites.** El catálogo sigue las rutas indicadas. Al crear otra pantalla, reader o módulo, agregá su prueba y su asociación. En el caso 5 se simula un escritor que omite el avance de la etiqueta. La secuencia de publicación se revisa con la [guía de migraciones](migracion.md). En el 10, [Exportar mis datos](../features/identidad.md) todavía no tiene ruta. En el 18, cada campo persistido debe probar su escala al guardar y releer. La regla de los archivos privados también requiere revisar que el almacenamiento externo no exponga enlaces directos.
+
+## Los 12 casos de comportamiento del front
+
+**Si preparás solo `usePermissions.ts`, se ejecuta solo `usePermissions.test.ts`.** Las doce pruebas ya existían. Ahora el [selector del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/reglas/comportamiento.mjs) las conecta con las fuentes que ejercitan. Los [12 controles estáticos](#los-12-controles-del-front) se ejecutan primero.
+
+```mermaid
+flowchart TD
+  A["¿Qué preparaste en Git?"] --> B["Solo permisos"]
+  A --> C["Permisos y teléfono"]
+  A --> D["Solo documentación"]
+  B --> E["F3 · un archivo de prueba"]
+  C --> F["F3 y F12 · dos archivos de prueba"]
+  D --> G["Vitest no arranca"]
+  E --> H["Una corrida de Vitest"]
+  F --> H
+  H --> I["Si falla, Git frena el commit"]
+  style G fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  style I fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+```
+
+Cada fila indica la ruta exacta desde `src/` y enlaza la prueba que se ejecuta completa. Los números F1 a F12 son los que aparecen en la terminal.
+
+| Caso | Archivo modificado y prueba | Qué tiene que pasar |
+|---|---|---|
+| **F1 · Cambio de acceso** | `tenancy/useSwitchAccess.ts` → [useSwitchAccess.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/tenancy/useSwitchAccess.test.tsx) | Si falla el ingreso conserva la caché. Al cambiar de organización o volver a Personal, limpia los datos anteriores. |
+| **F2 · Cierre de sesión** | `auth/useSignOut.ts` → [useSignOut.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/auth/useSignOut.test.tsx) | Limpia la caché y usa el acceso correcto al salir. Si el navegador sigue en la página, permite recuperar el control. |
+| **F3 · Permisos efectivos** | `auth/usePermissions.ts` → [usePermissions.test.ts](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/auth/usePermissions.test.ts) | Distingue organización, empresa y Plataforma. Si falta el mapa de una empresa, usa los permisos de la organización. |
+| **F4 · Sitio público** | `app/routes.tsx` → [routes-by-host.test.ts](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/app/routes-by-host.test.ts) | En el subdominio quedan la página publicada y el retorno del ingreso. Las rutas privadas quedan en el dominio principal. |
+| **F5 · Enlace a otra organización** | `auth/AccessRoute.tsx` → [AccessRoute.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/auth/AccessRoute.test.tsx) | El editor se abre cuando la sesión corresponde al destino. Si se pierde la membresía, deja de ofrecer el cambio. |
+| **F6 · Sesión vencida** | `shared/api/httpClient.ts` → [httpClient.auth.test.ts](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/api/httpClient.auth.test.ts) | Dos 401 simultáneos comparten la renovación y cada pedido se repite a lo sumo una vez. Una petición de cookie propia queda fuera. |
+| **F7 · Avisos en vivo** | `shared/api/liveNotices.ts` → [liveNotices.test.ts](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/api/liveNotices.test.ts) | Cancela la conexión anterior y espera la identidad confirmada para escuchar los avisos de la organización nueva. |
+| **F8 · Errores y reintentos** | `shared/api/queryClient.ts` → [queryClient.test.ts](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/api/queryClient.test.ts) | Un 429 conserva la espera sin reintento automático. Una respuesta tardía de la organización anterior no bloquea la actual. |
+| **F9 · Listado paginado** | `shared/hooks/usePagedQuery.ts` → [usePagedQuery.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/hooks/usePagedQuery.test.tsx) | Toma los filtros de la URL. Si la página quedó vacía y hay filas en otras, corrige la página sin sumar historial. |
+| **F10 · Borrador** | `shared/hooks/useUnsavedChangesGuard.ts` → [useUnsavedChangesGuard.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/hooks/useUnsavedChangesGuard.test.tsx) | Al volver con Atrás permite seguir editando o descartar. Un parámetro ajeno al editor puede cambiar sin disparar el aviso. |
+| **F11 · Confirmación** | `shared/ui/ConfirmDialog.tsx` → [ConfirmDialog.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/ui/ConfirmDialog.test.tsx) | Al cerrar con Escape devuelve el foco al botón de origen. Una acción destructiva explica qué se pierde. |
+| **F12 · Teléfono** | `shared/ui/fields/PhoneField.tsx` → [PhoneField.test.tsx](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/shared/ui/fields/PhoneField.test.tsx) | Entrega país y número nacional. En WhatsApp ofrece los países habilitados y conserva visible uno retirado si ya estaba guardado. |
+
+### Cómo comprobar qué se va a ejecutar
+
+Después de preparar los archivos, corré desde el front `node scripts/reglas/comportamiento.mjs --listar`. Por ejemplo, si tocaste permisos y teléfono, vas a ver estas dos líneas.
+
+```text
+Comportamiento · F3 · src/auth/usePermissions.test.ts
+Comportamiento · F12 · src/shared/ui/fields/PhoneField.test.tsx
+```
+
+- **Al hacer commit**, el hook agrupa los archivos sin repetirlos y usa hasta dos procesos de Vitest. Si algo quedó sin preparar, prueba la versión del índice en una copia temporal. Si falta una prueba elegida o falla, el detalle aparece en la terminal y el commit se frena.
+- **En un ticket**, se consideran las fuentes modificadas dentro de la reserva. Se conserva la prueba dirigida del ticket y se agregan las del catálogo una sola vez.
+- **Si solo cambiaste una ficha o un test**, esta selección automática queda vacía. Para verificar el propio test, ejecutalo directamente. En CI se mantiene la suite completa.
+
+El catálogo incluye además las pruebas de [edición, idempotencia y porcentajes](#los-23-casos-de-comportamiento). En total hay **22 rutas de producción y 20 archivos de prueba**. El selector trabaja por ruta exacta. Si movés una fuente o agregás una función en otro archivo, revisá su asociación. Las pruebas de interfaz simulan las respuestas del servidor. El aislamiento real se comprueba también en el back.
 
 ## Los 13 casos de revisión manual
 
@@ -241,7 +292,7 @@ flowchart TD
 
 **Probalo con una traducción.** Prepará una clave con `{{nombre}}` en español y dejá el inglés sin preparar. El arnés informa el archivo y la clave aunque ya hayas escrito el inglés en el editor. Prepará la pareja y repetí `node scripts/reglas/cambio.mjs` desde el front. Una clave vieja sin modificar queda fuera del control.
 
-El [arnés del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) lee el contexto de los archivos tocados. En tickets usa la reserva. Estos doce controles no inician Vitest ni el navegador. Las [pruebas de comportamiento](#los-23-casos-de-comportamiento) mantienen su selección independiente.
+El [arnés del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) lee el contexto de los archivos tocados. En tickets usa la reserva. Estos doce controles no inician Vitest ni el navegador. Las [pruebas de comportamiento del front](#los-12-casos-de-comportamiento-del-front) mantienen su selección independiente.
 
 ## Los 15 temas del front
 
