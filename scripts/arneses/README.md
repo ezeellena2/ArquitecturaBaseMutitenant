@@ -8,12 +8,27 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 | Arnés | Qué hace | Repos |
 |---|---|---|
+| [`reglas`](#reglas-del-cambio) | comprueba auditoría, multitenancy y guardado en el cambio preparado. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
 | `estado-docs` | dice qué documentos quedaron viejos, terminaron o están fuera de formato: el código de una ficha funcional que cambió después, los planes de etapas cerradas, lo que anuncia una etapa que ya cerró y lo que nadie enlaza. Solo informa, con `--detectar` | back |
 | `alinear-etapas` | controla que las etapas que faltan programar estén completas y alineadas: secciones de cada spec, tableros contra el lienzo, permisos, decisiones, enlaces, orden de las etapas y estados, y que lo que el backlog pone antes de una etapa pendiente lo tome un plan. Solo informa, con `--detectar` | back (lee el lienzo del front) |
 | `conformidad` | lo que no está en la spec no entra: de los commits con `Tarea: <clave>/`, marca las tablas y columnas de las migraciones nuevas, los códigos de error, los permisos, las funcionalidades, las rutas del contrato exportado (o de los controllers), los caminos del router y los componentes nuevos de `src/shared/ui/` que el plan, su spec y sus partes no nombran. Solo informa, con `--detectar --plan <ruta del plan>` | back y front |
+
+## Reglas del cambio
+
+El [hook de commit](../hooks/pre-commit) lee el índice de Git, incluso con un commit parcial. En los tickets, `revisar`, `verificar` y `entregar` usan los archivos modificados de la reserva contra HEAD, incluidos los nuevos sin agregar. En CI se compara HEAD con su primer padre, que en un PR es la base del merge. El análisis automático usa Node y Git sin compilar, invocar modelos, escribir archivos ni iniciar servicios.
+
+El piloto lee el contexto de los archivos C# modificados en `src/` salvo `Migrations/`. Informa solo las líneas modificadas o una llamada atravesada por un cambio. Si se quita una protección, indica el lugar de la baja. Los errores frenan la entrega. Los avisos piden revisar el caso.
+
+| Ficha | Errores | Avisos |
+|---|---|---|
+| [Auditoría](../../docs/rules/auditoria.md) | escritura directa reconocida sobre `AuditEntries` fuera de los casos declarados | creación aislada de `AuditEntry`, SQL sin ejecución visible o retiro de `NotAudited` |
+| [Multitenancy](../../docs/rules/multitenancy.md) | `IgnoreQueryFilters` sin filtros o con una lista literal no permitida | argumento que requiere comprobar el código compilado |
+| [Guardado](../../docs/rules/guardado.md) | llamada directa a `SaveChanges` o `SaveChangesAsync` fuera del límite | operaciones masivas, apertura de transacción o retiro de `RequireTransaction` |
+
+Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 
 ## Cómo elegir el siguiente arreglo
 

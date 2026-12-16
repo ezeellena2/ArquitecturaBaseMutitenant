@@ -39,12 +39,12 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| `SaveChanges` en un repositorio, helper o controller | solo `UnitOfWork` confirma | `TransactionBoundaryTests` |
+| `SaveChanges` o `SaveChangesAsync` por cuenta propia | solo `UnitOfWork` guarda. Los overrides de `ApplicationDbContext` fijan el contexto de los conversores y delegan en EF | [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) y `TransactionBoundaryTests` |
 | Dos `ExecuteInTransactionAsync` en el recorrido de un método público, o anidarlos | un caso de uso, una transacción | `TransactionBoundaryTests` (lee el IL) |
 | Un helper que recibe `IUnitOfWork` | el límite lo abre el método público | `TransactionBoundaryTests` |
-| `ExecuteUpdate` o `ExecuteDelete` sobre `IAuditable` o `ISoftDeletable` | se saltean la auditoría y el borrado lógico | `TransactionBoundaryTests`, con su lista de excepciones y el motivo de cada una |
+| `ExecuteUpdate` o `ExecuteDelete` sin excepción declarada, incluso sobre entidades técnicas | omiten el seguimiento de EF y pueden perder auditoría o borrado lógico | el arnés avisa y `TransactionBoundaryTests` comprueba la lista de operaciones permitidas |
 | Llamar a un proveedor externo dentro del límite | deja la transacción abierta mientras espera | `NoExternalCallInsideTransactionTests` |
-| Abrir un límite para una consulta | las lecturas no necesitan transacción | la revisión (ningún test) |
+| Abrir una unidad de trabajo de escritura para una consulta ordinaria | las lecturas comunes no la requieren. `CapabilityReadOnlyScope` usa una transacción técnica de solo lectura con tiempo limitado y rollback | la revisión del caso de uso y `TransactionBoundaryTests` para los dueños de transacciones |
 | `[Transactional]`, `AutoApplyTransactions` o `SaveChangesAndFlushMessagesAsync` de Wolverine | saltean esta forma; se encola con `IMessageQueue` dentro del límite | `BannedSymbols.txt` (rompe el build) |
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.

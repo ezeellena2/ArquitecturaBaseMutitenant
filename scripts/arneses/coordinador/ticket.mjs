@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
+import { describir, revisarArchivo } from '../reglas/cambio.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
 import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
@@ -113,7 +114,7 @@ async function situacion(roots, key, dir, activo, alcance) {
 }
 
 async function inspeccionarCambios(roots, cambios) {
-  const errores = [], textos = [];
+  const errores = [], textos = [], avisos = [];
   const hash = createHash('sha256');
   for (const ruta of cambios.sort()) {
     const nombre = archivo(roots,ruta);
@@ -129,11 +130,15 @@ async function inspeccionarCambios(roots, cambios) {
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
     if (/^(?:<<<<<<< |=======\r?$|>>>>>>> )/m.test(agregado)) errores.push('Conflicto sin resolver en '+ruta);
     errores.push(...revisarLineas(ruta,agregado));
+    if (repo === 'back' && bytes && rel.endsWith('.cs')) {
+      for (const h of revisarArchivo(rel,bytes.toString(),diff))
+        (h.aviso ? avisos : errores).push(describir(h));
+    }
     if (ruta.endsWith('.md') && existe) errores.push(...revisarEnlaces(roots,nombre,bytes.toString()));
     textos.push(agregado, ...lineas.filter(l=>l.startsWith('-')));
   }
   if (errores.length) throw new Error(errores.join('\n'));
-  return {texto:textos.join('\n'), huella:hash.digest('hex')};
+  return {texto:textos.join('\n'), huella:hash.digest('hex'), avisos};
 }
 
 function delimitar(local, reserva) {
@@ -146,8 +151,9 @@ function delimitar(local, reserva) {
 
 async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno) {
   const cambios = delimitar(local,reserva);
-  const {texto,huella} = await inspeccionarCambios(roots,cambios);
-  const riesgos = analizar(reserva.rutas, t.titulo+'\n'+texto);
+  const {texto,huella,avisos} = await inspeccionarCambios(roots,cambios);
+  const riesgos = analizar(cambios, texto);
+  riesgos.revisar.push(...avisos);
   const informe = ficha(t,reserva.rutas,indice,riesgos,local);
   const rojo = accion==='rojo';
   const pasos = rojo ? pruebasRojas(roots,cambios) : comandos(roots,reserva.rutas,cambios,riesgos);
@@ -172,7 +178,7 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo});
     if (!reserva.entregado) await registrar(dir,t.key,'entrega');
     await guardar(estado,{...reserva,entregado:true});
-    return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',...cambios].join('\n');
+    return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',...avisos,...cambios].join('\n');
   }
   const env = {...process.env, DOTNET_CLI_UI_LANGUAGE:'en',NO_COLOR:'1'};
   for (const k of ['NODE_TEST_CONTEXT','JIRA_EMAIL','JIRA_TOKEN','GITHUB_TOKEN']) delete env[k];

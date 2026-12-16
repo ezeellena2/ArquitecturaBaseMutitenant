@@ -13,6 +13,7 @@
 - Una sola entrada por entidad: no se suma otra con `IAuditLog` para el mismo cambio. El diff lleva solo las propiedades que cambiaron de valor, sin las marcas de quién y cuándo; un cambio sin ningún valor distinto no deja entrada.
 - Un cambio privado deja la entrada en su organización; uno público, en la organización que publica; uno compartido, una por cada parte.
 - Para el compartido, `AuditTrailInterceptor` fija `app.audit_counterpart_tenant_ids` local a la transacción, y una política RLS permite solo esos INSERT. Las contrapartes salen del ChangeTracker, nunca de un parámetro HTTP.
+- Excepción acotada al retirar un teléfono de WhatsApp. `WhatsAppConversationLinkRepository.RemoveByAccountAndPhoneAsync` borra vínculos por SQL sin pasar por el interceptor. Su `AuditAsync` usa las filas devueltas por el borrado para insertar un `Deleted` por vínculo y por parte en la misma transacción. Solo incluye los campos auditables. El rollback revierte tanto el borrado como las entradas.
 - Un cambio de un solo campo usa el nombre del campo como variante del «Qué» solo si el tablero lo dibuja; si no, vale el texto de la acción.
 
 ### Eventos de seguridad
@@ -26,7 +27,7 @@
 | Qué | Por qué | Lo frena |
 |---|---|---|
 | Asignar a mano `CreatedBy`, `ModifiedAtUtc` y las demás marcas | las completa el interceptor con el reloj y el actor | los setters privados; `AuditingTests` comprueba el sello |
-| Escribir en `AuditEntries` fuera de los interceptores o de `IAuditLog` | el rastro dejaría de ser confiable | la revisión (ningún test) |
+| Insertar en `AuditEntries` fuera de `AuditTrailInterceptor`, `IAuditLog` o la excepción de borrado indicada arriba | se puede duplicar el cambio, omitir una parte o exponer datos | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta escrituras directas reconocibles. La revisión verifica el contenido |
 | Actualizar o borrar un `AuditEntry` o un `SecurityEvent` | son de solo agregar | `TenantColumnsImmutabilityTests`, `RuntimeRoleTableGrantsTests` (el trigger `prevent_update_delete` y los permisos de `mt_app`) |
 | Un teléfono o un correo completos en el diff | es un dato personal: va con `PersonalDataMask` | la revisión; `AuditTrailTests` cubre lo marcado como sensible |
 | `IGlobalSecurityAudited` en una entidad privada, pública o compartida | mezcla dos rastros | `AssistantPersistenceModelTests` |
@@ -37,6 +38,7 @@
 ## Lo verifica
 - `AuditTrailTests` (E2): las entradas y el diff al crear o editar, con los datos sensibles ocultos y sin lo `[NotAudited]`.
 - `AuditTrailRlsTests` (E2): la política RLS de las contrapartes y el rollback junto con el caso de uso.
+- `WhatsAppPhoneLinkObserverTests` (E8): al retirar el teléfono se comprueban el rollback y el historial de ambas partes sin el texto del mensaje.
 - `TenantColumnsImmutabilityTests` (E2): ni la aplicación ni el dueño de la tabla pueden cambiar o borrar un `AuditEntry`.
 - `RuntimeRoleTableGrantsTests` (E12): `mt_app` no tiene `UPDATE` ni `DELETE` sobre ninguna tabla de solo agregar.
 - `AssistantPersistenceModelTests` (E8): la marca global se rechaza en una entidad privada.

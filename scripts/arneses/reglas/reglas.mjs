@@ -1,0 +1,109 @@
+const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
+const persistencia = infra + 'Persistence/';
+const escritores = new Set([persistencia+'Repositories/AuditLog.cs', persistencia+'Interceptors/AuditTrailInterceptor.cs']);
+const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRepository.cs';
+
+// Conserva posiciones y saltos para ubicar llamadas partidas. Los literales solo interesan
+// como argumentos de filtros o como sentencias sobre la tabla de auditoría.
+const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
+const ocultar = valor => valor.replace(/[^\n]/g, ' ');
+
+export function inspeccionar(archivo, texto, tocada) {
+  const hallazgos = [];
+  const inicios = [0];
+  for (const m of texto.matchAll(/\n/g)) inicios.push(m.index + 1);
+  function linea(posicion) {
+    let i = 0, fin = inicios.length;
+    while (i + 1 < fin) {
+      const medio = (i + fin) >>> 1;
+      if (inicios[medio] <= posicion) i = medio;
+      else fin = medio;
+    }
+    return i + 1;
+  }
+  function marcar(inicio, largo, tipo, real, aviso = false) {
+    const n = tocada(linea(inicio), linea(inicio + largo - 1));
+    if (n) hallazgos.push({archivo, linea:n, tipo, real, aviso});
+  }
+  function buscar(patron, tipo, mensaje, aviso = false) {
+    for (const m of codigo.matchAll(patron)) marcar(m.index, m[0].length, tipo, mensaje, aviso);
+  }
+
+  const sql = [];
+  const codigo = texto.replace(literal, (valor, posicion) => {
+    if (valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
+    if (/^"(?:SoftDelete|Tenant|Public|Parties)"$/.test(valor)) return valor;
+    if (/AuditEntries/i.test(valor)) sql.push({valor, posicion});
+    return '"' + ocultar(valor.slice(1,-1)) + '"';
+  });
+
+  if (/AuditEntr/.test(codigo) || sql.length) auditoria(archivo, codigo, sql, marcar, buscar);
+  if (codigo.includes('IgnoreQueryFilters')) multitenancy(archivo, codigo, marcar);
+  if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);
+  return hallazgos;
+}
+
+function auditoria(archivo, codigo, sql, marcar, buscar) {
+  function enBorrado(posicion) {
+    if (archivo !== vinculos) return false;
+    const antes = codigo.slice(0, posicion);
+    const inicio = antes.lastIndexOf('private async Task AuditAsync(');
+    if (inicio < 0) return false;
+    const cuerpo = antes.slice(inicio);
+    return cuerpo.split('{').length > cuerpo.split('}').length;
+  }
+
+  function insertaBorrado(valor, posicion, m) {
+    if (!/^INSERT/i.test(m[1]) || !enBorrado(posicion)) return false;
+    const fabrica = /var\s+entry\s*=\s*AuditEntry\.Create\([^;]*AuditAction\.Deleted\s*,\s*nameof\(WhatsAppConversationLink\)[^;]*;\s*await\s+context\.Database\.ExecuteSqlAsync\(\s*\$$/;
+    return fabrica.test(codigo.slice(0,posicion)) && /\bVALUES\s*\(\s*\{entry\./i.test(valor.slice(m.index))
+      && !/AuditEntries/i.test(valor.slice(0,m.index));
+  }
+
+  const usarAuditoria = 'Registrá el cambio por el interceptor o por IAuditLog.Record dentro de la transacción.';
+  for (const {valor, posicion} of sql) {
+    const escritura = /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:tenant\s*\.\s*)?AuditEntries\b/gi;
+    for (const m of valor.replace(/["\\]/g, ' ').matchAll(escritura)) {
+      const punto = posicion + m.index;
+      if (insertaBorrado(valor, posicion, m)) continue;
+      const ejecuta = /\bExecuteSql(?:Raw|Interpolated)?(?:Async)?\s*\(\s*\$*$/.test(codigo.slice(0,posicion));
+      const sentencia = valor.slice(m.index).split(';',1)[0];
+      marcar(punto, sentencia.length, 'auditoria', usarAuditoria, !ejecuta);
+    }
+  }
+  buscar(/\b(?:AuditEntries|Set\s*<\s*AuditEntry\s*>\s*\(\s*\))\s*\.\s*(?:Add|AddRange|Update|UpdateRange|Remove|RemoveRange|ExecuteDelete|ExecuteUpdate)(?:Async)?\s*\(/g,
+    'auditoria', usarAuditoria);
+  if (!escritores.has(archivo)) {
+    for (const m of codigo.matchAll(/\bAuditEntry\s*\.\s*Create\s*\(/g)) {
+      if (enBorrado(m.index) && /^[^;]*AuditAction\.Deleted\s*,\s*nameof\(WhatsAppConversationLink\)/.test(codigo.slice(m.index))) continue;
+      const agrega = /\bAdd(?:Async)?\s*\(\s*$/.test(codigo.slice(0,m.index));
+      marcar(m.index, m[0].length, 'auditoria', usarAuditoria, !agrega);
+    }
+  }
+}
+
+function multitenancy(archivo, codigo, marcar) {
+  const login = archivo === persistencia+'Repositories/LoginInvitationRepository.cs';
+  for (const m of codigo.matchAll(/\bIgnoreQueryFilters\s*\(([^;]*?)\)/g)) {
+    const argumento = m[1].replace(/\s+/g,'');
+    const lista = argumento.match(/^(?:\[(.*)\]|new(?:string)?\[\]\{(.*)\})$/);
+    const filtros = lista ? (lista[1] ?? lista[2]).replace(/,$/,'').split(',') : [];
+    if (filtros.length && filtros.every(f => f === (login ? '"Tenant"' : '"SoftDelete"'))) continue;
+    const variable = argumento !== '' && (!lista || filtros.some(f => f && !/^"[^"]*"$/.test(f)));
+    marcar(m.index, m[0].length, 'multitenancy',
+      'Conservá los filtros de aislamiento. Usá la lista literal permitida por QueryFilterBypassTests.', variable);
+  }
+}
+
+function guardado(archivo, codigo, marcar, buscar) {
+  if (archivo !== persistencia+'UnitOfWork.cs') {
+    buscar(/\.\s*BeginTransaction(?:Async)?\s*\(/g, 'guardado',
+      'Comprobá que TransactionBoundaryTests permita abrir la transacción en esta clase.', true);
+    for (const m of codigo.matchAll(/\.\s*SaveChanges(?:Async)?\s*\(/g)) {
+      if (archivo === persistencia+'ApplicationDbContext.cs' && /\bbase$/.test(codigo.slice(0,m.index))) continue;
+      marcar(m.index, m[0].length, 'guardado', 'Guardá mediante IUnitOfWork.ExecuteInTransactionAsync.');
+    }
+  }
+  buscar(/\.\s*(?:ExecuteUpdate|ExecuteDelete)(?:Async)?\s*\(/g, 'guardado',
+    'Revisá la excepción en TransactionBoundaryTests y que se conserven la auditoría y la transacción.', true);
+}

@@ -5,7 +5,7 @@ las sesiones commitean en main, desde entonces lo cuidan cuatro piezas:
 
 | Pieza | Qué hace |
 |---|---|
-| `pre-commit` | Antes de cada commit controla el formato de los `.cs` que entran, igual que el CI (`dotnet format whitespace --folder`, unos segundos). Si falla, dice cómo arreglarlo. |
+| `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice y después el formato de los `.cs` que entran (`dotnet format whitespace --folder`). |
 | `post-commit` | Después de cada commit en main corre `sincronizar-main.sh` en segundo plano: integra lo nuevo de GitHub y sube main, así el CI corre sobre cada commit. |
 | `sincronizar-main.sh` | Deja main local igual a GitHub sin tocar el trabajo sin commitear: adelanta main si GitHub tiene commits nuevos, mezcla si los dos tienen commits propios y no hay conflictos ni archivos traídos con cambios sin commitear, y sube lo que falta. Si no puede, no toca nada y lo anota. |
 | `aviso-main` (en `ci.yml`) | Si el CI de un push a main falla, abre el issue «main en rojo» en GitHub (o le suma la corrida); cuando main vuelve a verde, lo cierra. |
@@ -28,4 +28,4 @@ Activa los hooks (`git config core.hooksPath scripts/hooks`) y registra la tarea
 
 - Un commit armado con un índice propio (`git commit-tree` y `git update-ref`) no pasa por los hooks: lo sube la tarea
   programada en los 15 minutos siguientes, y quien lo armó corre `dotnet format` antes.
-- El hook controla solo el formato. Los tests completos corren en el CI de cada commit, y si fallan llega el aviso.
+- Los tests completos corren en CI. El piloto de reglas revisa en CI el último commit contra su primer padre. En un push de varios commits, los anteriores dependen de los controles locales.

@@ -90,6 +90,27 @@ test('prepara sin tomar, reserva de a uno y protege cambios de otra sesión', as
   await ejecutar(['liberar',key]);
 });
 
+test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin agregar al índice', async t => {
+  const {ejecutar, poner} = await entorno(t);
+  const nuevo = 'back/src/App.Infrastructure/Nuevo.cs';
+  await poner('back/src/Ajeno.cs','db.SaveChanges();');
+  await ejecutar(['iniciar',key,service,prueba,nuevo]);
+  await poner(service,'class A { void F() => db.IgnoreQueryFilters(["SoftDelete"]); }');
+  await poner(nuevo,'db.SaveChangesAsync(ct);');
+  await assert.rejects(ejecutar(['revisar',key]),/Nuevo.cs:1.*guardado/);
+  await poner(nuevo,'db.Rows.ExecuteUpdateAsync(x);');
+  assert.match(await ejecutar(['revisar',key]),/Aviso.*Nuevo.cs:1.*guardado/);
+});
+
+test('la selección ignora el nombre del proyecto y activa pruebas por operaciones del cambio', () => {
+  const back = 'back/src/ArquitecturaBaseMultitenant.Application/';
+  assert.deepEqual(analizar([back+'Resources/Audit.en.resx']).controles, []);
+  const ruta = back+'Services/ReadingService.cs';
+  assert.ok(!analizar([ruta], 'using ArquitecturaBaseMultitenant.Domain;').controles.includes('TenantScopeUsageTests'));
+  assert.ok(analizar([ruta], 'rows.IgnoreQueryFilters(filtros)').controles.includes('QueryFilterBypassTests'));
+  assert.ok(analizar([ruta], 'rows.ExecuteUpdateAsync(ct)').controles.includes('TransactionBoundaryTests'));
+});
+
 test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar', async t => {
   const {ejecutar, corte, poner} = await entorno(t);
   const issue = incidencia(90001);

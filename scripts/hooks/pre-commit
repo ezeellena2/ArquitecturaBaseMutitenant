@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Antes de cada commit: el formato de los .cs que entran, como lo pide el CI (`dotnet format --verify-no-changes`).
+# Antes de cada commit se revisan las reglas del índice y el formato de los .cs que entran.
 # Usa `whitespace --folder` por proyecto, que no carga la solución y tarda unos segundos. Ver scripts/hooks/README.md.
 set -euo pipefail
 
 mapfile -t archivos < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
 [ "${#archivos[@]}" -eq 0 ] && exit 0
+node scripts/arneses/reglas/cambio.mjs
 command -v dotnet >/dev/null 2>&1 || { echo "pre-commit: no hay dotnet; no controlo el formato." >&2; exit 0; }
 
 # Por proyecto (src/<P> o tests/<P>): con la raíz como carpeta, dotnet format recorre también .local/ y sus copias, y

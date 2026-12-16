@@ -1,0 +1,10 @@
+{
+  "nombre": "reglas",
+  "descripcion": "Auditoría, multitenancy y guardado en los cambios preparados del back. Solo --detectar.",
+  "repos": ["back"],
+  "detectores": ["cambio"],
+  "excluir": [],
+  "permisos": { "puedeCrear": [], "puedeBorrar": [], "nuncaToca": ["**/*"] },
+  "verificacion": { "back": ["node --test scripts/arneses/reglas/reglas.test.mjs"] },
+  "commit": "No aplica. Solo detección."
+}

@@ -6,8 +6,8 @@ import { planDe, resumenDeTests } from '../verificar.mjs';
 // Señales de un ticket y de su diff. Se acumulan, nunca se elige una sola.
 const matriz = [
   [/controller|\/api\/|\.api\/|\/contracts\/|http(post|get|put|patch|delete)/i, 'api-http permisos validacion result-y-errores', 'AccessDeclarationTests', 'Comprobar éxito, errores, 401, 403 y 404 ajeno. Revisar compatibilidad con el front.'],
-  [/tenant|organization|company|consumer|access|permission|role|platform|identity|auth/i, 'multitenancy permisos datos-personales', 'TenantScopeUsageTests QueryFilterBypassTests', 'Probar dos organizaciones y los accesos personal, empresa y Plataforma.'],
-  [/persistence|repository|migration|transaction|unitofwork|dbcontext|savechanges|\.domain\//i, 'persistencia-ef guardado concurrencia auditoria', 'TransactionBoundaryTests NoExternalCallInsideTransactionTests', 'Comprobar rollback, escrituras concurrentes y convivencia con la versión anterior.'],
+  [/tenant|organization|company|consumer|access|permission|role|platform|identity|auth|IgnoreQueryFilters/i, 'multitenancy permisos datos-personales', 'TenantScopeUsageTests QueryFilterBypassTests', 'Probar dos organizaciones y los accesos personal, empresa y Plataforma.'],
+  [/persistence|repository|migration|transaction|unitofwork|dbcontext|savechanges|execute(update|delete)|\.domain\//i, 'persistencia-ef guardado concurrencia auditoria', 'TransactionBoundaryTests NoExternalCallInsideTransactionTests', 'Comprobar rollback, escrituras concurrentes y convivencia con la versión anterior.'],
   [/service|handler|workflow|sendasync|httppost|idempoten/i, 'guardado idempotencia logs', 'OperationLogTests IdempotentActionsTests', 'Probar reintento sin duplicar efectos y revisar los datos registrados.'],
   [/queue|job|worker|background|consumer<|wolverine|outbox/i, 'trabajos-de-fondo concurrencia multitenancy', 'BackgroundExecutionArchitectureTests', 'Probar reentrega y varias copias. Revisar qué pasa tras un fallo parcial.', '0076-mensajeria-y-trabajos-programados'],
   [/cache|redis|caching/i, 'cache concurrencia', 'CacheArchitectureTests', 'Comprobar aislamiento y lectura después del commit en otra copia.'],
@@ -26,10 +26,10 @@ export function analizar(rutas, texto = '') {
   const agregar = (repo, fichas) => {
     for (const f of fichas.split(' ')) lecturas.add(repo + '/docs/rules/' + f + '.md');
   };
-  const senales = rutas.join('\n') + '\n' + texto;
+  const senales = (rutas.join('\n') + '\n' + texto).replaceAll('ArquitecturaBaseMultitenant', '');
   if (rutas.some(r => r.startsWith('back/'))) {
     agregar('back','tests');
-    if (rutas.some(r => r.startsWith('back/src/'))) {
+    if (rutas.some(r => /^back\/src\/.*\.cs$/.test(r))) {
       agregar('back','capas-y-flujo duplicacion multitenancy rendimiento');
       controles.add('LayerDependencyTests');
       lecturas.add('back/docs/decisions/0060-dos-versiones-conviven.md');
@@ -79,7 +79,6 @@ export function revisarLineas(ruta, agregado) {
   if (/^back\/src\/.*\.cs$/.test(ruta)) {
     if (/\b(?:DateTime(?:Offset)?\.(?:UtcNow|Now|Today)|TimeProvider\.System)\b/.test(agregado))
       errores.push('Usar TimeProvider inyectado.');
-    if (/\bIgnoreQueryFilters\s*\(/.test(agregado)) errores.push('Revisar la excepción de aislamiento en QueryFilterBypassTests.');
     if (/\[Authorize\s*\([^)]*Roles\s*=/.test(agregado)) errores.push('Autorizar por permiso.');
     if (/\.Domain\//.test(ruta) && /using ArquitecturaBaseMultitenant\.(Application|Infrastructure|Api)\b/.test(agregado))
       errores.push('Dependencia prohibida desde Domain.');

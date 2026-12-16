@@ -29,7 +29,7 @@
 |---|---|---|
 | Leer la organización de un header, del cuerpo o de la query, o autorizar datos privados por el subdominio | lo elige el cliente | la revisión; `RouteIsolationMatrixTests` ve el efecto |
 | Asignar o cambiar `TenantId`, `BusinessTenantId` o `ConsumerTenantId` a mano | los sella el interceptor | `TenantColumnsImmutabilityTests` (trigger de la base) |
-| `IgnoreQueryFilters()` sin nombres o con `"Tenant"`, `"Public"` o `"Parties"` | saltea el aislamiento | `QueryFilterBypassTests` |
+| `IgnoreQueryFilters` sin una lista literal no vacía de los filtros permitidos abajo | puede desactivar el aislamiento | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) revisa las llamadas modificadas. `QueryFilterBypassTests` comprueba las llamadas compiladas |
 | Una entidad sin clase, esquema o filtro | queda fuera de RLS | `DataClassificationTests` |
 | `Enter`, `SetFromAccess` o abrir la conexión del contexto fuera de las clases declaradas | la organización quedaría mal fijada | `TenantScopeUsageTests` |
 | Una ruta sin `[Access]` ni `[PublicSite]`, o `[PublicSite]` con Business o Platform | el acceso queda ambiguo | `AccessDeclarationTests` |
@@ -40,7 +40,7 @@
 | Excepción | Dónde | Motivo |
 |---|---|---|
 | `IgnoreQueryFilters(["Tenant"])` | `LoginInvitationRepository` | al ingresar con un código, quien probó su correo toma sus invitaciones pendientes de varias organizaciones; RLS sigue limitando a las de ese destino |
-| `IgnoreQueryFilters(["SoftDelete"])` | cualquier consulta | ver lo borrado ([persistencia-ef](persistencia-ef.md)) |
+| `IgnoreQueryFilters(["SoftDelete"])` | fuera de `LoginInvitationRepository` | ver lo borrado sin quitar el aislamiento ([persistencia-ef](persistencia-ef.md)) |
 
 ## Copiá de
 - Dato privado: `Domain/Authorization/Role.cs`.

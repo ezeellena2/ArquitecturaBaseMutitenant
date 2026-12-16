@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
@@ -53,6 +55,10 @@ jobs:
           node-version-file: scripts/datos-de-referencia/.node-version
           cache: npm
           cache-dependency-path: scripts/datos-de-referencia/package-lock.json
+
+      # En un PR el primer padre del merge es la base. También cubre commits hechos sin hooks.
+      - name: Revisar auditoría, multitenancy y guardado del cambio
+        run: node scripts/arneses/reglas/cambio.mjs --ultimo
 
       - name: Probar generador de datos de referencia
         working-directory: scripts/datos-de-referencia
