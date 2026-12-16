@@ -23,6 +23,29 @@ test('las muestras de laboratorio no aprueban el recorrido ni inventan topes de 
   assert.throws(()=>navegador({...datos,muestras:[{...muestra,memoria:[null]}]}));
 });
 
+test('A12.3 exige las cuatro combinaciones por recorrido y la relectura de la edición',()=>{
+  const muestras=[390,1440].flatMap(width=>['es-AR','en-US'].map(idioma=>({
+    width,idioma,tiempos:Array(5).fill(20),memoria:Array(5).fill(100),desborde:false,
+    foco:true,violaciones:[],revisar:0,aprobadas:20,
+  })));
+  const datos={chrome:'1',axe:'1',muestras};
+  const consultas=['directorio','mensajes','catalogos','organizaciones','avisos','reporte','integraciones','formularios'];
+  const matriz=muestras.flatMap(({width,idioma})=>{
+    const base={width,idioma,lang:idioma.slice(0,2),desborde:false,completo:true};
+    return [...consultas.map(flujo=>({...base,flujo})),
+      {...base,flujo:'edicion',http:200,lectura:200,persistido:true,api:true}];
+  });
+  const estado=(filas,portada=datos)=>navegador(portada,filas).casos.find(c=>c.id==='A12.3').estado;
+  assert.equal(estado(matriz),'cumple');
+  assert.equal(estado(matriz.slice(1)),'pendiente');
+  assert.equal(estado(matriz.with(0,matriz[1])),'pendiente');
+  assert.equal(estado(matriz,{...datos,muestras:muestras.slice(1)}),'pendiente');
+  for(const cambio of [{persistido:false},{api:false},{lectura:500},{http:409},{lang:'es'},
+    {desborde:true},{completo:false},{idioma:'en-GB'}])
+    assert.equal(estado(matriz.with(-1,{...matriz.at(-1),...cambio})),'pendiente');
+  assert.deepEqual(navegador(datos,matriz).casos.map(c=>c.estado),['pendiente','cumple','pendiente']);
+});
+
 const informe = Object.keys(perfiles).map(nombre=>{
   const metrics = Object.fromEntries(Object.entries(metas(nombre)).map(([m,[cond]])=>
     [m,{thresholds:{[cond]:{ok:true}}}]));

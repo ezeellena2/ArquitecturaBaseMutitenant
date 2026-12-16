@@ -39,9 +39,16 @@ try {
   if (existsSync(archivo)) comprobarActualizacion(cargar(archivo),evidencia);
   let casos = [...validarRevision(corte,evidencia)];
   const medidas = [];
+  const rutaRecorridos = join(carpeta,'recorridos.json');
+  let recorridos;
+  if (existsSync(rutaRecorridos)) {
+    const matriz = cargar(rutaRecorridos);
+    validarRevision(corte,{...matriz,casos:[]});
+    recorridos = matriz.filas;
+  }
   for (const [nombre,titulo,lector] of [
     ['carga.md','k6 · Una réplica local',carga],
-    ['navegador.json','Chrome · Portada con datos simulados',texto=>navegador(JSON.parse(texto))],
+    ['navegador.json','Chrome · Portada con datos simulados',texto=>navegador(JSON.parse(texto),recorridos)],
   ]) {
     const ruta=join(carpeta,nombre);
     if (!existsSync(ruta)) continue;

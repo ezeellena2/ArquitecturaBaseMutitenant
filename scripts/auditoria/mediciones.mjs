@@ -8,7 +8,22 @@ export function comprobarActualizacion(previo, actual) {
     throw new Error('Faltan resultados ya importados. Se conserva la medición anterior.');
 }
 
-export function navegador({chrome,axe,muestras}) {
+// Perfil de consulta y edición de A12.3. Los flujos de escritura requieren
+// confirmación en la pantalla recargada y una lectura independiente de la API.
+function recorridosCompletos(portada,filas) {
+  const flujos=['directorio','mensajes','catalogos','organizaciones','avisos',
+    'reporte','integraciones','formularios','edicion'];
+  if (!Array.isArray(filas) || filas.length!==4*flujos.length || portada.length!==4) return false;
+  return [390,1440].every(width=>['es-AR','en-US'].every(idioma=>{
+    const coincide=m=>m?.width===width && m.idioma===idioma && m.desborde===false;
+    if (!portada.some(coincide)) return false;
+    const grupo=filas.filter(m=>coincide(m) && m.lang===idioma.slice(0,2) && m.completo===true);
+    return flujos.every(flujo=>grupo.some(m=>m.flujo===flujo && (flujo!=='edicion' ||
+      (m.http===200 && m.lectura===200 && m.persistido===true && m.api===true))));
+  }));
+}
+
+export function navegador({chrome,axe,muestras},recorridos) {
   if (!Array.isArray(muestras) || !muestras.length || !chrome || !axe) throw new Error('Faltan muestras del navegador.');
   const medidas = muestras.map(m=>{
     if (![390,1440].includes(m.width) || !['es-AR','en-US'].includes(m.idioma) ||
@@ -28,6 +43,12 @@ export function navegador({chrome,axe,muestras}) {
     ['A12.3','Se midió la portada. Faltan los recorridos completos de los perfiles en ambos anchos e idiomas.'],
     ['A12.4','Memoria del heap de JavaScript y tiempos de carga en laboratorio. Falta acordar límites para memoria y latencia.'],
   ].map(([id,motivo])=>({id,motivo,fuente,estado:'pendiente'}));
+  if (recorridosCompletos(muestras,recorridos)) {
+    const caso=casos.find(c=>c.id==='A12.3');
+    caso.estado='cumple';
+    caso.fuente+=' · recorridos.json';
+    caso.motivo='Pasaron las consultas de los ocho recorridos con datos de prueba y la edición de Catálogos con API y relectura en español e inglés a 390 y 1440 px.';
+  }
   return {medidas,casos};
 }
 
