@@ -70,6 +70,52 @@ async function entorno(t) {
   return {ejecutar, poner, corte, roots};
 }
 
+test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas menciones', async t => {
+  const {ejecutar, roots, corte, poner} = await entorno(t);
+  const mencionar = async (repo, titulo) => {
+    await git(roots[repo],['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false',
+      'commit','--allow-empty','-qm',titulo+' '+key]);
+    return repo+'/'+(await git(roots[repo],['rev-parse','HEAD'])).slice(0,10);
+  };
+  const commit = await mencionar('back','Arreglo parcial');
+  const motivo = 'Queda la lectura sin índice bajo un cast';
+  const args = ['--retomar='+commit,'--motivo='+motivo,service,prueba];
+  await assert.rejects(ejecutar(['iniciar',key,service]),/mención/);
+  await assert.rejects(ejecutar(['iniciar',key,args[0],'--motivo=  ',service]),/motivo/);
+  await assert.rejects(ejecutar(['iniciar',key,'--retomar=front/'+commit.slice(5),args[1],service]),/mención/);
+  assert.match(await ejecutar(['preparar',key,...args]),/Consulta sin reserva/);
+  await corte(preparar([incidencia(90001)], [pr(key)]));
+  await assert.rejects(ejecutar(['iniciar',key,...args]),/PR abierto/);
+  await corte();
+  await ejecutar(['iniciar',key,...args]);
+  const estado = JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/activo.json'),'utf8'));
+  assert.deepEqual(estado.reanudacion,{commit,motivo});
+  await poner(service,'class ReadingService { int x; }');
+  assert.match(await ejecutar(['revisar',key]),/Queda la lectura/);
+  await mencionar('front','Nuevo cambio');
+  await assert.rejects(ejecutar(['revisar',key]),/mención/);
+  await ejecutar(['liberar',key]);
+});
+
+test('una revisión parcial caduca con el siguiente commit del ticket y respeta dependencias', async t => {
+  const {ejecutar, roots, corte} = await entorno(t);
+  const mencionar = () => git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    '-c','commit.gpgsign=false','commit','--allow-empty','-qm','Parte de '+key]);
+  await mencionar();
+  const commit = (await git(roots.back,['rev-parse','HEAD'])).slice(0,10);
+  const args = ['--retomar=back/'+commit,'--motivo=Falta probar la consulta con otra columna',service,prueba];
+  const bloqueado = incidencia(90001);
+  bloqueado.fields.issuelinks.push({type:{name:'Blocks'},inwardIssue:incidencia(90002)});
+  await corte(preparar([bloqueado],[]));
+  await assert.rejects(ejecutar(['iniciar',key,...args]),/KAN-90002/);
+  await corte();
+  await ejecutar(['iniciar',key,...args]);
+  await mencionar();
+  await assert.rejects(ejecutar(['ampliar',key,ui]),/mención/);
+  await ejecutar(['liberar',key]);
+  await assert.rejects(ejecutar(['iniciar',key,...args]),/mención/);
+});
+
 test('prepara sin tomar, reserva de a uno y protege cambios de otra sesión', async t => {
   const {ejecutar, poner} = await entorno(t);
   await poner('front/src/otro.ts','previo');

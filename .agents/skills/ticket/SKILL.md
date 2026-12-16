@@ -25,6 +25,8 @@ Empezá el chat con la clave y el título. Las acciones de abajo se ejecutan des
    - **En `git log`:** si alguien ya tocó esos archivos después de la fecha del ticket.
 3. Ejecutá `node scripts/arneses/coordinador/ticket.mjs iniciar KAN-<n> <rutas>` con las rutas exactas de código y pruebas. Resolvé los bloqueos antes de editar. Si el alcance crece usá `ampliar` antes de tocar los nuevos archivos. La reserva es local. Volvé a comprobar Jira antes de pasar de To Do a En curso y comentar quién lo analiza. Nunca tomes trabajo ajeno.
 
+**Arreglo parcial ya integrado.** Si el coordinador detecta una mención, revisá el commit, el PR y el código actual. Solo si probaste qué parte sigue pendiente, indicá en `preparar` y en `iniciar`, inmediatamente después de la clave y antes de las rutas, `--retomar=back/0123456789 --motivo="Caso pendiente que se reprodujo"`. Usá el repo y los diez dígitos hexadecimales que muestra la mención. La reserva y la entrega conservan la justificación. La autorización vale solo para esa mención de ese ticket. Si aparece otra en cualquiera de los dos repos, frená y revisá el alcance. Siguen vigentes la reserva única, las dependencias, los PR abiertos y todos los controles del cambio.
+
 ## 2. Analizar antes de modificar la implementación
 
 No te fíes del ticket: el código cambia cada hora, y la revisión que generó estos tickets exageró la gravedad y se equivocó en varios. Comprobalo de nuevo:
