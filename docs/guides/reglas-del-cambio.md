@@ -1,6 +1,6 @@
 # Arneses del cambio
 
-Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 24 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
+Antes de guardar un commit del backend, Git ejecuta un control automático sobre el código que preparaste. Ese control es el **arnés de reglas**. Detecta problemas frecuentes en 27 temas y te indica qué línea revisar, por qué importa y dónde leer la regla.
 
 ## Qué pasa cuando hacés un commit
 
@@ -47,7 +47,7 @@ Aviso · src/App.Application/Services/PriceService.cs:32 · cache · Revisá el 
 - **Error en la línea 18.** El servicio usa `IMemoryCache`. Si una copia actualiza un precio, la otra podría seguir mostrando el anterior. Usá una entrada del inventario compartido, corregí el código y volvé a preparar el archivo.
 - **Aviso en la línea 32.** Apareció un texto que empieza con `t:`. Si es una clave de organización, construíla con `CacheKeys`. Si tiene otro uso, el aviso permite continuar. Cada mensaje termina con la ruta de la ficha.
 
-## Los 24 temas
+## Los 27 temas
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -114,6 +114,35 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Paginado y búsqueda](../rules/paginado-y-busqueda.md) | Repetir en un lector o repositorio la fórmula `Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)` | Armar un `PagedResult` a mano, buscar con `Contains(request.Search)` o usar `Like` o `ILike` sin escape explícito |
 | [Datos de referencia](../rules/datos-de-referencia.md) | Fijar en C# un código reconocido de país, moneda, zona o cultura, o declarar un enum de catálogo | La habilitación para un uso concreto se comprueba al validar el dato. El arnés no consulta la base. |
 | [Archivos](../rules/archivos.md) | Declarar `StorageKey` o `ThumbnailKey` en una entidad de negocio que hereda directamente de `Entity`, o importar SkiaSharp u OpenMcdf en Application | Devolver un archivo directamente desde un controller o escribir o borrar contenido desde un módulo |
+
+### Persistencia EF, API HTTP y capas y flujo
+
+| Tema | Error que frena | Aviso para revisar |
+|---|---|---|
+| [Persistencia EF](../rules/persistencia-ef.md) | Llamar a `ExecuteSqlRawAsync`, comparar `ConstraintName` con un literal o declarar `Get…` con `Task` en un puerto de lectura de persistencia | `EF.CompileQuery` y `EF.CompileAsyncQuery` pueden dejar a un conversor sin el contexto de la operación |
+| [API HTTP](../rules/api-http.md) | Registrar una ruta con `MapPost` o sus equivalentes, quitar el límite del cuerpo o exponer `DateTimeOffset` en un contrato | Un parámetro `[FromBody]` o `[FromQuery]` con nombre de tipo terminado en `Request` sin `HttpRequest` puede ser un modelo de Application. El test de arquitectura comprueba el tipo |
+| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico o inyectar un reader o repositorio en un controller | El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
+
+## Cómo se consulta y se edita un rol
+
+Para mostrar un rol alcanza con leer una proyección. Para editarlo hay que cargar la entidad con la versión que envió la pantalla. El servicio decide qué camino seguir.
+
+```mermaid
+flowchart TD
+  A["RolesController traduce el pedido HTTP"] --> B{"¿Qué hace RoleService?"}
+  B -->|Consultar| C["IRoleReader.FindByIdAsync proyecta una fila"]
+  C --> D["El servicio devuelve los datos del rol"]
+  B -->|Editar| E["Valida el pedido antes de abrir la transacción"]
+  E -->|Pedido válido| F["IRoleRepository.GetByIdAsync carga la entidad y su versión"]
+  F --> G["Si se cumplen las reglas, aplica el cambio y confirma"]
+  G --> H["El servicio devuelve la versión nueva"]
+  E -->|Pedido inválido| I["El controller devuelve ProblemDetails con code y traceId"]
+  style D fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  style H fill:#dcfce7,stroke:#15803d,color:#14532d
+  style I fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+```
+
+Si cambiás solo la consulta de Roles, el arnés revisa las líneas que tocaste. Si ponés `IRoleRepository` en el constructor de `RolesController`, frena en esa línea. Conservá `IRoleService` en el controller y resolvé la escritura en `RoleService.UpdateAsync`.
 
 ## Cuándo se borra un archivo compartido
 

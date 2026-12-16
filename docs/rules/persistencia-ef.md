@@ -1,6 +1,6 @@
 # Persistencia: entidades, configuraciones, migraciones, repositorios y readers
 
-**Regla:** EF Core vive solo en Infrastructure. Se escribe con repositorios (`I<X>Repository`) y se lee con readers (`I<X>Reader`), sin repositorio genérico. Cada entidad tiene su configuración.
+**Regla:** EF Core vive en Infrastructure. El repositorio carga la entidad que se va a modificar y registra los cambios. El reader proyecta datos de consulta sin seguimiento. Cada entidad tiene su configuración.
 
 ## Cómo se hace
 - **Ubicación (E10).** Para cada entidad nueva o modificada, indicá en el diseño del área si queda central o se traslada con la organización, además de su aislamiento. Identificá las escrituras que deben confirmarse juntas, sus FK, triggers, SQL directo y trabajos. Mantené esas garantías en una base y definí cómo probar traslado y recuperación. Hoy se usa una sola base. Ver [ADR 0081](../decisions/0081-almacenamiento-hibrido.md).
@@ -12,7 +12,7 @@
 - **Excepción de referencias globales:** las once entidades de `Domain/ReferenceData` usan las claves naturales `Code`/`Id` y las claves compuestas de traducciones y `TimeZoneCountries`, como fija [`datos-de-referencia.md` §2](../architecture/datos-de-referencia.md#2-las-tablas-esquema-platform-globales-sin-rls). No heredan de `Entity` ni reciben Guid artificial; viven en `platform` sin RLS.
 - **Configuración:**
   - `internal sealed class XConfiguration : IEntityTypeConfiguration<X>` en `Configurations/<Esquema>/`;
-  - enums como texto (`HasConversion<string>().HasMaxLength(n)`) y `decimal` con `HasPrecision`. Un valor nuevo de un enum guardado se lee un despliegue antes de escribirse, porque la versión vieja lanzaría al leerlo ([migración](../guides/migracion.md#convivencia-de-versiones));
+  - enums como texto (`HasConversion<string>().HasMaxLength(TextLimits.X)`) y `decimal` con `HasPrecision`. Un valor nuevo de un enum guardado se lee un despliegue antes de escribirse, porque la versión vieja lanzaría al leerlo ([migración](../guides/migracion.md#convivencia-de-versiones));
   - esquema según la clase de dato.
   - un módulo aporta sus configuraciones mediante `Infrastructure.Persistence.IPersistenceModelContributor`, con su namespace de configuración y un diccionario **explícito** tipo → esquema global. No se exime un namespace completo de clasificación. El núcleo aplica sus configuraciones y cada contribuidor aplica exclusivamente las suyas, exactamente una vez.
   - runtime registra el contribuidor desde el módulo; DesignTime, bootstrap y fábricas sin DI lo descubren neutralmente con `PersistenceModelContributors.Discover()`, sin opciones, secretos ni red. `new ApplicationDbContext(..., modelContributors: [])` construye el núcleo sin módulos; la clave de caché EF distingue ambos conjuntos. Apagar un canal no quita tablas.
@@ -20,7 +20,7 @@
   - en los repositorios, `Get…` devuelve la entidad seguida por EF o `null`, y además hay `Add` y `Remove`, que solo cambian el contexto. `Lock…` toma un lock de Postgres ([guardado](guardado.md)); él y todo método que escribe con SQL (`ExecuteUpdate`, `ExecuteSql`) llaman antes a `RequireTransaction()`, que lanza fuera del límite;
   - en los readers, `Find…` devuelve una proyección, un registro o un escalar; `List…`, una colección o página; `Exists…`, un `bool`, y `Count…`, un `int` o un registro de conteos, contado en SQL;
   - una colección nunca sale de un `Find…` ni un diccionario de un `Count…`, tampoco en un repositorio: es un `List…`, que devuelve una colección o una página (`PagedResult`, `CursorResult` o un registro con sus filas y sus totales). Un reader no tiene `Get…`: eso es del repositorio (`CountFiltersAsync`, `FindPlatformKeyAsync`). Los demás verbos (`Lock…`, `Add`, `Remove`) no se miran, y los puertos de `Interfaces/Integrations`, como `IUserDisplayNameReader`, no son persistencia. Los servicios conservan sus nombres (`GetFilterCountsAsync`).
-- **Readers:** `AsNoTracking` y proyección directa a `*Row` o `*Response`.
+- **Readers:** usá `AsNoTracking` y proyectá lo necesario. Por ejemplo, `IRoleReader.FindByIdAsync` devuelve una fila y `IRoleRepository.GetByIdAsync` carga la entidad para editarla.
 - **Migración:** el comando de [`docs/guides/migracion.md`](../guides/migracion.md) (E2). Cada tabla nueva llama al helper RLS de su clase: `tenant` → `EnableTenantRls`, `public_site` → `EnablePublicRls`, `engagement` → `EnablePartiesRls` ([multitenancy](multitenancy.md)). Si la tabla es de `tenant`, además lleva un índice `(TenantId, campo, Id)` por cada campo de su `SortMap` ([paginado-y-busqueda](paginado-y-busqueda.md)). Se revisa el SQL generado antes de commitear.
 - **Permisos de la tabla nueva:** la base no tiene privilegios por defecto, así que la migración que crea una tabla le da su `GRANT` a `mt_app`, el rol de la Api (`SELECT, INSERT, UPDATE, DELETE`, o solo `SELECT` si la escriben funciones `SECURITY DEFINER`). Sin él, la Api responde 500 con «permission denied» (42501) en cuanto la lee. Dos excepciones (KAN-23): un catálogo global de seed (una entidad de `Domain.ReferenceData`) va sin `DELETE`, con `SELECT, INSERT, UPDATE` para el seed de arranque, y una tabla append-only (con `PreventUpdateDelete`, y `platform."SecurityEvents"`), solo con `SELECT, INSERT` ([auditoría](auditoria.md)).
 - **Lo que EF no modela** (una clave diferida, un índice parcial con SQL propio) va en SQL dentro de la migración generada, con un comentario en la migración y en la configuración. La migración que quita el módulo lo suelta y lo recrea a mano, porque EF no lo ve ([migración](../guides/migracion.md), paso 7).
@@ -32,15 +32,16 @@
 - **Un conversor que depende del alcance** (el contenido cifrado de un chat, [ADR 0065](../decisions/0065-contenido-del-chat-cifrado.md)) toma la organización de la base que está leyendo o guardando, `PersistenceOperation.Current`, que fijan cada consulta (`OperationQueryCompiler`) y cada guardado de `ApplicationDbContext`: la misma que fija `app.tenant_id`. Nunca de un estático, de la fila ni del flujo: dos bases recorridas a la vez no se mezclan (`Tenancy/WhatsAppChatContentIsolationTests`). Una consulta compilada a mano (`EF.CompileQuery`) no pasa por ahí y el conversor falla.
 - **Largos:** `HasMaxLength(TextLimits.X)`, nunca un número suelto ([textos-libres](textos-libres.md)). Los correos, CUIT y teléfonos son value objects ([emails](emails.md), [identificacion-fiscal](identificacion-fiscal.md), [telefonos](telefonos.md)).
 - **Soft delete:** `ISoftDeletable` y `Remove()`. El interceptor lo convierte en una marca. Para ver lo borrado: `IgnoreQueryFilters(["SoftDelete"])`.
-- Son únicos globalmente LoginMethods (tipo + valor), TenantDomains, Tenant.Slug y el PhoneNumberId de WhatsApp.
+- `Tenant.Slug` es único globalmente. Respetá el filtro de cada índice único. En `LoginMethods` el par tipo y valor es único entre métodos verificados, en `TenantDomains` el dominio lo es mientras su estado sea distinto de `Removed` y en WhatsApp el `PhoneNumberId` mientras el canal esté en un estado distinto de `Disconnected`.
 
 ## Prohibido
 - `DbContext` fuera de Infrastructure.
 - `SaveChanges` en repositorios (ver [guardado](guardado.md)).
-- Setear a mano o cambiar campos de auditoría, de soft delete o las columnas de tenant (`TenantId`, `BusinessTenantId`, `ConsumerTenantId`): los sella el interceptor ([multitenancy](multitenancy.md)).
+- Fijar a mano los sellos de auditoría, de baja lógica o del acceso activo. En datos compartidos, `TenantStampInterceptor` sella el lado activo al crear y protege ambos lados contra cambios. La fábrica recibe la contraparte ya resuelta, como en `WhatsAppConversationLink.Create` ([multitenancy](multitenancy.md)).
 - `ExecuteUpdate`/`ExecuteDelete` sobre entidades `IAuditable` o `ISoftDeletable`.
 - SQL armado a mano con `FromSqlRaw`, `ExecuteSqlRaw` o `SqlQueryRaw`, también en los tests: se escribe la versión interpolada (`FromSql`, `ExecuteSql`), con un string interpolado que EF pasa como parámetros ([ADR 0068](../decisions/0068-acciones-del-asistente.md)).
 - Editar una migración ya aplicada.
+- Comparar `ConstraintName` con un literal en Application. El [arnés del cambio](../guides/reglas-del-cambio.md) frena esa comparación, el SQL crudo de EF y `Get…` en métodos asincrónicos de interfaces de lectura de persistencia. Avisa ante `EF.CompileQuery` y `EF.CompileAsyncQuery` para revisar los conversores.
 - Eventos de dominio (ADR 0003).
 
 ## Copiá de

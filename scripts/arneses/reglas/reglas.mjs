@@ -5,6 +5,7 @@ import { revisarValores, revisarFormato } from './valores.mjs';
 import { revisarContactos } from './contactos.mjs';
 import { revisarTextos } from './textos.mjs';
 import { revisarListados, revisarCodigo } from './listados.mjs';
+import { revisarArquitectura } from './arquitectura.mjs';
 
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const persistencia = infra + 'Persistence/';
@@ -67,6 +68,7 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     revisarContactos(archivo,codigo,buscar,marcar);
     revisarTextos(archivo,codigo,buscar,marcar);
     revisarListados(archivo,codigo,buscar,marcar);
+    revisarArquitectura(archivo,codigo,buscar,marcar);
   }
   return hallazgos;
 }

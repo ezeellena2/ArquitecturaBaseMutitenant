@@ -1,10 +1,10 @@
 # API HTTP: controllers, contratos, status y OpenAPI
 
-**Regla:** los controllers son finos: contrato → modelo de Application → servicio → `ToActionResult`. Toda entrada es un contrato de `Api/Contracts/<Área>` y toda respuesta de error es ProblemDetails, con `code` y `traceId`.
+**Regla:** el controller recibe el contrato HTTP, arma el modelo de Application, llama al servicio y traduce el resultado. En la API de negocio los errores son ProblemDetails con `code` y `traceId`.
 
 ## Cómo se hace
 1. `public sealed class XController(IXService service) : ControllerBase`, con `[ApiController]`, `[Route("api/<recurso>")]` y `[Tags]`.
-2. **Entrada:** `[FromBody] XHttpRequest` o `[FromQuery] XQuery`, records sellados con propiedades que admiten `null`, pasados a mano al modelo con un `ToModel()` que copia cada propiedad. Una que el HTTP no expone va en `IntentionallyFixed` de `ContractMappingTests`, con su motivo.
+2. **Entrada.** Para datos complejos del cuerpo o la consulta usá records sellados con campos que admiten `null` en `Api/Contracts/<Área>` o `Api/Modules/<Módulo>/Contracts`, como `[FromBody] UpdateRoleHttpRequest` y `[FromQuery] RoleListHttpQuery`. Se admiten valores simples como `[FromQuery] int? page`. Mapeá los campos explícitamente en el controller o con `ToModel()`. Justificá los campos fijos en `IntentionallyFixed` de `ContractMappingTests`.
 3. Un contrato con datos personales, códigos o tokens sobrescribe `ToString()`. Cuenta como sensible la propiedad cuyo nombre **contiene** `Email`, `Phone`, `Number`, `Tax`, `Token`, `Password`, `Secret`, `Code`, `Link` o `Document`, en los `*HttpRequest` y los `*HttpInput`, del núcleo y de los módulos.
 4. Los enums viajan por su nombre (un número da 400), y los instantes, como `DateTime` UTC con sufijo `Utc`; `DateTimeOffset` no va en un contrato.
 5. **Salida:**
@@ -12,7 +12,7 @@
    - `PUT` con `version`: 200 con `VersionResponse` ([concurrencia](concurrencia.md)); los demás `PUT` y `DELETE`, 204; `GET`, 200; un trabajo aceptado, `ToAcceptedResult`;
    - se devuelve un modelo de Application (`*Response`) o, si lleva value objects o es de protocolo, un `*HttpResponse` de `Api/Contracts`; nunca una entidad ni un tipo de Infrastructure.
 6. **Atributos:** el acceso y el permiso ([multitenancy](multitenancy.md), [permisos](permisos.md)), `[Idempotent]` en un `POST` que crea o envía ([idempotencia](idempotencia.md)), `[FeatureGate]` en un módulo ([modulos-habilitados](modulos-habilitados.md)), `[ProducesResponseType<T>(status)]` y `[ProducesProblem(status)]` para cada error extra.
-7. **Rutas:** en inglés, en plural y en kebab-case (`api/companies/{companyId}/members`), sin versión. Nombran el recurso, nunca el acceso: lo de la organización entera y los módulos van bajo `api/organization/<recurso>`, y Plataforma, bajo `api/platform/...`.
+7. **Rutas.** Nombrá el recurso en inglés, en plural y en kebab-case, sin versión. Conservá las rutas publicadas, como `api/roles`. Para recursos de organización usá `api/organization/<recurso>` y para Plataforma `api/platform/...`. El acceso lo declara `[Access]`.
 8. **Después de cambiar un contrato:** el build regenera `docs/contracts/openapi.json`; se avisa al front (`npm run contracts`). Si solo cambia el nombre de una clase ya publicada, `[HttpContractSchemaName]` conserva su nombre en OpenAPI.
 
 ### Protocolo, antiforgery y encabezados
@@ -33,11 +33,12 @@
 ## Prohibido
 | Qué | Por qué | Lo frena |
 |---|---|---|
-| Recibir un modelo de Application como cuerpo | el contrato HTTP cambiaría con el modelo | `ControllerInputContractTests` |
+| Recibir un modelo complejo de Application por cuerpo o consulta | el contrato cambiaría con el modelo | el [arnés del cambio](../guides/reglas-del-cambio.md) avisa ante `*Request` sin el sufijo `HttpRequest` en `[FromBody]` o `[FromQuery]`. `ControllerInputContractTests` verifica el tipo real, incluso para cuerpos inferidos |
 | Lógica, EF o `try/catch` de negocio en un controller | el controller solo traduce | `ControllerServiceRepositoryTests` (EF y repositorios); el resto, la revisión |
 | `Email.Create`, `ValidationError`, `Error.*` o `IAntiforgery` a mano en un controller o un contrato | la validación vive en Application | `ControllerInputContractTests` |
-| `Ok()` o `BadRequest()` a mano con un `Result` | pierde el ProblemDetails | la revisión (ningún test) |
-| Minimal APIs de negocio, o la misma combinación de verbo y ruta dos veces | rompe el inventario de rutas | `MinimalApiRoutesTests`, `ExplicitRouteInventoryTests` |
+| Armar un error de negocio a mano o envolver un `Result` en `Ok()` | se puede perder el ProblemDetails | el arnés de errores detecta respuestas manuales como `BadRequest()`. El uso de `Ok()` requiere revisión |
+| Minimal APIs de negocio, o la misma combinación de verbo y ruta dos veces | rompe el inventario de rutas | el arnés frena `MapGet`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch` y `MapMethods`. `MinimalApiRoutesTests`, `ExplicitRouteInventoryTests` |
+| Quitar el límite del cuerpo o exponer `DateTimeOffset` | se pierde el tope o el formato UTC común | el arnés frena `[DisableRequestSizeLimit]` y reconoce `DateTimeOffset` en propiedades públicas, records y parámetros con `[FromBody]` o `[FromQuery]` |
 | «tenant» o un prefijo de acceso (`api/business/...`) en la ruta | el acceso lo declara `[Access]` | la revisión (ningún test) |
 
 ## Copiá de
