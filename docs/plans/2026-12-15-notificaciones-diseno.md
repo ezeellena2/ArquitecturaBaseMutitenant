@@ -1,10 +1,10 @@
 # Centro de avisos · revisión en Multitenant · Diseño
 
-**Estado:** insumo · se retira cuando estén publicados los tableros y sus recorridos en el lienzo y las specs enlacen los nombres definitivos.
+**Estado:** insumo · se retira cuando se haya cotejado la aplicación con las versiones aprobadas y se conserven los recorridos definitivos.
 
 ## Texto para Diseño
 
-El [manifiesto de la propuesta](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT-Bandeja/canvas.json) declara 12 páginas, 61 parejas y un control por pantalla. Abrí el [panel local](http://127.0.0.1:4179/?tablero=NT-Bandeja&marca=generico&panel=seguimiento) con el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) iniciado. **Abrir** lleva al tablero editable. **Recorrer** presenta el caso en su tamaño y su estado alternativo. Los 24 recorridos de diseño viven en `docs/design/recorridos/avisos-nNN-{escritorio,telefono}.json`. Los recorridos de aplicación indicados en los planes son entregables posteriores.
+El [manifiesto aprobado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) declara 12 páginas, 61 parejas y un control por pantalla. Abrí el [panel local](http://127.0.0.1:4179/?tablero=NT-Bandeja&marca=generico&panel=seguimiento) con el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) iniciado. **Abrir** lleva al tablero editable. **Recorrer** presenta el caso en su tamaño y su estado alternativo. Los 24 recorridos de diseño viven en `docs/design/recorridos/avisos-nNN-{escritorio,telefono}.json`. Los recorridos de aplicación indicados en los planes son entregables posteriores.
 
 La referencia local es la [guía del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/lienzo/README.md). La edición del lienzo corresponde a Diseño. Cada nombre incluye su par `M-`. Reservá los nombres actuales de Avisos para sus pantallas vigentes.
 
@@ -13,11 +13,13 @@ La referencia local es la [guía del lienzo](https://github.com/ezeellena2/Arqui
 | 01–14 · N1–N3 | Aprobadas el 16/12/2026 | [N1](formularios/n1-bandeja.md#pantallas), [N2 con la pausa corregida en la 06](formularios/n2-escalamientos.md#pantallas) y [N3](formularios/n3-correo.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
 | 15–35 · N4–N6 | Aprobadas el 16/12/2026 | [N4 · Políticas y aprobaciones](formularios/n4-politicas.md#pantallas), [N5 · Comunicados institucionales](formularios/n5-plataforma.md#pantallas) y [N6 · Campañas y preferencias](formularios/n6-clientes.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
 | 36–47 · N7–N9 | Aprobadas el 16/12/2026 | [N7 · WhatsApp](formularios/n7-whatsapp.md#pantallas), [N8 con la hora repetida corregida en la 41](formularios/n8-secuencias.md#pantallas) y [N9 · Asistente y MCP](formularios/n9-asistente-mcp.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
-| 48–61 · N10–N12 | En revisión | [N10 · Fuentes externas](formularios/n10-fuentes-externas.md#pantallas), [N11 · Canales](formularios/n11-canales.md#pantallas) y [N12 · Operación](formularios/n12-operacion.md#pantallas). 14 parejas en Genérico, Nexobyte, Tower Travel y Del Sud. |
+| 48–61 · N10–N12 | Aprobadas el 16/12/2026 | [N10 · Fuentes externas](formularios/n10-fuentes-externas.md#pantallas), [N11 · Canales](formularios/n11-canales.md#pantallas) y [N12 · Operación](formularios/n12-operacion.md#pantallas). 14 parejas en Genérico, Nexobyte, Tower Travel y Del Sud. |
 
 La decisión de producto se consulta en las specs. El contador del Estudio refleja las anotaciones del navegador. El estado de programación se consulta por separado en el [programa](2026-12-15-notificaciones.md).
 
-**Cuarta tanda.** Comparar en cada marca y tamaño la vista principal y el caso límite de cada recorrido. En la 50 distinguir una página faltante de una lectura vacía válida. En la 54 verificar que la duda sobre el primer intento impide cambiar de proveedor o de canal. Desde la 60 abrir la entrega de la 11, cotejar el recibo tardío y volver. En la 61 comprobar que la falta de evidencia impide reabrir y que una habilitación solo cubre el tramo previsto.
+**Fase 2 cerrada el 16/12/2026.** Las cuatro tandas reúnen 61 de 61 pantallas aprobadas. Se incluyen la pausa de la 06 y la ejecución única de la 41. El conjunto al cierre (`6cbe1dc2`) comprende 122 tableros, 488 variantes de marca y tamaño y 24 recorridos con 244 pasos de diseño. Rigen las versiones de cada spec. Un cambio posterior de conducta o pantalla requiere revisar lo afectado. N0 no tiene pantallas. La [revisión integral](2026-12-16-notificaciones-revision-integral.md) separa esta aprobación de la habilitación técnica.
+
+**Casos de la cuarta tanda para conservar en la verificación.** En la 50 distinguir una página faltante de una lectura vacía válida. En la 54 impedir el cambio de proveedor o canal ante un resultado incierto. Desde la 60 abrir la entrega de la 11, cotejar el recibo tardío y volver. En la 61 impedir reabrir sin evidencia y limitar la habilitación al tramo previsto.
 
 ## Personas y datos de muestra
 

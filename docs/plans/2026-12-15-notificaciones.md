@@ -12,6 +12,7 @@ La propuesta permite que Plataforma informe a sus clientes por organización, qu
 | Implementar con contratos consistentes | [API, registros y autoridades](2026-12-15-notificaciones-contratos.md) |
 | Dimensionar réplicas y recuperar trabajo | [Entrega y recuperación](../features/notificaciones-entrega.md) |
 | Elegir entre respuesta directa y cola, combinar destinos y probar fallos | [RabbitMQ y distribución por canal](../features/notificaciones-entrega.md#rabbitmq-y-operaciones-directas) |
+| Preparar el inicio | [Revisión integral y condiciones de avance](2026-12-16-notificaciones-revision-integral.md) |
 | Comprobar el resultado | [Reglas, pruebas y condiciones de salida](2026-12-15-notificaciones-verificacion.md) |
 
 ## Decisiones y alcance
@@ -86,7 +87,7 @@ El orden de la tabla es una propuesta de ejecución. N11 puede trabajar con los 
 
 ## Cómo arrancar
 
-1. Revisar las [parejas y recorridos de Diseño](2026-12-15-notificaciones-diseno.md#texto-para-diseño) con el usuario. Registrar en la spec la decisión sobre la vista exacta, marca, tamaño y recorrido. Los originales de Claude y las propuestas locales siguen separados.
+1. **Fase 2 cerrada el 16/12/2026.** Las [61 pantallas](2026-12-15-notificaciones-diseno.md#texto-para-diseño) están aprobadas con las correcciones de la 06 y la 41. Conservar las versiones de cada spec. Antes de programar, cotejar las dependencias y las condiciones de la [revisión integral](2026-12-16-notificaciones-revision-integral.md).
 2. Abrir el texto **Contrato** del [plan N0](2026-12-16-etapa-n0-cimientos.md). Confirmar K0 contra el código del momento y cerrar K1. Los desvíos de producto vuelven al usuario. Los técnicos se anotan en el plan.
 3. Con el contrato generado, usar los textos **Back** y **Front** de esa etapa en paralelo. El conductor reúne la revisión, los arreglos y el cierre. Verificar sobre el corte y repetir la secuencia para la siguiente.
 4. Al cerrar, pasar conducta y pruebas a la ficha y al manual. Retirar cada plan y reemplazar sus vínculos por las fuentes vigentes. Conservar los indicadores de Código listo y Verificada por separado. Al final del bloque, revisión de arquitectura y recorrido integral con el usuario.

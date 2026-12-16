@@ -4,6 +4,8 @@
 
 ## Cómo leer las tablas de las specs
 
+En K0, contrastar cada tabla con la [revisión integral previa al desarrollo](2026-12-16-notificaciones-revision-integral.md#hallazgos-por-etapa-y-prueba-que-los-cierra). Antes de cerrar K1, resolver las diferencias de la etapa en su contrato y sus ejemplos. Las variantes de producto aprobadas se conservan.
+
 Cada fila contiene un verbo y una ruta completa. Las etiquetas de la columna de acceso explican quién puede llegar al servicio. La columna de borde declara cómo entra la solicitud. Una capacidad habilitada para lectura no obtiene automáticamente permisos de escritura. El inventario abarca las operaciones previstas y los puntos actuales que se reutilizan, sin cambiar el contrato de producción en la fase documental.
 
 | Acceso | Dónde vive | Requisito |
@@ -158,6 +160,6 @@ Por ejemplo, `rules.create@1` declara ID `rules.create` y versión numérica 1 e
 
 Antes de N4 una regla de N2 se activa únicamente por decisión humana autorizada. El writer de N2 solo guarda un borrador desactivado. N4 revalida antes de migrar reglas existentes. N9 no posterga la cobertura obligatoria de las etapas anteriores.
 
-**Control de cobertura.** El relevamiento de `McpWriteCoverage.tsv` dio 153 excepciones, 48 HTTP específicas y **105 históricas computables sobre un máximo de 105**. Recontar en K0. Dar writer a toda escritura habilitada para integración. Para las exclusivas humanas declarar y probar una clasificación HTTP específica por verbo y ruta exactos en `CapabilityCoverageTests` y el inventario, con motivo, exclusión de descubrimiento y denegación directa. Revisar ese cambio de regla con la ficha y la prueba de arquitectura antes de K1. No elevar el techo, añadir comodines ni publicar una aprobación para satisfacer el detector.
+**Control de cobertura.** El relevamiento de `McpWriteCoverage.tsv` al 16/12/2026 dio 154 excepciones, 49 HTTP específicas (incluida la reprogramación de difusiones de WhatsApp) y **105 históricas computables sobre un máximo de 105**. Recontar en K0. Dar writer a toda escritura habilitada para integración. Para las exclusivas humanas declarar y probar una clasificación HTTP específica por verbo y ruta exactos en `CapabilityCoverageTests` y el inventario, con motivo, exclusión de descubrimiento y denegación directa. Revisar ese cambio de regla con la ficha y la prueba de arquitectura antes de K1. No elevar el techo, añadir comodines ni publicar una aprobación para satisfacer el detector.
 
 Reportes por período y ámbito con proyección mínima, dimensiones admisibles, supresión de grupos identificables y control de consultas complementarias. Una descarga exige permiso vigente al generar y al leer. El catálogo de reportes no se usa como pasarela de consultas externas. Para MCP saliente y bases externas aplicar la [spec de N10](formularios/n10-fuentes-externas.md).
