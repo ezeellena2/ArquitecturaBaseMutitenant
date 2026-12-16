@@ -67,8 +67,8 @@ Los caminos de producción, referencias y pruebas dirigidas de cada fila están 
 | B7 R · B1/B3 | Adaptador, secreto cifrado por revisión, configuración, CSP y modo. | `SecurityHeadersTests`, rotación pendiente, prueba aislada y rechazo del modo Real. |
 | B8 R · B5/B7 | Reservar, llamar y confirmar en límites separados. Cola sin token. | `PaymentOperationRecoveryTests`, caída antes o después de red y respuesta perdida con alta confirmada. |
 | B9 R · B7/B8 | Entrada firmada, bandeja y señal. | `PaymentWebhookTests`, firma, saturación, cuenta obsoleta, orden inverso y webhook antes del alta. |
-| B10 R · B4/B8/B9 | Conciliar cuotas y efectos de precio. Agenda por vencimiento y reserva recuperable. | `SubscriptionReconciliationTests`, dos hosts, desorden, caída de broker, reembolso y cierre. |
-| B11 R · B4/B10 | Aceptación operativa, archivos, exportadores y progreso de purga por módulo. | `ModuleRetentionTests`, RLS, traslado, lote disputado, reactivación y restauración. |
+| B10 R · B4/B8/B9 | Conciliar cuotas y efectos de precio. Agenda por vencimiento y reserva recuperable. Conciliar ciclo y entradas anteriores de KAN-825. | `SubscriptionReconciliationTests`, dos hosts, desorden, caída de broker, reembolso y cierre. |
+| B11 R · B4/B10 | Aceptación operativa, archivos, exportadores y progreso de purga por módulo. Aplicar [clasificación y recuperación de KAN-825](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). | `ModuleRetentionTests`, RLS, traslado, lote disputado, contacto nuevo, Flow único sin bot, KAN-497 y restauración. |
 | B12 R · B6/B10/B11 | Publicar ocho hechos y tareas pendientes con destinatario y revisión de canal. | `EmailTemplateTests`, direcciones repetidas, destinatario revocado, preaviso imposible y relevo de emisor. |
 | B13 R · B5/B6 | Lectura puntual, dataset y propuesta, matriz de exclusiones y retirada de módulos. | `CapabilityCoverageTests`, `McpDocumentationTests`, `AssistantActionDeclarationTests` y verificación por credencial. |
 

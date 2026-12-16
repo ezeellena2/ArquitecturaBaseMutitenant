@@ -2,11 +2,11 @@
 
 **Estado:** pendiente · E25 verificada el 13/12/2026. Quedan los requisitos de cierre del bloque E12–E25. [Orden aprobado](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22). [Hoja de ruta](2026-09-27-plan-de-desarrollo.md#etapa-10-despliegue-y-operación) · [Decisiones de infraestructura y costos](../despliegue/azure.md#lo-decidido)
 
-La etapa termina cuando podemos publicar la aplicación, actualizarla sin cortar el servicio de las demás organizaciones, recuperar los datos y trasladar una organización completa entre bases. El primer despliegue usa una base compartida. La instalación local de prueba tiene que demostrar también las modalidades dedicadas con todos los módulos.
+E10 debe permitir desplegar, actualizar, recuperar y trasladar organizaciones sin interrumpir a las demás. Primer despliegue compartido y pruebas locales también en bases dedicadas con todos los módulos.
 
 ## Qué falta y en qué orden
 
-**El próximo paso de E10 es cerrar los requisitos previos.** Después viene H01, el inventario de datos y transacciones. Recién entonces se publica el contrato K1. Con el contrato listo, los equipos de back y front trabajan en paralelo. Las filas 3 a 7 se pueden solapar respetando las dependencias de cada tarea.
+Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y front en paralelo. Solapar las filas 3 a 7 según sus dependencias.
 
 | Orden | Tema | Qué hay que conseguir | Tareas |
 |---|---|---|---|
@@ -14,18 +14,18 @@ La etapa termina cuando podemos publicar la aplicación, actualizarla sin cortar
 | 2 | [Datos y contrato](#datos-y-contrato) | Definir qué puede separarse y qué verá una persona al pedir sus datos o encontrar su organización en mantenimiento | H01 → K1 |
 | 3 | [Infraestructura](#infraestructura) | Arrancar la API en Azure, migrar PostgreSQL y publicar el front y el back juntos | B11, B7, B4, F3 |
 | 4 | [Archivos y privacidad](#archivos-y-privacidad) | Guardar archivos privados en Azure y permitir descargar los datos propios desde Cuenta | B3, B1, B2, F1, F2 |
-| 5 | [Continuidad del servicio](#continuidad-del-servicio) | Actualizar con dos versiones activas, tolerar fallas y apagar módulos sin perder datos | B6, B12, F6 |
+| 5 | [Continuidad del servicio](#continuidad-del-servicio) | Actualizar con dos versiones activas, tolerar fallas y apagar módulos sin perder datos y configurar tareas | B6, B12, B13, F6, F8 |
 | 6 | [Seguridad y monitoreo](#seguridad-y-monitoreo) | Proteger el ingreso y el origen, medir rechazos y detectar fallas | B8, B9, F7, B10 |
 | 7 | [Almacenamiento híbrido](#almacenamiento-híbrido) | Distribuir organizaciones, trasladarlas y recuperar una falla sin duplicar efectos | H02–H10 |
 | 8 | [Operación y pruebas reales](#operación-y-pruebas-reales) | Ensayar restauración, probar proveedores y verificar el producto antes de promover la imagen | B5, F4, I1, I2 |
 
-**Cómo leer las tareas.** B corresponde al back, F al front, H al almacenamiento híbrido e I a la integración y verificación. B6, B7 y F3 están parcialmente hechas según la [revisión de arranque](2026-10-16-etapa-10-arranque-y-copias.md#1-lo-que-ya-está-hecho-no-se-vuelve-a-programar). F5 pasó a la base de E12. Los demás trabajos figuran pendientes. Los cuatro anexos técnicos se enlazan desde su tema.
+B indica back, F front, H almacenamiento híbrido e I integración y verificación. [B6, B7 y F3 parciales](2026-10-16-etapa-10-arranque-y-copias.md#1-lo-que-ya-está-hecho-no-se-vuelve-a-programar). F5 pasó a E12. Resto pendiente.
 
 ## Preparación
 
 ### Antes de programar
 
-Estos requisitos corresponden al tramo pendiente de E10. Continúan la [mensajería en curso](2026-12-15-etapa-10-mensajeria.md) y las [ampliaciones locales](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) en sus áreas. Relevar sus datos en paralelo con la revisión y consolidar el inventario en H01. No exigir el despliegue en Azure para esos avances.
+Continuar [mensajería](2026-12-15-etapa-10-mensajeria.md) y [ampliaciones locales](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) sin esperar Azure. Relevar datos para H01 en paralelo. Gestionar [KAN-858](https://ezequielellena0003.atlassian.net/browse/KAN-858) desde ahora para el alta embebida real de I1.
 
 - [x] E23, E24 y E25 verificadas según la [hoja de ruta](2026-09-27-plan-de-desarrollo.md). Las pruebas con proveedores reales siguen en I1.
 - [ ] Completar la verificación de [Wolverine y Hangfire](../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire) y de la [migración de los trabajos](../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo).
@@ -41,16 +41,16 @@ Estos requisitos corresponden al tramo pendiente de E10. Continúan la [mensajer
 
 Se puede trabajar en local con emuladores y preparar la imagen sin publicar mientras se reúnen las cuentas. Los [hallazgos de la revisión](../backlog.md#de-la-revisión-del-plan-de-la-etapa-10-contra-el-código-2026-12-12) sobre alertas del Asistente y degradación con más copias permanecen en el backlog.
 
-**Reactivación resuelta por la decisión 323.** KAN-57 cubre los mensajes y ecos nuevos durante el apagado. [KAN-825 en Módulos](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) cubre entradas aceptadas antes de la suspensión. E10 verifica la compatibilidad de la entrega y la recuperación sin respuesta automática retroactiva. La revisión humana se implementa en MS.
+**Reactivación resuelta por la decisión 323.** KAN-57 cubre los mensajes y ecos nuevos durante el apagado. [KAN-825 en Módulos](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) cubre entradas aceptadas antes de la suspensión. E10 verifica la compatibilidad de la entrega y la recuperación sin respuesta automática retroactiva. MS clasifica mensajes, ecos y Flows. El Flow válido se registra una sola vez.
 
 ### Puerta de costos en producción (obligatoria)
 
-**Pedido del usuario del 2026-12-13: sin esta revisión no se sube a producción.** Antes del primer despliegue real, y antes de promover cada imagen nueva, se repasan uno por uno los tickets abiertos de la épica [KAN-842 «Costo en producción»](https://ezequielellena0003.atlassian.net/browse/KAN-842): logs y trazas de más, consultas repetidas en caminos calientes, memoria sin tope y tablas que crecen sin necesidad. Cada uno queda arreglado o lo descarta el usuario por escrito. Hoy son KAN-835 a KAN-841, todos High; sumar también KAN-27 (conexiones de producción). Se buscan tickets nuevos con `parent = KAN-842 AND statusCategory != Done`.
+**Antes del primer despliegue real y de promover cada imagen**, revisar [KAN-842](https://ezequielellena0003.atlassian.net/browse/KAN-842) con `parent = KAN-842 AND statusCategory != Done` y KAN-27. Cada pendiente requiere arreglo o descarte escrito del usuario. Aplicar las [mediciones por entrega](2026-10-16-etapa-10-contrato.md#rendimiento-y-costos) de KAN-835–841 y KAN-859.
 
 ## Datos y contrato
 
 1. **H01.** Inventariar dependencias entre bases antes de elegir dónde se confirma cada operación. Ver [tareas y dependencias de E10-H](2026-12-12-etapa-10-almacenamiento-hibrido.md#back).
-2. **K1.** Publicar en ambos repos el [contrato de exportación y preparación del despliegue](2026-10-16-etapa-10-contrato.md), los [errores temporales](2026-12-12-etapa-10-almacenamiento-hibrido.md#contrato--k1-con-h01) y [Turnstile](2026-10-16-etapa-10-borde-y-bots.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
+2. **K1.** Publicar en ambos repos el [contrato de exportación, tareas y despliegue](2026-10-16-etapa-10-contrato.md), los [errores temporales](2026-12-12-etapa-10-almacenamiento-hibrido.md#contrato--k1-con-h01) y [Turnstile](2026-10-16-etapa-10-borde-y-bots.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
 
 Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/` y las de tests de `tests/ArquitecturaBaseMultitenant.<Proyecto>/`. Las de front parten de `../ArquitecturaBaseMutitenantFront/`. Cada tarea incluye su referencia y su prueba dirigida.
 
@@ -110,7 +110,7 @@ Domain/Legal/DataExport.cs y errores; Application/Services/Legal, modelos/valida
 
 ### B2 · Preparar el archivo, avisar y eliminarlo
 
-Mensaje de Wolverine con su rescate de Hangfire, sin worker ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)), y servicio de procesamiento, fuentes neutrales en Modules/{Assistant,WhatsApp,Forms}; AccountNotice/template email y participante de baja; el archivo, por `StoredFiles`
+Preparación por `IMessageQueue`, outbox y señal según [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Recuperar por identidad. Fuentes neutrales de Asistente, WhatsApp y Formularios, `AccountNotice`, plantilla de correo, participante de baja y `StoredFiles`.
 
 - **Referencia.** `Application/Interfaces/Integrations/Legal/IAccountDeletionParticipant.cs` para composición; `Infrastructure/Messaging/Email/EmailAccountNoticeChannel.cs` para correo; `Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs` para borrado fuera de UoW; `Application/Models/Auth/NotifyAccountRecovery.cs` con `Application/Services/Auth/AccountRecoveryNoticeService.cs` para el mensaje, e `Infrastructure/BackgroundJobs/AccountRecoverySafetyNetParticipant.cs` con `BackgroundSafetyNetJob.cs` para su rescate
 - **Prueba.** Nuevos DataExportProcessingTests: dos copias, reinicio, archivo parcial, expiración exacta de 48 h, reintentos sin segundo aviso; baja durante preparación/descarga, limpieza fallida durable; módulos apagados, retiro por guardas, teléfono reciclado; SMTP sólo correo
@@ -146,6 +146,14 @@ Completar [apagado y convivencia de versiones](2026-10-16-etapa-10-arranque-y-co
 
 - **Referencia.** `docs/guides/migracion.md#convivencia-de-versiones`; los `*ModuleOffKeepsDataTests` existentes; `Api/Modules/Assistant/AssistantApiModule.cs` para el interruptor
 - **Prueba.** `IntegrationsModuleOffKeepsDataTests`; el interruptor apaga todas las rutas de Formularios e Integraciones; `ModuleRemovalGuideTests` sigue verde
+
+### B13 · Gestionar tareas de Plataforma (319)
+
+Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) sobre `ScheduledJobRegistration` y `ScheduledJobLocks`. Revisión adversarial de permisos, persistencia y efectos. Incluir migración aditiva, catálogo, traducciones, auditoría y compatibilidad con la versión anterior. `ScheduledJobClusterTests` con J1–J3 y B6.
+
+### F8 · Configurar y ejecutar tareas (319)
+
+Desde K1, lista, detalle, edición, historial y confirmación según `T22-Tareas` y `T22-Horario`. Probar permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
 
 ### F6 · Explicar qué pasó cuando falla el servicio
 
@@ -201,11 +209,11 @@ El panel, la distribución automática y las mudanzas sin interrupción quedan p
 
 ## Operación y pruebas reales
 
-**Antes de promover.** Cruzar [reposo y recuperación](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación) con [Auditoría](2026-12-16-auditoria-tecnica.md) y KAN-850, 853–857. Medir consultas por rol, memoria, consumo de Redis, conexiones, logs y trazas sin usuario, con SSE abierto y con carga. Separar costos por réplica y por destino de los costos por operación. Probar registro de recurrentes con bloqueo abandonado y arranque sin servidor de trabajos. El estado de preparación exige registro correcto donde corresponde. El panel técnico sigue de solo lectura. La [gestión funcional de Plataforma](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) está aprobada. K1 fija la lista de tareas configurables y sus permisos. B5 cubre programación, ejecución, registro y recuperación. F4 incorpora lista, detalle, edición y confirmación según los [pares aprobados T22-Tareas y T22-Horario](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22). I1 comprueba competencia entre copias y continuidad con el panel técnico en lectura.
+**Antes de promover.** Cruzar [reposo y recuperación](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación) con [Auditoría](2026-12-16-auditoria-tecnica.md) y KAN-850, 853–857. Medir consultas por rol, memoria, consumo de Redis, conexiones, logs y trazas sin usuario, con SSE abierto y con carga. Separar costos por réplica y por destino de los costos por operación. Probar registro de recurrentes con bloqueo abandonado y arranque sin servidor de trabajos. El estado de preparación exige registro correcto donde corresponde. El panel técnico sigue de solo lectura.
 
-En I1 conservar KAN-654. Sumar al piloto autorizado los estados de KAN-810 y la recuperación del mismo envío de KAN-667. Validar plantilla exacta de Flow y carga conversacional cuando estén implementadas. Si llegan después de I1, aplicar esos casos al habilitar el canal. Ningún doble equivale a entrega real.
+I1 conserva KAN-654. Probar KAN-810 y KAN-667. KAN-858 condiciona el alta de números nuevos. Los dobles no certifican a Meta. Con B13/F8 verificar ejecución única y recuperación entre réplicas.
 
-Completar el manual y preparar la verificación mientras avanzan los demás temas. Usar recursos aprobados y un entorno aislado.
+Preparar manual y verificación en paralelo, con recursos aprobados y entorno aislado.
 
 ### B5 · Documentar y ensayar la operación
 
@@ -216,7 +224,7 @@ Completar [Despliegue](../despliegue/azure.md) con los comandos concretos de P1�
 
 ### F4 · Preparar el recorrido de las pantallas
 
-Para la decisión 319 usar `traspaso22-319-escritorio.json` y `traspaso22-319-telefono.json` en las cuatro marcas. Cubrir permisos de consulta, programación y ejecución por separado, cambios de horario, confirmación, historial y resultado incierto.
+Verificar F8 con `traspaso22-319-escritorio.json` y `traspaso22-319-telefono.json` en cuatro marcas. Incluir permisos separados, horario, confirmación, historial y resultado incierto.
 
 MSW, e2e, captura/galería y recorrido E10, documentación de la conducta cambiada
 
@@ -225,7 +233,7 @@ MSW, e2e, captura/galería y recorrido E10, documentación de la conducta cambia
 
 ### I1 · Integración en un entorno aislado
 
-Primero probar ICU `es-AR` en un servidor de descarte y seguir la [lista de arranque](2026-10-16-etapa-10-arranque-y-copias.md#6-más-pruebas-en-la-i1). Activar envíos reales solo con autorización y destinatarios de prueba. Las verificaciones ya hechas con simuladores conservan su valor. Acá se comprueba lo que depende del entorno real.
+Probar ICU `es-AR` en servidor de descarte según la [lista de arranque](2026-10-16-etapa-10-arranque-y-copias.md#6-más-pruebas-en-la-i1). Envíos reales solo con autorización y destinatarios de prueba.
 
 | Grupo | Qué comprobar |
 |---|---|
@@ -236,7 +244,7 @@ Primero probar ICU `es-AR` en un servidor de descarte y seguir la [lista de arra
 | Formularios E14–E17 | Probar [publicación](../backlog.md#para-después-de-la-etapa-14-formularios), [datos personales en dos zonas](../backlog.md#para-después-de-la-etapa-16-datos-de-las-personas) y [baja, reactivación, borrado y copia](../backlog.md#para-después-de-la-etapa-17-ciclo-de-vida). |
 | E18–E20 | Comprobar [antivirus, adjunto de 100 MB mientras se piden códigos y aviso 131052](../backlog.md#para-después-de-la-etapa-18-fotos-y-documentos), [condiciones y cálculos](../backlog.md#para-después-de-la-etapa-19-condiciones-calculos-y-lineas) y [ubicación por WhatsApp](../backlog.md#para-después-de-la-etapa-20-cargar-desde-la-web). |
 | E21–E25 | Antes de habilitar envíos, probar [plantilla con PDF](../features/formularios.md), [copia de biblioteca](../backlog.md#para-después-de-la-etapa-22-biblioteca), [Casos](../backlog.md#verificación-de-la-etapa-23-asistente), [varios asistentes](../backlog.md#verificación-de-la-etapa-24-varios-asistentes) con Meta e IA y [archivo precargado en un Flow](../features/formularios.md). |
-| [Ampliaciones 318, 321 y 317](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) | Para cada capacidad lista y autorizada, calificar el proveedor, probar los dos envíos por plantilla, la confirmación de la carga y la recuperación sin repetir efectos. Si falta el proveedor o la ampliación, reservar el piloto de su entrega antes de activarla. Conservar las pruebas originales de E12–E25. |
+| [318, 321 y 317](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) | Calificar proveedor, ambas plantillas, confirmación y recuperación sin repetir efectos. Para capacidades posteriores, piloto autorizado antes de activarlas. Conservar el alcance original de E12–E25. |
 
 Sumar los casos manuales y bloqueados del informe del front en `docs/design/capturas/e2e-completo/2026-10-20/`. Corregir en E10 los fallos de etapas cerradas.
 
@@ -244,24 +252,24 @@ Sumar los casos manuales y bloqueados del informe del front en `docs/design/capt
 
 - **Código listo.** Revisar los dos repos con las suites completas una vez. Build sin advertencias, tests con Docker, build, lint y tests de front, detectores y contratos. Conservar las guardas de retiro de módulos ya verificadas.
 - **Costos.** Antes de promover la imagen, pasar la [puerta de costos](#puerta-de-costos-en-producción-obligatoria): ningún ticket abierto de KAN-842 sin arreglar o sin descartar por el usuario.
-- **Verificada.** Aplicar `/puerta` y `/recorrido` al corte con la integración de I1. Contrato cruzado, E2E real y galería solo de Cuenta y estados cambiados. Corregir con la prueba afectada. Dejar las salidas en `.local/`, tabla final corta y apagar Aspire. Promover el mismo artefacto verificado con cuentas y presupuesto aprobados.
+- **Verificada.** Aplicar `/puerta` y `/recorrido` al corte con la integración de I1. Contrato cruzado, E2E real y galería de Cuenta, tareas y estados cambiados. Corregir con la prueba afectada. Dejar las salidas en `.local/`, tabla final corta y apagar Aspire. Promover el mismo artefacto verificado con cuentas y presupuesto aprobados.
 
 ## Instrucciones para implementar
 
-Leer este plan y sus cuatro anexos antes de programar. Seguir las reglas de cada repo y los [dos hitos de cierre](../../AGENTS.md). Informar al coordinador cualquier cambio de contrato antes de publicarlo.
+Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../AGENTS.md). Avisar al coordinador antes de publicar cambios contractuales.
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
-- **Back.** Implementar B1–B12 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
-- **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6, F7 y los errores de E10-H. Mantener la sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar los tableros aprobados de Cuenta, M-Cuenta y Mensajes. Para tareas usar los tableros aprobados de F4. Presentar a Diseño solo estados nuevos que no estén cubiertos.
+- **Back.** Implementar B1–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
+- **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6–F8 y errores de E10-H. Sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar Cuenta, M-Cuenta, Mensajes y los pares de F8. Presentar solo cambios visuales nuevos.
 
 ## Relación con otras etapas
 
-- **[Módulos y suscripciones](2026-12-16-etapa-ms-modulos-y-suscripciones.md).** Orden aprobado el 16/12/2026. Preparar contratos y antecedentes de MS en paralelo. Priorizar H01, asignación, aislamiento y entrega durable de E10 antes de implementar operaciones comerciales que dependan de esas garantías. Completar E10 y MS antes de N0. El cobro real espera facturación de Plataforma.
-- **Tareas de Plataforma (319).** K1 fija el contrato después de H01. B5 y F4 reutilizan el calendario común de [J1–J3](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación). I1 comprueba ejecución única y recuperación en dos copias.
+- **[Módulos y suscripciones](2026-12-16-etapa-ms-modulos-y-suscripciones.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. E10 y MS preceden a N0. Cobro real tras facturación de Plataforma.
+- **319.** B13 y F8 reutilizan el [calendario J1–J3](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación). B5 documenta y F4 verifica.
 
 - **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.
 - **E8b/E11:** nube sirve al Asistente; exportación respeta autoría y retención del inventario WhatsApp. WhatsApp funciona en producción desde la 10 (P8), y el acceso del alta embebida de producción no vence.
-- **12 a 25 (formularios):** reciben operación y almacenamiento de E10; no se implementan formularios, adjuntos WhatsApp/E18 ni IStructured* de las specs. La F5 de botones pasó a la base de la 12.
+- **E12–E25.** Operar Formularios, adjuntos de E18 e `IStructured*` ya implementados. Verificar exportación de respuestas propias y aislamiento. F5 pasó a E12.
 
 ## Tableros (lienzo v135)
 

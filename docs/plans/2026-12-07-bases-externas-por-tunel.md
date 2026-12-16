@@ -12,8 +12,8 @@ Cada organización conecta de 1 a N bases SQL Server **de solo lectura**: el ERP
 |---|---|
 | D1 | **Hay dos modos de túnel, y los dos funcionan desde el principio** (2026-12-07): el **túnel propio** (la organización lo crea en su cuenta de Cloudflare y carga los datos) y el **túnel de la plataforma** (la plataforma lo crea por la API de Cloudflare en su cuenta y le da a la organización un comando para instalar). |
 | D2 | Los secretos (el login SQL y, en el túnel propio, la llave de Cloudflare) los escribe quien administra la conexión y **nadie los vuelve a ver**: ni el Dueño ni un operador. |
-| D3 | **Qué se lee:** consultas declaradas que carga Plataforma (un `SELECT` revisado, con parámetros y con su hash sellado). Se ofrecen como origen de catálogo y como lectura del asistente. El modelo nunca escribe SQL (0053, 0074). |
-| D4 | Quien tiene `externaldatabases.manage` (el Dueño, de entrada) administra sus conexiones en `/org/configuracion` › Bases externas. Plataforma puede hacer lo mismo a pedido, con motivo, 2FA reciente, `SecurityEvent` e `ITenantScope.Enter`, y además suspenderla. |
+| D3 | **Enmienda aprobada el 16/12/2026, sujeta a K0.** Adoptar un constructor declarativo de tabla o vista, columnas y filtros tipados. Reemplaza la carga manual de un `SELECT` por cliente. Consumir únicamente definiciones revisadas, parametrizadas y selladas por revisión y hash. Sin SQL libre para usuarios, operadores ni IA (0053, 0074). |
+| D4 | En la organización, quien tiene `externaldatabases.manage` (el Dueño, de entrada) administra sus conexiones en `/org/configuracion` › Bases externas. Para una conexión restringida exigir además acceso efectivo a la empresa, incluido descubrimiento y prueba. Recurso ajeno devuelve 404. Administrar no concede lectura de datos. Plataforma puede hacer lo mismo a pedido, con motivo, 2FA reciente, `SecurityEvent` e `ITenantScope.Enter`, y además suspenderla. |
 
 ## 3. La idea que hace que los dos modos anden igual
 
@@ -93,11 +93,11 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
 - **Cifrado:** `IPayloadProtector` con el propósito `ExternalDatabases.Credential.v1` y el subpropósito `{tenantId}:{connectionId}`, que ata el secreto a la organización y a la conexión. El token de la API de Cloudflare de la plataforma va en la configuración de Plataforma, cifrado igual, sin organización.
 - **Datos:**
   - `tenant.ExternalDatabaseConnections`: `ITenantOwned`, `FORCE RLS`, `IVersioned`, `Revision`, `CompanyId` opcional y el modo (`OwnTunnel` o `PlatformTunnel`);
-  - `tenant.ExternalDatabaseQueries`: las consultas declaradas, con su hash;
+  - `tenant.ExternalDatabaseQueries`: la definición tipada, ámbito, revisión de conexión, esquema comprobado, aprobación y hash;
   - lo que se creó en Cloudflare, para poder borrarlo.
 - **Pools aislados:** `Application Name=abmt-{connectionId}-r{revision}` le da a cada revisión su pool, con `Max Pool Size` chico (3) y `Connection Lifetime` de unos 5 minutos, así el pool renueva conexiones que Cloudflare pudo cortar. Al cambiar la revisión, su generación en caché ([cache](../rules/cache.md)) hace que cada copia apague su proceso y llame a `ClearPool`. Eso no necesita difusión ni polling.
 - **Plazos cortos:** `Connect Timeout=5`, `ConnectRetryCount=0`, 15 s por consulta, tope de filas y de bytes, y un cortacircuito por conexión. Una oficina caída responde en 5 s con «no responde» y no ocupa hilos de nadie más.
-- **Cifrado de SQL dentro del túnel:** `Encrypt=Mandatory`. El último tramo va por `localhost` en el servidor del cliente, y el resto viaja dentro del TLS de Cloudflare. Que se acepte el certificado propio del SQL (`TrustServerCertificate`) dentro del túnel queda **para revisar en la ADR**: es una excepción que hay que escribir.
+- **Identidad de SQL en ambos túneles.** `Encrypt=Mandatory`, `TrustServerCertificate=false`. Verificar el certificado exportado por el administrador sin clave privada o contrastar su identidad por un canal independiente. Una inspección inicial por red no autoriza credenciales. Si la identidad cambia, detener y exigir nueva aprobación. El túnel y su pasarela no acreditan el servidor SQL.
 - **Cuotas:** no hay un perfil nuevo. `ExternalDatabases:QueriesPerOrganizationPerMinute` es una cuota de negocio compartida, como `Forms:MetaCalls`. Además hay un tope de consultas simultáneas por organización en cada copia, que cuida sus hilos y va como excepción escrita en [cuotas](../rules/cuotas.md), igual que los limitadores de subidas.
 - **Logs:** nunca el nombre completo, la llave ni la cadena de conexión.
 
@@ -140,7 +140,7 @@ Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM
 4. Cortar internet del servidor: la Api responde en 5 s o menos, y otra conexión de otra «organización» sigue andando (tomando el semáforo de concurrencia antes de `SqlConnection.OpenAsync` para no abrir el cortacircuito por espera local de pool).
 5. **Comparar y medir transporte en contenedor Linux (bloqueante 4 de la revisión, `KAN-477`):** medir `ClientWebSocket` en proceso (`KeepAliveInterval = 30 s`, puente TCP local efímero o stream hacia `SqlClient`, consumo en KB y detección inmediata de códigos HTTP `302`/`403` en el handshake) contra levantar un subproceso Go `cloudflared access tcp` por conexión dentro de los límites de RAM/CPU de Azure Container Apps.
 6. **Aislamiento del pool PostgreSQL `App = 10` (bloqueante 1, `KAN-477`):** comprobar que toda lectura `SqlClient` corre **fuera** de `CapabilityReadOnlyScope` y sin retener ninguna conexión de `ApplicationDbContext` (`RequireNoTransaction`).
-7. **Sonda real de solo lectura y AST (bloqueante 2, `KAN-477`):** validar la sonda por esquema/objeto (`HAS_PERMS_BY_NAME`, bloqueando `db_owner`, `db_datawriter`, `ALTER`, `CONTROL` y `xp_cmdshell`), el parseo AST con `Microsoft.SqlServer.TransactSql.ScriptDom` (un único `QuerySpecification` sin `INTO`, `OPENROWSET`/`OPENDATASOURCE` ni procedimientos), `ApplicationIntent=ReadOnly` y `SET LOCK_TIMEOUT`.
+7. **Sonda real de solo lectura y AST (bloqueante 2, `KAN-477`):** validar la sonda por esquema/objeto (`HAS_PERMS_BY_NAME`, bloqueando `db_owner`, `db_datawriter`, `ALTER`, `CONTROL` y `xp_cmdshell`), el parseo AST con `Microsoft.SqlServer.TransactSql.ScriptDom` (un único `QuerySpecification` sin `INTO`, `OPENROWSET`/`OPENDATASOURCE` ni procedimientos), y `SET LOCK_TIMEOUT` sobre la consulta generada. Retirar `ApplicationIntent=ReadOnly`, que selecciona rutas sin garantizar permisos.
 8. **Guardia anti-SSRF en `OwnTunnel` (bloqueante 3, `KAN-477`):** bloquear dominios propios o internos de ACA/plataforma y verificar las IP resueltas por DNS antes de abrir el WebSocket.
 9. **Orden seguro y cupo de 50 service tokens en la API de Cloudflare (bloqueante 5, `KAN-477`):** validar un service token por `(organización, cuenta Cloudflare)` con `duration = "forever"` o `/refresh`, el orden `Service Token → Access non_identity → Tunnel + http_status:404 → DNS CNAME` en dos UoW cortas, la limpieza de `/connections` antes de borrar el túnel, `ITenantClosureParticipant` al cerrar una organización y el cifrado con un protector propio de `IDataProtectionProvider`.
 
@@ -152,8 +152,9 @@ Ampliar los cinco puntos anteriores con el [contraste de origen](2026-12-16-tras
 
 | Parte del estudio | Resultado exigido antes de cerrar K0 |
 |---|---|
-| Identidad del servidor y salida | Separar inspección del certificado, aprobación explícita de su huella y prueba de credenciales. En el túnel, un certificado distinto debe impedir autenticar. El nombre de la pasarela no identifica al SQL Server. Cambiar destino, puerto, instancia o certificado invalida la verificación y requiere reconfirmar identidad antes de usar secretos. Sin redirección, reconexión ni confianza ciega. |
+| Identidad del servidor y salida | Reproducir en ambos modos los casos de `ExternalDatabaseLoginRedirectTests` de Base (AB-353/357). Comprobar que un certificado ajeno no recibe credenciales y que la política de egreso impide salir del destino autorizado ante redirección TDS `ENVCHANGE`, incluso sin `ApplicationIntent`. Sin reconexión implícita. Invalidar la verificación al cambiar destino, puerto, instancia o certificado. Si no se demuestra la contención, K0 queda abierto. |
 | Sonda de lectura | Probar permisos efectivos en servidor, bases accesibles, esquemas, objetos y servidores vinculados. Incluir permisos heredados y escrituras fuera de la base elegida. Con visibilidad insuficiente, incluso sin VIEW ANY DATABASE, mostrar «Sin verificar» y no habilitar lecturas. No pedir permisos de escritura para completar el diagnóstico. La sonda no reemplaza la validación de cada consulta. |
+| Constructor D3 | Probar descubrimiento acotado al alcance autorizado, objeto o columna no permitidos, filtros obligatorios, tipos incompatibles y límites. Generar SQL con identificadores del esquema validado y valores parametrizados. Si cambia el esquema, la conexión, el ámbito o la definición, bloquear la lectura hasta revalidar y aprobar. Contrastar con la propuesta 0047 de Base. Si falla K0, registrar el impedimento sin volver a SQL manual. |
 | Tiempo, aislamiento y operación | Simular destino lento, bloqueo SQL, cancelación y pérdida del túnel mientras otra organización lee. Medir presupuesto total, sesiones PostgreSQL liberadas, conexiones remotas y costo en reposo en ambos modos. Probar rotación y baja durante una lectura, sin reutilizar una sesión de otra revisión o destino tras traslado. |
 | Configuración | En lista y detalle, lectura sin secretos. Separar editar, validar identidad y probar. Mantener borrador ante 409. El resultado pertenece a la revisión probada, se descarta si llega tarde. Probar la [restricción aprobada en KAN-784](#kan-784--alcance-por-empresa). Catálogo local y fuente aprobada se verifican en KAN-803 y KAN-804. |
 
@@ -169,14 +170,14 @@ Ampliar los cinco puntos anteriores con el [contraste de origen](2026-12-16-tras
 | Tarea | Qué |
 |---|---|
 | K0 | El spike de §9 |
-| K1 | Contrato: rutas de la organización (`[FeatureGate("external-databases")]` y `externaldatabases.manage`) y de Plataforma (con motivo); permisos, textos y el módulo en el catálogo |
+| K1 | Contrato: rutas de la organización (`[FeatureGate("external-databases")]` y `externaldatabases.manage`) y de Plataforma (con motivo); matriz de administración, aprobación, asistencia y consumo por empresa, textos y el módulo en el catálogo |
 | B1 | Entidades, tablas, RLS y migración; cifrado de secretos |
 | B2 | `IExternalDatabaseTransport` con `cloudflared` como proceso hijo; pools, plazos y cortacircuito |
 | B3 | «Probar»: conexión, privilegios y el control «sin llave» |
 | B4 | El alta del túnel de la plataforma por la API de Cloudflare, con varias cuentas, deshacer y la baja por el puerto común |
-| B5 | Consultas declaradas de Plataforma, con su hash, y su lectura con tope (puerto neutral `IExternalDatasetSource`) |
-| B6 | La lectura del asistente sobre las consultas, por el `CapabilityInvoker` |
-| F1 | `/org/configuracion` › Bases externas, con los dos modos |
+| B5 | Constructor D3, aprobación y lectura acotada por `IExternalDatasetSource`. Validar revisión, hash y alcance en cada consumo. Probar revocación y modificación concurrente. |
+| B6 | Inicio usa `CapabilityInvoker` sobre lecturas aprobadas. Compartir con MCP el [presupuesto y aislamiento de herramientas externas](2026-12-16-traspaso-22.md#kan-476--mcp-saliente). Probar ambos órdenes y reanudación. |
+| F1 | `/org/configuracion` › Bases externas, con los dos modos y el constructor autorizado por D3/D4 |
 | F2 | La pestaña «Bases externas» en `/plataforma/organizaciones/:id`, y la configuración de las cuentas de Cloudflare de Plataforma |
 | F3 | La fila del módulo y el área del permiso en el editor de roles |
 
@@ -194,12 +195,12 @@ El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenant
   - el login SQL;
   - «Probar», con cada resultado (anda, no responde, sin Access, con permisos de escritura, llave vencida);
   - pausar.
-- Plataforma: la pestaña «Bases externas» de la organización, con motivo; las consultas declaradas; las cuentas de Cloudflare con su uso (n de 50).
+- Plataforma conserva la asistencia con motivo, las definiciones permitidas y el uso de cuentas Cloudflare (n de 50). Tras K0 diseñar y aprobar solo las vistas nuevas o cambiadas del constructor y la verificación de identidad en ambas dimensiones y cuatro marcas. Conservar los pares BX y T22 aprobados.
 - La fila del módulo y el área del permiso.
 
 ## 13. ADR y enmiendas
 
-- La ADR nueva, «Bases externas de solo lectura por túnel». Toma este borrador, la §8 y el resultado de K0.
+- Al cerrar K0, numerar «Bases externas de solo lectura por túnel» según el [índice vigente](../decisions/README.md). La referencia histórica de KAN-477 a 0080 corresponde a otra decisión. Incluir D3 enmendada, fallas de §8 y resultados de §9.
 - Enmiendas a [modulos-habilitados](../rules/modulos-habilitados.md) (la clave nueva), [cuotas](../rules/cuotas.md) y [multitenancy](../rules/multitenancy.md).
 - Una ficha nueva, `docs/rules/bases-externas.md`, y su feature, `docs/features/bases-externas.md`.
 

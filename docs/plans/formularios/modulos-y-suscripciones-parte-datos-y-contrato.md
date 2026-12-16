@@ -6,9 +6,11 @@
 
 ### Restablecimiento del acceso
 
-[Decisión 323 · KAN-825](modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). La transición de disponibilidad efectiva se identifica por organización, módulo y ciclo. En la transacción del cambio registrar el corte de suspensión o su reactivación. Propagar una señal idempotente por el puerto de activación. Un cambio de origen sin pérdida del último derecho no inicia otro ciclo. Conservar el orden para que una señal tardía no levante otra suspensión.
+[Decisión 323 · KAN-825](modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). La transición de disponibilidad efectiva se identifica por organización, módulo y ciclo. En la transacción del cambio registrar el corte de suspensión o su reactivación. Propagar una señal idempotente por el puerto de activación. Un cambio de origen sin pérdida del último derecho no inicia otro ciclo. Conservar el orden para que una señal tardía no levante otra suspensión. Si un derecho vence por reloj, reconstruir desde su vigencia el instante efectivo de pérdida del último derecho, aunque el trabajo de ciclo se ejecute tarde. No elegir la fecha más temprana de permisos superpuestos.
 
 El núcleo comunica el identificador de ciclo y el instante de corte. El módulo de WhatsApp conserva los mensajes, la decisión por entrada y el enlace al resultado. Identificar cada entrada anterior con su aceptación durable, sin depender de la hora del teléfono ni del momento en que llegue la señal. Incluir en la comprobación las entradas aún no reclamadas. Si el destino está en traslado, reanudar desde el mismo corte. La [API de revisión](ampliaciones-traspaso-22.md#contrato-) usa los permisos de la bandeja. Las rutas de suscripción no exponen conversaciones.
+
+**Entrega recuperable.** H01 determina la ubicación de `identity.WhatsAppMessages`, `tenant.WhatsAppChats` y la captura de Formularios. Si se separan, confirmar el evento con outbox local de origen y el efecto con recibo en el destino autorizado, sin unión ni transacción entre bases. Identificar el efecto por organización, número, entrada durable y operación. Conservar el ciclo para ordenar señales, sin repetir una captura al cambiar de ciclo o destino. Recuperar por recibo antes de reintentar. No exponer contenido privado en la señal.
 
 ### La organización
 
