@@ -20,6 +20,8 @@ Empezá el chat con la clave y el título. Las acciones de abajo se ejecutan des
 
 **Sesiones en paralelo.** Mantené una sola reserva de Jira por checkout. El coordinador prueba en copias temporales con los cambios reservados. Si otra sesión avanza en tareas independientes después de tu verificación, usá `entregar` sin repetirla. Si informa un cruce, revisá las rutas con su dueño. Nunca borres cambios ajenos ni liberes y vuelvas a reservar para saltar un bloqueo.
 
+**Correcciones de una entrega local devuelta.** En la primera vuelta usá `preparar KAN-<n> --devolucion=1` e `iniciar KAN-<n> --devolucion=1` sin agregar rutas. Para otra vuelta usá su número. El coordinador recupera el alcance y comprueba que el contenido siga idéntico al revisado. Si hay diferencias, frená y coordiná con el dueño. Usá `ampliar` antes de editar rutas nuevas. Para reproducir un defecto, cambiá solo las pruebas de la devolución y ejecutá `rojo` sobre la implementación devuelta. Después corregí, revisá, verificá, entregá y liberá como en el paso 5. La entrega anterior no habilita el PR.
+
 1. Leé el ticket y los comentarios. Actualizá el corte de Jira y los PR de ambos repos. Ejecutá `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>` y confirmá el dueño. La consulta no toma el ticket.
 2. Buscá cruces antes de reservar.
    - **En Jira:** los tickets que nombran los mismos archivos, con JQL `project = KAN AND text ~ "<Archivo>"`, los de su mismo épico y los que su comentario marca como «se cruza con…».

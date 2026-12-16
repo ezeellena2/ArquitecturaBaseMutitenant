@@ -17,6 +17,8 @@ import { conCandado } from '../carril.mjs';
 import { claves, ordenar } from './cola.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
 import { comprobarBases, conCopia, delimitar } from './alcance.mjs';
+import { revisarEntrega, leerDevolucion, comprobarDevolucion, olvidarDevolucion, cambiosDeCorreccion,
+  sumarContenido, huellaIndividual } from './devolucion.mjs';
 import { analizar, revisarLineas, revisarEnlaces, comandos, exigirResultado, esPrueba } from './controles.mjs';
 import { exigirRegresion, exigirRojo, pruebasRojas, manifiesto, guardar, invalidar, validarPr } from './entrega.mjs';
 import { registrar, consumo, metricas } from './metricas.mjs';
@@ -108,16 +110,18 @@ function leerReanudacion(rutas) {
   return {commit,motivo};
 }
 
-async function situacion(roots, key, dir, activo, alcance, reanudacion) {
+async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) {
   const entrada = join(dir,'entrada.json');
   if (!existsSync(entrada)) throw new Error(faltante);
   const datos = await leerJson(entrada);
   const local = await inspeccionar(roots);
-  const cola = ordenar(datos, local);
+  const ajenos = previa ? local.rutas.filter(r=>!previa.cambios.includes(r)) : local.cambios;
+  const cola = ordenar(datos, {...local,cambios:ajenos});
   if (cola.antiguo) throw new Error(faltante);
   const t = cola.todos.find(t=>t.key===key);
   if (!t) throw new Error('El ticket no está en el corte abierto. ' + faltante);
   const nombres = new Set(alcance.map(r=>basename(r).toLowerCase()));
+  if (previa) t.cambios = unica([...t.cambios,...ajenos.filter(r=>nombres.has(basename(r).toLowerCase()))]);
   for (const otro of cola.todos) {
     if (otro === t || !otro.archivos.some(n=>nombres.has(n))) continue;
     if (!t.vecinos.includes(otro.key)) t.vecinos.push(otro.key);
@@ -137,7 +141,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion) {
   return {local,t,motivos};
 }
 
-async function inspeccionarCambios(roots, cambios) {
+async function inspeccionarCambios(roots, cambios, individuales) {
   const errores = [], textos = [], avisos = [], recursos = [];
   const modulo = join(roots.front,'scripts/reglas/cambio.mjs');
   const fuentes = [];
@@ -151,8 +155,8 @@ async function inspeccionarCambios(roots, cambios) {
     const rel = partes.join('/');
     const existe = existsSync(nombre);
     const bytes = existe ? readFileSync(nombre) : null;
-    hash.update(JSON.stringify([ruta,bytes?.length ?? -1]));
-    if (bytes) hash.update(bytes);
+    sumarContenido(hash,ruta,bytes);
+    if (individuales) individuales[ruta] = huellaIndividual(bytes);
     const documento = repo === 'back' && esDocumento(rel);
     const front = conReglas && repo === 'front' && (
       /^src\/(?:.*\.tsx?|(?:modules\/[^/]+\/)?locales\/(?:es|en)\/.+\.json)$/.test(rel) ||
@@ -196,14 +200,19 @@ async function inspeccionarCambios(roots, cambios) {
 async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno) {
   if (reserva.bases) await comprobarBases(roots,reserva.bases,local.bases,reserva.rutas,true);
   const cambios = delimitar(local,reserva);
-  const {texto,huella,avisos} = await inspeccionarCambios(roots,cambios);
+  const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
+  const {texto,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
   const riesgos = analizar(cambios, texto);
   riesgos.revisar.push(...avisos);
   const excluidas = local.rutas.filter(r=>!reserva.rutas.includes(r) && !reserva.previas.includes(r));
   const informe = ficha(t,reserva.rutas,indice,riesgos,local)
     + (excluidas.length ? '\nFuera de la copia y de la entrega · '+excluidas.length+' cambios ajenos.' : '');
   const rojo = accion==='rojo';
-  const pasos = rojo ? pruebasRojas(roots,cambios) : comandos(roots,reserva.rutas,cambios,riesgos);
+  if (accion==='verificar' && reserva.devolucion?.exigeRojo && !reserva.rojo)
+    throw new Error('Falta el nuevo rojo de la devolución antes de verificar.');
+  // Al corregir, se prueba la regresión nueva sobre el código devuelto completo.
+  const nuevos = individuales ? cambiosDeCorreccion(reserva.devolucion.originales,individuales) : cambios;
+  const pasos = rojo ? pruebasRojas(roots,nuevos) : comandos(roots,reserva.rutas,cambios,riesgos);
   const vitest = pasos.find(p=>p.tipo==='web');
   const selector = join(roots.front,'scripts/reglas/comportamiento.mjs');
   if (!rojo && vitest && existsSync(selector)) {
@@ -217,7 +226,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
       accion==='entregar' ? reserva.verificado?.interno : interno);
   }
   if (accion==='revisar') return informe+'\nSolo revisión estática. Falta ejecutar.\n'+pasos.map(p=>p.cmd.join(' ')).join('\n');
-  if (!rojo && t.error && reserva.rojo)
+  const exigeRojo = t.error || reserva.devolucion?.exigeRojo;
+  if (!rojo && exigeRojo && reserva.rojo)
     await comprobarBases(roots,reserva.rojo.bases,local.bases,reserva.rutas);
   async function confirmarCorte() {
     const {local:final,motivos} = await situacion(roots,t.key,dir,true,reserva.rutas,reserva.reanudacion);
@@ -232,10 +242,11 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
       throw new Error('Falta verificar el cambio actual con pruebas. Una revisión estática sola no alcanza.');
     await comprobarBases(roots,verde.bases,local.bases,reserva.rutas);
     const pruebas = await inspeccionarCambios(roots,cambios.filter(esPrueba));
-    exigirRegresion(cambios,reserva.rojo,pruebas.huella,t.error);
+    exigirRegresion(cambios,reserva.rojo,pruebas.huella,exigeRojo);
     const archivos = await manifiesto(roots,cambios,local.bases);
     await confirmarCorte();
     await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo,reanudacion:reserva.reanudacion,rutas:reserva.rutas});
+    await olvidarDevolucion(dir,t.key);
     if (!reserva.entregado) await registrar(dir,t.key,'entrega');
     await guardar(estado,{...reserva,entregado:true});
     return ['Entrega comprobada para '+t.key+'. Falta revisión independiente.',...avisos,...cambios].join('\n');
@@ -251,8 +262,9 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
       else exigirResultado(paso,resultado);
     }
   });
-  await confirmarCorte();
   const evidencia = {huella,bases:local.bases,pasos:pasos.length,interno};
+  if (rojo && reserva.devolucion) evidencia.huella=(await inspeccionarCambios(roots,cambios.filter(esPrueba))).huella;
+  await confirmarCorte();
   if (rojo) {
     await guardar(estado,{...reserva,rojo:evidencia});
     await registrar(dir,t.key,'rojo');
@@ -280,7 +292,7 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
   if (accion==='revision') {
     if (rutas.length!==2 || !/^[1-9]\d{0,3}$/.test(rutas[0]) || !/^\d{1,5}$/.test(rutas[1])) throw new Error('Indicá vuelta y cantidad de hallazgos.');
     await registrar(dir,key,accion,{vuelta:Number(rutas[0]),hallazgos:Number(rutas[1])});
-    if (Number(rutas[1])) await invalidar(dir,key);
+    await revisarEntrega(dir,key,Number(rutas[0]),Number(rutas[1]));
     return metricas(dir,key);
   }
   if (accion==='consumo') {
@@ -302,7 +314,8 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
   const consulta = accion === 'preparar';
   const ampliar = accion === 'ampliar';
   if (!consulta && (inicio ? reserva : reserva?.key !== key)) throw new Error('Reserva local '+(reserva?.key ?? 'inexistente'));
-  const reanudacion = (inicio || consulta ? leerReanudacion(rutas) : undefined)
+  const previa = inicio || consulta ? await leerDevolucion(dir,key,rutas) : undefined;
+  const reanudacion = previa?.reanudacion ?? (inicio || consulta ? leerReanudacion(rutas) : undefined)
     ?? (reserva?.key===key ? reserva.reanudacion : undefined);
   const interno = accion==='verificar' && rutas.length===1 && rutas[0].startsWith('--interno=')
     ? rutas.shift().slice('--interno='.length).trim() : '';
@@ -310,7 +323,7 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
   await guias(roots.back);
   const alcance = unica([...(reserva?.key===key ? reserva.rutas : []),...rutas]);
   for (const r of alcance) archivo(roots,r);
-  const {local,t,motivos} = await situacion(roots,key,dir,reserva?.key===key,alcance,reanudacion);
+  const {local,t,motivos} = await situacion(roots,key,dir,reserva?.key===key,alcance,reanudacion,previa);
   const indice = await catalogo(roots);
   const referencia = new RegExp('\\b'+key+'\\b');
   t.planes = indice.filter(r => r.startsWith('back/docs/plans/') && r.endsWith('.md') &&
@@ -318,10 +331,15 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
   if (consulta || inicio || ampliar) {
     const sugeridas = indice.filter(r=>t.archivos.includes(basename(r).toLowerCase()));
     const seleccion = alcance.length ? alcance : sugeridas;
-    const informe = ficha(t,seleccion,indice,analizar(seleccion,t.titulo),local);
+    const informe = ficha(t,seleccion,indice,analizar(seleccion,t.titulo),local)
+      + (previa ? '\nDevolución '+previa.vuelta+' · '+previa.cambios.length+' archivos revisados. Se requieren pruebas nuevas.' : '');
+    const devolucion = previa && await comprobarDevolucion(roots,local,previa,r=>{
+      const nombre=archivo(roots,r);
+      return existsSync(nombre) ? readFileSync(nombre) : null;
+    });
     if (consulta) return informe+'\n'+(motivos.length ? 'No iniciar · '+motivos.join(' · ') : 'Consulta sin reserva.');
     if (!rutas.length) throw new Error('Indicá las rutas exactas de código y prueba.');
-    const ocupadas = rutas.filter(r=>local.rutas.some(a=>a.toLowerCase()===r.toLowerCase()));
+    const ocupadas = rutas.filter(r=>!previa?.cambios.includes(r) && local.rutas.some(a=>a.toLowerCase()===r.toLowerCase()));
     if (ocupadas.length) throw new Error('Cambios previos en '+ocupadas.join(', '));
     if (motivos.length) throw new Error('No iniciar · '+motivos.join(' · '));
     if (ampliar) {
@@ -329,7 +347,8 @@ export async function flujo(roots, args, runner = ejecutarProceso) {
       await guardar(estado,{...reserva,rutas:seleccion,verificado:null,entregado:false});
       return informe+'\nReserva ampliada.';
     }
-    await writeFile(estado,JSON.stringify({key,rutas:seleccion,previas:local.rutas,bases:local.bases,reanudacion}),{flag:'wx',mode:0o600});
+    const previas = local.rutas.filter(r=>!seleccion.includes(r));
+    await writeFile(estado,JSON.stringify({key,rutas:seleccion,previas,bases:local.bases,reanudacion,devolucion}),{flag:'wx',mode:0o600});
     await invalidar(dir,key);
     await registrar(dir,key,'inicio');
     return informe+'\nReserva local creada. Confirmá la toma en Jira según /ticket.';

@@ -91,10 +91,13 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `entregar` | Exige verificación vigente, archivos idénticos y base compatible. Calcula lo que guardará Git con `read-tree` y `add` en un índice temporal por repo. Así respeta los finales de línea de la base y los atributos del archivo sin modificar el índice compartido. Para lógica de C#, TS y scripts de arneses requiere pruebas permanentes en el repo correspondiente. En errores exige que sean las que fallaron antes. |
 | `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
 | `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
-| `revision KAN-90001 1 2` | Registra dos hallazgos que requieren corrección en la primera vuelta. Cero indica aprobación. Se reemplaza el dato de la misma vuelta. |
+| `revision KAN-90001 1 2` | Registra dos hallazgos de la primera vuelta. Invalida la entrega para el PR y conserva la base, las rutas y la huella en `KAN-90001.devuelta.json`. Cero indica aprobación. |
+| `preparar KAN-90001 --devolucion=1` e `iniciar KAN-90001 --devolucion=1` | Retoman solo la vuelta local indicada. Comprueban el contenido exacto, las rutas en Git y la mención revisada, si había una. No admiten rutas adicionales. La consulta no reserva. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
 
 **Trabajo en paralelo.** Hay una reserva de Jira por checkout. `rojo` y `verificar` ejecutan los comandos en copias temporales de ambos repos con los commits del inicio de la corrida y solo los cambios reservados. La fila pesada sigue compartida. Si otra sesión modifica una ruta reservada, coordiná con su dueño antes de continuar.
+
+En una devolución, `rojo` ejecuta solo los archivos de prueba nuevos o modificados en esta vuelta sobre la implementación devuelta completa. Si hubo rojo en la entrega anterior, hace falta otro en esta vuelta. La verificación nueva incluye todo el cambio. Nunca reapliques el parche encima del trabajo local ni restaures un comprobante anterior. Si el contenido ya cambió desde la revisión, coordiná antes de editar.
 
 `entregar` y `validar-pr` aceptan avances de la base que solo afectan rutas independientes según [alcance.mjs](coordinador/alcance.mjs), como un plan de otra etapa durante un arreglo de C#. Conservan el commit probado y exigen el contenido exacto de la entrega. Una historia divergente, un cambio en contratos compartidos o en el código o configuración del mismo repo requiere revisión. Si la verificación ya pasó, probá primero `entregar` y revisá las rutas que indique antes de repetir las pruebas.
 

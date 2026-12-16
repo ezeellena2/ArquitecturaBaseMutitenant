@@ -573,6 +573,76 @@ test('no declara verificado un archivo que cambia durante una prueba', async t =
   }),/Cambió el código/);
 });
 
+test('devolución: rechaza PR, cambios preparados, homónimos ajenos y commits en las mismas rutas',async t=>{
+  const {roots,ejecutar,poner,corte} = await entorno(t);
+  const ruta='back/docs/guia.md';
+  await corte(preparar([incidencia(90001,'10000',['guia.md'])],[]));
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,'# Revisión\n');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  await ejecutar(['revision',key,'1','1']);
+  const args=['iniciar',key,'--devolucion=1'];
+  await assert.rejects(ejecutar([...args,service]),/adicionales/);
+  await corte(preparar([incidencia(90001)],[pr(key)]));
+  await assert.rejects(ejecutar(args),/PR abierto/);
+  await corte(preparar([incidencia(90001,'10000',['guia.md'])],[]));
+  await poner('front/guia.md','de otra sesión');
+  await assert.rejects(ejecutar(args),/No iniciar.*guia.md/);
+  await git(roots.back,['add','docs/guia.md']);
+  await assert.rejects(ejecutar(args),/índice/);
+  await confirmar(roots,ruta);
+  await poner(ruta,'nuevo contenido');
+  await assert.rejects(ejecutar(args),/base no coincide/);
+  await ejecutar(['revision',key,'1','0']);
+  await assert.rejects(ejecutar(args),/devolución/);
+});
+
+test('devolución: solo retoma el contenido revisado, exige rojo nuevo sobre él y entrega el arreglo completo',async t=>{
+  const {roots,ejecutar,poner} = await entorno(t);
+  const src='back/scripts/arneses/dato.mjs', spec='back/scripts/arneses/dato.test.mjs';
+  const prueba=n=>"import {test} from 'node:test'; import assert from 'node:assert/strict'; import {n} from './dato.mjs'; test('dato',()=>assert.equal(n,"+n+"));";
+  const retomar=['iniciar',key,'--devolucion=1'];
+  await poner(src,'export const n=1;');
+  await confirmar(roots,src);
+  await ejecutar(['iniciar',key,src,spec]);
+  await poner(spec,prueba(2));
+  await ejecutar(['rojo',key]);
+  await poner(src,'export const n=2;');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  await assert.rejects(ejecutar(retomar),/devolución/i);
+  await ejecutar(['revision',key,'1','2']);
+  await assert.rejects(ejecutar(['iniciar',key,src,spec]),/previos/);
+  await assert.rejects(ejecutar(['iniciar',key,'--devolucion=2']),/devolución/i);
+  await poner(src,'export const n=8;');
+  await assert.rejects(ejecutar(retomar),/cambi|coincid/i);
+  await poner(src,'export const n=2;');
+  await poner('back/src/ajeno.cs','en curso');
+  assert.match(await ejecutar(['preparar',key,'--devolucion=1']),/Consulta sin reserva/);
+  await ejecutar(retomar);
+  await assert.rejects(ejecutar(retomar),/Reserva local/);
+  await assert.rejects(ejecutar(['entregar',key]),/verific/i);
+  await assert.rejects(ejecutar(['rojo',key]),/prueba nueva|prueba.*modificada/i);
+  await assert.rejects(ejecutar(['verificar',key]),/nuevo rojo/);
+  await poner(spec,prueba(3));
+  await poner(src,'export const n=4;');
+  await assert.rejects(ejecutar(['rojo',key]),/antes de tocar/i);
+  await poner(src,'export const n=2;');
+  await ejecutar(['rojo',key]);
+  await poner(src,'export const n=3;');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  const dir=join(roots.back,'.local/arneses/coordinador');
+  const entrega=JSON.parse(await readFile(join(dir,key+'.entrega.json'),'utf8'));
+  assert.deepEqual(Object.keys(entrega.archivos.back).sort(),[src.slice(5),spec.slice(5)].sort());
+  assert.equal(await readFile(join(roots.back,'src/ajeno.cs'),'utf8'),'en curso');
+  await ejecutar(['liberar',key]);
+  await assert.rejects(ejecutar(retomar),/devolución/i);
+});
+
 test('un error exige rojo real y verde sobre la misma prueba, luego comprueba el commit del PR', async t => {
   const {ejecutar,poner,roots} = await entorno(t);
   const src = 'back/scripts/arneses/ejemplo.mjs';
