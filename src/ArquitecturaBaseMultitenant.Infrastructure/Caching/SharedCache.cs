@@ -59,11 +59,6 @@ internal sealed class SharedCache(
                 : await VersionsAsync(httpContext, versioned, attempt, cancellationToken);
             var key = Key(entry, generations);
             var fill = new Fill<TState, TValue>(versioned, generations, state, load);
-            Func<CacheEnvelope<TValue>, bool>? shouldCache = entry.CacheNull
-                ? null
-                : envelope => envelope.SchemaVersion == SchemaVersion
-                    && string.Equals(envelope.Generations, generations, StringComparison.Ordinal)
-                    && envelope.Value is not null;
 
             CacheEnvelope<TValue> envelope;
             try
@@ -76,7 +71,7 @@ internal sealed class SharedCache(
                     options,
                     entry.Tags,
                     cancellationToken,
-                    shouldCache);
+                    shouldCache: entry.CacheNull ? null : fill.ShouldCacheNonNull);
             }
             catch (JsonException) when (!fill.EnteredLoad)
             {
@@ -85,8 +80,7 @@ internal sealed class SharedCache(
                 continue;
             }
 
-            if (envelope is { SchemaVersion: SchemaVersion }
-                && string.Equals(envelope.Generations, generations, StringComparison.Ordinal))
+            if (fill.Matches(envelope))
             {
                 metrics.Read(fill.Loaded);
                 return envelope.Value;
@@ -349,6 +343,13 @@ internal sealed class SharedCache(
         internal bool EnteredLoad { get; private set; }
 
         internal bool Loaded { get; private set; }
+
+        internal bool Matches(CacheEnvelope<TValue> envelope) =>
+            envelope is { SchemaVersion: SchemaVersion }
+            && string.Equals(envelope.Generations, Expected, StringComparison.Ordinal);
+
+        internal bool ShouldCacheNonNull(CacheEnvelope<TValue> envelope) =>
+            Matches(envelope) && envelope.Value is not null;
 
         internal static async Task<CacheEnvelope<TValue>> LoadAsync(
             IServiceProvider services,
