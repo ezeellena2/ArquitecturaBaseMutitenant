@@ -39,7 +39,7 @@
 | Armar un error de negocio a mano o envolver un `Result` en `Ok()` | se puede perder el ProblemDetails | el arnés de errores detecta respuestas manuales como `BadRequest()`. El uso de `Ok()` requiere revisión |
 | Minimal APIs de negocio, o la misma combinación de verbo y ruta dos veces | rompe el inventario de rutas | el arnés frena `MapGet`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch` y `MapMethods`. `MinimalApiRoutesTests`, `ExplicitRouteInventoryTests` |
 | Quitar el límite del cuerpo o exponer `DateTimeOffset` | se pierde el tope o el formato UTC común | el arnés frena `[DisableRequestSizeLimit]` y reconoce `DateTimeOffset` en propiedades públicas, records y parámetros con `[FromBody]` o `[FromQuery]` |
-| «tenant» o un prefijo de acceso (`api/business/...`) en la ruta | el acceso lo declara `[Access]` | la revisión (ningún test) |
+| Elegir el tenant activo en la ruta o prefijarla con `api/business` o `api/consumer` | el acceso lo declara `[Access]`. En `api/platform/tenants` la organización es el recurso que administra Plataforma | el arnés detecta segmentos y parámetros literales en atributos de ruta. `AccessDeclarationTests` comprueba la declaración del acceso |
 
 ## Copiá de
 - `Api/Controllers/Organization/RolesController.cs` y `Api/Contracts/Organization/*Role*`

@@ -9,7 +9,7 @@
 4. **Lotes acotados:** en listados que crecen, aplicá `ToPagedResultAsync`, `ToCursorResultAsync` o `Take` en la base, antes de materializar. Las consultas por clave única y los agregados con salida acotada no requieren un `Take` artificial. Revisá igualmente su plan de ejecución. `FormRecordExportService` exporta de a 1.000 filas.
 5. **Un tiempo máximo por sentencia dentro de un pedido HTTP** (KAN-725): la conexión de la app fija `statement_timeout` en `Database:Timeouts:RequestStatementSeconds` (5 s) al abrirse durante un pedido, y la sentencia que lo pasa responde `General.QueryTimeout` (503) con un log de la ruta. Los trabajos de fondo conservan el valor del rol aunque reciban la misma conexión del pool. Una ruta que exporta o importa una planilla entera lo amplía a `LongRequestStatementSeconds` (30 s) con `[LongRunningStatements]`, y el alcance de reportes fija el suyo con `SET LOCAL statement_timeout` (`CapabilityReadOnlyScope`); un listado nunca lo amplía; `ShortQueryTimeout` (3 s) sigue como el tope más corto de dos listas.
 6. **Asíncrono de punta a punta y un camino caliente liviano:** nada bloquea sobre un `Task`; lo que corre por cada pedido o evento de un stream usa `OperationLog.RunQuietAsync` y lee `CacheTagVersions` una sola vez por pedido ([cache](cache.md)).
-7. **El front no baja todas las páginas ni precarga a ciegas:** un selector remoto pasa `open` a `useResourceOptions` para no pedir con el diálogo cerrado.
+7. **El front evita pedidos ocultos.** Si el selector queda montado al cerrar el diálogo, condicioná `useResourceOptions` a la apertura y a los permisos. Si se monta al abrir o siempre está visible, puede consultar al montarse.
 8. **Tiempo real por señal, nunca por reloj** ([ADR 0078](../decisions/0078-avisos-en-vivo-por-sse.md)): los cambios llegan por SSE (`GET /api/live-notices` y `GET /api/platform/live-notices`); sin Redis, un `event: resync` cada 30 segundos hace de respaldo.
 9. **La escala se diseña antes de programar:** el plan de la etapa (`/plan-etapa`) y el revisor «Volumen y escala» de `.agents/workflows/etapa.js` pasan cada flujo nuevo por las preguntas de abajo. Un diseño que falla una se cambia en el plan, no en el código.
 
@@ -40,7 +40,7 @@
 | Llamar a un proveedor dentro de `ExecuteInTransactionAsync` | retiene conexión y bloqueos | `NoExternalCallInsideTransactionTests` |
 | Un trabajo recurrente que recorre todas las organizaciones sin descubrir antes cuáles | su costo crece con el total | `ScheduledJobDiscoveryArchitectureTests` |
 | `refetchInterval` o `for (let page = 1; ; page++)` en el front | sondeo por reloj y descargas enteras | `datos-y-api-guard.test.ts` |
-| `useResourceOptions` sin `open`, o `EventSource` con el token en la dirección | pedidos ocultos y token en los logs | la revisión (ningún test) |
+| Consultar opciones con el selector oculto o enviar un token en la URL de `EventSource` | genera pedidos inútiles o expone credenciales en los logs | el arnés del front avisa al reconocer apertura y consulta incondicional. Frena parámetros de autenticación explícitos en `new EventSource`. Revisá las URL armadas en otro lugar |
 | Verificar un cupo y escribir en un paso aparte | dos pasan a la vez | la revisión (ningún test) |
 
 ## Copiá de

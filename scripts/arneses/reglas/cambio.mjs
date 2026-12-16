@@ -1,7 +1,7 @@
 import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { git } from '../comun/git.mjs';
-import { inspeccionar } from './reglas.mjs';
+import { esConfiguracion, inspeccionar } from './reglas.mjs';
 import { esDocumento, revisarDocumento, revisarDestinos } from './documentacion.mjs';
 import { detectorDeCopias } from './duplicacion.mjs';
 import { esControlador } from './http.mjs';
@@ -29,7 +29,8 @@ const marcasController = [
 // Los tickets ya tienen el texto y un diff -U0. El hook reconstruye el texto del índice
 // desde el propio parche, sin leer archivos del directorio de trabajo ni lanzar Git por archivo.
 export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorDeCopias()) {
-  if (!esFuente(archivo)) return [];
+  const configuracion = esConfiguracion(archivo);
+  if (!esFuente(archivo) && !configuracion) return [];
   const nuevas = new Set(), bajas = new Set();
   const prueba = archivo.startsWith('tests/');
   if (prueba && !/\b(?:Skip|Moq|NSubstitute|FluentAssertions|Sleep|UtcNow|Now|Today|None)\b|\basync\s+void\b/.test(texto)) return [];
@@ -37,7 +38,7 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
   const avisos = [];
   let bloque;
   function cerrarBloque() {
-    if (prueba || !bloque?.quita.length) {
+    if (configuracion || prueba || !bloque?.quita.length) {
       bloque = null;
       return;
     }
@@ -98,14 +99,24 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;
     return 0;
   },codigos);
-  return prueba ? controles : [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
+  return prueba || configuracion ? controles : [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
+}
+
+// Solo la ruta de una salida nueva. No abrimos adjuntos, informes ni logs para clasificarla.
+export function revisarSalida(archivo) {
+  if (!archivo.startsWith('docs/manual/') && !/\.(?:cs|csproj|resx|mjs)$/i.test(archivo) &&
+      /(?:\.(?:log|binlog|trx)$|(?:^|\/)(?:TestResults|evidencias?|recibos|logs)\/)/i.test(archivo))
+    return [{archivo,linea:1,tipo:'documentacion',aviso:true,
+      real:'Si es una salida de ejecución, dejala en .local/ y prepará solo las fuentes.'}];
+  return [];
 }
 
 export async function controlar(raiz, revisiones = ['--cached']) {
+  const altas = await git(raiz,['diff','--no-renames','--name-only','-z','--diff-filter=A',...revisiones,'--']);
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
     '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACDMR','-U9999999', ...revisiones,
-    '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(exclude)**/Migrations/**']);
-  const salida = [], recursos = [], documentos = [];
+    '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(icase,glob)**/appsettings*.json',':(exclude)**/Migrations/**']);
+  const salida = altas.split('\0').flatMap(revisarSalida), recursos = [], documentos = [];
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);
@@ -129,8 +140,8 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     if (esRecurso(ruta))
       recursos.push({archivo:ruta,antes:anterior === ruta ? version('-') : '',
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
-    if (ruta && esFuente(ruta) && filas.length) {
-      const catalogo = ruta.startsWith('src/') ? await codigos(filas.filter(l => l.startsWith('+')).join('\n')) : undefined;
+    if (ruta && (esFuente(ruta) || esConfiguracion(ruta)) && filas.length) {
+      const catalogo = ruta.startsWith('src/') && esFuente(ruta) ? await codigos(filas.filter(l => l.startsWith('+')).join('\n')) : undefined;
       salida.push(...revisarArchivo(ruta,version('+'),parche,catalogo,copias));
     }
   }

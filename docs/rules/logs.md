@@ -29,7 +29,7 @@
 | Registrar el pedido entero, códigos de acceso, tokens, enlaces de ingreso, contraseñas, correos o teléfonos completos | son secretos o datos personales. El código de error de negocio sí sirve para diagnosticar | el arnés avisa por argumentos reconocibles. `SensitiveToStringLoggingTests` verifica el `ToString` de los pedidos sensibles. El resto requiere revisión |
 | Entregar una excepción al proveedor de logs o registrar su mensaje | el mensaje puede traer datos personales o de la base | `OperationLogTests` (unitario), `QueuedMessageRunnerTests` |
 | Una métrica etiquetada por organización, por empresa o por un dato de un mensaje | multiplica las series y expone datos | `MetricTagsTests` |
-| `Include Error Detail` en la cadena de conexión | vuelca los valores de la fila en el error | la revisión (ningún test) |
+| Activar `Include Error Detail` | una falla puede exponer los valores de la fila | el arnés frena activaciones explícitas en `appsettings*.json` y C# sin imprimir la cadena. Revisá también la configuración externa |
 | Un bucle periódico propio con catches parciales | puede detener el host | `BackgroundExecutionArchitectureTests` |
 ## Copiá de
 - `Application/Common/Logging/OperationLog.cs`

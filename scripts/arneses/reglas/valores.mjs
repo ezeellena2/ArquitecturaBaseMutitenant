@@ -60,6 +60,12 @@ function redondeos(archivo, codigo, marcar) {
     const llamada = argumentos(codigo,m.index+m[0].length);
     if (!llamada) continue;
     const {args,fin} = llamada;
+    const monto = /\b(?:amount|price|cost|total|subtotal|balance)\b/i.test(args[0]);
+    const escalaFija = /^(?:(?:digits|decimals)\s*:\s*)?\d+$/.test(args[1] ?? '');
+    if (monto && escalaFija && args.length === 3) {
+      marcar(m.index,fin-m.index,numero,'Si es dinero, usá Money.Round con los decimales del catálogo aunque ya indiques el modo de redondeo.',true);
+      continue;
+    }
     if (/\bMidpointRounding\s*\.\s*ToEven\b/.test(args.at(-1))) {
       if (!archivo.endsWith('.Domain/Forms/FormFormulaEvaluator.cs'))
         marcar(m.index,fin-m.index,numero,'Revisá el redondeo al par. Las fórmulas de Formularios lo usan de forma explícita. Money usa AwayFromZero.',true);
@@ -69,7 +75,7 @@ function redondeos(archivo, codigo, marcar) {
     const escala = args.length === 2 && /^(?:\w+\.)*(?:digits|decimals|minorUnits|precision|scale)$/i.test(args[1]);
     if (args.length !== 1 && !escala && !(args.length === 2 && /^(?:(?:digits|decimals)\s*:|\d+$)/.test(args[1]))) continue;
     const decimal = m[1] !== 'Math' || /^[-+]?\d[\d_]*(?:\.\d+)?[mM]$/.test(args[0]);
-    if (decimal || /\b(?:amount|price|cost|total|subtotal|balance)\b/i.test(args[0]))
+    if (decimal || monto)
       marcar(m.index,fin-m.index,numero,'Indicá MidpointRounding al redondear decimales. Para dinero usá Money.Round con los decimales del catálogo.',!decimal || escala);
   }
 }
@@ -86,5 +92,9 @@ export function revisarValores(archivo, codigo, buscar, marcar) {
   if (codigo.includes('Log')) logs(codigo,marcar);
   if (/DateTime|TimeZoneInfo|ToLocalTime|GetLocalNow/.test(codigo)) fechas(buscar);
   if (archivo.includes('.Domain/') && codigo.includes('Entity')) propiedades(codigo,marcar);
-  if (codigo.includes('Round')) redondeos(archivo,codigo,marcar);
+  if (codigo.includes('Round')) {
+    redondeos(archivo,codigo,marcar);
+    buscar(/\b(?:money|price|amount|balance)\s*\.\s*Round\s*\(\s*(?:minorUnits\s*:\s*)?\d+\s*\)/gi,
+      numero,'Si es dinero, pasá a Round los decimales de la moneda del catálogo.',true);
+  }
 }

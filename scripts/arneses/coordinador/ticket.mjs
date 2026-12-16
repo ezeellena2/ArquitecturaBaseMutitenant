@@ -5,7 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
-import { describir, revisarArchivo } from '../reglas/cambio.mjs';
+import { describir, revisarArchivo, revisarSalida } from '../reglas/cambio.mjs';
+import { esConfiguracion } from '../reglas/reglas.mjs';
 import { detectorDeCopias } from '../reglas/duplicacion.mjs';
 import { esDocumento, revisarDocumento } from '../reglas/documentacion.mjs';
 import { esRecurso, revisarRecursos } from '../reglas/recursos.mjs';
@@ -163,8 +164,10 @@ async function inspeccionarCambios(roots, cambios) {
     if (front) fuentes.push({ruta:rel,texto:bytes?.toString() ?? null,diff});
     else errores.push(...revisarLineas(ruta,agregado));
     if (repo === 'back' && esRecurso(rel)) recursos.push({archivo:rel,despues:bytes?.toString() ?? ''});
-    if (repo === 'back' && bytes && rel.endsWith('.cs')) {
-      const catalogo = rel.startsWith('src/') ? await codigos(agregado) : undefined;
+    if (repo === 'back' && existe && (!diff || /^new file mode /m.test(diff)))
+      avisos.push(...revisarSalida(rel).map(describir));
+    if (repo === 'back' && bytes && (rel.endsWith('.cs') || esConfiguracion(rel))) {
+      const catalogo = rel.startsWith('src/') && rel.endsWith('.cs') ? await codigos(agregado) : undefined;
       for (const h of revisarArchivo(rel,bytes.toString(),diff,catalogo,copias))
         (h.aviso ? avisos : errores).push(describir(h));
     }

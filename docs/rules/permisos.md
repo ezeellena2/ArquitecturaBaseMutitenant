@@ -40,7 +40,7 @@
 |---|---|---|
 | Autorizar por rol, con `IsInRole` o con una política manual de `[Authorize]` | cada organización define sus roles. Los atributos de permiso generan la política adecuada | el [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) detecta esos usos y avisa si se retira un permiso o se escribe su clave a mano |
 | Un permiso fuera de su catálogo o sin sus textos | no se podría asignar ni mostrar | `PermissionTextsTests`, `PermissionInclusionsTests` |
-| Prefijar los de la organización (`tenant.users.read`) o sumar uno que ninguna ruta usa | el acceso lo dice `[Access]` | la revisión (ningún test) |
+| Prefijar los permisos de organización con `tenant.` o agregar permisos sin uso | el catálogo define el alcance. Cada permiso debe proteger una operación real | el arnés frena el prefijo en constantes de `Permissions.cs`. `PermissionTextsTests` verifica traducciones. Revisá el uso efectivo, incluidos los permisos de operaciones sin ruta propia |
 | Decidir el acceso solo en el front | el back es el que protege | `RouteIsolationMatrixTests` |
 | Dar o quitar lo que no se tiene, o actuar sobre alguien con más permisos | escalaría privilegios | `DelegatedAdministrationTests` |
 | Un permiso para el asistente, o una acción con un requisito distinto del de su ruta | la IA haría lo que la persona no puede | `AssistantActionDeclarationTests` |

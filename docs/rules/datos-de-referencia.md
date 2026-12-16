@@ -39,8 +39,8 @@ public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
 | Fijar códigos de catálogo en una lista, comparación, constante, `switch` o `enum` | se desalinea del catálogo | el [arnés del cambio](../guides/reglas-del-cambio.md) frena literales reconocidos y declaraciones de enums en C# productivo. `ReferenceDataHardcodeTests` también cubre miembros de enums, código compilado y JSON |
 | Editar a mano un JSON generado | lo pisa la próxima generación | `generar.test.mjs` (compara la salida byte a byte) |
 | Guardar un offset o un texto ya formateado | cambia con la fecha y la cultura | la revisión (ningún test) |
-| Una lista de opciones escrita en un componente del front | el selector sale del catálogo | la revisión (ningún test) |
-| Los decimales de una moneda escritos a mano (`Math.Round(x, 2)` sobre un monto) | cada moneda tiene los suyos | la revisión (ningún test) |
+| Escribir en el front una lista fija de opciones del catálogo | puede quedar desactualizada | `format-usage.test.ts` detecta listas y switch. El arnés del front avisa por códigos en listas y opciones con `code`, `id` o `value` |
+| Fijar la cantidad de decimales de un monto | cada moneda tiene su precisión | `MoneyTests` verifica el redondeo con distintas precisiones. El arnés de números y moneda avisa por escalas fijas en montos reconocibles, incluso con modo explícito |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|

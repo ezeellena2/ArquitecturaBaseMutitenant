@@ -42,7 +42,7 @@ Con la implementación, creá o actualizá la ficha funcional con la matriz real
 | Un documento que nadie enlaza | no lo encuentra ni una persona ni un agente | el detector `huerfanos` de `estado-docs` |
 | Que un vivo anuncie algo de una etapa que ya cerró | un vivo cuenta lo que existe hoy | el detector `futuro` de `estado-docs` |
 | Repetir un dato en dos documentos | se corrige uno y el otro queda mintiendo: se enlaza el que manda | la revisión (ningún test) |
-| Guardar evidencia en el repo: actas, recibos, informes de corrida o logs | va a `.local/` | la revisión (ningún test) |
+| Guardar actas, recibos, informes de corrida o logs en el repo | las salidas locales van a `.local/` | el arnés avisa al agregar `.log`, `.binlog`, `.trx` o archivos bajo `TestResults`, `evidencia`, `evidencias`, `recibos` y `logs`. Excluye el manual. Revisá el propósito de cada archivo |
 | Tomar como regla un `insumo` o algo `cerrado` | ya no cuenta lo que existe | la revisión (ningún test) |
 ## Copiá de
 - `docs/features/roles.md`, para una ficha funcional.

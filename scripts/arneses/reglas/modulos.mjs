@@ -36,9 +36,17 @@ function revisarController(modulo,codigo,buscar,marcar) {
   }
 }
 
-export function revisarModulos(archivo,codigo,buscar,marcar) {
+export function revisarModulos(archivo,codigo,buscar,marcar,texto) {
   if (archivo.endsWith('.Api/Program.cs')) return;
   const propio = /(?:\/Modules\/|\.Domain\/)(\w+)\//.exec(archivo)?.[1];
+  if (propio !== 'WhatsApp' && /whatsapp/i.test(texto)) {
+    const uso = /\b(?:channel\s*(?:==|!=|is\s+(?:not\s+)?)\s*|_?config(?:uration)?\s*\[\s*|Get(?:Section|RequiredSection|Value(?:<\w+>)?)\s*\(\s*)@?"[^"]*"/gi;
+    for (const m of codigo.matchAll(uso)) {
+      const clave = texto.slice(m.index+m[0].indexOf('"')+1,m.index+m[0].length-1);
+      if (/^whatsapp(?::|$)/i.test(clave))
+        marcar(m.index,m[0].length,'modulos','Revisá la dependencia del canal. Su configuración y sus decisiones pertenecen al módulo de WhatsApp.',true);
+    }
+  }
   if (codigo.includes('ArquitecturaBaseMultitenant.')) {
     for (const m of codigo.matchAll(referencia)) {
       const destino = m[1] ?? m[2];

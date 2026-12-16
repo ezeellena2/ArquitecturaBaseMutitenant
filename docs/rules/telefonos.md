@@ -36,7 +36,7 @@ return phone.Value;
 | Interpretar texto de entrada solo con `PhoneNumber.Create` | tras recortar bordes solo verifica `+` y de 8 a 15 dígitos ASCII sin cero inicial | el arnés avisa ante llamadas directas con datos del pedido en Application |
 | Guardar el país aparte del número | sale del número | la revisión (ningún test) |
 | Validar con una expresión regular propia | lo decide libphonenumber | el arnés avisa ante usos de `Regex.IsMatch` o `PhoneNumberUtil` en Application |
-| Emojis de banderas | en Windows no se ven | la revisión (ningún test) |
+| Emojis de banderas en teléfonos | pueden verse como letras en lugar de la bandera | el arnés del front frena pares de indicadores regionales en literales de teléfono. `countries.test.ts` y `CountryFlag.failure.test.tsx` comprueban la carga del SVG y su respaldo |
 | Loguear un número completo | es un dato personal | la revisión (ningún test) |
 | Un `PhoneUsage` o un error del núcleo que nombre WhatsApp | el núcleo no conoce los módulos | `CoreTextsNeutralTests` (los textos), la revisión |
 | Una lista de países o prefijos escrita a mano | salen de los datos de referencia | `ReferenceDataHardcodeTests` |

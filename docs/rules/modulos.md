@@ -35,7 +35,7 @@
 | Qué | Por qué | Lo frena |
 |---|---|---|
 | Referenciar un módulo desde el núcleo o desde otro módulo | ambos deben compilar si se retira | el [arnés del cambio](../guides/reglas-del-cambio.md) reconoce referencias con el namespace completo, incluidos los cuatro dominios opcionales actuales. `ModuleIsolationTests` revisa los tipos compilados |
-| `if (channel == "whatsapp")` en el núcleo, o leer `WhatsApp:*` fuera de `Modules/WhatsApp` | el núcleo no conoce canales | la revisión (ningún test) |
+| Decidir por `channel == "whatsapp"` en el núcleo o leer `WhatsApp:*` fuera del módulo y su composición | la implementación del canal pertenece al módulo | `ModuleIsolationTests` controla dependencias de tipos. El arnés avisa por comparaciones y lecturas de configuración literales fuera de WhatsApp y de `Api/Program.cs` |
 | Mezclar en un controller la ruta global instalada y la habilitación por organización, u omitir ambas | la disponibilidad depende del tipo de ruta | el arnés revisa la declaración y `ModuleControllersTests` comprueba el catálogo, la categoría y los permisos de las rutas globales |
 | Un texto del núcleo que nombra un módulo | quedaría al quitarlo | `CoreTextsNeutralTests` |
 | Algo de afuera que usa el módulo y no figura en su guía de retiro | el retiro rompería el build | `ModuleRemovalGuideTests` |

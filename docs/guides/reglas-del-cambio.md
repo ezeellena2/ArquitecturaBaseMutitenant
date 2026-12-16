@@ -15,6 +15,44 @@ Cada ficha tiene al menos un control automático. Una sola ficha puede reunir va
 
 Para ubicar controles pendientes en el back, buscá `ningún test` en las tablas de las [fichas](../rules/README.md). Es una marca de revisión manual. Una misma fila puede reunir más de un caso y tener cobertura parcial en otro control. Para decidir qué automatizar primero, priorizá el aislamiento, los permisos, los reintentos y el tratamiento de datos personales.
 
+## Los 13 casos de revisión manual
+
+Los 13 casos pertenecen a fichas que ya existían. API HTTP y multitenancy comparten el control de rutas y generan un solo diagnóstico. El arnés corre en el repositorio donde se hace el cambio, incluso cuando la regla se explica en la ficha del otro.
+
+| Caso y repositorio | Qué detecta el arnés | Qué sigue requiriendo una prueba o revisión |
+|---|---|---|
+| 1 y 2 · Rutas y multitenancy · back | **Error** por segmentos de acceso como `api/business` y `api/consumer`, o por un tenant privado en un atributo de ruta | `api/platform/tenants` identifica un recurso administrado. Probá los permisos y el aislamiento con otra organización. |
+| 3 · Permisos · back | **Error** por una constante con prefijo `tenant.` en `Permissions.cs` | El test de textos exige ambos idiomas. Revisá qué operación consume el permiso, incluso si carece de ruta propia. |
+| 4 · Listas de referencia · front | **Aviso** por listas literales de monedas, países, zonas, culturas o tipos fiscales, incluidas opciones con `code`, `id` o `value` | Confirmá el origen del catálogo. `format-usage.test.ts` también busca listas y ramas de `switch` en el proyecto completo. |
+| 5 · Moneda · back | **Aviso** por una escala numérica fija en un posible monto, aun con modo explícito de redondeo | `MoneyTests` prueba el cálculo. Revisá que la precisión venga de la moneda elegida. |
+| 6 · Evidencias · back | **Aviso** al agregar logs, resultados de pruebas o archivos en carpetas de evidencia. Para clasificarlos se usa la ruta | Guardá las salidas en `.local/`. Las capturas del manual quedan fuera de este aviso. |
+| 7 · Logs · back | **Error** al activar explícitamente `Include Error Detail` en C# o `appsettings*.json`. El mensaje omite la cadena de conexión | Revisá también las opciones que llegan desde el entorno. |
+| 8 · Módulos · back | **Aviso** por comparaciones de canal o lecturas literales de configuración de WhatsApp fuera de su módulo y de la composición | `ModuleIsolationTests` comprueba dependencias entre tipos. Al retirar el módulo, probá el flujo que queda. |
+| 9 · Opciones y eventos · front | **Aviso** por una consulta incondicional con estado de apertura. **Error** si la URL de `new EventSource` contiene un parámetro explícito de autenticación | Verificá cuándo se monta el selector y cómo se construyen las URL indirectas. El mensaje omite la dirección. |
+| 10 · Errores · back | **Aviso** por interpolar datos en el respaldo del dominio o asignar `error.Description` directamente a `detail` o `message` en un controller | Un respaldo fijo en inglés es válido. Si falta la traducción puede llegar al usuario. Comprobá el texto localizado y el respaldo. |
+| 11 · Banderas · front | **Error** por emojis de países en literales de teléfono o atributos de un campo telefónico | Probá el SVG y el código de país accesible si la imagen falla. |
+| 12 · Persistencia · back | **Aviso** ante dependencias de persistencia en un validador de entrada | Revisá las llamadas indirectas y comprobá que la unicidad se resuelva dentro de la transacción. |
+| 13 · Validación de teléfono · back | **Aviso** por el parser o reglas de formato telefónico en el validador | El validador puede exigir un valor. El servicio interpreta el número con el país y el uso correspondientes. |
+
+### Cuándo tiene sentido consultar opciones
+
+Un diálogo para asignar empresas puede seguir montado aunque esté cerrado. En ese caso la consulta debe esperar. Si el selector se crea recién al abrirlo, su montaje ya limita el pedido.
+
+```mermaid
+flowchart TD
+  A["Selector de empresas"] --> B{"¿Se monta al abrir o siempre se ve?"}
+  B -->|Sí| C["Puede consultar al montarse"]
+  B -->|No| D{"¿La consulta depende de la apertura?"}
+  D -->|Sí| E["Comprobá también el permiso"]
+  D -->|No| F["Aviso · revisá useResourceOptions"]
+  F --> G["Pasá la condición al segundo argumento"]
+  G --> E
+  style C fill:#dcfce7,stroke:#15803d,color:#14532d
+  style F fill:#fef3c7,stroke:#b45309,color:#78350f
+```
+
+En el navegador, cerrá el diálogo y comprobá que no siga pidiendo opciones. Abrilo, buscá una empresa y verificá que solo lleguen las opciones que podés elegir.
+
 ## Qué pasa cuando hacés un commit
 
 ```mermaid
@@ -72,10 +110,10 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 | [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
 | [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
 | [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
-| [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` directo fuera de la capa de API, acceder a `localStorage` fuera de los adaptadores o configurar sondeo periódico con un intervalo numérico | Cancelación, reintentos, contrato y cambio de organización |
+| [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` fuera de los adaptadores, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
 | [Errores](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/errores.md) | Buscar palabras en `error.detail` con `includes` o construir `new ApiError` fuera de la capa de API | Mensaje y recuperación según el código devuelto |
 | [Formatos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formatos.md) | Usar `toFixed` o `new Date` fuera de los formatos y el tiempo compartidos | Zona, moneda y valores vacíos en pantalla |
-| [Teléfonos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/telefonos.md) | Usar un input de tipo `tel` fuera de `PhoneField` | Número enmascarado, cambio de país y error del servidor |
+| [Teléfonos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/telefonos.md) | Usar un input de tipo `tel` fuera de `PhoneField` o un emoji de bandera en un campo de teléfono | Número enmascarado, cambio de país y error del servidor |
 | [Formularios](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/formularios.md) | Fijar un `maxLength` numérico en un área o módulo o usar una fecha HTML cruda | Que un error o un conflicto conserve lo escrito |
 | [Paginado y listados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/paginado-y-listados.md) | Llamar a `useInfiniteQuery` fuera de `useCursorList` | Cambio de filtro, última página y respuestas fuera de orden |
 | [Textos y traducciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/textos-y-traducciones.md) | Escribir texto visible directamente en JSX o cambiar una clave sin su pareja en español e inglés | Plurales, contexto y vocabulario en ambos idiomas |

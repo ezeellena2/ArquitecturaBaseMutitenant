@@ -18,6 +18,8 @@ const vinculos = infra+'Modules/WhatsApp/Persistence/WhatsAppConversationLinkRep
 // literales concretos de filtros, SQL, claves, horarios, formatos y catálogos.
 export const literal = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^\n'\\]|\\.)*'|"{3}[\s\S]*?"{3}|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"/g;
 const ocultar = valor => valor.replace(/[^\n]/g, ' ');
+export const esConfiguracion = archivo => /(?:^|\/)appsettings(?:\.[^/]+)?\.json$/i.test(archivo);
+const detalle = 'Desactivá Include Error Detail para que una falla de PostgreSQL no exponga valores de la fila.';
 
 export function inspeccionar(archivo, texto, tocada, codigos) {
   const hallazgos = [];
@@ -42,10 +44,21 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
   }
 
   const prueba = archivo.startsWith('tests/');
+  const configuracion = esConfiguracion(archivo);
   const produccion = !prueba && /\.(?:Domain|Application|Infrastructure|Api)\//.test(archivo);
   const sql = [], clavesYHorarios = [], formatos = [];
   const codigo = texto.replace(literal, (valor, posicion) => {
     if (prueba || valor.startsWith('/') || valor.startsWith("'")) return ocultar(valor);
+    if (/include\s*error\s*detail/i.test(valor)) {
+      const cadena = valor.replace(/^@?"+|"+$/g,'');
+      if (/(?:^|;)\s*include\s*error\s*detail\s*=\s*['"]?(?:true|yes|1)['"]?\s*(?:;|$)/i.test(cadena))
+        marcar(posicion,valor.length,'logs',detalle);
+      if (configuracion && /^include\s*error\s*detail$/i.test(cadena)) {
+        const activo = /^\s*:\s*(?:true|"true")/i.exec(texto.slice(posicion+valor.length));
+        if (activo) marcar(posicion,valor.length+activo[0].length,'logs',detalle);
+      }
+    }
+    if (configuracion) return ocultar(valor);
     if (produccion && /^@?"AR-(?:CUIT|CUIL|DNI)"$/.test(valor))
       marcar(posicion,valor.length,'identificacion-fiscal','Resolvé el tipo fiscal habilitado con ITaxIdTypeCatalog en vez de fijar el código en C#.');
     else if (produccion && codigos?.has(valor.slice(valor.startsWith('@') ? 2 : 1,-1)))
@@ -58,14 +71,17 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     return '"' + ocultar(valor.slice(1,-1)) + '"';
   });
 
+  if (configuracion) return hallazgos;
   if (prueba) {
     revisarPruebas(archivo,codigo,buscar,marcar);
     return hallazgos;
   }
+  if (codigo.includes('IncludeErrorDetail'))
+    buscar(/\bIncludeErrorDetail\s*=(?!=)\s*true\b/g,'logs',detalle);
   if (/AuditEntr/.test(codigo) || sql.length) auditoria(archivo, codigo, sql, marcar, buscar);
   if (codigo.includes('IgnoreQueryFilters')) multitenancy(archivo, codigo, marcar);
   if (/SaveChanges|ExecuteUpdate|ExecuteDelete|BeginTransaction/.test(codigo)) guardado(archivo, codigo, marcar, buscar);
-  revisarHttp(archivo, codigo, buscar, marcar);
+  revisarHttp(archivo, codigo, buscar, marcar, texto);
   revisarOperaciones(archivo, codigo, sql, buscar, marcar);
   if (produccion) {
     for (const {valor,posicion} of clavesYHorarios) revisarLiteral(archivo,valor,posicion,codigo,marcar);
@@ -76,7 +92,7 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     revisarTextos(archivo,codigo,buscar,marcar);
     revisarListados(archivo,codigo,buscar,marcar);
     revisarArquitectura(archivo,codigo,buscar,marcar);
-    revisarModulos(archivo,codigo,buscar,marcar);
+    revisarModulos(archivo,codigo,buscar,marcar,texto);
   }
   return hallazgos;
 }

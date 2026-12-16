@@ -38,8 +38,8 @@ internal sealed class CreateRoleRequestValidator : AbstractValidator<CreateRoleR
 | Validar el pedido en un contrato HTTP, en el controller o dentro de la transacción | Application valida los datos de entrada. El enlace HTTP y las reglas que requieren la base cumplen funciones distintas | [arnés de reglas](../../scripts/arneses/README.md#reglas-del-cambio) y `ControllerInputContractTests` para la capa HTTP. El orden dentro del servicio se revisa en el caso de uso |
 | Inyectar un `IValidator<T>` o construir un validador en un servicio | hay una sola entrada de validación | `InjectedValidatorTests` |
 | Una regla sin mensaje propio o con `.WithMessage("texto")` literal | el mensaje quedaría sin traducir | `ValidationMessageTests` comprueba que haya mensaje. El arnés detecta literales y avisa ante interpolaciones |
-| Unicidad o existencia en el validador | necesitan la base: van en el servicio, como `Error` | la revisión (ningún test) |
-| Validar un teléfono en el validador | lo decide el servicio con `IPhoneNumberParser` | la revisión (ningún test) |
+| Consultar la base para comprobar unicidad o existencia en el validador | el servicio aplica la regla dentro de la transacción y devuelve un `Error` | el arnés avisa por dependencias de persistencia en validadores de entrada. Revisá las llamadas indirectas |
+| Interpretar o validar el formato telefónico en el validador | puede exigir el dato. El servicio interpreta el número con `IPhoneNumberParser` | el arnés avisa por el parser y por reglas de formato reconocibles sobre el teléfono. `PhonePropertyTests` verifica los tipos del dominio |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|

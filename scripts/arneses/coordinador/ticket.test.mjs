@@ -399,6 +399,21 @@ test('una comprobación dirigida de Node funciona sin Jira ni proveedor', async 
   assert.match(await ejecutar(['verificar',key]),/verificados/i);
 });
 
+test('la reserva revisa la configuración sin revelar valores y avisa por una salida nueva',async t=>{
+  const {ejecutar,poner} = await entorno(t);
+  const config = 'back/src/App.Api/appsettings.json', registro = 'back/docs/evidencias/salida.json';
+  await ejecutar(['iniciar',key,config,registro]);
+  await poner(config,'{"Db":"Host=x;Password=privado;Include Error Detail=true"}');
+  await poner(registro,'{}');
+  await assert.rejects(ejecutar(['revisar',key]),e=>{
+    assert.match(e.message,/appsettings.json:1 · logs/);
+    assert.doesNotMatch(e.message,/privado/);
+    return true;
+  });
+  await poner(config,'{"Db":"Host=x;Include Error Detail=false"}');
+  assert.match(await ejecutar(['revisar',key]),/Aviso.*salida.json:1 · documentacion/);
+});
+
 test('un ticket usa las reglas de pruebas y documentación una sola vez, sin exigir corregir deuda de otro párrafo',async t=>{
   const {ejecutar,poner}=await entorno(t);
   const plan='back/docs/plans/plan.md';

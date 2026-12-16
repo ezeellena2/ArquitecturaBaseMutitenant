@@ -57,7 +57,7 @@ test('redondeos distingue decimal de píxeles, modos variables y la fórmula de 
   for (const uso of ['decimal.Round(amount)', 'Decimal.Round(Calculate(x, y), 2)', 'Math.Round(1.225m, 2)',
     'decimal.Round(value, decimals: 3)'])
     assert.deepEqual(revisar(uso), [[numero,false,1]],uso);
-  for (const uso of ['Math.Round(width * scale)', 'decimal.Round(value, mode)', 'Math.Round(amount, 2, mode)',
+  for (const uso of ['Math.Round(width * scale)', 'decimal.Round(value, mode)', 'Math.Round(width, 2, mode)',
     'decimal.Round(value, MidpointRounding.AwayFromZero)', 'money.Round(minorUnits)'])
     assert.deepEqual(revisar(uso), [],uso);
   assert.deepEqual(revisar('Math.Round(price.Amount, 2)'), [[numero,true,1]]);

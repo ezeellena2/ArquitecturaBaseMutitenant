@@ -35,7 +35,7 @@
 | Una ruta sin `[Access]` ni `[PublicSite]`, o `[PublicSite]` con Business o Platform | el acceso queda ambiguo | `AccessDeclarationTests` |
 | `[PublicSite]` en el dominio principal (el directorio es `[AllowAnonymous]`) | lo público responde solo en un subdominio publicado | `RouteIsolationMatrixTests` |
 | Que una empresa lea la cuenta o el espacio personal de una persona, o 403 por un recurso ajeno | solo ve la copia compartida; el 403 revela que existe | `RouteIsolationMatrixTests` |
-| «tenant» en una ruta | el acceso lo declara `[Access]` ([api-http](api-http.md)) | la revisión (ningún test) |
+| Elegir el tenant activo con un segmento o parámetro de ruta | el alcance privado sale del claim. Plataforma puede identificar la organización que administra | el arnés informa una sola vez bajo [api-http](api-http.md). Las pruebas de aislamiento comprueban el alcance efectivo |
 
 | Excepción | Dónde | Motivo |
 |---|---|---|
