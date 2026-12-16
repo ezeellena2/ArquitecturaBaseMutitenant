@@ -25,6 +25,58 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 public sealed class FileTransportCutoverTests
 {
     [Fact]
+    public async Task File_cutover_script_checks_the_inventory_and_never_toggles_on_replay()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        var path = Path.Combine(AppContext.BaseDirectory, "despliegue", "cambiar-ruta-archivos.sql");
+        var script = await File.ReadAllTextAsync(path, ct);
+        await using var read = admin.CreateCommand("SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'");
+        var lineage = Assert.IsType<Guid>(await read.ExecuteScalarAsync(ct));
+
+        await RejectAsync(1, "rabbitmq", Guid.NewGuid());
+        await RejectAsync(1, "invalid", lineage);
+        await RejectAsync(1, "wolverine", lineage);
+        await ChangeAsync(1, "rabbitmq", lineage);
+        await RejectAsync(1, "rabbitmq", lineage);
+        await RejectAsync(1, "wolverine", lineage);
+        await RejectAsync(2, "rabbitmq", lineage);
+        await ChangeAsync(2, "wolverine", lineage);
+        await RejectAsync(2, "wolverine", lineage);
+        await using var route = admin.CreateCommand("""
+            SELECT generation=3 AND NOT rabbit AND origin='local' FROM dispatch.routes WHERE family='files'
+            """);
+        Assert.Equal(true, await route.ExecuteScalarAsync(ct));
+
+        async Task RejectAsync(int generation, string target, Guid expected)
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync(generation, target, expected));
+            Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
+        }
+
+        async Task ChangeAsync(int generation, string target, Guid expected)
+        {
+            await using var db = await admin.OpenConnectionAsync(ct);
+            await using var tx = await db.BeginTransactionAsync(ct);
+            await using var request = new NpgsqlCommand("""
+                CREATE TEMP TABLE file_cutover ON COMMIT DROP AS
+                SELECT current_database() AS db, 'local'::text AS origin, $1 AS lineage_id,
+                       $2::bigint AS generation, $3 AS target
+                """, db, tx);
+            request.Parameters.AddWithValue(expected);
+            request.Parameters.AddWithValue(generation);
+            request.Parameters.AddWithValue(target);
+            await request.ExecuteNonQueryAsync(ct);
+            await using var apply = new NpgsqlCommand(script, db, tx);
+            await apply.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+    }
+
+    [Fact]
     public async Task A_partial_batch_retries_only_live_files_and_rescues_the_survivors_on_the_original_route()
     {
         var ct = TestContext.Current.CancellationToken;

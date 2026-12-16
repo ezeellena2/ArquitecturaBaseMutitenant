@@ -42,6 +42,38 @@ SELECT current_setting('max_connections')::int
      - current_setting('superuser_reserved_connections')::int AS disponibles_para_usuarios;
 ```
 
+## Ensayo de activación y reversión de archivos
+
+**Solo en una base descartable.** La API elige la ruta en la transacción de negocio. El publicador y el receptor de RabbitMQ todavía se inician desde las pruebas. La salud de la API por sí sola no valida el transporte.
+
+1. Confirmar que todas las versiones que escriben respetan `dispatch.routes`. Verificar las colas quorum `dispatch.files` y `failed.files`, las credenciales separadas de ejecución, publicación y recepción, un publicador titular, suscripciones conectadas y una entrega de prueba de extremo a extremo en el entorno aislado. Conservar Wolverine en servicio.
+2. Inventariar los archivos por ID y organización. En Wolverine mirar la salida, la entrada (incluidos los `Scheduled`), las tablas de la cola y los fallidos. En RabbitMQ mirar listos, diferidos, en curso y fallidos. Usar la consulta de eventos de la sección siguiente para distinguir pendientes del outbox, confirmados y efectos terminados. Conciliar cualquier diferencia antes de cambiar la ruta.
+3. Leer el estado con el origen asignado al ensayo. Si la consulta no devuelve exactamente una fila, frenar. Para la orden usar la generación de **la ruta**, independiente de la del publicador.
+
+```sql
+SELECT current_database() AS db, o.origin, o.lineage_id, r.generation, r.rabbit
+FROM dispatch.routes r JOIN dispatch.dispatch_owner o
+  ON r.origin IS NULL OR r.origin = o.origin
+WHERE r.family = 'files' AND o.origin = '<origen>';
+```
+
+4. Usar una sesión operativa separada con permiso para crear tablas temporales, uso del esquema, lectura de la ruta y actualización de sus columnas `generation`, `rabbit` y `origin`. La lectura de `origin` y `lineage_id` del titular requiere también una política de lectura que deje ver el origen bajo RLS. No dar estos permisos de cambio a la API ni al transporte. Cargar una sola orden con los valores inventariados y destino explícito `rabbitmq` o `wolverine`. Ejemplo desde la raíz del repositorio en una sesión nueva de psql.
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE TEMP TABLE file_cutover ON COMMIT DROP AS
+SELECT '<base>'::text AS db, '<origen>'::text AS origin, '<linaje>'::uuid AS lineage_id,
+       '<generacion_de_ruta>'::bigint AS generation, '<destino>'::text AS target;
+\i scripts/despliegue/cambiar-ruta-archivos.sql
+COMMIT;
+```
+
+5. Verificar la nueva generación con la misma consulta y producir un lote de prueba. El [script](../../scripts/despliegue/cambiar-ruta-archivos.sql) rechaza órdenes vencidas o repetidas. Si hay error, ejecutar `ROLLBACK` y revisar el inventario. Ante un corte de conexión durante el commit, consultar la ruta antes de decidir. Nunca reenviar la orden con la generación siguiente a ciegas.
+6. Para revertir, repetir el inventario y elegir `wolverine` con la generación actual. Mantener el origen, el historial y ambos transportes hasta conciliar las bajas, los bytes y los efectos de cada encargo. El cambio solo afecta a encargos nuevos. No copiar pendientes entre colas ni deshacer migraciones. Si falla el consumo, volver las altas a Wolverine y recuperar los pendientes por su ruta original. Reservar la reapertura manual para pérdida comprobada del broker.
+
+**Cierre del ensayo.** Conciliar los IDs con las bajas físicas, los efectos y las confirmaciones. Una lectura inmediata de los contadores puede mostrar datos anteriores. Tras cerrar los adaptadores de prueba, verificar que no queden entregas listas, diferidas ni sin confirmar y revisar la cola de fallidos. Si falta un efecto o los estados no coinciden, investigar antes de reabrir encargos. Hacer estas lecturas solo durante la intervención.
+
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
 Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Volver la ruta de altas a Wolverine mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
