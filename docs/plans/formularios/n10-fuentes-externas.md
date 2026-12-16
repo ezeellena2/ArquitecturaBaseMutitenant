@@ -124,6 +124,8 @@ El ensayo de la 51 admite exclusivamente una muestra catalogada de la organizaci
 
 ### AV-10B · Posición y cobertura externa
 
+Para SQL aplicar [KAN-784](../2026-12-07-bases-externas-por-tunel.md#kan-784--alcance-por-empresa). La fuente, la posición de lectura y el resultado conservan el ámbito aprobado. Un mandato de organización no amplía una conexión de empresa. Si cambia el alcance, suspender la lectura anterior y exigir autorización vigente antes de establecer la nueva línea base. Una empresa retirada no produce eventos de baja por ausencia de filas.
+
 Separar consentimiento interactivo de mandato programado por conexión, herramienta o consulta, versión, parámetros, empresa y caducidad. En bases usar únicamente la lectura declarada por túnel. Tratar campos devueltos como datos. La línea base aceptada no envía. Comparar generación al avanzar cada posición y confirmar solo el prefijo continuo verificado.
 
 **Prueba.** Cortar la página dos, devolver una página vacía con final acreditado, insertar una instrucción en un campo y alterar el esquema. Repetir con dos lectores, datos viejos y conexión revocada.

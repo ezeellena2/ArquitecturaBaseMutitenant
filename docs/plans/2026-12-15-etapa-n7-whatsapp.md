@@ -110,6 +110,8 @@ Comparar lecturas con `RoleReadSource.cs` y datasets con `FormCatalogDatasetSour
 
 ## Verificación de la etapa n7-whatsapp
 
+Dentro de AV-07A, B1–B7 y F1–F3, probar en la misma bandeja una campaña en curso, una revisión manual de KAN-825 y un formulario fuera de ventana. Al retirar la plantilla entre vista previa y confirmación, no hay envío alternativo. La campaña no resuelve la entrada ni cambia la ventana. Verificar un único efecto al reentregar y conservar el emisor de Soporte.
+
 Cruzar AV-07A con los resultados de los dos carriles y el [criterio común de aceptación](2026-12-15-notificaciones-verificacion.md#aceptación-por-etapa). En la copia del corte, reproducir el recorrido de usuario y la pérdida de autoridad o el fallo indicado en la spec. Verificar efectos persistidos y efectos ausentes.
 
 Comparar Difusiones, campaña y conversación sobre un número propio. Cambiar la ventana entre selección y salida. Simular permiso perdido antes de abrir el chat. Certificación real solo con autorización y caso de prueba propio.

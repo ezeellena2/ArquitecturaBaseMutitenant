@@ -81,7 +81,7 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
    Guarda los identificadores para poder deshacer cada paso.
 3. La organización recibe **un solo comando**, `cloudflared service install <token del túnel>`, que se ve una vez, y lo pega en su servidor. Después carga el login SQL lector.
 4. Si un paso falla a mitad, se deshacen los anteriores. Cada recurso lleva en su nombre el id de la conexión, así un reintento no duplica nada (idempotencia).
-5. **La baja de la conexión o de la organización** borra en Cloudflare lo que se creó. Va por un mensaje de Wolverine con reintentos (0076), porque Cloudflare puede no responder en ese momento.
+5. **La baja de la conexión o de la organización** borra en Cloudflare lo que se creó. Va por el puerto común de mensajería con reintentos, porque Cloudflare puede no responder en ese momento.
 
 ## 6. Seguridad (vale para los dos modos)
 
@@ -92,7 +92,7 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
   - cada consulta corre dentro de una transacción que siempre termina en `ROLLBACK`.
 - **Cifrado:** `IPayloadProtector` con el propósito `ExternalDatabases.Credential.v1` y el subpropósito `{tenantId}:{connectionId}`, que ata el secreto a la organización y a la conexión. El token de la API de Cloudflare de la plataforma va en la configuración de Plataforma, cifrado igual, sin organización.
 - **Datos:**
-  - `tenant.ExternalDatabaseConnections`: `ITenantOwned`, `FORCE RLS`, `IVersioned`, `Revision` y el modo (`OwnTunnel` o `PlatformTunnel`);
+  - `tenant.ExternalDatabaseConnections`: `ITenantOwned`, `FORCE RLS`, `IVersioned`, `Revision`, `CompanyId` opcional y el modo (`OwnTunnel` o `PlatformTunnel`);
   - `tenant.ExternalDatabaseQueries`: las consultas declaradas, con su hash;
   - lo que se creó en Cloudflare, para poder borrarlo.
 - **Pools aislados:** `Application Name=abmt-{connectionId}-r{revision}` le da a cada revisión su pool, con `Max Pool Size` chico (3) y `Connection Lifetime` de unos 5 minutos, así el pool renueva conexiones que Cloudflare pudo cortar. Al cambiar la revisión, su generación en caché ([cache](../rules/cache.md)) hace que cada copia apague su proceso y llame a `ClearPool`. Eso no necesita difusión ni polling.
@@ -126,7 +126,7 @@ Esta es la parte que faltó con los workers: cada falla con su respuesta, antes 
 | Se cae la copia de la Api | Mueren sus procesos hijos con ella | Otra copia atiende |
 | Muchas organizaciones activas a la vez | Más procesos `cloudflared` | Lo mide K0; hay un tope de procesos por copia |
 | Una copia con una revisión vieja | La generación en caché la hace apagar su proceso y limpiar el pool | Nada |
-| La API de Cloudflare falla a mitad del alta | Se deshacen los pasos hechos; la baja reintenta por Wolverine | «No se pudo crear; probá de nuevo» |
+| La API de Cloudflare falla a mitad del alta | Se deshacen los pasos hechos; la baja reintenta por el puerto común | «No se pudo crear; probá de nuevo» |
 
 ## 9. K0: el spike que da la seguridad de que anda
 
@@ -153,14 +153,14 @@ Ampliar los cinco puntos anteriores con el [contraste de origen](2026-12-16-tras
 | Identidad del servidor y salida | Separar inspección del certificado, aprobación explícita de su huella y prueba de credenciales. En el túnel, un certificado distinto debe impedir autenticar. El nombre de la pasarela no identifica al SQL Server. Cambiar destino, puerto, instancia o certificado invalida la verificación y requiere reconfirmar identidad antes de usar secretos. Sin redirección, reconexión ni confianza ciega. |
 | Sonda de lectura | Probar permisos efectivos en servidor, bases accesibles, esquemas, objetos y servidores vinculados. Incluir permisos heredados y escrituras fuera de la base elegida. Con visibilidad insuficiente, incluso sin VIEW ANY DATABASE, mostrar «Sin verificar» y no habilitar lecturas. No pedir permisos de escritura para completar el diagnóstico. La sonda no reemplaza la validación de cada consulta. |
 | Tiempo, aislamiento y operación | Simular destino lento, bloqueo SQL, cancelación y pérdida del túnel mientras otra organización lee. Medir presupuesto total, sesiones PostgreSQL liberadas, conexiones remotas y costo en reposo en ambos modos. Probar rotación y baja durante una lectura, sin reutilizar una sesión de otra revisión o destino tras traslado. |
-| Configuración | En lista y detalle, lectura sin secretos. Separar editar, validar identidad y probar. Mantener borrador ante 409. El resultado pertenece a la revisión probada, se descarta si llega tarde. La restricción por empresa sigue en KAN-784. Catálogo local y fuente aprobada se verifican en KAN-803 y KAN-804. |
+| Configuración | En lista y detalle, lectura sin secretos. Separar editar, validar identidad y probar. Mantener borrador ante 409. El resultado pertenece a la revisión probada, se descarta si llega tarde. Probar la [restricción aprobada en KAN-784](#kan-784--alcance-por-empresa). Catálogo local y fuente aprobada se verifican en KAN-803 y KAN-804. |
 
-## 10. Trabajo de fondo (0076)
+## 10. Trabajo de fondo (0076 y 0083)
 
 - No hay workers que pregunten a la base.
-- La baja en Cloudflare va por un mensaje de Wolverine con reintentos.
-- Un recurrente diario de Hangfire avisa en la campana cuando un service token está por vencer, en el modo plataforma, que conoce la fecha.
-- La sincronización de los catálogos externos (más adelante, decisión 76) es un recurrente de Hangfire que encola un mensaje de Wolverine por catálogo, y cada uno lee el ERP con los plazos cortos.
+- Para la baja usar [ADR 0083](../decisions/0083-transporte-rabbitmq.md), outbox y señal a RabbitMQ por conexión y revisión. Conciliar con Cloudflare antes de repetir una operación incierta.
+- Programar el aviso en la campana según el vencimiento conocido del token de Plataforma.
+- La sincronización de los catálogos externos (más adelante, decisión 76) usa el calendario aprobado y encola por catálogo, empresa y revisión mediante el mismo puerto. Aplicar plazos cortos al ERP.
 
 ## 11. Tareas (gruesas; el plan ejecutable las detalla)
 
@@ -171,7 +171,7 @@ Ampliar los cinco puntos anteriores con el [contraste de origen](2026-12-16-tras
 | B1 | Entidades, tablas, RLS y migración; cifrado de secretos |
 | B2 | `IExternalDatabaseTransport` con `cloudflared` como proceso hijo; pools, plazos y cortacircuito |
 | B3 | «Probar»: conexión, privilegios y el control «sin llave» |
-| B4 | El alta del túnel de la plataforma por la API de Cloudflare, con varias cuentas, deshacer y la baja por Wolverine |
+| B4 | El alta del túnel de la plataforma por la API de Cloudflare, con varias cuentas, deshacer y la baja por el puerto común |
 | B5 | Consultas declaradas de Plataforma, con su hash, y su lectura con tope (puerto neutral `IExternalDatasetSource`) |
 | B6 | La lectura del asistente sobre las consultas, por el `CapabilityInvoker` |
 | F1 | `/org/configuracion` › Bases externas, con los dos modos |
@@ -201,11 +201,14 @@ El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenant
 - Enmiendas a [modulos-habilitados](../rules/modulos-habilitados.md) (la clave nueva), [cuotas](../rules/cuotas.md) y [multitenancy](../rules/multitenancy.md).
 - Una ficha nueva, `docs/rules/bases-externas.md`, y su feature, `docs/features/bases-externas.md`.
 
-## Para decidir (producto, para después del estudio)
+## KAN-784 · Alcance por empresa
 
-**KAN-784 · Alcance opcional por empresa.** Resolver antes del contrato final sin frenar K0. Si se limita, exigir la misma empresa al listar, probar, sincronizar y consultar desde Inicio. Al retirar la empresa, suspender la conexión sin ampliar el acceso.
-   - **(Recomendada)** Una conexión puede quedar atada a una empresa de la organización, y entonces solo la usan los permisos de esa empresa.
-   - Todas las conexiones son de la organización entera.
+**Aprobado el 16/12/2026 · [decisión 322](2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22).** Incorporar a KAN-477. K0 conserva sus cinco bloqueantes. El modo de túnel y el alcance son independientes.
+
+- **K1, B1 y F1–F3.** En BX-Conexion y su par móvil, elegir toda la organización o una empresa activa accesible. Mostrar el alcance en lista, edición, prueba y asistencia de Plataforma. Identidad de organización solo del contexto autorizado. Validar que empresa y conexión pertenezcan a la misma organización, también en base. `CompanyId` nulo identifica la elección general. Prohibir que quitar la empresa lo convierta en nulo. El acceso general sigue exigiendo módulo, permiso y autorización de la consulta.
+- **B2–B6.** Aplicar alcance efectivo al listar, editar, probar, sincronizar, leer la copia local y consultar desde Inicio. Revalidar al guardar el resultado y al entregarlo. El mandato programado incluye organización, empresa, conexión y revisión. La clave de caché y la copia de catálogo conservan esa separación (KAN-803/804). Un formulario compartido no publica opciones de una empresa a otra ni a un contacto sin autorización.
+- **Baja y traslado.** Si se retira la empresa, suspender el vínculo, sus mandatos y el uso de su copia local. No reasignar, borrar el ámbito ni rescatar automáticamente la conexión. Cambiar el alcance requiere acción explícita autorizada, revisión nueva y volver a verificar antes de consultar. Nunca ampliar por omisión de un campo desde un cliente anterior. Descartar resultados tardíos de la revisión o destino anterior.
+- **Prueba.** Con dos organizaciones y empresas Norte y Sur, comparar conexión general y restringida. Una persona de Norte no descubre ni obtiene datos de Sur por id, búsqueda, catálogo, formulario, Asistente o [N10](formularios/n10-fuentes-externas.md). Revocar durante la consulta y retirar la empresa durante la sincronización. Verificar cero publicaciones cruzadas y continuidad de Norte. Repetir con Redis caído, dos réplicas y traslado.
 
 ## Fuentes
 

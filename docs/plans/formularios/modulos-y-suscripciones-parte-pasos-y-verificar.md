@@ -48,7 +48,20 @@ Aplicar [derechos y permisos](../../rules/modulos-habilitados.md) y el [contrast
 
 - **B4 y F2.** En A dejar Manual vigente y vencer Subscription. En B vencer el último origen. Probar menú, URL directa, API, catálogo de capacidades, adjuntos, SSE, exportación autorizada de baja y consumidor. Confirmar 404 si el módulo no está disponible y 403 si está disponible pero falta permiso. Repetir con la misma cuenta al pasar a Personal y con otra empresa.
 - **Roles.** Guardar el nombre de un rol sin perder concesiones persistidas que una vista oculte. Comprobar delegación sobre el conjunto real, incluidas implicaciones y alcance de empresa, también al asignar el rol, copiarlo o cambiar integrantes. Un administrador limitado no puede regalar permisos latentes al reactivar. Probar revisión concurrente y conservación con RoleEditorPage, OrganizationDelegationPolicyTests y FeatureGateTests.
-- **B10 y B11.** No consumir intentos por suspensión. Al reactivar, revalidar titular, vigencia, finalidad, baja y permisos de cada pendiente por tipo. Recuperar trabajo elegible por clave estable y conciliar inciertos. Una entrega externa aceptada no vuelve a salir aunque caiga la primera copia. No revivir alertas vencidas ni suponer aprobada una política de reenvío de WhatsApp (KAN-825/826). Ensayar dos réplicas, apagado global y retiro físico según la guía del módulo.
+- **B10 y B11.** No consumir intentos por suspensión. Al reactivar, revalidar titular, vigencia, finalidad, baja y permisos de cada pendiente por tipo. Recuperar trabajo elegible por clave estable y conciliar inciertos. Una entrega externa aceptada no vuelve a salir aunque caiga la primera copia. No revivir alertas vencidas (KAN-826). Para entradas de WhatsApp aplicar KAN-825. Ensayar dos réplicas, apagado global y retiro físico según la guía del módulo.
+
+### KAN-825 · Reactivación de WhatsApp
+
+[Decisión 323 aprobada](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22). B4 identifica la pérdida y recuperación del último derecho efectivo. B10 y B11 coordinan retención y reactivación. F2 refleja el estado del módulo. La revisión vive en la bandeja autorizada de WhatsApp, separada del permiso de administrar suscripciones.
+
+| Momento | Conducta y control |
+|---|---|
+| Entrada ya aceptada sin procesar al apagarse | Identificar el intervalo de suspensión y los mensajes previos por organización y número. Detener el procesamiento automático aunque haya una reserva, reintento o señal antigua. No consumir intentos por suspensión. Si otro derecho mantiene el acceso, no hay suspensión. |
+| Mensaje o eco nuevo durante el apagado | Conservar KAN-57. Acusar y descartar sin ingresar a revisión. Seguir conciliando los estados de entrega de salidas previas. Un duplicado no cambia el destino de la entrada original. |
+| Reactivación | El drenaje clasifica pendientes anteriores, sin disparar el bot ni una respuesta atrasada. Vencer con motivo según la vigencia aplicable. Mostrar los vigentes al operador habilitado del equipo en orden de conversación. No retener contenido más allá de su plazo. La entrada nueva posterior sigue el flujo vigente sin incorporar mensajes retenidos a una ráfaga de IA. |
+| Resolución | Permitir descartar o responder manualmente por las acciones autorizadas del chat. Volver a comprobar versión, operador, equipo, disponibilidad, baja, vigencia y ventana. Fuera de ventana exigir plantilla válida y confirmación. Registrar quién resolvió, cuándo, decisión y motivo, sin texto privado en logs. Una resolución por entrada, enlazada a la salida. Conciliar la entrega incierta antes de otro intento. |
+
+**Aceptación.** Dos réplicas, dos operadores y dos apagados. Simular caída tras confirmar, revocación con el detalle abierto, duplicado de webhook y reactivación durante un traslado. El vencido no admite respuesta, el vigente se resuelve una vez y el ajeno devuelve 404. El número de Plataforma y el apagado global se prueban por separado (KAN-497). No usar la reactivación para saltar la emergencia. Ver [contrato y pruebas del canal](ampliaciones-traspaso-22.md#contrato-).
 
 ## Qué verificar al arrancar ✓
 

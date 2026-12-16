@@ -99,6 +99,8 @@ El código de la última columna enlaza cada guardado con su propio contrato. `A
 
 ### AV-07A · Un solo envío de WhatsApp
 
+Aplicar las [decisiones 321 y 323](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-del-traspaso-22) cuando se reutilice la bandeja. Retomar o enviar un Flow es una confirmación del operador. La aprobación de una campaña no autoriza ninguna de esas acciones ni resuelve entradas pendientes de revisión. Una plantilla enviada no abre la ventana. No sustituir el formulario por otra versión ni cambiar de número si la plantilla deja de ser válida.
+
 Relacionar emisor y efecto con la difusión o mensaje original. El módulo comercial solicita por puerto y consulta ese resultado. WhatsApp valida estado del número, vínculo, ventana, plantilla e idioma, conserva el transporte y aplica retiros. El núcleo conserva la finalidad. Separar el remitente de Plataforma reservado para Soporte y su acuse de chat.
 
 **Prueba.** Abrir el mismo envío desde campaña y Difusiones. Repetir con número caído, versión de plantilla desplazada, retiro durante la migración, vínculo de conversación revocado y acuse en chat.

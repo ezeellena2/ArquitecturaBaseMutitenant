@@ -81,6 +81,8 @@ Para cada hipótesis registrar resultado y limitaciones sin copiar secretos. Si 
 
 ## Trabajo automático y pruebas de recuperación
 
+En la transición de último derecho inactivo a acceso restablecido aplicar [KAN-825](formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). El evento permite clasificar las entradas retenidas. Solo el operador de la bandeja puede resolverlas. Una renovación concurrente no crea una segunda revisión ni autoriza respuestas automáticas.
+
 Cada fila es una responsabilidad lógica. El nombre de cola y el contrato físico se resuelven en el inventario de E10. Todas quedan fuera del Asistente y MCP como operaciones directas. Una tarea manual de recuperación requiere operador autorizado, revisión del alcance, motivo y registro del resultado.
 
 | Responsable y trabajo | Identidad y vencimiento | Fallo a reproducir y resultado exigido |

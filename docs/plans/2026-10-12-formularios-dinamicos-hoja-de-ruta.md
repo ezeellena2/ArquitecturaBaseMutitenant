@@ -958,6 +958,19 @@ La 303 a la 305 son la tanda 5 (WhatsApp, Soporte e integraciones), del 2026-11-
 
 316. **El importe de una transferencia debe ser positivo** (O47, E25). La validación fija `Amount` exige un monto mayor a cero. Un negativo o cero se marca para revisión y no permite la carga automática. Se conserva el signo leído y la persona puede corregirlo antes de confirmar. Se aplica cuando la pregunta usa `Amount` y preserva las reglas de las demás preguntas numéricas.
 
+### Decisiones del traspaso 22
+
+Aprobadas el 16/12/2026. [Spec complementaria por operación](formularios/ampliaciones-traspaso-22.md) · [Comparación de origen](2026-12-16-traspaso-22.md). Se aplican a las entregas indicadas, sin reabrir el bloque verificado. La aprobación es funcional. Los nuevos estados visuales y las pruebas de proveedor siguen pendientes.
+
+317. **Carga conversacional por WhatsApp.** Cada versión habilitada para WhatsApp permite Flow, conversación o ambos. La persona corrige y confirma el resumen vigente. Conservar los formularios solo para la app (229), la carga manual del bloque de ítems (181) y el alcance de la carga automática de documentos (71).
+318. **IA multiproveedor.** Incorporar OpenAI para chat y luego Gemini. Conservar Anthropic y la voz actual. Evaluar los demás con pruebas comparables antes de ofrecerlos. La clave, el costo y las capacidades corresponden al ámbito elegido.
+319. **Tareas automáticas.** En E10, Plataforma administra solo las tareas declaradas configurables. Guardar el horario y ordenar una ejecución son operaciones distintas. El panel técnico continúa en lectura.
+320. **Borrar catálogos.** Solo se admite el borrado definitivo de un catálogo local del que se pueda demostrar que nunca se usó. Se mantienen la baja de opciones (117) y el descarte de propuestas.
+321. **Formularios fuera de las 24 horas.** Desde la bandeja se puede retomar con plantilla aprobada o enviar el formulario por la plantilla aprobada para su Flow exacto. Esta ampliación de la 61 no habilita texto libre ni reabre la ventana por enviar.
+322. **KAN-784 en KAN-477.** La conexión SQL es general de la organización o queda limitada a una empresa. Al retirar la empresa se suspende el acceso sin ampliar su alcance. Se mantienen los dos modos de túnel y los cinco controles de K0.
+323. **KAN-825 en Módulos y suscripciones.** Al reactivar WhatsApp, una persona revisa las entradas aceptadas antes del apagado que sigan vigentes. Vencer el resto con motivo. No responder automáticamente hacia atrás. KAN-57 conserva el descarte de mensajes y ecos nuevos durante el apagado y la conciliación de estados.
+324. **KAN-664 en el visor de respuestas.** Identificar la fecha de la respuesta. Solo distinguir una fecha de captura si existe un dato independiente de origen conocido y fiable. No deducirla de la recepción, la subida o el archivo.
+
 ### Decisiones de Soporte D1 a D5
 
 **Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. Alcance de las siete fases en la [especificación de Soporte](formularios/soporte.md).

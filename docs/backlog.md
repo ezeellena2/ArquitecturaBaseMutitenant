@@ -96,7 +96,7 @@ Las observaciones de su prueba integral, del 19 al 23/11 (traspaso 16, `05-prueb
 - **E14, el Flow:** la ayuda de un número pide la coma en español, con el patrón que nombra primero la coma (`[,.]`) y sin una coma antes de `]` o `}` en ningún texto fijo (O29, 207); un número ambiguo vuelve con su pregunta marcada y nombrada en el mensaje (O30); «1.500,5», con separador de miles, lo frena Meta con su propio mensaje en inglés, coherente con la ayuda «sin separador de miles» (O42); una respuesta de Flow que se pierde no la ve nadie (la persona ve «Respuesta enviada» y la sesión queda pendiente), así que del webhook se guarda lo necesario para diagnosticarla (O49).
 - **Las listas dependientes en el Flow** (94, después del bloque): el tope de 200 de Meta es por valor del campo y para la lista de valores, nunca para el total del catálogo (O31).
 - **E16 y E20, las listas según otra respuesta:** guardar un filtro sin elegir la respuesta se frena en la pantalla y marca solo el combo que falta (O16).
-- **E18:** el visor de fotos muestra la fecha de cada una (O21).
+- **E18 · O21 · KAN-664.** Decisión 324 aprobada. En cada foto identificar la fecha de la respuesta. Probar fotos de distinta procedencia y sin metadatos. No atribuir una fecha de captura inferida. [Visor y aceptación](plans/formularios/ampliaciones-traspaso-22.md#visor-de-respuestas).
 - **E20:** el cálculo en vivo lee los números con `parseDecimal` y la cultura de la cuenta, y no muestra resultado mientras la validación marque uno como ambiguo; «Enviada» usa la misma lectura (O19). A 1024 px, «Solo en la app» entra en su tarjeta (O18).
 - **E21:** «Enviada» dice el estado que quedó después de las reglas, también «Por resolver» (O23).
 - **E23:** una sugerencia hacia un formulario que publicó otra versión lo nombra y dice qué hacer (O20); una sugerencia armada antes de tomar la conversación y mandada después la rechaza el servidor con un 409 claro, que la pantalla no muestra como un resultado incierto (O32); un audio que el proveedor devuelve vacío no deja a la persona sin respuesta (allá queda sin derivar); y ante un pedido que junta un formulario y otra pregunta, el motor propone solo el formulario (154).
@@ -520,7 +520,7 @@ Después de esta verificación quedan la [revisión de arquitectura de Formulari
 
 ## De la revisión del plan de la Etapa 10 contra el código (2026-12-12)
 
-- **Decidir qué hace el bot con los mensajes de WhatsApp que llegaron mientras el módulo estaba apagado para una organización.** Hoy se postergan (`WhatsAppInboundService.cs`) y al prenderlo se responderían todos de golpe, tarde. Es de producto: responderlos, descartarlos con aviso o dejarlos solo en la bandeja. Dónde: `Application/Modules/WhatsApp/Services/WhatsAppInboundService.cs`.
+- **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisión humana de vigentes, vencimiento con motivo y sin respuesta automática retroactiva. [Criterios en Módulos](plans/formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp).
 - **Las alertas de presupuesto del Asistente no miran si el módulo sigue prendido.** Un reintento podría avisar a una organización que ya lo apagó; es menor, porque el gasto ya ocurrió. Dónde: `AssistantBudgetNotifier.cs` y `AssistantBudgetAlertService.cs`.
 - **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
 
@@ -529,6 +529,7 @@ Después de esta verificación quedan la [revisión de arquitectura de Formulari
 Para la prueba con Meta real del despliegue (I1 de la E10), con el número de una organización de prueba y abriendo cada variante en un celular. La referencia está en [Lo que exige Meta en un Flow](features/whatsapp.md#lo-que-exige-meta-en-un-flow).
 
 - **Formularios por WhatsApp:**
+  - Al habilitar las [ampliaciones 317 y 321](plans/formularios/ampliaciones-traspaso-22.md), comprobar modo por versión, corrección y confirmación única, plantilla aprobada para el Flow exacto fuera de ventana y reanudación solo tras entrada válida. Usar el piloto autorizado de I1 o la habilitación posterior del canal.
   1. un formulario con los siete tipos, «elegir varias» de 1 a 3 y un título de sección (`TextSubheading`): Meta confirma `PUBLISHED`, un solo Flow, llamado como «Visita a cliente · v1 · ab63a1f9» en el administrador de WhatsApp;
   2. mandarlo a una cuenta en inglés: el formulario llega como se escribió, y el mensaje sin texto del operador, el botón, la ayuda de los números y «Elegí hasta N», en inglés; abrirlo en Android y en iPhone;
   3. completar dejando vacía una opcional, con `12.50` en el número y dos opciones marcadas: el número de la respuesta aparece tras recargar y las opciones quedan en su orden;

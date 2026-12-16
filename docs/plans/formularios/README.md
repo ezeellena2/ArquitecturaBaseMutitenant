@@ -2,6 +2,8 @@
 
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
 
+La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes. Las verificaciones de E12–E25 siguen referidas al alcance original.
+
 **Cómo se sabe qué falta.** `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no gasta tokens y dice qué etapa no está lista: secciones que le faltan, tableros que no coinciden con el lienzo, y permisos, decisiones, enlaces y estados que no cierran. No reemplaza leer las specs de punta a punta: una contradicción de sentido no la ve ningún script.
 
 **Cómo se usa.** Antes de programar la base, [`/plan-etapa`](../../../.agents/skills/plan-etapa/SKILL.md) arma el plan de cada etapa. Toma su spec y contrasta «Qué verificar al arrancar» con el código real, y lo que deja una etapa anterior, con su spec y su plan. El contrato, los datos y los pasos ya están escritos: el plan corto anota solo lo que cambió, y suma el texto para cada chat. Al arrancar cada etapa, su chat del contrato confirma lo que dejó la anterior.
