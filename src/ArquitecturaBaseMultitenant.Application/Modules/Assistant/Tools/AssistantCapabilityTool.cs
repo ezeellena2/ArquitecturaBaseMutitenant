@@ -18,6 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCapabilitySource source, CapabilityInvoker invoker,
     AssistantToolDataBuilder builder)
 {
+    internal ReadCapability Capability => capability;
     public string Key => capability.Key;
     public Access? Access => capability.Access;
     public IReadOnlyList<string> Permissions => capability.Permissions;

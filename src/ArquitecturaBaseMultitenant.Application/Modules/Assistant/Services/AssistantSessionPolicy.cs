@@ -10,6 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantSessionPolicy(ICurrentUser user, ITenantContext tenant, IUserRepository accounts,
     IUserTenantAccessReader accesses, ITenantReader tenants, ILegalAcceptanceService legal, IUserStatusReader identities)
 {
+    internal Guid? BusinessTenantId => tenant.TenantKind == TenantKind.Business ? tenant.TenantId : null;
+
     internal async Task<bool> IsActiveAsync(CancellationToken ct)
     {
         if (user.UserId is not { } id || user.Access is not { } current) return false;

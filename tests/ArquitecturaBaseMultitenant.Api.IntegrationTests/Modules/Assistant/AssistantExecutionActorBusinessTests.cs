@@ -68,7 +68,9 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
                 Assert.Equal(allowed, await permissions.HasPermissionAsync(original.OwnerUserId, Permissions.Assistant.Use, Ct));
                 Assert.Equal(allowed, await permissions.HasCompanyPermissionAsync(original.OwnerUserId, north, Permissions.Company.Members.Manage, Ct));
                 Assert.False(await permissions.HasCompanyPermissionAsync(original.OwnerUserId, south, Permissions.Company.Members.Manage, Ct));
-                var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_pending");
+                var catalog = services.GetRequiredService<AssistantToolCatalog>();
+                var tool = catalog.All.Single(row => row.Key == "org_pending");
+                Assert.Equal(allowed, (await catalog.ListAsync(Ct)).Contains(tool));
                 var result = await tool.ExecuteAsync(Empty, Ct);
                 Assert.Equal(allowed, result.IsSuccess);
                 if (allowed)
@@ -119,7 +121,9 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
         Assert.True(prepared.IsSuccess);
         using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
         {
-            var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_pending");
+            var catalog = services.GetRequiredService<AssistantToolCatalog>();
+            var tool = catalog.All.Single(row => row.Key == "org_pending");
+            Assert.Contains(tool, await catalog.ListAsync(Ct));
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsSuccess);
             var configuration = factory.Services.GetRequiredService<IConfiguration>();
             var previous = configuration["FeatureManagement:assistant"];
@@ -156,6 +160,7 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
                     }, CommitPolicy.OnSuccess, Ct);
                 }
                 Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsFailure);
+                Assert.Empty(await catalog.ListAsync(Ct));
             }
             finally { configuration["FeatureManagement:assistant"] = previous; }
         }

@@ -1,4 +1,7 @@
 using System.Reflection;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -44,6 +47,66 @@ public sealed class AssistantAccessPolicyTests
     private static readonly Guid OtherCompany = Guid.CreateVersion7();
     private static readonly Guid InactiveCompany = Guid.CreateVersion7();
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Discovery_reads_permissions_once_per_list_and_never_authorizes_a_later_call()
+    {
+        var grants = new List<string> { Permissions.Assistant.Use, Permissions.Roles.Read };
+        var cache = new CountingPermissionCache(grants,
+            new Dictionary<Guid, IReadOnlyList<string>> { [MemberCompany] = [Permissions.Company.Members.Manage] });
+        var enabled = true;
+        var features = Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = _ => Task.FromResult(enabled) });
+        var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(Policy(cache), features), null!);
+        ReadCapability[] capabilities =
+        [
+            new("any", 1, null, [], null, []),
+            new("role", 1, Access.Business, [Permissions.Roles.Read], null, []),
+            new("company", 1, Access.Business, [Permissions.Company.Members.Manage], "forms", []),
+            new("both", 1, Access.Business, [Permissions.Roles.Read, Permissions.Audit.Read], null, []),
+            new("wrong", 1, Access.Consumer, [], null, []),
+            new("off", 1, Access.Business, [], null, [], () => false),
+        ];
+        var source = Stub.Of<IReadCapabilitySource>(new() { ["get_Capabilities"] = _ => capabilities });
+        var catalog = new AssistantToolCatalog([source], invoker, null!);
+
+        Assert.Equal(["any", "role", "company"], (await catalog.ListAsync(Ct)).Select(tool => tool.Key));
+        Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
+
+        grants.Remove(Permissions.Roles.Read);
+        enabled = false;
+        Assert.False(await catalog.Find("role")!.IsAvailableAsync(Ct));
+        Assert.False(await catalog.Find("company")!.IsAvailableAsync(Ct));
+        Assert.Equal(["any"], (await catalog.ListAsync(Ct)).Select(tool => tool.Key));
+        grants.Clear();
+        Assert.Empty(await catalog.ListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("unaccepted")]
+    [InlineData("changed-notice")]
+    [InlineData("changed-tenant")]
+    [InlineData("disabled")]
+    [InlineData("legal")]
+    public async Task Business_discovery_discards_the_list_if_the_gate_changes(string change)
+    {
+        var cache = new CountingPermissionCache([Permissions.Assistant.Use], new Dictionary<Guid, IReadOnlyList<string>>());
+        var tenant = new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business };
+        var version = "first";
+        var notice = Stub.Of<IAssistantNoticeReader>(new()
+        {
+            ["get_CurrentVersion"] = _ => version,
+            ["ExistsAsync"] = _ =>
+            {
+                if (change == "changed-notice") version = "next";
+                if (change == "changed-tenant") tenant.TenantId = Guid.NewGuid();
+                return Task.FromResult(change != "unaccepted");
+            },
+        });
+        var policy = Policy(cache, context: tenant, notice: notice, enabled: change != "disabled", legal: change != "legal");
+        var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(policy, null!), null!);
+        ReadCapability[] candidates = [new("any", 1, null, [], null, []), new("org", 1, Access.Business, [], null, [])];
+        Assert.Empty(await invoker.ListAvailableAsync(candidates, item => item, Ct));
+    }
 
     // La organización le da roles.read y company.members.read; la empresa donde es miembro, company.members.manage.
     [Theory]
@@ -376,9 +439,10 @@ public sealed class AssistantAccessPolicyTests
         else Assert.Equal(new AssistantContinuedSpreadsheet(attachment, original), source.Value);
     }
 
-    private static AssistantAccessPolicy Policy(CountingPermissionCache cache, bool formsEnabled = true)
+    private static AssistantAccessPolicy Policy(CountingPermissionCache cache, bool formsEnabled = true,
+        FakeTenantContext? context = null, IAssistantNoticeReader? notice = null, bool enabled = true, bool legal = true)
     {
-        var tenant = new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business };
+        var tenant = context ?? new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business };
         var permissions = new PermissionService(cache, tenant, new CompanyActivityReader(MemberCompany, OtherCompany),
             new FakeTimeProvider(), NullLogger<PermissionService>.Instance);
         var user = Stub.Of<ICurrentUser>(new()
@@ -404,12 +468,13 @@ public sealed class AssistantAccessPolicyTests
             }),
             Stub.Of<ILegalAcceptanceService>(new()
             {
-                ["GetPendingAsync"] = _ => Task.FromResult(Result.Success<IReadOnlyList<PendingLegalDocumentResponse>>([])),
+                ["GetPendingAsync"] = _ => Task.FromResult(legal ? Result.Success<IReadOnlyList<PendingLegalDocumentResponse>>([])
+                    : Result.Failure<IReadOnlyList<PendingLegalDocumentResponse>>(AssistantErrors.NoticeAcceptanceRequired)),
             }),
             Stub.Of<IUserStatusReader>(new() { ["GetStatusAsync"] = _ => Task.FromResult<UserStatus?>(UserStatus.Active) }));
         return new AssistantAccessPolicy(user, session,
-            Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = arguments => Task.FromResult((string?)arguments[0] != "forms" || formsEnabled) }), permissions,
-            Stub.Of<IPlatformPermissionService>(new()), Stub.Of<IAssistantNoticeReader>(new()
+            Stub.Of<IFeatureService>(new() { ["IsEnabledAsync"] = arguments => Task.FromResult(enabled && ((string?)arguments[0] != "forms" || formsEnabled)) }), permissions,
+            Stub.Of<IPlatformPermissionService>(new()), notice ?? Stub.Of<IAssistantNoticeReader>(new()
             {
                 ["get_CurrentVersion"] = _ => "fixture",
                 ["ExistsAsync"] = _ => Task.FromResult(true),

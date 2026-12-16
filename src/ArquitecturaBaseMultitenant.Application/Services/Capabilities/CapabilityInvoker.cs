@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 
@@ -20,6 +21,25 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
     {
         ArgumentNullException.ThrowIfNull(capability);
         return IsAllowedAsync(capability, null, cancellationToken);
+    }
+
+    // Sólo para descubrir el catálogo. La ejecución siempre vuelve a pasar por AuthorizeAsync.
+    internal async Task<IReadOnlyList<T>> ListAvailableAsync<T>(IEnumerable<T> entries, Func<T, ReadCapability> describe,
+        CancellationToken ct)
+    {
+        if (caller is not IBusinessCapabilityCaller { Access: Access.Business } business)
+        {
+            var available = new List<T>();
+            foreach (var entry in entries)
+                if (await IsAvailableAsync(describe(entry), ct)) available.Add(entry);
+            return available;
+        }
+
+        var candidates = entries.Select(entry => (Entry: entry, Capability: describe(entry)))
+            .Where(item => Matches(item.Capability)).ToArray();
+        if (candidates.Length == 0) return [];
+        var allowed = await business.FilterBusinessAsync(candidates.Select(item => item.Capability).ToArray(), ct);
+        return candidates.Where(item => allowed.Contains(item.Capability)).Select(item => item.Entry).ToArray();
     }
 
     /// <summary>
@@ -78,10 +98,11 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         return null;
     }
 
+    private bool Matches(ReadCapability capability) =>
+        capability.Requires?.Invoke() != false && (capability.Access is null || capability.Access == caller.Access);
+
     private async Task<bool> IsAllowedAsync(ReadCapability capability, Guid? companyId, CancellationToken ct) =>
-        capability.Requires?.Invoke() != false
-        && (capability.Access is null || capability.Access == caller.Access)
-        && await caller.CanInvokeAsync(capability.Access, capability.Permissions, capability.Module, companyId, ct);
+        Matches(capability) && await caller.CanInvokeAsync(capability.Access, capability.Permissions, capability.Module, companyId, ct);
 
     private static IReadCapabilitySource SourceOf(IEnumerable<IReadCapabilitySource> sources, ReadCapability capability) =>
         sources.SingleOrDefault(source => source.Capabilities.Any(item => item.Key == capability.Key && item.Version == capability.Version))

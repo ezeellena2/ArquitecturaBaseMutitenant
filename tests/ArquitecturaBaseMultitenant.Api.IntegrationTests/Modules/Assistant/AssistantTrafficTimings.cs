@@ -34,11 +34,26 @@ internal sealed class AssistantTrafficTimings : IDisposable
             {
                 if (_current.Value is not { } phase) return;
                 phase.Sql.Enqueue(activity.Duration.TotalMilliseconds);
-                if (activity.GetTagItem("db.statement") is not null || activity.GetTagItem("db.query.text") is not null)
+                if ((activity.GetTagItem("db.statement") ?? activity.GetTagItem("db.query.text")) is string command)
+                {
                     Interlocked.Increment(ref phase.TaggedCommands);
+                    phase.Categories.AddOrUpdate(Category(command), 1, (_, n) => n + 1);
+                }
             },
         };
         ActivitySource.AddActivityListener(_listener);
+    }
+
+    // Sólo se conservan categorías fijas. Una sentencia con varias tablas cuenta una sola vez.
+    private static string Category(string sql)
+    {
+        if (sql.Contains("set_config('app.tenant_id'", StringComparison.Ordinal)) return "sesion";
+        if (sql.Contains("AssistantNoticeAcceptances", StringComparison.Ordinal)) return "aviso";
+        if (sql.Contains("LegalDocument", StringComparison.Ordinal) || sql.Contains("LegalAcceptances", StringComparison.Ordinal)) return "legales";
+        if (sql.Contains("UserTenantAccesses", StringComparison.Ordinal)) return "membresia";
+        if (sql.Contains("AspNetUsers", StringComparison.Ordinal)) return "cuenta";
+        if (sql.Contains("\"Tenants\"", StringComparison.Ordinal)) return "organizacion";
+        return "otros";
     }
 
     internal void Configure(IWebHostBuilder builder, string copy) =>
@@ -83,6 +98,7 @@ internal sealed class AssistantTrafficTimings : IDisposable
         internal int Legal;
         internal int Permissions;
         internal int TaggedCommands;
+        internal ConcurrentDictionary<string, int> Categories { get; } = new();
         internal double Notify { get; set; }
     }
 
@@ -114,6 +130,8 @@ internal sealed class AssistantTrafficTimings : IDisposable
             }
             if (probe._current.Value is not { } phase || phase.Name != operation) return;
             probe._current.Value = phase.Outer;
+            if (operation == "AssistantTurnClaim")
+                probe.Mark("toma " + string.Join(" ", phase.Categories.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
             probe.Mark($"{copy} {operation} total={phase.Clock.ElapsedMilliseconds} " +
                 $"sql={phase.Sql.Count}/{phase.Sql.Sum():F2} max={phase.Sql.DefaultIfEmpty().Max():F2} " +
                 $"comandos={phase.TaggedCommands} legales={phase.Legal} permisos={phase.Permissions} " +

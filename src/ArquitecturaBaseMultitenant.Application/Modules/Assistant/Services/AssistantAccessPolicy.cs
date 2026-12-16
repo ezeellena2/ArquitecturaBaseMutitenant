@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -18,6 +19,11 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (!await CanUseAsync(access, permissions, companyId, ct) || user.UserId is not { } owner) return false;
         if (module is not null && !await features.IsEnabledAsync(module, ct)) return false;
+        return await AcceptedAsync(owner, ct);
+    }
+
+    private async Task<bool> AcceptedAsync(Guid owner, CancellationToken ct)
+    {
         var version = notices.CurrentVersion;
         return await notices.ExistsAsync(owner, version, ct)
             && string.Equals(version, notices.CurrentVersion, StringComparison.Ordinal);
@@ -28,8 +34,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (user.UserId is not { } id || user.Access is not { } current || access is { } requested && requested != current)
             return false;
-        if (!await session.IsActiveAsync(ct)) return false;
-        if (!await features.IsEnabledAsync("assistant", ct)) return false;
+        if (!await ActiveAsync(ct)) return false;
         if (current == Access.Business) return await CanUseInBusinessAsync(id, permissions, companyId, ct);
         if (current == Access.Platform && !await platform.HasPermissionAsync(id, PlatformPermissions.Assistant.Use, ct)) return false;
         // En Personal ningún permiso de herramienta alcanza; en Plataforma, cada uno se pregunta a sus permisos.
@@ -38,21 +43,39 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
         return true;
     }
 
+    private async Task<bool> ActiveAsync(CancellationToken ct) =>
+        await session.IsActiveAsync(ct) && await features.IsEnabledAsync("assistant", ct);
+
+    // La proyección vive sólo durante el armado de una lista. No se retiene en el servicio ni se usa para ejecutar.
+    internal async Task<BusinessPermissions?> ForBusinessDiscoveryAsync(CancellationToken ct)
+    {
+        if (user.UserId is not { } id || user.Access != Access.Business || session.BusinessTenantId is not { } tenantId
+            || !await ActiveAsync(ct)) return null;
+        var granted = await organization.GetBusinessPermissionsAsync(id, ct);
+        return granted.TenantId == tenantId && HasGate(granted) && await AcceptedAsync(id, ct)
+            && user.UserId == id && user.Access == Access.Business && session.BusinessTenantId == tenantId ? granted : null;
+    }
+
+    private static bool HasGate(BusinessPermissions granted) =>
+        granted.Organization.Contains(Permissions.Assistant.Use, StringComparer.Ordinal);
+
+    internal static bool Holds(BusinessPermissions granted, string permission) =>
+        granted.Organization.Contains(permission, StringComparer.Ordinal)
+        || (permission.StartsWith("company.", StringComparison.Ordinal)
+            && granted.ByCompany.Values.Any(values => values.Contains(permission, StringComparer.Ordinal)));
+
     // La puerta y cada permiso se comparan contra una sola lectura de cada proyección (base de la 12, permisos.md), con las
     // mismas respuestas que HasPermissionAsync y HasCompanyPermissionAsync.
     private async Task<bool> CanUseInBusinessAsync(Guid id, IReadOnlyList<string> permissions, Guid? companyId,
         CancellationToken ct)
     {
         var granted = await organization.GetBusinessPermissionsAsync(id, ct);
-        if (!granted.Organization.Contains(Permissions.Assistant.Use, StringComparer.Ordinal)) return false;
+        if (!HasGate(granted)) return false;
         foreach (var permission in permissions)
         {
-            var allowed = !permission.StartsWith("company.", StringComparison.Ordinal)
-                ? granted.Organization.Contains(permission, StringComparer.Ordinal)
-                : companyId is { } company
-                    ? await organization.HasCompanyPermissionAsync(granted, company, permission, ct)
-                    : granted.Organization.Contains(permission, StringComparer.Ordinal)
-                        || granted.ByCompany.Values.Any(values => values.Contains(permission, StringComparer.Ordinal));
+            var allowed = companyId is { } company && permission.StartsWith("company.", StringComparison.Ordinal)
+                ? await organization.HasCompanyPermissionAsync(granted, company, permission, ct)
+                : Holds(granted, permission);
             if (!allowed) return false;
         }
         return true;

@@ -1,6 +1,6 @@
 # Turnos
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-16
 
 Cómo se admite, encola y corre un turno, la respuesta en vivo por SSE y cómo se llama al proveedor y se clasifican sus fallas. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
@@ -9,6 +9,7 @@ Cómo se admite, encola y corre un turno, la respuesta en vivo por SSE y cómo s
 - **La admisión** captura el actor del servidor, relee autorización, aviso, versión y adjuntos, reserva cupo y costo, y guarda los dos mensajes, el turno y su trabajo técnico (`AssistantTurnWorks`, sin textos ni claves) en un commit. Hay un solo turno pendiente o en curso por conversación: otro da 409 `Assistant.Turn.InProgress`.
 - **La cola:** el mismo commit encola `ExecuteAssistantTurn` en la cola `assistant` de Wolverine ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Cada copia corre hasta `AssistantTechnicalLimits.TurnsPerCopy` turnos; el consumidor reserva su turno con `FOR UPDATE SKIP LOCKED` y un lease corto que el claim extiende. Dos copias nunca toman el mismo.
 - **Consultas a la vez** (`AssistantTurnPlaces`, [0064 §12](../decisions/0064-reglas-de-toda-la-ia.md)): un tope por organización y otro entre todas las que usan la clave de Plataforma, que se cambian en la configuración de Plataforma. La que no tiene lugar queda en espera sin ocupar el oyente; la despierta la que termina. El plazo del turno corre desde que empieza, y detener una en espera la cierra enseguida. Los turnos del canal de WhatsApp no ocupan estos lugares.
+- **Herramientas y reportes de Empresa.** Al preparar cada lista, `CapabilityInvoker` filtra por acceso y requisitos. El asistente comprueba una vez por lista la sesión, la organización, los documentos legales, el aviso y los permisos efectivos. Comprueba cada módulo requerido y aplica todos los permisos de cada elemento. Descarta las lecturas al terminar la lista. Antes y después de ejecutar una lectura vuelve a autorizar con los permisos vigentes y el alcance de la empresa indicada. Lo verifican `AssistantAccessPolicyTests`, `AssistantExecutionActorBusinessTests` y `AssistantDynamicAuthorizationTests`.
 - **El turno** (`AssistantTurnRunner`): el proveedor corre fuera de toda transacción; cada fase que escribe (claim, llamada, checkpoint, herramienta, cierre, recuperación) tiene su propia transacción. Hasta `MaxCallsPerTurn` llamadas, título incluido, y `MaxToolCallsPerStep` herramientas por paso, dentro de `MaxInputTokens` y `MaxOutputTokens`. Los datos de una herramienta nunca son instrucciones.
 - **El lease** dura `LeaseDuration` y se renueva con un latido mientras espera al proveedor; el plazo técnico es `TurnTimeout` (`AssistantOptions`). Un monitor revisa Detener, permisos, cuenta, aviso y habilitación. Un trabajo recuperado que ya llamó al proveedor cierra `Failed` sin repetir la llamada y conserva el costo estimado.
 - **La red de seguridad** (`AssistantTurnSafetyNetParticipant`) vuelve a encolar al arrancar y cada 15 minutos los turnos pendientes o con lease vencido.

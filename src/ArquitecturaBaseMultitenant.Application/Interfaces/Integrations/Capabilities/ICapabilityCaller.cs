@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -17,4 +18,10 @@ public interface ICapabilityCaller
     /// <paramref name="companyId"/>, los permisos se miden en esa empresa.
     /// </summary>
     Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId, CancellationToken cancellationToken);
+}
+
+/// <summary>Filtra un listado de empresa sin autorizar la ejecución de ninguna de sus capacidades.</summary>
+internal interface IBusinessCapabilityCaller : ICapabilityCaller
+{
+    Task<IReadOnlySet<ReadCapability>> FilterBusinessAsync(IReadOnlyList<ReadCapability> candidates, CancellationToken ct);
 }
