@@ -10,6 +10,16 @@ Aplicar la [regla de extensibilidad](../../guides/nuevo-desarrollo.md#matriz-por
 
 **Hacia adentro.** Una conexión se registra una vez y ofrece herramientas aprobadas a los asistentes seleccionados. El Asistente propio invoca capacidades internas directamente. Si otro producto de la misma empresa publica su MCP independiente, tratarlo como conexión remota autorizada solo si cumple la política de destino. Evitar llamadas de la plataforma a su propia API pública o circuitos entre servidores. Un protocolo nuevo requiere un adaptador revisado. Una herramienta nueva que cumple el contrato no requiere ese trabajo.
 
+## Conector de datos reutilizable
+
+Un catálogo lógico combina operaciones internas, herramientas externas aprobadas y lecturas versionadas. Compartir identidad de capacidad, esquema, procedencia, versión, canales y autorización. Conservar los registros de cada módulo y sus ejecutores. Usar las vistas específicas de AssistantToolCatalog y McpCapabilityCatalog sobre las mismas definiciones. No transformar el inventario estático de IReadCapabilitySource en un registro mutable de clientes. Incorporar las lecturas dinámicas al resolver el alcance. Filtrar antes de buscar y revelar el esquema solo de las candidatas elegibles.
+
+**Separación física.** Una sola integración mantenida por tecnología. Cada conexión tiene titular, destino verificado, referencia de credencial, túnel y revisión. Un MCP personalizado referencia lecturas de esa conexión. Cambiar el rol nunca cambia la cadena de conexión. La instancia privada de DAB solo puede reutilizarse dentro del mismo titular, conexión, contexto de seguridad y revisión compatibles. No compartir estado entre clientes ni crear un servicio permanente por rol. Si una sola instancia no puede imponer dos políticas con garantías, aislarlas o bloquear el caso.
+
+**Bajo demanda, sujeto a K0.** Agrupar arranques simultáneos del mismo contexto, acotar concurrencia por titular y globalmente, reutilizar mientras esté autorizado y retirar al vencer la inactividad. Drenar al rotar credenciales, cambiar esquema o revocar. Revalidar antes de iniciar, llamar y entregar, incluso si la instancia sigue viva. La API y los procesadores nunca mantienen una transacción de PostgreSQL durante la red. Ningún modelo recibe credenciales o elige el destino.
+
+SQL Server abre el piloto. PostgreSQL y MySQL quedan en evaluación independiente. Verificar [operaciones MCP por motor](https://learn.microsoft.com/azure/data-api-builder/feature-availability) y [descubrimiento de entidades](https://learn.microsoft.com/azure/data-api-builder/concept/config/auto-config) contra la versión fijada. No asumir conteos ni descubrimiento equivalentes. El espejo del catálogo guarda metadatos autorizados, sin copiar filas.
+
 ## API y RabbitMQ
 
 ```mermaid
@@ -28,7 +38,12 @@ flowchart TD
   C --> L[Enlace seguro al conector local]
   L -->|stdio| P[Proceso local aprobado]
   X[Cliente externo] -->|POST /mcp| V[Autenticación y permiso por operación]
-  V --> S
+  V -->|MCP del sistema| S
+  X -->|MCP personalizado| U[Identidad, publicación y permiso vigente]
+  U --> D[Lectura autorizada]
+  C -->|Directa o publicada| D
+  D --> G[Conector genérico privado]
+  G -->|Túnel de la conexión| DB[Base de solo lectura]
 ```
 
 | Operación | Circuito | Qué debe conservar |
@@ -69,3 +84,5 @@ Separar [clave de inferencia](https://openrouter.ai/docs/api/reference/authentic
 - **B10–B12.** Añadir dos proveedores con herramientas homónimas, una conexión local y otra remota sin editar el asistente. Probar 10 servidores ficticios con 50 herramientas, preguntas sin herramienta y una consulta en español sobre etiquetas en inglés. Verificar que un permiso retirado entre búsqueda y llamada bloquee la ejecución. Contrastar una pregunta clara con una ambigua. Probar destinos cruzados, caída del equipo y otro cliente que sigue operando.
 - **B3/F3 y B5/F5.** Cambiar de canal y modelo. Verificar la misma decisión de autorización, perfil técnico y costo correcto, sin mezclar conversaciones. Confirmar con dobles que guardar no encola un turno, cada mensaje conserva su circuito de RabbitMQ y una reentrega no duplica una acción ni una invocación incierta. Verificar revocación en otra réplica y turno pendiente.
 - **Ejemplos de laboratorio.** Simular un servicio remoto como Tareas, uno propio como Nexo y un conector local sobre API como el de SIMA en Ocha. Usar contratos ficticios, sin datos, credenciales ni dependencias de esos proyectos. Ningún nombre de proveedor es requisito del motor.
+
+Para la prueba de datos usar nombres y claves idénticos en dos organizaciones y dos empresas. Alternar permisos, reutilizar una instancia autorizada, pausar una publicación y rotar credenciales durante una llamada. Verificar también totales, filtros ocultos, cursores, caché, herramientas sugeridas y entrega tardía. Una concesión retirada debe desaparecer sin reiniciar el Asistente.

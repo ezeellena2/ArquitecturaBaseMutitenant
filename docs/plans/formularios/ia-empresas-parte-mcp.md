@@ -6,6 +6,7 @@
 
 | Persona | Pantallas | Prueba de uso propuesta |
 |---|---|---|
+| Lucía o Martín · permisos propios | Prefijo Org o Plat seguido de ConectoresMCP, EnlaceBDMCP, PermisosBDMCP, PublicacionesMCP y PersonalizarMCP | Conectar, habilitar lectura directa o publicar por perfil, ensayar y suspender |
 | Lucía o Martín en sesiones separadas | Prefijo Org o Plat seguido de CentroMCP, SistemaMCP, AutorizarMCP, ExternosMCP, DestinoMCP, MetodoMCP, IdentidadMCP, CatalogoMCP, AsistentesMCP, SimularMCP y EstadoMCP | Entrar por el centro, revisar permisos, autorizar y revocar. Agregar servidor, probar el método y asignar las lecturas a un asistente elegido. Denegar ante acceso vencido o esquema cambiado. |
 | Martín, operador · fuentes propias | Prefijo Plat en las once vistas del constructor de la fila siguiente | Crear, probar, publicar y suspender desde Plataforma. Ninguna base de organización disponible. |
 | Lucía, administradora de empresa | ServidoresMCP, CrearMCP, OrigenMCP, CamposMCP, HerramientasMCP, EditarMCP, CanalesMCP, PruebaMCP, PublicarMCP, ConectarMCP, GestionMCP | Crear con una vista diferente, omitir la personalización y repetir con un parámetro propio. Verificar denegación y campos de salida. Publicar, elegir canal, crear revisión y suspender sin afectar otro MCP. |
@@ -35,10 +36,12 @@ flowchart LR
   R --> S[MCP remoto por HTTPS]
   R --> P[Conector local vinculado]
   P --> T[MCP del equipo]
-  A --> L[Lectura publicada]
-  E[Cliente de un MCP creado] --> L
-  L --> D[Adaptador de origen]
-  D --> B[(Base autorizada)]
+  A -->|Acceso directo| L[Lectura autorizada]
+  A -->|Según asignación| J[MCP personalizado]
+  E[Cliente de un MCP creado] --> J
+  J -->|Perfil y versión| L
+  L --> D[Conector genérico privado]
+  D --> B[(Base autorizada por túnel)]
 ```
 
 Cada recorrido resuelve un único ámbito y un destinatario antes de revelar el catálogo. El diagrama muestra rutas posibles. Una herramienta externa nunca se vuelve a publicar automáticamente ni se mezcla con capacidades incompatibles en un turno.
@@ -105,20 +108,38 @@ Persistir conexiones, asignaciones y concesiones privadas de organización bajo 
 
 Probar con dobles de cada método antes de ofrecerlo. Sin pruebas contra proveedores reales en esta fase. No dar por resueltos OAuth, los clientes de terceros, la instalación de DAB o los cambios de ADR por aprobar un lienzo.
 
+## Conectores genéricos y acceso directo
+
+**Entrada preferida para bases.** Elegir tecnología en Conectores, indicar servidor, base, cuenta de lectura y túnel, comprobar identidad y abrir **Quién puede consultar**. SQL Server primero. Mostrar por separado los MCP remotos y locales. La ficha de un motor declara qué sabe descubrir, leer, filtrar y contar. Ofrecer solo operaciones verificadas. Conectar prueba la ruta y la cuenta sin habilitar personas ni mostrar registros.
+
+**Confirmación breve.** Con una vista dedicada de alcance comprobado, mostrar su nombre, campos, empresa y destinatarios antes de habilitar. Proponer el conjunto visible actual y permitir reducirlo. Si hay varias fuentes, datos comunes o una base compartida, exigir la selección y partición que correspondan. Sin autorización demostrable, bloquear. Los objetos nuevos nunca entran automáticamente.
+
+**Dos usos independientes de la misma conexión.** La administración puede habilitar la lectura en Inicio, agregar WhatsApp interno si corresponde o pasar directamente a Crear MCP. Ninguna publicación exige conceder antes el acceso directo. Si el mismo destinatario ya tiene una vía más amplia, advertirlo y mostrarla antes de confirmar. Restringir un MCP no revoca otro acceso. Al retirar la lectura base se invalidan todos los usos que dependen de ella.
+
+| Ejemplo sobre una vista de Norte | Herramientas | Datos disponibles |
+|---|---|---|
+| Comercial · rol Ventas | Listar y contar | Código y Zona, solo zona 3 |
+| Administración · rol Administración | Listar y contar | También Vendedor, zonas permitidas de Norte |
+| Persona con solo configuración | Prueba técnica | Sin catálogo de consulta ni registros |
+
+La persona puede variar filtros y preguntas sin guardarlas. La restricción de zona es un ejemplo opcional, adicional a la separación obligatoria por empresa. Los roles agrupan permisos de empresa. Revalidar pertenencia y permiso efectivo en cada operación. Para Plataforma asignar operadores con permisos individuales sobre sus propias fuentes. Una cuenta de integración requiere concesión propia.
+
+**Propuesta para varios roles.** Cada publicación tiene una sola política de datos y puede tener varios destinatarios. Para alcances diferentes crear otra publicación. Si una persona accede a ambas, mostrar ambas identificadas, pedir aclaración ante ambigüedad y ejecutar en una sola. Prohibir mezclar campos o ampliar filas automáticamente. Si una llamada falla, nunca reintentar con otra identidad o permiso más amplio.
+
 ## Constructor de servidores MCP
 
 **Una configuración por servidor.** En el acceso de organización, un MCP pertenece a una organización y una empresa. En Plataforma, tiene como titular exclusivo a Plataforma. Puede usar una conexión compartida con partición comprobada. Proponemos empezar con una conexión por MCP y permitir varios MCP sobre ella. Una URL estable con identificador opaco distingue publicaciones alojadas por la plataforma. Reconocer la URL nunca acredita identidad. Cada publicación tiene versión, catálogo y accesos propios. Los borradores son privados. La operación administrativa se realiza en pantalla.
 
 1. **Descubrir.** Desde la conexión verificada explorar tablas, vistas, columnas, tipos y relaciones declaradas visibles. Mostrar ambas puntas de una relación solo con autorización. Un objeto nuevo empieza sin autorización. Los vínculos son informativos. No inferir relaciones de negocio ni habilitar cruces. Reutilizar el alta y el control de partición de las guías de conexión.
-2. **Generar.** A partir de la selección aprobada, producir herramientas para describir el catálogo autorizado, listar con filtros tipados y contar donde el origen lo permita. Paginar el descubrimiento. Cada herramienta tiene identificador estable, descripción y esquema de entradas y salidas derivados de la versión. No generar clases, código de negocio, procesos o consultas guardadas por cliente.
+2. **Generar.** A partir de la selección aprobada, producir herramientas para describir el catálogo autorizado, listar con filtros tipados y contar donde el origen lo permita. Paginar el descubrimiento. Cada herramienta tiene identificador estable, descripción y esquema de entradas y salidas derivados de la versión. No generar clases, código de negocio, consultas guardadas ni despliegues a medida.
 
-3. **Personalizar, opcional.** Agregar una o varias herramientas por formulario. Nombre único, descripción, objeto autorizado, parámetros tipados, condición, campos devueltos y límites. El primer ejemplo visual admite una herramienta adicional y una igualdad. El compilador de la lectura valida tipos, nulabilidad, operadores, campos y valores. Una descripción ayuda al modelo y nunca amplía permisos. Rechazar SQL, scripts, URL arbitraria y campos reservados, también para ordenar, filtrar o contar.
+3. **Personalizar, opcional.** Agregar una o varias herramientas por formulario. Nombre único, descripción, objeto autorizado, parámetros tipados, condición, campos devueltos y límites. El recorrido breve ofrece destinatarios, herramientas, campos y filas, y prueba en solapas desplazables. El ejemplo avanzado permite definir una herramienta adicional. El compilador de la lectura valida tipos, nulabilidad, operadores, campos y valores. Una descripción ayuda al modelo y nunca amplía permisos. Rechazar SQL, scripts, URL arbitraria y campos reservados, también para ordenar, filtrar o contar.
 
-4. **Probar y publicar.** Elegir destinatarios y canales, comparar el resultado autorizado con el de acceso denegado y revisar qué sale. Una prueba de datos requiere permiso de consulta. Invalidar la prueba al cambiar borrador, acceso, política, esquema o destino. Publicar una versión inmutable y activar de forma atómica. Un conflicto conserva el borrador y la revisión vigente. Un cambio incompatible de origen bloquea las lecturas afectadas. Revertir mediante una nueva revisión probada. Suspender corta descubrimiento, invocaciones, entregas tardías y cursores sin afectar otros MCP. No puede borrar lo ya entregado.
+4. **Probar y publicar.** Elegir destinatarios y canales, comparar el resultado autorizado con el de acceso denegado y revisar qué sale. La simulación usa datos ficticios. Una prueba real requiere permiso de consulta. Invalidar la prueba al cambiar borrador, acceso, política, esquema o destino. Publicar una versión inmutable y activar de forma atómica. Un conflicto conserva el borrador y la revisión vigente. Un cambio incompatible de origen bloquea las lecturas afectadas. Revertir mediante una nueva revisión probada. Suspender corta descubrimiento, invocaciones, entregas tardías y cursores sin afectar otros MCP. No puede borrar lo ya entregado.
 
 5. **Conectar.** Reutilizar el [servidor de Integraciones](../../features/mcp.md). Conservar `/mcp` y su autenticación actual. Para cada publicación proponer `/mcp/s/{publicId}` o su alias de entrada HTTPS. En `tools/list` y `tools/call` resolver la misma versión autorizada. No heredar el catálogo general, acciones ni reportes. El conector DAB queda privado y separado del MCP presentado al cliente. Para Plataforma, separar la dirección y la audiencia de sus publicaciones. En el portal y el bot usar el mismo catálogo y ejecutor sin llamar por red a la propia API. La llamada remota al origen queda fuera de la transacción.
 
-**Contrato propuesto.** Bajo `/api/organization/mcp-servers` (S) o `/api/platform/mcp-servers` (sin empresa), borrador con `name, description, companyId, connectionId, readingRevisions[], tools[], grants[], channels[], version`. Las herramientas referencian identificadores de objetos, campos y parámetros. Cada destino acota su proyección. Resolver la política vigente y la organización en el servidor. Responder con identificadores, estado, revisión, prueba vigente y dirección cuando corresponda. Sin secretos. Aplicar concurrencia, idempotencia, cuotas, respuestas y errores del contrato común. RLS, claves compuestas, versiones y auditoría por actor, canal, MCP y herramienta. Nunca registrar argumentos o resultados.
+**Contrato propuesto.** Bajo `/api/organization/mcp-servers` (S) o `/api/platform/mcp-servers` (sin empresa), borrador con `name, description, companyId, connectionId, readingRevisions[], tools[], grants[], channels[], version`. Las herramientas referencian identificadores de objetos, campos y parámetros. Cada concesión identifica destinatario y canal. Cada destino acota su proyección. Resolver la política vigente y la organización en el servidor. Responder con identificadores, estado, revisión, prueba vigente y dirección cuando corresponda. Sin secretos. Aplicar concurrencia, idempotencia, cuotas, respuestas y errores del contrato común. RLS, claves compuestas, versiones y auditoría por actor, canal, MCP y herramienta. Nunca registrar argumentos o resultados.
 
 **Autorización en cada canal.** Validar identidad, permiso vigente en el acceso correspondiente, alcance de la conexión, publicación activa, herramienta, destino y política en cada paso. Combinar por intersección. El identificador enviado por el cliente nunca selecciona una empresa fuera de su acceso. Revalidar al entregar. Aislar cachés y cursores por actor, organización, empresa, servidor, versión, herramienta, política y canal. Las restricciones de salida aplican también a estructura, filtros, conteos y datos derivados.
 

@@ -2,28 +2,29 @@
 
 **Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/01c296068cdfaafb5ce44eec9889f334061d7e77/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/fcaefd6b42a0b31d123191b9be90cddcec47b294/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
-**Producto.** Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin programar en ámbitos separados. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución, regla y RabbitMQ](formularios/ia-empresas-parte-ejecucion.md).
+**Producto.** Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin programar en ámbitos separados. Conectores como en n8n. Una conexión admite consultas directas y varios MCP personalizados, cada uno sobre una única conexión en el piloto. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución, regla y RabbitMQ](formularios/ia-empresas-parte-ejecucion.md).
 
 ## Decisiones del piloto
 
 **Confirmadas el 17/12/2026.** Estas elecciones definen el diseño del piloto. La ejecución sigue pendiente.
 
-- **DAB.** Ofrecer primero DAB junto a la base del cliente, con instalación guiada y prueba técnica previa. Mantener ambos modos de túnel. Si K0 falla, presentar el impedimento antes de cambiar de arquitectura.
+- **DAB.** La instalación guiada junto a la base fue la primera elección. Evaluar ahora DAB administrado bajo demanda, con solo el túnel en el cliente. Resolver en K0 antes de cambiar la instalación. Conservar ambos túneles.
 - **OpenRouter.** Clave de inferencia propia de Plataforma o de cada organización. Alternativa de prepago sin recarga automática, clave por organización. Mostrar titular, gasto técnico informado o estimado, fuente y tope.
 - **Solo consumo.** Agregar un permiso de organización que permita ver el gasto y sus fuentes sin editar modelos, claves ni topes. Conservar el acceso de quienes configuran. Mantener separados los permisos de Plataforma.
 - **Bases por empresa y compartidas.** Admitir las tres situaciones desde el piloto. Una empresa puede tener su propia base. Varias empresas de una organización pueden compartir una base con filtro obligatorio por tabla o vista. Un catálogo de datos comunes necesita aprobación propia. El alcance general de la conexión nunca autoriza una suma entre empresas. Separar administración, autorización de las lecturas y consulta efectiva.
 - **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 - **Una modalidad para toda la organización.** Conversacional es la recomendada. Con consentimiento, el proveedor recibe evidencia mínima autorizada y puede solicitar nuevas lecturas del mismo origen. En privacidad estricta recibe pregunta y estructura autorizada, sin resultados. La decisión cubre todas las empresas y usuarios. El empleado no puede cambiarla.
 
-**Orden propuesto.** Primero capacidad interna con API, Inicio, WhatsApp y `/mcp` autorizado. Luego servidores remotos y locales elegidos por asistente. Después constructor sin código con SQL. Cada alta amplía el catálogo sin reprogramar el Asistente. Configuración por API y turnos por RabbitMQ como hoy.
+**Orden propuesto.** Primero capacidad interna con API, Inicio, WhatsApp y `/mcp` autorizado. Luego servidores remotos y locales elegidos por asistente. Después conectores y publicaciones sin código. Cada alta amplía el catálogo sin reprogramar el Asistente. Configuración por API y turnos por RabbitMQ como hoy.
 
 ## Para decidir
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
-| Orígenes | Una conexión por MCP y varios MCP sobre la misma base. | Combinar bases exige resolver permisos y resultados entre orígenes. |
+| Acceso inicial | Confirmar alcance y destinatarios una vez. Permitir solo MCP sin acceso directo. | La cuenta SQL fija el máximo. Nunca habilitar automáticamente objetos nuevos. |
+| Varios roles | Una publicación por alcance, sin sumar permisos entre MCP. | Advertir si el acceso directo es más amplio. Aclarar ante dos fuentes posibles. |
 | Qué se comparte y conserva | Aprobar por lectura y destino los campos que pueden salir en conversacional. Empezar sin campos compartidos. Usar los resultados solo durante el turno. | En el historial quedarían origen, hora y criterios permitidos. Para ver cantidades se volvería a consultar con permisos actuales. Verificar también la retención del proveedor. |
 | Destinatarios | Empezar con cuentas de empresa verificadas, incluso en WhatsApp. | Atender clientes externos requiere definir qué datos propios puede ver cada uno. |
 | Privacidad estricta | Solo Asistente en el portal. | Restringir WhatsApp y clientes externos evita que reciban resultados fuera de la organización. |
@@ -33,7 +34,7 @@
 
 **Antes de programar.** Validar lienzos y destinos. Formalizar OAuth, enlace local y cambios de 0079 y KAN-476. K0 pendiente para SQL.
 
-Conservar las solapas desplazables, las dos modalidades de túnel y el orden de calificación de proveedores.
+Ver [acceso directo y publicaciones](formularios/ia-empresas-parte-mcp.md#conectores-genéricos-y-acceso-directo).
 
 ## Primera pregunta sin configuración de negocio
 
@@ -46,7 +47,7 @@ SQL Server es el primer conector. Explorar estructura, listar, filtrar y contar 
 | «Pasame los activos» con dos interpretaciones plausibles | Mostrar la duda concreta y pedir el criterio. Si luego Bruno lo propone para Norte, Lucía revisa el significado una vez antes de hacerlo reutilizable. No aprueba consultas individuales. |
 | «Clientes de zona 3» y la herramienta propone solo un total | Si se detecta la omisión, detener y corregir o aclarar. Comprobar este fallo con casos de prueba externos al contexto del modelo. Mostrar siempre qué condiciones se aplicaron. Un validador de tipos no garantiza que se haya entendido toda la frase. |
 
-**Alcance mínimo.** En K0 probar descubrimiento y lectura sin diccionario, consultas predefinidas ni analizador propio. Comparar DAB con D3 parametrizado de laboratorio. Los filtros de seguridad se imponen aun con un error del modelo.
+**K0.** Descubrir y leer sin diccionario, preguntas predefinidas ni analizador propio. Imponer seguridad aunque el modelo se equivoque.
 
 **Investigación acotada.** Reutilizar el [circuito de turnos](../features/asistente-turnos.md) y medir el presupuesto actual de cinco llamadas al modelo, título incluido. Reservar el cierre. Una consulta simple termina al tener evidencia suficiente. Cortar repeticiones sin progreso. [Comparación con Base y n8n](formularios/ia-empresas.md#exploración-del-catálogo-y-consultas-sucesivas).
 
@@ -59,12 +60,14 @@ SQL Server es el primer conector. Explorar estructura, listar, filtrar y contar 
 
 ## Forma de trabajo y contrato
 
-El [diagrama general](formularios/ia-empresas-parte-mcp.md#qué-administra-cada-uno) distingue los tres recorridos. El siguiente amplía el constructor SQL.
+[Circuito general](formularios/ia-empresas-parte-mcp.md#qué-administra-cada-uno) y detalle de datos.
 
 ```mermaid
 flowchart TD
-  A[Empresa crea un MCP y configura herramientas] --> B[Prueba y publica una versión]
-  B --> T[Catálogo por servidor, identidad y canal]
+  A[Conexión verificada] --> O[Confirmar lectura y permisos]
+  O -->|Uso directo| C
+  O -->|Opcional| B[Probar y publicar MCP por perfil]
+  B --> T[Catálogo por publicación, identidad y canal]
   T --> C[Asistente o WhatsApp autorizado]
   T --> X[Cliente MCP autorizado]
   X -->|Petición tipada| G
@@ -77,7 +80,7 @@ flowchart TD
   E -->|Falta un criterio| F[Preguntar o detener sin leer]
   E -->|Sí| G[Servidor impone permisos, partición y límites]
   G --> H[Lectura remota fuera de PostgreSQL]
-  H --> I[DAB o lector D3 en evaluación]
+  H --> I[Conector genérico DAB privado]
   I --> J[SQL Server de solo lectura]
   J --> K[Validar respuesta y reautorizar]
   K -->|Cliente habilitado| Y[Devolver solo su proyección autorizada]
@@ -91,15 +94,15 @@ flowchart TD
 
 Descubrimiento administrativo previo con acceso a metadatos SQL restringido. Generar una configuración candidata por conexión y revisión, sin secretos en archivos del repositorio. Para DAB comprobar `initialize`, `tools/list`, `describe_entities`, `read_records` y únicamente el conteo de `aggregate_records`. Validar esquemas reales de entrada y salida contra la [referencia de Microsoft](https://learn.microsoft.com/en-us/azure/data-api-builder/mcp/data-manipulation-language-tools). Traducir internamente las condiciones tipadas. El modelo nunca arma SQL, OData, direcciones, nombres físicos ni credenciales. Desactivar escritura, procedimientos y superficies innecesarias. Si faltan garantías de conteo, rechazarlo. No contar páginas.
 
-**Excepción propuesta solo para SQL MCP.** En conversacional, repetir únicamente dentro de una publicación SQL aprobada y con reautorización por paso. En estricta, una tanda predeterminada y entrega al portal. En ambos modos excluir lecturas internas sensibles, escrituras y otras conexiones. Mantener la tanda única del [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) para conexiones MCP salientes generales. Mantener módulo, `mcp.manage` para administración MCP, intersección de alcances, sello `SchemaSha256` y salida HTTPS de 0079. La excepción requiere resolución formal antes de activarla.
+**Excepción propuesta solo para SQL MCP.** En conversacional, repetir únicamente dentro de una lectura SQL aprobada, directa o publicada y con reautorización por paso. En estricta, una tanda predeterminada y entrega al portal. En ambos modos excluir lecturas internas sensibles, escrituras y otras conexiones. Mantener la tanda única del [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) para conexiones MCP salientes generales. Mantener módulo, `mcp.manage` para administración MCP, intersección de alcances, sello `SchemaSha256` y salida HTTPS de 0079. La excepción requiere resolución formal antes de activarla.
 
 | Alternativa | Custodia y red | Costo, precisión y escala que hay que comparar |
 |---|---|---|
 | DAB del cliente | Secreto SQL en el cliente. Agente y configuración por conexión aislada. Endpoint autenticado de túnel HTTPS comprobado por la salida 0079. | Menos exposición de credenciales SQL. Instalación, actualización firmada, reversión, salud y baja en cada cliente. Probar Windows y cambios de catálogo sin trabajo manual. |
 | DAB administrado | Custodia cifrada por Plataforma. SQL por túnel, proceso aislado por destino y revisión. | Actualización central, costo de procesos en reposo y arranque. Un servicio privado no encaja directamente en 0079. Requiere decisión explícita de transporte. No abrir excepciones de red. |
-| Lector D3 directo | SQL por túnel, controlador de solo lectura y AST ya previstos en KAN-477. | Menos instalaciones, responsabilidad propia por compilación, sonda y límites. Referencia común para comparar exactitud y tiempo. |
+| D3 | Referencia de laboratorio de KAN-477. | Comparar exactitud y tiempo sin comprometer un motor propio. |
 
-Contrastar preguntas, permisos y verdad SQL independiente. El transporte no corrige la intención. Probar identidad, permisos y egreso junto a DAB antes de habilitar. El laboratorio stdio de DAB no valida el enlace local genérico.
+**Ensayo local previo.** DAB 2.1.7, LocalDB, bases ficticias. Con 10/50/100 clientes, medianas en frío de 1,61/6,64/28,57 s, en caliente de 4,49/21,41/32,38 ms y picos privados de 314/1680/3505 MiB. Con diez arranques simultáneos, la mediana fría de cien bajó a 9,83 s. Sin cruces observados. [Revalidar aislamiento, arranques y costos](formularios/ia-empresas-parte-ejecucion.md#conector-de-datos-reutilizable) en Linux con túnel. El ensayo local no acredita producción.
 
 ## K0 y prueba mínima propuesta
 
@@ -156,13 +159,13 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 |---|---|---|---|
 | K0 · G | KAN-477 y KAN-784, laboratorio aislado con D3 y DAB. KAN-476 para MCP saliente | Revisar BX, T22R e IA con instalación y baja reales simuladas | Cinco bloqueantes y tabla de conteos. Rechazar esquema distinto, redirección, permisos dudosos o salida fuera de alcance. |
 | K1 · M | Tras K0 y H01/H07, ADR y contrato de la spec. Comparar con `Api/Modules/Assistant/Controllers` | Tipos de OpenAPI y estados es/en, mocks y decisión visual | Cliente anterior no amplía alcance. Dos versiones conviven, lectores antes de producir valores nuevos. |
-| B1/F1 · G | `Modules/ExternalDatabases` por capa, sonda e identidad en Infrastructure, cierre y permisos de empresa | Configuración, lista BX y T22R, alcance en asistencia y prueba | A no ve B, pérdida de acceso, certificado distinto, 409 con borrador y respuesta tardía. |
-| B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | Origen, Alcance, filtros, DatosIA, aprobación y Estructura | Aprobación por destino y campo. Bloquear columnas nuevas y suspender al cambiar el esquema. |
+| B1/F1 · G | `Modules/ExternalDatabases` por capa, sonda e identidad en Infrastructure, cierre y permisos de empresa | ConectoresMCP, EnlaceBDMCP, BX y T22R | A no ve B, pérdida de acceso, certificado distinto, 409 con borrador y respuesta tardía. |
+| B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | PermisosBDMCP, Origen, Alcance, DatosIA y Estructura | Aprobación por destino y campo. Bloquear columnas nuevas y suspender al cambiar el esquema. |
 | B3/F3 · G | `Application/Modules/Assistant/Services/AssistantToolResolver.cs` y puerto externo separado. Coordinar HERRAMIENTAS y MCP-CLIENTE | `src/modules/assistant`, AssistantWorkspace y AssistantThread, Productos, Dialogo, repregunta y fuentes | Revocación, cursor ajeno, 429, reanudación, parcial y contenido exacto enviado en ambos modos. |
 | B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir, Proponer, Conocimiento y Definicion | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
 | B5/F5 · G | `AssistantProviderCatalog`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor, ModelSelect, Privacidad, destinos, InferenciaMCP y SeleccionMCP | Aislar claves y saldos, sin cambio silencioso. Dos réplicas, destino bloqueado, recuperación y filtro omitido. |
 | B6/F6 · G | `AssistantUsageService`, `AssistantUsageReader` y adaptador de costos separado. Preparar reservas antes de activar B5 | OrganizationAssistantUsagePage y PlatformAssistantUsagePage, desglose y actualización | Extender `AssistantUsageFinanceTests` y `AssistantUsageAuthorizationTests` con límites simultáneos, duplicado, rotación, moneda, corte, devolución y servicio caído. |
-| B7/F7 · G | Versiones por titular y publicación desde D3. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | Integraciones, ServidoresMCP a GestionMCP | Dos servidores, misma base, permisos distintos, revocación, suspensión y conflicto. |
+| B7/F7 · G | Publicaciones sobre lecturas aprobadas. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | PublicacionesMCP, PersonalizarMCP y constructor avanzado | Dos MCP, misma conexión, permisos distintos. Suspensión, conflicto y revocación. |
 | B8/F8 · G | Clientes autenticados, Asistente y bot. Ver matriz de la spec | CanalesMCP, PruebaMCP y ConectarMCP | Misma lectura en los canales autorizados. Probar catálogo y ejecución tras retiro. |
 | B9/F9 · G | Integraciones y catálogo de módulos, autorización personal y acceso separado de Plataforma | SistemaMCP, ClienteMCP y AutorizarMCP | Nueva capacidad sin modificar motor. Audiencia, confirmación y revocación. |
 | B10/F10 · G | KAN-476, perfiles de autenticación y asignaciones | CentroMCP y ExternosMCP a EstadoMCP | Matriz por método, permisos y asistente. |
@@ -175,7 +178,7 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 
 ## Texto para los chats al autorizar la etapa
 
-- **K0.** «Compará D3 y DAB con los mismos datos sintéticos y bloqueantes de KAN-477. Presentá resultados, riesgos y alternativa elegida antes de K1. No uses datos de clientes».
+- **K0.** «Validá DAB administrado y local, con D3 como control sintético. Aplicá los bloqueantes de KAN-477 antes de K1».
 - **Contrato.** «Alineá la spec con la ADR elegida, los permisos, cuotas, tableros aprobados y los lectores de ambas versiones. Cerrá la matriz de operaciones antes de distribuir tareas».
 - **Back y front.** «Tomá la fila B o F asignada con su contrato congelado. Reutilizá los módulos y patrones indicados. Verificá el caso rojo, la mejora y el build. Elevá cualquier cambio que afecte una pantalla, permiso o destino».
 
