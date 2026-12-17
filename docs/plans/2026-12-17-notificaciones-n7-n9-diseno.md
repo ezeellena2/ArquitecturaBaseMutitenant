@@ -1,14 +1,14 @@
 # Notificaciones N7 a N9 · Modernización V3D
 
-**Estado:** insumo · se retira cuando se decida la presentación, las parejas elegidas queden en el Estudio y sus verificaciones de aplicación estén en la etapa.
+**Estado:** insumo · se retira cuando las etapas incorporen las decisiones y las verificaciones de aplicación.
 
-[Plan visual](2026-12-16-modernizacion-visual.md#v3d-en-revisión) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contratos comunes](2026-12-15-notificaciones-contratos.md) · [Pruebas de aceptación](2026-12-15-notificaciones-verificacion.md)
+[Plan visual](2026-12-16-modernizacion-visual.md#v3d-aprobada) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contratos comunes](2026-12-15-notificaciones-contratos.md) · [Pruebas de aceptación](2026-12-15-notificaciones-verificacion.md)
 
-El 17/12/2026 se preparó la comparación visual de 36–47, en revisión. Las presentaciones aprobadas de [01–14](2026-12-17-notificaciones-n1-n3-diseno.md) y [15–35](2026-12-17-notificaciones-n4-n6-diseno.md) son independientes. Se conserva la corrección de la 41. La decisión sobre V3D corresponde al responsable de producto. Ni la comparación ni una aprobación visual habilitan N0.
+Aprobación visual del 17/12/2026 para 36–47. El Estudio incorpora las [12 parejas aprobadas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/README.md) y los recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Los pasos 1–12 corresponden a 36–47 y los pasos 13–282 a las situaciones adicionales. Sumá 12 al número de caso de esta guía. Abrí el [Estudio de escritorio](http://127.0.0.1:4202/?tablero=V3D-WhatsApp&marca=generico) o [de celular](http://127.0.0.1:4202/?tablero=M-V3D-WhatsApp&marca=generico). Las presentaciones aprobadas de [01–14](2026-12-17-notificaciones-n1-n3-diseno.md) y [15–35](2026-12-17-notificaciones-n4-n6-diseno.md) son independientes. Se conserva la corrección de 41 en el paso 122. La decisión de 44 no resuelve la persistencia pendiente del canal opcional. [V3E](2026-12-17-notificaciones-n10-n12-diseno.md) queda en revisión. La decisión visual no habilita N0.
 
 ## Cómo revisar
 
-La propuesta se compara con los originales de N7, N8 y N9 sin sustituir las 12 parejas vigentes. En cada pantalla, la primera alternativa reproduce el segundo estado del recorrido de origen. Los demás ejemplos usan el original principal como referencia. El visor conserva las 192 vistas originales de esos dos pasos.
+Las parejas V3D son la presentación vigente en N7, N8 y N9. Los antecedentes NT se conservan para comparación. En cada pantalla, la primera alternativa reproduce el segundo estado del recorrido de origen. Los demás ejemplos usan el original principal como referencia. El visor conserva las 192 vistas originales de esos dos pasos.
 
 En Genérico, Nexobyte, Tower Travel y Del Sud se muestran los mismos datos en escritorio de 1440 × 900 y celular de 390 × 844. Cada marca tiene su logo, marco y selección propios. Revisá el contenido desplazable, las acciones y el foco con el visor. El PDF muestra el encuadre inicial. Las páginas 4 × (pantalla − 36) + 1 a 4 × (pantalla − 36) + 4 del recorrido corresponden a la misma pareja. En casos, la primera página del caso j es 4 × j − 3.
 

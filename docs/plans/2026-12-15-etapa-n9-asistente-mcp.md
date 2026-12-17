@@ -1,6 +1,6 @@
 # N9 · Asistente y servidor MCP
 
-**Estado:** pendiente · [V3D en revisión · 45–47](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3D aprobada · 45–47](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n9-asistente-mcp.md](formularios/n9-asistente-mcp.md)
 
@@ -86,9 +86,9 @@ Referencia real para estructura y estados en `src/shared/assistant-actions/Assis
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Asistente` → `src/modules/assistant/components/AutomationProposal.tsx` | `AutomationProposal.test.tsx` · En móvil regresar al chat tras cancelar. Una referencia ambigua exige elegir entre opciones autorizadas. No sustituir una autorización vencida con texto del modelo. |
-| Pendiente · F2 (R) | F1 | `NT-Integraciones` → `src/modules/automations/pages/ExecutionMandatesPage.tsx` | `ExecutionMandatesPage.test.tsx` · En móvil mostrar límites antes de confirmar. Una credencial revocada aparece inactiva. No mostrar claves ni permitir que una integración apruebe su mandato. |
-| Pendiente · F3 (R) | F2 | `NT-Ejecucion` → `src/modules/automations/pages/ExecutionRequestsPage.tsx` | `ExecutionRequestsPage.test.tsx` · En teléfono repetir una solicitud perdida devuelve el mismo recibo. Sin mandato o revisión válida no se ofrecen destinatarios alternativos. |
+| Pendiente · F1 (R) | K1 | `NT-Asistente` · `V3D-Asistente` → `src/modules/assistant/components/AutomationProposal.tsx` | `AutomationProposal.test.tsx` · En móvil regresar al chat tras cancelar. Una referencia ambigua exige elegir entre opciones autorizadas. No sustituir una autorización vencida con texto del modelo. |
+| Pendiente · F2 (R) | F1 | `NT-Integraciones` · `V3D-Mandato` → `src/modules/automations/pages/ExecutionMandatesPage.tsx` | `ExecutionMandatesPage.test.tsx` · En móvil mostrar límites antes de confirmar. Una credencial revocada aparece inactiva. No mostrar claves ni permitir que una integración apruebe su mandato. |
+| Pendiente · F3 (R) | F2 | `NT-Ejecucion` · `V3D-Ejecucion` → `src/modules/automations/pages/ExecutionRequestsPage.tsx` | `ExecutionRequestsPage.test.tsx` · En teléfono repetir una solicitud perdida devuelve el mismo recibo. Sin mandato o revisión válida no se ofrecen destinatarios alternativos. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

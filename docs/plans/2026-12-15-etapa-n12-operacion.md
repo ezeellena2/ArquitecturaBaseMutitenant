@@ -1,6 +1,6 @@
 # N12 · Resultados, operación y cierre integral
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3E en revisión · 58–61](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n12-operacion.md](formularios/n12-operacion.md)
 

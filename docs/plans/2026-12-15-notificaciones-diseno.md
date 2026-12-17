@@ -4,7 +4,7 @@
 
 ## Revisión de presentación
 
-[V3B · N1 a N3](2026-12-17-notificaciones-n1-n3-diseno.md) aprobada el 17/12/2026. Las 14 parejas modernizadas son la referencia visual de 01–14 en las cuatro marcas. El panel NT conserva las 61 parejas de origen. El paso 118 del recorrido V3B mantiene la pausa corregida de 06. [V3C · N4 a N6](2026-12-17-notificaciones-n4-n6-diseno.md) aprobada el 17/12/2026 para 15–35. El Estudio conserva los antecedentes y suma los recorridos de 475 pasos. [V3D · N7 a N9](2026-12-17-notificaciones-n7-n9-diseno.md) está en revisión para 36–47, con la corrección de 41 en el caso 110. La renovación visual cubre así 35 parejas aprobadas, 12 en revisión y 14 pendientes sin reabrir la aprobación de base.
+[V3B · N1 a N3](2026-12-17-notificaciones-n1-n3-diseno.md) aprobada el 17/12/2026. Las 14 parejas modernizadas son la referencia visual de 01–14 en las cuatro marcas. El panel NT conserva las 61 parejas de origen. El paso 118 del recorrido V3B mantiene la pausa corregida de 06. [V3C · N4 a N6](2026-12-17-notificaciones-n4-n6-diseno.md) aprobada el 17/12/2026 para 15–35. El Estudio conserva los antecedentes y suma los recorridos de 475 pasos. [V3D · N7 a N9](2026-12-17-notificaciones-n7-n9-diseno.md) aprobada el 17/12/2026 para 36–47 con la corrección de 41 en el paso 122 de ambos recorridos. [V3E · N10 a N12](2026-12-17-notificaciones-n10-n12-diseno.md) se revisa por separado en 48–61. Son 47 parejas modernizadas aprobadas y 14 en revisión. Se conservan las 61 decisiones funcionales originales.
 
 ## Texto para Diseño
 
@@ -16,8 +16,8 @@ La referencia local es la [guía del lienzo](https://github.com/ezeellena2/Arqui
 |---|---|---|
 | 01–14 · N1–N3 | Base aprobada el 16/12 y V3B el 17/12/2026 | [N1](formularios/n1-bandeja.md#pantallas), [N2 con la pausa corregida en la 06](formularios/n2-escalamientos.md#pantallas) y [N3](formularios/n3-correo.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
 | 15–35 · N4–N6 | Base aprobada el 16/12 y V3C el 17/12/2026 | [N4 · Políticas y aprobaciones](formularios/n4-politicas.md#pantallas), [N5 · Comunicados institucionales](formularios/n5-plataforma.md#pantallas) y [N6 · Campañas y preferencias](formularios/n6-clientes.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
-| 36–47 · N7–N9 | Base aprobada el 16/12/2026 · V3D en revisión | [N7 · WhatsApp](formularios/n7-whatsapp.md#pantallas), [N8 con la hora repetida corregida en la 41](formularios/n8-secuencias.md#pantallas) y [N9 · Asistente y MCP](formularios/n9-asistente-mcp.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
-| 48–61 · N10–N12 | Aprobadas el 16/12/2026 | [N10 · Fuentes externas](formularios/n10-fuentes-externas.md#pantallas), [N11 · Canales](formularios/n11-canales.md#pantallas) y [N12 · Operación](formularios/n12-operacion.md#pantallas). 14 parejas en Genérico, Nexobyte, Tower Travel y Del Sud. |
+| 36–47 · N7–N9 | Base aprobada el 16/12 y V3D el 17/12/2026 | [N7 · WhatsApp](formularios/n7-whatsapp.md#pantallas), [N8 con la hora repetida corregida en la 41](formularios/n8-secuencias.md#pantallas) y [N9 · Asistente y MCP](formularios/n9-asistente-mcp.md#pantallas). Cada spec identifica la versión, las marcas, los tamaños y los recorridos. |
+| 48–61 · N10–N12 | Base aprobada el 16/12/2026 · V3E en revisión | [N10 · Fuentes externas](formularios/n10-fuentes-externas.md#pantallas), [N11 · Canales](formularios/n11-canales.md#pantallas) y [N12 · Operación](formularios/n12-operacion.md#pantallas). 14 parejas en Genérico, Nexobyte, Tower Travel y Del Sud. |
 
 La decisión de producto se consulta en las specs. El contador del Estudio refleja las anotaciones del navegador. El estado de programación se consulta por separado en el [programa](2026-12-15-notificaciones.md).
 

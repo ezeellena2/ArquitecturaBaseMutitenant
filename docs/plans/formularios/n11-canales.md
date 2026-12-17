@@ -19,6 +19,8 @@ Una organización habilita canales por finalidad y el destinatario elige entre o
 
 ## Pantallas
 
+**Presentación en revisión.** [V3E](../2026-12-17-notificaciones-n10-n12-diseno.md) compara 52–57 en los dos tamaños y las cuatro marcas. Mantener las parejas siguientes hasta la decisión visual. El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y 212 distinguen descarte de acuse.
+
 [Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-telefono.json).
 
 **Aprobación de producto del 16/12/2026.** Pantallas 52–57 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.

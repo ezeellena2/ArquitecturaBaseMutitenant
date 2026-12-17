@@ -19,7 +19,7 @@ La misma ejecución puede consultarse en la app y solicitarse desde un sistema e
 
 ## Pantallas
 
-**Presentación en revisión.** [V3D](../2026-12-17-notificaciones-n7-n9-diseno.md) compara 45–47 en los dos tamaños y las cuatro marcas. Mantener las parejas siguientes hasta la decisión visual.
+**Presentación vigente.** [V3D](../2026-12-17-notificaciones-n7-n9-diseno.md) aprobada el 17/12/2026 para 45–47 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 10–12 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
 
 [Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-telefono.json).
 

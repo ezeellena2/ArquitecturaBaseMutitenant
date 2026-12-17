@@ -1,6 +1,6 @@
 # N11 · Push, SMS, avisos internos, webhooks y chat
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3E en revisión · 52–57](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n11-canales.md](formularios/n11-canales.md)
 

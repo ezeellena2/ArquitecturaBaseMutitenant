@@ -1,6 +1,6 @@
 # N7 · WhatsApp y conversaciones
 
-**Estado:** pendiente · [V3D en revisión · 36–38](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3D aprobada · 36–38](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n7-whatsapp.md](formularios/n7-whatsapp.md)
 
@@ -83,9 +83,9 @@ Referencia real para estructura y estados en `src/modules/whatsapp/templates/pag
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-WhatsApp` → `src/modules/automations/pages/WhatsAppDeliveryPage.tsx` | `WhatsAppDeliveryPage.test.tsx` · En móvil destacar el número elegido. Plantilla retirada, ventana cerrada o cuenta ajena bloquean la salida. No ofrecer números de Plataforma. |
-| Pendiente · F2 (R) | F1 | `NT-Canal-Estado` → `src/modules/automations/pages/WhatsAppAvailabilityPage.tsx` | `WhatsAppAvailabilityPage.test.tsx` · En móvil separar disponibilidad de resultado. Ante desconexión mostrar última comprobación y suspender nuevas admisiones sin enviar de nuevo. |
-| Pendiente · F3 (R) | F2 | `NT-Conversacion` → `src/modules/whatsapp/components/NoticeConversation.tsx` | `NoticeConversation.test.tsx` · En móvil volver a la conversación y conservar posición. Perder el permiso elimina el vínculo. Con solo WhatsApp contratado subsiste la difusión simple. |
+| Pendiente · F1 (R) | K1 | `NT-WhatsApp` · `V3D-WhatsApp` → `src/modules/automations/pages/WhatsAppDeliveryPage.tsx` | `WhatsAppDeliveryPage.test.tsx` · En móvil destacar el número elegido. Plantilla retirada, ventana cerrada o cuenta ajena bloquean la salida. No ofrecer números de Plataforma. |
+| Pendiente · F2 (R) | F1 | `NT-Canal-Estado` · `V3D-Estado` → `src/modules/automations/pages/WhatsAppAvailabilityPage.tsx` | `WhatsAppAvailabilityPage.test.tsx` · En móvil separar disponibilidad de resultado. Ante desconexión mostrar última comprobación y suspender nuevas admisiones sin enviar de nuevo. |
+| Pendiente · F3 (R) | F2 | `NT-Conversacion` · `V3D-Conversacion` → `src/modules/whatsapp/components/NoticeConversation.tsx` | `NoticeConversation.test.tsx` · En móvil volver a la conversación y conservar posición. Perder el permiso elimina el vínculo. Con solo WhatsApp contratado subsiste la difusión simple. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

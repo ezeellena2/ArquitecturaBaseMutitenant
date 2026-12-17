@@ -1,6 +1,6 @@
 # N8 · Catálogo de eventos, empresas y secuencias
 
-**Estado:** pendiente · [V3D en revisión · 39–44](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3D aprobada · 39–44](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n8-secuencias.md](formularios/n8-secuencias.md)
 
@@ -88,12 +88,12 @@ Referencia real para estructura y estados en `src/modules/forms/pages/CatalogsPa
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Origenes` → `src/modules/automations/pages/AutomationOriginsPage.tsx` | `AutomationOriginsPage.test.tsx` · En teléfono describir el evento en lenguaje de negocio. Un módulo apagado retira sus orígenes y deja la revisión dependiente pausada. |
-| Pendiente · F2 (R) | F1 | `NT-Secuencia` → `src/modules/automations/pages/AutomationSequencePage.tsx` | `AutomationSequencePage.test.tsx` · En móvil un paso por tarjeta numerada. Mostrar ramas sin salida, referencias cruzadas y ciclo directo antes de publicar. Desconocido no equivale a no leído. |
-| Pendiente · F3 (R) | F2 | `NT-Calendario` → `src/modules/automations/pages/AutomationCalendarPage.tsx` | `AutomationCalendarPage.test.tsx` · En teléfono agenda cronológica. Ver hora faltante o repetida y día sin disponibilidad. Un cambio genera nueva revisión y no resucita períodos ejecutados. En 41, el 07/11/2027 a la 01:30 de Nueva York, mostrar una sola ejecución a las 05:30 UTC y la omisión de las 06:30 UTC. |
-| Pendiente · F4 (R) | F3 | `NT-Simulacion-Temporal` → `src/modules/automations/pages/TimelinePreviewPage.tsx` | `TimelinePreviewPage.test.tsx` · En teléfono lista vertical antes y después. Nunca enviar ni avanzar el cursor. Un cambio de permisos elimina la muestra. |
-| Pendiente · F5 (R) | F4 | `NT-Empresa` → `src/modules/automations/pages/CompanyAutomationsPage.tsx` | `CompanyAutomationsPage.test.tsx` · En teléfono confirmar contexto al cambiar de empresa. Una asignación revocada limpia la lista. Sin autoridad empresarial no aparece la delegación. |
-| Pendiente · F6 (R) | F5 | `NT-Seguimiento` → `src/shared/notifications/components/ObjectFollowing.tsx` | `ObjectFollowing.test.tsx` · En teléfono acción en menú del recurso. El silencio no bloquea comunicaciones obligatorias. Al retirar acceso desaparece la referencia y se cancela lo recuperable. En 44, silenciar el correo de S-082, recargar y comprobar campana, S-083, obligatorios y restablecimiento. |
+| Pendiente · F1 (R) | K1 | `NT-Origenes` · `V3D-Origenes` → `src/modules/automations/pages/AutomationOriginsPage.tsx` | `AutomationOriginsPage.test.tsx` · En teléfono describir el evento en lenguaje de negocio. Un módulo apagado retira sus orígenes y deja la revisión dependiente pausada. |
+| Pendiente · F2 (R) | F1 | `NT-Secuencia` · `V3D-Secuencia` → `src/modules/automations/pages/AutomationSequencePage.tsx` | `AutomationSequencePage.test.tsx` · En móvil un paso por tarjeta numerada. Mostrar ramas sin salida, referencias cruzadas y ciclo directo antes de publicar. Desconocido no equivale a no leído. |
+| Pendiente · F3 (R) | F2 | `NT-Calendario` · `V3D-Calendario` → `src/modules/automations/pages/AutomationCalendarPage.tsx` | `AutomationCalendarPage.test.tsx` · En teléfono agenda cronológica. Ver hora faltante o repetida y día sin disponibilidad. Un cambio genera nueva revisión y no resucita períodos ejecutados. En 41, el 07/11/2027 a la 01:30 de Nueva York, mostrar una sola ejecución a las 05:30 UTC y la omisión de las 06:30 UTC. |
+| Pendiente · F4 (R) | F3 | `NT-Simulacion-Temporal` · `V3D-Simulacion` → `src/modules/automations/pages/TimelinePreviewPage.tsx` | `TimelinePreviewPage.test.tsx` · En teléfono lista vertical antes y después. Nunca enviar ni avanzar el cursor. Un cambio de permisos elimina la muestra. |
+| Pendiente · F5 (R) | F4 | `NT-Empresa` · `V3D-Empresa` → `src/modules/automations/pages/CompanyAutomationsPage.tsx` | `CompanyAutomationsPage.test.tsx` · En teléfono confirmar contexto al cambiar de empresa. Una asignación revocada limpia la lista. Sin autoridad empresarial no aparece la delegación. |
+| Pendiente · F6 (R) | F5 | `NT-Seguimiento` · `V3D-Seguimiento` → `src/shared/notifications/components/ObjectFollowing.tsx` | `ObjectFollowing.test.tsx` · En teléfono acción en menú del recurso. El silencio no bloquea comunicaciones obligatorias. Al retirar acceso desaparece la referencia y se cancela lo recuperable. En 44, silenciar el correo de S-082, recargar y comprobar campana, S-083, obligatorios y restablecimiento. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 
