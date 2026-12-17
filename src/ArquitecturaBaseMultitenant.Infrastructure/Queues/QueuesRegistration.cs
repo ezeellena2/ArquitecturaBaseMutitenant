@@ -192,15 +192,16 @@ public static class QueuesRegistration
                     SchemaName,
                     transportSchema: SchemaName)
                 .EnableQueueNotifications();
-
-            ConfigureQueueListener(
-                opts.ListenToPostgresqlQueue(WorkQueueName),
-                queueOptions.WorkParallelMessages,
-                queueOptions);
         });
 
         return services;
     }
+
+    // Después de las migraciones, antes de que el seed pueda resolver el transporte.
+    public static Task PrepareLocalDispatchAsync(this IServiceProvider services, CancellationToken ct) =>
+        services.GetService<LocalQueueCutover>() is { } cutover
+            ? FileDispatchHost.PrepareLocalAsync(services, cutover, ct)
+            : Task.CompletedTask;
 
     internal static void ConfigureQueueListener(
         PostgresqlListenerConfiguration listener,
@@ -228,6 +229,8 @@ public static class QueuesRegistration
         services.TryAddSingleton<QueuedMessageRunner>();
         if (configuration.GetValue<bool>("FileDispatch:Enabled"))
         {
+            if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+                services.AddSingleton<LocalQueueCutover>();
             services.AddSingleton<DispatchMetrics>();
             services.AddHostedService<FileDispatchHost>();
         }

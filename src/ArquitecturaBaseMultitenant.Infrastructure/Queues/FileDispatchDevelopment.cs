@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 internal static class FileDispatchDevelopment
 {
     internal static async Task PrepareAsync(FileDispatchSettings settings, IConfiguration configuration,
-        IEnumerable<string> queues, CancellationToken ct)
+        IEnumerable<string> queues, LocalQueueCutover? cutover, CancellationToken ct)
     {
         var names = queues.Distinct(StringComparer.Ordinal).ToArray();
         var publisher = new NpgsqlConnectionStringBuilder(settings.Publisher);
@@ -49,7 +49,11 @@ internal static class FileDispatchDevelopment
         if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
         {
             await settings.VerifyOriginAsync(ct);
-            await ConfigureAsync(bootstrap.ConnectionString, db => ActivateAsync(db, names, ct), ct);
+            await ConfigureAsync(bootstrap.ConnectionString, async db =>
+            {
+                await ActivateAsync(db, names, ct);
+                await (cutover ?? throw new InvalidOperationException("Missing local listener plan.")).InspectAsync(db, ct);
+            }, ct);
         }
     }
 
@@ -106,6 +110,7 @@ internal static class FileDispatchDevelopment
         $setup$;
         GRANT USAGE ON SCHEMA dispatch TO file_publisher, file_receiver;
         GRANT SELECT ON dispatch.dispatch_owner TO file_publisher, file_receiver;
+        GRANT SELECT(rabbit) ON dispatch.routes TO file_publisher;
         GRANT SELECT(family,origin) ON dispatch.routes TO file_publisher, file_receiver;
         GRANT SELECT ON dispatch.dispatch_events, dispatch.file_members TO file_receiver;
         GRANT SELECT(origin,event_id,contract,queue,delivery_at,inserted_at,fairness_key,attempts,published_at,quarantined,retry_at)

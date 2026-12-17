@@ -2,12 +2,57 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
+    [Fact]
+    public async Task Local_listeners_stay_for_legacy_work_only_until_the_next_clean_start()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = ApiFactory.WithOwnServer();
+        await app.InitializeAsync();
+        var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
+        await using var db = new NpgsqlConnection(app.AdminConnectionString);
+        await db.OpenAsync(ct);
+        await using var tx = await db.BeginTransactionAsync(ct);
+        var plan = new LocalQueueCutover(catalog);
+        await plan.InspectAsync(db, ct);
+        Assert.Empty(plan.Retired);
+
+        await using var seed = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
+            UPDATE dispatch.routes SET rabbit=true, generation=2, origin='local';
+            INSERT INTO messaging.wolverine_queue_forms(id,body,message_type) VALUES(gen_random_uuid(),'','pending');
+            INSERT INTO messaging.wolverine_queue_work_scheduled(id,body,message_type,execution_time)
+                VALUES(gen_random_uuid(),'','scheduled',now()+interval '1 day');
+            INSERT INTO messaging.wolverine_incoming_envelopes(id,body,message_type,status,owner_id)
+                VALUES(gen_random_uuid(),'', @assistant,'Incoming',1), (gen_random_uuid(),'','old','Handled',0);
+            INSERT INTO messaging.wolverine_dead_letters(id,body,message_type,archived_at,replayable)
+                VALUES(gen_random_uuid(),'', @publication, now(), true);
+            INSERT INTO messaging.wolverine_outgoing_envelopes(id,body,message_type,destination,owner_id)
+                VALUES(gen_random_uuid(),'', @outbox,'pending',0);
+            """, db);
+        seed.Parameters.AddWithValue("assistant", catalog.All.First(x => x.Queue == "assistant").Identity);
+        seed.Parameters.AddWithValue("outbox", catalog.All.First(x => x.Queue == "outbox").Identity);
+        seed.Parameters.AddWithValue("publication", catalog.All.First(x => x.Queue == "formpublications").Identity);
+        await seed.ExecuteNonQueryAsync(ct);
+        await plan.InspectAsync(db, ct);
+        Assert.Equal(["whatsappassistant", "whatsappinbound", "whatsapptranscription"],
+            plan.Retired.Order(StringComparer.Ordinal));
+
+        await using var unknown = new NpgsqlCommand("""
+            UPDATE messaging.wolverine_outgoing_envelopes SET message_type='unknown'
+            """, db);
+        await unknown.ExecuteNonQueryAsync(ct);
+        await plan.InspectAsync(db, ct);
+        Assert.Empty(plan.Retired);
+        await tx.RollbackAsync(ct);
+    }
+
     [Fact]
     public async Task Local_cutover_only_activates_initial_routes_and_preserves_a_rollback()
     {
@@ -28,21 +73,29 @@ public sealed partial class FileTransportCutoverTests
             SELECT count(*) FROM dispatch.routes WHERE rabbit AND generation=2 AND origin='local'
             """);
         string[] queues = ["files", "work"];
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, ct);
+        var cutover = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
+        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
 
         config["FileDispatch:LocalCutover"] = "true";
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, ct);
+        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+        Assert.Equal(["work"], cutover.Retired);
         Assert.Equal(2L, await active.ExecuteScalarAsync(ct));
         await using var listener = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(publisher) { Pooling = false }.ConnectionString);
         await listener.OpenAsync(ct);
         await using var disconnect = new NpgsqlCommand("SHOW client_connection_check_interval", listener);
         Assert.Equal("30s", await disconnect.ExecuteScalarAsync(ct));
-        await using var rollback = db.CreateCommand("""
-            UPDATE dispatch.routes SET generation=3, rabbit=false WHERE family='work'
-            """);
-        Assert.Equal(1, await rollback.ExecuteNonQueryAsync(ct));
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, ct);
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "cambiar-ruta-cola.sql"), ct);
+        await cutover.ProtectAsync(listener, ct);
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => ChangeRouteAsync(db, script, "work", 2, "wolverine", ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
+        await listener.CloseAsync();
+        await ChangeRouteAsync(db, script, "work", 2, "wolverine", ct);
+        await listener.OpenAsync(ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));
+        await listener.CloseAsync();
+        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+        Assert.Empty(cutover.Retired);
         Assert.Equal(1L, await active.ExecuteScalarAsync(ct));
         await using var previous = db.CreateCommand("""
             SELECT NOT rabbit AND generation=3 AND origin='local' FROM dispatch.routes WHERE family='work'

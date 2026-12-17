@@ -20,9 +20,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 public sealed partial class FileTransportCutoverTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Other_families_share_the_publisher_and_drain_after_rollback_across_hosts(bool replaceBroker)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Other_families_share_the_publisher_and_drain_after_rollback_across_hosts(bool replaceBroker, bool reduced)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = ApiFactory.WithOwnServer();
@@ -37,7 +38,9 @@ public sealed partial class FileTransportCutoverTests
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        var definitions = app.Services.GetRequiredService<QueuedMessageCatalog>().All
+        var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
+        var cutover = reduced ? new LocalQueueCutover(catalog) : null;
+        var definitions = catalog.All
             .Where(x => x.Queue != "files" && x.Identity != "whatsapp.trigger-broadcast").ToArray();
         var queues = definitions.Select(x => x.Queue).Distinct().ToArray();
         await DeclareQueuesAsync(channel, queues, ct);
@@ -57,6 +60,7 @@ public sealed partial class FileTransportCutoverTests
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
             builder.ConfigureTestServices(services =>
             {
+                if (cutover is not null) services.AddSingleton(cutover);
                 services.AddSingleton(observed);
                 foreach (var entry in definitions)
                 {
@@ -118,6 +122,17 @@ public sealed partial class FileTransportCutoverTests
             await LoseAndRestoreAsync(admin, queues, definitions.Length, publisher, password,
                 new DispatchMetrics(services.GetRequiredService<IMeterFactory>()), ct);
         }
+        if (cutover is not null)
+        {
+            // El inventario de recuperación exige las rutas revertidas. Solo después de conciliar
+            // se reactivan en una generación nueva y se inicia la copia sin las ocho escuchas.
+            foreach (var queue in queues) await ChangeAsync(queue, 3, "rabbitmq");
+            await using var db = await admin.OpenConnectionAsync(ct);
+            await using var grant = new NpgsqlCommand("GRANT SELECT(family,origin,rabbit) ON dispatch.routes TO file_publisher", db);
+            await grant.ExecuteNonQueryAsync(ct);
+            await cutover.InspectAsync(db, ct);
+            Assert.Equal(queues.Where(q => q != "whatsapp").Order(), cutover.Retired.Order());
+        }
         using var started = consumer.CreateClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -141,6 +156,9 @@ public sealed partial class FileTransportCutoverTests
             Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch." + queue, ct));
             Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         }
+
+        if (reduced)
+            await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync("outbox", 4, "wolverine"));
 
         Task ChangeAsync(string queue, int generation, string target) =>
             ChangeRouteAsync(admin, script, queue, generation, target, ct);

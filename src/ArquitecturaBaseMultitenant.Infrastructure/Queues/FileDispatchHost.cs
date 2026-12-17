@@ -25,15 +25,30 @@ internal sealed partial class FileDispatchHost(
     private readonly CancellationTokenSource _stop = new();
     private Task _running = Task.CompletedTask;
 
+    internal static Task PrepareLocalAsync(IServiceProvider provider, LocalQueueCutover cutover, CancellationToken ct)
+    {
+        var config = provider.GetRequiredService<IConfiguration>();
+        var settings = FileDispatchSettings.Read(config, provider.GetRequiredService<DatabaseConnections>());
+        return PrepareAsync(settings, config, LocalQueues(provider.GetRequiredService<QueuedMessageCatalog>()), cutover, ct);
+    }
+
+    private static IEnumerable<string> LocalQueues(QueuedMessageCatalog messages) =>
+        messages.Listeners.Select(entry => entry.QueueName).Append(QueuesRegistration.WorkQueueName);
+
+    private static Task PrepareAsync(FileDispatchSettings settings, IConfiguration config, IEnumerable<string> queues,
+        LocalQueueCutover? cutover, CancellationToken ct) =>
+        FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var settings = FileDispatchSettings.Read(configuration, database);
         var subscriptions = Subscriptions();
-        if (environment.IsDevelopment())
-            await FileDispatchDevelopment.PrepareAsync(settings, configuration, subscriptions.Keys, cancellationToken);
-
         if (!configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+        {
+            if (environment.IsDevelopment())
+                await PrepareAsync(settings, configuration, subscriptions.Keys, null, cancellationToken);
             await settings.VerifyOriginAsync(cancellationToken);
+        }
         else
         {
             await using var scope = services.CreateAsyncScope();
@@ -48,7 +63,7 @@ internal sealed partial class FileDispatchHost(
         var queues = new Dictionary<string, ushort>(StringComparer.Ordinal) { ["files"] = 2 };
         var additional = configuration["FileDispatch:AdditionalQueues"] ?? string.Empty;
         var names = configuration.GetValue<bool>("FileDispatch:LocalCutover")
-            ? catalog.Listeners.Select(listener => listener.QueueName).Append(QueuesRegistration.WorkQueueName)
+            ? LocalQueues(catalog)
             : additional.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (var name in names)
         {
@@ -70,7 +85,8 @@ internal sealed partial class FileDispatchHost(
         await using var source = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
         var consumer = new DispatchSubscription(settings.Broker, metrics, clock);
-        var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics);
+        var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics,
+            services.GetService<LocalQueueCutover>());
         var tasks = new List<Task> { publisher.RunAsync(token) };
         foreach (var (queue, concurrency) in subscriptions)
             if (concurrency > 0)

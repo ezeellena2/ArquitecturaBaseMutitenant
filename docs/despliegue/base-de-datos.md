@@ -48,6 +48,18 @@ El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` 
 
 Con todos los módulos, las diez familias pasan a RabbitMQ para las nuevas entregas en una base inicial. El disparo de difusión sigue en Wolverine. También drena el trabajo anterior y los archivos históricos sin revisión en RabbitMQ. Conservar su infraestructura hasta completar el drenaje y la reversión. Al pasar una instalación existente, detener los productores de versiones anteriores al soporte de marcas duraderas antes del primer corte. Mantener consumidores habilitados para todas las familias.
 
+### Escuchas de Wolverine y reversión en el corte local
+
+Después de activar las rutas y antes de inicializar los consumidores, la API hace un inventario de Wolverine en una sola lectura. Puede omitir las escuchas de `work`, `outbox`, `assistant`, `forms`, `formpublications`, `whatsappassistant`, `whatsappinbound` y `whatsapptranscription` si la ruta local está en RabbitMQ. Las familias nuevas, `files` y `whatsapp` conservan la configuración anterior.
+
+Una entrega inmediata o programada, un sobre entrante sin finalizar, uno saliente o un fallo sin archivar o marcado para reenvío mantiene la escucha de la familia. Una identidad desconocida en las bandejas compartidas conserva todas. Se respetan las opciones de consumo de cada copia. Tras drenar, la escucha se retira en el siguiente arranque. No hay una consulta periódica para decidirlo.
+
+Para volver a Wolverine en la misma base local, pausá el ingreso, detené las réplicas del corte automático y verificá el inventario de ambos transportes. Conservá la base y el broker. Ejecutá el [cambio por familia](../../scripts/despliegue/cambiar-ruta-cola.sql) con la generación vigente. Reiniciá las API y comprobá las entregas en ambos transportes antes de reabrir el ingreso. El corte automático conserva la generación revertida y vuelve a abrir esa escucha. RabbitMQ sigue drenando los mensajes anteriores.
+
+La sesión de publicación de cada copia, también la suplente, mantiene un bloqueo compartido por escucha retirada. El script rechaza la reversión si detecta alguno. La protección dura mientras existe la sesión. Si una ruta cambió durante una desconexión, la API se detiene al detectarlo al reconectar y necesita reiniciarse. No modificar las rutas a mano ni interpretar la ausencia del bloqueo como inventario completo.
+
+### Calendario y modos del AppHost
+
 En este perfil Hangfire deja de registrar `whatsapp.chat-media-rescue` y `whatsapp.turn-rescue`. Al arrancar cada copia hace una pasada de recuperación, incluida la programación futura. Una réplica anterior aún puede mantener los horarios compartidos. La decisión de revisión ante intentos agotados y la recuperación manual del broker siguen vigentes.
 
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
@@ -70,7 +82,7 @@ try {
 
 Al terminar, volver las altas a Wolverine, conciliar y ejecutar `aspire stop --apphost src/ArquitecturaBaseMultitenant.AppHost`. La ruta se conserva al reiniciar la API sobre la misma base. El entorno aislado crea recursos nuevos al reconstruir el AppHost.
 
-**Vuelta al calendario anterior.** Revertir primero las rutas mediante los procedimientos por familia. Con `FileDispatch__LocalCutover=false` vuelven los dos horarios y la selección por `FileDispatch__AdditionalQueues`. Mantener esa lista completa para drenar los avisos ya publicados y las entregas futuras. Usar `FileDispatch__Enabled=false` únicamente si la base no tiene rutas para RabbitMQ ni obligaciones abiertas.
+**Vuelta al calendario anterior.** Seguí el procedimiento de reversión por familia antes de volver a habilitar los rescates. Con `FileDispatch__LocalCutover=false` vuelven los dos horarios y la selección por `FileDispatch__AdditionalQueues`. Mantener esa lista completa para drenar los avisos ya publicados y las entregas futuras. Usar `FileDispatch__Enabled=false` únicamente si la base no tiene rutas para RabbitMQ ni obligaciones abiertas.
 
 **Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Mantener el publicador limitado por política a los eventos de archivos del origen. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 

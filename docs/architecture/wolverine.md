@@ -2,7 +2,7 @@
 
 **¿Qué pasó después de guardar?** Publicar un formulario o recibir un adjunto puede dejar trabajo pendiente. Wolverine conserva el mensaje y lo entrega al consumidor correspondiente. La pantalla puede haber aceptado la solicitud mientras el resultado todavía está en preparación.
 
-Este recorrido corresponde a las entregas que siguen en Wolverine. En el [AppHost local con RabbitMQ](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) se debe comprobar también `dispatch.routes` y el historial de ambos transportes. La ruta actual solo indica dónde se guardan las altas nuevas. Una reversión puede dejar avisos anteriores por procesar en RabbitMQ.
+Este recorrido corresponde a las entregas que siguen en Wolverine. En el [AppHost local con RabbitMQ](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) se debe comprobar también `dispatch.routes` y el historial de ambos transportes. La ruta actual solo indica dónde se guardan las altas nuevas. Una reversión puede dejar avisos anteriores por procesar en RabbitMQ. El [inventario de arranque](../despliegue/base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local) permite retirar hasta ocho escuchas. Si una sigue activa, revisá la ruta, los sobres programados y las bandejas compartidas antes de reiniciar. Conservá los datos de los dos transportes.
 
 ## 1. Desde el cambio hasta el resultado
 

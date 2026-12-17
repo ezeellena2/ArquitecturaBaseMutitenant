@@ -162,9 +162,14 @@ internal sealed class QueuedMessageContributorsExtension(
     {
         var queueOptions = QueuesRegistration.ReadQueueOptions(configuration);
         var transport = options.Transports.OfType<PostgresqlTransport>().FirstOrDefault();
-        foreach (var listener in catalog.Listeners)
+        var cutover = serviceProvider.GetService<LocalQueueCutover>();
+        var work = new QueuedMessageListenerRegistration(QueuesRegistration.WorkQueueName, queueOptions.WorkParallelMessages);
+        var listeners = catalog.All.Any(entry => entry.Queue == work.QueueName)
+            ? catalog.Listeners.Prepend(work)
+            : catalog.Listeners;
+        foreach (var listener in listeners)
         {
-            if (listener.IsEnabled is not null && !listener.IsEnabled(serviceProvider))
+            if (cutover?.Retired.Contains(listener.QueueName) == true || listener.IsEnabled?.Invoke(serviceProvider) == false)
             {
                 if (transport is not null)
                 {

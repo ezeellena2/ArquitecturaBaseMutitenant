@@ -20,6 +20,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 if (args is [PdfInspectionWorker.Command])
 {
@@ -60,8 +61,7 @@ var app = builder.Build();
 var isOpenApiExporter = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider";
 // Junto con el OpenAPI, el build publica las acciones declaradas (ADR 0068); CopyVersionedOpenApi copia los dos a docs/contracts.
 if (isOpenApiExporter)
-    ArquitecturaBaseMultitenant.Api.OpenApi.AssistantActionContractWriter.Write(builder.Services,
-        Path.GetDirectoryName(typeof(Program).Assembly.Location)!);
+    AssistantActionContractWriter.Write(builder.Services, Path.GetDirectoryName(typeof(Program).Assembly.Location)!);
 if (!isOpenApiExporter)
 {
     var runtimeConnection = app.Configuration.GetConnectionString("appdb")
@@ -75,6 +75,7 @@ if (!isOpenApiExporter)
                 ?? throw new InvalidOperationException("Missing administrator database connection."),
             runtimeConnection,
             CancellationToken.None);
+        await app.Services.PrepareLocalDispatchAsync(CancellationToken.None);
     }
     else
     {

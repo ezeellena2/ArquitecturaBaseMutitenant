@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// mientras espera a RabbitMQ. Se inicia solo en las copias habilitadas.
 /// </summary>
 internal sealed class DispatchPublisher(string database, string origin, ConnectionFactory factory, TimeProvider clock,
-    DispatchMetrics metrics)
+    DispatchMetrics metrics, LocalQueueCutover? cutover = null)
 {
     private readonly record struct Lease(Guid Lineage, long Generation);
     private readonly record struct Pending(DispatchWire Wire, DateTimeOffset? Due, Guid FairnessKey);
@@ -55,6 +55,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         if (settings.KeepAlive == 0) settings.KeepAlive = 30;
         await using var db = new NpgsqlConnection(settings.ConnectionString);
         await db.OpenAsync(ct);
+        if (cutover is not null) await cutover.ProtectAsync(db, ct);
         await using (var acquire = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('dispatch:' || $1::text,0))", db)
         {
             CommandTimeout = 0

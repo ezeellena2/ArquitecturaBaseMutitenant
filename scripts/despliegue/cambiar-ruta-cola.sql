@@ -8,6 +8,14 @@ BEGIN
     SELECT db, origin, lineage_id, family, generation, target
       INTO STRICT request FROM pg_temp.queue_cutover;
 
+    -- En Aspire las API pueden haber omitido esta escucha al arrancar. Cada sesión de publicación
+    -- protege sus familias, incluida la del suplente. Detener esas copias antes de volver.
+    IF request.origin = 'local' AND request.target = 'wolverine' THEN
+        IF NOT pg_try_advisory_xact_lock(hashtextextended('dispatch:local:retired:' || request.family,0)) THEN
+            RAISE EXCEPTION 'Stop local replicas with retired Wolverine listeners before rollback';
+        END IF;
+    END IF;
+
     UPDATE dispatch.routes AS r
        SET generation = r.generation + 1,
            rabbit = (request.target = 'rabbitmq'),
