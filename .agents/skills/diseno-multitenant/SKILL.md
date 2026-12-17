@@ -44,6 +44,8 @@ Para la [V4A aprobada](../../../../ArquitecturaBaseMutitenantFront/docs/design/e
 
 Para cargar o atender por WhatsApp abrí [V4C aprobada](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V4C-Carga/README.md) desde V4C-Carga o M-V4C-Carga. En C07 y C08 distinguí la confirmación del participante de la intervención del operador. En C12 mantené el teléfono externo y la vista interna de escritorio. C14 y C15 pertenecen al hilo móvil y C17–C19 a la ficha del asistente. Conservá la prioridad humana y el acceso independiente del archivo en C24.
 
+Para resultados, archivos y avisos abrí [V4D aprobada](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V4D-Resultados/README.md) desde V4D-Resultados o M-V4D-Resultados. Compará la selección de D01 con D10 y D11. Conservá autoría en D06, revisión al decidir en D07–D09 y la marca independiente del comprobante en D12. En D15 distinguí fecha de respuesta y de mensaje según 324. D18 revalida el destino y D19 la plantilla por idioma.
+
 ## Cuatro diseños vigentes
 
 Tomá los nombres de `src/shared/lib/brand.ts`, los textos de `src/locales/es/common.json`, las variables y reglas de `src/index.css`, el marco real de `src/layouts/` y los recursos de `public/brands/`. Genérico es el predeterminado. Revisá también Nexobyte, Tower Travel y Del Sud. Compará cabecera, dos paneles, logo, selección, indicador, contraste de foco, tabla, botones y portada de ingreso. Del Sud tiene cabecera azul y lateral claro. El visor adapta clases históricas mediante `scripts/estudio-diseno/marcas.css`. Si una clase conserva un color fijo, corregí en el adaptador con tokens y revisá su familia. El modo Original tiene que seguir disponible. Nunca lleves los tonos históricos a producción por copiar el molde.

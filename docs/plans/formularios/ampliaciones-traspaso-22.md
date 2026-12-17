@@ -54,6 +54,8 @@ Registrar una marca irreversible de uso en la transacción que incorpora la refe
 
 ### Visor de respuestas
 
+La referencia visual de 324 es D15 de [V4D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/V4D-Resultados/README.md) aprobada el 17/12/2026. D04 y D06 conservan el acceso propio y D14 el contexto del mensaje en Internos. D16 y D18 vuelven a verificar el acceso al archivo o destino.
+
 En Respuestas y Mis respuestas usar `location.submittedAtUtc`, «Fecha de respuesta» y «Response date», con formato y zona personales. Varias fotos comparten fecha. `PhotoViewer` recibe el significado de la fecha. En Chats empresariales, si `FormResponseFiles` solo conoce `message.createdAtUtc`, indicar «Fecha del mensaje». Sin ampliar archivos de Personal ni alterar los demás usos, incluido video de Soporte S3. Omitir fecha de respuesta en borrador y respetar ausencia de dato.
 
 Sin extraer EXIF ni adquirir datos personales. Solo identificar captura con fuente fiable independiente de recepción y subida.

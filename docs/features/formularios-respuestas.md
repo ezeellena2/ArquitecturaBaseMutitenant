@@ -1,8 +1,10 @@
 # Respuestas
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-17
 
 Cómo entran y se consultan las respuestas: la captura por WhatsApp y por la web, la planilla, el Excel y el tablero, las respuestas propias, los archivos adjuntos y cómo se corrige o anula una respuesta. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
+
+**Referencia visual aprobada el 17/12/2026.** [V4D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/V4D-Resultados/README.md) conserva los filtros privados al pasar de la planilla a Excel y al tablero. D02, D04, D05, D10 y D12 agregan filtros, página completa, cadena de origen, exportación y diseño del comprobante en celular. Comparar D06 con D07 para distinguir autoría de tarea pendiente. En D15 ver [decisión 324](../plans/formularios/ampliaciones-traspaso-22.md). La aprobación visual no cambia el contrato.
 
 ## Respuestas
 

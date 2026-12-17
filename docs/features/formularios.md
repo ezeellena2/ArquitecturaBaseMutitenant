@@ -10,6 +10,8 @@ Módulo quitable `Forms`: una organización arma catálogos de opciones y formul
 
 **Carga y conversación · 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) aprobada en escritorio y celular. C01–C04 cubren ingreso y recuperación del comprobante. C05–C09 distinguen oferta, corrección del resumen, confirmación y seguimiento por el operador. C10–C12 separan la vinculación personal y la revisión privada del formulario externo. C24 conecta el hilo con Documentos y conserva la autorización por recurso. Ver [317](../plans/formularios/ampliaciones-traspaso-22.md) para el alcance planificado.
 
+**Resultados, archivos y avisos · 17/12/2026.** [V4D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/V4D-Resultados/README.md) aprobada en ambas vistas. D01–D06 distinguen alcance global, tarea y autoría. D07–D09 mantienen revisión y motivo de la decisión. D10–D13 enlazan Excel, tablero, diseño del comprobante y lectura de documentos. D14–D19 separan acceso al hilo, archivo, aviso, destino y plantilla por idioma. Ver [Respuestas](formularios-respuestas.md).
+
 Se habla con WhatsApp y con el Asistente solo por puertos del núcleo: el núcleo nunca referencia `*.Modules.Forms` ([modulos](../rules/modulos.md), [modulos-habilitados](../rules/modulos-habilitados.md)). Las decisiones técnicas que el código cita como `(C4)` o `(T7)` están en la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md); quitar el módulo, en [quitar-formularios](../guides/quitar-formularios.md).
 
 ## Rutas y permisos
