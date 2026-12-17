@@ -414,7 +414,7 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         catch (System.Security.Cryptography.CryptographicException) { return null; }
     }
 
-    private static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host, params string[] permissions) =>
+    internal static async Task<HttpClient> OperatorAsync(WebApplicationFactory<Program> host, params string[] permissions) =>
         (await OperatorAccountAsync(host, permissions)).Client;
 
     private static async Task<(HttpClient Client, Guid UserId)> OperatorAccountAsync(WebApplicationFactory<Program> host, params string[] permissions)

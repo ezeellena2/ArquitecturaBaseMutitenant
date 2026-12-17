@@ -28,7 +28,7 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
 {
     private const string MediaId = "987654321";
     private const string FileName = "registro-interno.txt";
-    private static readonly byte[] Bytes = "Informe del dia\n"u8.ToArray();
+    internal static readonly byte[] Bytes = "Informe del dia\n"u8.ToArray();
     private static readonly byte[] Digest = SHA256.HashData(Bytes);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -169,7 +169,7 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
             """).SingleAsync(Ct));
     }
 
-    private static string DocumentEvent(TimeProvider clock, string phoneId, string wamid, string from) =>
+    internal static string DocumentEvent(TimeProvider clock, string phoneId, string wamid, string from) =>
         JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
@@ -214,14 +214,15 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
         return await work(scope.ServiceProvider);
     }
 
-    private sealed class MetaMedia : HttpMessageHandler
+    internal sealed class MetaMedia : HttpMessageHandler
     {
         public bool Unavailable { get; set; }
-        public int Requests { get; private set; }
+        private int _requests;
+        public int Requests => Volatile.Read(ref _requests);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Requests++;
+            Interlocked.Increment(ref _requests);
             Assert.Equal(WhatsAppAttentionJourney.Token, request.Headers.Authorization?.Parameter);
             var uri = request.RequestUri!;
             if (Unavailable) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));

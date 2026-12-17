@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
@@ -168,6 +169,57 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         Assert.Equal(requests, transport.Requests);
         Assert.Equal(queued, (await ChatMediaTurns.QueuedAsync(host, tenantId, Ct)).Select(turn => turn.EnvelopeId).Order().ToArray());
         Assert.Equal(1, await CountAsync(host, tenantId, WhatsAppChatFileLinkState.Retrying));
+    }
+
+    [Fact]
+    public async Task Wolverine_needs_the_rescue_when_the_other_producer_aborts_after_the_last_attachment_commits()
+    {
+        using var transport = new SlowMetaMedia(TimeSpan.Zero);
+        await using var configured = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        await using var host = configured.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => transport)));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phone = await ConnectAsync(owner);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var producer = InTenantAsync(host, tenant, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var turn = await sp.GetRequiredService<IOrganizationTurnQueue>()
+                .TrySendAsync(id => new DownloadChatMedia(tenant, id), TimeSpan.Zero, token);
+            Assert.NotNull(turn);
+            held.SetResult();
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(45), token);
+            return Result.Failure(Error.Conflict("Test.Abort", "Rollback."));
+        }, CommitPolicy.OnSuccess, Ct));
+        try
+        {
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await ReceiveAsync(host, anonymous, host.Services.GetRequiredService<TimeProvider>(), phone,
+                WhatsAppAttentionJourney.NewPhone(), 1);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        Assert.True((await producer).IsFailure);
+        Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Pending));
+        Assert.Equal(0, await TurnsAsync(host, tenant));
+
+        // Solo se adelanta el vencimiento para la comprobación del rescate que sigue activo en la ruta anterior.
+        await InTenantAsync(host, tenant, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            Assert.Equal(1, await Db(sp).Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppChatFiles" SET "NextAttemptAtUtc" = now() - interval '3 minutes'
+                WHERE "TenantId" = {tenant} AND "State" = 'Pending'
+                """, token));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+        await RescueAsync(host);
+        var rescued = Assert.Single(await ChatMediaTurns.QueuedAsync(host, tenant, Ct));
+        Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenant, rescued.TurnId), Ct)).IsSuccess);
+        Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Stored));
     }
 
     private static async Task RescueAsync(WebApplicationFactory<Program> host)
