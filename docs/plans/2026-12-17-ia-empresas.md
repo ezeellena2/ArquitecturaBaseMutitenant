@@ -4,16 +4,21 @@
 
 [Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/b29c101fe49e24dd003e2ee2de6d7cdaf265f959/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
-## Para decidir
+## Decisiones del piloto
 
-**Recomendación.** Mantener el constructor declarativo D3 como contrato común. Probar primero el mismo conjunto de lecturas con SQL parametrizado como control y con DAB junto al SQL Server del cliente como candidato. DAB puede ahorrar trabajo de exposición de datos. Para justificar otro componente tiene que simplificar instalación, permisos y operación en ambos modos de túnel. Elegir un solo camino de producción después de K0. Una persona no debería tener que programar una consulta ni editar JSON.
+**Confirmadas el 17/12/2026.** Estas elecciones definen el diseño del piloto. La ejecución sigue pendiente.
+
+- **DAB.** Ofrecer primero DAB junto a la base del cliente, con instalación guiada y prueba técnica previa. Mantener ambos modos de túnel. Si K0 falla, presentar el impedimento antes de cambiar de arquitectura.
+- **OpenRouter.** Permitir prepago de Plataforma sin recarga automática, con una clave por organización, o cuenta propia de la organización. Mostrar gasto técnico, fuente y tope. Distinguir el importe informado de una estimación cuando falte acceso a facturación.
+
+**Prueba técnica propuesta.** Mantener el constructor declarativo D3 como contrato común. Probar las mismas lecturas con DAB junto a SQL Server y con SQL parametrizado como control. Verificar instalación, actualización, permisos y operación en ambos modos de túnel. Una persona no debería tener que programar una consulta ni editar JSON.
+
+## Para decidir
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
-| Dónde ejecutar DAB | Probar cerca de SQL, con instalación guiada, SQL local y salida por túnel autenticado. Comparar con ejecución administrada y con el lector D3 directo. | Si requiere intervención por tabla, no se puede actualizar con seguridad o no preserva el aislamiento, preferir D3 directo. |
 | Empresa y acceso | Predeterminar empresa activa. Permitir alcance general por elección y aprobación explícitas como contempla KAN-784. Restricción obligatoria de filas antes de filtrar, contar u ordenar. | Una base compartida sin partición verificable solo puede ofrecer vistas comunes expresamente aprobadas. |
 | Aprendizaje | Una aclaración vale para la pregunta. Ofrecer proponer una definición sin filas ni chat, revisada por quien administra la lectura. | Si no hay responsable de revisión, solo carga manual por administración. |
-| Costos | Prepago de Plataforma sin recarga automática, clave por organización y tope local. Admitir cuenta propia según política. Separar texto, voz y canal. | Si no se puede atribuir el costo con certeza, mostrar solo la estimación y el nivel de detalle disponible. |
 | Permisos de uso | Conservar `assistant.configure` para Uso en el piloto. «Solo consumo» explora un permiso nuevo. Ensayo sintético de configuración separado de consultar datos. | Habilitar lectura financiera independiente requiere acuerdo sobre quién ve el detalle y actualizar la matriz. |
 
 La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del usuario para la maqueta. El resto de las variantes nuevas queda para evaluar. Las decisiones ya aprobadas, incluidas las dos modalidades de túnel y el orden de calificación de proveedores, se conservan.
@@ -75,9 +80,9 @@ Separar proveedor que factura, modelo, proveedor que procesa, región, propósit
 
 | Modalidad | Qué se aísla | Carga operativa y precisión |
 |---|---|---|
-| Prepago común y clave por organización, recomendado para el piloto | Actividad y límite por clave. Saldo global compartido | Menor operación. Una organización podría agotar el saldo sin reservas globales. Alertar y dejar margen. |
+| Prepago común y clave por organización, elegido para el piloto | Actividad y límite por clave. Saldo global compartido | Menor operación. Una organización podría agotar el saldo sin reservas globales. Alertar y dejar margen. |
 | Espacio por organización | Presupuesto y políticas adicionales por espacio. La cuenta sigue siendo común | Más altas, límites y bajas. Validar cupo y automatización antes de depender de ello. |
-| Cuenta propia de OpenRouter | La organización paga y entrega una clave de inferencia propia | Mayor separación financiera. Sin acceso a costos, mostrar pendiente o estimación. BYOK dentro de OpenRouter es otra modalidad con clave del proveedor subyacente, fuera del piloto. |
+| Cuenta propia de OpenRouter, también elegida para el piloto | La organización paga y entrega una clave de inferencia propia | Mayor separación financiera. Sin acceso a costos, mostrar pendiente o estimación. BYOK dentro de OpenRouter es otra modalidad con clave del proveedor subyacente, fuera del piloto. |
 | Facturación directa | Cuenta, proyecto o espacio según proveedor y dueño | Usar el nivel de desglose demostrado. No repartir totales entre empresas por proporción. |
 
 **Control local.** El saldo de [créditos](https://openrouter.ai/docs/api/api-reference/credits/get-credits) es de la cuenta. Una [clave de gestión](https://openrouter.ai/docs/guides/overview/auth/management-api-keys) permite administrar claves y límites. Los [presupuestos de espacios](https://learn.openrouter.ai/courses/openrouter-for-admins/set-up-workspaces) se comprueban antes del pedido y pueden superarse con operaciones en curso. No prometer saldo segregado ni tope exacto del proveedor. Separar Dev, producción, persona y operador. Facturar técnicamente por organización, atribuir empresa solo con contexto verificado. En el ejemplo A usa una clave para Norte y Sur, B otra. Cambiar de empresa conserva el tope de A. Cambiar de organización cambia el titular.

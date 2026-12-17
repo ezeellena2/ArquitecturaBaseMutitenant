@@ -71,7 +71,11 @@ Solo negocio con módulo y permisos vigentes. Las operaciones externas se excluy
 
 ## Decisiones tomadas
 
-D1–D4 y alcance opcional por empresa, sin ampliar por omisión. Constructor de lectura sujeto a K0. Acceso de Plataforma separado. Para los lienzos de esta propuesta, las cuatro solapas van en una fila desplazable y el paso activo queda a la vista. Dónde alojar DAB, predeterminado de alcance, sugerencias compartidas, financiación, permiso independiente de consumo y activación requieren definición. Ver el apartado de decisiones del plan.
+D1–D4 y alcance opcional por empresa, sin ampliar por omisión. Constructor de lectura sujeto a K0. Acceso de Plataforma separado. Para los lienzos de esta propuesta, las cuatro solapas van en una fila desplazable y el paso activo queda a la vista.
+
+Las [decisiones del piloto](../2026-12-17-ia-empresas.md#decisiones-del-piloto) fijan la primera instalación de DAB junto a la base del cliente con prueba técnica previa y guía de instalación. Para OpenRouter se eligieron el prepago de Plataforma sin recarga automática con clave por organización y la opción de cuenta propia. Mostrar gasto técnico, fuente y tope.
+
+Quedan abiertos el alcance predeterminado al conectar, las sugerencias de definiciones compartidas, el permiso independiente de consumo y la activación.
 
 ## Fuera de esta etapa
 
