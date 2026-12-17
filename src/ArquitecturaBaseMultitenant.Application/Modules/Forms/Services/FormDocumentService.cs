@@ -28,7 +28,8 @@ internal sealed class FormDocumentService(FormDocumentReadingPolicy policy, IFor
         {
             if (!policy.Owns(message.TenantId)) return Result.Success();
             await using var slot = await slots.TakeForDeliveryAsync("forms-document", message.DocumentId, ct);
-            return await StopAsync(message.DocumentId, FormDocumentUnreadReason.Unreadable, true, ct);
+            using var lease = slot.LinkUntilLeaseLost(ct);
+            return await StopAsync(message.DocumentId, FormDocumentUnreadReason.Unreadable, true, lease.Token);
         });
 
     public async Task GiveUpAsync(ExtractFormDocument message, CancellationToken ct) =>
@@ -36,14 +37,15 @@ internal sealed class FormDocumentService(FormDocumentReadingPolicy policy, IFor
         {
             if (!policy.Owns(message.TenantId)) return Result.Success();
             await using var slot = await slots.TakeForDeliveryAsync("forms-document-extraction", message.OperationId, ct);
-            return await StopExtractionAsync(message, FormDocumentUnreadReason.Unreadable, ct);
+            using var lease = slot.LinkUntilLeaseLost(ct);
+            return await StopExtractionAsync(message, FormDocumentUnreadReason.Unreadable, lease.Token);
         });
 
     private async Task<Result> ReadAsync(ReadFormDocument job, CancellationToken ct)
     {
         if (!policy.Owns(job.TenantId)) return Result.Success();
         await using var slot = await slots.TakeForDeliveryAsync("forms-document", job.DocumentId, ct);
-        using var lease = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
+        using var lease = slot.LinkUntilLeaseLost(ct);
         var workCt = lease.Token;
         var work = await policy.PrepareAsync(job.DocumentId, job.ChannelId, workCt);
         if (work is null) return await StopAsync(job.DocumentId, null, true, workCt);
@@ -105,7 +107,7 @@ internal sealed class FormDocumentService(FormDocumentReadingPolicy policy, IFor
     {
         if (!policy.Owns(job.TenantId)) return Result.Success();
         await using var slot = await slots.TakeForDeliveryAsync("forms-document-extraction", job.OperationId, ct);
-        using var lease = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
+        using var lease = slot.LinkUntilLeaseLost(ct);
         var workCt = lease.Token;
         var work = await policy.PrepareAsync(job.DocumentId, job.ChannelId, workCt, job.TargetDefinitionId);
         if (work is null) return await StopExtractionAsync(job, null, workCt);

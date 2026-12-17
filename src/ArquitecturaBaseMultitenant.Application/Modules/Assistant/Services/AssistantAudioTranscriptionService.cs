@@ -29,7 +29,8 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
             if (!Owns(message) || await audio.FindAsync(message.RequestId, false, ct) is not { State: AssistantAudioState.Pending } row)
                 return Result.Success();
             await using var slot = await slots.TakeForDeliveryAsync("assistant-audio-speech", row.Id, ct);
-            if ((await attempt.FinishAsync(row, new(null, null, null), ct)).IsFailure)
+            using var lease = slot.LinkUntilLeaseLost(ct);
+            if ((await attempt.FinishAsync(row, new(null, null, null), lease.Token)).IsFailure)
                 throw Invariant.Broken("An admitted audio could not be closed.");
             return Result.Success();
         });
@@ -40,11 +41,12 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
             return Result.Success();
 
         await using var slot = await slots.TakeForDeliveryAsync("assistant-audio-speech", row.Id, ct);
-        if (await input.OpenAsync(row, ct) is not { } original)
-            return await attempt.FinishAsync(row, new(null, null, null), ct);
+        using var lease = slot.LinkUntilLeaseLost(ct);
+        if (await input.OpenAsync(row, lease.Token) is not { } original)
+            return await attempt.FinishAsync(row, new(null, null, null), lease.Token);
         await using var bytes = original.Content;
 
-        var begin = await attempt.BeginAsync(row, ct);
+        var begin = await attempt.BeginAsync(row, lease.Token);
         if (begin.IsFailure) return begin.Error;
         if (begin.Value is null) return Result.Success();
 
@@ -54,7 +56,8 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
             var remaining = row.DeadlineAtUtc - clock.GetUtcNow().UtcDateTime;
             if (remaining > options.Value.TurnTimeout) remaining = options.Value.TurnTimeout;
             using var deadline = new CancellationTokenSource(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, clock);
-            using var call = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token, slot.LeaseLost);
+            using var call = CancellationTokenSource.CreateLinkedTokenSource(lease.Token, deadline.Token);
+            call.Token.ThrowIfCancellationRequested();
             response = await client.TranscribeAsync(bytes, original.MediaType, call.Token);
         }
         catch (OperationCanceledException)
@@ -62,7 +65,8 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
             response = new(null, null, AssistantErrors.ProviderUncertainCode);
         }
         using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
-        return await attempt.FinishAsync(row, response, finish.Token);
+        using var closure = slot.LinkUntilLeaseLost(finish.Token);
+        return await attempt.FinishAsync(row, response, closure.Token);
     }
 
     private bool Owns(TranscribeAssistantAudio message) => message.TenantId is { } id && tenant.TenantId == id;

@@ -22,7 +22,7 @@ internal sealed class WhatsAppFormDocumentService(ITenantContext tenant, WhatsAp
                 || await source.FindAsync(message.ChatId, message.MessageId, ct) is not { } incoming) return Result.Success();
 
             await using var slot = await slots.TakeForDeliveryAsync("whatsapp-form-document", message.MessageId, ct);
-            using var lease = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
+            using var lease = slot.LinkUntilLeaseLost(ct);
             var workCt = lease.Token;
             if (await documents.HasReceiptAsync(incoming.MessageId, workCt)) return Result.Success();
             if (await authoring.TryApplyDocumentAsync(incoming, workCt)) return Result.Success();
