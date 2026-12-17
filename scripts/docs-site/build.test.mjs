@@ -48,7 +48,7 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   }
   assert.equal(home.match(/^title: /gm)?.length, 1);
   for (const group of manual.groups.slice(1)) assert.ok(home.includes('/' + group.pages[0]), group.group);
-  for (const target of ['architecture/hangfire', 'architecture/wolverine', 'manual/pruebas/index']) {
+  for (const target of ['architecture/hangfire', 'architecture/rabbitmq', 'manual/pruebas/index']) {
     assert.ok(pages.includes(target), target);
   }
   for (const page of pages) {
