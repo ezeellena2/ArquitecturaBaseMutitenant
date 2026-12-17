@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -466,11 +467,79 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         }
     }
 
-    /// <summary>
-    /// Las fallas simuladas de una pasada: la revisión de archivos de una organización, la purga de un adjunto pendiente o la lista
-    /// de los pendientes de una organización.
-    /// </summary>
-    private sealed record RetentionFaults(Guid? StorageCheckTenant = null, Guid? PendingAttachment = null, Guid? PendingListingTenant = null);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_full_page_of_failed_deletions_does_not_block_the_next_file(bool platform)
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        Guid? tenantId = platform ? null : await OrganizationJourney.StageAsync(factory, account, "Retención de archivos", Ct);
+        var clock = factory.Services.GetRequiredService<TimeProvider>();
+        var createdAtUtc = clock.GetUtcNow().UtcDateTime.AddDays(-1);
+        // Todos vencen juntos. La última clave en el orden de la base queda en la segunda página.
+        var ids = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).Order().ToArray();
+        var keys = ids.Select(id => id.ToString("N")).ToArray();
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = tenantId is { } organizationId ? services.GetRequiredService<ITenantScope>().Enter(organizationId) : null;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            for (var index = 0; index < ids.Length; index++)
+            {
+                if (platform) db.Add(PlatformAssistantFileCleanup.Create(ids[index], account.UserId, keys[index], createdAtUtc));
+                else db.Add(AssistantFileCleanup.Create(ids[index], account.UserId, keys[index], createdAtUtc));
+            }
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        db.ChangeTracker.Clear();
+
+        var store = new BlockedDeletes(factory.Services.GetRequiredService<IFileStore>(), keys);
+        var scopes = new CountingScopeFactory(factory.Services.GetRequiredService<IServiceScopeFactory>(), new(),
+            new RetentionFaults(Files: store));
+        var worker = new AssistantRetentionJob(scopes,
+            new TenantJobRunner(scopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>()), clock,
+            factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
+            factory.Services.GetRequiredService<ILogger<AssistantRetentionJob>>());
+
+        await worker.RunAsync(Ct);
+        Assert.Equal(keys, store.Attempts.ToArray());
+        Assert.Equal(ids[..100], await PendingAsync());
+
+        store.Blocked = false;
+        store.Attempts.Clear();
+        await worker.RunAsync(Ct);
+        Assert.Equal(keys[..100], store.Attempts.ToArray());
+        Assert.Empty(await PendingAsync());
+
+        Task<Guid[]> PendingAsync() => platform
+            ? db.Set<PlatformAssistantFileCleanup>().Where(row => row.OwnerUserId == account.UserId)
+                .OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(Ct)
+            : db.Set<AssistantFileCleanup>().Where(row => row.OwnerUserId == account.UserId)
+                .OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(Ct);
+    }
+
+    private sealed class BlockedDeletes(IFileStore inner, string[] keys) : IFileStore
+    {
+        public bool Blocked { get; set; } = true;
+        public ConcurrentQueue<string> Attempts { get; } = new();
+        public Task<StoredObject> PutAsync(FileObject file, Stream content, CancellationToken cancellationToken) =>
+            inner.PutAsync(file, content, cancellationToken);
+        public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken) =>
+            inner.OpenReadAsync(storageKey, cancellationToken);
+
+        public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
+        {
+            if (!keys.Contains(storageKey)) return inner.DeleteAsync(storageKey, cancellationToken);
+            Attempts.Enqueue(storageKey);
+            if (Blocked && storageKey != keys[^1]) throw new IOException("Simulated storage failure.");
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed record RetentionFaults(Guid? StorageCheckTenant = null, Guid? PendingAttachment = null,
+        Guid? PendingListingTenant = null, IFileStore? Files = null);
 
     private sealed class CountingScopeFactory(
         IServiceScopeFactory inner,
@@ -508,7 +577,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                     faults)
                 : serviceType == typeof(IAssistantRetentionService) && faults.PendingAttachment is { } attachment
                     ? new FailingRetentionService(inner.GetRequiredService<IAssistantRetentionService>(), attachment)
-                    : inner.GetService(serviceType);
+                    : serviceType == typeof(IFileStore) && faults.Files is { } files ? files : inner.GetService(serviceType);
     }
 
     private sealed class FailingRetentionService(IAssistantRetentionService inner, Guid failOnAttachment) : IAssistantRetentionService
@@ -543,7 +612,8 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         public Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(
             DateTime cutoffUtc, Guid? after, CancellationToken ct) => inner.ListExpiredAsync(cutoffUtc, after, ct);
 
-        public Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct) => inner.ListCleanupAsync(ct);
+        public Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(RetentionCursor? after, CancellationToken ct) =>
+            inner.ListCleanupAsync(after, ct);
 
         public Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
             CancellationToken ct) =>

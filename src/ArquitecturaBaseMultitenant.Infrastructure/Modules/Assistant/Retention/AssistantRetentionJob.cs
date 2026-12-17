@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -112,6 +113,7 @@ internal sealed class AssistantRetentionJob(
         Guid? afterConversation = null;
         Guid? afterAttachment = null;
         Guid? afterAudio = null;
+        RetentionCursor? afterFile = null;
         CleanupLane conversations = Scoped(tenantId, async (services, token) =>
         {
             var rows = await services.GetRequiredService<IAssistantRetentionRepository>()
@@ -143,8 +145,8 @@ internal sealed class AssistantRetentionJob(
         // After the lanes above, so the files they released in the first pass are deleted in this same run.
         CleanupLane files = Scoped(tenantId, async (services, token) =>
         {
-            await DeleteReleasedFilesAsync(services, token);
-            return false;
+            afterFile = await DeleteReleasedFilesAsync(services, afterFile, token);
+            return afterFile is not null;
         });
         return tenantId is null ? [conversations, attachments, files] : [conversations, attachments, audios, files];
     }
@@ -159,10 +161,11 @@ internal sealed class AssistantRetentionJob(
             };
 
     // Physical deletion is idempotent and outside UoW. Failed keys remain durable for the next pass.
-    private async Task DeleteReleasedFilesAsync(IServiceProvider services, CancellationToken ct)
+    private async Task<RetentionCursor?> DeleteReleasedFilesAsync(IServiceProvider services, RetentionCursor? after, CancellationToken ct)
     {
         var service = services.GetRequiredService<IAssistantRetentionService>();
-        foreach (var row in await services.GetRequiredService<IAssistantRetentionRepository>().ListCleanupAsync(ct))
+        var rows = await services.GetRequiredService<IAssistantRetentionRepository>().ListCleanupAsync(after, ct);
+        foreach (var row in rows)
         {
             try
             {
@@ -172,6 +175,8 @@ internal sealed class AssistantRetentionJob(
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception exception) { ExceptionLog.Write(logger, "AssistantFileCleanup", exception); }
         }
+        // Avanzar por la última fila intentada aunque el almacenamiento haya rechazado toda la página.
+        return rows.Count < 100 ? null : new RetentionCursor(rows[^1].CreatedAtUtc, rows[^1].Id);
     }
 
     private async Task<Guid?> PurgeUnboundAudioAsync(IAssistantAudioRepository audio, IAssistantRetentionService service,
