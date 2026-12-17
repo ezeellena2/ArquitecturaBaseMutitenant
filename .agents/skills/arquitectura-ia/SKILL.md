@@ -15,6 +15,8 @@ Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) p
 
 ## Qué revisar (paso a paso, solo leyendo el código real y los docs)
 
+**Control de extensibilidad por cambio.** Aplicá la [regla de la matriz](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación) a cada operación de negocio agregada o modificada. Seguí la API hasta su servicio, el registro versionado en el catálogo, la oferta en Inicio y WhatsApp y el listado y la ejecución MCP. Para cada exclusión pedí motivo y prueba negativa. Marcá como brecha una rama, prompt o despachador especial en el motor por cliente, herramienta o servidor compatible. Distinguí un adaptador nuevo por protocolo de una condición de negocio en el Asistente. Revisá evidencia de una capacidad de prueba con nombre y esquema distintos, permisos vigentes y revocados y motor intacto. Si solo hay plan, asentá el caso de aceptación pendiente. Los tests de declaraciones e inventario por sí solos no acreditan este comportamiento.
+
 1. **Leer el marco vigente:**
    - [`docs/decisions/0068-acciones-del-asistente.md`](../../../docs/decisions/0068-acciones-del-asistente.md) y [`docs/decisions/0074-ia-integral-reportes-y-mcp.md`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md);
    - [`docs/plans/2026-09-27-plan-de-desarrollo.md`](../../../docs/plans/2026-09-27-plan-de-desarrollo.md) (estado real de las etapas y filas de IA/reportes/MCP).

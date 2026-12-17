@@ -2,22 +2,22 @@
 
 **Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/e8395940897ff5e4817f7e8fbcdf551a9d619f90/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/01c296068cdfaafb5ce44eec9889f334061d7e77/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
-**Producto.** Plataforma y organizaciones exponen funciones propias, conectan servidores externos a asistentes elegidos y crean MCP dinámicos sin programar. Cada acceso administra únicamente sus recursos. Ver [arquitectura, autenticación y pruebas](formularios/ia-empresas-parte-mcp.md).
+**Producto.** Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin programar en ámbitos separados. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución, regla y RabbitMQ](formularios/ia-empresas-parte-ejecucion.md).
 
 ## Decisiones del piloto
 
 **Confirmadas el 17/12/2026.** Estas elecciones definen el diseño del piloto. La ejecución sigue pendiente.
 
 - **DAB.** Ofrecer primero DAB junto a la base del cliente, con instalación guiada y prueba técnica previa. Mantener ambos modos de túnel. Si K0 falla, presentar el impedimento antes de cambiar de arquitectura.
-- **OpenRouter.** Permitir prepago de Plataforma sin recarga automática, con una clave por organización, o cuenta propia de la organización. Mostrar gasto técnico, fuente y tope. Distinguir el importe informado de una estimación cuando falte acceso a facturación.
+- **OpenRouter.** Clave de inferencia propia de Plataforma o de cada organización. Alternativa de prepago sin recarga automática, clave por organización. Mostrar titular, gasto técnico informado o estimado, fuente y tope.
 - **Solo consumo.** Agregar un permiso de organización que permita ver el gasto y sus fuentes sin editar modelos, claves ni topes. Conservar el acceso de quienes configuran. Mantener separados los permisos de Plataforma.
 - **Bases por empresa y compartidas.** Admitir las tres situaciones desde el piloto. Una empresa puede tener su propia base. Varias empresas de una organización pueden compartir una base con filtro obligatorio por tabla o vista. Un catálogo de datos comunes necesita aprobación propia. El alcance general de la conexión nunca autoriza una suma entre empresas. Separar administración, autorización de las lecturas y consulta efectiva.
 - **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 - **Una modalidad para toda la organización.** Conversacional es la recomendada. Con consentimiento, el proveedor recibe evidencia mínima autorizada y puede solicitar nuevas lecturas del mismo origen. En privacidad estricta recibe pregunta y estructura autorizada, sin resultados. La decisión cubre todas las empresas y usuarios. El empleado no puede cambiarla.
 
-**Recorridos.** MCP del sistema → cliente autorizado. Conexiones externas → [identidad y método](formularios/ia-empresas-parte-mcp.md#métodos-de-acceso) → herramientas aprobadas → asistentes → prueba. Mis servidores → conexión → campos → publicación independiente del modelo. El resto del plan detalla SQL e IA.
+**Orden propuesto.** Primero capacidad interna con API, Inicio, WhatsApp y `/mcp` autorizado. Luego servidores remotos y locales elegidos por asistente. Después constructor sin código con SQL. Cada alta amplía el catálogo sin reprogramar el Asistente. Configuración por API y turnos por RabbitMQ como hoy.
 
 ## Para decidir
 
@@ -31,7 +31,7 @@
 | Autenticación | OAuth personal o de aplicación, token y clave de API. Basic y acceso público solo con autorización explícita de administración. | Un proveedor con certificado o firma especial requiere validar un adaptador antes de ofrecerlo. |
 | Plataforma | Comenzar por lecturas propias delegadas a operadores. | Habilitar acciones privilegiadas externas amplía el riesgo. |
 
-**Antes de programar.** Validar destinos y lienzos. Formalizar ampliaciones de 0079 y KAN-476. K0 sigue pendiente para SQL.
+**Antes de programar.** Validar lienzos y destinos. Formalizar OAuth, enlace local y cambios de 0079 y KAN-476. K0 pendiente para SQL.
 
 Conservar las solapas desplazables, las dos modalidades de túnel y el orden de calificación de proveedores.
 
@@ -99,7 +99,7 @@ Descubrimiento administrativo previo con acceso a metadatos SQL restringido. Gen
 | DAB administrado | Custodia cifrada por Plataforma. SQL por túnel, proceso aislado por destino y revisión. | Actualización central, costo de procesos en reposo y arranque. Un servicio privado no encaja directamente en 0079. Requiere decisión explícita de transporte. No abrir excepciones de red. |
 | Lector D3 directo | SQL por túnel, controlador de solo lectura y AST ya previstos en KAN-477. | Menos instalaciones, responsabilidad propia por compilación, sonda y límites. Referencia común para comparar exactitud y tiempo. |
 
-La precisión se mide con las mismas preguntas, datos, permisos y verdad SQL independiente. Si el modelo elige mal la intención, cambiar de transporte no corrige el error. DAB cerca del cliente cambia el tramo que cruza el túnel. La identidad SQL, los permisos efectivos y la contención de egreso se deben probar allí. Si no se pueden verificar, no habilitar. El laboratorio stdio queda aislado del producto.
+Contrastar preguntas, permisos y verdad SQL independiente. El transporte no corrige la intención. Probar identidad, permisos y egreso junto a DAB antes de habilitar. El laboratorio stdio de DAB no valida el enlace local genérico.
 
 ## K0 y prueba mínima propuesta
 
@@ -137,12 +137,12 @@ Separar proveedor que factura, modelo, proveedor que procesa, región, propósit
 |---|---|---|
 | Prepago común y clave por organización, elegido para el piloto | Actividad y límite por clave. Saldo global compartido | Menor operación. Una organización podría agotar el saldo sin reservas globales. Alertar y dejar margen. |
 | Espacio por organización | Presupuesto y políticas adicionales por espacio. La cuenta sigue siendo común | Más altas, límites y bajas. Validar cupo y automatización antes de depender de ello. |
-| Cuenta propia de OpenRouter, también elegida para el piloto | La organización paga y entrega una clave de inferencia propia | Mayor separación financiera. Sin acceso a costos, mostrar pendiente o estimación. BYOK dentro de OpenRouter es otra modalidad con clave del proveedor subyacente, fuera del piloto. |
+| Cuenta propia de OpenRouter, también elegida para el piloto | Plataforma para sus asistentes y cada organización para los suyos cargan su clave y pagan su consumo | Mayor separación financiera. Sin acceso a costos, mostrar pendiente o estimación. BYOK dentro de OpenRouter es otra modalidad con clave del proveedor subyacente, fuera del piloto. |
 | Facturación directa | Cuenta, proyecto o espacio según proveedor y dueño | Usar el nivel de desglose demostrado. No repartir totales entre empresas por proporción. |
 
 **Control local.** El saldo de [créditos](https://openrouter.ai/docs/api/api-reference/credits/get-credits) es de la cuenta. Una [clave de gestión](https://openrouter.ai/docs/guides/overview/auth/management-api-keys) permite administrar claves y límites. Los [presupuestos de espacios](https://learn.openrouter.ai/courses/openrouter-for-admins/set-up-workspaces) se comprueban antes del pedido y pueden superarse con operaciones en curso. No prometer saldo segregado ni tope exacto del proveedor. Separar Dev, producción, persona y operador. Facturar técnicamente por organización, atribuir empresa solo con contexto verificado. En el ejemplo A usa una clave para Norte y Sur, B otra. Cambiar de empresa conserva el tope de A. Cambiar de organización cambia el titular.
 
-**Registro y conciliación.** Extender `IAssistantUsageService` y su registro con reserva atómica por organización y bolsa global, clave y versión, tarifa, propósito, turno, intento y referencia remota. Reservar el máximo permitido antes de cada llamada. Sin presupuesto verificable frenar. Liquidar una vez, mantener pendiente el intento incierto y resolver por referencia. Sumar llamadas efectivas incluidas herramientas facturadas, caché de tokens y errores cobrados. Separar ajustes y devoluciones. La estimación y el reporte son dos vistas del mismo gasto. Nunca sumar ambas ni incluir reservas en el promedio. Mostrar saldo, recarga, comisiones, impuestos y precio comercial por separado si existen. Un dato desconocido queda sin dato.
+**Registro y conciliación.** Extender `IAssistantUsageService` y su registro con reserva atómica por titular y, solo en prepago compartido, bolsa global, clave y versión, tarifa, propósito, turno, intento y referencia remota. Reservar el máximo permitido antes de cada llamada. Sin presupuesto verificable frenar. Liquidar una vez, mantener pendiente el intento incierto y resolver por referencia. Sumar llamadas efectivas incluidas herramientas facturadas, caché de tokens y errores cobrados. Separar ajustes y devoluciones. La estimación y el reporte son dos vistas del mismo gasto. Nunca sumar ambas ni incluir reservas en el promedio. Mostrar saldo, recarga, comisiones, impuestos y precio comercial por separado si existen. Un dato desconocido queda sin dato.
 
 Calcular el promedio por consulta completada, por moneda y fuente. [Ejemplo y criterios de conciliación](formularios/ia-empresas.md#costos-por-canal).
 
@@ -160,16 +160,18 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 | B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | Origen, Alcance, filtros, DatosIA, aprobación y Estructura | Aprobación por destino y campo. Bloquear columnas nuevas y suspender al cambiar el esquema. |
 | B3/F3 · G | `Application/Modules/Assistant/Services/AssistantToolResolver.cs` y puerto externo separado. Coordinar HERRAMIENTAS y MCP-CLIENTE | `src/modules/assistant`, AssistantWorkspace y AssistantThread, Productos, Dialogo, repregunta y fuentes | Revocación, cursor ajeno, 429, reanudación, parcial y contenido exacto enviado en ambos modos. |
 | B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir, Proponer, Conocimiento y Definicion | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
-| B5/F5 · G | `Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor y ModelSelect, Privacidad de organización, destinos y comparación | Sin cambio silencioso de proveedor. Cambio de política con dos réplicas, destino bloqueado, recuperación por actor y filtro omitido. |
+| B5/F5 · G | `AssistantProviderCatalog`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor, ModelSelect, Privacidad, destinos, InferenciaMCP y SeleccionMCP | Aislar claves y saldos, sin cambio silencioso. Dos réplicas, destino bloqueado, recuperación y filtro omitido. |
 | B6/F6 · G | `AssistantUsageService`, `AssistantUsageReader` y adaptador de costos separado. Preparar reservas antes de activar B5 | OrganizationAssistantUsagePage y PlatformAssistantUsagePage, desglose y actualización | Extender `AssistantUsageFinanceTests` y `AssistantUsageAuthorizationTests` con límites simultáneos, duplicado, rotación, moneda, corte, devolución y servicio caído. |
 | B7/F7 · G | Versiones por titular y publicación desde D3. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | Integraciones, ServidoresMCP a GestionMCP | Dos servidores, misma base, permisos distintos, revocación, suspensión y conflicto. |
 | B8/F8 · G | Clientes autenticados, Asistente y bot. Ver matriz de la spec | CanalesMCP, PruebaMCP y ConectarMCP | Misma lectura en los canales autorizados. Probar catálogo y ejecución tras retiro. |
-| B9/F9 · G | Ampliar Integraciones con autorización personal y acceso separado de Plataforma | SistemaMCP y AutorizarMCP | Audiencia, confirmación y revocación. |
+| B9/F9 · G | Integraciones y catálogo de módulos, autorización personal y acceso separado de Plataforma | SistemaMCP, ClienteMCP y AutorizarMCP | Nueva capacidad sin modificar motor. Audiencia, confirmación y revocación. |
 | B10/F10 · G | KAN-476, perfiles de autenticación y asignaciones | CentroMCP y ExternosMCP a EstadoMCP | Matriz por método, permisos y asistente. |
+| B11/F11 · G | Adaptador local e instalaciones vinculadas | ViaMCP y PuenteMCP | Baja, suplantación, equipo desconectado y ámbito ajeno. |
+| B12/F12 · G | AssistantTurnToolBuilder y selección del catálogo vigente | ConversarMCP y DetalleUsoMCP | Homónimos, ambigüedad, revocación y reentrega sin repetir efectos. |
 
-**Revisión de riesgo y escala.** B1–B4 y B7–B10 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5–B10 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
+**Revisión de riesgo y escala.** B1–B4 y B7–B12 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5–B12 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
 
-**Preparación del plan ejecutable.** Este documento y la spec complementaria no constituyen una etapa registrada. Al cerrar K0, el responsable del contrato en K1 debe comprobar con una prueba del detector que las tareas, la matriz y los tableros definitivos estén incluidos en las entregas correspondientes. La alineación del programa existente no acredita esa cobertura.
+**Plan ejecutable pendiente.** En K1 comprobar con el detector tareas, matriz y tableros definitivos por entrega. La alineación actual no acredita esa cobertura.
 
 ## Texto para los chats al autorizar la etapa
 
@@ -187,7 +189,7 @@ Cuando esté autorizada y registrada, pasar por Código listo y Verificada. Ampl
 
 ## Relación con otras etapas
 
-B9 y B10 pueden diseñarse sin esperar la prueba SQL. KAN-803/804 reutilizan catálogo y alcance para otras tareas. No depender de una consulta en vivo para responder formularios. La validación de OpenRouter puede diseñarse en forma independiente de SQL. La activación depende de calidad, privacidad, costo, reservas y revisión de ambos contratos.
+B9–B12 y OpenRouter se diseñan independientemente de SQL. KAN-803/804 reutilizan catálogo y alcance sin consultas en vivo para formularios. Activar tras verificar calidad, privacidad, costo, reservas y contratos.
 
 ## Cambios al contrato
 
