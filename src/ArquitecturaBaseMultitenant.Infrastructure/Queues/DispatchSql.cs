@@ -1,7 +1,7 @@
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Contrato SQL privado del publicador (ADR 0083). El titular conserva el lock de sesión del origen
+/// Contrato SQL privado del publicador (ADR 0083). El titular conserva el lock del origen por página
 /// y avanza el cursor a la última clave procesada, incluso si la página quedó incompleta.
 /// </summary>
 internal static class DispatchSql
@@ -64,6 +64,14 @@ internal static class DispatchSql
         SELECT min(retry_at) - statement_timestamp() FROM dispatch.dispatch_events
         WHERE origin = $1 AND published_at IS NULL AND NOT quarantined AND retry_at IS NOT NULL
         """;
+
+    // Una sola instantánea para decidir si competir por una página o dormir hasta el primer reintento.
+    internal const string NextWork = """
+        SELECT CASE WHEN EXISTS (
+            SELECT FROM dispatch.dispatch_events
+            WHERE origin = $1 AND published_at IS NULL AND NOT quarantined AND retry_at IS NULL
+        ) THEN interval '0' ELSE (
+        """ + NextRetry + ") END";
 
     // El llamador compara los IDs devueltos con cada confirmación. Un lote puede quedar cerrado en parte.
     internal const string Save = """

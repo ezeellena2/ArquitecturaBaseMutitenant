@@ -9,6 +9,7 @@ BEGIN
     PERFORM set_config('lock_timeout','2s',true);
     SELECT min(origin), count(*) INTO source_name, expected FROM pg_temp.queue_recovery;
     IF expected NOT BETWEEN 1 AND 100 OR source_name IS NULL OR
+       NOT pg_try_advisory_xact_lock(hashtextextended('dispatch-online:' || source_name, 0)) OR
        NOT pg_try_advisory_xact_lock(hashtextextended('dispatch:' || source_name,0)) THEN
         RAISE EXCEPTION 'Invalid manifest or publisher still active';
     END IF;

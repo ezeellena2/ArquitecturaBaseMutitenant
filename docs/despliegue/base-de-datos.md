@@ -53,7 +53,9 @@ Con todos los módulos hay diez familias. El disparo de difusión usa la ruta de
 
 ### Migraciones con varias copias y un índice concurrente
 
-Antes de reconstruir un índice con `CREATE INDEX CONCURRENTLY`, dejá un solo publicador por origen y detené las copias suplentes de forma ordenada. Una sesión `dispatch-listener` que espera el bloqueo de relevo puede retener una instantánea anterior durante toda la espera. Se reprodujo al reconstruir el índice parcial de sesiones de WhatsApp. El relevo queda sin suplente durante esta ventana. Si la capacidad disponible lo exige, pausá el ingreso durante el mantenimiento.
+Con todas las copias actualizadas podés ejecutar `CREATE INDEX CONCURRENTLY` sin detener las suplentes. En reposo cada `dispatch-listener` espera avisos sin mantener una consulta ni una transacción abierta. Durante la publicación puede haber esperas por la página en curso. Otras transacciones largas también pueden demorar un índice.
+
+En un despliegue mixto, el publicador anterior conserva el turno entre avisos. Completá el recambio antes de reconstruir índices. Si necesitás hacerlo antes, dejá una sola copia por origen durante el mantenimiento y restablecé las demás al terminar.
 
 Si el índice queda en `waiting for old snapshots`, verificá qué sesión lo demora en la base afectada. Esta consulta de diagnóstico se ejecuta a pedido.
 
@@ -65,7 +67,7 @@ JOIN pg_stat_activity a ON a.pid = p.current_locker_pid
 WHERE p.datname = current_database() AND p.phase = 'waiting for old snapshots';
 ```
 
-No fuerces la terminación del titular. Esperá la finalización de la migración, comprobá que el índice esté válido y recién entonces volvé a levantar las copias suplentes. Verificá las suscripciones y el relevo. Este procedimiento mitiga el bloqueo durante la migración. La duración de la instantánea del suplente durante la operación normal queda pendiente de resolver antes de E10.
+No fuerces la terminación del titular. Esperá a que termine la migración, comprobá la validez del índice y verificá las suscripciones.
 
 ### Escuchas de Wolverine y reversión en el corte local
 
@@ -113,7 +115,7 @@ Al terminar, detener las altas, conciliar y ejecutar `aspire stop --apphost src/
 
 En la base local, el rol `file_publisher` usa [`client_connection_check_interval`](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-CLIENT-CONNECTION-CHECK-INTERVAL) de 30 segundos. PostgreSQL en Linux comprueba el cierre del socket mientras espera el bloqueo. No ejecuta SQL adicional. El plazo depende de que el sistema operativo detecte el corte de la conexión. En E10 comprobar el soporte y el ajuste por rol antes de desplegar.
 
-El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de pausar las altas. La preparación no agrega verificaciones periódicas a la API.
+Cada publicador mantiene una sesión directa de PostgreSQL y puede abrir una conexión AMQP de publicación cuando detecta trabajo. Presupuestá hasta una por réplica habilitada. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. Cada aviso puede generar una comprobación por copia. El turno exclusivo del origen dura una página. La generación avanza por página no vacía. Para recuperar un broker usá los scripts actualizados que comprueban también las sesiones en reposo (`dispatch-online:`). Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de pausar las altas. La preparación no agrega verificaciones periódicas a la API.
 
 ## Ensayo de activación y reversión de archivos
 

@@ -6,14 +6,14 @@ using RabbitMQ.Client.Exceptions;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Publica un origen. La sesión directa conserva la titularidad y los avisos, sin abrir una transacción
+/// Publica un origen. La sesión directa escucha avisos y toma el turno por página, sin abrir una transacción
 /// mientras espera a RabbitMQ. Se inicia solo en las copias habilitadas.
 /// </summary>
 internal sealed class DispatchPublisher(string database, string origin, ConnectionFactory factory, TimeProvider clock,
     DispatchMetrics metrics, LocalQueueCutover? cutover = null)
 {
     private readonly record struct Lease(Guid Lineage, long Generation);
-    private readonly record struct Pending(DispatchWire Wire, DateTimeOffset? Due, Guid FairnessKey);
+    private readonly record struct Pending(Guid Id, string Contract, string Queue, DateTimeOffset? Due, Guid FairnessKey);
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -24,7 +24,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
             {
                 try
                 {
-                    await OwnAsync(ct);
+                    await ListenAsync(ct);
                     metrics.Superseded.Add(1);
                 }
                 catch (Exception failure) when (IsDisconnect(failure))
@@ -41,7 +41,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         or PostgresException { SqlState: "57P01" }
         or BrokerUnreachableException or OperationInterruptedException or IOException or TimeoutException;
 
-    private async Task OwnAsync(CancellationToken ct)
+    private async Task ListenAsync(CancellationToken ct)
     {
         var settings = new NpgsqlConnectionStringBuilder(database)
         {
@@ -56,21 +56,12 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         await using var db = new NpgsqlConnection(settings.ConnectionString);
         await db.OpenAsync(ct);
         if (cutover is not null) await cutover.ProtectAsync(db, ct);
-        await using (var acquire = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('dispatch:' || $1::text,0))", db)
-        {
-            CommandTimeout = 0
-        })
-        {
-            acquire.Parameters.AddWithValue(origin);
-            await acquire.ExecuteNonQueryAsync(ct);
-        }
-
+        // La recuperación administrativa requiere que hasta las copias ociosas estén detenidas.
+        await LockAsync(db, "SELECT pg_advisory_lock_shared(hashtextextended('dispatch-online:' || $1::text,0))", ct);
         var notified = false;
         db.Notification += (_, _) => { notified = true; metrics.Signals.Add(1); };
         await using (var listen = new NpgsqlCommand("LISTEN dispatch_ready", db))
             await listen.ExecuteNonQueryAsync(ct);
-        var lease = await TakeAsync(db, ct);
-        metrics.Owners.Add(1);
         await using var sender = new Sender(factory, clock, metrics);
         Guid? cursor = null;
         while (!ct.IsCancellationRequested)
@@ -78,23 +69,41 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
             // Npgsql también procesa los avisos dentro de cualquier consulta. Recordarlos evita perder
             // una inserción posterior al snapshot de selección mientras se calcula la próxima espera.
             notified = false;
-            var batch = await SelectAsync(db, lease, cursor, ct);
-            if (batch.Count == 0)
+            var delay = await NextWorkAsync(db, ct);
+            if (delay is null || delay > TimeSpan.Zero)
             {
-                var delay = await NextRetryAsync(db, ct);
                 if (notified) continue;
                 if (delay is null) await db.WaitAsync(ct);
-                else if (delay > TimeSpan.Zero)
+                else
                     await db.WaitAsync((int)Math.Clamp(Math.Ceiling(delay.Value.TotalMilliseconds), 1, int.MaxValue), ct);
                 continue;
             }
-            var states = await sender.SendAsync(batch, ct);
-            if (states.Length == 0) return;
-            cursor = batch[states.Length - 1].FairnessKey;
-            // El cierre voluntario también puede interrumpir una página con confirmaciones en memoria.
-            using var drain = ct.IsCancellationRequested ? new CancellationTokenSource(TimeSpan.FromSeconds(5), clock) : null;
-            if (!await SaveAsync(db, lease, batch, states, drain?.Token ?? ct)) return;
+            // Ni la reconexión AMQP ni la espera del próximo aviso retienen el turno.
+            await sender.ConnectAsync(ct);
+            await LockAsync(db, "SELECT pg_advisory_lock(hashtextextended('dispatch:' || $1::text,0))", ct);
+            // Leer en una sentencia nueva. Otra réplica pudo confirmar toda la página durante la espera.
+            var batch = await SelectAsync(db, cursor, ct);
+            if (batch.Count > 0)
+            {
+                var lease = await TakeAsync(db, ct);
+                metrics.Owners.Add(1);
+                var states = await sender.SendAsync(batch, lease.Lineage, ct);
+                if (states.Length == 0) return;
+                cursor = batch[states.Length - 1].FairnessKey;
+                using var drain = ct.IsCancellationRequested ? new CancellationTokenSource(TimeSpan.FromSeconds(5), clock) : null;
+                if (!await SaveAsync(db, lease, batch, states, drain?.Token ?? ct)) return;
+            }
+            // Al salir por error o cancelación el cierre físico de la sesión libera ambos bloqueos.
+            if (ct.IsCancellationRequested) return;
+            await LockAsync(db, "SELECT pg_advisory_unlock(hashtextextended('dispatch:' || $1::text,0))", ct);
         }
+    }
+
+    private async Task LockAsync(NpgsqlConnection db, string sql, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand(sql, db) { CommandTimeout = 0 };
+        command.Parameters.AddWithValue(origin);
+        await command.ExecuteNonQueryAsync(ct);
     }
 
     private async Task<Lease> TakeAsync(NpgsqlConnection db, CancellationToken ct)
@@ -106,7 +115,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         return new Lease(row.GetGuid(0), row.GetInt64(1));
     }
 
-    private async Task<List<Pending>> SelectAsync(NpgsqlConnection db, Lease lease, Guid? cursor, CancellationToken ct)
+    private async Task<List<Pending>> SelectAsync(NpgsqlConnection db, Guid? cursor, CancellationToken ct)
     {
         await using var select = new NpgsqlCommand(DispatchSql.SelectPage, db);
         select.Parameters.AddWithValue(origin);
@@ -117,15 +126,15 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         var batch = new List<Pending>();
         while (await reader.ReadAsync(ct))
         {
-            var wire = new DispatchWire(reader.GetGuid(0), lease.Lineage, reader.GetString(1), reader.GetString(2));
-            batch.Add(new Pending(wire, reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3), reader.GetGuid(4)));
+            batch.Add(new Pending(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3), reader.GetGuid(4)));
         }
         return batch;
     }
 
-    private async Task<TimeSpan?> NextRetryAsync(NpgsqlConnection db, CancellationToken ct)
+    private async Task<TimeSpan?> NextWorkAsync(NpgsqlConnection db, CancellationToken ct)
     {
-        await using var alarm = new NpgsqlCommand(DispatchSql.NextRetry, db);
+        await using var alarm = new NpgsqlCommand(DispatchSql.NextWork, db);
         alarm.Parameters.AddWithValue(origin);
         return await alarm.ExecuteScalarAsync(ct) as TimeSpan?;
     }
@@ -136,7 +145,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         save.Parameters.AddWithValue(origin);
         save.Parameters.AddWithValue(lease.Lineage);
         save.Parameters.AddWithValue(lease.Generation);
-        var ids = batch.Take(states.Length).Select(item => item.Wire.Id).ToArray();
+        var ids = batch.Take(states.Length).Select(item => item.Id).ToArray();
         save.Parameters.AddWithValue(ids);
         save.Parameters.AddWithValue(states);
         var updated = new HashSet<Guid>();
@@ -160,14 +169,15 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         private IChannel? _channel;
         private bool _reset;
 
-        internal async Task<string[]> SendAsync(List<Pending> batch, CancellationToken ct)
+        internal async Task<string[]> SendAsync(List<Pending> batch, Guid lineage, CancellationToken ct)
         {
             var states = new string[batch.Count];
             for (var index = 0; index < batch.Count; index++)
             {
                 if (ct.IsCancellationRequested) return states[..index];
                 var item = batch[index];
-                if (!item.Wire.IsValid)
+                var wire = new DispatchWire(item.Id, lineage, item.Contract, item.Queue);
+                if (!wire.IsValid)
                 {
                     states[index] = "invalid";
                     metrics.Invalid.Add(1);
@@ -176,15 +186,11 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
 
                 // Nunca esperar una reconexión con resultados sin guardar. El resto sigue intacto en el outbox.
                 var channel = _channel;
-                if (_reset || channel is not { IsOpen: true })
-                {
-                    if (index > 0) return states[..index];
-                    channel = await ConnectAsync(ct);
-                }
+                if (_reset || channel is not { IsOpen: true }) return states[..index];
                 try
                 {
                     // delivery_at es el mínimo de entrega. El consumidor controla la vigencia de negocio.
-                    await item.Wire.PublishAsync(channel, item.Due > clock.GetUtcNow() ? item.Due : null, ct);
+                    await wire.PublishAsync(channel, item.Due > clock.GetUtcNow() ? item.Due : null, ct);
                     metrics.Confirmed.Add(1);
                     states[index] = "ok";
                 }
@@ -205,7 +211,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
             return states;
         }
 
-        private async Task<IChannel> ConnectAsync(CancellationToken ct)
+        internal async Task ConnectAsync(CancellationToken ct)
         {
             var retries = 0;
             while (_reset || _channel is not { IsOpen: true })
@@ -225,7 +231,6 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
                     await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(limit / 2, limit)), clock, ct);
                 }
             }
-            return _channel;
         }
 
         public async ValueTask DisposeAsync()
