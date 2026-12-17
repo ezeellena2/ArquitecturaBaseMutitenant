@@ -2,11 +2,11 @@
 
 **Estado:** insumo · se retira cuando el diseño aprobado esté en el Estudio, las decisiones particulares se hayan trasladado a las fichas y las pruebas pendientes estén asignadas a la implementación.
 
-[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2d-en-revisión) · Propuesta independiente, pendiente de aprobación.
+[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2d-aprobada) · Aprobación visual del 16/12/2026. Las [24 parejas y 104 situaciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V2D-Plataforma/README.md) están en el Estudio. Los recorridos `v2d-escritorio` y `v2d-telefono` presentan primero los 24 pasos principales y luego sus alternativas independientes. La implementación sigue pendiente.
 
 La administración global de Plataforma cubre cuatro rutas del front, agrupadas en tres familias. Las seis fuentes de partida son `Config-Plat`, `Recuperaciones`, `Legales` y sus pares móviles. Complementan la comparación `Config-Plat-Base2`, su par móvil y las decisiones posteriores de presentación de Legales. No cambia su clasificación en V6. La revisión de V2D comprende 24 vistas principales y 104 situaciones independientes en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y celular.
 
-| Pasos | Fuente y autorización | Propuesta y control de aceptación visual |
+| Pasos | Fuente y autorización | Decisión y control de aceptación visual |
 | --- | --- | --- |
 | 01–02 | `PlatformSettingsPage` · `platform.settings.read` y `platform.settings.manage` para escribir | Mantener un formulario y un guardado. Navegar las secciones con pestañas en escritorio y un selector con flechas en celular. No perder el borrador entre secciones. Distinguir registro de personas de alta de organizaciones y contactos públicos. |
 | 03–04 | `EmailPreview` y Configuración | Nombre de aplicación, nombre del remitente y URL opcional del logo. Dirección de envío de solo lectura. La vista del correo conserva su composición, sin copiar la marca privada del panel. |

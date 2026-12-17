@@ -1,12 +1,12 @@
 # Modernización progresiva de pantallas
 
-**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B y V2C aprobadas en ambas vistas y cuatro marcas. V2D en revisión. Resto de V2 y V3 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B, V2C y V2D aprobadas en ambas vistas y cuatro marcas. V2E en revisión. Resto de V2 y V3 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
 
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
 
-El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/modernizacion.md) clasifica 956 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 136 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las renovaciones posteriores a V2C. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/modernizacion.md) clasifica 1004 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 138 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las renovaciones posteriores a V2D. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
 
 | Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
 | --- | ---: | --- |
@@ -15,14 +15,15 @@ El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitena
 | V2A · Aprobada | 16 | Usuarios, roles, cuentas y operadores. Ocho parejas de vistas con dos recorridos de 42 pasos. |
 | V2B · Aprobada | 32 | Empresas y Organizaciones. Dieciséis parejas y dos recorridos de 82 pasos. |
 | V2C · Aprobada | 32 | Configuración, correo, página pública y auditorías. Dos recorridos de 92 pasos. |
-| V2D · En revisión | 6 | Configuración global, recuperaciones y documentos legales. Se cuentan las fuentes previas hasta la aprobación. |
-| Resto de V2 · Pendiente | 43 | Inicio, tareas y las demás superficies administrativas del inventario. |
+| V2D · Aprobada | 48 | Configuración global, recuperaciones y documentos legales. Dos recorridos de 128 pasos. |
+| V2E · En revisión | 13 | Inicio, navegación, avisos y tareas. Se cuentan las fuentes anteriores hasta aprobar la propuesta. |
+| Resto de V2 · Pendiente | 30 | Administración de WhatsApp, Asistente y Campana. Coordinar con V3. |
 | V3 · Pendiente | 232 | Mensajería, WhatsApp, Asistente, Notificaciones, Soporte y decisiones 321/323. Comparar primero bandeja, conversación y propuesta del Asistente. Después N1–N3, N4–N6, N7–N9 y N10–N12, luego S1–S7 por recorrido. Respetar las 61 aprobaciones previas mientras se revisan las diferencias. |
 | V4 · Pendiente | 272 | Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
 | V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
 | V6 · Pendiente | 95 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
 | Control transversal | 28 | Pareja de V1E, criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
-| Referencias | 130 | Catorce antecedentes de V2A, ocho de V2B, dieciséis de V2C, archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
+| Referencias | 136 | Catorce antecedentes de V2A, ocho de V2B, dieciséis de V2C, seis de V2D, archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
 
 El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desarrollo.md) conserva las dependencias de implementación. Cuando una etapa vaya a programarse antes de su tanda, revisar sus pantallas en ese momento o mantener el diseño vigente. Ninguna tanda visual obliga a desplegar un módulo futuro.
 
@@ -92,7 +93,7 @@ Consultar en el front `docs/rules/pantallas-y-ui.md`, `docs/rules/responsive.md`
 
 ## V1E · Biblioteca de diseño
 
-El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja transversal. Los dos recorridos contienen 36 pasos cada uno. La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/V1E-Sistema/guia.md) explica qué tomar de las 13 parejas MS y qué debe resolver cada área. La [skill de Diseño](../../.agents/skills/diseno-multitenant/SKILL.md) integra la selección de patrones y la [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/V1E-Sistema/pruebas.md). En el front rigen las fichas de pantallas, adaptación y tema, junto a Criterio y las trece preguntas.
+El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja transversal. Los dos recorridos contienen 36 pasos cada uno. La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V1E-Sistema/guia.md) explica qué tomar de las 13 parejas MS y qué debe resolver cada área. La [skill de Diseño](../../.agents/skills/diseno-multitenant/SKILL.md) integra la selección de patrones y la [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V1E-Sistema/pruebas.md). En el front rigen las fichas de pantallas, adaptación y tema, junto a Criterio y las trece preguntas.
 
 | Capítulos | Tarea de diseño | Control previo a extender |
 | --- | --- | --- |
@@ -107,7 +108,7 @@ El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja tra
 
 ## V2A aprobada
 
-El 16/12/2026 el usuario aprobó [las ocho parejas de accesos y sus 34 casos adicionales](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/V2A-Accesos/README.md) en Genérico, Nexobyte, Tower Travel y Del Sud para escritorio y celular. Desde el front, `node scripts/estudio-diseno/servidor.mjs 4202`. Abrir [escritorio](http://127.0.0.1:4202/?tablero=V2A-Usuarios&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2A-Usuarios&marca=generico). Los dos recorridos comienzan por las ocho vistas y continúan con las situaciones independientes de las mismas tareas.
+El 16/12/2026 el usuario aprobó [las ocho parejas de accesos y sus 34 casos adicionales](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V2A-Accesos/README.md) en Genérico, Nexobyte, Tower Travel y Del Sud para escritorio y celular. Desde el front, `node scripts/estudio-diseno/servidor.mjs 4202`. Abrir [escritorio](http://127.0.0.1:4202/?tablero=V2A-Usuarios&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2A-Usuarios&marca=generico). Los dos recorridos comienzan por las ocho vistas y continúan con las situaciones independientes de las mismas tareas.
 
 | Pasos | Pareja con prefijo móvil M- | Qué conservar |
 | --- | --- | --- |
@@ -121,7 +122,7 @@ La cabecera de marca, las acciones compactas y la matriz móvil se aplican a est
 
 ## V2B aprobada
 
-El usuario aprobó el 16/12/2026 las [16 parejas de V2B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/V2B-Empresas/README.md) y sus 66 casos adicionales en Genérico, Nexobyte, Tower Travel y Del Sud. En el Estudio abrí [escritorio](http://127.0.0.1:4202/?tablero=V2B-Empresas&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2B-Empresas&marca=generico) y elegí el recorrido V2B de 82 pasos. Los identificadores de Organización son `V2B-{Empresas,CrearEmpresa,EditarEmpresa,Miembros,AgregarMiembro,CambiarRoles,Roles,Rol}`. Los de Plataforma son `V2B-{Organizaciones,CrearOrganizacion,Historial,Duenos,Modulos,Dominio,Pagina,Integraciones}`. Anteponer `M-` para celular.
+El usuario aprobó el 16/12/2026 las [16 parejas de V2B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V2B-Empresas/README.md) y sus 66 casos adicionales en Genérico, Nexobyte, Tower Travel y Del Sud. En el Estudio abrí [escritorio](http://127.0.0.1:4202/?tablero=V2B-Empresas&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2B-Empresas&marca=generico) y elegí el recorrido V2B de 82 pasos. Los identificadores de Organización son `V2B-{Empresas,CrearEmpresa,EditarEmpresa,Miembros,AgregarMiembro,CambiarRoles,Roles,Rol}`. Los de Plataforma son `V2B-{Organizaciones,CrearOrganizacion,Historial,Duenos,Modulos,Dominio,Pagina,Integraciones}`. Anteponer `M-` para celular.
 
 Se agrupan las siguientes dos familias del inventario. Los nombres `Empresas`, `Empresa`, `Organizaciones`, `Organizacion` y sus pares móviles identifican las fuentes vigentes. Las ocho fuentes previas se conservan como antecedentes. Los diálogos, pestañas y estados no agregan rutas.
 
@@ -139,7 +140,7 @@ Al contrastar con [Empresas](../features/organizaciones.md) y [Organizaciones de
 
 ## V2C aprobada
 
-El usuario aprobó el 16/12/2026 las [16 parejas de V2C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/b432d8bef300363172b22486ab9b5e6d0ea8aca8/docs/design/estudio/V2C-Configuracion/README.md) y sus 76 situaciones adicionales en Genérico, Nexobyte, Tower Travel y Del Sud. En el Estudio abrí [escritorio](http://127.0.0.1:4202/?tablero=V2C-Configuracion&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2C-Configuracion&marca=generico). Los recorridos `v2c-escritorio` y `v2c-telefono` incluyen 92 pasos cada uno.
+El usuario aprobó el 16/12/2026 las [16 parejas de V2C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V2C-Configuracion/README.md) y sus 76 situaciones adicionales en Genérico, Nexobyte, Tower Travel y Del Sud. En el Estudio abrí [escritorio](http://127.0.0.1:4202/?tablero=V2C-Configuracion&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2C-Configuracion&marca=generico). Los recorridos `v2c-escritorio` y `v2c-telefono` incluyen 92 pasos cada uno.
 
 Para los pasos 01–08 usá `V2C-{Configuracion,AgregarDominio,VerificarDominio,QuitarDominio,Pagina,VistaPrevia,Publicada,Despublicar}`. Para 09–16 usá `V2C-{Auditoria,Filtros,Cambio,Accion,Seguridad,FiltrosSeguridad,Evento,Ingreso}`. En celular anteponé `M-`. Las 16 fuentes anteriores quedan de referencia. La aprobación es visual y conserva las rutas y permisos vigentes.
 
@@ -152,8 +153,12 @@ Para los pasos 01–08 usá `V2C-{Configuracion,AgregarDominio,VerificarDominio,
 | 09–12 | Auditoria-Org y M-Auditoria-Org con detalle | `audit.read` en `AuditPage`. Fecha de la organización, período, tema, autor, cursor, retorno y cambios con campos autorizados. Plataforma figura sin responsable interno, motivo ni IP. |
 | 13–16 | Auditoria-Plat, M-Auditoria-Plat y M-Auditoria-Plat-Detalle | `platform.audit.read` en `SecurityAuditPage`. Zona del operador, tipo, organización, búsqueda y cursor. Un evento permite motivo e IP parcial. Un ingreso no aporta IP. Las opciones de organización no dan acceso privado. |
 
-Comparar 12 y 15 sobre la misma aprobación. En 05–08 el subdominio de la página y el dominio de correo de 02–04 son independientes. Contrastar con [Organizaciones](../features/organizaciones.md#configuración-y-dominios-de-correo) y [Auditoría de seguridad](../features/plataforma-legales-y-auditoria.md#auditoría-de-seguridad). Aplican V1E 03–08 y 10–12. En celular, filtros en hoja, edición desplazable, acción de guardado compacta y detalle con regreso al contexto. La propuesta usa datos de muestra, no accede al DNS ni persiste cambios. Quedan para implementación las pruebas de autorización efectiva, solicitudes, disponibilidad, traducción, tecnologías de asistencia y concurrencia. La aprobación de V2C no se extiende a V2D.
+Comparar 12 y 15 sobre la misma aprobación. En 05–08 el subdominio de la página y el dominio de correo de 02–04 son independientes. Contrastar con [Organizaciones](../features/organizaciones.md#configuración-y-dominios-de-correo) y [Auditoría de seguridad](../features/plataforma-legales-y-auditoria.md#auditoría-de-seguridad). Aplican V1E 03–08 y 10–12. En celular, filtros en hoja, edición desplazable, acción de guardado compacta y detalle con regreso al contexto. La propuesta usa datos de muestra, no accede al DNS ni persiste cambios. Quedan para implementación las pruebas de autorización efectiva, solicitudes, disponibilidad, traducción, tecnologías de asistencia y concurrencia. V2D trata la administración global por separado.
 
-## V2D en revisión
+## V2D aprobada
 
-La [revisión de administración global](2026-12-16-administracion-global-diseno.md) abarca Configuración de Plataforma, Recuperaciones y Documentos legales. Las 24 vistas principales y 104 situaciones se revisan aparte en ambas vistas y las cuatro marcas. Los recorridos de ingreso y aceptación de la persona siguen en V5.
+El 16/12/2026 se aprobaron las [24 parejas y 104 situaciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/731aee673675c7438268b9b7bdc316250c2e2776/docs/design/estudio/V2D-Plataforma/README.md) de [administración global](2026-12-16-administracion-global-diseno.md) para las cuatro marcas. En el Estudio abrí [escritorio](http://127.0.0.1:4202/?tablero=V2D-Registro&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2D-Registro&marca=generico). Configuración ocupa 01–12, Recuperaciones 13–20 y Documentos legales 21–24. Los pasos 25–128 son situaciones independientes. Las seis fuentes previas se conservan. El ingreso y la aceptación de la persona siguen en V5.
+
+## V2E en revisión
+
+[Inicio, navegación y tareas](2026-12-16-inicio-navegacion-tareas-diseno.md) propone 24 vistas y 104 situaciones en ambos tamaños y cuatro marcas. Comparar el Inicio móvil de Plataforma con el vigente. Las tareas corresponden al contrato previsto de E10. La revisión no modifica el producto ni reemplaza los tableros aprobados de la decisión 319.
