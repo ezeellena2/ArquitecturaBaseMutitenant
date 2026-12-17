@@ -31,6 +31,41 @@ public sealed class AssistantTurnDiscoveryTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Rescue_prioritizes_a_missing_signal_over_a_full_batch_waiting_for_capacity()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var now = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var missing = Guid.NewGuid();
+        var firstTenant = Guid.NewGuid();
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        const ArquitecturaBaseMultitenant.Domain.Tenancy.TenantKind kind = ArquitecturaBaseMultitenant.Domain.Tenancy.TenantKind.Business;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            for (var index = 0; index < 250; index++)
+            {
+                var work = AssistantTurnWork.Create(Guid.NewGuid(), Guid.NewGuid(), Access.Business, firstTenant, kind, "es-AR",
+                    "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "fixture-model", "Low",
+                    AssistantKeyFunding.PlatformKey, now.AddMinutes(-3), now.AddMinutes(1));
+                work.Wait(now.AddMinutes(-2));
+                db.Add(work);
+            }
+            db.Add(AssistantTurnWork.Create(missing, Guid.NewGuid(), Access.Business, Guid.NewGuid(), kind, "es-AR",
+                "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "fixture-model", "Low",
+                AssistantKeyFunding.OwnKey, now.AddMinutes(-2), now.AddMinutes(1)));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.Error.Code);
+        var repo = services.GetRequiredService<IAssistantTurnRepository>();
+        var batch = await repo.ListRescuableIdsAsync(now, now.AddMinutes(-1), 250, Ct);
+        Assert.Equal(250, batch.Count);
+        Assert.Equal(missing, batch[0]);
+        Assert.Equal(250, batch.Distinct().Count());
+    }
+
+    [Fact]
     public async Task Two_simultaneous_reservations_with_for_update_skip_locked_allow_only_one_winner_and_expired_lease_reopens()
     {
         await using var factory = new ApiFactory();

@@ -5,6 +5,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -17,6 +18,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
@@ -59,9 +61,24 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(organization, TenantKind.Business);
         var worker = services.GetRequiredService<IQueuedMessageConsumer<TranscribeAssistantAudio>>();
         var message = new TranscribeAssistantAudio(organization, requestId);
+        var operation = await services.GetRequiredService<ApplicationDbContext>().Set<AssistantAudio>().AsNoTracking()
+            .Where(item => item.RequestId == requestId).Select(item => item.Id).SingleAsync(Ct);
+        await using (var held = await services.GetRequiredService<IExclusiveSlots>().TryTakeAsync("assistant-audio-speech", operation, Ct))
+        {
+            Assert.NotNull(held);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => worker.ConsumeAsync(message, Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => worker.GiveUpAsync(message, Ct));
+            Assert.Equal(0, speech.Calls);
+        }
+        // La copia suplente recibe el aviso recién al vencer la reserva completa del transporte.
+        var afterCrash = new FakeTimeProvider(services.GetRequiredService<TimeProvider>().GetUtcNow()
+            + definition.EffectiveExecutionTimeout + TimeSpan.FromSeconds(1));
+        await using var replica = host.WithWebHostBuilder(builder => builder.ConfigureTestServices(collection =>
+            collection.AddSingleton<TimeProvider>(afterCrash)));
+        await ExpiredDispatch.DeliverAsync(fixture.Factory, replica.Services, message, Ct);
+        Assert.Equal(1, speech.Calls);
         Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
-        Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
-        await ExpiredDispatch.CloseAsync(fixture.Factory, host.Services, message, Ct);
+        await ExpiredDispatch.DeliverAsync(fixture.Factory, host.Services, message, Ct);
         Assert.Equal(1, speech.Calls);
 
         var payload = await owner.GetFromJsonAsync<JsonElement>($"{Route}/{requestId:D}", Ct);
@@ -89,7 +106,7 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
         var row = await db.Set<AssistantAudio>().AsNoTracking().SingleAsync(item => item.RequestId == interrupted, Ct);
         Assert.NotNull((await services.GetRequiredService<IAssistantAudioAttemptService>().BeginAsync(row, Ct)).Value);
         var lost = new TranscribeAssistantAudio(organization, interrupted);
-        await ExpiredDispatch.CloseAsync(fixture.Factory, host.Services, lost, Ct);
+        await ExpiredDispatch.DeliverAsync(fixture.Factory, host.Services, lost, Ct);
         Assert.True((await worker.ConsumeAsync(lost, Ct)).IsSuccess);
         var failed = await owner.GetFromJsonAsync<JsonElement>($"{Route}/{interrupted:D}", Ct);
         Assert.Equal("Failed", failed.GetProperty("state").GetString());

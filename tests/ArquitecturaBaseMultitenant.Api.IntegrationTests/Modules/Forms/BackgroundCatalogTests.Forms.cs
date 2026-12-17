@@ -41,7 +41,7 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<ReadFormDocument>(
             "forms.read-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2), resolvesTenantKind: true));
+            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(5), resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<AutoLoadFormDocument>(
             "forms.auto-load-document",
             [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
@@ -49,7 +49,7 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<ExtractFormDocument>(
             "forms.extract-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2), resolvesTenantKind: true));
+            queue: "forms", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(5), resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<PreparePublishedFormDocumentRereads>(
             "forms.prepare-published-document-rereads",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],

@@ -58,6 +58,8 @@ public sealed class AssistantConversationAgentTests
         await ExpireBeforeProviderAsync(session.Host.Services, tenantId, CreateTurn(session.Host.Services, channelId, "Entrada vencida"));
         var turns = Enumerable.Range(1, 3).Select(i => CreateTurn(session.Host.Services, channelId, $"Contexto de conversación {i}")).ToArray();
         var input = Assert.Single(turns[2].Messages);
+        var document = turns[1].Messages[0] with { Kind = ConversationInputKind.Document };
+        turns[1] = turns[1] with { TurnId = document.Id, Messages = [document] };
         turns[2] = turns[2] with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
         var pending = turns.Select(turn => ProposeAsync(session.Host.Services, tenantId, turn)).ToArray();
         try
@@ -80,6 +82,11 @@ public sealed class AssistantConversationAgentTests
             Assert.Contains("Hora del pedido:", context.Time, StringComparison.Ordinal);
         }
 
+        var resumed = await ProposeAsync(session.Host.Services, tenantId, turns[1]);
+        Assert.True(resumed.IsSuccess, resumed.Error.Code);
+        Assert.Equal("Respuesta corta", Assert.Single(resumed.Value.Actions).Reply);
+        var different = await ProposeAsync(session.Host.Services, tenantId, turns[1] with { Messages = [document with { Text = "Otro" }] });
+        Assert.Equal(ConversationAgentErrors.UncertainCode, different.Error.Code);
         var finishedReplay = await ProposeAsync(session.Host.Services, tenantId, turns[0]);
         Assert.Equal(ConversationAgentErrors.UncertainCode, finishedReplay.Error.Code);
         // Otro alcance retoma la ráfaga tras la liquidación y antes de escribir el chat.

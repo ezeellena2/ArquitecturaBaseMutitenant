@@ -5,5 +5,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Servi
 
 public interface IFormDocumentReceiveService
 {
+    Task<bool> HasReceiptAsync(Guid sourceMessageId, CancellationToken ct);
     Task<Result<StructuredDocumentReceipt>> ReceiveAsync(StructuredIncomingDocument incoming, CancellationToken ct);
 }

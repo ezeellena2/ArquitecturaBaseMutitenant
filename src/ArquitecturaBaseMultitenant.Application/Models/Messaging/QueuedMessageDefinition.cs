@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 /// <summary>Tras perder una reserva o vencer el plazo. Solo se repite trabajo idempotente.</summary>
-public enum QueuedMessageInterruption { Review, Retry, GiveUp }
+public enum QueuedMessageInterruption { Review, Retry, RetryThenClose }
 
 /// <summary>
 /// Declaración de un mensaje durable encolado por <see cref="IMessageQueue"/>: su tipo CLR, su identidad estable
@@ -48,7 +48,7 @@ public sealed partial record QueuedMessageDefinition(
     /// <summary>Solo para avisos cuyo consumidor vuelve a reclamar cada efecto de negocio en su propia tabla.</summary>
     public bool IsDrainSignal { get; init; }
 
-    /// <summary>GiveUp ejecuta únicamente el cierre de negocio, incluso si quedaban reintentos.</summary>
+    /// <summary>RetryThenClose permite retomar por ID y exige cerrar el trabajo si se agotan los intentos.</summary>
     public QueuedMessageInterruption OnInterruption { get; init; }
 
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>

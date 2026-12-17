@@ -8,7 +8,7 @@
 3. **La escritura:** para editar o borrar una fila versionada existente, el pedido trae la versión leída y el repositorio fija esa versión original. Un contrato puede usar `uint?` para detectar la omisión. Solo se acepta `null` como versión inicial cuando el caso admite crear la fila ausente y controla dos altas simultáneas.
 4. **La respuesta:** 200 con `VersionResponse` (`{ version }`), armada después de `ExecuteInTransactionAsync` con `VersionResponse.Of(result)`: es la versión que EF trae del mismo `UPDATE`, nunca una relectura. Un `DELETE` responde 204.
 5. **El conflicto:** `SaveChanges` lanza `DbUpdateConcurrencyException`, `UnitOfWork` deshace y la traduce a `ConcurrencyConflictException`, y `GlobalExceptionHandler` responde 409 con `ProblemDetailsMapper`. Es la única excepción que llega como respuesta de negocio.
-6. **El front** manda la versión con la que arrancó o se reinició el formulario (al cargar, con «Ver lo nuevo» o al descartar) y, después de guardar, la que respondió el guardado. Lo lleva `useEditForm` (front: `docs/rules/formularios.md`, «Ediciones simultáneas»).
+6. **El front** manda la versión con la que arrancó o se reinició el formulario (al cargar, con «Ver lo nuevo» o al descartar) y, después de guardar, la que respondió el guardado. Lo lleva `useEditForm` (front: guía «Formularios», «Ediciones simultáneas»).
 
 ### Cuándo cambia algo
 - **Respuesta compuesta:** si el contrato devuelve el recurso dentro de una respuesta mayor, la acción declara `[ResponseVersion("Conversation.Version")]`. Exige 200 y una ruta de propiedades que exista y termine en `uint`.
@@ -57,4 +57,4 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 - `FormWorkLeaseTests` (E12) y `FormCatalogFileSlotTests` (E12): la barrera en PostgreSQL cuenta lugares por organización y en la instalación, vence sola y, tomada, se responde sin leer el archivo.
 
 ## Detalle
-[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · front: `docs/rules/formularios.md`, «Ediciones simultáneas» · [trabajos-de-fondo](trabajos-de-fondo.md)
+[backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · front: guía «Formularios», «Ediciones simultáneas» · [trabajos-de-fondo](trabajos-de-fondo.md)

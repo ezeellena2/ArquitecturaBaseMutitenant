@@ -19,6 +19,10 @@ internal sealed class FormDocumentReceiveService(IFormDocumentRepository documen
     TimeProvider clock, ILogger<FormDocumentReceiveService> logger)
     : IFormDocumentReceiveService
 {
+    public Task<bool> HasReceiptAsync(Guid sourceMessageId, CancellationToken ct) =>
+        OperationLog.RunValueAsync(logger, clock, "FormDocumentHasReceipt", async () =>
+            tenant.TenantKind == TenantKind.Business && await documents.FindReceiptAsync(sourceMessageId, ct) is not null);
+
     public Task<Result<StructuredDocumentReceipt>> ReceiveAsync(StructuredIncomingDocument incoming, CancellationToken ct) =>
         OperationLog.RunAsync<StructuredDocumentReceipt>(logger, clock, "FormDocumentReceive", async () =>
         {

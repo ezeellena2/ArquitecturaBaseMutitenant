@@ -28,7 +28,7 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<PrepareWhatsAppFormDocument>(
             "whatsapp.prepare-form-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            queue: "whatsappassistant", runsAsPlatform: false, resolvesTenantKind: true));
+            queue: "whatsappassistant", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(5), resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],

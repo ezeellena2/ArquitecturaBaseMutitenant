@@ -40,7 +40,10 @@ internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, ISto
         if (reserved.IsFailure) return reserved.Error;
         var now = clock.GetUtcNow().UtcDateTime;
         var original = stored.Add(file);
-        var row = AssistantAudio.Create(finance.OperationId, requestId, owner, original.Id, finance.Price.ProviderModelId, now, now.Add(options.Value.TurnTimeout));
+        // Una caída antes de BeginAsync puede demorar la reentrega hasta vencer la reserva de transporte.
+        // Se admite un relevo, sin prorrogar el plazo al reintentar ni cambiar el ID de cobro.
+        var deadline = now + AssistantQueuedMessageContributor.ExecutionTimeout(options.Value) + options.Value.TurnTimeout;
+        var row = AssistantAudio.Create(finance.OperationId, requestId, owner, original.Id, finance.Price.ProviderModelId, now, deadline);
         audio.Add(row);
         await queue.SendAsync(new TranscribeAssistantAudio(file.OrganizationId, requestId), ct);
         return new AssistantAudioSaved(row, true);

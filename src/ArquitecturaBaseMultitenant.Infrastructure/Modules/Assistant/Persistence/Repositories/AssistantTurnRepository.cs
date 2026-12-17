@@ -43,7 +43,9 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             .Where(row => row.CreatedAtUtc <= createdBeforeUtc)
             .Where(Ready(nowUtc))
             .Where(row => !DispatchFunctions.HasWorkSignal(AssistantModule.TurnQueue, row.Id))
-            .OrderBy(row => row.CreatedAtUtc)
+            // Los estacionados ya tienen un despertar al liberarse el cupo. Recuperar primero las señales perdidas.
+            .OrderBy(row => row.QueuedAtUtc != null)
+            .ThenBy(row => row.CreatedAtUtc)
             .ThenBy(row => row.Id)
             .Take(take)
             .Select(row => row.Id)

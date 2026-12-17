@@ -90,7 +90,9 @@ public sealed partial class QueuedMessageRunner(
             }
 
             var maxAttempts = 1 + definition.RetryDelays.Count;
-            var giveUpFailed = attempt >= maxAttempts && !await RunGiveUpAsync(message, definition, cancellationToken);
+            // Para RetryThenClose el receptor unifica excepción, vencimiento y caída con un plazo de cierre propio.
+            var giveUpFailed = attempt >= maxAttempts && definition.OnInterruption != QueuedMessageInterruption.RetryThenClose
+                && !await RunGiveUpAsync(message, definition, cancellationToken);
             return new AttemptFailure(exception.GetType().Name, giveUpFailed);
         }
     }

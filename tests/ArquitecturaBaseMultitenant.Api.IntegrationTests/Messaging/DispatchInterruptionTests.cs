@@ -18,15 +18,15 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Theory]
-    [InlineData("forms.resume-activation", true, false)]
-    [InlineData("forms.prepare-published-document-rereads", true, false)]
-    [InlineData("forms.auto-load-document", true, false)]
-    [InlineData("whatsapp.resend-lost-flow-reply", true, false)]
-    [InlineData("forms.read-document", false, true)]
-    [InlineData("forms.extract-document", false, true)]
-    [InlineData("assistant.transcribe-audio", false, true)]
-    [InlineData("whatsapp.prepare-form-document", false, false)]
-    public async Task Expired_reservations_and_timeouts_obey_each_contract(string identity, bool replay, bool close)
+    [InlineData("forms.resume-activation", false)]
+    [InlineData("forms.prepare-published-document-rereads", false)]
+    [InlineData("forms.auto-load-document", false)]
+    [InlineData("whatsapp.resend-lost-flow-reply", false)]
+    [InlineData("forms.read-document", true)]
+    [InlineData("forms.extract-document", true)]
+    [InlineData("assistant.transcribe-audio", true)]
+    [InlineData("whatsapp.prepare-form-document", false)]
+    public async Task Expired_reservations_and_timeouts_obey_each_contract(string identity, bool close)
     {
         var ct = TestContext.Current.CancellationToken;
         var clock = new FakeTimeProvider();
@@ -51,26 +51,27 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
         if (close)
         {
             probe.Ready = false;
-            Assert.Equal(DispatchAction.Defer, (await DeliverAsync(expired)).Action);
+            var waiting = await DeliverAsync(expired);
+            Assert.Equal(DispatchAction.Defer, waiting.Action);
             probe.Ready = true;
+            Assert.Equal(DispatchAction.Defer, (await DeliverAsync(expired)).Action);
+            Assert.Equal(0, probe.Calls);
+            clock.SetUtcNow(Assert.IsType<DateTimeOffset>(waiting.RetryAt).AddSeconds(1));
         }
-        Assert.Equal(replay ? DispatchAction.Ack : DispatchAction.Reject, (await DeliverAsync(expired)).Action);
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(expired)).Action);
-        Assert.Equal(replay ? 1 : 0, probe.Calls);
-        Assert.Equal(close ? 1 : 0, probe.Closures);
+        Assert.Equal(DispatchAction.Ack, (await DeliverAsync(expired)).Action);
+        Assert.Equal(1, probe.Calls);
+        Assert.Equal(0, probe.Closures);
 
         var timeout = await InsertAsync(false);
         probe.Timeout = true;
         var decision = await DeliverAsync(timeout);
-        Assert.Equal(replay ? DispatchAction.Defer : DispatchAction.Reject, decision.Action);
-        if (replay)
-        {
-            clock.SetUtcNow(Assert.IsType<DateTimeOffset>(decision.RetryAt).AddSeconds(1));
-            probe.Timeout = false;
-        }
+        Assert.Equal(DispatchAction.Defer, decision.Action);
+        clock.SetUtcNow(Assert.IsType<DateTimeOffset>(decision.RetryAt).AddSeconds(1));
+        probe.Timeout = false;
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(timeout)).Action);
-        Assert.Equal(replay ? 3 : 1, probe.Calls);
-        Assert.Equal(close ? 2 : 0, probe.Closures);
+        Assert.Equal(3, probe.Calls);
+        Assert.Equal(0, probe.Closures);
 
         var last = await InsertAsync(true, definition.RetryDelays.Count);
         clock.Advance(TimeSpan.FromMinutes(1));
@@ -80,19 +81,29 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
         await using var state = db.CreateCommand("SELECT status FROM dispatch.dispatch_effects WHERE origin=$1 AND effect_key=$2");
         state.Parameters.AddWithValue(origin);
         state.Parameters.AddWithValue(last);
-        Assert.Equal(replay ? "failed" : "review", await state.ExecuteScalarAsync(ct));
-        Assert.Equal(replay ? 3 : 1, probe.Calls);
-        Assert.Equal(close ? 3 : 0, probe.Closures);
+        Assert.Equal(close ? "review" : "failed", await state.ExecuteScalarAsync(ct));
+        Assert.Equal(3, probe.Calls);
+        Assert.Equal(close ? 1 : 0, probe.Closures);
 
-        if (!replay)
+        probe.FailClosure = false;
+        probe.WrapCancellation = true;
+        probe.Timeout = true;
+        var wrapped = await InsertAsync(false);
+        Assert.Equal(DispatchAction.Defer, (await DeliverAsync(wrapped)).Action);
+        if (close)
         {
-            probe.FailClosure = false;
-            probe.WrapCancellation = true;
-            var wrapped = await InsertAsync(false);
-            Assert.Equal(DispatchAction.Reject, (await DeliverAsync(wrapped)).Action);
-            Assert.Equal(DispatchAction.Ack, (await DeliverAsync(wrapped)).Action);
-            Assert.Equal(2, probe.Calls);
-            Assert.Equal(close ? 4 : 0, probe.Closures);
+            probe.Stall = true;
+            foreach (var abandoned in new[] { true, false })
+            {
+                var stalled = await InsertAsync(true, definition.RetryDelays.Count - (abandoned ? 0 : 1));
+                clock.Advance(TimeSpan.FromMinutes(1));
+                Assert.Equal(DispatchAction.Reject, (await DeliverAsync(stalled)).Action);
+                Assert.Equal(DispatchAction.Ack, (await DeliverAsync(stalled)).Action);
+                state.Parameters[1].Value = stalled;
+                Assert.Equal("review", await state.ExecuteScalarAsync(ct));
+            }
+            Assert.Equal(3, probe.Closures);
+            Assert.Equal(5, probe.Calls);
         }
 
         Task<DispatchDecision> DeliverAsync(Guid id) => receiver.ReceiveAsync(origin, lineage, definition.Queue, id, identity, ct);
@@ -130,6 +141,7 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
         public int Calls { get; private set; }
         public int Closures { get; private set; }
         public bool Timeout { get; set; }
+        public bool Stall { get; set; }
         public bool FailClosure { get; set; }
         public bool WrapCancellation { get; set; }
         public bool Ready { get; set; } = true;
@@ -147,8 +159,9 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
 
         public Task GiveUpAsync(Signal message, CancellationToken ct)
         {
-            ct.ThrowIfCancellationRequested();
             Closures++;
+            if (Stall) clock.Advance(TimeSpan.FromSeconds(31));
+            ct.ThrowIfCancellationRequested();
             if (FailClosure) throw new InvalidOperationException();
             return Task.CompletedTask;
         }
@@ -157,14 +170,15 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
 
 internal static class ExpiredDispatch
 {
-    internal static async Task CloseAsync<T>(ApiFactory factory, IServiceProvider services, T message, CancellationToken ct)
+    internal static async Task DeliverAsync<T>(ApiFactory factory, IServiceProvider services, T message, CancellationToken ct,
+        bool exhausted = false, TimeProvider? clock = null)
         where T : class, IQueuedMessage
     {
         var catalog = services.GetRequiredService<QueuedMessageCatalog>();
         var definition = catalog.GetRequired(typeof(T));
         await using var db = NpgsqlDataSource.Create(factory.AdminConnectionString);
         var receiver = new DispatchReceiver(db, new DispatchMessageReader(catalog), services.GetRequiredService<QueuedMessageRunner>(),
-            TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
+            clock ?? TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
         var id = Guid.NewGuid();
         var origin = id.ToString("N");
         await using var seed = db.CreateCommand("""
@@ -174,8 +188,8 @@ internal static class ExpiredDispatch
                 INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id)
                 SELECT $2,origin,$2,1,$3,1,$4,$5,$6 FROM owner RETURNING *
             )
-            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
-            SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),clock_timestamp()-interval '1 minute' FROM event
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at,attempts)
+            SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),clock_timestamp()-interval '1 minute',$7 FROM event
             """);
         seed.Parameters.AddWithValue(origin);
         seed.Parameters.AddWithValue(id);
@@ -183,13 +197,14 @@ internal static class ExpiredDispatch
         seed.Parameters.AddWithValue(definition.Queue);
         seed.Parameters.AddWithValue(JsonSerializer.SerializeToUtf8Bytes(message));
         seed.Parameters.AddWithValue(message.TenantId!.Value);
+        seed.Parameters.AddWithValue(exhausted ? definition.RetryDelays.Count : 0);
         await seed.ExecuteNonQueryAsync(ct);
         Task<DispatchDecision> DeliverAsync() => receiver.ReceiveAsync(origin, id, definition.Queue, id, definition.Identity, ct);
-        Assert.Equal(DispatchAction.Reject, (await DeliverAsync()).Action);
+        Assert.Equal(exhausted ? DispatchAction.Reject : DispatchAction.Ack, (await DeliverAsync()).Action);
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync()).Action);
         await using var result = db.CreateCommand("SELECT status FROM dispatch.dispatch_effects WHERE origin=$1 AND effect_key=$2");
         result.Parameters.AddWithValue(origin);
         result.Parameters.AddWithValue(id);
-        Assert.Equal("failed", await result.ExecuteScalarAsync(ct));
+        Assert.Equal(exhausted ? "failed" : "done", await result.ExecuteScalarAsync(ct));
     }
 }

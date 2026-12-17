@@ -50,6 +50,9 @@ Los formularios que publiques desde ahora usan el tope nuevo por archivo. Los pl
   <Accordion title="Si la plataforma baja el máximo">
     Aparece «Hoy vale N MB, el máximo de la plataforma. Si la plataforma lo sube, vuelve a valer lo que guardaste.».
   </Accordion>
+  <Accordion title="Una lectura se interrumpió">
+    Si ya se guardó el resultado de la lectura, Formularios puede recuperarlo para el mismo documento sin volver a pedirlo al Asistente. No hace falta aumentar el límite de relecturas para que termine ese trabajo.
+  </Accordion>
   <Accordion title="Con el asistente">
     El asistente puede preparar el cambio de estos valores; vos lo revisás y lo guardás.
   </Accordion>
@@ -65,6 +68,8 @@ Los formularios que publiques desde ahora usan el tope nuevo por archivo. Los pl
 ## Para probar
 
 Bajá **Tamaño máximo de un archivo** y publicá de nuevo un formulario con una pregunta de foto. En la carga web, un archivo más pesado que el tope nuevo da «Cada archivo debe tener contenido y pesar hasta …».
+
+En un entorno de prueba, interrumpí la lectura de un PDF después de guardar el resultado del Asistente y antes de mostrar la propuesta. Al reanudarla, verificá que aparezca una sola propuesta con los datos originales y que no se haya solicitado otra lectura.
 
 ## Seguí con
 

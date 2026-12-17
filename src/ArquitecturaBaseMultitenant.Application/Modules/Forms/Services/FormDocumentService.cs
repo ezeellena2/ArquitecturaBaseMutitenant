@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -23,19 +24,25 @@ internal sealed class FormDocumentService(FormDocumentReadingPolicy policy, IFor
         OperationLog.RunAsync(logger, clock, "ExtractFormDocument", () => ExtractAsync(message, ct));
 
     public async Task GiveUpAsync(ReadFormDocument message, CancellationToken ct) =>
-        await OperationLog.RunAsync(logger, clock, "GiveUpReadFormDocument", () => policy.Owns(message.TenantId)
-            ? StopAsync(message.DocumentId, FormDocumentUnreadReason.Unreadable, true, ct) : Task.FromResult(Result.Success()));
+        await OperationLog.RunAsync(logger, clock, "GiveUpReadFormDocument", async () =>
+        {
+            if (!policy.Owns(message.TenantId)) return Result.Success();
+            await using var slot = await slots.TakeForDeliveryAsync("forms-document", message.DocumentId, ct);
+            return await StopAsync(message.DocumentId, FormDocumentUnreadReason.Unreadable, true, ct);
+        });
 
     public async Task GiveUpAsync(ExtractFormDocument message, CancellationToken ct) =>
-        await OperationLog.RunAsync(logger, clock, "GiveUpExtractFormDocument", () => policy.Owns(message.TenantId)
-            ? StopExtractionAsync(message, FormDocumentUnreadReason.Unreadable, ct)
-            : Task.FromResult(Result.Success()));
+        await OperationLog.RunAsync(logger, clock, "GiveUpExtractFormDocument", async () =>
+        {
+            if (!policy.Owns(message.TenantId)) return Result.Success();
+            await using var slot = await slots.TakeForDeliveryAsync("forms-document-extraction", message.OperationId, ct);
+            return await StopExtractionAsync(message, FormDocumentUnreadReason.Unreadable, ct);
+        });
 
     private async Task<Result> ReadAsync(ReadFormDocument job, CancellationToken ct)
     {
         if (!policy.Owns(job.TenantId)) return Result.Success();
-        await using var slot = await slots.TryTakeAsync("forms-document", job.DocumentId, ct);
-        if (slot is null) return Result.Success();
+        await using var slot = await slots.TakeForDeliveryAsync("forms-document", job.DocumentId, ct);
         using var lease = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
         var workCt = lease.Token;
         var work = await policy.PrepareAsync(job.DocumentId, job.ChannelId, workCt);
@@ -97,8 +104,7 @@ internal sealed class FormDocumentService(FormDocumentReadingPolicy policy, IFor
     private async Task<Result> ExtractAsync(ExtractFormDocument job, CancellationToken ct)
     {
         if (!policy.Owns(job.TenantId)) return Result.Success();
-        await using var slot = await slots.TryTakeAsync("forms-document-extraction", job.OperationId, ct);
-        if (slot is null) return Result.Success();
+        await using var slot = await slots.TakeForDeliveryAsync("forms-document-extraction", job.OperationId, ct);
         using var lease = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
         var workCt = lease.Token;
         var work = await policy.PrepareAsync(job.DocumentId, job.ChannelId, workCt, job.TargetDefinitionId);

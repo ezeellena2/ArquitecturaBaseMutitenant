@@ -6,6 +6,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 
 internal sealed class DisabledStructuredDocumentSink : IStructuredDocumentSink
 {
+    public Task<bool> HasReceiptAsync(Guid sourceMessageId, CancellationToken ct) => Task.FromResult(false);
+
     public Task<Result<StructuredDocumentReceipt>> ReceiveAsync(StructuredIncomingDocument document, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

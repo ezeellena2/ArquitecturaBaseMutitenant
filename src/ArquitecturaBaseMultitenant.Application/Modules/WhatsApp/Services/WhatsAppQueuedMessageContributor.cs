@@ -100,8 +100,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
         QueuedMessageDefinition.For<PrepareWhatsAppFormDocument>("whatsapp.prepare-form-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with { ResolvesTenantKind = true },
+            requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName, executionTimeout: AssistantTurnTimeout,
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
+            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
             "whatsapp.sync-templates", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(3),

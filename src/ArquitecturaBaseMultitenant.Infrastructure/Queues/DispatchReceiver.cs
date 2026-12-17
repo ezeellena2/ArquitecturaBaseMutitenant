@@ -18,6 +18,7 @@ internal sealed class DispatchReceiver(
     TimeProvider clock, IOptions<QueueOptions> options)
 {
     internal const double RetryJitter = 0.25;
+    private static readonly TimeSpan ClosureTimeout = TimeSpan.FromSeconds(30);
     private static readonly ActivitySource Trace = new("ArquitecturaBaseMultitenant.Dispatch");
     private static readonly DispatchDecision Reject = new(DispatchAction.Reject);
     private static readonly DispatchDecision Ack = new(DispatchAction.Ack);
@@ -63,7 +64,7 @@ internal sealed class DispatchReceiver(
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         // El tipo se obtiene exclusivamente del catálogo local, nunca de la cabecera AMQP.
         var adapter = (IInvocation)Activator.CreateInstance(typeof(Invocation<>).MakeGenericType(definition.MessageType))!;
-        if (claim.CloseOnly) return await adapter.CloseAsync(runner, claim, linked.Token);
+        if (claim.CloseOnly) return await CloseAsync(adapter, claim, ct);
         try
         {
             var failure = await adapter.RunAsync(runner, claim, linked.Token);
@@ -72,14 +73,14 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            // El token del intento ya venció. Un apagado durante el cierre deja la reserva para otra copia.
-            if (definition.OnInterruption == QueuedMessageInterruption.GiveUp)
-                return await adapter.CloseAsync(runner, claim, ct);
+            // El cierre tiene su propio plazo. Si se apaga la copia, la reserva queda para el relevo.
             if (!CanRepeat(claim.Message, definition)) return new("review", true, Reject);
         }
 
         if (claim.Attempt > definition.RetryDelays.Count)
         {
+            if (definition.OnInterruption == QueuedMessageInterruption.RetryThenClose)
+                return await CloseAsync(adapter, claim, ct);
             if (claim.Message is not IOrganizationTurnMessage) return new("failed", true, Reject);
             if (claim.Attempt > definition.RetryDelays.Count + 1) return new("review", true, Reject);
             // El mismo evento conserva el presupuesto. Si la copia cae antes del cierre, Decide cuenta este intento.
@@ -87,6 +88,22 @@ internal sealed class DispatchReceiver(
         }
         var delay = definition.RetryDelays[claim.Attempt - 1];
         return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + RetryWait(delay)));
+    }
+
+    private async Task<Outcome> CloseAsync(IInvocation adapter, Claim claim, CancellationToken ct)
+    {
+        using var deadline = new CancellationTokenSource(ClosureTimeout, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+        try
+        {
+            var result = await adapter.CloseAsync(runner, claim, linked.Token);
+            linked.Token.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            return new("review", true, Reject);
+        }
     }
 
     internal static TimeSpan RetryWait(TimeSpan delay) =>
@@ -134,7 +151,7 @@ internal sealed class DispatchReceiver(
         }
 
         var reservation = Decide(snapshot, now);
-        // Si esta copia no puede cerrar, conservar 'sending'. Volver a 'ready' permitiría repetir la llamada.
+        // Si esta copia no puede cerrar, conservar la reserva vencida para el relevo.
         if (reservation.Claim is { CloseOnly: true } closing && !await runner.CanDispatchAsync(closing.Definition, ct))
             return (new(DispatchAction.Defer, now.AddSeconds(options.Value.KeyRingRetrySeconds)), null);
         if (!await ReserveAsync(delivery, snapshot, reservation, now, ct))
@@ -166,29 +183,26 @@ internal sealed class DispatchReceiver(
 
     private static bool CanRepeat(IQueuedMessage? message, QueuedMessageDefinition? definition) =>
         message is DeleteStoredFiles or IOrganizationTurnMessage || definition?.IsDrainSignal == true
-            || definition?.OnInterruption == QueuedMessageInterruption.Retry;
+            || definition?.OnInterruption is QueuedMessageInterruption.Retry or QueuedMessageInterruption.RetryThenClose;
 
     private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
     {
         var abandoned = snapshot.Status == "sending";
         if (abandoned && !CanRepeat(snapshot.Body.Message, snapshot.Body.Definition))
-        {
-            if (snapshot.Superseded || snapshot.Body is not
-                {
-                    Status: DispatchReadStatus.Ready,
-                    Definition: { OnInterruption: QueuedMessageInterruption.GiveUp } closing, Message: { } pending
-                })
-                return new("review", snapshot.FirstUnknown);
-            // El cierre es idempotente y también se reclama por token. No consume otro intento de negocio.
-            var finalizer = new Claim(Guid.NewGuid(), pending, closing, checked(snapshot.Attempts + 1), snapshot.Body.TraceParent, CloseOnly: true);
-            return new("sending", snapshot.FirstUnknown, finalizer, now + closing.EffectiveExecutionTimeout);
-        }
+            return new("review", snapshot.FirstUnknown);
         if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
         if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
         {
             // La copia anterior no llegó al cierre. Contar ese intento al cambiar el token bajo el mismo xmin.
             var interrupted = abandoned ? 1 : 0;
             var attempts = checked(snapshot.Attempts + interrupted);
+            // Si la última copia cayó durante el cierre, solo se repite el cierre idempotente.
+            var requiresClosure = definition.OnInterruption == QueuedMessageInterruption.RetryThenClose;
+            if (requiresClosure && attempts > definition.RetryDelays.Count)
+            {
+                var closing = new Claim(Guid.NewGuid(), message, definition, attempts, snapshot.Body.TraceParent, CloseOnly: true);
+                return new("sending", snapshot.FirstUnknown, closing, now + ClosureTimeout);
+            }
             // Solo los turnos tienen una última recuperación. Los efectos externos se reclaman por ítem.
             // Una segunda interrupción queda visible en revisión sin crear otra cadena de turnos.
             if (message is IOrganizationTurnMessage)
@@ -199,7 +213,9 @@ internal sealed class DispatchReceiver(
             else if (abandoned && attempts > definition.RetryDelays.Count)
                 return new("failed", snapshot.FirstUnknown, Interrupted: interrupted);
             var claim = new Claim(Guid.NewGuid(), message, definition, checked(attempts + 1), snapshot.Body.TraceParent);
-            return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout, Interrupted: interrupted);
+            var until = now + definition.EffectiveExecutionTimeout;
+            if (requiresClosure && attempts == definition.RetryDelays.Count) until += ClosureTimeout;
+            return new("sending", snapshot.FirstUnknown, claim, until, Interrupted: interrupted);
         }
         if (snapshot.Body.Status != DispatchReadStatus.Unknown) return new("review", snapshot.FirstUnknown);
 

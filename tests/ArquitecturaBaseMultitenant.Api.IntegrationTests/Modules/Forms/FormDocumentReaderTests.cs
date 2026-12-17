@@ -147,6 +147,9 @@ public sealed class FormDocumentReaderTests(ManualJobsFixture fixture)
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(own.TenantId, TenantKind.Business);
         var documents = services.GetRequiredService<ApplicationDbContext>().Set<FormDocument>().AsNoTracking();
         var original = await documents.SingleAsync(row => row.Id == id, ct);
+        var sink = services.GetRequiredService<IStructuredDocumentSink>();
+        Assert.True(await sink.HasReceiptAsync(original.SourceMessageId, ct));
+        Assert.False(await sink.HasReceiptAsync(Guid.NewGuid(), ct));
         var reply = new CapturedDocumentReply();
         var clock = services.GetRequiredService<TimeProvider>();
         var state = new FormDocumentReadStateService(services.GetRequiredService<FormDocumentReadingWriter>(), reply,
@@ -219,7 +222,7 @@ public sealed class FormDocumentReaderTests(ManualJobsFixture fixture)
         Assert.Null(stopped.ExtractionOperationId);
 
         Task CloseAsync<T>(T message) where T : class, IQueuedMessage =>
-            ExpiredDispatch.CloseAsync(fixture.Factory, fixture.Factory.Services, message, ct);
+            ExpiredDispatch.DeliverAsync(fixture.Factory, fixture.Factory.Services, message, ct, exhausted: true);
     }
 
     private static FormDocumentCandidate Candidate(string name, bool appOnly) => new(

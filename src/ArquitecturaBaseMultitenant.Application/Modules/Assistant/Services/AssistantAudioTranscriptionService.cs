@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -25,8 +26,10 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
     public Task GiveUpAsync(TranscribeAssistantAudio message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantAudioGiveUp", async () =>
         {
-            if (Owns(message) && await audio.FindAsync(message.RequestId, false, ct) is { State: AssistantAudioState.Pending } row
-                && (await attempt.FinishAsync(row, new(null, null, null), ct)).IsFailure)
+            if (!Owns(message) || await audio.FindAsync(message.RequestId, false, ct) is not { State: AssistantAudioState.Pending } row)
+                return Result.Success();
+            await using var slot = await slots.TakeForDeliveryAsync("assistant-audio-speech", row.Id, ct);
+            if ((await attempt.FinishAsync(row, new(null, null, null), ct)).IsFailure)
                 throw Invariant.Broken("An admitted audio could not be closed.");
             return Result.Success();
         });
@@ -36,8 +39,7 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
         if (!Owns(message) || await audio.FindAsync(message.RequestId, false, ct) is not { State: AssistantAudioState.Pending } row)
             return Result.Success();
 
-        await using var slot = await slots.TryTakeAsync("assistant-audio-speech", row.Id, ct);
-        if (slot is null) return Result.Success();
+        await using var slot = await slots.TakeForDeliveryAsync("assistant-audio-speech", row.Id, ct);
         if (await input.OpenAsync(row, ct) is not { } original)
             return await attempt.FinishAsync(row, new(null, null, null), ct);
         await using var bytes = original.Content;
@@ -50,6 +52,7 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
         try
         {
             var remaining = row.DeadlineAtUtc - clock.GetUtcNow().UtcDateTime;
+            if (remaining > options.Value.TurnTimeout) remaining = options.Value.TurnTimeout;
             using var deadline = new CancellationTokenSource(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, clock);
             using var call = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token, slot.LeaseLost);
             response = await client.TranscribeAsync(bytes, original.MediaType, call.Token);

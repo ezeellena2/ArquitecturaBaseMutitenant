@@ -77,9 +77,9 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
         QueuedMessageDefinition.For<ReadFormDocument>("forms.read-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(2),
+            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(5),
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una lectura por documento: una organización los sube en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.GiveUp },
+            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
         QueuedMessageDefinition.For<AutoLoadFormDocument>("forms.auto-load-document",
             [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true, queue: "forms",
@@ -87,9 +87,9 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ExtractFormDocument>("forms.extract-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(2),
+            requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(5),
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una extracción por documento: una organización los sube en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.GiveUp },
+            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
         QueuedMessageDefinition.For<PreparePublishedFormDocumentRereads>("forms.prepare-published-document-rereads",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)], requiresKeyRing: true, queue: "forms",
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una por formulario publicado, que puede releer muchos documentos; pasa a turno en KAN-705 (ADR 0080).")) with

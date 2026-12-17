@@ -13,10 +13,13 @@ internal static class AssistantChannelProposalPolicy
     private static readonly ConversationProposedAction IgnoreAction = new(null, ConversationActionKind.Ignore, null, null, null, [], []);
     internal static readonly ConversationProposal Ignore = new([IgnoreAction]);
 
-    // Solo la misma ráfaga durable puede recuperar una propuesta. El contexto de trazas cambia entre copias.
+    // El documento llega solo y conserva el ID y la fecha del mensaje. Las ráfagas conservan su vencimiento.
     internal static string? RecoveryKey(ConversationTurn turn, ConversationAgentConfig agent, bool manual)
     {
-        if (turn.BurstDueAtUtc is not { Kind: DateTimeKind.Utc } dueAtUtc
+        var due = turn.BurstDueAtUtc;
+        if (due is null && turn.Messages is [{ IsIncoming: true, Kind: ConversationInputKind.Document } document])
+            due = document.AtUtc;
+        if (due is not { Kind: DateTimeKind.Utc } dueAtUtc
             || turn.Messages.LastOrDefault(message => message.IsIncoming)?.Id != turn.TurnId) return null;
         var input = new
         {
