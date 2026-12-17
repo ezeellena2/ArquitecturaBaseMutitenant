@@ -9,17 +9,17 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 /// que es el caso de uso, abre la suya y encola adentro con <see cref="TurnSend{TTurn}"/>; al cerrarse el envío, si la
 /// transacción no se confirmó, suelta la marca que tomó, para que el rescate no espere a que venza.
 /// </summary>
-internal sealed class OrganizationTurnIssuer(IOrganizationTurnQueue turns, TimeProvider clock)
+internal sealed class OrganizationTurnIssuer(IOrganizationTurnQueue turns)
 {
     /// <summary>Un envío del turno, para una sola transacción del llamador; se cierra con <c>await using</c>.</summary>
     internal TurnSend<TTurn> Begin<TTurn>()
-        where TTurn : class, IOrganizationTurnMessage => new(turns, clock);
+        where TTurn : class, IOrganizationTurnMessage => new(turns);
 
     /// <summary>
     /// Lo que encola una transacción del llamador: <see cref="ResumeAsync"/> o <see cref="RequeueAsync"/> van adentro,
     /// <see cref="Settle"/> recibe su resultado y, si no se confirmó, el cierre suelta la marca del turno encolado.
     /// </summary>
-    internal sealed class TurnSend<TTurn>(IOrganizationTurnQueue turns, TimeProvider clock) : IAsyncDisposable
+    internal sealed class TurnSend<TTurn>(IOrganizationTurnQueue turns) : IAsyncDisposable
         where TTurn : class, IOrganizationTurnMessage
     {
         private TTurn? _sent;
@@ -45,14 +45,13 @@ internal sealed class OrganizationTurnIssuer(IOrganizationTurnQueue turns, TimeP
         /// pendiente, encola el turno al final de la cola, agendado para su vencimiento (cero si ya venció), salvo que otro turno
         /// de la organización ya haya tomado la marca.
         /// </summary>
-        internal async Task<Result> RequeueAsync(TTurn turn, Guid turnId, Func<CancellationToken, Task<DateTime?>> findNextDueAtUtc,
-            Func<Guid, int, TTurn> create, CancellationToken ct)
+        internal async Task<Result> RequeueAsync(TTurn turn, Guid turnId, Func<DateTime, TimeSpan> delayUntil,
+            Func<CancellationToken, Task<DateTime?>> findNextDueAtUtc, Func<Guid, int, TTurn> create, CancellationToken ct)
         {
             if (!await turns.TryReleaseForHandoffAsync(turn, turnId, ct)) return Result.Success();
             if (await findNextDueAtUtc(ct) is not { } dueAtUtc) return Result.Success();
 
-            var wait = dueAtUtc - clock.GetUtcNow().UtcDateTime;
-            _delay = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+            _delay = delayUntil(dueAtUtc);
             _sent = await turns.TrySendOnLaneAsync(create, turn.Lane, _delay.Value, ct);
             return Result.Success();
         }

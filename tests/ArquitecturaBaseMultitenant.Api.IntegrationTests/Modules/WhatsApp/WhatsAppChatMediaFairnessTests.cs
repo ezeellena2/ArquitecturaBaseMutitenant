@@ -222,6 +222,43 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Stored));
     }
 
+    [Fact]
+    public async Task A_locked_last_file_retries_the_same_turn_without_creating_immediate_successors()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        using var transport = new SlowMetaMedia(TimeSpan.Zero);
+        await using var configured = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        await using var host = configured.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => transport)));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phone = await ConnectAsync(owner);
+        await ReceiveAsync(host, anonymous, host.Services.GetRequiredService<TimeProvider>(), phone, WhatsAppAttentionJourney.NewPhone(), 1);
+        var turns = new OrganizationTurnEnvelopes("whatsapp", ChatMediaTurns.Identity);
+        var locked = await InTenantAsync(host, tenant, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var file = await Db(sp).Set<WhatsAppChatFile>().AsNoTracking().SingleAsync(token);
+            var links = sp.GetRequiredService<Application.Modules.WhatsApp.Interfaces.Persistence.IWhatsAppChatFileRepository>();
+            Assert.NotNull(await links.FindForUpdateAsync(file.Id, token));
+            var turn = Assert.Single(await turns.QueuedAsync(host, tenant, token));
+            var id = Assert.IsType<Guid>(turn.TurnId);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenant, id), token));
+            Assert.Equal(id, Assert.Single(await turns.QueuedAsync(host, tenant, token)).TurnId);
+            Assert.Equal(0, transport.Requests);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, limit.Token));
+        Assert.True(locked.IsSuccess);
+        var last = Assert.Single(await turns.QueuedAsync(host, tenant, Ct));
+        await turns.RemoveAsync(host, last, Ct);
+        Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenant, last.TurnId), Ct)).IsSuccess);
+        Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Stored));
+        Assert.Equal(2, transport.Requests); // Metadatos y contenido de una sola descarga.
+        Assert.Empty(await turns.QueuedAsync(host, tenant, Ct));
+    }
+
     private static async Task RescueAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();

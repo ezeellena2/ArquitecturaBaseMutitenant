@@ -104,15 +104,37 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(2L, await events.ExecuteScalarAsync(ct));
         limit.CancelAfter(TimeSpan.FromSeconds(110));
 
+        // La fila de Plataforma sigue visible al calcular el relevo, pero SKIP LOCKED no la puede reclamar.
+        await using var blocker = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(app.BootstrapConnectionString)
+        { Database = app.DatabaseName }.ConnectionString);
+        await blocker.OpenAsync(ct);
+        await using var held = await blocker.BeginTransactionAsync(ct);
+        await using var row = new NpgsqlCommand("""
+            SELECT "Id" FROM platform."PlatformWhatsAppChatFiles" FOR UPDATE
+            """, blocker, held);
+        Assert.IsType<Guid>(await row.ExecuteScalarAsync(ct));
+
         using (var unavailable = new WhatsAppChatFileDownloadTests.MetaMedia { Unavailable = true })
         await using (var first = Copy(unavailable))
         using (var listener = first.CreateClient())
         {
             await WaitForAsync(admin, """
+                SELECT EXISTS (
+                    SELECT 1 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+                    WHERE e.contract='whatsapp.download-chat-media' AND e.tenant_id IS NULL
+                      AND f.status='ready' AND f.attempts=1 AND f.not_before IS NOT NULL)
+                """, null, ct);
+            await held.RollbackAsync(ct);
+            await WaitForAsync(admin, """
                 SELECT count(*)=2 AND bool_and(f.status='done')
                 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
                 WHERE e.contract='whatsapp.download-chat-media' AND e.delivery_at IS NULL
                 """, null, ct);
+            await using var attempts = admin.CreateCommand("""
+                SELECT f.attempts FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+                WHERE e.contract='whatsapp.download-chat-media' AND e.tenant_id IS NULL AND e.delivery_at IS NULL
+                """);
+            Assert.Equal(2, await attempts.ExecuteScalarAsync(ct));
             Assert.Equal(2, unavailable.Requests);
             await using var scheduled = admin.CreateCommand("""
                 SELECT count(*) FROM dispatch.dispatch_events

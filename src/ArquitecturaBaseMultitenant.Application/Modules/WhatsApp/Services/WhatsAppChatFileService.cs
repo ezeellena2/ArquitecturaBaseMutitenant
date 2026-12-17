@@ -49,11 +49,11 @@ internal sealed class WhatsAppChatFileService(IWhatsAppChatFileRepository links,
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct));
 
-    public Task<TimeSpan?> RequeueIfPendingAsync(DownloadChatMedia turn, Guid turnId, CancellationToken ct) =>
+    public Task<TimeSpan?> RequeueIfPendingAsync(DownloadChatMedia turn, Guid turnId, Func<DateTime, TimeSpan> delayUntil, CancellationToken ct) =>
         OperationLog.RunValueAsync(logger, clock, "RequeueWhatsAppChatMediaTurn", async () =>
         {
             await using var send = issuer.Begin<DownloadChatMedia>();
-            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId,
+            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId, delayUntil,
                 async t => Owns(turn) ? await links.FindNextDueAtUtcAsync(t) : null, (id, _) => turn with { TurnId = id }, c),
                 CommitPolicy.OnSuccess, ct));
             return send.Delay;

@@ -74,6 +74,22 @@ public sealed partial class WhatsAppConversationLinkTests
         // versión anterior, si llega igual, no lo copia dos veces.
         Assert.NotNull(stored.NextAttemptAtUtc);
         var noticeTurns = new OrganizationTurnEnvelopes("whatsapp", "whatsapp.copy-form-action-notices");
+        // Si se saltea la última fila bloqueada, la reentrega tiene que conservar el mismo turno.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        var held = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var repository = services.GetRequiredService<Application.Modules.WhatsApp.Interfaces.Persistence.IWhatsAppChatRepository>();
+            Assert.NotNull(await repository.GetMessageForUpdateAsync(stored.Id, token));
+            var actual = Assert.Single(await noticeTurns.QueuedAsync(host, organization, token));
+            var id = Assert.IsType<Guid>(actual.TurnId);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => OrganizationTurnEnvelopes.RunAsync(
+                host, organization, new CopyWhatsAppFormActionNotices(organization, id), token));
+            Assert.Equal(id, Assert.Single(await noticeTurns.QueuedAsync(host, organization, token)).TurnId);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, limit.Token);
+        Assert.True(held.IsSuccess);
+        Assert.DoesNotContain(notice.Text, await TextsAsync(customer, link));
         Assert.Single(await noticeTurns.QueuedAsync(host, organization, Ct));
         Assert.True((await noticeTurns.RunQueuedAsync(host, organization, id => new CopyWhatsAppFormActionNotices(organization, id), Ct)).IsSuccess);
         // El turno solo ya copió el aviso, antes de que llegue cualquier sobre de la versión anterior.

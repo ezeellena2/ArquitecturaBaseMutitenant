@@ -34,7 +34,8 @@ public interface IOrganizationTurnWork<in TTurn>
     /// Si en el alcance activo queda algún ítem pendiente, vuelve a encolar el turno con <see cref="IOrganizationTurnQueue"/>
     /// al final de la cola, agendado para la próxima vez más cercana, y devuelve esa espera (cero si ya venció); null si no
     /// queda ninguno o si otro turno de la organización ya tomó la marca. En la misma unidad de trabajo, antes de consultar,
-    /// libera la marca solo si coincide con <paramref name="turnId"/>.
+    /// libera la marca solo si coincide con <paramref name="turnId"/>. Calcula la espera con <paramref name="delayUntil"/>
+    /// dentro de la transacción para que el consumidor pueda abortar el relevo si no logró reclamar trabajo vencido.
     /// </summary>
-    Task<TimeSpan?> RequeueIfPendingAsync(TTurn turn, Guid turnId, CancellationToken ct);
+    Task<TimeSpan?> RequeueIfPendingAsync(TTurn turn, Guid turnId, Func<DateTime, TimeSpan> delayUntil, CancellationToken ct);
 }

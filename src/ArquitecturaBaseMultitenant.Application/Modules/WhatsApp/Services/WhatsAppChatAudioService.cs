@@ -65,11 +65,11 @@ internal sealed class WhatsAppChatAudioService(IWhatsAppChatAudioReader reader, 
             return given.IsFailure ? given : await writer.CompleteAsync(item.Id, c);
         }, CommitPolicy.OnSuccess, ct));
 
-    public Task<TimeSpan?> RequeueIfPendingAsync(TranscribeWhatsAppChatAudios turn, Guid turnId, CancellationToken ct) =>
+    public Task<TimeSpan?> RequeueIfPendingAsync(TranscribeWhatsAppChatAudios turn, Guid turnId, Func<DateTime, TimeSpan> delayUntil, CancellationToken ct) =>
         OperationLog.RunValueAsync(logger, clock, "RequeueWhatsAppChatAudios", async () =>
         {
             await using var send = issuer.Begin<TranscribeWhatsAppChatAudios>();
-            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId,
+            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId, delayUntil,
                 async t => policy.Owns(turn) ? await writer.FindNextDueAtUtcAsync(t) : null, (id, _) => turn with { TurnId = id }, c),
                 CommitPolicy.OnSuccess, ct));
             return send.Delay;

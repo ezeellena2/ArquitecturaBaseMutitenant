@@ -60,7 +60,8 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             return Result.Success();
         }
 
-        var processed = 0;
+        int processed;
+        DateTime? emptyClaimAtUtc;
         try
         {
             await using (var slot = await slots.TryTakeAsync(SlotScope(definition, message.Lane), message.TenantId ?? PlatformHolder, ct))
@@ -75,9 +76,9 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
                 }
 
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);
-                processed = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
+                (processed, emptyClaimAtUtc) = await RunStretchAsync(message, definition, fairness, budget.Token, ct);
             }
-            await RequeueAsync(message, turnId, definition, ct);
+            await RequeueAsync(message, turnId, definition, emptyClaimAtUtc, ct);
         }
         catch when (message.TurnId is null)
         {
@@ -91,7 +92,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
         return Result.Success();
     }
 
-    private async Task<int> RunStretchAsync(TTurn message, QueuedMessageDefinition definition, QueuedMessageFairness fairness,
+    private async Task<(int Processed, DateTime? EmptyClaimAtUtc)> RunStretchAsync(TTurn message, QueuedMessageDefinition definition, QueuedMessageFairness fairness,
         CancellationToken budget, CancellationToken ct)
     {
         var deadline = clock.GetUtcNow() + fairness.MaxTurnDuration;
@@ -101,7 +102,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             // Mientras se procesa, el ítem no vence para nadie más; si la copia se cae, vuelve solo pasado el plazo del consumidor.
             var item = await work.ClaimNextDueAsync(nowUtc, nowUtc + definition.EffectiveExecutionTimeout, budget);
-            if (item is null) break;
+            if (item is null) return (processed, processed == 0 ? nowUtc : null);
 
             var leaseLost = false;
             await RunItemAsync(message, definition, async itemWork =>
@@ -137,7 +138,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             processed++;
         }
 
-        return processed;
+        return (processed, null);
     }
 
     /// <summary>
@@ -158,9 +159,21 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
             : tenants.RunInScopeAsync(message.TenantId, Job, ct);
     }
 
-    private async Task RequeueAsync(TTurn message, Guid turnId, QueuedMessageDefinition definition, CancellationToken ct)
+    private async Task RequeueAsync(TTurn message, Guid turnId, QueuedMessageDefinition definition,
+        DateTime? emptyClaimAtUtc, CancellationToken ct)
     {
-        if (await work.RequeueIfPendingAsync(message, turnId, ct) is { } delay)
+        TimeSpan DelayUntil(DateTime dueAtUtc)
+        {
+            // SKIP LOCKED no encontró ninguna fila, pero ya había trabajo vencido al reclamar.
+            // Abortar el relevo conserva el presupuesto del sobre. Un sucesor inmediato lo reiniciaría.
+            if (emptyClaimAtUtc is { } cutoffUtc && dueAtUtc <= cutoffUtc)
+                throw new InvalidOperationException("Due work could not be claimed by the organization turn.");
+
+            var wait = dueAtUtc - clock.GetUtcNow().UtcDateTime;
+            return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+        }
+
+        if (await work.RequeueIfPendingAsync(message, turnId, DelayUntil, ct) is { } delay)
             metrics.Requeued(definition.Queue, scheduled: delay > TimeSpan.Zero);
     }
 

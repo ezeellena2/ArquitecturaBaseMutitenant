@@ -74,11 +74,11 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             }, CommitPolicy.OnSuccess, ct);
         });
 
-    public Task<TimeSpan?> RequeueIfPendingAsync(RunWhatsAppAssistantTurns turn, Guid turnId, CancellationToken ct) =>
+    public Task<TimeSpan?> RequeueIfPendingAsync(RunWhatsAppAssistantTurns turn, Guid turnId, Func<DateTime, TimeSpan> delayUntil, CancellationToken ct) =>
         OperationLog.RunValueAsync(logger, clock, "RequeueWhatsAppAssistantTurns", async () =>
         {
             await using var send = issuer.Begin<RunWhatsAppAssistantTurns>();
-            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId,
+            send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId, delayUntil,
                 async t => policy.Owns(turn) ? await chats.FindNextDueAtUtcAsync(WhatsAppTurnItemKind.AssistantBurst, t) : null,
                 (id, lane) => turn with { TurnId = id, Lane = lane }, c),
                 CommitPolicy.OnSuccess, ct));
