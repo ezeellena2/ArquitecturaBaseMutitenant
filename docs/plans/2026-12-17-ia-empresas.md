@@ -12,7 +12,7 @@
 - **OpenRouter.** Permitir prepago de Plataforma sin recarga automática, con una clave por organización, o cuenta propia de la organización. Mostrar gasto técnico, fuente y tope. Distinguir el importe informado de una estimación cuando falte acceso a facturación.
 - **Solo consumo.** Agregar un permiso de organización que permita ver el gasto y sus fuentes sin editar modelos, claves ni topes. Conservar el acceso de quienes configuran. Mantener separados los permisos de Plataforma.
 - **Bases por empresa y compartidas.** Admitir las tres situaciones desde el piloto. Una empresa puede tener su propia base. Varias empresas de una organización pueden compartir una base con filtro obligatorio por tabla o vista. Un catálogo de datos comunes necesita aprobación propia. El alcance general de la conexión nunca autoriza una suma entre empresas. Separar administración, autorización de las lecturas y consulta efectiva.
-- **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. Un administrador revisa, corrige, aprueba o descarta. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
+- **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 
 **Prueba técnica propuesta.** Mantener el constructor declarativo D3 como contrato común. Probar las mismas lecturas con DAB junto a SQL Server y con SQL parametrizado como control. Verificar instalación, actualización, permisos y operación en ambos modos de túnel. Una persona no debería tener que programar una consulta ni editar JSON.
 
@@ -20,10 +20,9 @@
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
-| Quién publica una definición | Quien administra la lectura en la empresa afectada. | La alternativa es exigir además un permiso específico de aprobación. |
 | Límite de la exploración | Permitir que el modelo busque en la estructura autorizada y prepare una consulta genérica. Aclarar solo lo ambiguo. | Investigar mediante varias consultas a datos reales en un turno exige revisar las reglas de aislamiento, privacidad y costo antes de habilitarlo. |
 
-**Antes de programar.** Para el laboratorio aislado alcanza con las decisiones confirmadas, datos ficticios y dobles de proveedores. Su ejecución requiere el pedido de inicio. Antes de K1 resolver los dos puntos anteriores y aprobar los pares de diseño de esta revisión. No iniciar desarrollo de producto por el solo hecho de aprobar el piloto. La prueba debe confirmar cómo se instala, actualiza, revoca y desinstala DAB junto a SQL sin edición manual de archivos. Se propone una instalación guiada única. Si obliga a dos instalaciones o a administrar secretos adicionalmente, volver a discutir esa experiencia.
+**Antes de programar.** Para el laboratorio aislado alcanza con las decisiones confirmadas, datos ficticios y dobles de proveedores. Su ejecución requiere el pedido de inicio. Antes de K1 definir el límite de exploración y aprobar los pares de diseño de esta revisión. No iniciar desarrollo de producto por el solo hecho de aprobar el piloto. La prueba debe confirmar cómo se instala, actualiza, revoca y desinstala DAB junto a SQL sin edición manual de archivos. Se propone una instalación guiada única. Si obliga a dos instalaciones o a administrar secretos adicionalmente, volver a discutir esa experiencia.
 
 La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del usuario para la maqueta. El resto de las variantes nuevas queda para evaluar. Las decisiones ya aprobadas, incluidas las dos modalidades de túnel y el orden de calificación de proveedores, se conservan.
 
@@ -40,7 +39,7 @@ La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del
 
 **Alcance mínimo.** El modelo interpreta y puede buscar nombres, tipos y descripciones dentro del catálogo local autorizado. El servidor resuelve identificadores, valida permisos, tipos y límites, impone empresa y políticas, llama a DAB y presenta el resultado. K0 debe demostrarlo sin diccionario precargado, consultas predefinidas, analizador propio de lenguaje natural ni un segundo motor de SQL en producción. D3 describe qué se permite leer y sirve de control técnico. La variante SQL directa queda como comparación de laboratorio. Una omisión de intención es un riesgo de calidad. Un filtro de seguridad es obligatorio incluso con una propuesta de modelo incorrecta.
 
-**Dónde frenar.** Inspeccionar el catálogo no implica recorrer filas reales. Pueden seleccionarse metadatos por partes antes de la única tanda externa de datos. Si falta información después de esa tanda, pedir una aclaración para un turno nuevo. El [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) excluye encadenar nuevas llamadas externas según los resultados previos. No habilitar muestreo de filas al proveedor como atajo. Revisar con el usuario si los ejemplos reales demuestran que hace falta ir más lejos.
+**Exploración recomendada.** Como en los [dos patrones de n8n y la comparación con Base](formularios/ia-empresas.md#exploración-del-catálogo-y-consultas-sucesivas), permitir varias preguntas al catálogo local autorizado, una tanda de datos y resultados directos al portal. En K0 medir si hace falta enlazar lecturas con datos sintéticos. El [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) sigue vigente. No habilitar la excepción de origen por analogía.
 
 ## Qué sabemos
 
@@ -56,6 +55,8 @@ flowchart TD
   A[Administración verifica conexión y descubre metadatos] --> B[Aprueba lectura y versión]
   B --> C[Inicio resuelve empresa y catálogo autorizado]
   C --> D[Modelo propone lista, conteo o aclaración]
+  D -->|Necesita estructura| M[Consultar metadatos locales autorizados]
+  M -->|Dentro del presupuesto| D
   D --> E{Intención y filtros verificables}
   E -->|Falta un criterio| F[Preguntar o detener sin leer]
   E -->|Sí| G[Servidor impone permisos, partición y límites]
@@ -68,7 +69,7 @@ flowchart TD
 
 Descubrimiento administrativo previo con acceso a metadatos SQL restringido. Generar una configuración candidata por conexión y revisión, sin secretos en archivos del repositorio. Para DAB comprobar `initialize`, `tools/list`, `describe_entities`, `read_records` y únicamente el conteo de `aggregate_records`. Validar esquemas reales de entrada y salida contra la [referencia de Microsoft](https://learn.microsoft.com/en-us/azure/data-api-builder/mcp/data-manipulation-language-tools). Traducir internamente las condiciones tipadas. El modelo nunca arma SQL, OData, direcciones, nombres físicos ni credenciales. Desactivar escritura, procedimientos y superficies innecesarias. Si faltan garantías de conteo, rechazarlo. No contar páginas.
 
-Una tanda decidida antes de ver resultados. No descubrir y luego elegir herramientas según esa respuesta en el mismo turno. Excluir lecturas internas sensibles y propuestas incompatibles en ambos órdenes, al reanudar y al cambiar de canal. Tratar catálogo, filas y errores como contenido no confiable. Sin retorno de filas al modelo. Si se usa MCP, aplicar además módulo apagado por defecto, `mcp.manage` para administrar la conexión MCP, intersección de ambos alcances y sello `SchemaSha256`. No exponer simultáneamente el servidor DAB genérico como vía para eludir la lectura.
+Una tanda de datos decidida antes de ver resultados. El descubrimiento remoto ocurre durante la configuración. Excluir lecturas internas sensibles y propuestas incompatibles en ambos órdenes, al reanudar y al cambiar de canal. Tratar catálogo, filas y errores como contenido no confiable. Sin retorno de filas al modelo. Si se usa MCP, aplicar además módulo apagado por defecto, `mcp.manage` para administrar la conexión MCP, intersección de ambos alcances y sello `SchemaSha256`. No exponer simultáneamente el servidor DAB genérico como vía para eludir la lectura.
 
 | Alternativa | Custodia y red | Costo, precisión y escala que hay que comparar |
 |---|---|---|
