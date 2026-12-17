@@ -365,7 +365,8 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        return await services.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>().AsNoTracking().Select(row => row.Id).ToArrayAsync(Ct);
+        return await services.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>().AsNoTracking()
+            .OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(Ct);
     }
 
     private async Task<IReadOnlyCollection<Guid>> OutboxAsync()
