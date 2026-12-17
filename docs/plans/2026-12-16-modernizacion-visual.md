@@ -1,24 +1,26 @@
 # Modernización progresiva de pantallas
 
-**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A aprobada en ambas vistas y cuatro marcas. V2B en revisión. Resto de V2 y V3 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
 
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
 
-El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/26df354c900c53686a0eb8f3a683cf52deb1798e/docs/design/estudio/modernizacion.md) clasifica 876 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 130 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las futuras renovaciones V2–V6. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8d5c24504e1ed4ffe2758525408a604b99c5dbbc/docs/design/estudio/modernizacion.md) clasifica 892 tableros y localiza 97 archivos con sufijo `Page.tsx`. El catálogo tiene 132 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las renovaciones posteriores a V2A. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
 
 | Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
 | --- | ---: | --- |
 | V0 · Aprobada | 2 | Alta de Suscribirme con sus ocho vistas. Mantener O07 separado. Verificar en K0 la viabilidad del checkout y en F4 la experiencia real. |
 | V1 · Aprobada | 24 | Las otras doce parejas MS. Probar contratación, continuidad, gestión comercial y avisos según las cuatro entregas de abajo. |
-| V2 · Pendiente | 87 | Organización y Plataforma. Usuarios y roles, empresas, organizaciones, tareas, auditoría, recuperación, configuración y legales. Empezar por una consulta y una edición de cada acceso. Conservar las diferencias entre operador, organización y empresa. |
+| V2A · Aprobada | 16 | Usuarios, roles, cuentas y operadores. Ocho parejas de vistas con dos recorridos de 42 pasos. |
+| V2B · En revisión | 8 | Empresas y Organizaciones. El inventario cuenta cuatro parejas vigentes. La propuesta incluye además pestañas y diálogos de las mismas rutas. |
+| Resto de V2 · Pendiente | 65 | Inicio, configuración, tareas, auditoría, recuperación, legales y las demás superficies administrativas del inventario. |
 | V3 · Pendiente | 232 | Mensajería, WhatsApp, Asistente, Notificaciones, Soporte y decisiones 321/323. Comparar primero bandeja, conversación y propuesta del Asistente. Después N1–N3, N4–N6, N7–N9 y N10–N12, luego S1–S7 por recorrido. Respetar las 61 aprobaciones previas mientras se revisan las diferencias. |
 | V4 · Pendiente | 272 | Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
 | V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
 | V6 · Pendiente | 95 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
 | Control transversal | 28 | Pareja de V1E, criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
-| Referencias | 92 | Archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
+| Referencias | 106 | Catorce antecedentes de V2A, archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
 
 El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desarrollo.md) conserva las dependencias de implementación. Cuando una etapa vaya a programarse antes de su tanda, revisar sus pantallas en ese momento o mantener el diseño vigente. Ninguna tanda visual obliga a desplegar un módulo futuro.
 
@@ -88,7 +90,7 @@ Consultar en el front `docs/rules/pantallas-y-ui.md`, `docs/rules/responsive.md`
 
 ## V1E · Biblioteca de diseño
 
-El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja transversal. Los dos recorridos contienen 36 pasos cada uno. La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/26df354c900c53686a0eb8f3a683cf52deb1798e/docs/design/estudio/V1E-Sistema/guia.md) explica qué tomar de las 13 parejas MS y qué debe resolver cada área. La [skill de Diseño](../../.agents/skills/diseno-multitenant/SKILL.md) integra la selección de patrones y la [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/26df354c900c53686a0eb8f3a683cf52deb1798e/docs/design/estudio/V1E-Sistema/pruebas.md). En el front rigen las fichas de pantallas, adaptación y tema, junto a Criterio y las trece preguntas.
+El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja transversal. Los dos recorridos contienen 36 pasos cada uno. La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8d5c24504e1ed4ffe2758525408a604b99c5dbbc/docs/design/estudio/V1E-Sistema/guia.md) explica qué tomar de las 13 parejas MS y qué debe resolver cada área. La [skill de Diseño](../../.agents/skills/diseno-multitenant/SKILL.md) integra la selección de patrones y la [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8d5c24504e1ed4ffe2758525408a604b99c5dbbc/docs/design/estudio/V1E-Sistema/pruebas.md). En el front rigen las fichas de pantallas, adaptación y tema, junto a Criterio y las trece preguntas.
 
 | Capítulos | Tarea de diseño | Control previo a extender |
 | --- | --- | --- |
@@ -101,4 +103,32 @@ El [Estudio](2026-12-16-modulos-diseno.md#v1e-en-el-estudio) suma una pareja tra
 
 **Alcance de la comprobación.** El catálogo y su prueba dirigida comprueban parejas, estados, enlaces y recorridos. En la biblioteca se observaron los 12 capítulos en escritorio y celular para cada marca, con controles adicionales a 768 y 320 alternando marcas. El cambio de ancho no simula por sí solo teclado virtual, lector de pantalla ni cobertura bilingüe. La galería de la aplicación y las pruebas de integración quedan para la etapa funcional.
 
-**Entrada a V2.** Seleccionar primero una consulta y una edición de Organización y luego sus equivalentes de Plataforma, identificando titular, permiso y diferencias. Preparar casos con filtro persistente, retorno al registro, pérdida de acceso y conflicto de edición. Comparar contra las parejas actuales con el mismo dato. Antes de extender una pieza, revisar un segundo consumidor y cómo volver al anterior. Mantener las fuentes vigentes hasta la decisión de cada familia.
+## V2A aprobada
+
+El 16/12/2026 el usuario aprobó [las ocho parejas de accesos y sus 34 casos adicionales](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8d5c24504e1ed4ffe2758525408a604b99c5dbbc/docs/design/estudio/V2A-Accesos/README.md) en Genérico, Nexobyte, Tower Travel y Del Sud para escritorio y celular. Desde el front, `node scripts/estudio-diseno/servidor.mjs 4202`. Abrir [escritorio](http://127.0.0.1:4202/?tablero=V2A-Usuarios&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2A-Usuarios&marca=generico). Los dos recorridos comienzan por las ocho vistas y continúan con las situaciones independientes de las mismas tareas.
+
+| Pasos | Pareja con prefijo móvil M- | Qué conservar |
+| --- | --- | --- |
+| 01–02 | V2A-Usuarios y V2A-Usuario | Búsqueda y retorno. Estado, entrega y vencimiento separados. Distinguir roles generales y de empresa y proteger al último dueño. |
+| 03–04 | V2A-Roles y V2A-Rol | Alcance, cantidad de usuarios e inclusiones. En celular una banda por área. Rol de sistema de consulta. |
+| 05–06 | V2A-Cuentas y V2A-Operadores | Una lista con filtro. Diferenciar operador y cuenta personal. Sin nuevo recurso, ruta ni permiso. |
+| 07–08 | V2A-Operador y V2A-Permisos | Asignación individual, motivo, versión, delegación y confirmación de identidad. El operador no se modifica a sí mismo. |
+| 09–42 | Estados de las mismas parejas | Probar invitaciones, conflictos, retiro de permisos, últimos administradores, reintentos, borrado y restricción por acceso. |
+
+La cabecera de marca, las acciones compactas y la matriz móvil se aplican a esta familia. Los tamaños de toque y las diferencias respecto de la aplicación se comprueban en la implementación. Mantener las versiones originales para comparar. La aprobación no altera [el contrato de Roles](../features/roles.md), [Usuarios](../features/organizaciones.md), [Cuentas](../features/plataforma-cuentas.md) ni [Operadores](../features/plataforma-operadores.md).
+
+## V2B en revisión
+
+Se agrupan las siguientes dos familias del inventario. Los nombres `Empresas`, `Empresa`, `Organizaciones`, `Organizacion` y sus pares móviles identifican las fuentes vigentes. La comparación vive aparte. Los diálogos, pestañas y estados no agregan rutas. La decisión queda pendiente por tarea, tamaño y marca.
+
+| Pasos | Tarea | Control para la revisión |
+| --- | --- | --- |
+| 01–03 | Lista, alta y edición de empresas | Identificación fiscal del país, zona heredada, baja sin pérdida de datos y edición concurrente. |
+| 04–06 | Miembros, incorporación y roles | Candidatos activos con correo protegido. Delegación por empresa, invitaciones y último administrador. Separar baja de empresa, de miembro y de la organización. |
+| 07–08 | Roles propios y editor | Reutilizar V2A. No atribuir un rol de toda la organización a una empresa ni ofrecer modificación de un rol de sistema. |
+| 09–10 | Listado y alta de organizaciones | Solo organizaciones Business. Distinguir alta por autoservicio de creación por Plataforma, primera empresa y dueño invitado. |
+| 11–12 | Historial y dueños | Mostrar cuándo se pidió el alta, cambios y responsables. Las transiciones se permiten según estado, motivo y versión. La organización activa primero se suspende. |
+| 13–15 | Módulos, dominio y página pública | Respetar vigencias, política de clave del Asistente y límites entre moderar y publicar. La concesión manual no edita contratos. Conservar la decisión de MS para el alcance comercial futuro. |
+| 16 | Integraciones a pedido | Pestaña aportada por el módulo. Lectura y gestión separadas, secretos protegidos, revocación y módulo apagado. |
+
+Al contrastar con [Empresas](../features/organizaciones.md) y [Organizaciones de Plataforma](../features/plataforma-organizaciones.md), comprobar la distinción entre la proyección global y el acceso privado auditado. Conservar el motivo interno fuera de los avisos. La maqueta no prueba aislamiento, sesiones, DNS, reintentos, entrega de secretos, lectores de pantalla ni equivalencia entre idiomas. Esos controles siguen en la etapa funcional.
