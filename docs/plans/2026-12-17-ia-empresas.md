@@ -1,8 +1,10 @@
-# IA por empresa · Plan de diseño y prueba de SQL Server y OpenRouter
+# Servidores MCP sin programación · Diseño y prueba de SQL Server e IA
 
 **Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/676b731c048592f38f2702bf97377d56e02309fb/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3cd938f8fa8e26398b3aff958c4a0c2edca40328/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+
+**Producto.** Cada empresa crea y publica varios [servidores MCP dinámicos](formularios/ia-empresas.md#constructor-de-servidores-mcp). Configura una vez y elige Asistente, WhatsApp, Codex, ChatGPT u otros clientes compatibles. El constructor funciona sin chat, proveedor de IA ni despliegue por servidor.
 
 ## Decisiones del piloto
 
@@ -15,22 +17,24 @@
 - **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 - **Una modalidad para toda la organización.** Conversacional es la recomendada. Con consentimiento, el proveedor recibe evidencia mínima autorizada y puede solicitar nuevas lecturas del mismo origen. En privacidad estricta recibe pregunta y estructura autorizada, sin resultados. La decisión cubre todas las empresas y usuarios. El empleado no puede cambiarla.
 
-**Prueba técnica propuesta.** Mantener el constructor declarativo D3 como contrato común. Probar las mismas lecturas con DAB junto a SQL Server y con SQL parametrizado como control. Verificar instalación, actualización, permisos y operación en ambos modos de túnel. Una persona no debería tener que programar una consulta ni editar JSON.
+**Recorrido principal.** Mis servidores MCP → Crear MCP → conexión verificada → objetos y campos → herramientas automáticas o personalizadas → accesos y canales → prueba → publicación → conexión. Revisar o suspender cada servidor por separado. D3 define las lecturas. K0 compara DAB y SQL parametrizado.
 
 ## Para decidir
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
+| Orígenes | Una conexión por MCP y varios MCP sobre la misma base. | Combinar bases exige resolver permisos y resultados entre orígenes. |
 | Qué se comparte y conserva | Aprobar por lectura y destino los campos que pueden salir en conversacional. Empezar sin campos compartidos. Usar los resultados solo durante el turno. | En el historial quedarían origen, hora y criterios permitidos. Para ver cantidades se volvería a consultar con permisos actuales. Verificar también la retención del proveedor. |
-| Alcance del producto | Primero el Asistente de Inicio. Evaluar por separado la [publicación de herramientas para clientes externos](formularios/ia-empresas.md#ejemplo-de-tareas-y-publicación-externa). | Un cliente externo recibiría datos fuera del portal. Requiere autorización, política de entrega y pruebas propias. |
+| Destinatarios | Empezar con cuentas de empresa verificadas, incluso en WhatsApp. | Atender clientes externos requiere definir qué datos propios puede ver cada uno. |
+| Privacidad estricta | Solo Asistente en el portal. | Restringir WhatsApp y clientes externos evita que reciban resultados fuera de la organización. |
 
-**Antes de programar.** K0 sigue pendiente de inicio. Comparar las dos modalidades con datos ficticios y dobles. Verificar instalación, actualización y baja de DAB sin edición manual. Antes de K1 aprobar los pares de diseño, acordar la custodia de resultados y documentar la excepción acotada a la tanda única de KAN-476. La publicación externa puede esperar.
+**Antes de programar.** Revisar lienzos y destinos. K0 sigue pendiente. Antes de K1 resolver custodia, comprobar identidad por canal y documentar la excepción SQL de KAN-476.
 
-La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del usuario para la maqueta. El resto de las variantes nuevas queda para evaluar. Las decisiones ya aprobadas, incluidas las dos modalidades de túnel y el orden de calificación de proveedores, se conservan.
+Conservar las solapas desplazables, las dos modalidades de túnel y el orden de calificación de proveedores.
 
 ## Primera pregunta sin configuración de negocio
 
-**Objetivo.** Conectar SQL Server, seleccionar tablas y campos y preguntar. Solo se requiere la autorización y, cuando hay empresas mezcladas en las mismas filas, una separación verificable. Los nombres amigables, definiciones y condiciones comerciales son opcionales. El mínimo de stock del lienzo ilustra una política particular de una vista. Una tabla nueva no necesita una regla equivalente.
+SQL Server es el primer conector. Explorar estructura, listar, filtrar y contar surgen de los objetos permitidos. Los ejemplos siguientes prueban el adaptador. Ninguna columna, rubro, pregunta o definición comercial es requisito del constructor.
 
 | Pregunta | Comportamiento del piloto |
 |---|---|
@@ -45,20 +49,25 @@ La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del
 
 ## Qué sabemos
 
-- En [la prueba de Base, líneas 38–48](https://github.com/ezeellena2/ArquitecturaBase/blob/ec6b1c96f/docs/reviews/2026-12-16-prueba-sql-mcp.md#L38-L48), «clientes» y «clientes activos» llegaron con argumentos idénticos. El total era válido para otra pregunta. Ocultar metadatos manteniendo permisos tampoco protegió las columnas. En [el laboratorio del 17, líneas 130–140](https://github.com/ezeellena2/ArquitecturaBase/blob/ec6b1c96f/docs/reviews/2026-12-16-prueba-sql-mcp.md#L130-L140), cuatro conteos sintéticos coincidieron con el control en una ronda con un adaptador de intención acotada. Una vista proyectada resolvió una falla de descubrimiento con permisos parciales. El resultado no prueba generalización ni transporte multitenant.
+- [Base](https://github.com/ezeellena2/ArquitecturaBase/blob/ec6b1c96f/docs/reviews/2026-12-16-prueba-sql-mcp.md#L38-L48) omitió «activos». La ocultación de metadatos tampoco protegió columnas. [Cuatro conteos sintéticos](https://github.com/ezeellena2/ArquitecturaBase/blob/ec6b1c96f/docs/reviews/2026-12-16-prueba-sql-mcp.md#L130-L140) coincidieron con adaptación acotada. Falta demostrar generalización y aislamiento.
 - [El ensayo usó DAB 2.1.7 por stdio](https://github.com/ezeellena2/ArquitecturaBase/blob/ec6b1c96f/docs/reviews/2026-12-16-prueba-sql-mcp.md#L66). [MCP entrante](../features/mcp.md) publica capacidades propias mediante [McpToolEndpoint](../../src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpToolEndpoint.cs). [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) aún requiere cliente saliente, HTTPS público validado y Streamable HTTP sin estado. No hay compatibilidad probada con ese transporte ni con los esquemas de las tres herramientas. KAN-476 es independiente de KAN-341.
 - [AssistantToolResolver, línea 16](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantToolResolver.cs#L16) abre el ámbito de lectura interno. Liberarlo antes de cualquier red externa. Reutilizar autorización, turno, presupuesto, auditoría y presentación. Nunca registrar el lector remoto dentro de la transacción interna.
-- [El enum](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantProvider.cs#L7) incluye OpenAI y Anthropic. [El catálogo actual](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs#L12) parte de Anthropic. La presencia del enum o la voz no certifican el chat. [Uso de Organización](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/OrganizationAssistantUsageController.cs#L20) y [Uso de Plataforma](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssistantUsageController.cs#L20) ya tienen autoridades distintas. No trasladar la identidad única de una instalación de Base a un servidor que atiende a muchas organizaciones.
+- [El enum](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantProvider.cs#L7) incluye OpenAI y Anthropic. [El catálogo actual](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs#L12) parte de Anthropic. [Uso de Organización](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/OrganizationAssistantUsageController.cs#L20) y [Uso de Plataforma](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssistantUsageController.cs#L20) ya tienen autoridades distintas.
 
 ## Forma de trabajo y contrato
 
 ```mermaid
 flowchart TD
-  A[Administración verifica conexión y descubre metadatos] --> B[Aprueba lectura y versión]
-  B --> C[Inicio resuelve empresa y catálogo autorizado]
+  A[Empresa crea un MCP y configura herramientas] --> B[Prueba y publica una versión]
+  B --> T[Catálogo por servidor, identidad y canal]
+  T --> C[Asistente o WhatsApp autorizado]
+  T --> X[Cliente MCP autorizado]
+  X -->|Petición tipada| G
+  X -->|Descubrir| M
   C --> D[Modelo propone lista, conteo o aclaración]
   D -->|Necesita estructura| M[Consultar metadatos locales autorizados]
-  M -->|Dentro del presupuesto| D
+  M -->|Canal interno con presupuesto| D
+  M -->|Solo catálogo externo permitido| X
   D --> E{Intención y filtros verificables}
   E -->|Falta un criterio| F[Preguntar o detener sin leer]
   E -->|Sí| G[Servidor impone permisos, partición y límites]
@@ -66,16 +75,18 @@ flowchart TD
   H --> I[DAB o lector D3 en evaluación]
   I --> J[SQL Server de solo lectura]
   J --> K[Validar respuesta y reautorizar]
-  K --> P{Modalidad de organización}
+  K -->|Cliente habilitado| Y[Devolver solo su proyección autorizada]
+  K -->|Asistente o bot| P{Modalidad de organización}
   P -->|Estricta| L[Resultado en el portal con origen y filtros]
   P -->|Conversacional| R[Evidencia mínima aprobada para el modelo]
   R -->|Faltan datos y queda presupuesto| D
-  R -->|Cierre con evidencia| L
+  R -->|Inicio| L
+  R -->|WhatsApp interno habilitado| W[Revalidar vínculo y salida antes de enviar]
 ```
 
 Descubrimiento administrativo previo con acceso a metadatos SQL restringido. Generar una configuración candidata por conexión y revisión, sin secretos en archivos del repositorio. Para DAB comprobar `initialize`, `tools/list`, `describe_entities`, `read_records` y únicamente el conteo de `aggregate_records`. Validar esquemas reales de entrada y salida contra la [referencia de Microsoft](https://learn.microsoft.com/en-us/azure/data-api-builder/mcp/data-manipulation-language-tools). Traducir internamente las condiciones tipadas. El modelo nunca arma SQL, OData, direcciones, nombres físicos ni credenciales. Desactivar escritura, procedimientos y superficies innecesarias. Si faltan garantías de conteo, rechazarlo. No contar páginas.
 
-**Excepción propuesta solo para SQL MCP.** En conversacional, repetir únicamente dentro de una publicación SQL aprobada y con reautorización por paso. En estricta, una tanda predeterminada y entrega al portal. En ambos modos excluir lecturas internas sensibles, escrituras y otras conexiones. Mantener la tanda única del [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) para el MCP genérico. Mantener módulo, `mcp.manage` para administración MCP, intersección de alcances, sello `SchemaSha256` y salida HTTPS de 0079. La excepción requiere resolución formal antes de activarla.
+**Excepción propuesta solo para SQL MCP.** En conversacional, repetir únicamente dentro de una publicación SQL aprobada y con reautorización por paso. En estricta, una tanda predeterminada y entrega al portal. En ambos modos excluir lecturas internas sensibles, escrituras y otras conexiones. Mantener la tanda única del [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) para conexiones MCP salientes generales. Mantener módulo, `mcp.manage` para administración MCP, intersección de alcances, sello `SchemaSha256` y salida HTTPS de 0079. La excepción requiere resolución formal antes de activarla.
 
 | Alternativa | Custodia y red | Costo, precisión y escala que hay que comparar |
 |---|---|---|
@@ -128,7 +139,7 @@ Separar proveedor que factura, modelo, proveedor que procesa, región, propósit
 
 **Registro y conciliación.** Extender `IAssistantUsageService` y su registro con reserva atómica por organización y bolsa global, clave y versión, tarifa, propósito, turno, intento y referencia remota. Reservar el máximo permitido antes de cada llamada. Sin presupuesto verificable frenar. Liquidar una vez, mantener pendiente el intento incierto y resolver por referencia. Sumar llamadas efectivas incluidas herramientas facturadas, caché de tokens y errores cobrados. Separar ajustes y devoluciones. La estimación y el reporte son dos vistas del mismo gasto. Nunca sumar ambas ni incluir reservas en el promedio. Mostrar saldo, recarga, comisiones, impuestos y precio comercial por separado si existen. Un dato desconocido queda sin dato.
 
-Promedio técnico por consulta completada = importes atribuibles a los turnos completados de la cohorte / cantidad de turnos distintos de esa misma cohorte, por moneda, fuente, propósito y período. Con 120 consultas completas y USD 48,00 estimados, el promedio estimado da USD 0,40. Si el proveedor informa USD 47,80 para toda la clave, mostrar la diferencia de −USD 0,20 solo cuando coinciden cortes, alcance y conceptos. No inventar un costo reportado por turno. Mostrar gastos de fallos aparte, zona local junto al corte UTC y fecha del último éxito. Si falta cobertura, marcar parcial. Comparar modelos con la misma batería y volumen proyectado, separado de promedios observados.
+Calcular el promedio por consulta completada, por moneda y fuente. [Ejemplo y criterios de conciliación](formularios/ia-empresas.md#costos-por-canal).
 
 **Antes de ofrecerlo.** Probar con respuestas simuladas de 10, 100 y 1.000 organizaciones, actualización paginada con concurrencia acotada, demora, caída y datos parciales. Verificar en Dev con autorización el cupo real de claves y espacios, permisos mínimos, retención, intervalos UTC, demoras, comisiones y desglose por clave, modelo y generación. Si se alcanza el máximo, detener altas afectadas y revisar capacidad o cuenta propia. Nunca compartir una clave para resolverlo. Separar el adaptador de facturación del cliente de inferencia. Hacer conciliación mediante evento idempotente, sin sondeo por organización. Caducar cachés por generación y retirar credenciales al cerrar sin reasignar costos históricos.
 
@@ -146,8 +157,10 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 | B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir, Proponer, Conocimiento y Definicion | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
 | B5/F5 · G | `Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor y ModelSelect, Privacidad de organización, destinos y comparación | Sin cambio silencioso de proveedor. Cambio de política con dos réplicas, destino bloqueado, recuperación por actor y filtro omitido. |
 | B6/F6 · G | `AssistantUsageService`, `AssistantUsageReader` y adaptador de costos separado. Preparar reservas antes de activar B5 | OrganizationAssistantUsagePage y PlatformAssistantUsagePage, desglose y actualización | Extender `AssistantUsageFinanceTests` y `AssistantUsageAuthorizationTests` con límites simultáneos, duplicado, rotación, moneda, corte, devolución y servicio caído. |
+| B7/F7 · G | Versiones por empresa y publicación desde D3. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | Integraciones, ServidoresMCP a GestionMCP | Dos servidores, misma base, permisos distintos, revocación, suspensión y conflicto. |
+| B8/F8 · G | Clientes autenticados, Asistente y bot. Ver matriz de la spec | CanalesMCP, PruebaMCP y ConectarMCP | Misma lectura en los canales autorizados. Probar catálogo y ejecución tras retiro. |
 
-**Revisión de riesgo y escala.** B1–B4 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5 y B6 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
+**Revisión de riesgo y escala.** B1–B4 y B7–B8 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5–B8 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
 
 **Preparación del plan ejecutable.** Este documento y la spec complementaria no constituyen una etapa registrada. Al cerrar K0, el responsable del contrato en K1 debe comprobar con una prueba del detector que las tareas, la matriz y los tableros definitivos estén incluidos en las entregas correspondientes. La alineación del programa existente no acredita esa cobertura.
 

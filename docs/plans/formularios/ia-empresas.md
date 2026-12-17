@@ -1,4 +1,4 @@
-# IA por empresa · Consultas externas y gasto
+# Servidores MCP dinámicos · Contrato y recorridos de diseño
 
 **Estado:** pendiente · propuesta para revisar antes de K0. Complementa la [spec del traspaso 22](ampliaciones-traspaso-22.md) y el [plan de evaluación](../2026-12-17-ia-empresas.md). No habilita desarrollo, despliegue ni pruebas con proveedores.
 
@@ -8,14 +8,17 @@
 
 ## Qué se construye
 
-Una empresa selecciona un origen SQL Server, objetos y columnas. Define la separación de filas cuando comparte datos. No necesita preparar preguntas, filtros comerciales ni un diccionario para empezar. Una persona habilitada pregunta en Inicio. Recibe una lista corta o un conteo verificable, una aclaración o una explicación de por qué no se puede responder. La organización decide destino y financiación del texto dentro de la oferta habilitada. Plataforma controla el prepago por separado. Todas las operaciones son propuestas salvo las rutas indicadas como existentes. La organización elige una modalidad común para todas sus empresas. Recomendamos Conversacional para investigar y repreguntar. Privacidad estricta mantiene los resultados en el portal.
+Una empresa configura tantos MCP como necesite desde Mis servidores MCP. Elige nombre, conexión, objetos, columnas, herramientas, personas y canales. Puede probar, publicar, revisar y suspender cada uno sin programar ni desplegar. El constructor es independiente del modelo y del Asistente. No requiere diccionario, consultas preparadas ni nombres de tablas específicos. SQL Server es el primer origen. Los ejemplos de las otras guías son datos de prueba reemplazables.
+
+La organización elige la privacidad de todas sus empresas. La modalidad Conversacional permite compartir resultados aprobados. Privacidad estricta los mantiene en el portal. Una persona autorizada puede preguntar en Inicio y obtener datos verificables, una aclaración o una explicación. El prepago se administra por separado.
 
 ## Pantallas ✓
 
-34 pares y 218 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/676b731c048592f38f2702bf97377d56e02309fb/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{dueno,empleado,admin}-{escritorio,telefono}`. Conservar V1E, V2G, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
+45 pares y 304 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3cd938f8fa8e26398b3aff958c4a0c2edca40328/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{mcp,dueno,empleado,admin}-{escritorio,telefono}`. Conservar V1E, V2G, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
 
 | Persona | Pantallas | Prueba de uso propuesta |
 |---|---|---|
+| Lucía, administradora de empresa | ServidoresMCP, CrearMCP, OrigenMCP, CamposMCP, HerramientasMCP, EditarMCP, CanalesMCP, PruebaMCP, PublicarMCP, ConectarMCP, GestionMCP | Recorrido principal. Crear con una vista diferente, omitir la personalización y repetir con un parámetro propio. Verificar denegación y campos de salida. Publicar, elegir canal, crear revisión y suspender sin afectar otro MCP. |
 | Lucía, dueña | Conexion, Tunel, Prueba, Origen, Campos, Alcance, Reglas, DatosIA, Revision, Aprobada, Estructura, Conocimiento, Definicion | En ambos túneles confirmar identidad, probar lectura, buscar una vista. Recorrer las solapas, volver con el teclado, revisar los campos que podrían enviarse al proveedor, corregir el filtro, verificar el código por empresa, comparar un conflicto, cancelar la salida. Simular cambio de esquema y revisar una propuesta. |
 | Bruno, empleado | Pregunta, Dialogo, Productos, Aclarar, Resultado, Detalle, Corregir, Clientes, Proponer, Limite, Cambio | Preguntar por M8 y luego por el depósito Norte en ambos modos sin poder elegirlos. Aclarar poco stock, ordenar y paginar, distinguir parcial, vacío y dato anterior. Comparar el total y zona 3 en ambas empresas. Aclarar una vez, proponer y comprobar que la aprobación rige solo en Norte. Cancelar conserva estado. Cambiar descarta el contexto. |
 | Lucía, administradora | Proveedor, Claves, Modelos, Evaluacion, Privacidad, Accesos, Ensayo, Uso, Costos | Elegir una modalidad para toda la organización, comprobar qué se comparte, comparar la misma tarea, revisar pagador y permisos, recuperar intento, probar rotación, volver a Uso, reconciliar períodos y monedas sin sumar dos fuentes. |
@@ -70,25 +73,47 @@ Credenciales SQL, MCP, túnel, inferencia y gestión de costos con protección y
 
 Inspeccionar con datos ficticios cada envío. Probar ausencia de consentimiento, revocación entre pasos, inyección en una celda, código ambiguo, salto de empresa, campo excluido, destino cambiado, reinicio de turno, reintento y presupuesto agotado. Medir precisión, aclaraciones, llamadas, bytes, tiempo y costo antes de proponer más pasos. Documentar y aprobar la excepción SQL a KAN-476 antes de habilitarla. El MCP saliente genérico conserva la tanda única.
 
-### Ejemplo de Tareas y publicación externa
+### Constructor de servidores MCP
 
-«¿Cuántos bulones M8 hay en el depósito Norte?» puede empezar en dos lugares.
+**Una configuración por servidor.** Un MCP pertenece a una organización y una empresa. Puede usar una conexión compartida con partición comprobada. Proponemos empezar con una conexión por MCP y permitir varios MCP sobre ella. Una URL estable con identificador opaco distingue publicaciones alojadas por la plataforma. Reconocer la URL nunca acredita identidad. Cada publicación tiene versión, catálogo y accesos propios. Los borradores son privados. La operación administrativa se realiza en pantalla.
 
-- **Inicio, dentro del piloto.** El empleado entra al portal. El Asistente consulta la lectura autorizada mediante el conector saliente y devuelve la respuesta según la modalidad de la organización.
-- **Codex u otro cliente, propuesta posterior.** La persona pregunta desde otra aplicación. Como en el ejemplo de [Tareas](https://nexobyte.net.ar/tareas/mcp), el cliente necesitaría una URL y autorización. En este caso el resultado saldría del portal hacia ese cliente. No se verificó su catálogo privado.
+1. **Descubrir.** Desde la conexión verificada explorar tablas, vistas, columnas, tipos y relaciones declaradas visibles. Mostrar ambas puntas de una relación solo con autorización. Un objeto nuevo empieza sin autorización. Los vínculos son informativos. No inferir relaciones de negocio ni habilitar cruces. Reutilizar el alta y el control de partición de las guías de conexión.
+2. **Generar.** A partir de la selección aprobada, producir herramientas para describir el catálogo autorizado, listar con filtros tipados y contar donde el origen lo permita. Paginar el descubrimiento. Cada herramienta tiene identificador estable, descripción y esquema de entradas y salidas derivados de la versión. No generar clases, código de negocio, procesos o consultas guardadas por cliente.
 
-Para crear herramientas sin programar cada una, proponemos reutilizar una lectura aprobada. En pantalla se elegirían nombre, descripción, parámetros tipados y campos de salida. Por ejemplo, `consultar_stock(articulo, deposito)` devolvería las unidades de una vista ya autorizada. Probar con ejemplos y aprobar una versión. Una fórmula comercial desconocida requiere una definición validada. Conectar SQL nunca publica la lectura automáticamente.
+3. **Personalizar, opcional.** Agregar una o varias herramientas por formulario. Nombre único, descripción, objeto autorizado, parámetros tipados, condición, campos devueltos y límites. El primer ejemplo visual admite una herramienta adicional y una igualdad. El compilador de la lectura valida tipos, nulabilidad, operadores, campos y valores. Una descripción ayuda al modelo y nunca amplía permisos. Rechazar SQL, scripts, URL arbitraria y campos reservados, también para ordenar, filtrar o contar.
 
-Para publicarla, evaluar el [MCP entrante de Integraciones](../../features/mcp.md) y su ruta `/mcp` con catálogo filtrado por credencial, organización y empresa. Reutilizar el servidor sin desplegar uno por empresa ni exponer DAB. Separar administración de integraciones (`integrations.manage`), aprobación de la lectura y autorización del cliente. Verificar identidad y compatibilidad de cada cliente, permisos efectivos al listar y ejecutar, revocación, destino, auditoría y límites. Una credencial de integración tiene privilegios propios. No hereda los del empleado.
+4. **Probar y publicar.** Elegir destinatarios y canales, comparar el resultado autorizado con el de acceso denegado y revisar qué sale. Una prueba de datos requiere permiso de consulta. Invalidar la prueba al cambiar borrador, acceso, política, esquema o destino. Publicar una versión inmutable y activar de forma atómica. Un conflicto conserva el borrador y la revisión vigente. Un cambio incompatible de origen bloquea las lecturas afectadas. Revertir mediante una nueva revisión probada. Suspender corta descubrimiento, invocaciones, entregas tardías y cursores sin afectar otros MCP. No puede borrar lo ya entregado.
 
-Proponemos mantener la publicación desactivada y excluir estas herramientas externas en estricta. Conversacional tampoco autoriza entregas a terceros por sí sola. Antes de abrir este canal hay que resolver qué clientes pueden recibir datos, con qué identidad y bajo qué condiciones. Solo lectura, sin acciones ni SQL libre.
+5. **Conectar.** Reutilizar el [servidor de Integraciones](../../features/mcp.md). Conservar `/mcp` y su autenticación actual. Para cada publicación proponer `/mcp/s/{publicId}` o su alias de entrada HTTPS. En `tools/list` y `tools/call` resolver la misma versión autorizada. No heredar el catálogo general, acciones ni reportes. El conector DAB queda privado y separado del MCP presentado al cliente. En el portal y el bot usar el mismo catálogo y ejecutor sin llamar por red a la propia API. La llamada remota al origen queda fuera de la transacción.
+
+**Contrato propuesto.** Bajo `/api/organization/mcp-servers` (S), borrador con `name, description, companyId, connectionId, readingRevisions[], tools[], grants[], channels[], version`. Las herramientas referencian identificadores de objetos, campos y parámetros. Cada destino acota su proyección. Resolver la política vigente y la organización en el servidor. Responder con identificadores, estado, revisión, prueba vigente y dirección cuando corresponda. Sin secretos. Aplicar concurrencia, idempotencia, cuotas, respuestas y errores del contrato común. RLS, claves compuestas, versiones y auditoría por actor, canal, MCP y herramienta. Nunca registrar argumentos o resultados.
+
+**Autorización en cada canal.** Validar identidad, permiso vigente en la empresa, alcance de la conexión, publicación activa, herramienta, destino y política en cada paso. Combinar por intersección. El identificador enviado por el cliente nunca selecciona una empresa fuera de su acceso. Revalidar al entregar. Aislar cachés y cursores por actor, organización, empresa, servidor, versión, herramienta, política y canal. Las restricciones de salida aplican también a estructura, filtros, conteos y datos derivados.
+
+| Canal | Identidad y entrega propuestas | Comprobación pendiente |
+|---|---|---|
+| Asistente | Sesión de negocio, empresa activa y permiso de consulta. Mostrar origen, versión y filtros. | Cambio de empresa o servidor limpia el contexto. |
+| WhatsApp | Bot interno con cuenta vinculada, teléfono verificado y empresa inequívoca. Solo campos aprobados para ese destino. | Desvincular antes de enviar, remitente desconocido y chat externo sin acceso. |
+| Codex, ChatGPT y otros clientes | URL HTTPS y autorización individual delegada. Probar OAuth, audiencia, permisos y revocación. Cliente explícitamente permitido. | Probar inicio de sesión, descubrimiento, ejecución, actualización del catálogo y denegación en cada cliente compatible. La credencial técnica actual no representa a una persona. |
+
+En estricta proponemos bloquear WhatsApp y clientes externos para estas lecturas. En conversacional habilitar cada salida expresamente. El modelo del cliente externo puede pedir varias lecturas independientes. La plataforma controla cada llamada y el consumo acumulado por identidad, MCP y organización. No controla el razonamiento ni la retención del cliente. Antes de autorizarlo informar ese límite. El presupuesto de turnos de Inicio y la excepción SQL de KAN-476 se aplican al agente propio.
+
+### Costos por canal
+
+Una invocación MCP directa ejecuta la herramienta sin requerir inferencia de Plataforma. Separar costos de infraestructura, proveedor del cliente y uso del modelo propio en Asistente o WhatsApp. No presentar el costo externo desconocido como cero.
+
+Promedio técnico por consulta completada = importes atribuibles a los turnos completados de la cohorte / cantidad de turnos distintos de esa misma cohorte, por moneda, fuente, propósito y período. Con 120 consultas completas y USD 48,00 estimados, el promedio estimado da USD 0,40. Si el proveedor informa USD 47,80 para toda la clave, mostrar la diferencia de −USD 0,20 solo cuando coinciden cortes, alcance y conceptos. No inventar un costo reportado por turno. Mostrar gastos de fallos aparte, zona local junto al corte UTC y fecha del último éxito. Si falta cobertura, marcar parcial. Comparar modelos con la misma batería y volumen proyectado, separado de promedios observados.
 
 ## Acciones del asistente ✓
 
-Solo negocio con módulo y permisos vigentes. En el piloto las lecturas SQL externas se excluyen del servidor MCP entrante por el destino, la identidad y el turno interactivo. No crear datasets de reportes para este piloto. La clave técnica no suplanta al empleado.
+Solo negocio con módulos y permisos vigentes. Separar editar, publicar y consultar. Los permisos nuevos son candidatos para K1. Administrar integraciones no confiere lectura de datos. No ofrecer administración, publicación ni secretos al modelo. Los cambios de seguridad requieren confirmación humana. Sin datasets de reportes en este alcance.
 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
+| GET S y S/{id}, POST S, PUT S/{id} | Empresa, `mcpservers.manage` propuesto y conexión autorizada | Pantalla para borradores | Metadatos privados | Ninguno | Dos MCP con igual base e identidades distintas, B7 |
+| POST S/{id}/checks, …/publish, …/suspend | Prueba con lectura. Publicar o suspender con `mcpservers.publish` propuesto y alcance delegable | Confirmación del administrador | Versión y prueba | Simular destinatario sin suplantar personas | 409, baja, reintento idempotente, B7 |
+| MCP `/mcp/s/{publicId}`, listar y ejecutar | Cliente permitido, identidad y `mcpservers.use` propuesto, empresa y lectura | Solo herramientas aprobadas | Sin reportes | Catálogo y ejecución acotados | URL ajena, credencial vencida, cambio entre descubrimiento y llamada, B8 |
+| Bot de WhatsApp e Inicio | Permisos del canal más servidor y lectura | Mismo contrato de lectura | Salida filtrada | DAB por el adaptador privado | Contacto externo, cambios de vínculo y privacidad, B8 |
 | GET X, X/{id} y X/{id}/objects | Organización, bases externas, `externaldatabases.manage` y alcance | Solo pantalla. Descubrir exige prueba vigente | Metadatos paginados, sin secretos | Descripción administrativa acotada si se elige DAB | A/B y búsqueda, B1 |
 | POST X, PUT X/{id}, POST X/{id}/identity, checks o suspension | Mismo alcance. Asistencia de Plataforma solo por D4 | Pantalla, confirmación explícita, sin agente para credenciales | Estado y revisión, sin filas | Prueba del destino autorizado | Certificado y 409, B1 |
 | PUT X/{id}/readings/{rid}, POST …/approval | Administración, autorización de la lectura y alcance de cada empresa vinculada | Selección y aprobación humanas | Lectura declarativa versionada | Herramientas y esquema sellados si aplica | Campo vedado y cambio de esquema, B2 |
@@ -105,6 +130,7 @@ Solo negocio con módulo y permisos vigentes. En el piloto las lecturas SQL exte
 
 - Releer la secuencia aprobada y los permisos efectivos. Revisar contratos en ambas versiones. Registrar tareas, rutas y tableros definitivos en la etapa correspondiente después del visto bueno. Distinguir el ensayo ficticio del ensayo sobre datos.
 - Comparar conteos SQL con los del [plan](../2026-12-17-ia-empresas.md). Verificar negativa, visibilidad antes de contar, filtro omitido y cierre ante duda. Asegurar que un campo excluido tampoco permita ordenar, confirmar su existencia, filtrar o inferirlo por diferencias.
+- Probar dos esquemas con tablas y campos arbitrarios, sin metadatos de negocio. Publicar dos MCP sobre la misma conexión con permisos disjuntos. Intentar cruzar URL, actor, filtros, ids de herramienta y cursores entre servidores y empresas. Probar un objeto nuevo, eliminación de columna, edición concurrente, revocación en otra réplica y cliente con catálogo anterior. No exigir reiniciar ni desplegar.
 - Recuperar con el mismo actor y ámbito. Probar dos réplicas, una sin Redis, respuesta fuera de orden, empresa retirada, módulo retirado y versión anterior. Conservar turnos normales de Inicio, voz y canales existentes.
 
 ## Decisiones tomadas
@@ -113,13 +139,13 @@ D1–D4 y alcance opcional por empresa, sin ampliar por omisión. Constructor de
 
 Las [decisiones del piloto](../2026-12-17-ia-empresas.md#decisiones-del-piloto) fijan la primera instalación de DAB junto a la base del cliente con prueba técnica previa y guía de instalación. Para OpenRouter se eligieron el prepago de Plataforma sin recarga automática con clave por organización y la opción de cuenta propia. Mostrar gasto técnico, fuente y tope.
 
-Se aprobaron las bases exclusivas y compartidas con separación obligatoria de filas, el catálogo común autorizado por objeto y las definiciones propuestas por empleados con aprobación del administrador de la lectura en la empresa correspondiente. No se agrega un permiso especial para publicar. El diseño ofrece la empresa activa al conectar y exige elegir explícitamente el alcance de organización. La definición de una empresa nunca se publica para todas por compartir la base.
+Se aprobaron las bases exclusivas y compartidas con separación obligatoria de filas, el catálogo común autorizado por objeto y las definiciones propuestas por empleados con aprobación del administrador de la lectura en la empresa correspondiente. No se agrega un permiso especial para publicar definiciones comerciales. Publicar un servidor es una operación distinta. El diseño ofrece la empresa activa al conectar y exige elegir explícitamente el alcance de organización. La definición de una empresa nunca se publica para todas por compartir la base.
 
-Se aprobó un permiso independiente para ver el gasto sin editar modelos, claves ni límites. En B6 actualizar catálogo, textos es/en, roles, API y navegación. Verificar que la actualización respete a quienes ya tienen acceso y no otorgue nuevos permisos de edición. Se eligió Conversacional como recomendada y Privacidad estricta como alternativa para toda la organización, sin selector para el empleado. La custodia de resultados y la eventual publicación externa quedan para [decidir](../2026-12-17-ia-empresas.md#para-decidir). Se mantiene pendiente la aprobación visual de los nuevos pares y el inicio del trabajo.
+Se aprobó un permiso independiente para ver el gasto sin editar modelos, claves ni límites. En B6 actualizar catálogo, textos es/en, roles, API y navegación. Verificar que la actualización respete a quienes ya tienen acceso y no otorgue nuevos permisos de edición. Se eligió Conversacional como recomendada y Privacidad estricta como alternativa para toda la organización, sin selector para el empleado. La custodia, los destinatarios y los límites por canal quedan para [decidir](../2026-12-17-ia-empresas.md#para-decidir). Crear y publicar MCP genéricos sin programar es el objetivo principal. Se mantiene pendiente la aprobación visual de los nuevos pares y el inicio del trabajo.
 
 ## Fuera de esta etapa
 
-Publicar lecturas SQL por MCP entrante, SQL manual, escritura en origen, cruces, métricas de negocio, dashboards, reportes, exportación de filas externas, uso automático de conversaciones como entrenamiento, WhatsApp para estas consultas, B2C, recargas automáticas, precio comercial y conmutación automática de modelos.
+SQL manual, escritura en origen, cruces, métricas de negocio, dashboards, reportes, exportación de filas externas, uso automático de conversaciones como entrenamiento, atención a clientes externos por WhatsApp, B2C, recargas automáticas, precio comercial y conmutación automática de modelos.
 
 ## Cómo se cierra ✓
 
