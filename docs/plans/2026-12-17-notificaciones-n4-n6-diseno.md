@@ -1,10 +1,10 @@
 # Notificaciones N4 a N6 · Modernización V3C
 
-**Estado:** insumo · se retira cuando se decida la propuesta, los lienzos elegidos estén en el Estudio y las pruebas de aplicación queden en sus etapas.
+**Estado:** insumo · se retira cuando las etapas incorporen las decisiones y las verificaciones de aplicación.
 
-[Plan visual](2026-12-16-modernizacion-visual.md#v3c-en-revisión) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contrato común](2026-12-15-notificaciones-contratos.md) · [Verificación funcional](2026-12-15-notificaciones-verificacion.md)
+[Plan visual](2026-12-16-modernizacion-visual.md#v3c-aprobada) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contrato común](2026-12-15-notificaciones-contratos.md) · [Verificación funcional](2026-12-15-notificaciones-verificacion.md)
 
-Propuesta visual del 17/12/2026 pendiente de decisión para 15–35. Se conserva la aprobación funcional de las 61 parejas y la renovación aprobada de 01–14 en [V3B](2026-12-17-notificaciones-n1-n3-diseno.md). Las fuentes NT y Plat-NT siguen vigentes mientras se revisan las diferencias. Las variantes se evalúan en Genérico, Nexobyte, Tower Travel y Del Sud. La decisión no cambia las dependencias de N0, los permisos o los contratos.
+Aprobación visual del 17/12/2026 para 15–35. El Estudio incorpora las [21 parejas aprobadas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/README.md) y los recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). En ambos, los pasos 1–21 siguen el orden de las pantallas y los pasos 22–475 corresponden a los casos adicionales. Sumá 21 al número de caso de esta guía. Abrí el [Estudio de escritorio](http://127.0.0.1:4202/?tablero=V3C-Politicas&marca=generico) o [de celular](http://127.0.0.1:4202/?tablero=M-V3C-Politicas&marca=generico). Se conserva la aprobación funcional de las 61 parejas y la renovación aprobada de 01–14 en [V3B](2026-12-17-notificaciones-n1-n3-diseno.md). Las fuentes NT y Plat-NT quedan para comparación y trazabilidad. Se aprobaron las variantes en Genérico, Nexobyte, Tower Travel y Del Sud. La decisión no cambia las dependencias de N0, los permisos o los contratos.
 
 ## Cómo revisar
 
@@ -304,4 +304,4 @@ Los rangos son inclusivos. Primero se muestran los estados de la fuente previa, 
 3. Comprobar la separación entre el ensayo sin efectos, la prueba real a un destino propio y la entrega a una audiencia. Ejecutar bajas y ampliaciones con mensajes pendientes, reintentos y recibos tardíos. Revalidar por canal y destino con el transporte y la agenda de la etapa. No deducir lectura de una aceptación.
 4. Comprobar la cobertura institucional sin identidades de miembros, incluso en la exportación o el diagnóstico. Retirar al responsable durante el acuse. Un segundo responsable debe obtener el primer resultado válido.
 5. Ejecutar la importación interrumpida, el reingreso del lote, el retiro anónimo, la visita automática al enlace y la baja del módulo. Comprobar que no se repongan autorizaciones retiradas ni se filtre información por diferencias de respuesta.
-6. La decisión de 15–35 es visual. Si se aprueba, promover los lienzos y sus recorridos con el mismo orden. Las 26 parejas de N7–N12 conservan sus aprobaciones originales y la modernización pendiente.
+6. La decisión de 15–35 es visual. La presentación de [36–47](2026-12-17-notificaciones-n7-n9-diseno.md) se revisa por separado. Las 14 parejas restantes de N10–N12 conservan su diseño de origen.

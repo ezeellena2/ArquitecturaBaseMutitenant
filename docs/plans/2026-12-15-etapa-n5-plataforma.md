@@ -1,6 +1,6 @@
 # N5 · Plataforma comunica a organizaciones
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3C aprobada · 23–27](2026-12-17-notificaciones-n4-n6-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n5-plataforma.md](formularios/n5-plataforma.md)
 
@@ -87,11 +87,11 @@ Referencia real para estructura y estados en `src/areas/business/settings/pages/
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `Plat-NT-Comunicados` → `src/areas/platform/notifications/pages/BulletinsPage.tsx` | `BulletinsPage.test.tsx` · En móvil mostrar estado y cobertura. Señalar destinatarios todavía en preparación. Un operador de lectura no recibe acciones de cambio. |
-| Pendiente · F2 (R) | F1 | `Plat-NT-Editor` → `src/areas/platform/notifications/pages/BulletinEditorPage.tsx` | `BulletinEditorPage.test.tsx` · En teléfono dividir selección y revisión. Un cambio de corte, contenido o severidad invalida confirmación. Sin destino válido ofrecer corregir y nunca elegir otros miembros. |
-| Pendiente · F3 (R) | F2 | `Plat-NT-Resultado` → `src/areas/platform/notifications/pages/BulletinCoveragePage.tsx` | `BulletinCoveragePage.test.tsx` · En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras haya bases en mantenimiento. |
-| Pendiente · F4 (R) | F3 | `NT-Responsables` → `src/areas/business/communications/pages/BulletinTopicsPage.tsx` | `BulletinTopicsPage.test.tsx` · En teléfono desafío en pantalla propia con reenvío limitado. Cambiar dirección invalida la anterior. Sin suscripción comercial se mantiene la gestión. |
-| Pendiente · F5 (R) | F4 | `NT-Comunicado-Lectura` → `src/areas/business/communications/pages/BulletinReceiptPage.tsx` | `BulletinReceiptPage.test.tsx` · En móvil ver la última actualización primero. Distinguir lectura personal de acuse institucional. Un segundo responsable ve el acuse ya registrado y la hora. |
+| Pendiente · F1 (R) | K1 | `Plat-NT-Comunicados` · `V3C-Comunicados` → `src/areas/platform/notifications/pages/BulletinsPage.tsx` | `BulletinsPage.test.tsx` · En móvil mostrar estado y cobertura. Señalar destinatarios todavía en preparación. Un operador de lectura no recibe acciones de cambio. |
+| Pendiente · F2 (R) | F1 | `Plat-NT-Editor` · `V3C-Editor` → `src/areas/platform/notifications/pages/BulletinEditorPage.tsx` | `BulletinEditorPage.test.tsx` · En teléfono dividir selección y revisión. Un cambio de corte, contenido o severidad invalida confirmación. Sin destino válido ofrecer corregir y nunca elegir otros miembros. |
+| Pendiente · F3 (R) | F2 | `Plat-NT-Resultado` · `V3C-Cobertura` → `src/areas/platform/notifications/pages/BulletinCoveragePage.tsx` | `BulletinCoveragePage.test.tsx` · En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras haya bases en mantenimiento. |
+| Pendiente · F4 (R) | F3 | `NT-Responsables` · `V3C-Responsables` → `src/areas/business/communications/pages/BulletinTopicsPage.tsx` | `BulletinTopicsPage.test.tsx` · En teléfono desafío en pantalla propia con reenvío limitado. Cambiar dirección invalida la anterior. Sin suscripción comercial se mantiene la gestión. |
+| Pendiente · F5 (R) | F4 | `NT-Comunicado-Lectura` · `V3C-Acuse` → `src/areas/business/communications/pages/BulletinReceiptPage.tsx` | `BulletinReceiptPage.test.tsx` · En móvil ver la última actualización primero. Distinguir lectura personal de acuse institucional. Un segundo responsable ve el acuse ya registrado y la hora. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

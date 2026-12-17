@@ -1,6 +1,6 @@
 # N9 · Asistente y servidor MCP
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3D en revisión · 45–47](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n9-asistente-mcp.md](formularios/n9-asistente-mcp.md)
 

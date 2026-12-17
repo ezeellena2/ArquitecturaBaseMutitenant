@@ -1,6 +1,6 @@
 # N4 · Políticas, plantillas y aprobaciones
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3C aprobada · 15–22](2026-12-17-notificaciones-n4-n6-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n4-politicas.md](formularios/n4-politicas.md)
 
@@ -88,14 +88,14 @@ Referencia real para estructura y estados en `src/areas/platform/settings/pages/
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `Plat-NT-Politicas` → `src/areas/platform/notifications/pages/PlatformNoticePoliciesPage.tsx` | `PlatformNoticePoliciesPage.test.tsx` · En móvil mostrar primero el valor efectivo. Rechazar huecos, solapamientos ambiguos y cambios sin motivo. Publicación concurrente fuerza comparación. |
-| Pendiente · F2 (R) | F1 | `NT-Politicas` → `src/modules/automations/pages/LocalNoticePoliciesPage.tsx` | `LocalNoticePoliciesPage.test.tsx` · En móvil apilar los tres valores con rótulo. Una reducción de Plataforma muestra qué se detuvo sin reactivar lo anterior. |
-| Pendiente · F3 (R) | F2 | `NT-Plantillas` → `src/modules/automations/pages/NoticeTemplatesPage.tsx` | `NoticeTemplatesPage.test.tsx` · En teléfono mantener idioma y revisión. No permitir borrar una revisión usada. Sin permiso de edición conservar lectura cuando corresponda. |
-| Pendiente · F4 (R) | F3 | `NT-Plantilla` → `src/modules/automations/pages/NoticeTemplateEditorPage.tsx` | `NoticeTemplateEditorPage.test.tsx` · En móvil alternar edición y vista previa sin perder el texto. Campo retirado invalida la publicación. Sin variante requerida no emitir. No exigir dos traducciones al cliente. |
-| Pendiente · F5 (R) | F4 | `Plat-NT-Plantillas` → `src/areas/platform/notifications/pages/PlatformNoticeTemplatesPage.tsx` | `PlatformNoticeTemplatesPage.test.tsx` · En teléfono señalar idioma faltante sin duplicar formularios. Una categoría de identidad reservada no se ofrece en promociones. Falta de paridad bloquea publicación. |
-| Pendiente · F6 (R) | F5 | `NT-Aprobaciones` → `src/modules/automations/pages/AutomationApprovalsPage.tsx` | `AutomationApprovalsPage.test.tsx` · Mostrar si se necesita prueba reciente, si es el mismo autor o si venció la revisión. En móvil fijar el resumen de costo antes de confirmar, sin ocultar diferencias. |
-| Pendiente · F7 (R) | F6 | `Plat-NT-Aprobaciones` → `src/areas/platform/notifications/pages/PlatformBulletinApprovalsPage.tsx` | `PlatformBulletinApprovalsPage.test.tsx` · En móvil explicar el bloqueo de identidad. Si se retira el permiso antes de aceptar, cerrar el detalle y no modificar la aprobación. |
-| Pendiente · F8 (R) | F7 | `NT-Ensayo` → `src/modules/automations/pages/AutomationSandboxPage.tsx` | `AutomationSandboxPage.test.tsx` · En teléfono conservar la advertencia en cada paso. Un adaptador sin soporte de ensayo bloquea el escenario. Salir nunca convierte el ensayo en envío. |
+| Pendiente · F1 (R) | K1 | `Plat-NT-Politicas` · `V3C-Politicas` → `src/areas/platform/notifications/pages/PlatformNoticePoliciesPage.tsx` | `PlatformNoticePoliciesPage.test.tsx` · En móvil mostrar primero el valor efectivo. Rechazar huecos, solapamientos ambiguos y cambios sin motivo. Publicación concurrente fuerza comparación. |
+| Pendiente · F2 (R) | F1 | `NT-Politicas` · `V3C-Controles` → `src/modules/automations/pages/LocalNoticePoliciesPage.tsx` | `LocalNoticePoliciesPage.test.tsx` · En móvil apilar los tres valores con rótulo. Una reducción de Plataforma muestra qué se detuvo sin reactivar lo anterior. |
+| Pendiente · F3 (R) | F2 | `NT-Plantillas` · `V3C-Plantillas` → `src/modules/automations/pages/NoticeTemplatesPage.tsx` | `NoticeTemplatesPage.test.tsx` · En teléfono mantener idioma y revisión. No permitir borrar una revisión usada. Sin permiso de edición conservar lectura cuando corresponda. |
+| Pendiente · F4 (R) | F3 | `NT-Plantilla` · `V3C-Plantilla` → `src/modules/automations/pages/NoticeTemplateEditorPage.tsx` | `NoticeTemplateEditorPage.test.tsx` · En móvil alternar edición y vista previa sin perder el texto. Campo retirado invalida la publicación. Sin variante requerida no emitir. No exigir dos traducciones al cliente. |
+| Pendiente · F5 (R) | F4 | `Plat-NT-Plantillas` · `V3C-Servicio` → `src/areas/platform/notifications/pages/PlatformNoticeTemplatesPage.tsx` | `PlatformNoticeTemplatesPage.test.tsx` · En teléfono señalar idioma faltante sin duplicar formularios. Una categoría de identidad reservada no se ofrece en promociones. Falta de paridad bloquea publicación. |
+| Pendiente · F6 (R) | F5 | `NT-Aprobaciones` · `V3C-Aprobaciones` → `src/modules/automations/pages/AutomationApprovalsPage.tsx` | `AutomationApprovalsPage.test.tsx` · Mostrar si se necesita prueba reciente, si es el mismo autor o si venció la revisión. En móvil fijar el resumen de costo antes de confirmar, sin ocultar diferencias. |
+| Pendiente · F7 (R) | F6 | `Plat-NT-Aprobaciones` · `V3C-Operadores` → `src/areas/platform/notifications/pages/PlatformBulletinApprovalsPage.tsx` | `PlatformBulletinApprovalsPage.test.tsx` · En móvil explicar el bloqueo de identidad. Si se retira el permiso antes de aceptar, cerrar el detalle y no modificar la aprobación. |
+| Pendiente · F8 (R) | F7 | `NT-Ensayo` · `V3C-Ensayo` → `src/modules/automations/pages/AutomationSandboxPage.tsx` | `AutomationSandboxPage.test.tsx` · En teléfono conservar la advertencia en cada paso. Un adaptador sin soporte de ensayo bloquea el escenario. Salir nunca convierte el ensayo en envío. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

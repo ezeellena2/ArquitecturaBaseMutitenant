@@ -1,6 +1,6 @@
 # N6 · Clientes, consentimientos y campañas
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3C aprobada · 28–35](2026-12-17-notificaciones-n4-n6-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n6-clientes.md](formularios/n6-clientes.md)
 
@@ -93,14 +93,14 @@ Referencia real para estructura y estados en `src/modules/whatsapp/broadcasts/pa
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Publicos` → `src/modules/automations/pages/AudienceEditorPage.tsx` | `AudienceEditorPage.test.tsx` · En móvil condiciones verticales y resumen sin listado nominal. Un origen cambiado requiere recalcular. Una estimación no autoriza el envío. |
-| Pendiente · F2 (R) | F1 | `NT-Campana` → `src/modules/automations/pages/CampaignEditorPage.tsx` | `CampaignEditorPage.test.tsx` · En móvil pasos con resumen persistente. Bloquear remitente no verificado, tope superado y audiencia en preparación. Diferenciar prueba real de ensayo. |
-| Pendiente · F3 (R) | F2 | `NT-Campana-Revision` → `src/modules/automations/pages/CampaignReviewPage.tsx` | `CampaignReviewPage.test.tsx` · En móvil mostrar destino y costo antes de confirmar. Una baja reduce el envío. Una ampliación origina otra revisión y nunca añade filas al corte aprobado. |
-| Pendiente · F4 (R) | F3 | `NT-Consentimientos` → `src/areas/business/communications/pages/ConsentRegisterPage.tsx` | `ConsentRegisterPage.test.tsx` · En teléfono mostrar estado y fecha, ocultar destino completo. La retirada se conserva con módulo apagado. No conceder consentimiento en nombre del cliente. |
-| Pendiente · F5 (R) | F4 | `NT-Importacion` → `src/modules/automations/pages/ConsentImportPage.tsx` | `ConsentImportPage.test.tsx` · En teléfono ofrecer resumen y motivos de fila sin consultar identidades globales. Ante interrupción reanudar sin duplicados. Evidencia ausente mantiene al contacto excluido. |
-| Pendiente · F6 (R) | F5 | `NT-Suscripciones-Organizaciones` → `src/areas/personal/communications/pages/ContactSubscriptionsPage.tsx` | `ContactSubscriptionsPage.test.tsx` · En teléfono resaltar la organización antes de retirar. No aparecen roles laborales. Un cambio en Delta no altera Bosque y prevalece frente a una importación. |
-| Pendiente · F7 (R) | F6 | `NT-Baja` → `src/areas/public/communications/pages/ContactOptOutPage.tsx` | `ContactOptOutPage.test.tsx` · En teléfono acción visible sin rastreo ni contenido privado. Visita automática, prueba vencida y doble envío no revelan contactos. El POST automático del proveedor es independiente. |
-| Pendiente · F8 (R) | F7 | `NT-Dominio` → `src/modules/automations/pages/SendingIdentityPage.tsx` | `SendingIdentityPage.test.tsx` · En teléfono presentar cada requisito en una fila. Dominio pendiente o suspendido impide publicar. Nunca usar el remitente de ingreso como reserva. |
+| Pendiente · F1 (R) | K1 | `NT-Publicos` · `V3C-Publicos` → `src/modules/automations/pages/AudienceEditorPage.tsx` | `AudienceEditorPage.test.tsx` · En móvil condiciones verticales y resumen sin listado nominal. Un origen cambiado requiere recalcular. Una estimación no autoriza el envío. |
+| Pendiente · F2 (R) | F1 | `NT-Campana` · `V3C-Campana` → `src/modules/automations/pages/CampaignEditorPage.tsx` | `CampaignEditorPage.test.tsx` · En móvil pasos con resumen persistente. Bloquear remitente no verificado, tope superado y audiencia en preparación. Diferenciar prueba real de ensayo. |
+| Pendiente · F3 (R) | F2 | `NT-Campana-Revision` · `V3C-Revision` → `src/modules/automations/pages/CampaignReviewPage.tsx` | `CampaignReviewPage.test.tsx` · En móvil mostrar destino y costo antes de confirmar. Una baja reduce el envío. Una ampliación origina otra revisión y nunca añade filas al corte aprobado. |
+| Pendiente · F4 (R) | F3 | `NT-Consentimientos` · `V3C-Consentimientos` → `src/areas/business/communications/pages/ConsentRegisterPage.tsx` | `ConsentRegisterPage.test.tsx` · En teléfono mostrar estado y fecha, ocultar destino completo. La retirada se conserva con módulo apagado. No conceder consentimiento en nombre del cliente. |
+| Pendiente · F5 (R) | F4 | `NT-Importacion` · `V3C-Importacion` → `src/modules/automations/pages/ConsentImportPage.tsx` | `ConsentImportPage.test.tsx` · En teléfono ofrecer resumen y motivos de fila sin consultar identidades globales. Ante interrupción reanudar sin duplicados. Evidencia ausente mantiene al contacto excluido. |
+| Pendiente · F6 (R) | F5 | `NT-Suscripciones-Organizaciones` · `V3C-Suscripciones` → `src/areas/personal/communications/pages/ContactSubscriptionsPage.tsx` | `ContactSubscriptionsPage.test.tsx` · En teléfono resaltar la organización antes de retirar. No aparecen roles laborales. Un cambio en Delta no altera Bosque y prevalece frente a una importación. |
+| Pendiente · F7 (R) | F6 | `NT-Baja` · `V3C-Baja` → `src/areas/public/communications/pages/ContactOptOutPage.tsx` | `ContactOptOutPage.test.tsx` · En teléfono acción visible sin rastreo ni contenido privado. Visita automática, prueba vencida y doble envío no revelan contactos. El POST automático del proveedor es independiente. |
+| Pendiente · F8 (R) | F7 | `NT-Dominio` · `V3C-Remitente` → `src/modules/automations/pages/SendingIdentityPage.tsx` | `SendingIdentityPage.test.tsx` · En teléfono presentar cada requisito en una fila. Dominio pendiente o suspendido impide publicar. Nunca usar el remitente de ingreso como reserva. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

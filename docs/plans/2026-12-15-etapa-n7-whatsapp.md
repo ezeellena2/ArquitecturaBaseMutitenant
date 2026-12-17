@@ -1,6 +1,6 @@
 # N7 · WhatsApp y conversaciones
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3D en revisión · 36–38](2026-12-17-notificaciones-n7-n9-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n7-whatsapp.md](formularios/n7-whatsapp.md)
 
