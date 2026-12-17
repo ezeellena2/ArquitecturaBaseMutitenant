@@ -36,7 +36,7 @@ La base nueva inicia sus rutas en Wolverine. `FileDispatchHost` coordina la sesi
 
 ## Lo verifica
 
-- `FileTransportCutoverTests` controla el registro de Wolverine por perfil, el inventario de pendientes, la reversión y el envío con el productor de RabbitMQ. Medir en la API real las operaciones en reposo y verificar los errores del broker al habilitar cada entorno.
+- `FileTransportCutoverTests` (E10) controla el registro de Wolverine por perfil, el inventario de pendientes, la reversión y el envío con el productor de RabbitMQ. Medir en la API real las operaciones en reposo y verificar los errores del broker al habilitar cada entorno.
 - El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa al registrar un trabajo por reloj o declarar el reparto. Selecciona pruebas de reentrega, reversión del relevo y aislamiento de carriles según la fuente. Verificá aparte el transporte instalado y la ausencia de sondeos en reposo.
 - `BackgroundExecutionArchitectureTests` (KAN-428), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
 - `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436), `BackgroundCatalogTests` (E17, KAN-404)

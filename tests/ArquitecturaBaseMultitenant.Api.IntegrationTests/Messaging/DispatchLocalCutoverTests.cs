@@ -22,7 +22,7 @@ public sealed partial class FileTransportCutoverTests
             EnvironmentName = Environments.Development,
             DisableDefaults = true
         });
-        builder.Configuration["ConnectionStrings:appdb"] = "Host=localhost;Database=appdb;Username=mt_app";
+        builder.Configuration["ConnectionStrings:appdb"] = "Host=localhost;Database=registration_probe;Username=mt_app";
         builder.Configuration["FileDispatch:Enabled"] = "true";
         builder.Configuration["FileDispatch:LocalCutover"] = "true";
         builder.Configuration["FileDispatch:DrainLegacy"] = drain.ToString();
