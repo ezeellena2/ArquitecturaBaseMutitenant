@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
 /// Receptor de entregas. Del broker solo se acepta la referencia al evento de la base asignada.
-/// Se repiten el borrado idempotente y las señales cuyo consumidor reclama los efectos por separado.
+/// Solo se repiten efectos idempotentes. El cierre de una llamada incierta nunca vuelve a ejecutar el consumidor.
 /// </summary>
 internal sealed class DispatchReceiver(
     NpgsqlDataSource database, DispatchMessageReader reader, QueuedMessageRunner runner,
@@ -52,7 +52,7 @@ internal sealed class DispatchReceiver(
     private async Task<Outcome> ExecuteAsync(Claim claim, CancellationToken ct)
     {
         var definition = claim.Definition;
-        if (!await runner.CanDispatchAsync(definition, ct))
+        if (!claim.CloseOnly && !await runner.CanDispatchAsync(definition, ct))
         {
             return new("ready", false, new(DispatchAction.Defer, clock.GetUtcNow().AddSeconds(options.Value.KeyRingRetrySeconds)));
         }
@@ -63,6 +63,7 @@ internal sealed class DispatchReceiver(
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         // El tipo se obtiene exclusivamente del catálogo local, nunca de la cabecera AMQP.
         var adapter = (IInvocation)Activator.CreateInstance(typeof(Invocation<>).MakeGenericType(definition.MessageType))!;
+        if (claim.CloseOnly) return await adapter.CloseAsync(runner, claim, linked.Token);
         try
         {
             var failure = await adapter.RunAsync(runner, claim, linked.Token);
@@ -71,7 +72,10 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            if (claim.Message is not (DeleteStoredFiles or IOrganizationTurnMessage) && !definition.IsDrainSignal) return new("review", true, Reject);
+            // El token del intento ya venció. Un apagado durante el cierre deja la reserva para otra copia.
+            if (definition.OnInterruption == QueuedMessageInterruption.GiveUp)
+                return await adapter.CloseAsync(runner, claim, ct);
+            if (!CanRepeat(claim.Message, definition)) return new("review", true, Reject);
         }
 
         if (claim.Attempt > definition.RetryDelays.Count)
@@ -130,6 +134,9 @@ internal sealed class DispatchReceiver(
         }
 
         var reservation = Decide(snapshot, now);
+        // Si esta copia no puede cerrar, conservar 'sending'. Volver a 'ready' permitiría repetir la llamada.
+        if (reservation.Claim is { CloseOnly: true } closing && !await runner.CanDispatchAsync(closing.Definition, ct))
+            return (new(DispatchAction.Defer, now.AddSeconds(options.Value.KeyRingRetrySeconds)), null);
         if (!await ReserveAsync(delivery, snapshot, reservation, now, ct))
         {
             // Otra entrega o una revisión cambió la fila. Reentregar antes del ACK, sin ejecutar el efecto.
@@ -157,11 +164,25 @@ internal sealed class DispatchReceiver(
             body, At(row, 5), row.GetString(6), row.GetInt32(7), At(row, 8), At(row, 9), At(row, 10), row.GetBoolean(11));
     }
 
+    private static bool CanRepeat(IQueuedMessage? message, QueuedMessageDefinition? definition) =>
+        message is DeleteStoredFiles or IOrganizationTurnMessage || definition?.IsDrainSignal == true
+            || definition?.OnInterruption == QueuedMessageInterruption.Retry;
+
     private Reservation Decide(Snapshot snapshot, DateTimeOffset now)
     {
         var abandoned = snapshot.Status == "sending";
-        if (abandoned && snapshot.Body.Message is not (DeleteStoredFiles or IOrganizationTurnMessage) && snapshot.Body.Definition?.IsDrainSignal != true)
-            return new("review", snapshot.FirstUnknown);
+        if (abandoned && !CanRepeat(snapshot.Body.Message, snapshot.Body.Definition))
+        {
+            if (snapshot.Superseded || snapshot.Body is not
+                {
+                    Status: DispatchReadStatus.Ready,
+                    Definition: { OnInterruption: QueuedMessageInterruption.GiveUp } closing, Message: { } pending
+                })
+                return new("review", snapshot.FirstUnknown);
+            // El cierre es idempotente y también se reclama por token. No consume otro intento de negocio.
+            var finalizer = new Claim(Guid.NewGuid(), pending, closing, checked(snapshot.Attempts + 1), snapshot.Body.TraceParent, CloseOnly: true);
+            return new("sending", snapshot.FirstUnknown, finalizer, now + closing.EffectiveExecutionTimeout);
+        }
         if (snapshot.Superseded) return new("done", snapshot.FirstUnknown);
         if (snapshot.Body is { Status: DispatchReadStatus.Ready, Definition: { } definition, Message: { } message })
         {
@@ -246,16 +267,21 @@ internal sealed class DispatchReceiver(
     }
 
     private sealed record Outcome(string Status, bool Attempted, DispatchDecision Decision);
-    private sealed record Claim(Guid Token, IQueuedMessage Message, QueuedMessageDefinition Definition, int Attempt, string? TraceParent);
+    private sealed record Claim(Guid Token, IQueuedMessage Message, QueuedMessageDefinition Definition, int Attempt, string? TraceParent,
+        bool CloseOnly = false);
 
     private interface IInvocation
     {
         Task<QueuedMessageRunner.AttemptFailure?> RunAsync(QueuedMessageRunner runner, Claim claim, CancellationToken ct);
+        Task<Outcome> CloseAsync(QueuedMessageRunner runner, Claim claim, CancellationToken ct);
     }
 
     private sealed class Invocation<TMessage> : IInvocation where TMessage : class, IQueuedMessage
     {
         public Task<QueuedMessageRunner.AttemptFailure?> RunAsync(QueuedMessageRunner runner, Claim claim, CancellationToken ct) =>
             runner.RunAttemptAsync((TMessage)claim.Message, claim.Definition, claim.Attempt, ct);
+
+        public async Task<Outcome> CloseAsync(QueuedMessageRunner runner, Claim claim, CancellationToken ct) =>
+            new(await runner.RunGiveUpAsync((TMessage)claim.Message, claim.Definition, ct) ? "failed" : "review", true, Reject);
     }
 }

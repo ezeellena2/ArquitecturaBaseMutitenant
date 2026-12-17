@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -59,6 +61,7 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
         var message = new TranscribeAssistantAudio(organization, requestId);
         Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
         Assert.True((await worker.ConsumeAsync(message, Ct)).IsSuccess);
+        await ExpiredDispatch.CloseAsync(fixture.Factory, host.Services, message, Ct);
         Assert.Equal(1, speech.Calls);
 
         var payload = await owner.GetFromJsonAsync<JsonElement>($"{Route}/{requestId:D}", Ct);
@@ -79,6 +82,19 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
         var encrypted = await db.Database.SqlQuery<byte[]>($"""SELECT "Transcript" AS "Value" FROM tenant."AssistantAudios" WHERE "Id" = {stored.Id}""").SingleAsync(Ct);
         Assert.DoesNotContain(Speech.Transcript, System.Text.Encoding.UTF8.GetString(encrypted), StringComparison.Ordinal);
         Assert.Equal(1, await db.Set<AssistantFinancialCall>().CountAsync(call => call.OperationId == stored.Id, Ct));
+
+        var interrupted = Guid.NewGuid();
+        using var pending = await UploadAsync(owner, interrupted, Webm(3));
+        Assert.Equal(HttpStatusCode.Accepted, pending.StatusCode);
+        var row = await db.Set<AssistantAudio>().AsNoTracking().SingleAsync(item => item.RequestId == interrupted, Ct);
+        Assert.NotNull((await services.GetRequiredService<IAssistantAudioAttemptService>().BeginAsync(row, Ct)).Value);
+        var lost = new TranscribeAssistantAudio(organization, interrupted);
+        await ExpiredDispatch.CloseAsync(fixture.Factory, host.Services, lost, Ct);
+        Assert.True((await worker.ConsumeAsync(lost, Ct)).IsSuccess);
+        var failed = await owner.GetFromJsonAsync<JsonElement>($"{Route}/{interrupted:D}", Ct);
+        Assert.Equal("Failed", failed.GetProperty("state").GetString());
+        Assert.Equal(1, speech.Calls);
+        Assert.Equal(1, await db.Set<AssistantFinancialCall>().CountAsync(call => call.OperationId == row.Id, Ct));
     }
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid requestId, byte[] data)

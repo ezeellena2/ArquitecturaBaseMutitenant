@@ -1,5 +1,7 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -171,6 +173,53 @@ public sealed class FormDocumentReaderTests(ManualJobsFixture fixture)
         var message = Assert.Single(reply.Messages);
         Assert.Equal(StructuredDocumentMessageKind.ChooseRecognition, message.Kind);
         Assert.Equal("Pago", Assert.Single(message.Choices!));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Expired_document_work_closes_only_the_interrupted_step(bool extract)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var own = await SeedAsync("Lectura interrumpida", "prueba", 1, ct, variedStates: true);
+        var id = Assert.Single(own.DocumentIds);
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(own.TenantId, TenantKind.Business);
+        var state = services.GetRequiredService<IFormDocumentReadStateService>();
+        var documents = services.GetRequiredService<ApplicationDbContext>().Set<FormDocument>().AsNoTracking();
+        var read = new ReadFormDocument(own.TenantId, id, Guid.NewGuid());
+        Assert.True((await state.BeginAsync(id, StructuredRecipient.Contact(Guid.NewGuid()), "UTC", ct)).Value);
+        Assert.True((await state.MarkProviderAttemptAsync(id, ct)).Value);
+        if (extract)
+        {
+            var definition = FormDefinition.Create("Pago", "PAG", FormAudience.Both, "Enviar",
+                [new(null, FormQuestionType.ShortText, "Cliente", null, false, 80, null, null, null, null, null, [])], []).Value;
+            var version = FormVersion.Seal(definition, 1, Guid.NewGuid(), Now).Value;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().AddRange(definition, version);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+            var candidate = new FormDocumentCandidate(new(definition.Id, version.Id, "Pago", "Pago", []),
+                new("Pago", false, [], [], null), false, false);
+            var classification = new StructuredDocumentClassification([candidate.Model.DefinitionId], "Lectura", "Pago");
+            Assert.True((await state.SaveClassificationAsync(read, new string('b', 64), classification, [candidate], ct)).IsSuccess);
+            var current = await documents.SingleAsync(row => row.Id == id, ct);
+            var operation = Assert.IsType<Guid>(current.ExtractionOperationId);
+            await CloseAsync(read);
+            await CloseAsync(new ExtractFormDocument(own.TenantId, id, read.ChannelId, Guid.NewGuid()));
+            Assert.Equal(operation, (await documents.SingleAsync(row => row.Id == id, ct)).ExtractionOperationId);
+            await CloseAsync(new ExtractFormDocument(own.TenantId, id, read.ChannelId, operation));
+        }
+        else await CloseAsync(read);
+        var stopped = await documents.SingleAsync(row => row.Id == id, ct);
+        Assert.Equal(FormDocumentState.Unclassified, stopped.State);
+        Assert.Equal(FormDocumentUnreadReason.Unreadable, stopped.UnreadReason);
+        Assert.Null(stopped.ExtractionOperationId);
+
+        Task CloseAsync<T>(T message) where T : class, IQueuedMessage =>
+            ExpiredDispatch.CloseAsync(fixture.Factory, fixture.Factory.Services, message, ct);
     }
 
     private static FormDocumentCandidate Candidate(string name, bool appOnly) => new(

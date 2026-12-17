@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -24,8 +25,9 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
     public Task GiveUpAsync(TranscribeAssistantAudio message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantAudioGiveUp", async () =>
         {
-            if (Owns(message) && await audio.FindAsync(message.RequestId, false, ct) is { } row)
-                return await attempt.FinishAsync(row, new(null, null, null), ct);
+            if (Owns(message) && await audio.FindAsync(message.RequestId, false, ct) is { State: AssistantAudioState.Pending } row
+                && (await attempt.FinishAsync(row, new(null, null, null), ct)).IsFailure)
+                throw Invariant.Broken("An admitted audio could not be closed.");
             return Result.Success();
         });
 

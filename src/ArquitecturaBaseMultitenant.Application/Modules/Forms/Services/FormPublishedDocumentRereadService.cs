@@ -75,7 +75,7 @@ internal sealed class FormPublishedDocumentRereadService(IFormPublishedDocumentR
             || await reading.FindCandidateAsync(message.DefinitionId, origin.Sender, ct) is not { } candidate
             || candidate.Model.VersionId != message.VersionId) return Result.Success();
         var limits = await reading.EffectiveLimitsAsync(ct);
-        var started = document.PlanPublishedReread(message.DefinitionId, clock.GetUtcNow().UtcDateTime, limits);
+        var started = document.PlanPublishedReread(message.DefinitionId, message.VersionId, clock.GetUtcNow().UtcDateTime, limits);
         if (started.IsFailure) return Result.Success();
         await queue.SendAsync(new ExtractFormDocument(message.TenantId, documentId, origin.ChannelId, started.Value)
         {

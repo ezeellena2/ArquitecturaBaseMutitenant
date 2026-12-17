@@ -26,7 +26,7 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 requiresKeyRing: true, runsAsPlatform: false, queue: QueueName,
                 executionTimeout: ExecutionTimeout(options.Value),
                 fairness: QueuedMessageFairness.Bounded("Un audio por pregunta de una persona, con el cupo diario del Asistente por organización y por persona.")) with
-            { ResolvesTenantKind = true };
+            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.GiveUp };
             yield return QueuedMessageDefinition.For<ExecuteAssistantTurn>(
                 ExecuteTurnIdentity,
                 [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],

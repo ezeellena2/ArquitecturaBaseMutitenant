@@ -76,6 +76,9 @@ public sealed partial class QueuedMessageRunner(
         }
         catch (Exception exception)
         {
+            // Un proveedor puede traducir la cancelación en otra excepción. El transporte debe
+            // resolver la interrupción antes de que un reintento ordinario repita una llamada.
+            cancellationToken.ThrowIfCancellationRequested();
             using (message.TenantId is { } tenantId ? BeginTenantScope(logger, tenantId) : null)
             {
                 LogAttemptFailed(logger, definition.Identity, attempt, message.TenantId, exception.GetType().Name);
@@ -88,7 +91,7 @@ public sealed partial class QueuedMessageRunner(
         }
     }
 
-    private async Task<bool> RunGiveUpAsync<TMessage>(
+    internal async Task<bool> RunGiveUpAsync<TMessage>(
         TMessage message,
         QueuedMessageDefinition definition,
         CancellationToken cancellationToken)

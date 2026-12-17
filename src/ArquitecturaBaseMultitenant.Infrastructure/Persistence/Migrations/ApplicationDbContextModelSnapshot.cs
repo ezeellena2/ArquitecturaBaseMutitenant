@@ -3629,6 +3629,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("LastChangedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("LastPublishedRereadVersionId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("PageCount")
                         .HasColumnType("integer");
 

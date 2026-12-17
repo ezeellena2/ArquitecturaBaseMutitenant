@@ -126,7 +126,8 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             allowsSystemRouting: true,
-            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por respuesta de Flow que Meta perdió: una falla del proveedor la trae en ráfaga para una organización. Su recibo es un WhatsAppMessage global, cuyos Attempts y NextAttemptAtUtc son del envío: pasa a turno cuando tenga una fila propia de la organización (KAN-705, ADR 0080).")),
+            fairness: QueuedMessageFairness.PerItemUntilTurn("Una por respuesta de Flow que Meta perdió: una falla del proveedor la trae en ráfaga para una organización. Su recibo es un WhatsAppMessage global, cuyos Attempts y NextAttemptAtUtc son del envío: pasa a turno cuando tenga una fila propia de la organización (KAN-705, ADR 0080).")) with
+            { OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
             DefaultRetries,
