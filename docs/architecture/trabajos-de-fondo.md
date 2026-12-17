@@ -8,18 +8,21 @@
 | qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [Wolverine y las colas](wolverine.md) |
 | qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
 
-Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Wolverine, los trabajos por reloj de Hangfire y los procesos que arrancan con la Api. Cómo se programa uno está en la ficha de [trabajos de fondo](../rules/trabajos-de-fondo.md); por qué hay dos formas, en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). La fuente de cada fila es el código: la declaración del mensaje (`*QueuedMessageContributor`) o la clase del trabajo (`IScheduledJob`, con su `Id` y su `Cron`).
+Inventario de todo lo que el back hace fuera de un pedido: los mensajes de RabbitMQ y Wolverine, los trabajos por reloj de Hangfire y los procesos que arrancan con la Api. Cómo se programa uno está en la ficha de [trabajos de fondo](../rules/trabajos-de-fondo.md); por qué hay dos formas, en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). La fuente de cada fila es el código: la declaración del mensaje (`*QueuedMessageContributor`) o la clase del trabajo (`IScheduledJob`, con su `Id` y su `Cron`).
 
 ## 1. Dónde corre cada cosa
 
-El recorrido de una foto muestra por qué hay dos motores. La descarga habitual arranca al recibir el mensaje. El reloj solo interviene como respaldo si se perdió el turno.
+En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, salvo el disparo de difusiones y los archivos con historial anterior que aún requieren Wolverine. Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
+
+El diagrama incluye el rescate periódico del perfil anterior. Se conserva mientras alguna copia viva lo declare.
 
 ```mermaid
 flowchart LR
   Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
-  Pendiente --> Turno[Wolverine · Turno de descarga]
+  Pendiente --> Turno[Turno de descarga por la ruta activa]
+  Inicio[Arranque tras el corte local] --> Buscar
   Turno --> Guardado[Archivo disponible en el chat]
-  Reloj[Hangfire · Rescate periódico] --> Buscar{¿Hay un pendiente vencido sin turno?}
+  Reloj[Hangfire · Solo perfil anterior] --> Buscar{¿Hay pendientes para reanudar?}
   Buscar -->|Sí| Turno
   Buscar -->|No| Fin[Fin de la revisión]
 ```
@@ -94,8 +97,8 @@ flowchart LR
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
-| `whatsapp.turn-rescue` | `*/5 * * * *` | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
-| `whatsapp.chat-media-rescue` | `*/5 * * * *` | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
+| `whatsapp.turn-rescue` | `*/5 * * * *` solo en el perfil anterior | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
+| `whatsapp.chat-media-rescue` | `*/5 * * * *` solo en el perfil anterior | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | limpia ofertas y ubicaciones protegidas de sesiones de Flow cuando corresponde | `WhatsAppFlowSessionCleanupJob` |

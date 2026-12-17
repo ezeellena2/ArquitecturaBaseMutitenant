@@ -2,7 +2,7 @@
 
 **¿Qué pasó después de guardar?** Publicar un formulario o recibir un adjunto puede dejar trabajo pendiente. Wolverine conserva el mensaje y lo entrega al consumidor correspondiente. La pantalla puede haber aceptado la solicitud mientras el resultado todavía está en preparación.
 
-Este recorrido corresponde al transporte predeterminado. En los [ensayos locales con RabbitMQ](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio) se debe comprobar también `dispatch.routes` y el historial de ambos transportes. La ruta actual solo indica dónde se guardan las altas nuevas. Una reversión puede dejar avisos anteriores por procesar en RabbitMQ.
+Este recorrido corresponde a las entregas que siguen en Wolverine. En el [AppHost local con RabbitMQ](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) se debe comprobar también `dispatch.routes` y el historial de ambos transportes. La ruta actual solo indica dónde se guardan las altas nuevas. Una reversión puede dejar avisos anteriores por procesar en RabbitMQ.
 
 ## 1. Desde el cambio hasta el resultado
 
@@ -26,7 +26,7 @@ El tablero de Hangfire muestra las corridas por reloj. Para una publicación, po
 
 Si una organización recibe muchas fotos juntas, `whatsapp.download-chat-media` le da un turno en la cola `whatsapp`. El consumidor toma archivos pendientes de esa organización. Deja de tomar nuevos cuando alcanza cinco archivos o el presupuesto de veinte segundos. Ese presupuesto controla cuándo empezar el siguiente archivo, no la duración exacta de una descarga ya iniciada.
 
-Si queda trabajo, puede continuar en otro turno. Un archivo que debe reintentarse guarda su próximo intento. Si se pierde el turno completo, interviene el [rescate periódico de Hangfire](hangfire.md#3-ejemplo-de-diagnóstico-con-un-adjunto). El reparto por organización se verifica para este flujo y depende de la declaración de cada mensaje.
+Si queda trabajo, puede continuar en otro turno. Un archivo que debe reintentarse guarda su próximo intento. En el perfil local el arranque recupera pendientes. En el perfil anterior, si se pierde el turno completo, interviene el [rescate periódico de Hangfire](hangfire.md#3-ejemplo-de-diagnóstico-con-un-adjunto). El reparto por organización se verifica para este flujo y depende de la declaración de cada mensaje.
 
 ## 4. Referencias para desarrollo
 

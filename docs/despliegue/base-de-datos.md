@@ -44,29 +44,39 @@ SELECT current_setting('max_connections')::int
 
 ## Arranque de la cola de archivos en Aspire
 
-La configuración predeterminada conserva Wolverine y no abre conexiones de transporte de archivos. El interruptor por proceso agrega el publicador y la suscripción. **Elegir la ruta de nuevas bajas es otra operación**, compartida en PostgreSQL. Para ensayar usar una base descartable y el [procedimiento de activación y reversión](#ensayo-de-activación-y-reversión-de-archivos).
+El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` (predeterminado del AppHost) la API declara las colas del catálogo instalado y activa las rutas iniciales de generación 1 sin origen después de preparar el broker y validar los roles. Solo se admite en Development con recursos locales. El cambio de las rutas iniciales se confirma en una transacción. Un reinicio conserva una ruta revertida. Si falta una familia o tiene otro origen, falla el arranque. La API fuera del AppHost conserva el corte manual por base.
+
+Con todos los módulos, las diez familias pasan a RabbitMQ para las nuevas entregas en una base inicial. El disparo de difusión sigue en Wolverine. También drena el trabajo anterior y los archivos históricos sin revisión en RabbitMQ. Conservar su infraestructura hasta completar el drenaje y la reversión. Al pasar una instalación existente, detener los productores de versiones anteriores al soporte de marcas duraderas antes del primer corte. Mantener consumidores habilitados para todas las familias.
+
+En este perfil Hangfire deja de registrar `whatsapp.chat-media-rescue` y `whatsapp.turn-rescue`. Al arrancar cada copia hace una pasada de recuperación, incluida la programación futura. Una réplica anterior aún puede mantener los horarios compartidos. La decisión de revisión ante intentos agotados y la recuperación manual del broker siguen vigentes.
 
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
 |---|---|---|
 | Aislado | `FileDispatch__Sandbox=true` | API real en Development, PostgreSQL con 35 plazas de usuario y estadísticas de sentencias, Redis y RabbitMQ en puertos propios. Sin front ni túnel. Datos descartables y almacenamiento en una carpeta temporal del ensayo. Incompatible con el recorrido E2E aislado. |
-| Desarrollo habitual | `FileDispatch__Enabled=true` | Suma RabbitMQ 4.4 con volumen al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
+| Desarrollo habitual | Sin variables adicionales | Suma RabbitMQ 4.4 con volumen al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
 
-Para el ensayo, en PowerShell y desde la raíz del back, sin otro AppHost del mismo proyecto en ejecución:
+Para ensayar el corte manual de archivos desde cero, iniciar el entorno aislado con el corte automático apagado. Ejecutar desde la raíz del back sin otro AppHost del mismo proyecto en ejecución.
 
 ```powershell
 $env:FileDispatch__Sandbox = 'true'
+$env:FileDispatch__LocalCutover = 'false'
 try {
     aspire run --apphost src/ArquitecturaBaseMultitenant.AppHost --detach
 } finally {
     Remove-Item Env:FileDispatch__Sandbox
+    Remove-Item Env:FileDispatch__LocalCutover
 }
 ```
 
 Al terminar, volver las altas a Wolverine, conciliar y ejecutar `aspire stop --apphost src/ArquitecturaBaseMultitenant.AppHost`. La ruta se conserva al reiniciar la API sobre la misma base. El entorno aislado crea recursos nuevos al reconstruir el AppHost.
 
+**Vuelta al calendario anterior.** Revertir primero las rutas mediante los procedimientos por familia. Con `FileDispatch__LocalCutover=false` vuelven los dos horarios y la selección por `FileDispatch__AdditionalQueues`. Mantener esa lista completa para drenar los avisos ya publicados y las entregas futuras. Usar `FileDispatch__Enabled=false` únicamente si la base no tiene rutas para RabbitMQ ni obligaciones abiertas.
+
 **Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Mantener el publicador limitado por política a los eventos de archivos del origen. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 
-El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. El receptor usa otra conexión AMQP, dos entregas en paralelo y un pool de PostgreSQL de una plaza. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de volver las altas a Wolverine. La preparación no agrega verificaciones periódicas a la API.
+En la base local, el rol `file_publisher` usa [`client_connection_check_interval`](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-CLIENT-CONNECTION-CHECK-INTERVAL) de 30 segundos. PostgreSQL en Linux comprueba el cierre del socket mientras espera el bloqueo. No ejecuta SQL adicional. El plazo depende de que el sistema operativo detecte el corte de la conexión. En E10 comprobar el soporte y el ajuste por rol antes de desplegar.
+
+El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de volver las altas a Wolverine. La preparación no agrega verificaciones periódicas a la API.
 
 ## Ensayo de activación y reversión de archivos
 

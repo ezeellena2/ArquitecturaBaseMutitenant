@@ -23,8 +23,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
-    [Fact]
-    public async Task The_last_attachments_survive_a_failed_download_and_a_replica_change_without_the_rescue_job()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_last_attachments_survive_a_failed_download_and_a_replica_change_without_the_rescue_job(bool historical)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromMinutes(5));
@@ -66,7 +68,7 @@ public sealed partial class FileTransportCutoverTests
                 {
                     ApiFactory.RemoveNonWolverineHostedServices(services);
                     services.AddHostedService<WhatsAppPlatformChannelBootstrap>();
-                    services.RemoveAll<WhatsAppChatMediaRescueJob>();
+                    if (media is not null) services.RemoveAll<WhatsAppChatMediaRescueJob>();
                     if (media is null) return;
                     services.AddHostedService<FileDispatchHost>();
                     services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => media);
@@ -88,7 +90,7 @@ public sealed partial class FileTransportCutoverTests
         await using var activate = admin.CreateCommand("""
             UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family='whatsapp'
             """);
-        Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
+        if (!historical) Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
         foreach (var phone in new[] { business, platform })
         {
             var body = WhatsAppChatFileDownloadTests.DocumentEvent(producer.Services.GetRequiredService<TimeProvider>(),
@@ -96,11 +98,23 @@ public sealed partial class FileTransportCutoverTests
             using var response = await WhatsAppAttentionJourney.WebhookAsync(anonymous, body, ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
-        // Solo se procesa la entrada. Desde aquí ningún actor de prueba crea ni ejecuta turnos de descarga.
         await WhatsAppAttentionJourney.ProcessInboundAsync(producer, ct);
         await using var events = admin.CreateCommand("""
             SELECT count(*) FROM dispatch.dispatch_events WHERE contract='whatsapp.download-chat-media'
             """);
+        if (historical)
+        {
+            Assert.Equal(0L, await events.ExecuteScalarAsync(ct));
+            Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
+            // Dos arranques descubren las mismas filas anteriores al corte. La marca evita avisos duplicados.
+            async Task RecoverAsync()
+            {
+                await using var scope = producer.Services.CreateAsyncScope();
+                ILocalDispatchRecovery recovery = scope.ServiceProvider.GetRequiredService<WhatsAppChatMediaRescueJob>();
+                await FileDispatchDevelopment.RecoverAsync(publisher, [recovery], ct);
+            }
+            await Task.WhenAll(RecoverAsync(), RecoverAsync());
+        }
         Assert.Equal(2L, await events.ExecuteScalarAsync(ct));
         limit.CancelAfter(TimeSpan.FromSeconds(110));
 

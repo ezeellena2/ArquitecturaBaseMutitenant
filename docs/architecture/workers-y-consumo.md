@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Aunque nadie abra la aplicación, la API revisa vencimientos, busca mensajes y comprueba que las demás copias sigan disponibles. Con todos los módulos y los valores predeterminados hay **23 trabajos por reloj para toda la instalación**. Cada copia puede ejecutar **2 trabajos por reloj y atender hasta 48 mensajes a la vez con Wolverine**.
+Aunque nadie abra la aplicación, la API revisa vencimientos, busca mensajes y comprueba que las demás copias sigan disponibles. Con todos los módulos, el corte local de Aspire deja **21 trabajos por reloj para toda la instalación**. El perfil anterior mantiene 23. Cada copia puede ejecutar **2 trabajos por reloj y atender hasta 48 mensajes a la vez con Wolverine**.
 
 ## 1. Qué estamos contando
 
@@ -9,15 +9,18 @@ Un **job** es una tarea, como buscar fotos que quedaron pendientes de descarga. 
 | Motor | Qué lo pone a trabajar | Qué pasa al sumar copias |
 |---|---|---|
 | [Hangfire](hangfire.md) | El calendario compartido dispara limpiezas, avisos y rescates. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
+| [RabbitMQ](../decisions/0083-transporte-rabbitmq.md) | En Aspire recibe las nuevas entregas de las rutas activadas. La transacción del productor despierta al publicador por PostgreSQL. | Cada réplica escucha las colas habilitadas. Un único publicador por origen atiende los avisos. |
 | [Wolverine](wolverine.md) | Hay 28 tipos de mensaje, incluidos cinco de versiones anteriores. Las diez colas separan tareas como enviar correos, descargar archivos y responder con IA. | Cada copia escucha las colas habilitadas. Una entrega la toma una copia. Las demás siguen buscando trabajo. |
 
 Los 48 lugares de las colas se reparten entre 25 del Asistente y 23 de las otras nueve colas. Un lugar ocupado puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
 
-El [perfil optativo de RabbitMQ](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio) mantiene los listeners de Wolverine durante la transición. Su costo se suma. Cada suscripción activa abre una conexión AMQP y comparte el pool PostgreSQL de recepción de la copia. El publicador tiene su propia sesión de escucha. Con la misma cola activa en los dos transportes, los límites de cada uno se aplican por separado. Medí la concurrencia conjunta antes del corte.
+El [perfil local de RabbitMQ](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio) mantiene los listeners de Wolverine durante la transición. Su costo se suma. Cada suscripción activa abre una conexión AMQP y comparte el pool PostgreSQL de recepción de la copia. El publicador tiene su propia sesión de escucha. Con la misma cola activa en los dos transportes, los límites de cada uno se aplican por separado. Medí la concurrencia conjunta antes del corte.
 
 El productor consulta la ruta al escribir, una vez por sobre o lote de archivos. Al solicitar, renovar o soltar un turno también consulta la marca por carril probado. Una reserva o un reintento pueden generar un aviso programado. Si la operación ya terminó cuando llega el aviso, el drenaje puede encontrar cero pendientes. Es un costo por trabajo concreto. El ensayo en reposo de archivos cubre solo los roles de transporte nuevos.
 
 ## 2. Un día sin usuarios
+
+La tabla refleja el perfil anterior o la convivencia con una copia que todavía registra ambos rescates. Con todas las copias en el corte local desaparecen los dos horarios de cinco minutos de medios y turnos de WhatsApp. Quedan 1.182 ejecuciones programadas diarias. Se evitan 576 ejecuciones y hasta 1.152 búsquedas de pendientes por día según el calendario. Cada arranque consulta esos cuatro tipos de trabajo una vez. El costo de las escuchas de Wolverine sigue presente.
 
 Supongamos 24 horas sin pestañas abiertas, reinicios ni mensajes pendientes, con todos los módulos instalados y las diez escuchas activas en cada copia. Los números siguientes son **estimaciones del código**, sujetas a la configuración y a la duración de cada operación.
 
@@ -31,7 +34,7 @@ Supongamos 24 horas sin pestañas abiertas, reinicios ni mensajes pendientes, co
 
 **Cómo sale la cuenta del reloj.** En el [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) hay tres trabajos cada cinco minutos, uno cada diez, seis cada quince, siete por hora y seis diarios. Suman 1.758 horarios por día o 52.740 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
-Por ejemplo, `whatsapp.chat-media-rescue` revisa cada cinco minutos si hay descargas con más de dos minutos de atraso. Una consulta busca las organizaciones afectadas y comprueba también Plataforma. Si no hay pendientes, termina ahí. Con cien organizaciones vacías sigue haciendo una búsqueda por vuelta. Si encuentra una foto, intenta reponer el turno. La descarga la hace otro proceso en la cola.
+En el perfil anterior, `whatsapp.chat-media-rescue` revisa cada cinco minutos si hay descargas con más de dos minutos de atraso. Una consulta busca las organizaciones afectadas y comprueba también Plataforma. Si no hay pendientes, termina ahí. Con cien organizaciones vacías sigue haciendo una búsqueda por vuelta. Si encuentra una foto, intenta reponer el turno. La descarga la hace otro proceso en la cola.
 
 **Cómo sale la cuenta de las colas.** Con Wolverine 6.65.1, cada escucha de PostgreSQL intenta pasar mensajes diferidos a la cola lista y limpia vencimientos en las dos tablas. Son tres sentencias cada cinco segundos. La búsqueda de mensajes listos usa otras dos sentencias cada 30 segundos en reposo. Un aviso puede despertarla antes.
 

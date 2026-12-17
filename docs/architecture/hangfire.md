@@ -24,6 +24,8 @@ Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire`
 
 ## 3. Ejemplo de diagnóstico con un adjunto
 
+Este ejemplo corresponde al calendario anterior. Con el [corte local](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire), el arranque revisa los pendientes y se retira el horario de rescate al salir las copias que todavía lo declaran.
+
 Llega una foto al chat. Normalmente la descarga empieza por un mensaje en cola. Si se pierde el turno, el trabajo `whatsapp.chat-media-rescue` busca archivos pendientes que ya pasaron el margen de espera. Revisa las organizaciones afectadas y Plataforma por separado. Solo pide otro turno cuando falta uno vigente.
 
 Una corrida exitosa puede haber encontrado **cero** archivos para recuperar. Si la foto sigue pendiente, seguí el [turno de descarga en Wolverine](wolverine.md#3-un-turno-de-descarga). El calendario por sí solo no confirma la entrega.

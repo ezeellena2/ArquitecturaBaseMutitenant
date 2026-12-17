@@ -49,7 +49,16 @@ public static class WhatsAppInfrastructureModule
         AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
-        services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
+        if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+        {
+            services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
+            services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
+        }
+        else
+        {
+            services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
+            services.AddScheduledJob<WhatsAppTurnRescueJob>();
+        }
         AddBroadcasts(services);
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();
@@ -205,7 +214,6 @@ public static class WhatsAppInfrastructureModule
         services.AddQueuedMessageListener(WhatsAppModule.AssistantQueueName, maxParallelMessages: WhatsAppModule.AssistantParallelMessages, ProcessesInbound);
         services.AddQueuedMessageListener(WhatsAppModule.TranscriptionQueueName, maxParallelMessages: 2, ProcessesInbound);
         services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.DownloadChatMedia>();
-        services.AddScheduledJob<WhatsAppTurnRescueJob>();
         services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.RunWhatsAppAssistantTurns>();
         services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.TranscribeWhatsAppChatAudios>();
         services.AddOrganizationTurn<Application.Modules.WhatsApp.Models.CopyWhatsAppFormActionNotices>();

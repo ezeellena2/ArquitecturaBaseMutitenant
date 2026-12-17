@@ -140,6 +140,10 @@ public static class QueuesRegistration
             return services;
         }
 
+        if (configuration.GetValue<bool>("FileDispatch:LocalCutover")
+            && (!environment.IsDevelopment() || !configuration.GetValue<bool>("FileDispatch:Enabled")))
+            throw new InvalidOperationException("Local cutover requires the Development environment and RabbitMQ.");
+
         RegisterQueueServices(services, configuration);
 
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application

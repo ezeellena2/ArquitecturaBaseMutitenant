@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 internal sealed class WhatsAppChatMediaRescueJob(
     IServiceScopeFactory scopes,
     TenantJobRunner tenants,
-    TimeProvider clock) : IScheduledJob
+    TimeProvider clock) : IScheduledJob, ILocalDispatchRecovery
 {
     internal static readonly TimeSpan Grace = TimeSpan.FromMinutes(2);
 
@@ -28,20 +29,28 @@ internal sealed class WhatsAppChatMediaRescueJob(
 
     public Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
-    internal async Task RunOnceAsync(CancellationToken ct)
+    internal Task RunOnceAsync(CancellationToken ct) => RescueDueAsync(clock.GetUtcNow().UtcDateTime - Grace, ct);
+
+    // El histórico puede incluir una reserva futura sin aviso. El consumidor respeta la fecha de cada fila.
+    Task ILocalDispatchRecovery.RecoverAsync(CancellationToken ct) => RescueDueAsync(null, ct);
+
+    private async Task RescueDueAsync(DateTime? dueBeforeUtc, CancellationToken ct)
     {
         WhatsAppDueChatMediaTargetsRow due;
         await using (var listing = scopes.CreateAsyncScope())
         {
             due = await listing.ServiceProvider.GetRequiredService<IWhatsAppChatFileReader>()
-                .FindDueChatMediaTargetsAsync(clock.GetUtcNow().UtcDateTime - Grace, ct);
+                .FindDueChatMediaTargetsAsync(dueBeforeUtc ?? DateTimeOffset.MaxValue.UtcDateTime, ct);
         }
 
-        if (due.OrganizationIds.Count > 0)
+        static Task ResumeAsync(IServiceProvider provider, CancellationToken token) =>
+            provider.GetRequiredService<IWhatsAppChatFileService>().ResumeTurnAsync(token);
+
+        if (dueBeforeUtc is null)
         {
-            await tenants.RunAsync(due.OrganizationIds, (provider, token) =>
-                provider.GetRequiredService<IWhatsAppChatFileService>().ResumeTurnAsync(token), ct);
+            foreach (var id in due.OrganizationIds) await tenants.RunForTenantAsync(id, ResumeAsync, ct);
         }
+        else if (due.OrganizationIds.Count > 0) await tenants.RunAsync(due.OrganizationIds, ResumeAsync, ct);
 
         if (due.PlatformDue)
         {

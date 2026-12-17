@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,26 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// </summary>
 public sealed class WhatsAppB7AdversarialTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Local_cutover_retires_only_the_two_periodic_turn_rescues(bool cutover)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["FileDispatch:Enabled"] = "true",
+            ["FileDispatch:LocalCutover"] = cutover.ToString()
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddWhatsAppModule(configuration);
+        using var provider = services.BuildServiceProvider();
+        var jobs = new ScheduledJobCatalog(provider.GetServices<ScheduledJobDescriptor>());
+        Assert.Equal(!cutover, jobs.Contains(WhatsAppChatMediaRescueJob.Id));
+        Assert.Equal(!cutover, jobs.Contains(WhatsAppTurnRescueJob.Id));
+        Assert.True(jobs.Contains(WhatsAppFlowSessionCleanupJob.Id));
+        Assert.True(jobs.Contains(WhatsAppBroadcastJob.Id));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>

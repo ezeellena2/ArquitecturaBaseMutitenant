@@ -95,7 +95,7 @@ else
         .WithEnvironment("Authentication__Issuer", issuer)
         .WithReference(appDb).WithReference(appDbAdmin).WithReference(postgresBootstrap).WithReference(cache)
         .WaitFor(postgres).WaitFor(cache);
-    if (bool.TryParse(builder.Configuration["FileDispatch:Enabled"], out var dispatch) && dispatch)
+    if (!bool.TryParse(builder.Configuration["FileDispatch:Enabled"], out var dispatch) || dispatch)
         builder.AddFileDispatch(api, postgres, sandbox);
     front.WithReference(api).WaitFor(api);
     // Copiado de ArquitecturaBase: el túnel local expone sólo HTTPS de la API para Meta.

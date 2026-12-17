@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 internal sealed class WhatsAppTurnRescueJob(
     IServiceScopeFactory scopes,
     TenantJobRunner tenants,
-    TimeProvider clock) : IScheduledJob
+    TimeProvider clock) : IScheduledJob, ILocalDispatchRecovery
 {
     internal static readonly TimeSpan Grace = TimeSpan.FromMinutes(2);
 
@@ -29,26 +30,35 @@ internal sealed class WhatsAppTurnRescueJob(
 
     public Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
-    internal async Task RunOnceAsync(CancellationToken ct)
+    internal Task RunOnceAsync(CancellationToken ct) => RescueDueAsync(clock.GetUtcNow().UtcDateTime - Grace, ct);
+
+    // El histórico puede incluir una reserva futura sin aviso. El consumidor respeta la fecha de cada fila.
+    Task ILocalDispatchRecovery.RecoverAsync(CancellationToken ct) => RescueDueAsync(null, ct);
+
+    private async Task RescueDueAsync(DateTime? dueBeforeUtc, CancellationToken ct)
     {
         await RescueAsync(WhatsAppTurnItemKind.AssistantBurst,
-            (provider, token) => provider.GetRequiredService<IWhatsAppAssistantTurnService>().ResumeTurnAsync(token), ct);
+            (provider, token) => provider.GetRequiredService<IWhatsAppAssistantTurnService>().ResumeTurnAsync(token), dueBeforeUtc, ct);
         await RescueAsync(WhatsAppTurnItemKind.Transcription,
-            (provider, token) => provider.GetRequiredService<IWhatsAppChatAudioService>().ResumeTurnAsync(token), ct);
+            (provider, token) => provider.GetRequiredService<IWhatsAppChatAudioService>().ResumeTurnAsync(token), dueBeforeUtc, ct);
         await RescueAsync(WhatsAppTurnItemKind.NoticeCopy,
-            (provider, token) => provider.GetRequiredService<IWhatsAppFormActionMirrorService>().ResumeTurnAsync(token), ct);
+            (provider, token) => provider.GetRequiredService<IWhatsAppFormActionMirrorService>().ResumeTurnAsync(token), dueBeforeUtc, ct);
     }
 
     private async Task RescueAsync(WhatsAppTurnItemKind kind, Func<IServiceProvider, CancellationToken, Task<Result>> resume,
-        CancellationToken ct)
+        DateTime? dueBeforeUtc, CancellationToken ct)
     {
         IReadOnlyList<Guid> due;
         await using (var listing = scopes.CreateAsyncScope())
         {
             due = await listing.ServiceProvider.GetRequiredService<IWhatsAppTurnReader>()
-                .ListOrganizationsWithDueItemsAsync(kind, clock.GetUtcNow().UtcDateTime - Grace, ct);
+                .ListOrganizationsWithDueItemsAsync(kind, dueBeforeUtc ?? DateTimeOffset.MaxValue.UtcDateTime, ct);
         }
 
-        if (due.Count > 0) await tenants.RunAsync(due, resume, ct);
+        if (dueBeforeUtc is null)
+        {
+            foreach (var id in due) await tenants.RunForTenantAsync(id, resume, ct);
+        }
+        else if (due.Count > 0) await tenants.RunAsync(due, resume, ct);
     }
 }

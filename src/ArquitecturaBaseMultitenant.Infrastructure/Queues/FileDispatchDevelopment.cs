@@ -4,12 +4,13 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
-/// <summary>Prepara solo los recursos locales de Aspire. Nunca modifica la ruta.</summary>
+/// <summary>Prepara solo los recursos locales de Aspire. El corte inicial es explícito y respeta las reversiones.</summary>
 internal static class FileDispatchDevelopment
 {
     internal static async Task PrepareAsync(FileDispatchSettings settings, IConfiguration configuration,
         IEnumerable<string> queues, CancellationToken ct)
     {
+        var names = queues.Distinct(StringComparer.Ordinal).ToArray();
         var publisher = new NpgsqlConnectionStringBuilder(settings.Publisher);
         var receiver = new NpgsqlConnectionStringBuilder(settings.Receiver);
         var bootstrap = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("postgres-bootstrap"));
@@ -36,7 +37,7 @@ internal static class FileDispatchDevelopment
 
         await using var connection = await settings.Broker.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        foreach (var queue in queues)
+        foreach (var queue in names)
         {
             await channel.QueueDeclareAsync("failed." + queue, true, false, false,
                 new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
@@ -49,9 +50,57 @@ internal static class FileDispatchDevelopment
                 ["x-dead-letter-strategy"] = "at-least-once"
             }, cancellationToken: ct);
         }
+
+        if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+        {
+            await settings.VerifyOriginAsync(ct);
+            await ActivateAsync(bootstrap.ConnectionString, names, ct);
+        }
+    }
+
+    internal static async Task RecoverAsync(string publisher, IEnumerable<ILocalDispatchRecovery> recoveries, CancellationToken ct)
+    {
+        // Solo al arrancar. Una sesión directa por copia serializa los descubrimientos del mismo origen.
+        // Se cierra también ante una falla. No se mantiene abierta durante el consumo de los avisos.
+        await using var db = DatabaseConnections.ForRoleValidation(publisher);
+        await db.OpenAsync(ct);
+        await using var gate = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended('dispatch:local:recovery',0))", db);
+        await gate.ExecuteNonQueryAsync(ct);
+        foreach (var recovery in recoveries)
+            await recovery.RecoverAsync(ct);
+    }
+
+    private static async Task ActivateAsync(string connection, string[] names, CancellationToken ct)
+    {
+        await using var db = new NpgsqlConnection(connection);
+        await db.OpenAsync(ct);
+        await using var tx = await db.BeginTransactionAsync(ct);
+        // Solo la generación inicial sin dueño. Un segundo arranque no cambia una reversión manual.
+        await using var gate = new NpgsqlCommand("SET LOCAL lock_timeout = '5s'", db);
+        await gate.ExecuteNonQueryAsync(ct);
+        await using var activate = new NpgsqlCommand("""
+            UPDATE dispatch.routes SET generation=generation+1, origin='local', rabbit=true
+            WHERE family=ANY($1) AND generation=1 AND origin IS NULL AND NOT rabbit
+            """, db);
+        activate.Parameters.AddWithValue(names);
+        await activate.ExecuteNonQueryAsync(ct);
+        await using var check = new NpgsqlCommand("""
+            SELECT count(*) FROM dispatch.routes WHERE family=ANY($1) AND origin='local'
+            """, db);
+        check.Parameters.AddWithValue(names);
+        if (await check.ExecuteScalarAsync(ct) is not long count || count != names.Length)
+            throw new InvalidOperationException("Missing local queue route or incompatible owner.");
+        await tx.CommitAsync(ct);
     }
 
     private const string Grants = """
+        -- Si muere el suplente en pg_advisory_lock, PostgreSQL en Linux detecta el cierre del socket
+        -- sin esperar a que el titular libere el lugar. Solo para el publicador de esta base local.
+        DO $setup$
+        BEGIN
+            EXECUTE format('ALTER ROLE file_publisher IN DATABASE %I SET client_connection_check_interval = ''30s''', current_database());
+        END
+        $setup$;
         GRANT USAGE ON SCHEMA dispatch TO file_publisher, file_receiver;
         GRANT SELECT ON dispatch.dispatch_owner TO file_publisher, file_receiver;
         GRANT SELECT(family,origin) ON dispatch.routes TO file_publisher, file_receiver;

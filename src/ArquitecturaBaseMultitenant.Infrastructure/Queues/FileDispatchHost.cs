@@ -1,12 +1,19 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
+
+/// <summary>Recuperación local al cambiar de transporte, una sola pasada por arranque, sin calendario.</summary>
+internal interface ILocalDispatchRecovery
+{
+    Task RecoverAsync(CancellationToken ct);
+}
 
 /// <summary>Un publicador por origen. Cada copia escucha solo las colas que puede consumir.</summary>
 internal sealed partial class FileDispatchHost(
@@ -25,7 +32,14 @@ internal sealed partial class FileDispatchHost(
         if (environment.IsDevelopment())
             await FileDispatchDevelopment.PrepareAsync(settings, configuration, subscriptions.Keys, cancellationToken);
 
-        await settings.VerifyOriginAsync(cancellationToken);
+        if (!configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+            await settings.VerifyOriginAsync(cancellationToken);
+        else
+        {
+            await using var scope = services.CreateAsyncScope();
+            await FileDispatchDevelopment.RecoverAsync(settings.Publisher,
+                scope.ServiceProvider.GetServices<ILocalDispatchRecovery>(), cancellationToken);
+        }
         _running = RunAsync(settings, subscriptions);
     }
 
@@ -33,7 +47,10 @@ internal sealed partial class FileDispatchHost(
     {
         var queues = new Dictionary<string, ushort>(StringComparer.Ordinal) { ["files"] = 2 };
         var additional = configuration["FileDispatch:AdditionalQueues"] ?? string.Empty;
-        foreach (var name in additional.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        var names = configuration.GetValue<bool>("FileDispatch:LocalCutover")
+            ? catalog.Listeners.Select(listener => listener.QueueName).Append(QueuesRegistration.WorkQueueName)
+            : additional.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        foreach (var name in names)
         {
             if (name == QueuesRegistration.WorkQueueName)
             {

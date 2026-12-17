@@ -1098,7 +1098,7 @@
     {
       "clave": "FileDispatch:AdditionalQueues",
       "grupo": "Colas y trabajos",
-      "descripcion": "Colas adicionales separadas por comas para el transporte optativo de RabbitMQ. Sin valor solo se suscribe a files. No cambia la ruta de escritura.",
+      "descripcion": "Colas adicionales separadas por comas cuando LocalCutover está apagado. Sin valor solo se suscribe a files. No cambia la ruta de escritura.",
       "tipo": "string",
       "defecto": "",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
@@ -1113,7 +1113,7 @@
     {
       "clave": "FileDispatch:Enabled",
       "grupo": "Colas y trabajos",
-      "descripcion": "Inicia el transporte de archivos y las colas adicionales configuradas para esta copia. En el AppHost también agrega RabbitMQ. La ruta de altas se cambia aparte en la base.",
+      "descripcion": "Inicia el transporte RabbitMQ. El AppHost local lo incluye por defecto. Fuera del corte local las rutas se cambian aparte en la base.",
       "tipo": "bool",
       "defecto": "false",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",
@@ -1121,6 +1121,21 @@
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
       "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",
+      "enLocal": "AppHost",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
+      "clave": "FileDispatch:LocalCutover",
+      "grupo": "Colas y trabajos",
+      "descripcion": "Solo en Development con RabbitMQ local. El AppHost lo activa por defecto. Suscribe el catálogo instalado y asigna las rutas iniciales sin dueño al origen local. Respeta las reversiones.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
