@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using RabbitMQ.Client;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
@@ -42,14 +43,7 @@ internal static class FileDispatchDevelopment
         {
             await channel.QueueDeclareAsync("failed." + queue, true, false, false,
                 new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
-            await channel.QueueDeclareAsync("dispatch." + queue, true, false, false, new Dictionary<string, object?>
-            {
-                ["x-queue-type"] = "quorum",
-                ["x-overflow"] = "reject-publish",
-                ["x-dead-letter-exchange"] = "",
-                ["x-dead-letter-routing-key"] = "failed." + queue,
-                ["x-dead-letter-strategy"] = "at-least-once"
-            }, cancellationToken: ct);
+            await DeclareAsync(channel, "dispatch." + queue, queue, ct);
         }
 
         if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
@@ -62,6 +56,16 @@ internal static class FileDispatchDevelopment
             }, ct);
         }
     }
+
+    internal static Task DeclareAsync(IChannel channel, string route, string queue, CancellationToken ct) =>
+        channel.QueueDeclareAsync(route, true, false, false, new Dictionary<string, object?>
+        {
+            ["x-queue-type"] = "quorum",
+            ["x-overflow"] = "reject-publish",
+            ["x-dead-letter-exchange"] = "",
+            ["x-dead-letter-routing-key"] = "failed." + queue,
+            ["x-dead-letter-strategy"] = "at-least-once"
+        }, cancellationToken: ct);
 
     internal static async Task RecoverAsync(string publisher, IEnumerable<ILocalDispatchRecovery> recoveries, CancellationToken ct)
     {

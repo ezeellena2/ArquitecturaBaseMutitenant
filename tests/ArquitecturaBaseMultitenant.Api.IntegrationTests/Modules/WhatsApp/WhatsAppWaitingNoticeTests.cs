@@ -45,6 +45,11 @@ public sealed class WhatsAppWaitingNoticeTests(ApiFactory factory)
         var chat = await TransferAsync(owner, customer, Id(team));
         await TransferAsync(owner, quiet, Id(silent));
 
+        // Esta copia recibe HTTP, pero Hangfire no debe enviar desde ella.
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
+        Assert.Empty(await EmailsAsync(host, account.Email.Value));
+
         await RunAsync(host);
         var email = Assert.Single(await EmailsAsync(host, account.Email.Value));
         // Tablero Mensajes, «Chats esperando»: el resumen con la organización, la espera, el botón a la bandeja y el pie.
@@ -82,7 +87,7 @@ public sealed class WhatsAppWaitingNoticeTests(ApiFactory factory)
     private static async Task RunAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunOnceAsync(Ct);
     }
 
     /// <summary>Los correos encolados para esa dirección; los que cifró otro host no se pueden leer y no son de esta prueba.</summary>

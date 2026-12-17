@@ -154,6 +154,10 @@ COMMIT;
 
 ## Rutas adicionales en laboratorio
 
+Con copias de distinta configuración, mantené al menos una que escuche `work` con `WhatsApp__ProcessInboundInBackground=true` para procesar los avisos de Flow y de chats en espera. Para pausar solo el consumo de archivos en una copia usá `Queues__FileWorkerEnabled=false`. La publicación sigue activa. Al cambiar estas opciones reiniciá la copia.
+
+Aspire prepara las colas auxiliares al suscribirse a `work`. En E10, antes de mezclar perfiles, aprovisioná `dispatch.work.whatsapp.resend-lost-flow-reply` y `dispatch.work.whatsapp.check-waiting-notices` como quorum durables con la misma política que `dispatch.work` y destino de fallidos `failed.work`. Permití publicar en ellas a todas las copias que consumen `work` y leerlas a las que procesan WhatsApp. Conservá el mismo origen y las diez familias de PostgreSQL. Actualizá primero una copia habilitada y retirala solo después de vaciar las auxiliares o dejar otra habilitada. Una versión anterior desconoce esas colas y no respeta ambos interruptores.
+
 Usar una base descartable con `QueueDispatchRoutes` y `DispatchTurnReservations`. Ninguna ruta cambia al aplicar las migraciones. El script para archivos sigue siendo independiente. Mantener dos copias compatibles con los modelos de mensaje y el esquema durante la prueba de relevo.
 
 1. Inventariar el historial, las entregas de RabbitMQ y las reservas de negocio, incluidos los programados. Drenar o conciliar los turnos de Redis antes del primer cambio. Retirar los escritores que no respeten la ruta y actualizar los lectores antes de emitir `forms.resume-activation`.

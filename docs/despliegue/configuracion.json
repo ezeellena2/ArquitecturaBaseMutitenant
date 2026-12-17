@@ -1336,6 +1336,21 @@
       "tarea": null
     },
     {
+      "clave": "Queues:FileWorkerEnabled",
+      "grupo": "Colas y trabajos",
+      "descripcion": "Si esta copia consume la cola de borrado de archivos. Puede seguir encolando borrados aunque esté desactivada.",
+      "tipo": "bool",
+      "defecto": "true",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Configuration/Background/QueueOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Configuration/Background/QueueOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Queues:KeyRingRetrySeconds",
       "grupo": "Colas y trabajos",
       "descripcion": "Espera antes de reintentar un mensaje cuando el anillo de claves no está disponible.",
@@ -3498,7 +3513,7 @@
     {
       "clave": "WhatsApp:ProcessInboundInBackground",
       "grupo": "WhatsApp",
-      "descripcion": "Si esta copia procesa los mensajes entrantes en segundo plano.",
+      "descripcion": "Si esta copia procesa en segundo plano las colas de WhatsApp, el reenvío de Flow perdido y los avisos de chats en espera.",
       "tipo": "bool",
       "defecto": "true",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",

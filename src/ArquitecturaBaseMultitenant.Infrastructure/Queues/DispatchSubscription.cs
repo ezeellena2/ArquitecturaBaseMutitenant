@@ -8,7 +8,8 @@ internal delegate Task<DispatchDecision> DispatchHandler(
     string origin, Guid lineage, string queue, Guid eventId, string contract, CancellationToken ct);
 
 /// <summary>Una suscripción explícita. El llamador solo habilita las colas que esta copia puede ejecutar.</summary>
-internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMetrics metrics, TimeProvider clock)
+internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMetrics metrics, TimeProvider clock,
+    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false)
 {
     public async Task RunAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
@@ -59,11 +60,13 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             if (!inFlight.TryEnter(ended.Task, ct)) return;
             try
             {
-                var valid = DispatchWire.TryRead(queue, delivery, out var pointer);
+                var valid = DispatchWire.TryRead(queue, delivery, out var pointer, workSubscriptions);
                 if (delivery.Redelivered) metrics.Redelivered.Add(1);
-                var decision = valid
-                    ? await handler(origin, pointer.Lineage, queue, pointer.Id, pointer.Contract, lifetime.Token)
-                    : new DispatchDecision(DispatchAction.Reject);
+                var decision = new DispatchDecision(DispatchAction.Reject);
+                if (valid)
+                    decision = queue == QueuesRegistration.WorkQueueName && workSubscriptions?.TryGetValue(pointer.Contract, out var enabled) == true && !enabled
+                        ? new DispatchDecision(DispatchAction.Forward)
+                        : await handler(origin, pointer.Lineage, queue, pointer.Id, pointer.Contract, lifetime.Token);
 
                 // Serializar escrituras por canal. Cada ACK confirma solo su entrega, incluso fuera de orden.
                 await serial.WaitAsync(lifetime.Token);
@@ -84,6 +87,8 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         };
         try
         {
+            if (queue == QueuesRegistration.WorkQueueName && workSubscriptions is not null)
+                await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
             await ended.Task.WaitAsync(ct);
         }
@@ -92,6 +97,18 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             // Un fallo vecino o el apagado no deben interrumpir un cierre durable que ya empezó.
             try { await inFlight.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), clock, CancellationToken.None); }
             catch (TimeoutException) { await lifetime.CancelAsync(); }
+        }
+    }
+
+    private async Task SubscribeWorkAsync(IChannel channel, AsyncEventingBasicConsumer consumer, CancellationToken ct)
+    {
+        foreach (var (contract, enabled) in workSubscriptions!)
+        {
+            var route = DispatchWire.WorkRoute(contract);
+            if (prepareLocal)
+                await FileDispatchDevelopment.DeclareAsync(channel, route, QueuesRegistration.WorkQueueName, ct);
+            if (enabled)
+                await channel.BasicConsumeAsync(route, false, consumer, ct);
         }
     }
 
@@ -131,7 +148,12 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
     private async Task CompleteAsync(DispatchWire pointer, DispatchDecision decision, IChannel intake,
         IChannel outbound, ulong tag, CancellationToken ct)
     {
-        if (decision.Action == DispatchAction.Defer)
+        if (decision.Action == DispatchAction.Forward)
+        {
+            // Confirmar la copia persistente antes del ACK. Si se corta en medio, se repite el mismo ID.
+            await (pointer with { Dedicated = true }).PublishAsync(outbound, null, ct);
+        }
+        else if (decision.Action == DispatchAction.Defer)
         {
             var due = decision.RetryAt ?? throw new InvalidOperationException("Missing retry deadline.");
             await pointer.PublishAsync(outbound, due > clock.GetUtcNow() ? due : null, ct);

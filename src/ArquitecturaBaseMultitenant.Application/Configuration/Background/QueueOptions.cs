@@ -11,6 +11,9 @@ public sealed class QueueOptions : IValidatableObject
     [Range(1, 64)]
     public int WorkParallelMessages { get; init; } = 4;
 
+    /// <summary>Permite producir borrados sin consumir la cola de archivos en esta copia.</summary>
+    public bool FileWorkerEnabled { get; init; } = true;
+
     [Range(1, 300)]
     public int KeyRingRetrySeconds { get; init; } = 30;
 

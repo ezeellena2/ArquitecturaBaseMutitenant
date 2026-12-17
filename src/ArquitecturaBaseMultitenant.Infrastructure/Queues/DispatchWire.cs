@@ -7,12 +7,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// <summary>Solo el puntero al registro viaja por RabbitMQ. La base conserva el contenido y el ámbito.</summary>
 internal readonly record struct DispatchWire(Guid Id, Guid Lineage, string Contract, string Queue)
 {
-    internal string Route => "dispatch." + Queue;
+    internal bool Dedicated { get; init; }
+    internal string Route => Dedicated ? WorkRoute(Contract) : "dispatch." + Queue;
+    internal static string WorkRoute(string contract) => "dispatch.work." + contract;
 
     internal bool IsValid => Id != Guid.Empty && Lineage != Guid.Empty && Contract is { Length: <= 255 } &&
         QueuedMessageDefinition.IsValidIdentity(Contract) && QueuedMessageDefinition.IsValidQueueName(Queue);
 
-    internal static bool TryRead(string queue, BasicDeliverEventArgs delivery, out DispatchWire pointer)
+    internal static bool TryRead(string queue, BasicDeliverEventArgs delivery, out DispatchWire pointer,
+        IReadOnlyDictionary<string, bool>? subscriptions = null)
     {
         pointer = default;
         var props = delivery.BasicProperties;
@@ -24,6 +27,9 @@ internal readonly record struct DispatchWire(Guid Id, Guid Lineage, string Contr
             return false;
 
         pointer = new DispatchWire(eventId, lineage, props.Type ?? string.Empty, queue);
+        if (queue == QueuesRegistration.WorkQueueName && delivery.RoutingKey != pointer.Route
+            && subscriptions?.GetValueOrDefault(pointer.Contract) == true)
+            pointer = pointer with { Dedicated = true };
         return pointer.IsValid && delivery.RoutingKey == pointer.Route;
     }
 

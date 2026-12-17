@@ -1,8 +1,10 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
@@ -14,13 +16,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 internal sealed class WhatsAppWaitingNoticeJob(
     IServiceScopeFactory scopes,
     TenantJobRunner tenants,
+    IOptions<WhatsAppOptions> options,
+    IEnumerable<IKeyRingReadiness> keyRings,
     TimeProvider clock) : IScheduledJob
 {
     public static string Id => "whatsapp.waiting-notice";
 
     public static string Cron => "*/15 * * * *";
 
-    public Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        if (options.Value.ProcessInboundInBackground && await keyRings.AllMatchAsync(cancellationToken))
+            await RunOnceAsync(cancellationToken);
+    }
 
     internal async Task RunOnceAsync(CancellationToken ct)
     {

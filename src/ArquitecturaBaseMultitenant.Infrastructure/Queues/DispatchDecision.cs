@@ -4,6 +4,7 @@ internal enum DispatchAction
 {
     Reject,
     Defer,
+    Forward,
     Ack
 }
 

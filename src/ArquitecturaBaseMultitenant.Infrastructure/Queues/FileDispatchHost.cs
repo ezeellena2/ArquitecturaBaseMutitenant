@@ -80,6 +80,7 @@ internal sealed partial class FileDispatchHost(
                 ?? throw new InvalidOperationException("Queue not registered on this host.");
             queues[name] = listener.IsEnabled?.Invoke(services) == false ? (ushort)0 : checked((ushort)listener.MaxParallelMessages);
         }
+        if (!options.Value.FileWorkerEnabled) queues["files"] = 0;
         return queues;
     }
 
@@ -88,7 +89,8 @@ internal sealed partial class FileDispatchHost(
         var token = _stop.Token;
         await using var source = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
-        var consumer = new DispatchSubscription(settings.Broker, metrics, clock);
+        var consumer = new DispatchSubscription(settings.Broker, metrics, clock, runner.SharedSubscriptions(catalog),
+            environment.IsDevelopment() || environment.IsEnvironment("Testing"));
         var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics,
             services.GetService<LocalQueueCutover>());
         var tasks = new List<Task> { publisher.RunAsync(token) };

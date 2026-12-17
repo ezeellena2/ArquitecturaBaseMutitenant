@@ -19,8 +19,7 @@ public sealed record QueuedMessageListenerRegistration(
     Func<IServiceProvider, bool>? IsEnabled = null);
 
 /// <summary>
-/// Interruptor por copia de un mensaje de la cola compartida (KAN-422): donde está apagado, la copia no lo consume y lo devuelve
-/// a la cola para otra copia sin gastar intentos de negocio (<see cref="QueuedMessageRunner"/>).
+/// Interruptor por copia. En work se deriva a una cola del contrato sin reservar ni gastar intentos de negocio.
 /// </summary>
 public sealed record QueuedMessageCopySwitch(Type MessageType, bool ConsumesHere);
 
@@ -75,7 +74,7 @@ public static class QueuesRegistration
 
     /// <summary>
     /// Declara qué copias consumen <typeparamref name="TMessage"/> de la cola compartida (la clave de configuración que lo apaga
-    /// por copia): las demás se lo devuelven a la cola en vez de confirmarlo sin hacer nada.
+    /// por copia). Las demás confirman el traspaso a RabbitMQ antes de reconocer la entrega original.
     /// </summary>
     public static IServiceCollection AddQueuedMessageCopySwitch<TMessage>(
         this IServiceCollection services,

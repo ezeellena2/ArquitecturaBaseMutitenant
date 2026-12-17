@@ -16,8 +16,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// sin gastar intento cuando falta el anillo de claves (<see cref="IKeyRingReadiness"/>), respeta la política para un
 /// <see cref="Result"/> fallido, registra solo el tipo de excepción y ejecuta
 /// <see cref="IQueuedMessageConsumer{TMessage}.GiveUpAsync"/> en un scope propio en el último intento. Un mensaje con su
-/// interruptor apagado en esta copia (<see cref="QueuedMessageCopySwitch"/>) no se consume: vuelve a la cola compartida para
-/// otra copia sin gastar intentos de negocio.
+/// interruptor apagado en esta copia (<see cref="QueuedMessageCopySwitch"/>) queda en RabbitMQ para una copia habilitada.
 /// </summary>
 public sealed partial class QueuedMessageRunner(
     TenantJobRunner tenantJobs,
@@ -29,7 +28,12 @@ public sealed partial class QueuedMessageRunner(
         LoggerMessage.DefineScope<Guid>("TenantId:{TenantId}");
 
     private readonly IKeyRingReadiness[] _keyRingChecks = [.. keyRingReadiness];
-    private readonly HashSet<Type> _notConsumedHere = [.. copySwitches.Where(static value => !value.ConsumesHere).Select(static value => value.MessageType)];
+    private readonly Dictionary<Type, bool> _switches = copySwitches.GroupBy(entry => entry.MessageType)
+        .ToDictionary(group => group.Key, group => group.All(entry => entry.ConsumesHere));
+
+    internal IReadOnlyDictionary<string, bool> SharedSubscriptions(QueuedMessageCatalog catalog) =>
+        catalog.All.Where(definition => definition.Queue == QueuesRegistration.WorkQueueName && _switches.ContainsKey(definition.MessageType))
+            .ToDictionary(definition => definition.Identity, ConsumesHere, StringComparer.Ordinal);
 
     internal async Task<bool> CanDispatchAsync(QueuedMessageDefinition definition, CancellationToken ct)
     {
@@ -44,7 +48,7 @@ public sealed partial class QueuedMessageRunner(
         }
     }
 
-    private bool ConsumesHere(QueuedMessageDefinition definition) => !_notConsumedHere.Contains(definition.MessageType);
+    private bool ConsumesHere(QueuedMessageDefinition definition) => _switches.GetValueOrDefault(definition.MessageType, true);
 
     private async Task<bool> IsReadyAsync(QueuedMessageDefinition definition, CancellationToken ct) =>
         !definition.RequiresKeyRing || await _keyRingChecks.AllMatchAsync(ct);

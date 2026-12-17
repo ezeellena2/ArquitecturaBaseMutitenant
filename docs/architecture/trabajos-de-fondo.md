@@ -26,13 +26,15 @@ flowchart LR
   Reintento --> Turno
 ```
 
-Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores de consumo de una copia permiten que otra se encargue de los mensajes.
+Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp, los dos avisos de WhatsApp en `work` y la ejecución programada de «Chats esperando». `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
+
+En `work` también llega la recuperación de cuenta. Si la copia atiende esa cola y tiene WhatsApp apagado, deriva cada aviso de WhatsApp a una cola del contrato en RabbitMQ antes de consultar PostgreSQL. Confirma el original después de que el broker acepta la misma referencia. Solo las copias habilitadas escuchan esas colas adicionales, en la misma conexión y con el mismo límite de ejecución de `work`. Si todas están apagadas, los avisos esperan allí. Una reentrega conserva la identidad del efecto. La espera de `Queues:KeyRingRetrySeconds` sigue aplicando cuando faltan claves en una copia habilitada.
 
 | Lugar | Lugares por copia | Qué atiende | Plazo si el mensaje no declara otro |
 |---|---|---|---|
 | Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s |
 | Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
-| Cola `files` | 2 | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados (`KAN-698`) | 60 s |
 | Cola `whatsapp` | 2 | adjuntos del chat, avisos de formularios, difusiones, sincronización de plantillas y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
