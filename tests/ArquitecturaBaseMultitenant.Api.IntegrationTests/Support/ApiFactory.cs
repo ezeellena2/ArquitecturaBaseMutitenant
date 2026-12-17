@@ -40,6 +40,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         $"mt-tests-{Guid.NewGuid():N}");
     private string? _sharedDatabase;
     private SharedRabbit? _dispatch;
+    internal IEnumerable<KeyValuePair<string, string?>> DispatchSettings => _dispatch is null ? [] : _dispatch.Configuration;
 
     public bool ManualDispatch { get; init; }
 
@@ -220,7 +221,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // `dotnet test` se queda sin memoria al armar la salida. Los tests que miran el SQL usan sus interceptores.
         builder.UseSetting("Logging:Console:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("Files:RootPath", Path.Combine(_pickupDirectory, "private-files"));
-        _dispatch?.Configure(builder);
+        foreach (var (key, value) in DispatchSettings) builder.UseSetting(key, value);
         builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://localhost:5174/auth/callback");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");

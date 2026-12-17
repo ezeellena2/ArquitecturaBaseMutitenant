@@ -31,6 +31,8 @@ public static class RecorridoApiHost
                 // No user-secrets, Development JSON ni variables de proveedores: sólo las conexiones explícitas.
                 configuration.Sources.Clear();
                 configuration.AddJsonFile(Path.Combine(content, "appsettings.json"), optional: false);
+                // Restituir solo el transporte descartable del recorrido, sin heredar credenciales del entorno.
+                configuration.AddInMemoryCollection(factory.DispatchSettings);
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:postgres-bootstrap"] = factory.BootstrapConnectionString,

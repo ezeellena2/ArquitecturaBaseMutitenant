@@ -5,7 +5,6 @@ using System.Text;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using RabbitMQ.Client;
@@ -91,16 +90,15 @@ internal sealed class SharedRabbit(string name, FileDispatchSettings settings, s
         }.ConnectionString;
     }
 
-    internal void Configure(IWebHostBuilder builder)
+    internal IReadOnlyDictionary<string, string?> Configuration { get; } = new Dictionary<string, string?>
     {
-        builder.UseSetting("FileDispatch:Enabled", "true");
-        builder.UseSetting("FileDispatch:Origin", settings.Origin);
-        builder.UseSetting("FileDispatch:AdditionalQueues", string.Join(',', queues.Where(x => x != "files")));
-        builder.UseSetting("ConnectionStrings:file-broker",
-            $"amqp://integration:{Password}@{settings.Broker.HostName}:{settings.Broker.Port}/{name}");
-        builder.UseSetting("ConnectionStrings:file-publisher", settings.Publisher);
-        builder.UseSetting("ConnectionStrings:file-receiver", settings.Receiver);
-    }
+        ["FileDispatch:Enabled"] = "true",
+        ["FileDispatch:Origin"] = settings.Origin,
+        ["FileDispatch:AdditionalQueues"] = string.Join(',', queues.Where(x => x != "files")),
+        ["ConnectionStrings:file-broker"] = $"amqp://integration:{Password}@{settings.Broker.HostName}:{settings.Broker.Port}/{name}",
+        ["ConnectionStrings:file-publisher"] = settings.Publisher,
+        ["ConnectionStrings:file-receiver"] = settings.Receiver
+    };
 
     public async ValueTask DisposeAsync()
     {
