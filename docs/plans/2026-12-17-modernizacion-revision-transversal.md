@@ -2,13 +2,13 @@
 
 **Estado:** insumo · se retira cuando las tareas de diseño y pruebas que siguen queden cubiertas en las etapas responsables. Corte del 17/12/2026. V3F y V3 aprobadas en diseño. La revisión cubre el Estudio de diseño y los documentos de producto.
 
-[Plan de modernización](2026-12-16-modernizacion-visual.md) · [Inventario por ID](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/modernizacion.md) · [Circuitos y responsables visuales](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/revision-transversal.md) · [Notificaciones](2026-12-17-notificaciones-revision-transversal.md) · [Soporte](2026-12-17-soporte-v3f-diseno.md)
+[Plan de modernización](2026-12-16-modernizacion-visual.md) · [Inventario por ID](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/modernizacion.md) · [Circuitos y responsables visuales](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/revision-transversal.md) · [Notificaciones](2026-12-17-notificaciones-revision-transversal.md) · [Soporte](2026-12-17-soporte-v3f-diseno.md)
 
 ## Qué puede tomarse como referencia
 
 | Corte | Decisión | Condición de uso |
 | --- | --- | --- |
-| V0–V1D | 13 parejas aprobadas | Conservar precio, fecha efectiva, continuidad, salida y revisión humana. V1E es la biblioteca de patrones. Aplicar la salvedad de F4. |
+| V0–V1D | 13 parejas aprobadas | Conservar precio, fecha efectiva, continuidad, salida y revisión humana. V1E es la biblioteca de patrones. Repetir en F4 la separación de O06 y O07 de V3G. |
 | V2 | 160 parejas aprobadas | Organización, Empresa, Plataforma y Persona conservan sus facultades. No unificar la autorización de una tarea porque se vea parecida en otro acceso. |
 | V3A | 56 parejas aprobadas | Distinguir las conversaciones personales, la atención de Organización, los permisos de envío y el presupuesto del Asistente. |
 | V3B–E | 61 parejas aprobadas | Rigen los contratos de N0–N12. Conservar las decisiones de 06 y 41, el seguimiento por objeto y canal, la evidencia por destino y la recuperación. |
@@ -20,19 +20,19 @@ En total son 308 parejas, 616 tableros de producto y 2464 combinaciones iniciale
 
 | Prioridad y alcance | Diferencia y consecuencia | Tratamiento y prueba de salida |
 | --- | --- | --- |
-| Antes de F4 de MS · O06 | El selector de M-MS-Suscribir no ofrece Suscripto aunque la muestra guarda el texto. La vuelta sin confirmación y el alta efectiva pueden confundirse al preparar el teléfono. | Diseño completa el ejemplo de alta confirmada. [F4](2026-12-16-etapa-ms-modulos-y-suscripciones.md) contrasta pendiente frente a confirmada, cambio de cuenta y recarga. Conservar el identificador del intento y evitar una segunda alta. |
-| Antes de F4 de MS · O07 | En móvil falta Cambiando la tarjeta entre la edición y el resultado. Tiene 18 estados frente a 20 del escritorio. | Exigir una variante con la operación en curso, acción protegida y salida segura. Probar doble toque, pérdida de red y regreso al contrato vigente. O07 se mantiene separado del alta alojada. |
-| Antes de usar los botones de V2 en el front | Seis ejemplos móviles de Configuración, WhatsApp de Plataforma y tareas o errores tienen una altura visual de 36 px sin respuesta en los dos extremos de un blanco vertical de 44 px. | Revisar [los seis IDs](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/revision-transversal.md#diferencias-que-requieren-atención) y los consumidores de la pieza. Probar cada borde con acciones contiguas en 320 y 390. Verificar que el pie, el teclado y el desplazamiento no redirijan el toque. Conservar la composición aprobada. |
+| V3G · O06 resuelto en diseño | M-MS-Suscribir permite elegir Suscripto y conserva el caso Pago sin confirmar. | [F4](2026-12-16-etapa-ms-modulos-y-suscripciones.md) debe comparar confirmación, regreso incierto, cambio de cuenta y recarga sin una segunda alta. |
+| V3G · O07 resuelto en diseño | Cambiando la tarjeta mantiene el contrato visible, muestra progreso y desactiva el cambio. Ambos tamaños ofrecen 20 estados. | En F4 probar doble toque, pérdida de red y retorno al contrato. El alta alojada y la sustitución conservan contratos distintos. |
+| V3G · V2C, V2D y V2E resuelto en diseño | Los seis controles conservan 36 px visibles y una superficie táctil de 44 px de alto. | [Pasos 09 a 14](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v3g). Repetir con teclado, lector de pantalla y desplazamiento. Comprobar que la acción vecina conserva su propio destino. |
 | Soporte 05 · resuelto en la maqueta | El enlace de la novedad agrupada perdía superficie táctil al caber en una línea. | Se amplió el toque dentro del margen sin agrandar el botón visible. Al implementar F2 repetir con traducción, dos líneas y acceso por teclado. La apertura del aviso no constituye un acuse de solución. |
 | Celular y diálogos · resuelto en la promoción | Al pasar del visor a la carpeta del Estudio el orden de estilos modificaba la tipografía móvil y dos diálogos. | Se reprodujo el orden del visor. En 07 conservar cámara y galería en celular. En 10 conservar Cancelar como acción inicial, el alcance local y el retorno de foco. La comparación detectó variación del borde de Cancelar en cuatro vistas, sin cambio de textos ni geometría. |
 | Inventario · resuelto | Faltaban las 14 parejas más recientes de IA y cuatro recorridos en el recuento anterior. Las comparaciones podían mezclar la propuesta de IA con V2G y V6. | Quedaron incluidas como propuesta independiente. Al revisar la siguiente tanda volver a contrastar los manifiestos, las páginas y los recorridos por ID y propiedad. |
 | Comprobación de recorte | El dibujo de fondo de seis cabeceras MS excede su contenedor. | Se conserva el recorte del SVG. Revisar por separado que nombres, controles, datos y foco permanezcan dentro del área disponible. |
 
-Las diferencias de MS y V2 se mantienen visibles para la próxima intervención sobre esas familias. La aprobación de Soporte no altera el checkout, los permisos, el diseño del resto ni los estilos globales de producción.
+Los ocho ajustes de V3G son de presentación. En el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/revision-transversal.md) se verifican con los ejemplos de la biblioteca sin alterar permisos, proveedor ni componentes de producción.
 
 ## Doce circuitos de aceptación
 
-Los [66 pasos por dispositivo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/revision-transversal.md#recorrido-entre-áreas) comparten estados de las familias aprobadas. Una escena ilustra la decisión que ve una persona. La prueba funcional debe transportar el contexto autorizado entre pantallas reales y descartar el anterior cuando corresponda.
+Los [66 pasos por dispositivo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/revision-transversal.md#recorrido-entre-áreas) comparten estados de las familias aprobadas. Una escena ilustra la decisión que ve una persona. La prueba funcional debe transportar el contexto autorizado entre pantallas reales y descartar el anterior cuando corresponda.
 
 | Pasos | Preparación y acción | Resultado observable y prueba negativa |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Los [66 pasos por dispositivo](https://github.com/ezeellena2/ArquitecturaBaseMut
 
 ## Siguientes tandas de diseño
 
-El orden sugerido trabaja sobre el [inventario completo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/modernizacion.md). Antes de dibujar cada tarea, relacionar sus fuentes de escritorio y teléfono, las versiones históricas, el acceso, los permisos y el anfitrión. Colocar los casos nuevos en propuestas separadas. La relación por nombre encuentra 166 pares y otros 79 tableros en V4–V6. No deducir que falten 79 pantallas.
+Consultar las [97 tareas con sus fuentes](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/inventario-v4.md) y la [distribución de adaptaciones](2026-12-16-modernizacion-visual.md#v4-por-tarea-y-acceso). El orden sugerido trabaja sobre el [inventario completo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/modernizacion.md). Antes de dibujar cada tarea, relacionar sus fuentes de escritorio y teléfono, las versiones históricas, el acceso, los permisos y el anfitrión. Colocar los casos nuevos en propuestas separadas. La relación por nombre encuentra 166 pares y otros 79 tableros en V4–V6. No deducir que falten 79 pantallas.
 
 | Frente | Conjunto para comparar | Cruce prioritario antes de aprobar |
 | --- | --- | --- |

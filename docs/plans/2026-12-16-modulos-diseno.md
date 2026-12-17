@@ -81,6 +81,8 @@ La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/
 
 **Aprobado el 16/12/2026.** En Organización, Lucía Fernández de Grupo Delta tiene `modules.manage`. La acción del menú abre `MS-Suscribir` o `M-MS-Suscribir`. Se conserva el acceso Business y la navegación a Módulos. La aprobación reemplaza solo la presentación del alta de la pantalla 02. La sustitución de tarjeta con contrato vigente es O07.
 
+**V3G · 17/12/2026.** [Escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-telefono.json) mantienen 20 estados de MS-Suscribir y M-MS-Suscribir en el mismo orden. En 02 y 03 comparar el regreso sin constancia del alta y Suscripto. En 05 a 07 revisar tarjeta vigente, Cambiando la tarjeta y rechazo. En espera se mantiene el contrato y queda inhabilitado otro envío. Los pasos 05–08 del recorrido original MS conservan su numeración. Los ejemplos de Diseño no procesan pagos.
+
 | Marca | Escritorio | Celular |
 | --- | --- | --- |
 | Genérico | [1440 × 900](http://127.0.0.1:4201/?tablero=MS-Suscribir&marca=generico) | [390 × 844](http://127.0.0.1:4201/?tablero=M-MS-Suscribir&marca=generico) |
