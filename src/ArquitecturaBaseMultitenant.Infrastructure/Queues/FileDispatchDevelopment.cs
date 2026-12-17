@@ -22,18 +22,13 @@ internal static class FileDispatchDevelopment
 
         bootstrap.Database = publisher.Database;
         bootstrap.Pooling = false;
-        await using (var db = new NpgsqlConnection(bootstrap.ConnectionString))
+        await ConfigureAsync(bootstrap.ConnectionString, async db =>
         {
-            await db.OpenAsync(ct);
-            await using var tx = await db.BeginTransactionAsync(ct);
-            await using var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('dispatch:setup',0))", db);
-            await gate.ExecuteNonQueryAsync(ct);
             await DatabaseBootstrapExtensions.EnsureRoleAsync(db, "file_publisher", publisher.Password, ct);
             await DatabaseBootstrapExtensions.EnsureRoleAsync(db, "file_receiver", receiver.Password, ct);
             await using var prepare = new NpgsqlCommand(Grants, db);
             await prepare.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);
-        }
+        }, ct);
 
         await using var connection = await settings.Broker.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
@@ -54,7 +49,7 @@ internal static class FileDispatchDevelopment
         if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
         {
             await settings.VerifyOriginAsync(ct);
-            await ActivateAsync(bootstrap.ConnectionString, names, ct);
+            await ConfigureAsync(bootstrap.ConnectionString, db => ActivateAsync(db, names, ct), ct);
         }
     }
 
@@ -70,11 +65,20 @@ internal static class FileDispatchDevelopment
             await recovery.RecoverAsync(ct);
     }
 
-    private static async Task ActivateAsync(string connection, string[] names, CancellationToken ct)
+    // El broker se prepara entre las dos operaciones, sin retener conexiones ni bloqueos de PostgreSQL.
+    private static async Task ConfigureAsync(string connection, Func<NpgsqlConnection, Task> configure, CancellationToken ct)
     {
         await using var db = new NpgsqlConnection(connection);
         await db.OpenAsync(ct);
         await using var tx = await db.BeginTransactionAsync(ct);
+        await using var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('dispatch:setup',0))", db);
+        await gate.ExecuteNonQueryAsync(ct);
+        await configure(db);
+        await tx.CommitAsync(ct);
+    }
+
+    private static async Task ActivateAsync(NpgsqlConnection db, string[] names, CancellationToken ct)
+    {
         // Solo la generación inicial sin dueño. Un segundo arranque no cambia una reversión manual.
         await using var gate = new NpgsqlCommand("SET LOCAL lock_timeout = '5s'", db);
         await gate.ExecuteNonQueryAsync(ct);
@@ -90,7 +94,6 @@ internal static class FileDispatchDevelopment
         check.Parameters.AddWithValue(names);
         if (await check.ExecuteScalarAsync(ct) is not long count || count != names.Length)
             throw new InvalidOperationException("Missing local queue route or incompatible owner.");
-        await tx.CommitAsync(ct);
     }
 
     private const string Grants = """
