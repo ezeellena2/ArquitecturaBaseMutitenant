@@ -44,6 +44,15 @@ public sealed partial class FileTransportCutoverTests
         await RejectAsync(1, "rabbitmq", lineage);
         await RejectAsync(1, "wolverine", lineage);
         await RejectAsync(2, "rabbitmq", lineage);
+        var plan = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
+        // Como el publicador, usar una sesión directa. Devolverla al pool no cierra el socket.
+        await using (var session = DatabaseConnections.ForRoleValidation(app.AdminConnectionString))
+        {
+            await session.OpenAsync(ct);
+            await plan.InspectAsync(session, ct);
+            await plan.ProtectAsync(session, ct);
+            await RejectAsync(2, "wolverine", lineage);
+        }
         await ChangeAsync(2, "wolverine", lineage);
         await RejectAsync(2, "wolverine", lineage);
         await using var route = admin.CreateCommand("""
@@ -74,6 +83,62 @@ public sealed partial class FileTransportCutoverTests
             await apply.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task File_listener_drains_a_released_file_without_an_envelope_before_retirement(bool organization)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var ct = timeout.Token;
+        await using var app = new ApiFactory { BackgroundJobs = false };
+        await app.InitializeAsync();
+        var store = new FailingStore();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var tenant = organization ? Tenant.CreateBusiness("File recovery", requiresApproval: false) : null;
+        if (tenant is not null) Assert.True(tenant.Activate().IsSuccess);
+        using var access = tenant is null ? null : services.GetRequiredService<ITenantScope>().Enter(tenant.Id);
+        var work = services.GetRequiredService<IUnitOfWork>();
+        var writer = services.GetRequiredService<StoredFileWriter>();
+        var key = Guid.NewGuid().ToString("N");
+        var file = await work.ExecuteInTransactionAsync(_ =>
+        {
+            if (tenant is not null) services.GetRequiredService<ApplicationDbContext>().Tenants.Add(tenant);
+            return Task.FromResult(Result.Success(writer.Add(new VerifiedFile("probe", key, null, "file.bin",
+                "application/octet-stream", 1, new string('a', 64), null, null, tenant?.Id)).Id));
+        }, CommitPolicy.OnSuccess, ct);
+
+        // Simula una baja histórica cuyo sobre ya no está en ninguna bandeja. El primer rescate
+        // sube el contador antes de elegir el transporte, incluso si ahora la ruta es RabbitMQ.
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var repo = services.GetRequiredService<IStoredFileRepository>();
+        var released = await work.ExecuteInTransactionAsync(async token =>
+            Result.Success(await repo.MarkReleasedAsync([file.Value], now, token)), CommitPolicy.OnSuccess, ct);
+        Assert.Equal(file.Value, Assert.Single(released.Value));
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        await using var db = await admin.OpenConnectionAsync(ct);
+        var plan = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>());
+        await plan.InspectAsync(db, ct);
+        Assert.DoesNotContain("files", plan.Retired);
+
+        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        var cleanup = services.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IStoredFileCleanupService>();
+        Assert.Equal(1, (await cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct)).Value);
+        await WaitForAsync(admin, """
+            SELECT count(*)=1 FROM messaging.wolverine_incoming_envelopes
+            WHERE message_type='files.delete-stored-files' AND status='Handled'
+            """, null, ct);
+        Assert.Equal(1, store.Calls[key]);
+        Assert.Equal(0, (await cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct)).Value);
+        await plan.InspectAsync(db, ct);
+        Assert.Contains("files", plan.Retired);
+        await using var copies = admin.CreateCommand("SELECT count(*) FROM dispatch.file_history");
+        Assert.Equal(0L, await copies.ExecuteScalarAsync(ct));
     }
 
     [Fact]
@@ -111,6 +176,14 @@ public sealed partial class FileTransportCutoverTests
         var batch = Assert.IsType<Guid>(await original.ExecuteScalarAsync(ct));
         Task<DispatchDecision> DeliverAsync(Guid id) =>
             receiver.ReceiveAsync("local", lineage, "files", id, "files.delete-stored-files", ct);
+
+        // Un lote pendiente con propietario RabbitMQ no necesita la escucha anterior.
+        await using (var db = await admin.OpenConnectionAsync(ct))
+        {
+            var plan = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>());
+            await plan.InspectAsync(db, ct);
+            Assert.Contains("files", plan.Retired);
+        }
 
         // Ni una discrepancia del índice ni un cuerpo trucado autorizan borrar un subconjunto.
         await using var corrupt = admin.CreateCommand("UPDATE dispatch.file_members SET file_id=$1 WHERE file_id=$2");

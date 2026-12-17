@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -41,8 +42,16 @@ public sealed partial class FileTransportCutoverTests
         seed.Parameters.AddWithValue("publication", catalog.All.First(x => x.Queue == "formpublications").Identity);
         await seed.ExecuteNonQueryAsync(ct);
         await plan.InspectAsync(db, ct);
-        Assert.Equal(["whatsappassistant", "whatsappinbound", "whatsapptranscription"],
+        Assert.Equal(["files", "whatsappassistant", "whatsappinbound", "whatsapptranscription"],
             plan.Retired.Order(StringComparer.Ordinal));
+
+        await using var scheduled = new NpgsqlCommand("""
+            INSERT INTO messaging.wolverine_queue_files_scheduled(id,body,message_type,execution_time)
+            VALUES(gen_random_uuid(),'','files.delete-stored-files',now()+interval '1 day')
+            """, db);
+        await scheduled.ExecuteNonQueryAsync(ct);
+        await plan.InspectAsync(db, ct);
+        Assert.DoesNotContain("files", plan.Retired);
 
         await using var unknown = new NpgsqlCommand("""
             UPDATE messaging.wolverine_outgoing_envelopes SET message_type='unknown'
@@ -79,7 +88,7 @@ public sealed partial class FileTransportCutoverTests
 
         config["FileDispatch:LocalCutover"] = "true";
         await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
-        Assert.Equal(["work"], cutover.Retired);
+        Assert.Equal(["files", "work"], cutover.Retired.Order(StringComparer.Ordinal));
         Assert.Equal(2L, await active.ExecuteScalarAsync(ct));
         await using var listener = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(publisher) { Pooling = false }.ConnectionString);
         await listener.OpenAsync(ct);
@@ -95,11 +104,30 @@ public sealed partial class FileTransportCutoverTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));
         await listener.CloseAsync();
         await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
-        Assert.Empty(cutover.Retired);
+        Assert.Equal(["files"], cutover.Retired);
         Assert.Equal(1L, await active.ExecuteScalarAsync(ct));
         await using var previous = db.CreateCommand("""
             SELECT NOT rabbit AND generation=3 AND origin='local' FROM dispatch.routes WHERE family='work'
             """);
         Assert.Equal(true, await previous.ExecuteScalarAsync(ct));
+
+        // La réplica reducida mantiene archivos en RabbitMQ aunque work haya vuelto a Wolverine.
+        await using var host = app.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("FileDispatch:Enabled", "true");
+            builder.UseSetting("FileDispatch:Origin", "local");
+            builder.UseSetting("ConnectionStrings:file-broker", $"amqp://files:{password}@{factory.HostName}:{factory.Port}");
+            builder.UseSetting("ConnectionStrings:file-publisher", publisher);
+            builder.UseSetting("ConnectionStrings:file-receiver", receiver);
+            builder.ConfigureTestServices(services => services.AddSingleton(cutover));
+        });
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        var sample = await ReleaseAsync(host.Services, TimeSpan.FromSeconds(1), timeout.Token);
+        await WaitForAsync(db, """
+            SELECT count(*)=1 FROM dispatch.file_history
+            WHERE origin='local' AND contract='files.delete-stored-files' AND status='done'
+            """, null, timeout.Token);
+        await AssertFileAsync(host.Services, sample, false, ct);
     }
 }

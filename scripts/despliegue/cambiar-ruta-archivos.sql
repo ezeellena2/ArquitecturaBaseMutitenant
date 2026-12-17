@@ -9,6 +9,13 @@ BEGIN
     SELECT db, origin, lineage_id, generation, target
     INTO STRICT request FROM pg_temp.file_cutover;
 
+    -- La misma protección que en cambiar-ruta-cola.sql, también para la copia suplente.
+    IF request.origin = 'local' AND request.target = 'wolverine' THEN
+        IF NOT pg_try_advisory_xact_lock(hashtextextended('dispatch:local:retired:files',0)) THEN
+            RAISE EXCEPTION 'Stop local replicas with retired Wolverine listeners before rollback';
+        END IF;
+    END IF;
+
     UPDATE dispatch.routes AS r
        SET generation = r.generation + 1,
            rabbit = (request.target = 'rabbitmq'),

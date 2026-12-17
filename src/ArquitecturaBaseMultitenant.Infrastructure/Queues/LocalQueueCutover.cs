@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -7,7 +8,7 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
 {
     private static readonly string[] Candidates =
     [
-        "work", "outbox", "assistant", "forms", "formpublications",
+        "files", "work", "outbox", "assistant", "forms", "formpublications",
         "whatsappassistant", "whatsappinbound", "whatsapptranscription"
     ];
 
@@ -46,6 +47,9 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
             WHERE NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name})
               AND NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name}_scheduled)
             """));
+        // El rescate incrementa CleanupAttempts antes de llamar a route_files. Incluso una baja
+        // con cero intentos y sin sobre puede producir un envío histórico cuando venza su espera.
+        // file_history incluye tanto encargos individuales como miembros de lotes.
         await using var check = new NpgsqlCommand($"""
             WITH pending AS (
                 SELECT message_type FROM messaging.wolverine_incoming_envelopes WHERE status <> 'Handled'
@@ -54,10 +58,23 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
             ), blocked AS (
                 SELECT DISTINCT c.family FROM pending p
                 LEFT JOIN unnest($1::text[], $2::text[]) c(identity_name, family) ON c.identity_name=p.message_type
+            ), released AS (
+                SELECT "Id" AS id, "TenantId" AS tenant_id FROM tenant."StoredFiles"
+                WHERE "ReleasedAtUtc" IS NOT NULL AND "CleanupAttempts" < {StoredFileCleanupPolicy.MaxRescueAttempts}
+                UNION ALL
+                SELECT "Id", NULL::uuid FROM platform."PlatformStoredFiles"
+                WHERE "ReleasedAtUtc" IS NOT NULL AND "CleanupAttempts" < {StoredFileCleanupPolicy.MaxRescueAttempts}
             )
             SELECT r.family FROM dispatch.routes r JOIN ({empty}) ready USING (family)
             WHERE r.origin='local' AND r.rabbit
               AND NOT EXISTS (SELECT FROM blocked b WHERE b.family IS NULL OR b.family=r.family)
+              AND (r.family <> 'files' OR NOT EXISTS (
+                  SELECT FROM released f WHERE NOT EXISTS (
+                      SELECT FROM dispatch.file_history h
+                      WHERE h.origin=r.origin AND h.file_id=f.id AND h.tenant_id IS NOT DISTINCT FROM f.tenant_id
+                        AND h.contract='files.delete-stored-files'
+                  )
+              ))
             """, db);
         check.Parameters.AddWithValue(catalog.All.Select(x => x.Identity).ToArray());
         check.Parameters.AddWithValue(catalog.All.Select(x => x.Queue).ToArray());
