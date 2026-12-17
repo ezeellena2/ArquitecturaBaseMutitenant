@@ -3,15 +3,17 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Tracing;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 /// <summary>
 /// KAN-690: un pedido que encola un mensaje se sigue hasta el trabajo de fondo que lo procesa. El consumidor corre en la
-/// misma traza (<c>TraceId</c>) que el pedido, porque Wolverine guarda el contexto en el sobre y lo retoma al recibirlo.
+/// misma traza (<c>TraceId</c>) que el pedido, a través del evento almacenado y del receptor de RabbitMQ.
 /// </summary>
 public sealed class RequestTraceToConsumerTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -30,36 +32,34 @@ public sealed class RequestTraceToConsumerTests(ApiFactory factory) : IClassFixt
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(tracker);
-            services.AddSingleton<IQueuedMessageContributor, TraceProbeContributor>();
-            services.AddScoped<IQueuedMessageConsumer<TraceProbeMessage>, TraceProbeConsumer>();
+            services.RemoveAll<IQueuedMessageConsumer<NotifyAccountRecovery>>();
+            services.AddScoped<IQueuedMessageConsumer<NotifyAccountRecovery>, TraceProbeConsumer>();
         }));
         using var client = host.CreateClient();
         var traceId = ActivityTraceId.CreateRandom();
-        var itemId = Guid.NewGuid();
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/test/trace/{itemId}");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/test/trace");
         request.Headers.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01");
         using var response = await client.SendAsync(request, Ct);
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync(Ct)}");
 
-        var consumed = await tracker.WaitForAsync(itemId).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var consumed = await tracker.NextAsync(Ct);
         Assert.Equal(traceId, consumed);
 
         // Control: encolado fuera de un pedido, el consumidor corre en otra traza; la del pedido viene del sobre.
-        var unrelatedId = Guid.NewGuid();
         Activity.Current = null;
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var queue = scope.ServiceProvider.GetRequiredService<IMessageQueue>();
             var sent = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async inner =>
             {
-                await queue.SendAsync(new TraceProbeMessage(null, unrelatedId), inner);
+                await queue.SendAsync(new NotifyAccountRecovery(), inner);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(sent.IsSuccess);
         }
 
-        var unrelated = await tracker.WaitForAsync(unrelatedId).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var unrelated = await tracker.NextAsync(Ct);
         Assert.NotNull(unrelated);
         Assert.NotEqual(traceId, unrelated);
     }

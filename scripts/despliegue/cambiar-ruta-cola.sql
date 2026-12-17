@@ -10,9 +10,9 @@ BEGIN
 
     -- En Aspire las API pueden haber omitido esta escucha al arrancar. Cada sesión de publicación
     -- protege sus familias, incluida la del suplente. Detener esas copias antes de volver.
-    IF request.origin = 'local' AND request.target = 'wolverine' THEN
+    IF request.origin = 'local' AND request.target = 'pause' THEN
         IF NOT pg_try_advisory_xact_lock(hashtextextended('dispatch:local:retired:' || request.family,0)) THEN
-            RAISE EXCEPTION 'Stop local replicas with retired Wolverine listeners before rollback';
+            RAISE EXCEPTION 'Stop local replicas before pausing producers';
         END IF;
     END IF;
 
@@ -27,7 +27,7 @@ BEGIN
        AND (r.origin IS NULL OR r.origin = o.origin)
        AND r.generation = request.generation
        AND ((request.target = 'rabbitmq' AND NOT r.rabbit)
-         OR (request.target = 'wolverine' AND r.rabbit));
+         OR (request.target = 'pause' AND r.rabbit));
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Invalid queue, target, origin, lineage, database or generation';

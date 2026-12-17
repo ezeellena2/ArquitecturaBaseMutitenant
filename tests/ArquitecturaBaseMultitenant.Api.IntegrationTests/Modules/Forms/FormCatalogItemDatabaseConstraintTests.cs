@@ -137,7 +137,7 @@ public sealed class FormCatalogItemDatabaseConstraintTests(ApiFactory factory)
     [Fact]
     public async Task Migration_up_backfills_existing_rows_and_down_restores_previous_schema_without_data_loss()
     {
-        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await using var isolated = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await isolated.InitializeAsync();
         using var _ = isolated.CreateClient();
 

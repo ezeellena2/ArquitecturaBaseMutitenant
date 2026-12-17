@@ -2,15 +2,19 @@
 
 **Estado:** vigente · **Programada:** parcial (E10) · **Aceptada:** 2026-12-15
 
-Implementación por etapas en [E10](../plans/2026-12-15-etapa-10-mensajeria.md). Enmienda [0076](0076-mensajeria-y-trabajos-programados.md) solo para las familias transferidas. Hasta su traspaso siguen las reglas de Wolverine. Los trabajos por calendario siguen con Hangfire.
+Implementación por etapas en [E10](../plans/2026-12-15-etapa-10-mensajeria.md). Enmienda [0076](0076-mensajeria-y-trabajos-programados.md) solo para las familias transferidas. Las diez familias usan RabbitMQ desde R3. Los trabajos por calendario siguen con Hangfire.
+
+## Enmienda R3 · 17/12/2026
+
+Se retira la dependencia de Wolverine. Las migraciones históricas se conservan para bases de versiones anteriores. Antes de actualizar hay que drenar los sobres pendientes y archivos históricos con una versión compatible. El arranque local verifica el inventario. Una ruta pausada rechaza la escritura que intenta encolar. Una recuperación con una versión anterior exige detener las nuevas copias, conservar PostgreSQL y el broker y conciliar ambos inventarios antes de cambiar el productor. Ver [operación de RabbitMQ](../architecture/rabbitmq.md).
 
 ## Contexto
 
-El transporte actual consulta PostgreSQL periódicamente aunque las colas estén vacías. Se decidió usar RabbitMQ para distribución, entrega diferida, confirmaciones y reentregas, sin construir otro planificador ni buscar pendientes por reloj. Deben sobrevivir los contratos históricos, los turnos por organización (0080), dos versiones simultáneas (0060), el aislamiento y la ubicación de los datos (0081).
+El transporte anterior consultaba PostgreSQL periódicamente aunque las colas estuvieran vacías. Se decidió usar RabbitMQ para distribución, entrega diferida, confirmaciones y reentregas, sin construir otro planificador ni buscar pendientes por reloj. Deben sobrevivir los contratos históricos, los turnos por organización (0080), dos versiones simultáneas (0060), el aislamiento y la ubicación de los datos (0081).
 
 ## Decisión
 
-1. Un único productor por efecto y familia. En M1 solo produce Wolverine. Se despliegan primero lectores compatibles y estructura aditiva sin conexiones nuevas en reposo. Cada transferencia posterior exige cercar al productor anterior, conocer los pendientes, reconciliar por identidad estable y poder invertir el corte. Queda prohibido publicar por ambos caminos para comparar.
+1. Un único productor por efecto y familia. En M1 solo producía Wolverine. Se despliegan primero lectores compatibles y estructura aditiva sin conexiones nuevas en reposo. Cada transferencia posterior exige cercar al productor anterior, conocer los pendientes, reconciliar por identidad estable y poder invertir el corte. Queda prohibido publicar por ambos caminos para comparar.
 2. Guardar el evento en la transacción que cambia el negocio, en la misma base operativa. El outbox técnico no reemplaza los registros de entrega a personas ni sus estados inciertos. Identidad de efecto estable entre restauraciones, revisión y entregas. Origen, linaje de base y generación identifican al titular. Al restaurar hay que aislar el origen anterior, renovar linaje y conciliar antes de habilitar salidas.
 3. Titular único por origen, con sesión directa PostgreSQL. Activar LISTEN antes de drenar al tomar propiedad y al reconectar. La escritura emite una señal transaccional sin datos sensibles. En reposo esperar eventos. Solo se permite un temporizador para un reintento técnico ya identificado. Una señal omitida en una sesión sana puede dejar trabajo pendiente hasta otro aviso, reconexión o recuperación explícita. El silencio por sí solo no demuestra que la cola esté vacía.
 4. El publicador de Infrastructure envía mensajes persistentes con ruta obligatoria y confirmación individual. Solo registra éxito confirmado con linaje y generación vigentes. Diferenciar pérdida de titularidad, cierre parcial, rechazo transitorio y contrato inválido. Fallo de conexión antes de publicar no consume intentos de negocio. Una generación no impide duplicados ya enviados. Mantener `reject-publish` en quorum queues con transferencia al menos una vez a la cola de fallidos.

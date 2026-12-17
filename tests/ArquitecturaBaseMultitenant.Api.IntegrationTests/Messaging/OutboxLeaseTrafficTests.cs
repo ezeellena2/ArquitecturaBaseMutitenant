@@ -54,7 +54,7 @@ public sealed partial class FileTransportCutoverTests
             builder.UseSetting("ConnectionStrings:file-receiver", receiver);
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services);
+                ApiFactory.RemoveHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
                 services.AddSingleton<IChannelSender>(sender);
             });

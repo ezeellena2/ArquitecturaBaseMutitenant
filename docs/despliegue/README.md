@@ -15,7 +15,7 @@ Esta sección junta todo lo que hace falta para configurar, levantar y desplegar
 | CI del back y del front (formato, build, contratos, tests, integración) | existe | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Imagen con `PublishContainer`, `deploy.yml`, `scripts/deploy` | planeado (B4) | no hay ningún archivo en el repo |
 | Comando migrador y `Migrations:ConnectionString` | planeado (B11) | [arranque y copias §2.1](../plans/2026-10-16-etapa-10-arranque-y-copias.md) |
-| Código generado de Wolverine (`codegen write`) | planeado (B11) | [arranque y copias §2.2](../plans/2026-10-16-etapa-10-arranque-y-copias.md) |
+| Entrega de mensajes | requiere broker y rutas activas | [RabbitMQ](../architecture/rabbitmq.md) |
 | Archivos en Azure Blob | planeado (B3) | hoy solo `LocalFileStore` |
 | Guarda que exige proxies conocidos fuera de Development | planeado (B6) | [`ForwardedHeadersExtensions.cs`](../../src/ArquitecturaBaseMultitenant.Api/Hosting/ForwardedHeadersExtensions.cs) no la tiene |
 | Rotación de certificados con listas `Previous` | planeado (B4) | el código lee un solo certificado por uso |
@@ -27,7 +27,7 @@ Esta sección junta todo lo que hace falta para configurar, levantar y desplegar
 Si mañana alguien quisiera levantar la Api con `ASPNETCORE_ENVIRONMENT=Production`, se encontraría con esto, en este orden:
 
 1. **Nadie migra la base.** Fuera de Development la Api no aplica migraciones ni crea el esquema `hangfire`; solo controla el rol. Sobre una base nueva, `RuntimeRoleValidator` corta el arranque porque falta ese esquema. Lo resuelve el migrador planeado (B11). Ver [Base de datos](base-de-datos.md).
-2. **Wolverine pide código pregenerado.** `appsettings.json` trae `Queues:TypeLoadMode=Static` y fuera de Development y Testing se respeta, pero nadie genera ese código todavía (B11). Mientras tanto habría que forzar `Queues__TypeLoadMode=Dynamic`.
+2. **Preparar RabbitMQ.** Aplicá las migraciones y validá permisos, rutas y consumidores antes de habilitar productores. Ver [Base de datos](base-de-datos.md).
 3. **Los archivos van al disco de la copia.** El único almacén es `LocalFileStore`, en `<ContentRoot>/.local/private-files`: en un contenedor se pierde y no se comparte entre copias (B3). Ver [Archivos](archivos.md).
 4. **El front se compila con el issuer de desarrollo** si nadie fija `VITE_AUTH_ISSUER`. Ver [El front](front.md).
 5. **`Authentication:Issuer` no se valida al arrancar.** Sin él, OpenIddict deduce el issuer del pedido y los subdominios públicos no se resuelven. Ver [Identidad y certificados](identidad-y-certificados.md).

@@ -177,7 +177,7 @@ public sealed class RuntimeRoleTableGrantsMigrationTests
     public async Task Restriction_migration_revokes_in_up_and_restores_in_down()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

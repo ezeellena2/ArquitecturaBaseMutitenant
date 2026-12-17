@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
-/// <summary>Decisión de arranque por copia. Una familia nueva conserva su escucha hasta revisar sus productores.</summary>
+/// <summary>Decisión de arranque por copia. El corte exige verificar todas las familias instaladas.</summary>
 internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbitOnly = false)
 {
     private static readonly string[] Candidates =
@@ -15,7 +15,7 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
     internal IReadOnlySet<string> Retired { get; private set; } = new HashSet<string>();
 
     // La misma sesión del publicador, incluso en la réplica suplente. Al cerrarse libera los
-    // bloqueos. Si se revirtió mientras estaba desconectada, hace falta reiniciar con las escuchas.
+    // bloqueos. Si se revirtió mientras estaba desconectada, hace falta revisar las rutas antes de reiniciar.
     internal async Task ProtectAsync(NpgsqlConnection db, CancellationToken ct)
     {
         if (Retired.Count == 0) return;
@@ -33,7 +33,7 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
             """, db);
         verify.Parameters.AddWithValue(families);
         if (await verify.ExecuteScalarAsync(ct) is not long count || count != families.Length)
-            throw new InvalidOperationException("Restart the local API to restore Wolverine listeners after rollback.");
+            throw new InvalidOperationException("RabbitMQ routes changed. Check the active routes before restarting.");
     }
 
     internal async Task InspectAsync(NpgsqlConnection db, CancellationToken ct)
@@ -84,13 +84,13 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
         while (await reader.ReadAsync(ct))
             retired.Add(reader.GetString(0));
         // Dentro de la transacción que activa las rutas. No confirmar el corte si se necesita
-        // algún consumidor anterior. El perfil de drenaje conserva esos consumidores y el historial.
+        // algún consumidor anterior. La versión de drenaje conserva el historial.
         if (rabbitOnly)
         {
             var required = catalog.All.Select(x => x.Queue).Except(retired, StringComparer.Ordinal).Order().ToArray();
             if (required.Length != 0)
                 throw new InvalidOperationException(
-                    $"Legacy work or inactive RabbitMQ routes in {string.Join(", ", required)}. Restart with FileDispatch:DrainLegacy=true.");
+                    $"Legacy work or inactive RabbitMQ routes in {string.Join(", ", required)}. Check routes and drain historical work with version 73e27ddeb.");
         }
         Retired = retired;
     }

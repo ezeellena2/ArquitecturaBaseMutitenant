@@ -15,7 +15,7 @@ public sealed class AssistantFinanceMigrationTests
     public async Task Incremental_up_down_up_preserves_old_cost_and_restores_exact_grants_and_classification()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

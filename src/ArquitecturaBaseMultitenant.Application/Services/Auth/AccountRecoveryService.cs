@@ -124,7 +124,7 @@ internal sealed class AccountRecoveryService(
                     : AccountRecoveryRequest.Submit(code.Id, type, value,
                         Domain.ValueObjects.PhoneNumber.Create(destination.Value).Value, userId, nowUtc);
                 recoveries.Add(recovery);
-                // El aviso a la cuenta encontrada sale al momento por Wolverine (NotifyAccountRecovery), en esta misma UoW.
+                // El aviso a la cuenta encontrada sale al momento por RabbitMQ (NotifyAccountRecovery), en esta misma UoW.
                 await messenger.NotifyReceivedAsync(destination, ct);
                 await signals.StageAsync(recovery.Id, ct);
                 return Result.Success();

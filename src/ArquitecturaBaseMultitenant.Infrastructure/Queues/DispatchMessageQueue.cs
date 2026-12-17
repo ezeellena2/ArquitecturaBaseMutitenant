@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -16,8 +17,7 @@ internal sealed class DispatchMessageQueue(
     ApplicationDbContext dbContext,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    QueuedMessageCatalog catalog,
-    WolverineMessageQueue? legacyQueue = null) : IMessageQueue
+    QueuedMessageCatalog catalog) : IMessageQueue
 {
     public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
         where TMessage : class, IQueuedMessage =>
@@ -34,7 +34,6 @@ internal sealed class DispatchMessageQueue(
         if (message is DeleteStoredFiles files)
         {
             // El mismo commit libera el lote, fija la ruta y guarda cada encargo en un solo transporte.
-            // Al revertir puede quedar un lote mixto con rescates que aún pertenecen a RabbitMQ.
             dbContext.RequireTransaction();
             var ids = files.FileIds.Distinct().ToArray();
             if (ids.Length == 0) return;
@@ -42,27 +41,35 @@ internal sealed class DispatchMessageQueue(
                 SELECT unnest(messaging.route_files({ids}, {files.TenantId}::uuid, {delay})) AS "Value"
                 """).ToArrayAsync(cancellationToken);
             if (legacy.Length != 0)
-                await Legacy.SendAsync(files with { FileIds = legacy }, delay);
+                throw RouteUnavailable();
             return;
         }
 
         // La ruta se decide en la misma transacción incluso en una API sin consumidores.
         // Un error al escribir el outbox aborta el cambio de negocio. Nunca probar el otro transporte.
-        if (catalog.TryGet(message.GetType(), out var definition))
-        {
-            dbContext.RequireTransaction();
-            var body = JsonSerializer.SerializeToUtf8Bytes(message, definition.MessageType);
-            var routed = await dbContext.Database.SqlQuery<bool>($"""
-                SELECT messaging.route_message({definition.Queue}, {definition.Identity}, {message.TenantId}::uuid,
-                    {body}, {delay}) AS "Value"
-                """).SingleAsync(cancellationToken);
-            if (routed) return;
-        }
-        await Legacy.SendAsync(message, delay);
+        var definition = catalog.GetRequired(message.GetType());
+        dbContext.RequireTransaction();
+        var body = Serialize(message, definition.MessageType);
+        var routed = await dbContext.Database.SqlQuery<bool>($"""
+            SELECT messaging.route_message({definition.Queue}, {definition.Identity}, {message.TenantId}::uuid,
+                {body}, {delay}) AS "Value"
+            """).SingleAsync(cancellationToken);
+        if (!routed) throw RouteUnavailable();
     }
 
-    private WolverineMessageQueue Legacy => legacyQueue
-        ?? throw new InvalidOperationException("Queue route requires legacy delivery. Check the catalog and restart with FileDispatch:DrainLegacy=true.");
+    // El contrato admite campos adicionales. Guardar solo el identificador W3C, nunca baggage ni datos HTTP.
+    private static byte[] Serialize(IQueuedMessage message, Type type)
+    {
+        if (Activity.Current is not { IdFormat: ActivityIdFormat.W3C, Id: { Length: 55 } parent })
+            return JsonSerializer.SerializeToUtf8Bytes(message, type);
+
+        var document = JsonSerializer.SerializeToNode(message, type)!.AsObject();
+        document["$traceparent"] = parent;
+        return JsonSerializer.SerializeToUtf8Bytes(document);
+    }
+
+    private static InvalidOperationException RouteUnavailable() =>
+        new("RabbitMQ route is inactive. Check routes and drain historical work with version 73e27ddeb.");
 
     private void EnsureSameOrganization(IQueuedMessage message)
     {

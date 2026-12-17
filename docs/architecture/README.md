@@ -11,7 +11,7 @@ Cómo está armado el sistema por dentro, para quien lo programa. Lo que se **ha
 3. **El controller** traduce HTTP y llama a un `I<X>Service`.
 4. **El servicio** valida afuera y guarda adentro de una sola transacción (`IUnitOfWork.ExecuteInTransactionAsync`): locks, lecturas, reglas y escrituras.
 5. **La base** filtra por organización dos veces: el filtro de EF y RLS de PostgreSQL.
-6. **Después de guardar** salen los avisos por la cola (Wolverine), se renueva la caché (Redis) y se escriben los logs.
+6. **Después de guardar** salen los avisos por [RabbitMQ](rabbitmq.md), se renueva la caché (Redis) y se escriben los logs.
 7. **Si algo falla por una regla,** el servicio devuelve un `Result` con su código y la respuesta es un ProblemDetails.
 
 El detalle de cada paso está en [Backend](backend.md); el aislamiento entre organizaciones, en [Multitenancy](multitenancy.md).

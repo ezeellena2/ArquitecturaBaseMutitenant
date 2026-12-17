@@ -26,7 +26,7 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         var options = Options.Create(new QueueOptions());
         await using var services = new ServiceCollection().AddSingleton<IQueuedMessageConsumer<Signal>>(probe).BuildServiceProvider();
         var jobs = new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
-        var runner = new QueuedMessageRunner(jobs, catalog, [probe], [], clock, options, NullLogger<QueuedMessageRunner>.Instance);
+        var runner = new QueuedMessageRunner(jobs, [probe], [], NullLogger<QueuedMessageRunner>.Instance);
         var connection = new NpgsqlConnectionStringBuilder(factory.AdminConnectionString) { Pooling = true, MaxPoolSize = 1, MinPoolSize = 0 };
         await using var db = NpgsqlDataSource.Create(connection.ConnectionString);
         var receiver = new DispatchReceiver(db, new DispatchMessageReader(catalog), runner, clock, options);
@@ -155,7 +155,7 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         probe.Throw = true;
         probe.Drain = true;
         var drains = new QueuedMessageCatalog([probe]);
-        var drainRunner = new QueuedMessageRunner(jobs, drains, [probe], [], clock, options, NullLogger<QueuedMessageRunner>.Instance);
+        var drainRunner = new QueuedMessageRunner(jobs, [probe], [], NullLogger<QueuedMessageRunner>.Instance);
         var drain = new DispatchReceiver(db, new DispatchMessageReader(drains), drainRunner, clock, options);
         var recovered = await InsertAsync();
         claim.Parameters[0].Value = recovered;

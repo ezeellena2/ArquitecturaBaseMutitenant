@@ -13,7 +13,7 @@ public sealed class StoredFileCleanupMigrationTests
     public async Task Discovery_can_be_reverted_without_losing_released_rows_or_exposing_their_data()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

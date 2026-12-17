@@ -36,7 +36,7 @@ public sealed class WhatsAppBotTests(ApiFactory factory) : IClassFixture<ApiFact
         builder.UseSetting("Email:AppName", "Mi plataforma");
         builder.UseSetting("WhatsApp:AllowedCountries:0", "AR");
         builder.ConfigureTestServices(services =>
-        { services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock); ApiFactory.RemoveNonWolverineHostedServices(services); });
+        { services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock); ApiFactory.RemoveHostedServices(services); });
     });
     [Fact]
     public async Task Short_and_separated_OTP_received_by_webhook_keep_no_text_and_produce_no_bot_effects()

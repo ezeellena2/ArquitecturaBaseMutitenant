@@ -58,7 +58,7 @@ public sealed partial class FileTransportCutoverTests
             }
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services);
+                ApiFactory.RemoveHostedServices(services);
                 if (consume) services.AddHostedService<FileDispatchHost>();
                 services.RemoveAll<IWhatsAppInboundConsumer>();
                 services.AddScoped<IWhatsAppInboundConsumer>(sp => new LocalReply(sp, sender.Key));

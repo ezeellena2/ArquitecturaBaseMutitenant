@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <summary>
 /// ADR 0076 §1 y §5 (KAN-428): prohíbe cualquier <see cref="BackgroundService"/> propio en <c>Infrastructure</c> y <c>Api</c>
 /// tras el retiro de <c>PeriodicWorker</c>, y fija la lista cerrada de <see cref="IHostedService"/> propios (con un parcial por
-/// módulo quitable) para impedir que vuelva a entrar un bucle de sondeo por afuera de Wolverine y Hangfire.
+/// módulo quitable) para impedir que vuelva a entrar un bucle de sondeo por afuera de RabbitMQ y Hangfire.
 /// </summary>
 public sealed partial class BackgroundExecutionArchitectureTests
 {

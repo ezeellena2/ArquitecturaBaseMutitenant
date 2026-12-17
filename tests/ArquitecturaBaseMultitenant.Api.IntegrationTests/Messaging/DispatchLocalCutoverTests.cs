@@ -2,20 +2,17 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Hosting;
-using Wolverine.Runtime;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Local_cutover_registers_the_legacy_runtime_only_for_drain(bool drain)
+    [Fact]
+    public void Local_cutover_registers_only_the_rabbitmq_transport()
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -25,18 +22,16 @@ public sealed partial class FileTransportCutoverTests
         builder.Configuration["ConnectionStrings:appdb"] = "Host=localhost;Database=registration_probe;Username=mt_app";
         builder.Configuration["FileDispatch:Enabled"] = "true";
         builder.Configuration["FileDispatch:LocalCutover"] = "true";
-        builder.Configuration["FileDispatch:DrainLegacy"] = drain.ToString();
         builder.Services.AddQueues(builder.Configuration, builder.Environment);
 
-        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(IWolverineRuntime)));
-        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(DeadLetterHealthSampler)));
-        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(WolverineMessageQueue)));
+        Assert.DoesNotContain(typeof(QueuesRegistration).Assembly.GetReferencedAssemblies(),
+            reference => reference.Name?.StartsWith("Wolverine", StringComparison.Ordinal) == true);
         Assert.Contains(builder.Services, x => x.ImplementationType == typeof(DispatchMessageQueue));
         Assert.Contains(builder.Services, x => x.ImplementationType == typeof(FileDispatchHost));
     }
 
     [Fact]
-    public async Task Local_listeners_stay_for_legacy_work_only_until_the_next_clean_start()
+    public async Task Historical_work_blocks_startup_until_the_previous_version_finishes_draining()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = ApiFactory.WithOwnServer();
@@ -83,7 +78,7 @@ public sealed partial class FileTransportCutoverTests
         var strict = new LocalQueueCutover(catalog, rabbitOnly: true);
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.InspectAsync(db, ct));
         Assert.Contains("whatsapp", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("DrainLegacy", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("73e27ddeb", failure.Message, StringComparison.Ordinal);
         Assert.Empty(strict.Retired);
 
         await using var unknown = new NpgsqlCommand("""
@@ -133,10 +128,10 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal("30s", await disconnect.ExecuteScalarAsync(ct));
         var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "cambiar-ruta-cola.sql"), ct);
         await cutover.ProtectAsync(listener, ct);
-        var denied = await Assert.ThrowsAsync<PostgresException>(() => ChangeRouteAsync(db, script, "work", 2, "wolverine", ct));
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => ChangeRouteAsync(db, script, "work", 2, "pause", ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
         await listener.CloseAsync();
-        await ChangeRouteAsync(db, script, "work", 2, "wolverine", ct);
+        await ChangeRouteAsync(db, script, "work", 2, "pause", ct);
         await listener.OpenAsync(ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));
         await listener.CloseAsync();
@@ -148,7 +143,7 @@ public sealed partial class FileTransportCutoverTests
             """);
         Assert.Equal(true, await previous.ExecuteScalarAsync(ct));
 
-        // La réplica reducida mantiene archivos en RabbitMQ aunque work haya vuelto a Wolverine.
+        // En la réplica manual los archivos se siguen procesando aunque la ruta work esté pausada.
         await using var host = app.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("FileDispatch:Enabled", "true");

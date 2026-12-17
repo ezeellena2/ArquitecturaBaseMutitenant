@@ -156,7 +156,6 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         await using var host = factory.WithWebHostBuilder(builder =>
         {
             RecorridoWhatsAppModule.Configure(builder);
-            builder.UseSetting("Queues:FallbackPollSeconds", "1");
             builder.ConfigureLogging(logging => logging.ClearProviders());
         });
         using var owner = WhatsAppAttentionJourney.Client(host);

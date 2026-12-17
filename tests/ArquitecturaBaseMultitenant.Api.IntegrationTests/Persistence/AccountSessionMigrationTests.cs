@@ -19,7 +19,7 @@ public sealed class AccountSessionMigrationTests
     [Fact]
     public async Task Migration_removes_old_codes_preserves_cancel_proofs_and_allows_runtime_persistence()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient();
         Guid userId;

@@ -15,7 +15,7 @@ public sealed class WhatsAppTemplateHeaderMigrationTests
     public async Task Keeps_old_templates_and_refuses_rollback_once_a_document_header_is_recorded()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = new ApiFactory { ManualDispatch = true };
         await factory.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
         options.UseOpenIddict<Guid>();

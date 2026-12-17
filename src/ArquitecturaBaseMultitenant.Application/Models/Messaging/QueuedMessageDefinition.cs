@@ -8,8 +8,8 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 /// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos, si requiere el anillo de claves,
 /// si puede encolarse hacia una organización desde una ingesta de sistema sin usuario ni alcance activo (ADR 0076 §3),
 /// si corre siempre en alcance de Plataforma (<see cref="RunsAsPlatform"/>, con <c>TenantId</c> nulo) y en qué cola
-/// PostgreSQL de Wolverine se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>) y cuánto puede correr su
-/// consumidor antes de que la cola le cancele el token (<see cref="ExecutionTimeout"/>; sin valor, los 60 s de Wolverine). Un
+/// de RabbitMQ se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>) y cuánto puede correr su
+/// consumidor antes de que la cola le cancele el token (<see cref="ExecutionTimeout"/>; sin valor, 60 s). Un
 /// consumidor que gobierna su propio plazo (un turno del Asistente, una publicación con su lease) declara uno más largo, para que
 /// el corte de la cola no se adelante al suyo. <see cref="Fairness"/> declara cómo se reparte entre organizaciones (ADR 0080);
 /// todo mensaje de producción lo declara (<c>QueuedMessageFairnessArchitectureTests</c>).
@@ -27,10 +27,10 @@ public sealed partial record QueuedMessageDefinition(
 {
     public const string DefaultQueue = "work";
 
-    /// <summary>El plazo de Wolverine para un consumidor que no declara <see cref="ExecutionTimeout"/>.</summary>
+    /// <summary>El plazo predeterminado para un consumidor que no declara <see cref="ExecutionTimeout"/>.</summary>
     public static readonly TimeSpan DefaultExecutionTimeout = TimeSpan.FromSeconds(60);
 
-    /// <summary>El plazo efectivo del consumidor: el declarado o el de Wolverine.</summary>
+    /// <summary>El plazo efectivo del consumidor: el declarado o el predeterminado.</summary>
     public TimeSpan EffectiveExecutionTimeout => ExecutionTimeout ?? DefaultExecutionTimeout;
 
     /// <summary>Resuelve la clase del tenant antes de consumir un trabajo que la necesita para acceder a datos privados.</summary>
@@ -48,10 +48,7 @@ public sealed partial record QueuedMessageDefinition(
     /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
     public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 
-    /// <summary>
-    /// Deja margen para <c>wolverine_queue_&lt;cola&gt;_scheduled</c> dentro del límite de 63 bytes de PostgreSQL sin
-    /// truncamiento silencioso.
-    /// </summary>
+    /// <summary>Longitud máxima de los identificadores de cola del contrato existente.</summary>
     public const int MaxQueueNameLength = 37;
 
     public static QueuedMessageDefinition For<TMessage>(

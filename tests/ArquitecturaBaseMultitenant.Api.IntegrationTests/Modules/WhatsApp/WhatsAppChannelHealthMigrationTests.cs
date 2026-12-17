@@ -1,11 +1,15 @@
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -27,7 +31,11 @@ public sealed class WhatsAppChannelHealthMigrationTests
         var ct = TestContext.Current.CancellationToken;
         await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
         await isolated.InitializeAsync();
-        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph());
+        // Capturar los avisos de preparación evita activar rutas nuevas antes del Down.
+        var signals = new WhatsAppOrganizationInboundTests.WaitingNoticeQueue();
+        await using var original = WhatsAppAttentionJourney.Host(isolated, new FakeGraph());
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(signals))));
         using var ownerA = WhatsAppAttentionJourney.Client(host);
         var (_, tenantA) = await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, ownerA, ct);
         using var ownerB = WhatsAppAttentionJourney.Client(host);
@@ -39,17 +47,6 @@ public sealed class WhatsAppChannelHealthMigrationTests
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
-
-        // Conectar el número deja un sobre de sincronización de plantillas, y el Down de la cola se niega a bajar con sobres
-        // (ADR 0060): se vacían, así la vuelta atrás llega a las guardias que esta prueba mira.
-        await db.Database.ExecuteSqlAsync($"""
-            DO $$ DECLARE queue text; BEGIN
-                FOR queue IN SELECT tablename FROM pg_catalog.pg_tables
-                    WHERE schemaname = 'messaging' AND tablename LIKE 'wolverine\_queue\_%' LOOP
-                    EXECUTE format('DELETE FROM messaging.%I', queue);
-                END LOOP;
-            END $$;
-            """, ct);
 
         // Sin la exclusión, otra organización queda vigente en la misma cuenta: la exclusión no se agrega.
         await migrator.MigrateAsync(BeforeBoth, ct);

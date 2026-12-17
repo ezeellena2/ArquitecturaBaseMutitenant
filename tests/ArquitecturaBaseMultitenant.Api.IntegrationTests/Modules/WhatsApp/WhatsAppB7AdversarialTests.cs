@@ -25,7 +25,7 @@ public sealed class WhatsAppB7AdversarialTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Local_cutover_retires_only_the_two_periodic_turn_rescues(bool cutover)
+    public void Both_profiles_retire_only_the_two_periodic_turn_rescues(bool cutover)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -36,8 +36,8 @@ public sealed class WhatsAppB7AdversarialTests
         services.AddWhatsAppModule(configuration);
         using var provider = services.BuildServiceProvider();
         var jobs = new ScheduledJobCatalog(provider.GetServices<ScheduledJobDescriptor>());
-        Assert.Equal(!cutover, jobs.Contains(WhatsAppChatMediaRescueJob.Id));
-        Assert.Equal(!cutover, jobs.Contains(WhatsAppTurnRescueJob.Id));
+        Assert.False(jobs.Contains("whatsapp.chat-media-rescue"));
+        Assert.False(jobs.Contains("whatsapp.turn-rescue"));
         Assert.True(jobs.Contains(WhatsAppFlowSessionCleanupJob.Id));
         Assert.True(jobs.Contains(WhatsAppBroadcastJob.Id));
     }

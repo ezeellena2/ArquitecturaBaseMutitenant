@@ -264,7 +264,7 @@ public sealed partial class WhatsAppIndexQueryPlanTests(ITestOutputHelper output
     [Fact]
     public async Task Concurrent_indexes_go_up_and_down_and_recover_after_an_invalid_index_cut()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
@@ -308,7 +308,7 @@ public sealed partial class WhatsAppIndexQueryPlanTests(ITestOutputHelper output
         const string currentPlatformMigration = "20261202202222_PlatformWhatsAppUntakenIndex";
         const string platformUntakenIndex = "IX_PlatformWhatsAppChats_Untaken";
 
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForSchemaMigration();
         await isolated.InitializeAsync();
 
         // 1. Subida, bajada y recuperación tras corte dejando índice inválido para IX_PlatformWhatsAppChats_Untaken.

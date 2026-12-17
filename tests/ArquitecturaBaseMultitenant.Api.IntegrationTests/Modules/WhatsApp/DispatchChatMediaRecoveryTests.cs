@@ -16,7 +16,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
@@ -41,7 +40,9 @@ public sealed partial class FileTransportCutoverTests
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        await DeclareQueuesAsync(channel, ["whatsapp"], ct);
+        string[] queues = ["whatsapp", "whatsappinbound", "outbox"];
+        await DeclareQueuesAsync(channel, queues, ct);
+        await ActivateRoutesAsync(admin, queues, ct);
         // La descarga de Meta valida que ambos identificadores sean numéricos.
         var platform = RandomNumberGenerator.GetInt32(100_000_000, 500_000_000).ToString(CultureInfo.InvariantCulture);
         var business = RandomNumberGenerator.GetInt32(500_000_000, int.MaxValue).ToString(CultureInfo.InvariantCulture);
@@ -66,9 +67,8 @@ public sealed partial class FileTransportCutoverTests
                 }
                 builder.ConfigureTestServices(services =>
                 {
-                    ApiFactory.RemoveNonWolverineHostedServices(services);
+                    ApiFactory.RemoveHostedServices(services);
                     services.AddHostedService<WhatsAppPlatformChannelBootstrap>();
-                    if (media is not null) services.RemoveAll<WhatsAppChatMediaRescueJob>();
                     if (media is null) return;
                     services.AddHostedService<FileDispatchHost>();
                     services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => media);
@@ -87,10 +87,6 @@ public sealed partial class FileTransportCutoverTests
         using var enabled = await manager.PutAsJsonAsync(numberPath,
             new { consultationsEnabled = true, version = number.GetProperty("version").GetUInt32() }, ct);
         Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
-        await using var activate = admin.CreateCommand("""
-            UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family='whatsapp'
-            """);
-        if (!historical) Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
         foreach (var phone in new[] { business, platform })
         {
             var body = WhatsAppChatFileDownloadTests.DocumentEvent(producer.Services.GetRequiredService<TimeProvider>(),
@@ -104,13 +100,21 @@ public sealed partial class FileTransportCutoverTests
             """);
         if (historical)
         {
+            // Preparar solo en esta base de prueba el estado anterior al despliegue: hay adjuntos de negocio
+            // pendientes pero todavía no existen ni sus señales ni sus reservas de RabbitMQ.
+            await using var previous = admin.CreateCommand("""
+                DELETE FROM dispatch.turn_reservations WHERE contract='whatsapp.download-chat-media';
+                DELETE FROM dispatch.dispatch_events
+                WHERE contract='whatsapp.download-chat-media' AND published_at IS NULL
+                """);
+            Assert.Equal(4, await previous.ExecuteNonQueryAsync(ct));
             Assert.Equal(0L, await events.ExecuteScalarAsync(ct));
-            Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
             // Dos arranques descubren las mismas filas anteriores al corte. La marca evita avisos duplicados.
             async Task RecoverAsync()
             {
                 await using var scope = producer.Services.CreateAsyncScope();
-                ILocalDispatchRecovery recovery = scope.ServiceProvider.GetRequiredService<WhatsAppChatMediaRescueJob>();
+                var recovery = Assert.Single(scope.ServiceProvider.GetServices<ILocalDispatchRecovery>()
+                    .OfType<WhatsAppChatMediaRescueJob>());
                 await FileDispatchDevelopment.RecoverAsync(publisher, [recovery], ct);
             }
             await Task.WhenAll(RecoverAsync(), RecoverAsync());

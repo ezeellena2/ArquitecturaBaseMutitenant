@@ -1,6 +1,6 @@
 # Entrega, escala y recuperación
 
-Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [Wolverine](../architecture/wolverine.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/2026-12-15-notificaciones.md). Depende de la resolución de almacenamiento y transporte de E10.
+Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/2026-12-15-notificaciones.md). Depende de la resolución de almacenamiento y transporte de E10.
 
 ## Tres registros distintos
 
@@ -14,7 +14,7 @@ La señal SSE solo invita a volver a leer. La confirmación del broker significa
 
 ## RabbitMQ y operaciones directas
 
-Esta es la arquitectura prevista para el programa. El [plan de mensajería E10](../plans/2026-12-15-etapa-10-mensajeria.md) mantiene el tráfico en Wolverine hasta transferir cada familia. La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) define el corte y la vuelta atrás. Antes de operar, comprobar el productor activo de la familia. Una instalación del broker o una prueba local no acreditan el traspaso.
+Esta es la arquitectura prevista para el programa. La API guarda los eventos en PostgreSQL y publica sus referencias en RabbitMQ. El [plan de mensajería E10](../plans/2026-12-15-etapa-10-mensajeria.md) describe las condiciones del despliegue. La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) define el corte y la vuelta atrás. Antes de operar, comprobar el productor activo de la familia. Una instalación del broker o una prueba local no acreditan el traspaso.
 
 | Operación | Qué confirma la respuesta | Qué queda a cargo de otro proceso |
 |---|---|---|
@@ -122,9 +122,9 @@ La base de cálculo general de [ADR 0076](../decisions/0076-mensajeria-y-trabajo
 
 ## Transporte y traslado
 
-**Familia sin transferir.** Aplicar [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md). El trabajo queda en filas. El turno lleva solo los identificadores permitidos. El rescate usa descubrimiento indexado previo de organizaciones con atraso. El límite temporal impide comenzar nuevos ítems y no garantiza un máximo de espera para otra organización.
+**Turnos por organización.** Aplicar [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md). El trabajo queda en filas. El turno lleva solo los identificadores permitidos. El rescate usa descubrimiento indexado previo de organizaciones con atraso. El límite temporal impide comenzar nuevos ítems y no garantiza un máximo de espera para otra organización.
 
-**Familia transferida.** Aplicar [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Titular único por origen, linaje y generación, escucha antes del drenaje, señal local transaccional y confirmación individual. Los lectores se despliegan antes de cambiar productor. No publicar por ambos caminos ni sondear pendientes técnicos por cron. El calendario crea ocurrencias de negocio y mantiene limpiezas. Ante una señal perdida, reconectar o iniciar recuperación explícita y conciliar. El silencio no demuestra que esté vacío.
+**Transporte de los eventos.** Aplicar [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Titular único por origen, linaje y generación, escucha antes del drenaje, señal local transaccional y confirmación individual. Los lectores se despliegan antes de cambiar productor. No publicar por ambos caminos ni sondear pendientes técnicos por cron. El calendario crea ocurrencias de negocio y mantiene limpiezas. Ante una señal perdida, reconectar o iniciar recuperación explícita y conciliar. El silencio no demuestra que esté vacío.
 
 **Traslado 3A.** Autorizar antes de informar mantenimiento. Cerrar lecturas, escrituras, caché, SSE y admisión de jobs del destino afectado. Drenar operaciones y reservas. Conciliar incertidumbres o detener el corte. Copiar identidades, claves de efecto, cuotas, versiones, auditoría y obligaciones sin reproducir envíos. Verificar la barrera anterior, cambiar asignación y generaciones, recargar ediciones viejas y retomar lo vigente sin gastar intentos por mantenimiento. Después del primer cambio de negocio en el nuevo destino, volver exige el procedimiento de traslado inverso. Ante restauración, aislar el origen viejo, renovar linaje y conciliar bajas, revocaciones y efectos posteriores al respaldo.
 

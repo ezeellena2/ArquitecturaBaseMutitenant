@@ -54,6 +54,7 @@ internal static class ChatMediaTurns
         {
             await RemoveAsync(host, turn, ct);
             await using var scope = host.Services.CreateAsyncScope();
+            using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
             await scope.ServiceProvider.GetRequiredService<IOrganizationTurnQueue>()
                 .ReleaseAsync(new DownloadChatMedia(tenantId, turn.TurnId), ct);
         }

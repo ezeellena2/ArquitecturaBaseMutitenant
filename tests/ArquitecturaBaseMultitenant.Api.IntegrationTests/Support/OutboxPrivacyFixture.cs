@@ -14,7 +14,7 @@ internal static class OutboxPrivacyFixture
     internal static WebApplicationFactory<Program> Host(ApiFactory factory) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            ApiFactory.RemoveNonWolverineHostedServices(services);
+            ApiFactory.RemoveHostedServices(services);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(NowUtc)));
         }));

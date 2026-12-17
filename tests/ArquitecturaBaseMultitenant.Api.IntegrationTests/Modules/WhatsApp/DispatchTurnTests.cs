@@ -58,8 +58,13 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(1, await reverse.ExecuteNonQueryAsync(ct));
         Assert.Null(await SendAsync(tenant, TimeSpan.Zero));
         await ReleaseTurnAsync(tenant, winner);
-        Assert.NotNull(await SendAsync(tenant, TimeSpan.Zero));
+        // Una ruta pausada debe revertir también la reserva, de modo que se pueda volver a intentar.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => SendAsync(tenant, TimeSpan.Zero));
         Assert.Equal(3L, await count.ExecuteScalarAsync(ct));
+        await using var resume = admin.CreateCommand("UPDATE dispatch.routes SET rabbit=true,generation=4 WHERE family='whatsapp'");
+        Assert.Equal(1, await resume.ExecuteNonQueryAsync(ct));
+        Assert.NotNull(await SendAsync(tenant, TimeSpan.Zero));
+        Assert.Equal(4L, await count.ExecuteScalarAsync(ct));
 
         async Task ReleaseTurnAsync(Guid id, DownloadChatMedia message)
         {

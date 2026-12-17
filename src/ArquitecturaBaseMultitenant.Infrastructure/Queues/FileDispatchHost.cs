@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
-/// <summary>Recuperación local al cambiar de transporte, una sola pasada por arranque, sin calendario.</summary>
+/// <summary>Recuperación al arrancar, sin calendario.</summary>
 internal interface ILocalDispatchRecovery
 {
     Task RecoverAsync(CancellationToken ct);
@@ -43,13 +43,17 @@ internal sealed partial class FileDispatchHost(
     {
         var settings = FileDispatchSettings.Read(configuration, database);
         var subscriptions = Subscriptions();
-        if (!configuration.GetValue<bool>("FileDispatch:LocalCutover"))
+        var local = configuration.GetValue<bool>("FileDispatch:LocalCutover");
+        if (!local)
         {
             if (environment.IsDevelopment())
                 await PrepareAsync(settings, configuration, subscriptions.Keys, null, cancellationToken);
             await settings.VerifyOriginAsync(cancellationToken);
         }
-        else
+
+        // Una copia de drenaje puede consumir eventos históricos aunque ya no estén activas
+        // todas las rutas. Solo se recupera si los productores pueden encolar cada relevo.
+        if (local || (!environment.IsEnvironment("Testing") && await settings.HasActiveRoutesAsync(LocalQueues(catalog), cancellationToken)))
         {
             await using var scope = services.CreateAsyncScope();
             await FileDispatchDevelopment.RecoverAsync(settings.Publisher,

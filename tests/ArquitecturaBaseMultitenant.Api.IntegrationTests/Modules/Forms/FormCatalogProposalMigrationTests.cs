@@ -16,7 +16,7 @@ public sealed class FormCatalogProposalMigrationTests
     public async Task Existing_catalogs_survive_a_round_trip_and_proposal_attribution_blocks_rollback()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForSchemaMigration();
         await factory.InitializeAsync();
         var (browser, organization, _) = await FormsTestData.BusinessAsync(factory, "Migración de propuestas");
         using var owner = browser;
@@ -30,8 +30,6 @@ public sealed class FormCatalogProposalMigrationTests
         var before = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = db.GetService<IMigrator>();
 
-        // La cuenta de prueba dejó avisos de correo modernos. Esta base es exclusiva del caso.
-        await MessagingEnvelopes.ClearAsync(factory.AdminConnectionString, ct);
         await migrator.MigrateAsync(before, ct);
         Assert.DoesNotContain(current, await db.Database.GetAppliedMigrationsAsync(ct));
         await migrator.MigrateAsync(cancellationToken: ct);

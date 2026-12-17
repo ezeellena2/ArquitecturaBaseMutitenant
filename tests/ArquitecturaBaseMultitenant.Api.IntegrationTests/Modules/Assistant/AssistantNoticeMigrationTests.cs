@@ -18,7 +18,7 @@ public sealed class AssistantNoticeMigrationTests
     public async Task Upgrade_consolidates_historical_access_duplicates_and_down_keeps_the_original_first_evidence()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

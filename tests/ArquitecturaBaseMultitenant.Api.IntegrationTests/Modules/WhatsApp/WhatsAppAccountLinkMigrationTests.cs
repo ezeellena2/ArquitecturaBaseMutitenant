@@ -1,5 +1,6 @@
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -7,10 +8,12 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -23,7 +26,11 @@ public sealed class WhatsAppAccountLinkMigrationTests
         var ct = TestContext.Current.CancellationToken;
         await using var factory = ApiFactory.ForMigrationBeforeBankEntities();
         await factory.InitializeAsync();
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        // Capturar los avisos de preparación evita activar rutas nuevas antes del Down.
+        var signals = new WhatsAppOrganizationInboundTests.WaitingNoticeQueue();
+        await using var original = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(signals))));
         using var person = WhatsAppAttentionJourney.Client(host);
         var (account, organizationId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, person, ct);
         var numberId = WhatsAppAttentionJourney.NewNumberId();
@@ -43,6 +50,7 @@ public sealed class WhatsAppAccountLinkMigrationTests
         }
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, numberId, phone, "Abre la ventana del chat", ct);
+        Assert.NotEmpty(signals.Inbound);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -53,17 +61,6 @@ public sealed class WhatsAppAccountLinkMigrationTests
         var previous = migrations[index - 1];
         var current = migrations[index];
         var migrator = db.GetService<IMigrator>();
-
-        // Las colas creadas después de la migración que se prueba se niegan a bajar con sobres (ADR 0060), y el mensaje que
-        // abrió la ventana deja uno en la cola de entrada: se vacían, así la vuelta atrás llega a la guardia de los chats.
-        await db.Database.ExecuteSqlAsync($"""
-            DO $$ DECLARE queue text; BEGIN
-                FOR queue IN SELECT tablename FROM pg_catalog.pg_tables
-                    WHERE schemaname = 'messaging' AND tablename LIKE 'wolverine\_queue\_%' LOOP
-                    EXECUTE format('DELETE FROM messaging.%I', queue);
-                END LOOP;
-            END $$;
-            """, ct);
 
         var rejected = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, ct));
         Assert.Contains("cannot be reverted with unlinked chats", rejected.MessageText);

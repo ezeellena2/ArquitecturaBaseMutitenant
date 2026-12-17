@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -73,18 +74,19 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
         Assert.Equal(0, await TurnsAsync(host, bosque));
         Assert.Equal(AcmeFiles - 5, await CountAsync(host, acme, WhatsAppChatFileLinkState.Pending));
 
-        // El turno vigente, con el lugar de Acme tomado por otra copia, termina sin trabajar ni volver a encolar, y suelta su
-        // marca: la cadena la sigue quien tiene el lugar, o el rescate.
+        // El lugar ocupado obliga a reentregar el mismo turno sin crear otro ni soltar su marca.
+        var blocked = Assert.Single(await ChatMediaTurns.QueuedAsync(host, acme, Ct));
         var requests = transport.Requests;
         await using (var slot = await host.Services.GetRequiredService<IExclusiveSlots>().TryTakeAsync("turn:whatsapp:whatsapp.download-chat-media", acme, Ct))
         {
             Assert.NotNull(slot);
-            Assert.True((await ChatMediaTurns.RunQueuedAsync(host, acme, Ct)).IsSuccess);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                ChatMediaTurns.RunAsync(host, new DownloadChatMedia(acme, blocked.TurnId), Ct));
         }
 
         Assert.Equal(requests, transport.Requests);
         Assert.Equal(5, await CountAsync(host, acme, WhatsAppChatFileLinkState.Stored));
-        Assert.Equal(0, await TurnsAsync(host, acme));
+        Assert.Equal(blocked, Assert.Single(await ChatMediaTurns.QueuedAsync(host, acme, Ct)));
 
         // Meta no responde: cada archivo del tramo anota su intento en la fila y el turno sigue, sin fallar.
         transport.Unavailable = true;
@@ -172,7 +174,7 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Wolverine_needs_the_rescue_when_the_other_producer_aborts_after_the_last_attachment_commits()
+    public async Task A_committing_attachment_gets_its_own_turn_after_the_other_producer_aborts()
     {
         using var transport = new SlowMetaMedia(TimeSpan.Zero);
         await using var configured = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
@@ -193,32 +195,23 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
             await release.Task.WaitAsync(TimeSpan.FromSeconds(45), token);
             return Result.Failure(Error.Conflict("Test.Abort", "Rollback."));
         }, CommitPolicy.OnSuccess, Ct));
+        Task receipt;
         try
         {
             await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-            await ReceiveAsync(host, anonymous, host.Services.GetRequiredService<TimeProvider>(), phone,
+            receipt = ReceiveAsync(host, anonymous, host.Services.GetRequiredService<TimeProvider>(), phone,
                 WhatsAppAttentionJourney.NewPhone(), 1);
+            await Assert.ThrowsAsync<TimeoutException>(() => receipt.WaitAsync(TimeSpan.FromMilliseconds(300), Ct));
         }
         finally
         {
             release.TrySetResult();
         }
         Assert.True((await producer).IsFailure);
+        await receipt.WaitAsync(TimeSpan.FromSeconds(15), Ct);
         Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Pending));
-        Assert.Equal(0, await TurnsAsync(host, tenant));
-
-        // Solo se adelanta el vencimiento para la comprobación del rescate que sigue activo en la ruta anterior.
-        await InTenantAsync(host, tenant, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
-        {
-            Assert.Equal(1, await Db(sp).Database.ExecuteSqlAsync($"""
-                UPDATE tenant."WhatsAppChatFiles" SET "NextAttemptAtUtc" = now() - interval '3 minutes'
-                WHERE "TenantId" = {tenant} AND "State" = 'Pending'
-                """, token));
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, Ct));
-        await RescueAsync(host);
-        var rescued = Assert.Single(await ChatMediaTurns.QueuedAsync(host, tenant, Ct));
-        Assert.True((await ChatMediaTurns.RunAsync(host, new DownloadChatMedia(tenant, rescued.TurnId), Ct)).IsSuccess);
+        Assert.Single(await ChatMediaTurns.QueuedAsync(host, tenant, Ct));
+        Assert.True((await ChatMediaTurns.RunQueuedAsync(host, tenant, Ct)).IsSuccess);
         Assert.Equal(1, await CountAsync(host, tenant, WhatsAppChatFileLinkState.Stored));
     }
 
@@ -262,7 +255,7 @@ public sealed class WhatsAppChatMediaFairnessTests(ApiFactory factory)
     private static async Task RescueAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<WhatsAppChatMediaRescueJob>().RunAsync(Ct);
+        await scope.ServiceProvider.GetServices<ILocalDispatchRecovery>().OfType<WhatsAppChatMediaRescueJob>().Single().RecoverAsync(Ct);
     }
 
     private static async Task<string> ConnectAsync(HttpClient owner)

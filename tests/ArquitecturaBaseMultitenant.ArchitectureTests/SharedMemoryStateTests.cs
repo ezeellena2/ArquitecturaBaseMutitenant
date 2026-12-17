@@ -30,8 +30,6 @@ public sealed class SharedMemoryStateTests
             "cuenta por copia las vueltas sin tope de Meta; otra copia empieza de cero y la pausa llega unas vueltas más tarde (KAN-109).",
         ["ScheduledJobLocks._active"] = "los advisory locks de sesión que esta copia tiene tomados, para soltarlos al apagarse.",
         ["SchedulingRegistration._serializerConfigured"] = "la configuración global del serializador de Hangfire, una vez por proceso.",
-        ["QueuedMessageTypeNaming.Identities"] = "el nombre estable de cada tipo de mensaje, igual en toda copia que conoce el tipo.",
-        ["QueuedMessageTypeNaming._installed"] = "instala una vez por proceso el nombre de los tipos en Wolverine.",
         ["QueryableExtensions.MemberAccessors"] = "caché de metadatos del código (accesores por miembro), igual en toda copia.",
         ["RedisAssistantTurnNotifier._hubs"] = "las suscripciones a Redis de las conexiones abiertas en esta copia.",
         ["OutboxFairnessCursor._lastByPriority"] =

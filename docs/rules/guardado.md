@@ -45,7 +45,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 | `ExecuteUpdate` o `ExecuteDelete` sin excepción declarada, incluso sobre entidades técnicas | omiten el seguimiento de EF y pueden perder auditoría o borrado lógico | el arnés avisa y `TransactionBoundaryTests` comprueba la lista de operaciones permitidas |
 | Llamar a un proveedor externo dentro del límite | deja la transacción abierta mientras espera | `NoExternalCallInsideTransactionTests` |
 | Abrir una unidad de trabajo de escritura para una consulta ordinaria | las lecturas comunes no la requieren. `CapabilityReadOnlyScope` usa una transacción técnica de solo lectura con tiempo limitado y rollback | la revisión del caso de uso y `TransactionBoundaryTests` para los dueños de transacciones |
-| `[Transactional]`, `AutoApplyTransactions` o `SaveChangesAndFlushMessagesAsync` de Wolverine | saltean esta forma; se encola con `IMessageQueue` dentro del límite | `BannedSymbols.txt` (rompe el build) |
+| Publicar directamente en RabbitMQ desde el caso de uso | puede salir un aviso de un cambio revertido o quedar un cambio sin aviso. `IMessageQueue` guarda el evento junto con el cambio | `OutboxDrainSignalTests` y revisión del caso de uso |
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.
 ## Lo verifica

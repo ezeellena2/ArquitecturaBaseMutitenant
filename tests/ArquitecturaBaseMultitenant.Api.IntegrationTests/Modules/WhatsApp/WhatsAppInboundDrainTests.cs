@@ -54,7 +54,6 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
             builder.UseSetting("WhatsApp:AppSecret", Secret);
             builder.UseSetting("WhatsApp:VerifyToken", "drain-fixture-verify");
             builder.UseSetting("WhatsApp:ProcessInboundInBackground", consumeHere ? "true" : "false");
-            builder.UseSetting("Queues:FallbackPollSeconds", "30");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IWhatsAppInboundConsumer>();
@@ -67,7 +66,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         await using var producer = Copy(consumeHere: false);
         using var client = producer.CreateClient();
 
-        // Calienta LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
+        // Calienta LISTEN/NOTIFY y la suscripción de RabbitMQ antes de medir.
         var warmupWamid = "wamid.warmup." + Guid.NewGuid().ToString("N");
         var warmupWaiter = consumer.WaitForAsync(warmupWamid);
         using (var warmup = await PostSignedWebhookAsync(client, phoneNumberId, "+5491140000001", warmupWamid, "Calentamiento"))

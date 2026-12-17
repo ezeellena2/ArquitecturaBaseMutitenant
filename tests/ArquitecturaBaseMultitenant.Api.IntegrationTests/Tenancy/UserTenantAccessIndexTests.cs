@@ -148,7 +148,7 @@ public sealed class UserTenantAccessIndexTests(ApiFactory factory)
     [Fact]
     public async Task Migration_backfills_memberships_from_two_existing_tenants()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient();
         await using var migrationScope = isolated.Services.CreateAsyncScope();

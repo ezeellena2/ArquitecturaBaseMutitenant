@@ -28,7 +28,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Resilience;
 /// <summary>
 /// KAN-729: las fallas de red que no son «apagado», con <see cref="TcpFaultProxy"/> entre la Api y sus contenedores. Un Redis
 /// que contesta 5 s tarde no estira el pedido más allá de sus timeouts; una base que se corta en medio de la transacción no
-/// deja nada a medias, responde 503 con ProblemDetails y el reintento entra cuando la red vuelve; y un mensaje de Wolverine
+/// deja nada a medias, responde 503 con ProblemDetails y el reintento entra cuando la red vuelve; y un mensaje de RabbitMQ
 /// cuyo commit llegó pero cuya respuesta se perdió se reintenta sin duplicar el aviso. Clase con su propia base: el host de
 /// la fábrica nunca arranca, así ningún otro host consume los mensajes de la prueba.
 /// </summary>
@@ -81,7 +81,8 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
         var cut = new CutBeforeCommit(proxy);
         await using var host = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("ConnectionStrings:appdb", ThroughProxy(database, proxy));
+            builder.ConfigureTestServices(services =>
+                services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(ThroughProxy(database, proxy))));
             builder.ConfigureTestServices(services => cut.Replace(services));
         });
         using var client = Client(host);
@@ -115,7 +116,7 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
 
     /// <summary>
     /// Entrega «al menos una vez» (trabajos-de-fondo): el commit del aviso de «Recuperar mi cuenta» llega a la base, pero la
-    /// respuesta se pierde y la red se corta, así que el consumidor ve una falla. Wolverine reintenta el mensaje, el reintento
+    /// respuesta se pierde y la red se corta, así que el consumidor ve una falla. RabbitMQ reintenta el mensaje, el reintento
     /// encuentra la marca ya confirmada y termina bien, y la cuenta recibe un solo aviso.
     /// </summary>
     [Fact]
@@ -127,8 +128,8 @@ public sealed class NetworkFaultTests(ApiFactory factory) : IClassFixture<ApiFac
             """SELECT count(*) FROM platform."AccountRecoveryNotices" WHERE "Id" = @id""", ("id", id)) > 0);
         await using var host = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("ConnectionStrings:appdb", ThroughProxy(database, proxy));
-            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
+            builder.ConfigureTestServices(services =>
+                services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(ThroughProxy(database, proxy))));
             builder.ConfigureTestServices(services => attempts.Replace(services));
         });
         using var person = Client(host);

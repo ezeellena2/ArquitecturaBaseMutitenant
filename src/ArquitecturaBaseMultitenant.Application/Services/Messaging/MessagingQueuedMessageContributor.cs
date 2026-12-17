@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 
 /// <summary>
-/// Declara en el catálogo cerrado de Wolverine la señal de drenaje del outbox (<c>messaging.drain-outbox</c>).
+/// Declara en el catálogo cerrado de mensajería la señal de drenaje del outbox (<c>messaging.drain-outbox</c>).
 /// </summary>
 internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContributor
 {

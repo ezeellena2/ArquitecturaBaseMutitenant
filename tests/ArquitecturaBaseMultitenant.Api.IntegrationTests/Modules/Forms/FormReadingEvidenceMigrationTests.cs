@@ -15,7 +15,7 @@ public sealed class FormReadingEvidenceMigrationTests
         const string previous = "20261212145202_DiscoverDueFormDocuments";
         const string current = "20261212145203_FormReadingEvidence";
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

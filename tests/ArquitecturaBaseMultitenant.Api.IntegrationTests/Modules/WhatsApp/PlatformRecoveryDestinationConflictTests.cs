@@ -28,7 +28,7 @@ public sealed partial class PlatformRecoveryDestinationConflictTests
         .UseSetting("WhatsApp:AllowedCountries:0", "AR")
         .ConfigureTestServices(services =>
         {
-            ApiFactory.RemoveNonWolverineHostedServices(services);
+            ApiFactory.RemoveHostedServices(services);
             foreach (var sender in services.Where(descriptor => descriptor.ServiceType == typeof(IChannelSender)
                 && descriptor.ImplementationType?.FullName?.Contains(".Modules.WhatsApp.", StringComparison.Ordinal) == true).ToArray())
                 services.Remove(sender);

@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
 /// Enmienda 2026-12-08 a ADR 0076 (B3, KAN-472): prohíbe trabajos recurrentes (<see cref="IScheduledJob"/>) con frecuencia
-/// por minuto o sub-minuto. El camino primario se despierta por evento o disparo agendado en Wolverine y Hangfire queda solo
+/// por minuto o sub-minuto. El camino primario se despierta por evento o disparo agendado en RabbitMQ y Hangfire queda solo
 /// para redes de seguridad espaciadas (mínimo 5 minutos entre corridas) y mantenimientos periódicos.
 /// </summary>
 public sealed class ScheduledJobFrequencyArchitectureTests

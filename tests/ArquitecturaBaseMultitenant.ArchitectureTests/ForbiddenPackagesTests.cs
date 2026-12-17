@@ -4,13 +4,13 @@ using System.Xml.Linq;
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
-/// capas-y-flujo.md: sin MediatR (handlers ni CQRS), sin AutoMapper y sin Scrutor, en ningún proyecto. Se leen todos los
+/// capas-y-flujo.md: sin MediatR (handlers ni CQRS), sin AutoMapper, Scrutor ni Wolverine, en ningún proyecto. Se leen todos los
 /// <c>.csproj</c>, <c>.props</c> y <c>.targets</c> del repo, con <c>Directory.Packages.props</c>, y las referencias de los
 /// ensamblados de producción, por si una dependencia transitiva lo trae y el código lo usa.
 /// </summary>
 public sealed class ForbiddenPackagesTests
 {
-    private static readonly string[] Forbidden = ["AutoMapper", "MediatR", "Scrutor"];
+    private static readonly string[] Forbidden = ["AutoMapper", "MediatR", "Scrutor", "Wolverine", "WolverineFx"];
 
     private static readonly string[] Ignored = ["bin", "obj", ".local", "node_modules", "TestResults", ".git"];
 
@@ -49,6 +49,8 @@ public sealed class ForbiddenPackagesTests
     [InlineData("MediatR", true)]
     [InlineData("mediatr.contracts", true)]
     [InlineData("Scrutor", true)]
+    [InlineData("Wolverine", true)]
+    [InlineData("WolverineFx.Postgresql", true)]
     [InlineData("FluentValidation", false)]
     [InlineData("AutoMapperish", false)]
     [InlineData("Microsoft.Extensions.Caching.Hybrid", false)]

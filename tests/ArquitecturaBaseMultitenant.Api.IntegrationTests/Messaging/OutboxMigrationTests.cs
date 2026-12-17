@@ -15,7 +15,7 @@ public sealed class OutboxMigrationTests
     public async Task Upgrade_clears_terminal_payloads_and_preserves_pending_and_retryable_messages()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -48,7 +48,7 @@ public sealed class OutboxMigrationTests
     public async Task Uncertain_and_ordering_go_up_and_down_and_refuse_to_lose_an_unconfirmed_send()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -121,7 +121,7 @@ public sealed class OutboxMigrationTests
     public async Task The_rotation_index_goes_up_and_down_concurrently_and_leaves_valid_indexes()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = AdminContext(isolated);
         var migrator = context.GetService<IMigrator>();
@@ -154,7 +154,7 @@ public sealed class OutboxMigrationTests
     public async Task Drops_due_and_replaces_ordering_with_a_narrower_index_concurrently_and_leaves_valid_indexes()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = AdminContext(isolated);
         var migrator = context.GetService<IMigrator>();
@@ -187,7 +187,7 @@ public sealed class OutboxMigrationTests
     public async Task A_cut_while_building_the_new_ordering_index_keeps_the_old_one_valid_and_migrates_again()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = AdminContext(isolated);
         var migrator = context.GetService<IMigrator>();
@@ -225,7 +225,7 @@ public sealed class OutboxMigrationTests
     public async Task The_rotation_index_migrates_again_after_a_cut_concurrently()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = AdminContext(isolated);
         var migrator = context.GetService<IMigrator>();

@@ -10,7 +10,8 @@ internal enum DispatchReadStatus { Ready, Unknown, Invalid }
 internal sealed record DispatchReadResult(
     DispatchReadStatus Status,
     QueuedMessageDefinition? Definition = null,
-    IQueuedMessage? Message = null);
+    IQueuedMessage? Message = null,
+    string? TraceParent = null);
 
 /// <summary>
 /// Lector del contrato v1 de la ADR 0083. Solo el catálogo instalado decide el tipo.
@@ -45,9 +46,12 @@ internal sealed class DispatchMessageReader(QueuedMessageCatalog catalog)
 
         try
         {
-            var body = JsonSerializer.Deserialize(payload, definition.MessageType, BodyOptions);
+            var root = JsonSerializer.Deserialize<JsonElement>(payload, BodyOptions);
+            var body = root.Deserialize(definition.MessageType, BodyOptions);
+            var trace = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("$traceparent", out var parent)
+                && parent.ValueKind == JsonValueKind.String ? parent.GetString() : null;
             return body is IQueuedMessage message && message.TenantId == tenantId
-                ? new(DispatchReadStatus.Ready, definition, message)
+                ? new(DispatchReadStatus.Ready, definition, message, trace)
                 : new(DispatchReadStatus.Invalid);
         }
         catch (JsonException)

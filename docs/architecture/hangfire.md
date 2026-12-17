@@ -1,6 +1,6 @@
 # Hangfire · Trabajos programados
 
-**¿Qué tenía que ejecutarse a esa hora?** Hangfire mantiene el calendario de la aplicación. Por ejemplo, revisa invitaciones vencidas y busca descargas que quedaron pendientes. Para seguir una acción concreta después de guardarla, pasá a [Wolverine](wolverine.md).
+**¿Qué tenía que ejecutarse a esa hora?** Hangfire mantiene el calendario de la aplicación. Por ejemplo, revisa invitaciones vencidas y limpia documentos descartados. Para seguir la entrega de un mensaje, consultá [RabbitMQ](rabbitmq.md).
 
 ## 1. Del calendario a la ejecución
 
@@ -24,13 +24,11 @@ Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire`
 
 ## 3. Ejemplo de diagnóstico con un adjunto
 
-Este ejemplo corresponde al calendario anterior. Con el [corte local](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire), el arranque revisa los pendientes y se retira el horario de rescate al salir las copias que todavía lo declaran.
+Si la foto que llegó al chat sigue pendiente, revisá el [turno de descarga en RabbitMQ](rabbitmq.md). La descarga avanza por turnos y cada archivo conserva su próximo intento. El arranque de la API revisa si falta un turno. Hangfire ya no busca descargas pendientes cada cinco minutos.
 
-Llega una foto al chat. Normalmente la descarga empieza por un mensaje en cola. Si se pierde el turno, el trabajo `whatsapp.chat-media-rescue` busca archivos pendientes que ya pasaron el margen de espera. Revisa las organizaciones afectadas y Plataforma por separado. Solo pide otro turno cuando falta uno vigente.
-
-Una corrida exitosa puede haber encontrado **cero** archivos para recuperar. Si la foto sigue pendiente, seguí el [turno de descarga en Wolverine](wolverine.md#3-un-turno-de-descarga). El calendario por sí solo no confirma la entrega.
+Si el problema es que un adjunto eliminado sigue ocupando espacio, buscá `files.safety-net` al minuto 08 de cada hora. Ese trabajo revisa el diario del almacén y puede volver a pedir la eliminación de un archivo liberado. Una ejecución exitosa puede haber encontrado cero archivos elegibles. Seguí la [limpieza física](limpiezas-y-retencion.md#4-cuándo-desaparece-un-archivo) y la cola `files` para confirmar el resultado.
 
 ## 4. Referencias para desarrollo
 
 - [Reglas para programar un trabajo](../rules/trabajos-de-fondo.md) y [motivo de la separación de los motores](../decisions/0076-mensajeria-y-trabajos-programados.md).
-- En `Infrastructure/Scheduling`, consultá `ScheduledJobCatalogSync`, `SkipWhenRunningAttribute` y `ScheduledJobDispatcher`. El ejemplo está en `Modules/WhatsApp/WhatsAppChatMediaRescueJob.cs` de esa capa.
+- En `Infrastructure/Scheduling`, consultá `ScheduledJobCatalogSync`, `SkipWhenRunningAttribute` y `ScheduledJobDispatcher`. El ejemplo está en `Files/StoredFileSafetyNetJob.cs` de esa capa.

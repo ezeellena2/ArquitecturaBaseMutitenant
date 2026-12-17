@@ -276,7 +276,7 @@ public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassF
             var id = row.GetProperty("id").GetGuid();
             var version = row.GetProperty("version").GetUInt32();
             await RecorridoEmailPump.ProcessOnceAsync(app.Services, Ct);
-            // B7 (KAN-424): el aviso a la cuenta sale al momento por Wolverine sin esperar un sondeo de 30 s.
+            // B7 (KAN-424): el aviso a la cuenta sale al momento por RabbitMQ sin esperar un sondeo de 30 s.
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

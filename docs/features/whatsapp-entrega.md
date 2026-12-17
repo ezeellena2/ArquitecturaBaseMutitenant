@@ -41,11 +41,12 @@ Cubre el webhook y la cola de entrada, la salida por el outbox con lo que pasa c
 | Trabajo | Cada cuánto | Qué hace |
 |---|---|---|
 | `WhatsAppBroadcastJob` | 5 min | respaldo del despacho de difusiones |
-| `WhatsAppChatMediaRescueJob` | 5 min | reencola los turnos de descarga perdidos |
 | `WhatsAppWaitingNoticeJob` | 15 min | respaldo de «Chats esperando» |
 | `WhatsAppFlowDeprecationJob` | 15 min | respaldo del retiro de Flows |
 | `WhatsAppFlowSessionCleanupJob` | cada hora, a los :50 | borra ofertas de Flow vencidas |
 | `WhatsAppTemplateSyncJob` | diario, 04:55 | sincroniza las plantillas pendientes con Meta, una copia |
 | `WhatsAppMessageRetentionJob` | diario, 03:45 | retención de chats y de la copia técnica |
 
-Los disparos inmediatos usan la ruta de cada familia en RabbitMQ o Wolverine (`DrainWhatsAppInbound`, `CheckWhatsAppWaitingNotices`, `RunWhatsAppAssistantTurn`, `DownloadChatMedia`, `ResendLostFlowReply`, `SyncWhatsAppTemplates` y las señales de difusiones y retiros). Los recurrentes corren una vez entre copias ([trabajos de fondo](../rules/trabajos-de-fondo.md)).
+Al arrancar con las rutas activas, las copias se turnan para recuperar los pendientes del mismo origen. `WhatsAppChatMediaRescueJob` revisa las descargas de organizaciones y de Plataforma. `WhatsAppTurnRescueJob` revisa los turnos del asistente, las transcripciones y las copias de avisos. Si falta un turno vigente, se recupera respetando la fecha de los ítems. Ninguno de los dos se ejecuta cada cinco minutos.
+
+Los avisos de negocio llegan por RabbitMQ (`DrainWhatsAppInbound`, `CheckWhatsAppWaitingNotices`, `RunWhatsAppAssistantTurns`, `DownloadChatMedia`, `ResendLostFlowReply`, `SyncWhatsAppTemplates` y las señales de difusiones y retiros). Los recurrentes corren una vez entre copias ([trabajos de fondo](../rules/trabajos-de-fondo.md)).

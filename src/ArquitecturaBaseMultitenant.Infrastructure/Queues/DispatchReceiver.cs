@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -16,6 +17,8 @@ internal sealed class DispatchReceiver(
     NpgsqlDataSource database, DispatchMessageReader reader, QueuedMessageRunner runner,
     TimeProvider clock, IOptions<QueueOptions> options)
 {
+    internal const double RetryJitter = 0.25;
+    private static readonly ActivitySource Trace = new("ArquitecturaBaseMultitenant.Dispatch");
     private static readonly DispatchDecision Reject = new(DispatchAction.Reject);
     private static readonly DispatchDecision Ack = new(DispatchAction.Ack);
 
@@ -54,6 +57,8 @@ internal sealed class DispatchReceiver(
             return new("ready", false, new(DispatchAction.Defer, clock.GetUtcNow().AddSeconds(options.Value.KeyRingRetrySeconds)));
         }
 
+        using var activity = Trace.StartActivity(definition.Identity, ActivityKind.Consumer,
+            ActivityContext.TryParse(claim.TraceParent, null, isRemote: true, out var parent) ? parent : default);
         using var timeout = new CancellationTokenSource(definition.EffectiveExecutionTimeout, clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         // El tipo se obtiene exclusivamente del catálogo local, nunca de la cabecera AMQP.
@@ -77,9 +82,11 @@ internal sealed class DispatchReceiver(
             return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow()));
         }
         var delay = definition.RetryDelays[claim.Attempt - 1];
-        var jitter = TimeSpan.FromMilliseconds(Math.Floor(delay.TotalMilliseconds * QueuedMessageRetryPolicy.RetryJitter * Random.Shared.NextDouble()));
-        return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + delay + jitter));
+        return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + RetryWait(delay)));
     }
+
+    internal static TimeSpan RetryWait(TimeSpan delay) =>
+        delay + TimeSpan.FromMilliseconds(Math.Floor(delay.TotalMilliseconds * RetryJitter * Random.Shared.NextDouble()));
 
     // La lectura no reclama nada. La escritura vuelve a validar el origen y la revisión y solo
     // reserva si siguen vigentes las dos versiones leídas, incluso al competir por la primera entrega.
@@ -170,7 +177,7 @@ internal sealed class DispatchReceiver(
             }
             else if (abandoned && attempts > definition.RetryDelays.Count)
                 return new("failed", snapshot.FirstUnknown, Interrupted: interrupted);
-            var claim = new Claim(Guid.NewGuid(), message, definition, checked(attempts + 1));
+            var claim = new Claim(Guid.NewGuid(), message, definition, checked(attempts + 1), snapshot.Body.TraceParent);
             return new("sending", snapshot.FirstUnknown, claim, now + definition.EffectiveExecutionTimeout, Interrupted: interrupted);
         }
         if (snapshot.Body.Status != DispatchReadStatus.Unknown) return new("review", snapshot.FirstUnknown);
@@ -239,7 +246,7 @@ internal sealed class DispatchReceiver(
     }
 
     private sealed record Outcome(string Status, bool Attempted, DispatchDecision Decision);
-    private sealed record Claim(Guid Token, IQueuedMessage Message, QueuedMessageDefinition Definition, int Attempt);
+    private sealed record Claim(Guid Token, IQueuedMessage Message, QueuedMessageDefinition Definition, int Attempt, string? TraceParent);
 
     private interface IInvocation
     {

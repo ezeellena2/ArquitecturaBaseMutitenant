@@ -152,7 +152,6 @@ internal sealed class LoadCommand(IServiceProvider services, Func<HttpClientHand
             {
                 ["app"] = pools.App,
                 ["cache"] = pools.Cache,
-                ["messaging"] = pools.Messaging,
                 ["jobs"] = pools.Jobs,
                 ["health"] = pools.Health,
             },
@@ -246,7 +245,7 @@ internal sealed class LoadCommand(IServiceProvider services, Func<HttpClientHand
                     }
                 }
                 _samples.Add(new { t = Math.Round(clock.GetElapsedTime(started).TotalSeconds, 1), pools, locked });
-                // Un muestreo acotado de la herramienta, no un worker del producto: por eso un Task.Delay y no Wolverine.
+                // Task.Delay limita el muestreo de esta herramienta de carga.
                 await Task.Delay(SampleInterval, clock, ct);
             }
         }

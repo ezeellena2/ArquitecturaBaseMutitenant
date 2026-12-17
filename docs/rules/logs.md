@@ -13,7 +13,7 @@
 - `RequestLogScopeMiddleware` (`Api/RequestContext/`) abre en cada pedido con sesión un scope con el `UserId` y, si el acceso tiene organización, el `TenantId`. Salen del acceso ya validado, nunca del host.
 - Fuera de Development y Testing, la consola escribe una línea JSON por log con sus scopes (`ServiceDefaults/Extensions.cs`). Así, el `traceId` que ve la persona lleva a la cuenta y a la organización.
 - `TenantTelemetryMiddleware` suma al span `tenant.id` y `tenant.kind`. Plataforma, un pedido anónimo y el sitio público quedan sin organización.
-- Un mensaje que encola un pedido (`IMessageQueue`) lleva la traza en su sobre de Wolverine: su consumidor corre con el mismo `TraceId` que el pedido, así un error de fondo se sigue hasta quien lo pidió. Un trabajo de Hangfire no tiene pedido de origen que seguir.
+- Si el pedido tiene una traza W3C, `DispatchMessageQueue` guarda solo `$traceparent` en el mensaje serializado. RabbitMQ recibe una referencia al evento. `DispatchReceiver` usa esa traza al iniciar la actividad del consumidor. Los lotes de borrado de archivos se generan en la base sin ese campo. Un trabajo de Hangfire no tiene pedido de origen que seguir.
 - El exportador OTLP se enciende con `OTEL_EXPORTER_OTLP_ENDPOINT`. La alerta de 5xx queda para la E10.
 
 ### Excepciones y métricas

@@ -17,7 +17,7 @@ public sealed class FormWorkflowMigrationTests
     public async Task Rollback_preserves_a_legacy_record_and_refuses_history_or_shared_files_before_changing_indexes()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = new ApiFactory { ManualDispatch = true };
         await factory.InitializeAsync();
         var tenant = Guid.CreateVersion7();
         var ownerId = Guid.CreateVersion7();

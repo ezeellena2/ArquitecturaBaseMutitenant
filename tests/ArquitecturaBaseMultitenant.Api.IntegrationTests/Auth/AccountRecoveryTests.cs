@@ -267,7 +267,7 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         var withAccount = await SubmitVerifiedRequestAsync(anonymous, forAccount, forAccountNonce, account.Email.Value);
         var withoutAccount = await SubmitVerifiedRequestAsync(anonymous, forNobody, forNobodyNonce, $"nadie-{Guid.NewGuid():N}@example.test", accountExists: false);
 
-        // El Submit no permite saltear Preview; el aviso legítimo a la cuenta sale al momento por Wolverine sin esperar 30 s.
+        // El Submit no permite saltear Preview; el aviso legítimo a la cuenta sale al momento por RabbitMQ.
         Assert.Equal(1, withAccount);
         Assert.Equal(0, withoutAccount);
 

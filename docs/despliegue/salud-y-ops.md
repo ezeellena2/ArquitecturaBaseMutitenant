@@ -20,20 +20,19 @@ Los chequeos de `/health`:
 | `email` | si el servidor SMTP rechazó las credenciales | `Degraded` hasta el próximo envío que sale ([Correo](correo.md)) |
 | `whatsapp` | si el módulo está configurado | siempre sano; solo informa |
 | `ai-keyring` | si el anillo de Data Protection de esta copia coincide con el de las demás | `Unhealthy` ([IA](ia.md)) |
-| `dead-letters` | si Wolverine recibió fallas recientes, solo en el perfil manual o de drenaje | `Degraded` |
 
-En el [corte local de RabbitMQ](base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local) no se ejecuta el muestreo de Wolverine. Una respuesta sana de `/health` no acredita la entrega de mensajes. Revisá las colas `failed.*` del broker, los eventos en cuarentena y los efectos pendientes de revisión en PostgreSQL.
+Una respuesta sana de `/health` no acredita la entrega de mensajes. Revisá las colas `failed.*` del broker, los eventos en cuarentena y los efectos pendientes de revisión en PostgreSQL.
 
 ## Qué tenés que hacer
 
 1. **En el orquestador**, apuntá la prueba de vida y la de arranque a `/alive`, y la de disponibilidad a `/health`. Un `Degraded` responde 200 a propósito: alertá por ese estado o por las métricas, no por el código HTTP.
 2. **Para la telemetría**, definí `OTEL_EXPORTER_OTLP_ENDPOINT` con la dirección de tu colector OTLP. En local no hace falta: `aspire run` la inyecta y las trazas, métricas y logs se ven en el panel de Aspire. Sin esa variable no se exporta nada, y no hay otro exportador.
-3. **Para los logs**, fuera de Development y Testing la consola escribe una línea JSON por log, con hora UTC y los scopes: el `traceId` del pedido y los ids de la persona y de la organización. El `traceId` es el código que ve una persona en un error, y con él se busca en los logs. Los niveles se ajustan con `Logging:LogLevel:*` (los de `appsettings.json` ya bajan el ruido de ASP.NET Core, Hangfire y Wolverine). En desarrollo, `Logging:Debug:LogLevel:Default` queda en `Warning`: el proveedor Debug manda cada línea a la ventana Salida de Visual Studio y, con el depurador conectado, frena todo el proceso (lo controla `BuildConfigurationTests`). Los logs nunca llevan correos, teléfonos, códigos ni enlaces completos ([logs](../rules/logs.md)).
+3. **Para los logs**, fuera de Development y Testing la consola escribe una línea JSON por log, con hora UTC y los scopes: el `traceId` del pedido y los ids de la persona y de la organización. El `traceId` es el código que ve una persona en un error, y con él se busca en los logs. Los niveles se ajustan con `Logging:LogLevel:*` (los de `appsettings.json` ya bajan el ruido de ASP.NET Core y Hangfire). En desarrollo, `Logging:Debug:LogLevel:Default` queda en `Warning`: el proveedor Debug manda cada línea a la ventana Salida de Visual Studio y, con el depurador conectado, frena todo el proceso (lo controla `BuildConfigurationTests`). Los logs nunca llevan correos, teléfonos, códigos ni enlaces completos ([logs](../rules/logs.md)).
 
 ### Qué se mide
 
-- **Métricas:** ASP.NET Core, los clientes HTTP, el runtime de .NET, la caché (`ArquitecturaBaseMultitenant.Cache`), la cola de salida por canal (`ArquitecturaBaseMultitenant.Messaging`), las integraciones (`ArquitecturaBaseMultitenant.Integrations`) y Wolverine (`Wolverine:ArquitecturaBaseMultitenant`, sin el id de la organización).
-- **Trazas:** los pedidos, las llamadas HTTP salientes, los comandos SQL y los mensajes de Wolverine.
+- **Métricas** de ASP.NET Core, los clientes HTTP, el runtime de .NET, la caché (`ArquitecturaBaseMultitenant.Cache`), las integraciones (`ArquitecturaBaseMultitenant.Integrations`), la salida por canal y el despacho de mensajes (`ArquitecturaBaseMultitenant.Messaging`). Los contadores `arquitecturabasemt.dispatch.*` omiten el origen, la organización y el ID del evento.
+- **Trazas** de pedidos, llamadas HTTP salientes, comandos SQL y consumo de mensajes (`ArquitecturaBaseMultitenant.Dispatch`).
 
 ## El tablero `/ops/hangfire`
 
@@ -53,7 +52,7 @@ Qué mirar:
 - **Failed:** una corrida fallida no se reintenta; la vez siguiente vuelve a correr, y la fallida vence sola a los `ScheduledJobs:FailedRetentionDays`. El detalle muestra solo el tipo de la falla; el error completo se busca en los logs.
 - **Deleted** en una corrida programada quiere decir que la vez anterior seguía corriendo en alguna copia y esta se salteó, no que falló.
 
-Los mensajes de Wolverine no están en este tablero: viven en el esquema `messaging` y se miran por la telemetría y por la cola de muertos, `messaging.wolverine_dead_letters`, que vence a los 14 días (`Queues:DeadLetterRetentionDays`). Un mensaje que agotó sus intentos no se reprocesa a mano con SQL: se corrige el consumidor, y la cola de muertos queda para el diagnóstico.
+Para los mensajes de RabbitMQ usá la telemetría del transporte y el [inventario de publicaciones y efectos](base-de-datos.md#pérdida-de-las-colas-con-publicaciones-confirmadas). Si se agotan los intentos, conciliá el resultado de negocio y cualquier aceptación del proveedor antes de decidir una recuperación. Nunca reenvíes un resultado incierto para vaciar una cola.
 
 ## El apagado
 
@@ -79,6 +78,6 @@ En la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md) son **plan**: el de
 ## Dónde está en el código
 
 - `/alive`, `/health`, OpenTelemetry y los logs en JSON: [`Extensions.cs`](../../src/ArquitecturaBaseMultitenant.ServiceDefaults/Extensions.cs) de ServiceDefaults.
-- Los chequeos: [`PostgresHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PostgresHealthCheck.cs), [`CachingRegistration.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Caching/CachingRegistration.cs), [`EmailHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailHealthCheck.cs), [`AiKeyRingHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AiKeyRingHealthCheck.cs) y [`DeadLetterHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DeadLetterHealthCheck.cs).
+- Los chequeos: [`PostgresHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PostgresHealthCheck.cs), [`CachingRegistration.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Caching/CachingRegistration.cs), [`EmailHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailHealthCheck.cs) y [`AiKeyRingHealthCheck.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AiKeyRingHealthCheck.cs).
 - El tablero: [`OpsDashboardExtensions.cs`](../../src/ArquitecturaBaseMultitenant.Api/Hosting/OpsDashboardExtensions.cs) y [`OpsDashboardGate.cs`](../../src/ArquitecturaBaseMultitenant.Api/Authentication/OpsDashboardGate.cs).
-- La decisión de colas y trabajos: [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md).
+- La decisión de transporte en [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y los trabajos programados en [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md).

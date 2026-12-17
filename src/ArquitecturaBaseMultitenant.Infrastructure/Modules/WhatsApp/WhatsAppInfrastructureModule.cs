@@ -43,7 +43,7 @@ public static class WhatsAppInfrastructureModule
         // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
         services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
-        AddBackgroundJobs(services, configuration);
+        AddBackgroundJobs(services);
         AddBroadcasts(services);
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();
@@ -184,7 +184,7 @@ public static class WhatsAppInfrastructureModule
     }
 
     // Las colas y los turnos por organización del bot, las descargas, las transcripciones y los avisos copiados (KAN-706).
-    private static void AddBackgroundJobs(IServiceCollection services, IConfiguration configuration)
+    private static void AddBackgroundJobs(IServiceCollection services)
     {
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
@@ -192,16 +192,8 @@ public static class WhatsAppInfrastructureModule
         AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
-        if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
-        {
-            services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
-            services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
-        }
-        else
-        {
-            services.AddScheduledJob<WhatsAppChatMediaRescueJob>();
-            services.AddScheduledJob<WhatsAppTurnRescueJob>();
-        }
+        services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
+        services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
     }
 
     private static void AddBroadcasts(IServiceCollection services)

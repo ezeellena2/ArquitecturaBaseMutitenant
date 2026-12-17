@@ -20,8 +20,6 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppWaitingNoticeJob.Id, WhatsAppWaitingNoticeJob.Cron, typeof(WhatsAppWaitingNoticeJob)));
         jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
         jobs.Add(new(WhatsAppFlowDeprecationJob.Id, WhatsAppFlowDeprecationJob.Cron, typeof(WhatsAppFlowDeprecationJob)));
-        jobs.Add(new(WhatsAppChatMediaRescueJob.Id, WhatsAppChatMediaRescueJob.Cron, typeof(WhatsAppChatMediaRescueJob)));
-        jobs.Add(new(WhatsAppTurnRescueJob.Id, WhatsAppTurnRescueJob.Cron, typeof(WhatsAppTurnRescueJob)));
 
         messages.Add(ExpectedQueuedMessage.For<DownloadChatMedia>(
             "whatsapp.download-chat-media",
@@ -92,7 +90,6 @@ public sealed partial class BackgroundCatalogTests
         Assert.Equal("*/5 * * * *", WhatsAppBroadcastJob.Cron);
         Assert.Equal("*/15 * * * *", WhatsAppFlowDeprecationJob.Cron);
         Assert.Equal("*/15 * * * *", WhatsAppWaitingNoticeJob.Cron);
-        Assert.Equal("*/5 * * * *", WhatsAppTurnRescueJob.Cron);
         // KAN-706: el bot de una organización corre en varios carriles, pero nunca ocupa todos los lugares de la copia.
         Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization > 1);
         Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization * 2 <= WhatsAppModule.AssistantParallelMessages);

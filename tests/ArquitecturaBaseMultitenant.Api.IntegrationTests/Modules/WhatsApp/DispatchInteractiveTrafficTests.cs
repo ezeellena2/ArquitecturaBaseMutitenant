@@ -55,25 +55,26 @@ public sealed partial class FileTransportCutoverTests
         limit.CancelAfter(TimeSpan.FromMinutes(grouped ? 16 : 6));
         var ct = limit.Token;
         using var timings = profile ? new AssistantTrafficTimings() : null;
+        string[] queues = ["outbox", "whatsappinbound", "assistant", "whatsapp"];
         await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false,
-            configure: builder => timings?.Configure(builder, "api", traceHttp: audience == 0), ownServer: true, statementStatistics: profile && audience == 0);
+            configure: builder => timings?.Configure(builder, "api", traceHttp: audience == 0), ownServer: true, statementStatistics: profile && audience == 0,
+            prepareDatabase: async instance =>
+            {
+                // El registro de la cuenta ya deja una señal de salida, incluso en la copia sin consumidores.
+                await using var database = NpgsqlDataSource.Create(instance.AdminConnectionString);
+                await InstallOriginAsync(database, ct);
+                await ActivateRoutesAsync(database, queues, ct);
+            });
         var app = session.Factory;
         var conversation = await session.ConversationAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
-        await InstallOriginAsync(admin, ct);
         var (publisher, receiver) = await CreateRolesAsync(app, ct);
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         await using var broker = BuildBroker(password);
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        string[] queues = ["outbox", "whatsappinbound", "assistant", "whatsapp"];
         await DeclareQueuesAsync(channel, queues, ct);
-        await using var activate = admin.CreateCommand("""
-            UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family=ANY($1)
-            """);
-        activate.Parameters.AddWithValue(queues);
-        Assert.Equal(queues.Length, await activate.ExecuteNonQueryAsync(ct));
 
         var phone = "interactive-" + Guid.NewGuid().ToString("N")[..12];
         var http = new BroadcastTraffic(audience);
@@ -97,7 +98,7 @@ public sealed partial class FileTransportCutoverTests
             builder.UseSetting("ConnectionStrings:file-receiver", receiver);
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services);
+                ApiFactory.RemoveHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
                 if (grouped) probe.Register(services);
                 services.RemoveAll<IWhatsAppInboundConsumer>();

@@ -14,7 +14,7 @@ public sealed class AssistantDocumentWorkResultMigrationTests
     {
         const string current = "20261212222301_AssistantDocumentWorkResult";
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = new ApiFactory { ManualDispatch = true };
         await factory.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
         options.UseOpenIddict<Guid>();

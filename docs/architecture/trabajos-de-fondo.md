@@ -5,34 +5,35 @@
 | cuánto trabajo queda en reposo y qué puede aumentar la factura | [Workers y consumo de recursos](workers-y-consumo.md) |
 | qué datos se eliminan, cuándo y cómo detectar un atraso | [Limpiezas y retención de datos](limpiezas-y-retencion.md) |
 | qué pasa cuando llega la hora, se superponen dos corridas o falla una | [Hangfire y el tablero de trabajos](hangfire.md) |
-| qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [Wolverine y las colas](wolverine.md) |
+| qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [RabbitMQ y las colas](rabbitmq.md) |
 | qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
 
-Inventario de todo lo que el back hace fuera de un pedido: los mensajes de RabbitMQ y Wolverine, los trabajos por reloj de Hangfire y los procesos que arrancan con la Api. Cómo se programa uno está en la ficha de [trabajos de fondo](../rules/trabajos-de-fondo.md); por qué hay dos formas, en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). La fuente de cada fila es el código: la declaración del mensaje (`*QueuedMessageContributor`) o la clase del trabajo (`IScheduledJob`, con su `Id` y su `Cron`).
+La API procesa mensajes de [RabbitMQ](rabbitmq.md), ejecuta los trabajos de [Hangfire](hangfire.md) y prepara algunos servicios al arrancar. Las reglas están en [trabajos de fondo](../rules/trabajos-de-fondo.md) y la elección del transporte en la [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Cada mensaje se declara en un `*QueuedMessageContributor` y cada trabajo por reloj en un `IScheduledJob` con su `Id` y su `Cron`.
 
 ## 1. Dónde corre cada cosa
 
-En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, incluidos los disparos de difusión. La API omite Wolverine en el arranque habitual. Si quedan bajas históricas sin revisión en RabbitMQ, sobres anteriores o rutas revertidas, el arranque requiere el [modo de drenaje](../despliegue/base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local). Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
-
-El diagrama incluye el rescate periódico del perfil anterior. Se conserva mientras alguna copia viva lo declare.
+En Aspire, la API prepara las rutas de las familias instaladas. Si hay rutas pausadas, mensajes históricos sin resolver o archivos liberados todavía recuperables sin historial en RabbitMQ, el corte local se detiene. Revisá las rutas y, si hay trabajo del transporte anterior, drenalo con la versión indicada en el error antes de volver a iniciar. Ninguna copia actual lo consume.
 
 ```mermaid
 flowchart LR
   Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
-  Pendiente --> Turno[Turno de descarga por la ruta activa]
-  Inicio[Arranque tras el corte local] --> Buscar
-  Turno --> Guardado[Archivo disponible en el chat]
-  Reloj[Hangfire · Solo perfil anterior] --> Buscar{¿Hay pendientes para reanudar?}
+  Pendiente --> Turno[Turno de descarga en RabbitMQ]
+  Inicio[Arranque de la API] --> Buscar{¿Falta un turno?}
   Buscar -->|Sí| Turno
   Buscar -->|No| Fin[Fin de la revisión]
+  Turno --> Guardado[Archivo disponible en el chat]
+  Turno --> Reintento[Próximo intento del archivo]
+  Reintento --> Turno
 ```
+
+Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores de consumo de una copia permiten que otra se encargue de los mensajes.
 
 | Lugar | Lugares por copia | Qué atiende | Plazo si el mensaje no declara otro |
 |---|---|---|---|
-| Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s (el de Wolverine) |
+| Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s |
 | Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
 | Cola `files` | 2 | el borrado de archivos liberados (`KAN-698`) | 60 s |
-| Cola `whatsapp` | 2 | descargas de adjuntos del chat, copia de avisos de formularios, disparo de difusiones y retiro de Flows | 60 s |
+| Cola `whatsapp` | 2 | adjuntos del chat, avisos de formularios, difusiones, sincronización de plantillas y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
 | Cola `whatsapptranscription` | 2 | los audios del chat de WhatsApp, con turno por organización (`KAN-706`) | 60 s |
@@ -41,7 +42,7 @@ flowchart LR
 | Cola `assistant` | 25 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente, con lugares por organización y por clave de Plataforma (`KAN-708`) | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
 
-- **Si la última fila está bloqueada**, el turno puede terminar sin tomar ningún ítem. Si al cerrar sigue viendo trabajo que ya vencía al intentar tomarlo, aborta el relevo. El transporte reintenta el mismo aviso con su límite de intentos. Así se evita crear un turno nuevo en cada vuelta. Si hubo avance o el próximo vencimiento es posterior, se mantiene el relevo habitual. Esto se aplica a descargas, transcripciones, ráfagas y copias de avisos de WhatsApp, y a acciones de Formularios.
+- **Si la última fila está bloqueada**, el turno puede terminar sin tomar ningún ítem. Si al cerrar sigue viendo trabajo que ya vencía al intentar tomarlo, aborta el relevo. El transporte reintenta el mismo aviso con su límite de intentos. Para los turnos por organización se admite una última recuperación. Si tampoco puede concluir, el efecto queda en revisión. Así se evita crear un turno nuevo en cada vuelta. Si hubo avance o el próximo vencimiento es posterior, se mantiene el relevo habitual. Esto se aplica a descargas, transcripciones, ráfagas y copias de avisos de WhatsApp, y a acciones de Formularios.
 - **El reparto depende del mensaje.** Las descargas de archivos del chat ya se agrupan por turno de organización. El envío de correos y WhatsApp tiene su propio reparto dentro del drenaje. No supongas que todas las colas reparten igual ni que dos trabajos terminan en orden de llegada.
 - **Los turnos del Asistente tienen lugares (`KAN-708`):** hasta 10 consultas a la vez por organización y hasta 50 entre todas las que usan la clave de Plataforma, configurables en Plataforma › IA. El turno sin lugar queda pendiente y en espera (`QueuedAtUtc`), sin lease y sin ocupar un lugar de la cola; lo despierta la consulta que termina, o la que empieza con lugar de sobra, y el stream le manda `queue` con cuántas tiene antes. Por eso la cola tiene 25 lugares por copia: un turno casi solo espera al proveedor ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) §6). Los turnos del chat de WhatsApp no cuentan para estos lugares.
 - **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
@@ -63,7 +64,7 @@ flowchart LR
 | `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |
-| `whatsapp.download-chat-media` | `whatsapp` | 2 min | cada adjunto que llega al chat |
+| `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
 | `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
@@ -96,9 +97,7 @@ flowchart LR
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a encolar el borrado de los archivos liberados | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
-| `whatsapp.broadcast` | `*/5 * * * *` | avanza las difusiones pendientes | `WhatsAppBroadcastJob` |
-| `whatsapp.turn-rescue` | `*/5 * * * *` solo en el perfil anterior | encola el turno de las organizaciones con un audio, una ráfaga o un aviso vencido hace más de 2 min y sin turno vigente | `WhatsAppTurnRescueJob` |
-| `whatsapp.chat-media-rescue` | `*/5 * * * *` solo en el perfil anterior | recupera turnos perdidos de descarga de archivos de chat | `WhatsAppChatMediaRescueJob` |
+| `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | limpia ofertas y ubicaciones protegidas de sesiones de Flow cuando corresponde | `WhatsAppFlowSessionCleanupJob` |
@@ -112,6 +111,7 @@ flowchart LR
 
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
+| `FileDispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
 | `BackgroundWakeupBootstrap` | al arrancar cada copia | vuelve a encolar lo pendiente que quedó sin mensaje tras una caída, con los mismos participantes que `platform.background-safety-net` (fuera de Testing); corre en segundo plano sin frenar el arranque y con el lock de esa red, así que entre las copias que arrancan juntas corre una sola (KAN-712, `BackgroundWakeupBootstrapTests`) |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |

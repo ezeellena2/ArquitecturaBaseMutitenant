@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -730,7 +731,11 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         var flowClient = new PublishingFakeFlowClient();
         var cloud = new CapturingCloudHandler();
         var wamid = "wamid.mig." + Guid.NewGuid().ToString("N");
-        await using (var host = CreateHost(isolated, graph, flowClient, logs: null, cloud))
+        // Capturamos la señal de entrada sin activar rutas modernas en la base que va a retroceder.
+        var signals = new WhatsAppOrganizationInboundTests.WaitingNoticeQueue();
+        await using (var original = CreateHost(isolated, graph, flowClient, logs: null, cloud))
+        await using (var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(signals)))))
         {
             using var anonymous = WhatsAppAttentionJourney.Client(host);
             using var ownerClient = WhatsAppAttentionJourney.Client(host);
@@ -743,6 +748,7 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
 
             var customerPhone = WhatsAppAttentionJourney.NewPhone();
             await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, wamid, "{\"flow_token\":\"unknown\"}", TimeProvider.System.GetUtcNow());
+            Assert.Single(signals.Inbound);
         }
 
         var dbOptionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
@@ -753,8 +759,6 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         var previous = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = adminDb.GetService<IMigrator>();
 
-        // Con el host detenido, vaciamos los sobres que dejó la entrada antes de probar el Down del payload protegido.
-        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, blocked.SqlState);
         Assert.Equal("WhatsApp Flow reply payloads cannot be represented by the previous schema.", blocked.MessageText);

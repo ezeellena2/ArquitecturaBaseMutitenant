@@ -19,6 +19,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -110,6 +111,7 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
         {
             await AudioTurns.RemoveAsync(host, lost, Ct);
             await using var scope = host.Services.CreateAsyncScope();
+            using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(acme);
             await scope.ServiceProvider.GetRequiredService<Application.Interfaces.Integrations.Messaging.IOrganizationTurnQueue>()
                 .ReleaseAsync(new TranscribeWhatsAppChatAudios(acme, lost.TurnId), Ct);
         }
@@ -123,7 +125,7 @@ public sealed class WhatsAppTurnFairnessTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct));
         await using (var rescue = host.Services.CreateAsyncScope())
-            await rescue.ServiceProvider.GetRequiredService<WhatsAppTurnRescueJob>().RunOnceAsync(Ct);
+            await rescue.ServiceProvider.GetServices<ILocalDispatchRecovery>().OfType<WhatsAppTurnRescueJob>().Single().RecoverAsync(Ct);
         Assert.Single(await AudioTurns.QueuedAsync(host, acme, Ct));
         Assert.Empty(await AudioTurns.QueuedAsync(host, bosque, Ct));
         Assert.Empty(await BotTurns.QueuedAsync(host, bosque, Ct));

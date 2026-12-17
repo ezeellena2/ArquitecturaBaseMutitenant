@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// termina sin trabajar: la organización no espera un reintento lejano para lo nuevo. Si la transacción en la que se encoló
 /// se deshace o falla, la marca se suelta sola (KAN-706): las siguientes encolan enseguida y no esperan a que venza. Una marca
 /// que vence sin turno (una copia caída) la retoma el rescate. Desde el primer corte de la familia la marca y el
-/// sobre se confirman juntos en PostgreSQL, incluso al volver a Wolverine mientras se drena RabbitMQ.
+/// evento se confirman juntos en PostgreSQL.
 /// </summary>
 internal sealed class OrganizationTurnQueue(IOrganizationTurnMarks marks, IMessageQueue queue, QueuedMessageCatalog catalog,
     TimeProvider clock, AfterCommitInterceptor? transactions = null, ApplicationDbContext? db = null)

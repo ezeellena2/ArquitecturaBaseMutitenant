@@ -122,7 +122,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Validation/
 │   │   ├── Configuration/
 │   │   │   ├── Auth/
-│   │   │   ├── Background/  pools de conexiones, cola de Wolverine y trabajos de Hangfire (ADR 0076)
+│   │   │   ├── Background/  pools de conexiones, colas de RabbitMQ y trabajos de Hangfire (ADR 0076)
 │   │   │   ├── Invitations/
 │   │   │   ├── Messaging/
 │   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas
@@ -378,7 +378,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Seed/
 │   │   │       └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
 │   │   ├── Phones/
-│   │   ├── Queues/  Wolverine: la cola work y las dedicadas de los módulos, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0076)
+│   │   ├── Queues/  RabbitMQ, la cola work y las dedicadas de los módulos, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0083)
 │   │   ├── ReferenceData/
 │   │   ├── Reports/  el motor de reportes: consulta base, agrupación y tope en SQL
 │   │   ├── RequestContext/

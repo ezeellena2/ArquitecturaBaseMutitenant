@@ -17,7 +17,7 @@ public sealed class AccountRecoveryNoticeMigrationTests
     public async Task Empty_and_upgraded_up_down_up_preserves_notices_pending_requests_grants_and_cascade()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

@@ -28,7 +28,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task File_cutover_script_checks_the_inventory_and_never_toggles_on_replay()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
@@ -39,10 +39,10 @@ public sealed partial class FileTransportCutoverTests
 
         await RejectAsync(1, "rabbitmq", Guid.NewGuid());
         await RejectAsync(1, "invalid", lineage);
-        await RejectAsync(1, "wolverine", lineage);
+        await RejectAsync(1, "pause", lineage);
         await ChangeAsync(1, "rabbitmq", lineage);
         await RejectAsync(1, "rabbitmq", lineage);
-        await RejectAsync(1, "wolverine", lineage);
+        await RejectAsync(1, "pause", lineage);
         await RejectAsync(2, "rabbitmq", lineage);
         var plan = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
         // Como el publicador, usar una sesión directa. Devolverla al pool no cierra el socket.
@@ -51,10 +51,10 @@ public sealed partial class FileTransportCutoverTests
             await session.OpenAsync(ct);
             await plan.InspectAsync(session, ct);
             await plan.ProtectAsync(session, ct);
-            await RejectAsync(2, "wolverine", lineage);
+            await RejectAsync(2, "pause", lineage);
         }
-        await ChangeAsync(2, "wolverine", lineage);
-        await RejectAsync(2, "wolverine", lineage);
+        await ChangeAsync(2, "pause", lineage);
+        await RejectAsync(2, "pause", lineage);
         await using var route = admin.CreateCommand("""
             SELECT generation=3 AND NOT rabbit AND origin='local' FROM dispatch.routes WHERE family='files'
             """);
@@ -88,11 +88,11 @@ public sealed partial class FileTransportCutoverTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task File_listener_drains_a_released_file_without_an_envelope_before_retirement(bool organization)
+    public async Task Historical_release_without_an_envelope_blocks_cutover_and_does_not_lose_a_cleanup_attempt(bool organization)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var ct = timeout.Token;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         var store = new FailingStore();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
@@ -126,17 +126,19 @@ public sealed partial class FileTransportCutoverTests
         await plan.InspectAsync(db, ct);
         Assert.DoesNotContain("files", plan.Retired);
 
-        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        var strict = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: true);
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.InspectAsync(db, ct));
+        Assert.Contains("files", blocked.Message, StringComparison.Ordinal);
         var cleanup = services.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IStoredFileCleanupService>();
-        Assert.Equal(1, (await cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct)).Value);
-        await WaitForAsync(admin, """
-            SELECT count(*)=1 FROM messaging.wolverine_incoming_envelopes
-            WHERE message_type='files.delete-stored-files' AND status='Handled'
-            """, null, ct);
-        Assert.Equal(1, store.Calls[key]);
-        Assert.Equal(0, (await cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct)).Value);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct));
+        Assert.Empty(store.Calls);
+        await using var pending = admin.CreateCommand(organization
+            ? """SELECT "CleanupAttempts" FROM tenant."StoredFiles" WHERE "Id"=$1 AND "ReleasedAtUtc" IS NOT NULL"""
+            : """SELECT "CleanupAttempts" FROM platform."PlatformStoredFiles" WHERE "Id"=$1 AND "ReleasedAtUtc" IS NOT NULL""");
+        pending.Parameters.AddWithValue(file.Value);
+        Assert.Equal(0, await pending.ExecuteScalarAsync(ct));
         await plan.InspectAsync(db, ct);
-        Assert.Contains("files", plan.Retired);
+        Assert.DoesNotContain("files", plan.Retired);
         await using var copies = admin.CreateCommand("SELECT count(*) FROM dispatch.file_history");
         Assert.Equal(0L, await copies.ExecuteScalarAsync(ct));
     }
@@ -145,7 +147,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task A_partial_batch_retries_only_live_files_and_rescues_the_survivors_on_the_original_route()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         var store = new FailingStore();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
@@ -247,7 +249,7 @@ public sealed partial class FileTransportCutoverTests
         bool timeout, bool exhaust)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         var store = new FailingStore();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
@@ -338,7 +340,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task A_slow_file_store_does_not_block_another_organization_with_one_receiver_connection()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         var store = new FailingStore();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
@@ -438,7 +440,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task Cutover_cannot_overtake_an_uncommitted_writer_and_rollback_discards_its_choice()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
@@ -449,7 +451,13 @@ public sealed partial class FileTransportCutoverTests
         var file = await uow.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success(writer.Add(
             new VerifiedFile("probe", Guid.NewGuid().ToString("N"), null, "probe.bin", "application/octet-stream",
                 1, new string('a', 64), null, null, null)).Id)), CommitPolicy.OnSuccess, ct);
-        foreach (var generation in new[] { 1, 2 })
+        await Assert.ThrowsAsync<InvalidOperationException>(() => uow.ExecuteInTransactionAsync(async token =>
+        {
+            await writer.ReleaseAsync([file.Value], token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct));
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        foreach (var generation in new[] { 2, 4 })
         {
             await Assert.ThrowsAsync<OperationCanceledException>(() => uow.ExecuteInTransactionAsync<Result>(async token =>
             {
@@ -461,6 +469,7 @@ public sealed partial class FileTransportCutoverTests
             }, CommitPolicy.OnSuccess, ct));
             Assert.Equal(1, await SwitchAsync(admin, generation, ct));
             Assert.Equal(0, await SwitchAsync(admin, generation, ct));
+            Assert.Equal(1, await SwitchAsync(admin, generation + 1, ct));
         }
 
         await using var count = admin.CreateCommand("""
@@ -472,14 +481,14 @@ public sealed partial class FileTransportCutoverTests
     }
 
     [Fact]
-    public async Task Switching_to_RabbitMQ_and_back_leaves_each_pending_deletion_with_its_original_transport()
+    public async Task Pausing_the_route_preserves_published_and_unpublished_deletions_across_replicas()
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var ct = stop.Token;
         await using var app = ApiFactory.WithOwnServer();
         await app.InitializeAsync();
-        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
-        await using var replica = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
+        await using var replica = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
         var services = host.Services;
         var peer = replica.Services;
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
@@ -505,26 +514,17 @@ public sealed partial class FileTransportCutoverTests
         var consuming = Task.CompletedTask;
         try
         {
-            var initial = await ReleaseAsync(services, TimeSpan.FromSeconds(8), ct);
             Assert.Equal(1, await SwitchAsync(admin, 1, ct));
-            await AssertFileAsync(services, initial, true, ct);
             var rabbit = await ReleaseAsync(peer, TimeSpan.FromSeconds(4), ct);
             await WaitForAsync(admin, "SELECT published_at IS NOT NULL FROM dispatch.dispatch_events", publishing, ct);
-            // Revertir con una entrega confirmada por el broker y otra todavía en PostgreSQL.
+            // Pausar con una entrega confirmada por el broker y otra todavía en PostgreSQL.
             await firstPublisher.CancelAsync();
             await publishing;
             var pending = await ReleaseAsync(services, TimeSpan.Zero, ct);
             await AssertReadOnlyAsync(database, publisherDb, ct);
             Assert.Equal(1, await SwitchAsync(admin, 2, ct));
-            var restored = await ReleaseAsync(peer, TimeSpan.Zero, ct);
-            await WaitForAsync(admin, """
-                SELECT count(*)=2 AND bool_and(status='Handled') FROM messaging.wolverine_incoming_envelopes
-                WHERE message_type='files.delete-stored-files'
-                """, null, ct);
             await AssertFileAsync(services, rabbit, true, ct);
             await AssertFileAsync(services, pending, true, ct);
-            await AssertFileAsync(services, initial, false, ct);
-            await AssertFileAsync(services, restored, false, ct);
             publishing = publisher.RunAsync(ct);
             await WaitForAsync(admin, """
                 SELECT count(*)=2 AND bool_and(published_at IS NOT NULL) AND count(DISTINCT published_by)=2
@@ -535,7 +535,7 @@ public sealed partial class FileTransportCutoverTests
             await WaitForAsync(admin, "SELECT count(*)=2 AND bool_and(status='done') FROM dispatch.dispatch_effects", consuming, ct);
             await AssertFileAsync(services, rabbit, false, ct);
             await AssertFileAsync(services, pending, false, ct);
-            await VerifyEffectsAsync(admin, initial, rabbit, pending, restored, ct);
+            await VerifyEffectsAsync(admin, rabbit, pending, ct);
             Assert.Equal(0u, await channel.MessageCountAsync("failed.files", ct));
         }
         finally
@@ -549,7 +549,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task Two_replicas_route_batches_in_one_scope_and_rescue_only_the_failed_revision_after_reversal()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         await using var peer = app.WithWebHostBuilder(_ => { });
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
@@ -607,7 +607,7 @@ public sealed partial class FileTransportCutoverTests
         batch.Parameters.AddWithValue(tenant.Id);
         Assert.Equal(true, await batch.ExecuteScalarAsync(ct));
 
-        // Simular el agotamiento de una sola entrega. El resto sigue pendiente al volver a Wolverine.
+        // Simular el agotamiento de una sola entrega. El resto sigue pendiente al pausar la ruta.
         Assert.Equal(1, await SwitchAsync(admin, 2, ct));
         await using var fail = admin.CreateCommand("""
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
@@ -636,7 +636,7 @@ public sealed partial class FileTransportCutoverTests
     public async Task Rescue_and_route_do_not_disclose_another_organizations_pending_file()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
@@ -679,7 +679,7 @@ public sealed partial class FileTransportCutoverTests
     }
 
     [Fact]
-    public async Task Api_hosts_file_transport_without_switching_the_route_and_drains_after_rollback()
+    public async Task Api_hosts_file_transport_and_drains_after_pause_until_shutdown()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = ApiFactory.WithOwnServer();
@@ -707,18 +707,14 @@ public sealed partial class FileTransportCutoverTests
             var token = timeout.Token;
             Assert.Single(services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
                 service => service.GetType().Name == "FileDispatchHost");
-            var first = await ReleaseAsync(services, TimeSpan.Zero, token);
             Assert.Equal(1, await SwitchAsync(admin, 1, token));
+            var first = await ReleaseAsync(services, TimeSpan.Zero, token);
             var delayed = await ReleaseAsync(services, TimeSpan.FromSeconds(3), token);
-            await WaitForAsync(admin, "SELECT published_at IS NOT NULL FROM dispatch.dispatch_events", null, token);
+            await WaitForAsync(admin, "SELECT count(*)=2 FROM dispatch.dispatch_events WHERE published_at IS NOT NULL", null, token);
             Assert.Equal(1, await SwitchAsync(admin, 2, token));
-            var last = await ReleaseAsync(services, TimeSpan.Zero, token);
-            await WaitForAsync(admin, """
-                SELECT (SELECT count(*)=1 FROM dispatch.dispatch_effects WHERE status='done')
-                    AND (SELECT count(*)=2 FROM messaging.wolverine_incoming_envelopes
-                         WHERE message_type='files.delete-stored-files' AND status='Handled')
-                """, null, token);
-            foreach (var file in new[] { first, delayed, last }) await AssertFileAsync(services, file, false, token);
+            await WaitForAsync(admin, "SELECT count(*)=2 FROM dispatch.dispatch_effects WHERE status='done'", null, token);
+            await AssertFileAsync(services, first, false, token);
+            await AssertFileAsync(services, delayed, false, token);
             Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch.files", token));
         }
         Assert.Equal(0u, await channel.ConsumerCountAsync("dispatch.files", ct));
@@ -737,7 +733,7 @@ public sealed partial class FileTransportCutoverTests
         var test = TestContext.Current.CancellationToken;
         await using var app = ApiFactory.WithOwnServer();
         await app.InitializeAsync();
-        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
         var services = host.Services;
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, test);
@@ -950,21 +946,19 @@ public sealed partial class FileTransportCutoverTests
         }
     }
 
-    private static async Task VerifyEffectsAsync(NpgsqlDataSource db, Sample initial, Sample rabbit, Sample pending,
-        Sample restored, CancellationToken ct)
+    private static async Task VerifyEffectsAsync(NpgsqlDataSource db, Sample rabbit, Sample pending, CancellationToken ct)
     {
         await using var state = db.CreateCommand("""
             SELECT (SELECT generation=3 AND NOT rabbit FROM dispatch.routes WHERE family='files')
-              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($2) AND attempts=1 AND published_at IS NOT NULL AND route_generation=2)
+              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($1) AND attempts=1 AND published_at IS NOT NULL AND route_generation=2)
                    FROM dispatch.dispatch_events)
-              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($2) AND status='done' AND attempts=1)
+              AND (SELECT count(*)=2 AND bool_and(effect_key=ANY($1) AND status='done' AND attempts=1)
                    FROM dispatch.dispatch_effects)
               AND NOT EXISTS (SELECT FROM platform."PlatformStoredFiles" WHERE "Id"=ANY($1))
               AND NOT EXISTS (SELECT FROM messaging.wolverine_dead_letters)
-              AND (SELECT count(*)=2 AND bool_and(status='Handled') FROM messaging.wolverine_incoming_envelopes
+              AND NOT EXISTS (SELECT FROM messaging.wolverine_incoming_envelopes
                    WHERE message_type='files.delete-stored-files')
             """);
-        state.Parameters.AddWithValue(new[] { initial.Id, rabbit.Id, pending.Id, restored.Id });
         state.Parameters.AddWithValue(new[] { rabbit.Id, pending.Id });
         Assert.Equal(true, await state.ExecuteScalarAsync(ct));
     }

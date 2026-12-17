@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 /// <summary>
 /// Arma las cadenas de conexión PostgreSQL por copia con sus topes propios de pool (ADR 0076 §6):
 /// <see cref="App"/> (EF, idempotencia, barrera de formularios y outbox), <see cref="Cache"/> (lecturas en scope propio de
-/// <c>SharedCache</c>, aisladas de las transacciones de <c>UnitOfWork</c>), <see cref="Messaging"/> (Wolverine),
+/// <c>SharedCache</c>, aisladas de las transacciones de <c>UnitOfWork</c>),
 /// <see cref="Jobs"/> (Hangfire) y <see cref="Health"/> (<c>/health</c>), más <see cref="JobLocks"/>, sin pool, para el lock
 /// de cada trabajo recurrente mientras corre (a lo sumo una por worker de Hangfire). Es la única pieza fuera del arranque
 /// de <c>Program.cs</c> que lee <c>ConnectionStrings:appdb</c>.
@@ -19,7 +19,6 @@ public sealed class DatabaseConnections
 
     private readonly string? _app;
     private readonly string? _cache;
-    private readonly string? _messaging;
     private readonly string? _jobs;
     private readonly string? _health;
     private readonly string? _jobLocks;
@@ -35,7 +34,6 @@ public sealed class DatabaseConnections
 
         _app = BuildPoolConnection(rawConnectionString, "app", pools.App);
         _cache = BuildPoolConnection(rawConnectionString, "cache", pools.Cache);
-        _messaging = BuildPoolConnection(rawConnectionString, "messaging", pools.Messaging);
         _jobs = BuildPoolConnection(rawConnectionString, "jobs", pools.Jobs);
         _health = BuildPoolConnection(rawConnectionString, "health", pools.Health);
         _jobLocks = BuildUnpooledConnection(rawConnectionString, "job-locks");
@@ -46,8 +44,6 @@ public sealed class DatabaseConnections
     public string App => _app ?? throw new InvalidOperationException(MissingMessage);
 
     public string Cache => _cache ?? throw new InvalidOperationException(MissingMessage);
-
-    public string Messaging => _messaging ?? throw new InvalidOperationException(MissingMessage);
 
     public string Jobs => _jobs ?? throw new InvalidOperationException(MissingMessage);
 

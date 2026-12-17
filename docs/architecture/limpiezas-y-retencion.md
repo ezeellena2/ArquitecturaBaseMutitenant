@@ -38,8 +38,8 @@ Las tablas muestran los **valores iniciales** con los módulos instalados. Para 
 Supongamos que se elimina un documento de un formulario. Para saber por qué todavía ocupa espacio, seguí el recorrido del [archivo compartido](../rules/archivos.md).
 
 1. El módulo libera su referencia. Mientras el archivo conserve un uso válido, hay que preservarlo.
-2. Cuando queda liberado, se pide su eliminación en la cola `files`. El consumidor vuelve a verificar el estado, borra el original y la miniatura si existe, y por último elimina el registro de la base.
-3. Si falla el almacén, el mensaje tiene reintentos. Cada hora al minuto 08, `files.safety-net` vuelve a encolar páginas de hasta 100 liberados hace más de una hora. Si una cola quedó atrasada puede haber varios pedidos de borrado para el mismo archivo.
+2. Cuando queda liberado, se pide su eliminación en la cola `files` de [RabbitMQ](rabbitmq.md). El consumidor verifica qué archivos del lote siguen liberados, borra cada original y su miniatura si existe, y después elimina los registros que completó. Si falla un archivo, los demás pueden terminar.
+3. Si falla el almacén, el transporte reintenta el mensaje. Aparte, cada hora al minuto 08, `files.safety-net` vuelve a encolar archivos liberados hace más de una hora cuyo próximo intento ya venció. Revisa hasta 20 páginas de 100 por ámbito. El décimo y último rescate de un archivo genera una advertencia. Si sigue sin borrarse, requiere revisión manual.
 4. El mismo trabajo revisa el diario de archivos escritos hace más de 24 horas cuya confirmación faltó. Comprueba referencias en el ámbito dueño. Si el archivo sigue en uso, confirma el registro del diario. Si quedó huérfano, lo borra.
 
 Por ejemplo, un archivo liberado a las 10:20 puede borrarse enseguida. Si se pierde el pedido, a las 11:08 todavía no cumple una hora. La primera revisión horaria que puede rescatarlo es la de las 12:08.
@@ -51,7 +51,8 @@ El historial del trabajo tiene su propio vencimiento. Que una ejecución desapar
 | Registro | Conservación y limpieza | Si se demora |
 |---|---|---|
 | Hangfire | Las ejecuciones finalizadas normalmente se conservan un día por defecto. Las fallidas, 14 días por configuración inicial. El mantenimiento horario elimina vencidos por lotes de 1.000. | Aumenta el historial técnico. Contrastá el contador de fallos con las ejecuciones que todavía tienen detalle. |
-| Wolverine | Los sobres atendidos se conservan inicialmente 5 minutos y se revisan cada minuto. La cola de errores se conserva 14 días y se limpia cada hora. Los mensajes pendientes de entrega tienen otro ciclo de recuperación. | Crecen las tablas técnicas. Un mensaje en la cola de errores requiere diagnóstico aunque el registro vaya a vencer. |
+| Mensajes de [RabbitMQ](rabbitmq.md) | El consumidor confirma la entrega tras registrar el resultado o confirmar el aviso diferido. Los rechazos se derivan a `failed.<cola>` en la configuración local. | La aplicación no programa una purga de esas colas. Revisá los rechazos y el resultado registrado antes de repetir un envío. |
+| Historial de transporte en PostgreSQL | `dispatch.dispatch_events`, `dispatch.dispatch_effects` y el historial de archivos permiten identificar entregas repetidas, reservas y revisiones. El calendario actual no incluye una limpieza de ese historial. | El historial crece con el volumen. Medí el tamaño y la antigüedad de los registros. La limpieza de `OutboxMessages` solo alcanza envíos de negocio. |
 | Copias de seguridad | Cada instalación aplica su política de respaldo y restauración. El borrado en la base activa no modifica una copia anterior. Consultá el [plan de restauración de Azure](../despliegue/azure.md#la-restauración). | Tras restaurar, revisá las bajas pendientes y los efectos externos antes de habilitar los envíos. |
 
 Estas tareas tampoco establecen un plazo general para la auditoría, los eventos de seguridad o los registros financieros. Verificá la política del dato concreto antes de prometer una fecha de eliminación.
@@ -61,6 +62,6 @@ Estas tareas tampoco establecen un plazo general para la auditoría, los eventos
 1. Identificá el dato, la organización o Plataforma, la fecha que inicia el plazo y el valor efectivo. Calculá la primera pasada UTC que podía procesarlo.
 2. Abrí el [tablero de Hangfire](hangfire.md#2-leer-el-tablero) con permiso de auditoría de Plataforma. Compará la última ejecución, la duración de la anterior, los trabajos en espera y los fallidos.
 3. Revisá cuántas filas elegibles quedan y la edad de la más antigua. Una pasada puede terminar bien después de alcanzar un tope o registrar un error parcial. Si la cantidad baja, está recuperando atraso. Si la fila más antigua sigue siendo la misma, buscá una reserva, una referencia vigente o un error repetido.
-4. Si falta un borrado físico o un aviso, seguí también la [cola de Wolverine](wolverine.md#2-qué-mirar-cuando-algo-tarda) y [la salud del servicio](../despliegue/salud-y-ops.md). Conservá el identificador de seguimiento y la hora, sin copiar datos personales ni contenido de archivos.
+4. Si falta un borrado físico o un aviso, seguí también la [cola de RabbitMQ](rabbitmq.md) y [la salud del servicio](../despliegue/salud-y-ops.md). Conservá el identificador de seguimiento y la hora, sin copiar datos personales ni contenido de archivos.
 
 La próxima fecha del calendario vuelve a buscar lo que siga pendiente. Evitá borrar filas a mano o reenviar mensajes para destrabar la cola. Podrías perder el vínculo con el archivo o repetir un envío.

@@ -9,9 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Wolverine;
-using Wolverine.Postgresql;
-using Wolverine.Postgresql.Transport;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Messaging;
 
@@ -184,21 +181,12 @@ public sealed class QueuedMessageContractTests
 
         Assert.Equal(10, pools.App);
         Assert.Equal(4, pools.Cache);
-        Assert.Equal(4, pools.Messaging);
         Assert.Equal(2, pools.Jobs);
         Assert.Equal(1, pools.Health);
 
-        Assert.Equal(QueueCodeGenerationMode.Static, queues.TypeLoadMode);
         Assert.Equal(4, queues.WorkParallelMessages);
-        Assert.Equal(30, queues.FallbackPollSeconds);
-        Assert.Equal(5, queues.ScheduledPollSeconds);
-        Assert.Equal(60, queues.MetricsUpdateSeconds);
-        Assert.Equal(30, queues.HealthCheckPollSeconds);
-        Assert.Equal(30, queues.OrphanedSweepSeconds);
-        Assert.Equal(60, queues.OutboxStaleSeconds);
         Assert.Equal(300, queues.UnknownMessageRetrySeconds);
         Assert.Equal(3600, queues.UnknownMessageMaxAgeSeconds);
-        Assert.Equal(14, queues.DeadLetterRetentionDays);
 
         Assert.Equal(2, jobs.WorkerCount);
         Assert.Equal(30, jobs.QueuePollSeconds);
@@ -272,7 +260,7 @@ public sealed class QueuedMessageContractTests
     }
 
     [Fact]
-    public void A_disabled_dedicated_listener_and_its_publisher_share_the_normalized_postgresql_queue()
+    public void A_disabled_dedicated_listener_keeps_its_catalog_route_for_the_publisher()
     {
         const string connection = "Host=127.0.0.1;Port=5432;Database=probe;Username=mt_app;Password=test";
         const string queue = "dedicated-queue";
@@ -285,18 +273,10 @@ public sealed class QueuedMessageContractTests
         services.AddSingleton<IQueuedMessageContributor>(new DedicatedQueueContributor(queue));
         using var provider = services.BuildServiceProvider();
         var catalog = provider.GetRequiredService<QueuedMessageCatalog>();
-        var options = new WolverineOptions();
-        options.UsePostgresqlPersistenceAndTransport(connection, QueuesRegistration.SchemaName);
-
-        new QueuedMessageContributorsExtension(catalog, configuration, provider).Configure(options);
-
-        var transport = Assert.Single(options.Transports.OfType<PostgresqlTransport>());
-        var endpoint = Assert.Single(transport.Queues);
-        Assert.Equal("dedicated_queue", endpoint.Name);
-        Assert.Equal(queue, endpoint.EndpointName);
-        Assert.False(endpoint.IsListener);
-        Assert.Equal("""SELECT EXISTS (SELECT 1 FROM "messaging"."wolverine_queue_dedicated_queue")""",
-            QueuedMessageBacklog.WaitingSql(queue));
+        var listener = Assert.Single(catalog.Listeners);
+        Assert.False(listener.IsEnabled!(provider));
+        Assert.Equal(queue, listener.QueueName);
+        Assert.Equal(listener.QueueName, catalog.GetRequired(typeof(SampleQueuedMessage)).Queue);
     }
 
     private static ServiceProvider BuildProvider(IEnumerable<KeyValuePair<string, string?>> values)

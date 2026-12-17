@@ -50,7 +50,6 @@ internal sealed class AssistantStatementWindow(ApiFactory app) : IAsyncDisposabl
                           WHEN query LIKE '%dispatch.%' THEN 'transporte'
                           WHEN query LIKE '%pg_advisory%' THEN 'lock'
                           WHEN query LIKE '%Idempotenc%' THEN 'idempotencia'
-                          WHEN query ILIKE '%wolverine%' THEN 'wolverine'
                           ELSE 'otros' END AS category,
                      CASE WHEN query ~* '^\s*SELECT' THEN 'select'
                           WHEN query ~* '^\s*(INSERT|UPDATE|DELETE|MERGE)' THEN 'dml' ELSE 'otro' END AS kind,
@@ -66,7 +65,7 @@ internal sealed class AssistantStatementWindow(ApiFactory app) : IAsyncDisposabl
         await using var rows = await read.ExecuteReaderAsync(ct);
         var counts = new Dictionary<string, long>();
         long total = 0, selects = 0, writes = 0, wal = 0, hits = 0, reads = 0;
-        long pool = 0, transactions = 0, wolverine = 0, session = 0;
+        long pool = 0, transactions = 0, transporte = 0, session = 0;
         double ms = 0;
         while (await rows.ReadAsync(ct))
         {
@@ -78,7 +77,7 @@ internal sealed class AssistantStatementWindow(ApiFactory app) : IAsyncDisposabl
             total += calls;
             if (category == "pool") pool += calls;
             if (category == "transaccion") transactions += calls;
-            if (category == "wolverine") wolverine += calls;
+            if (category == "transporte") transporte += calls;
             if (category == "sesion") session += calls;
             if (kind == "select") selects += calls;
             if (kind == "dml") writes += calls;
@@ -92,8 +91,8 @@ internal sealed class AssistantStatementWindow(ApiFactory app) : IAsyncDisposabl
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"PGTOTAL {label} n={total} select={selects} dml={writes} ms={ms:F2} wal={wal} hits={hits} reads={reads}");
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"PGGRUPOS {label} pool={pool} tx={transactions} wolverine={wolverine} sesion={session} " +
-            $"resto={total - pool - transactions - wolverine - session}");
+            $"PGGRUPOS {label} pool={pool} tx={transactions} transporte={transporte} sesion={session} " +
+            $"resto={total - pool - transactions - transporte - session}");
         if (!turn) return;
         foreach (var role in new[] { "app", "publisher", "receiver" }) Assert.True(counts.GetValueOrDefault(role) > 0, role);
     }

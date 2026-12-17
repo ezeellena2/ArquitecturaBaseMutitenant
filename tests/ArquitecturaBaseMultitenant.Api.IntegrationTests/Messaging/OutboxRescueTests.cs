@@ -32,7 +32,7 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
         var isolatedChannel = $"rescue-{Guid.NewGuid():N}"[..24];
         var sender = new NotifyingSender(isolatedChannel);
 
-        // 1. Inserta una fila ya vencida sin emitir ninguna señal de Wolverine.
+        // 1. Inserta una fila ya vencida sin emitir ninguna señal de RabbitMQ.
         Guid messageId = Guid.Empty;
         await using (var silentHost = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -140,7 +140,6 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
         {
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
             builder.UseSetting("Queues:KeyRingRetrySeconds", "1");
-            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IChannelSender>();
@@ -172,7 +171,7 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
             Assert.True(seeded.IsSuccess);
         }
 
-        // 1. Con el anillo apagado, OutboxDrain no reclama la fila pero agenda una señal diferida en Wolverine.
+        // 1. Con el anillo apagado, OutboxDrain no reclama la fila pero agenda una señal diferida en RabbitMQ.
         var drain = host.Services.GetRequiredService<IOutboxDrain>();
         await drain.DrainAsync(Ct);
 

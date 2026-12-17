@@ -17,7 +17,7 @@ public sealed class WhatsAppUncertainMigrationTests
     public async Task Stored_send_failures_move_to_the_new_codes_and_back()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

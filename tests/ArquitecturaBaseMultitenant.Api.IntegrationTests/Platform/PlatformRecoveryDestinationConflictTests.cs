@@ -90,7 +90,7 @@ public sealed partial class PlatformRecoveryDestinationConflictTests
     }
 
     private static WebApplicationFactory<Program> CoreHost(ApiFactory factory) => factory.WithWebHostBuilder(builder => builder
-        .UseEnvironment("Testing").ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
+        .UseEnvironment("Testing").ConfigureTestServices(ApiFactory.RemoveHostedServices));
 
     private static async Task SubmitEmailAsync(WebApplicationFactory<Program> app, HttpClient client, string destination,
         string previousEmail)

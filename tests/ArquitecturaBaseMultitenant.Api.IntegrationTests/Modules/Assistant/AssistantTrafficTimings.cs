@@ -87,7 +87,6 @@ internal sealed class AssistantTrafficTimings : IDisposable
         if (sql.Contains("CacheTagVersions", StringComparison.Ordinal)) return "versiones";
         if (sql.Contains("AssistantBinding", StringComparison.Ordinal)) return "vinculo";
         if (sql.Contains("dispatch.", StringComparison.Ordinal)) return "transporte";
-        if (sql.Contains("wolverine", StringComparison.OrdinalIgnoreCase)) return "wolverine";
         if (sql.Contains("Assistant", StringComparison.Ordinal)) return "otroIA";
         if (sql.StartsWith("BEGIN", StringComparison.OrdinalIgnoreCase)) return "inicio";
         if (sql.StartsWith("COMMIT", StringComparison.OrdinalIgnoreCase)) return "commit";

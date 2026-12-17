@@ -23,7 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// KAN-440 (ADR 0076 y 0077): los disparos puntuales agendados en Wolverine (<see cref="TriggerWhatsAppBroadcast"/> y
+/// KAN-440 (ADR 0076 y 0077): los disparos puntuales agendados en RabbitMQ (<see cref="TriggerWhatsAppBroadcast"/> y
 /// <see cref="CheckWhatsAppFlowDeprecation"/>) ejecutan las difusiones en su <c>ScheduledAtUtc</c> y deprecan los Flows
 /// retirados sin depender del barrido de respaldo de Hangfire, manteniendo idempotentes pausa y reanudación.
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Broadcast_scheduled_in_30_seconds_dispatches_via_wolverine_between_30_and_35_seconds_and_pause_resume_is_idempotent()
+    public async Task Broadcast_scheduled_in_30_seconds_dispatches_via_rabbitmq_between_30_and_35_seconds_and_pause_resume_is_idempotent()
     {
         var templates = new FakeTemplates();
         await using var host = WhatsAppAttentionJourney.Host(
@@ -84,7 +84,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         }
 
         // 1. Pausa y reanudación idempotentes: una difusión pausada con el número ya sano se reanuda (incluso con reintento HTTP
-        //    idempotente y un disparo duplicado en la cola de Wolverine) y cada contacto recibe una sola vez.
+        //    idempotente y un disparo duplicado en la cola de RabbitMQ) y cada contacto recibe una sola vez.
         var pausedBroadcast = await ForcePausedBroadcastAsync(host.Services, tenantId, promo, ana, beto);
 
         var resumeKey = Guid.NewGuid();
@@ -99,7 +99,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
         }
 
-        // Reintento HTTP con la misma clave + un mensaje TriggerWhatsAppBroadcast duplicado en Wolverine: nunca duplica envíos.
+        // Reintento HTTP con la misma clave + un mensaje TriggerWhatsAppBroadcast duplicado en RabbitMQ: nunca duplica envíos.
         using (var replayed = await PostWithKeyAsync(
                    owner,
                    $"/api/organization/whatsapp/broadcasts/{pausedBroadcast}/resume",
@@ -120,7 +120,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         Assert.Equal(2, await CountOutboxForBroadcastAsync(host.Services, pausedBroadcast));
 
         // 2. Difusión programada a +30 s: sin ningún barrido de Hangfire (BackgroundJobs apagado en ApiFactory), sigue
-        //    Scheduled antes de cumplirse el plazo y arranca entre los 30 y 35 s por el sobre agendado de Wolverine.
+        //    Scheduled antes de cumplirse el plazo y arranca entre los 30 y 35 s por el sobre agendado de RabbitMQ.
         var clock = host.Services.GetRequiredService<TimeProvider>();
         var scheduledAtUtc = clock.GetUtcNow().UtcDateTime.AddSeconds(30);
         var scheduled = await CreateBroadcastAsync(owner, promo, scheduledAtUtc);
@@ -156,7 +156,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Schedule_retirement_check_on_neutral_port_deprecates_retired_flows_via_wolverine_even_if_in_use_recheck_was_deferred()
+    public async Task Schedule_retirement_check_on_neutral_port_deprecates_retired_flows_via_rabbitmq_even_if_in_use_recheck_was_deferred()
     {
         // La misma copia prepara los datos y consume la cola con los dobles instalados.
         await using var isolated = new ApiFactory();
@@ -180,7 +180,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         await SeedBindingAsync(host.Services, tenantId, binding);
         forms.Retired.Add(retiredVersionId);
 
-        // Si la transacción de negocio revierte, el sobre de Wolverine no sale.
+        // Si la transacción de negocio revierte, el sobre de RabbitMQ no sale.
         await using (var rollbackScope = host.Services.CreateAsyncScope())
         {
             var services = rollbackScope.ServiceProvider;
@@ -196,7 +196,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         await Task.Delay(TimeSpan.FromMilliseconds(400), Ct);
         Assert.Empty(meta.Deprecations);
 
-        // Al confirmar la transacción, el puerto neutral encola CheckWhatsAppFlowDeprecation(tenantId) y Wolverine depreca en Meta sin barrido.
+        // Al confirmar la transacción, el puerto neutral encola CheckWhatsAppFlowDeprecation(tenantId) y RabbitMQ depreca en Meta sin barrido.
         await using (var commitScope = host.Services.CreateAsyncScope())
         {
             var services = commitScope.ServiceProvider;

@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -19,13 +21,14 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
 /// B11 y B12 (KAN-427, ADR 0076 §4 y §5): comprueba que la publicación de Formularios corra por el mensaje durable
-/// <see cref="ExecuteFormPublication"/> en la cola dedicada <c>forms</c> sin worker de sondeo, que dos mensajes de la misma
-/// publicación llamen a Meta una sola vez, que el próximo chequeo quede agendado a su hora en el almacén durable de Wolverine,
+/// <see cref="ExecuteFormPublication"/> en la cola dedicada <c>formpublications</c> sin worker de sondeo, que dos mensajes de la misma
+/// publicación llamen a Meta una sola vez, que el próximo chequeo quede agendado a su hora en el registro de eventos para RabbitMQ,
 /// que con el módulo apagado la fila quede lista sin reclamarse ni reencolarse en la red de seguridad, y que al volver a prender
 /// el módulo en Plataforma (<c>IModuleActivationObserver</c>) salga de inmediato sin esperar ningún rescate periódico.
 /// </summary>
@@ -126,31 +129,27 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         Assert.Equal(FormPublicationWorkStatus.Pending, work.Status);
         Assert.Equal(expectedNextCheckAtUtc, work.NextCheckAtUtc);
 
-        var messageType = "forms.execute-publication";
-        var scheduledStatus = "Scheduled";
-        DateTime[] scheduledTimes = [];
-        for (var attempt = 0; attempt < 100; attempt++)
+        // El reclamo deja una guardia por si muere el consumidor. La respuesta de Meta agenda otro
+        // aviso para consultar el resultado. Son dos entregas del mismo contrato con plazos distintos.
+        var lease = host.Services.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationLeaseDuration;
+        var pending = await DispatchTestEvents.PendingAsync(host.Services, "forms.execute-publication", Ct);
+        var scheduled = pending.Where(row => row.DeliveryAt.HasValue).OrderBy(row => row.DeliveryAt).ToArray();
+        Assert.All(scheduled, row =>
         {
-            scheduledTimes = await db.Database
-                .SqlQuery<DateTime>($"""
-                    SELECT execution_time AS "Value"
-                    FROM messaging.wolverine_queue_formpublications_scheduled
-                    WHERE message_type = {messageType}
-                    UNION ALL
-                    SELECT execution_time AS "Value"
-                    FROM messaging.wolverine_incoming_envelopes
-                    WHERE message_type = {messageType} AND status = {scheduledStatus} AND execution_time IS NOT NULL
-                    """)
-                .ToArrayAsync(Ct);
-            if (scheduledTimes.Any(scheduled => Math.Abs((scheduled - expectedNextCheckAtUtc).TotalSeconds) < 5))
-            {
-                break;
-            }
+            Assert.Equal("formpublications", row.Queue);
+            Assert.Equal(publicationId, row.Message.GetProperty("PublicationId").GetGuid());
+        });
+        Assert.Collection(scheduled,
+            guard => Assert.InRange(guard.DeliveryAt!.Value - guard.InsertedAtUtc,
+                lease - TimeSpan.FromSeconds(1), lease + TimeSpan.FromSeconds(1)),
+            check => Assert.InRange(check.DeliveryAt!.Value, expectedNextCheckAtUtc.AddSeconds(-5), expectedNextCheckAtUtc.AddSeconds(5)));
 
-            await Task.Delay(50, Ct);
-        }
-
-        Assert.Contains(scheduledTimes, scheduled => Math.Abs((scheduled - expectedNextCheckAtUtc).TotalSeconds) < 5);
+        // Una reentrega antes de la fecha de consulta no vuelve a publicar ni adelanta el pedido a Meta.
+        var replay = await verifyScope.ServiceProvider.GetRequiredService<IFormPublicationExecutionService>()
+            .ConsumeAsync(new ExecuteFormPublication(publicationId), Ct);
+        Assert.True(replay.IsSuccess, replay.Error.Code);
+        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+        Assert.Empty(channel.GetCalls);
     }
 
     [Fact]
@@ -198,16 +197,16 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
 
         // Simula una publicación abierta hace más de un minuto cuyo sobre inicial ya no está en la cola, con el módulo apagado.
         await SetFormsEnabledAsync(producer.Services, tenantId, enabled: false);
+        var lost = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct),
+            row => row.Message.GetProperty("PublicationId").GetGuid() == publicationId);
+        await DispatchTestEvents.TakeAsync(producer.Services, "forms.execute-publication", lost.EventId, Ct);
         await using (var tamperScope = producer.Services.CreateAsyncScope())
         {
             var db = tamperScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var nowUtc = tamperScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var messageType = "forms.execute-publication";
             var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_formpublications;", ct);
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
                 var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
                 db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
                 return Result.Success();
@@ -223,14 +222,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
 
         await Task.Delay(250, Ct);
         Assert.Empty(channel.PublishCalls);
-        await using (var offVerifyScope = producer.Services.CreateAsyncScope())
-        {
-            var offDb = offVerifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var queuedWhileOff = await offDb.Database
-                .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_formpublications")
-                .SingleAsync(Ct);
-            Assert.Equal(0, queuedWhileOff);
-        }
+        Assert.Empty(await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct));
 
         // Al volver a prender forms desde Plataforma, IModuleActivationObserver la despierta en la misma UoW y se publica sola sin correr rescate.
         using var platform = producer.CreateClient(new WebApplicationFactoryClientOptions
@@ -263,13 +255,18 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     public async Task Rescue_job_does_not_pile_up_envelopes_while_no_copy_consumes_the_queue()
     {
         var channel = new FormPublicationsTests.FakeFormChannel();
-        await using var producer = CreateHost(channel, workerEnabled: false);
-        var (client, _, _) = await FormsTestData.BusinessAsync(factory, producer, "Rescate sin consumidor");
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var producer = CreateHost(channel, workerEnabled: false, isolated);
+        var (client, _, _) = await FormsTestData.BusinessAsync(isolated, producer, "Rescate sin consumidor");
         using var http = client;
 
         var publicationId = await CreateAndStartPublicationAsync(http, "Formulario sin consumidor");
 
         // Simula una publicación lista desde hace más de un minuto cuyo sobre inicial se perdió.
+        var lost = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct),
+            row => row.Message.GetProperty("PublicationId").GetGuid() == publicationId);
+        await DispatchTestEvents.TakeAsync(producer.Services, "forms.execute-publication", lost.EventId, Ct);
         await using (var tamperScope = producer.Services.CreateAsyncScope())
         {
             var db = tamperScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -277,7 +274,6 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_formpublications;", ct);
                 var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
                 db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
                 return Result.Success();
@@ -303,13 +299,8 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             .RunAsync(startedAtUtc: null, Ct);
     }
 
-    private static async Task<long> CountQueuedAsync(IServiceProvider services)
-    {
-        await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
-            .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_formpublications")
-            .SingleAsync(Ct);
-    }
+    private static async Task<int> CountQueuedAsync(IServiceProvider services) =>
+        (await DispatchTestEvents.PendingAsync(services, "forms.execute-publication", Ct)).Count;
 
     private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled,
         ApiFactory? isolated = null) =>

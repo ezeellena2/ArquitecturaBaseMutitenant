@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.Metrics;
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,14 +45,12 @@ public sealed class MetricTagsTests(ApiFactory factory)
         foreach (var path in new[] { "/api/me", "/api/companies/" + companyId.ToString("D"), "/api/users/paged" })
             (await client.GetAsync(path, Ct)).Dispose();
 
-        using var queueMeter = new Meter("Wolverine:ArquitecturaBaseMultitenant");
-        queueMeter.CreateCounter<long>("wolverine-privacy-probe").Add(1,
-            new("tenant.id", tenantId.ToString("D")), new("message.type", "forms.execute-action"));
+        host.Services.GetRequiredService<OrganizationTurnMetrics>().Worked("forms", 1);
         Assert.True(host.Services.GetRequiredService<MeterProvider>().ForceFlush(5_000));
         var tags = recorder.Snapshot();
         Assert.Contains(tags, tag => tag.Instrument == "http.server.request.duration");
-        Assert.Contains(tags, tag => tag.Instrument == "wolverine-privacy-probe" && tag.Key == "message.type"
-            && tag.Value == "forms.execute-action");
+        Assert.Contains(tags, tag => tag.Instrument == OrganizationTurnMetrics.TurnsName && tag.Key == "queue"
+            && tag.Value == "forms");
         string[] identities = [tenantId.ToString("D"), tenantId.ToString("N"), companyId.ToString("D"), companyId.ToString("N"),
             owner.UserId.ToString("D"), owner.UserId.ToString("N"), owner.Email.Value];
         Assert.All(tags, tag =>

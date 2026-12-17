@@ -32,7 +32,7 @@ public sealed class WhatsAppPersistenceTests(ApiFactory factory) : IClassFixture
             builder.UseSetting("WhatsApp:AppSecret", "fixture-secret"); builder.UseSetting("WhatsApp:VerifyToken", "fixture-verify");
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services); services.RemoveAll<IPersistenceModelContributor>();
+                ApiFactory.RemoveHostedServices(services); services.RemoveAll<IPersistenceModelContributor>();
                 foreach (var contributor in inventory) services.AddSingleton(contributor);
             });
         });

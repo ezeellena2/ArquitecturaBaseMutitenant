@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>
-/// Declara en el catálogo cerrado de Wolverine el mensaje <see cref="ExecuteAssistantTurn"/> sobre la cola dedicada
+/// Declara en el catálogo cerrado de mensajería el mensaje <see cref="ExecuteAssistantTurn"/> sobre la cola dedicada
 /// <c>assistant</c> (KAN-426, ADR 0076 §4). El turno gobierna su plazo (<see cref="AssistantOptions.TurnTimeout"/>) y después se
 /// cierra con el suyo (<see cref="AssistantOptions.FinalizationTimeout"/>): la cola no le corta el token antes.
 /// </summary>

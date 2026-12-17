@@ -35,17 +35,16 @@ public sealed partial class BackgroundCatalogTests
     }
 
     /// <summary>
-    /// Un turno corre hasta su plazo (3 min) y se cierra con el suyo: Wolverine no le cancela el token a los 60 s, que lo cortaría a
+    /// Un turno corre hasta su plazo (3 min) y se cierra con el suyo: la cola no le cancela el token a los 60 s, que lo cortaría a
     /// mitad de la respuesta y lo cerraría como incierto y cobrado.
     /// </summary>
     [Fact]
     public void Assistant_turn_runs_until_its_own_deadline_before_the_queue_cancels_it()
     {
         var options = factory.Services.GetRequiredService<IOptions<AssistantOptions>>().Value;
-        var chain = ChainFor(typeof(ExecuteAssistantTurn));
+        var timeout = DeadlineFor(typeof(ExecuteAssistantTurn));
 
-        Assert.NotNull(chain?.ExecutionTimeoutInSeconds);
-        Assert.True(TimeSpan.FromSeconds(chain.ExecutionTimeoutInSeconds!.Value) > options.TurnTimeout + options.FinalizationTimeout);
+        Assert.True(timeout > options.TurnTimeout + options.FinalizationTimeout);
     }
 
     [Fact]

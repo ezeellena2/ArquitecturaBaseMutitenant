@@ -17,7 +17,7 @@ public sealed class WhatsAppQuotaMigrationTests
     public async Task Upgrade_and_down_up_preserve_spent_capacity_with_unknown_history_and_runtime_IP_grants()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory(); await factory.InitializeAsync();
+        await using var factory = new ApiFactory { ManualDispatch = true }; await factory.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString); options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new TenantContext());
         var migrations = db.Database.GetMigrations().ToArray();

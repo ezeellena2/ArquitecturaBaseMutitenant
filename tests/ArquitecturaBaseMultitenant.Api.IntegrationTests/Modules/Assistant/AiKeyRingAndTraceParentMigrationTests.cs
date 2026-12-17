@@ -21,7 +21,7 @@ public sealed class AiKeyRingAndTraceParentMigrationTests
     public async Task Down_refuses_to_drop_the_key_ring_controls()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

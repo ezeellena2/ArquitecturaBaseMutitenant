@@ -63,7 +63,7 @@ public sealed partial class FileTransportCutoverTests
             builder.UseSetting("ConnectionStrings:file-receiver", receiver);
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services);
+                ApiFactory.RemoveHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
                 services.AddSingleton<IChannelSender>(sender);
             });
@@ -90,7 +90,7 @@ public sealed partial class FileTransportCutoverTests
         var lostB = await ClaimAsync(a);
         await CompleteAsync(a, accepted);
         await AssertEventsAsync(1);
-        await ChangeRouteAsync(admin, script, "outbox", 2, "wolverine", ct);
+        await ChangeRouteAsync(admin, script, "outbox", 2, "pause", ct);
         await LoseAndRestoreAsync(admin, ["outbox"], 1, publisher, password,
             new DispatchMetrics(a.GetRequiredService<IMeterFactory>()), ct);
 
@@ -105,16 +105,8 @@ public sealed partial class FileTransportCutoverTests
         await VerifyAsync(lostB);
         TestContext.Current.TestOutputHelper?.WriteLine("Una señal recuperada en el broker de reemplazo, dos interrupciones y una aceptación.");
 
-        // Con la ruta revertida, el próximo aviso debe salir por Wolverine aunque las copias sigan vivas.
-        await SeedAsync(1);
-        var legacy = await ClaimAsync(b);
-        await WaitForAsync(admin, $"""
-            SELECT "Status"='Uncertain' FROM platform."OutboxMessages" WHERE "Id"='{legacy.MessageId}'
-            """, null, ct);
-        await VerifyAsync(legacy);
-        await AssertEventsAsync(1);
+        // Reactivar la ruta del broker de reemplazo antes de admitir nuevas reservas.
         await ChangeRouteAsync(admin, script, "outbox", 3, "rabbitmq", ct);
-        TestContext.Current.TestOutputHelper?.WriteLine("Wolverine concilió la nueva reserva sin crear eventos RabbitMQ.");
 
         // Una segunda copia confirma después del vencimiento. El consumidor ya llegó a reservar la señal.
         await SeedAsync(2);

@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
 /// ADR 0076 §6 (B1): comprueba que una sola pieza (<see cref="DatabaseConnections"/>) arme las cinco cadenas con pool por
-/// copia (App 10, Cache 4, Messaging 4, Jobs 2 y Health 1 = 21) más la cadena sin pool de los locks, que las lecturas de
+/// copia (App 10, Cache 4, Jobs 2 y Health 1 = 17) más la cadena sin pool de los locks, que las lecturas de
 /// <c>SharedCache</c> no se traben cuando todas las conexiones de <c>App</c> están ocupadas por transacciones de
 /// <c>UnitOfWork</c>, y que ningún otro archivo de <c>src/</c> salvo el arranque de <c>Program.cs</c> lea <c>appdb</c>.
 /// </summary>
@@ -56,18 +56,16 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
 
         var app = new NpgsqlConnectionStringBuilder(connections.App);
         var cache = new NpgsqlConnectionStringBuilder(connections.Cache);
-        var messaging = new NpgsqlConnectionStringBuilder(connections.Messaging);
         var jobs = new NpgsqlConnectionStringBuilder(connections.Jobs);
         var health = new NpgsqlConnectionStringBuilder(connections.Health);
 
         Assert.Equal(10, app.MaxPoolSize);
         Assert.Equal(4, cache.MaxPoolSize);
-        Assert.Equal(4, messaging.MaxPoolSize);
         Assert.Equal(2, jobs.MaxPoolSize);
         Assert.Equal(1, health.MaxPoolSize);
-        Assert.Equal(21, app.MaxPoolSize + cache.MaxPoolSize + messaging.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
+        Assert.Equal(17, app.MaxPoolSize + cache.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
 
-        Assert.All([app, cache, messaging, jobs, health], pool =>
+        Assert.All([app, cache, jobs, health], pool =>
         {
             Assert.True(pool.Pooling);
             Assert.Equal(0, pool.MinPoolSize);
@@ -77,7 +75,7 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         // La conexión del lock queda quieta mientras corre el trabajo: sin latido, un corte por inactividad de la red
         // soltaría el lock con la corrida viva y otra copia entraría.
         Assert.Equal(DatabaseConnections.JobLockKeepAliveSeconds, jobLocks.KeepAlive);
-        Assert.Equal(6, new[] { app.ApplicationName, cache.ApplicationName, messaging.ApplicationName, jobs.ApplicationName, health.ApplicationName, jobLocks.ApplicationName }
+        Assert.Equal(5, new[] { app.ApplicationName, cache.ApplicationName, jobs.ApplicationName, health.ApplicationName, jobLocks.ApplicationName }
             .Distinct(StringComparer.Ordinal).Count());
         Assert.Same(connections, factory.Services.GetRequiredService<DatabaseConnections>());
 
@@ -147,7 +145,6 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
                 ["ConnectionStrings:appdb"] =
                     "Host=127.0.0.1;Port=5432;Database=budget;Username=mt_app;Password=test;Pooling=false;Minimum Pool Size=10;Application Name=custom",
                 ["Database:Pools:App"] = "4",
-                ["Database:Pools:Messaging"] = "2",
                 ["Database:Pools:Jobs"] = "2",
                 ["Database:Pools:Health"] = "1",
             })
@@ -161,15 +158,11 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         using var provider = services.AddPersistence(configuration).BuildServiceProvider();
 
         var connections = provider.GetRequiredService<DatabaseConnections>();
-        var messaging = new NpgsqlConnectionStringBuilder(connections.Messaging);
         var jobs = new NpgsqlConnectionStringBuilder(connections.Jobs);
 
         Assert.Equal(4, new NpgsqlConnectionStringBuilder(connections.App).MaxPoolSize);
-        Assert.Equal(2, messaging.MaxPoolSize);
         Assert.Equal(2, jobs.MaxPoolSize);
         Assert.Equal(1, new NpgsqlConnectionStringBuilder(connections.Health).MaxPoolSize);
-        Assert.NotEqual(connections.Messaging, connections.Jobs);
-        Assert.Equal("custom:messaging", messaging.ApplicationName);
         Assert.Equal("custom:jobs", jobs.ApplicationName);
         var jobLocks = new NpgsqlConnectionStringBuilder(connections.JobLocks);
         Assert.False(jobLocks.Pooling);

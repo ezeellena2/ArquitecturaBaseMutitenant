@@ -169,7 +169,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var accountOutbox = await OutboxIdsAsync();
         using var anonymous = Client();
         await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
-        // El aviso a la cuenta sale al momento por Wolverine sin esperar el sondeo de 30 s.
+        // El aviso a la cuenta sale al momento por RabbitMQ.
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             for (var attempt = 0; attempt < 200 && (await EmailsAsync(scope.ServiceProvider, account.Email.Value, accountOutbox)).Length == 0; attempt++)

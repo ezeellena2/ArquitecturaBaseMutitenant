@@ -27,7 +27,7 @@ public sealed partial class FileTransportCutoverTests
         var probe = new HandoffProbe();
         await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            ApiFactory.RemoveNonWolverineHostedServices(services);
+            ApiFactory.RemoveHostedServices(services);
             services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
         }));
         var services = host.Services;

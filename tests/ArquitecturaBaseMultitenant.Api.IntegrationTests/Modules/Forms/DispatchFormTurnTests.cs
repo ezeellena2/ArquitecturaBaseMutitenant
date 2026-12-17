@@ -28,15 +28,13 @@ public sealed partial class FileTransportCutoverTests
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        await DeclareQueuesAsync(channel, ["forms"], ct);
-        await using var activate = admin.CreateCommand("""
-            UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family='forms'
-            """);
-        Assert.Equal(1, await activate.ExecuteNonQueryAsync(ct));
+        string[] queues = ["forms", "outbox"];
+        await DeclareQueuesAsync(channel, queues, ct);
+        await ActivateRoutesAsync(admin, queues, ct);
         await using var producer = app.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:ActionWorkerEnabled", "false");
-            builder.ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices);
+            builder.ConfigureTestServices(ApiFactory.RemoveHostedServices);
         });
         var (owner, tenant, user) = await FormsTestData.BusinessAsync(app, producer, "Primera cola");
         using var first = owner;
@@ -61,7 +59,7 @@ public sealed partial class FileTransportCutoverTests
             builder.UseSetting("Forms:ActionWorkerEnabled", "true");
             builder.ConfigureTestServices(services =>
             {
-                ApiFactory.RemoveNonWolverineHostedServices(services);
+                ApiFactory.RemoveHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
                 services.RemoveAll<IFormActionEffect>();
                 services.AddScoped<IFormActionEffect>(_ => new FormActionFairnessTests.SlowPdf(built));

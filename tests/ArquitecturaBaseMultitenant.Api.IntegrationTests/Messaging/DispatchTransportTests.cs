@@ -20,7 +20,8 @@ public sealed class DispatchTransportTests
     public async Task Ownership_drains_pending_signals_wake_the_publisher_and_deferred_deliveries_keep_the_same_identity()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory();
+        // El ensayo crea su propio broker y asigna el origen después de iniciar PostgreSQL.
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         await using var broker = new ContainerBuilder("rabbitmq:4.4")

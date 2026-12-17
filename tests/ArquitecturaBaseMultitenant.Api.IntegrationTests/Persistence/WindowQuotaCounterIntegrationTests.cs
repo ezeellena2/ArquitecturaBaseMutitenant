@@ -182,7 +182,7 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
     [Fact]
     public async Task Migration_can_go_back_empty_but_refuses_to_remove_active_counts()
     {
-        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await using var isolated = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await isolated.InitializeAsync();
         var tenantId = await TenantAsync(isolated);
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);

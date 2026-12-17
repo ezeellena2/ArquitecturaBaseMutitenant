@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -146,6 +147,11 @@ public sealed class AssistantTurnExecutionTests
             Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
         }
 
+        const string messageType = "assistant.execute-turn";
+        var lost = await DispatchTestEvents.PendingAsync(session.Host.Services, messageType, Ct);
+        Assert.Equal(2, lost.Count);
+        foreach (var item in lost) await DispatchTestEvents.TakeAsync(session.Host.Services, messageType, item.EventId, Ct);
+
         Guid pendingTurnId = Guid.Empty;
         Guid expiredLeaseTurnId = Guid.Empty;
         await using (var tamperScope = session.Host.Services.CreateAsyncScope())
@@ -155,12 +161,6 @@ public sealed class AssistantTurnExecutionTests
             var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                // Borra los sobres iniciales de la cola dedicada para simular que la señal original se perdió o ya se consumió
-                // antes de que cayera la copia que tenía el lease.
-                var messageType = "assistant.execute-turn";
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_assistant;", ct);
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
-
                 var works = await db.Set<AssistantTurnWork>()
                     .Where(row => row.OwnerUserId == session.Account.UserId)
                     .OrderBy(row => row.CreatedAtUtc)
@@ -188,12 +188,7 @@ public sealed class AssistantTurnExecutionTests
             var startedAtUtc = startupScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(-5);
             await ActivatorUtilities.CreateInstance<AssistantTurnSafetyNetParticipant>(startupScope.ServiceProvider)
                 .RunAsync(startedAtUtc, Ct);
-            var queued = await startupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
-                .SqlQuery<int>($"""
-                    SELECT ((SELECT count(*) FROM messaging.wolverine_queue_assistant)
-                        + (SELECT count(*) FROM messaging.wolverine_outgoing_envelopes))::int AS "Value"
-                    """).SingleAsync(Ct);
-            Assert.Equal(0, queued);
+            Assert.Empty(await DispatchTestEvents.PendingAsync(session.Host.Services, messageType, Ct));
         }
 
         await using var consumerReplica = session.Replica();
@@ -224,7 +219,6 @@ public sealed class AssistantTurnExecutionTests
             builder.UseSetting("Assistant:LeaseDuration", "00:00:02");
             builder.UseSetting("Assistant:LeaseHeartbeatInterval", "00:00:01");
             builder.UseSetting("Assistant:ReservationLeaseDuration", "00:00:01");
-            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
         }
 
         await using var session = await AssistantTurnTestSession.CreateAsync(
@@ -247,16 +241,10 @@ public sealed class AssistantTurnExecutionTests
         await using (var claimScope = session.Host.Services.CreateAsyncScope())
         {
             var db = claimScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var uow = claimScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            // Borra la señal inicial inmediata para dejar únicamente la guardia que agenda ClaimAsync a LeaseDuration (2 s).
-            var messageType = "assistant.execute-turn";
-            var cleared = await uow.ExecuteInTransactionAsync(async ct =>
-            {
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_assistant;", ct);
-                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, Ct);
-            Assert.True(cleared.IsSuccess);
+            const string messageType = "assistant.execute-turn";
+            var initial = Assert.Single(await DispatchTestEvents.PendingAsync(session.Host.Services, messageType, Ct));
+            Assert.Null(initial.DeliveryAt);
+            await DispatchTestEvents.TakeAsync(session.Host.Services, messageType, initial.EventId, Ct);
 
             var work = await db.Set<AssistantTurnWork>().AsNoTracking()
                 .SingleAsync(row => row.OwnerUserId == session.Account.UserId, Ct);
@@ -280,17 +268,13 @@ public sealed class AssistantTurnExecutionTests
                 .ClaimAsync(turnId, discovery.Value.LeaseId!.Value, Ct);
             Assert.True(claimed.IsSuccess, claimed.IsFailure ? claimed.Error.Code : string.Empty);
 
-            // Vencida, la guardia pasa de los programados a la cola, donde nadie la consume todavía: se cuentan los dos lugares, porque
-            // con la máquina cargada reclamar el turno tarda más que los 2 s del lease.
-            const string scheduledStatus = "Scheduled";
-            Task<long> CountGuardsAsync() => db.Database
-                .SqlQuery<long>($"""
-                    SELECT (SELECT count(*) FROM messaging.wolverine_queue_assistant_scheduled WHERE message_type = {messageType})
-                         + (SELECT count(*) FROM messaging.wolverine_queue_assistant WHERE message_type = {messageType})
-                         + (SELECT count(*) FROM messaging.wolverine_incoming_envelopes
-                            WHERE message_type = {messageType} AND status = {scheduledStatus}) AS "Value"
-                    """)
-                .SingleAsync(Ct);
+            // El evento conserva la fecha programada aun después de publicarse en RabbitMQ.
+            async Task<int> CountGuardsAsync()
+            {
+                var guards = await DispatchTestEvents.PendingAsync(session.Host.Services, messageType, Ct);
+                Assert.All(guards, row => Assert.NotNull(row.DeliveryAt));
+                return guards.Count;
+            }
             Assert.Equal(1, await CountGuardsAsync());
 
             // KAN-709: los latidos renuevan el lease sin sumar guardias; queda una sola viva por turno.
@@ -302,7 +286,7 @@ public sealed class AssistantTurnExecutionTests
 
         // Levanta una réplica consumidora: sin señal inicial ni cron de rescate, la guardia agendada a los 2 s retoma y completa el turno.
         // Con el lease normal: con el de 2 s, en una máquina cargada vence mientras la réplica todavía está respondiendo.
-        await using var consumerReplica = session.Replica(builder => builder.UseSetting("Queues:ScheduledPollSeconds", "1"));
+        await using var consumerReplica = session.Replica();
         using var _ = consumerReplica.CreateClient();
 
         await WaitForTurnCompleteAsync(consumerReplica.Services, turnId);

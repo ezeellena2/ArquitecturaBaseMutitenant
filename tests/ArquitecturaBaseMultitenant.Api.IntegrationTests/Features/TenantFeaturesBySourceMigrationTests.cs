@@ -24,7 +24,7 @@ public sealed class TenantFeaturesBySourceMigrationTests
     public async Task A_row_saved_before_keeps_working_and_the_index_admits_one_row_per_source()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = CreateContext(isolated);
         var migrator = context.GetService<IMigrator>();
@@ -50,7 +50,7 @@ public sealed class TenantFeaturesBySourceMigrationTests
     public async Task Down_refuses_while_a_module_has_two_rows_and_goes_back_once_it_has_one()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var context = CreateContext(isolated);
         var migrator = context.GetService<IMigrator>();

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -63,26 +64,10 @@ internal static class FormActionTurns
     internal static async Task<IReadOnlyList<QueuedTurn>> QueuedAsync(WebApplicationFactory<Program> host, Guid? tenantId,
         CancellationToken ct)
     {
-        await using var scope = host.Services.CreateAsyncScope();
-        var rows = await Db(scope.ServiceProvider).Database.SqlQuery<QueuedTurnRow>($$"""
-            SELECT queued.id AS "EnvelopeId", queued.scheduled AS "Scheduled",
-                substring(encode(queued.body, 'escape') from '[Tt]enant[Ii]d\W{1,12}([0-9a-fA-F-]{36})') AS "Tenant",
-                substring(encode(queued.body, 'escape') from '[Tt]urn[Ii]d\W{1,12}([0-9a-fA-F-]{36})') AS "Turn"
-            FROM (SELECT id, body, false AS scheduled FROM messaging.wolverine_queue_forms WHERE message_type = {{Identity}}
-                  UNION ALL
-                  SELECT id, body, true AS scheduled FROM messaging.wolverine_queue_forms_scheduled WHERE message_type = {{Identity}}
-                  UNION ALL
-                  SELECT id, body, true AS scheduled FROM messaging.wolverine_incoming_envelopes
-                  WHERE message_type = {{Identity}} AND status = 'Scheduled')
-                AS queued
-            """).ToListAsync(ct);
-        Assert.All(rows, row => Assert.True(Parse(row.Tenant) is not null && Parse(row.Turn) is not null,
-            $"A queued form action turn could not be read (scheduled: {row.Scheduled})."));
-        return
-        [
-            .. rows.Select(row => new QueuedTurn(row.EnvelopeId, row.Scheduled, Parse(row.Tenant), Parse(row.Turn)))
-                .Where(turn => turn.TenantId == tenantId),
-        ];
+        var rows = await DispatchTestEvents.PendingAsync(host.Services, Identity, ct);
+        Assert.All(rows, row => Assert.Equal("forms", row.Queue));
+        return [.. rows.Where(row => row.TenantId == tenantId)
+            .Select(row => new QueuedTurn(row.EventId, row.DeliveryAt.HasValue, row.TenantId, row.Message.GetProperty("TurnId").GetGuid()))];
     }
 
     /// <summary>Corre el turno encolado de la organización como la cola: lo saca y lo consume con su id.</summary>
@@ -104,31 +89,14 @@ internal static class FormActionTurns
         {
             await RemoveAsync(host, turn, ct);
             await using var scope = host.Services.CreateAsyncScope();
+            using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
             await scope.ServiceProvider.GetRequiredService<IOrganizationTurnQueue>()
                 .ReleaseAsync(new ExecuteFormAction(tenantId, turn.TurnId), ct);
         }
     }
 
-    private static async Task RemoveAsync(WebApplicationFactory<Program> host, QueuedTurn turn, CancellationToken ct)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        var db = Db(scope.ServiceProvider);
-        if (turn.Scheduled)
-        {
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms_scheduled WHERE id = {turn.EnvelopeId};", ct);
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE id = {turn.EnvelopeId};", ct);
-        }
-        else
-            await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms WHERE id = {turn.EnvelopeId};", ct);
-    }
-
-    private static Guid? Parse(string? value) => Guid.TryParse(value, out var parsed) ? parsed : null;
-
-    private static ApplicationDbContext Db(IServiceProvider sp) => sp.GetRequiredService<ApplicationDbContext>();
+    private static Task RemoveAsync(WebApplicationFactory<Program> host, QueuedTurn turn, CancellationToken ct) =>
+        DispatchTestEvents.TakeAsync(host.Services, Identity, turn.EnvelopeId, ct);
 
     internal sealed record QueuedTurn(Guid EnvelopeId, bool Scheduled, Guid? TenantId, Guid? TurnId);
-
-#pragma warning disable CA1812 // Lo materializa EF.
-    private sealed record QueuedTurnRow(Guid EnvelopeId, bool Scheduled, string? Tenant, string? Turn);
-#pragma warning restore CA1812
 }

@@ -24,7 +24,7 @@ public sealed class FormLibraryPersistenceTests(ApiFactory factory)
         const string reason = "Crear y publicar una plantilla de prueba";
         const string before = "20261212142202_FormActionDeliveryEvents";
         const string table = "platform.\"FormTemplateVersions\"";
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var admin = AdminContext(isolated);
         var migrator = admin.GetService<IMigrator>();

@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <summary>
 /// ADR 0076, ADR 0077 §5 y <c>docs/rules/trabajos-de-fondo.md</c> (KAN-459): prohíbe crear nuevas tablas o entidades de
 /// trabajo/sondeo caseras (<c>*Work</c>) o agregar columnas de lease y próximo intento/chequeo fuera de la lista histórica
-/// congelada. Todo trabajo nuevo va por Wolverine (<c>IQueuedMessage</c>) o Hangfire (<c>IScheduledJob</c>).
+/// congelada. Todo trabajo nuevo va por RabbitMQ (<c>IQueuedMessage</c>) o Hangfire (<c>IScheduledJob</c>).
 /// </summary>
 public sealed class CustomWorkTableTests
 {

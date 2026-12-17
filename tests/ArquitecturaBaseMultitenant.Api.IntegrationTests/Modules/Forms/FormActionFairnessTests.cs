@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -123,7 +124,7 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
     [Fact]
     public async Task One_activation_resumes_101_actions_and_pages_publications_across_hosts()
     {
-        // Sin rescate al arrancar la segunda copia ni por calendario. Solo escucha Wolverine.
+        // Sin rescate al arrancar la segunda copia ni por calendario. Solo escucha RabbitMQ.
         await using var isolated = new ApiFactory { BackgroundJobs = false };
         await isolated.InitializeAsync();
         var built = new ConcurrentQueue<Guid>();
@@ -171,9 +172,9 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.Equal(100, await DueAsync(producer, tenantId));
         Assert.Equal(1, await TurnsAsync(producer, tenantId));
         Assert.Equal(100, await PublicationCountAsync());
-        Assert.Equal(1, await InTenantAsync(producer, tenantId, sp => Db(sp).Database.SqlQuery<int>($"""
-            SELECT count(*)::int AS "Value" FROM messaging.wolverine_queue_forms WHERE message_type = 'forms.resume-activation'
-            """).SingleAsync(Ct)));
+        var resume = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.resume-activation", Ct));
+        Assert.Equal(tenantId, resume.TenantId);
+        Assert.Null(resume.DeliveryAt);
 
         await using var consumer = Host(true);
         using var start = consumer.CreateClient();
@@ -185,13 +186,8 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.Equal(records.Order(), built.Order());
         Assert.Equal(101, await PublicationCountAsync());
         Assert.Equal(0, await DueAsync(producer, tenantId));
-        var scheduled = await InTenantAsync(producer, tenantId, sp => Db(sp).Database.SqlQuery<DateTime>($"""
-            SELECT execution_time AS "Value" FROM messaging.wolverine_queue_formpublications_scheduled
-            WHERE message_type = 'forms.execute-publication'
-            UNION ALL
-            SELECT execution_time AS "Value" FROM messaging.wolverine_incoming_envelopes
-            WHERE message_type = 'forms.execute-publication' AND status = 'Scheduled'
-            """).ToArrayAsync(Ct));
+        var scheduled = (await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct))
+            .Where(row => row.DeliveryAt.HasValue).Select(row => row.DeliveryAt!.Value);
         Assert.InRange(Assert.Single(scheduled), dueUtc.AddSeconds(-5), dueUtc.AddSeconds(5));
 
         // Un sobre demorado no reabre un módulo que Plataforma volvió a apagar.
@@ -202,9 +198,9 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.True(stopped.IsSuccess);
         Assert.Equal(101, await PublicationCountAsync());
 
-        Task<int> PublicationCountAsync() => InTenantAsync(producer, tenantId, sp => Db(sp).Database
-            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM messaging.wolverine_queue_formpublications")
-            .SingleAsync(Ct));
+        async Task<int> PublicationCountAsync() =>
+            (await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct))
+                .Count(row => row.DeliveryAt is null);
     }
 
     internal static async Task<Guid[]> CaptureAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid ownerId, int count)

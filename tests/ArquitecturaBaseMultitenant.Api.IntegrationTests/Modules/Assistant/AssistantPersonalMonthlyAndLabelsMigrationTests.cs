@@ -33,7 +33,7 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
     [Fact]
     public async Task Down_without_data_goes_back_and_up_reads_legacy_rows_with_one_personal_month_per_month()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         await using var db = Admin(isolated);
         var migrator = db.GetService<IMigrator>();

@@ -24,7 +24,7 @@ Costo estimado: unos 45 a 110 USD por mes, a confirmar con la cotización.
 1. **Probar la base antes de comprar nada más** (I1): un servidor de descarte, crear la base con `LOCALE_PROVIDER icu ICU_LOCALE 'es-AR'` y correr la validación de roles. Si falla, se frena y se decide.
 2. **Crear la infraestructura con un script que se puede volver a correr** (`scripts/deploy/proveer`, tarea B4). Genera adentro de Azure las contraseñas, la clave HMAC y los PFX como secretos, sin regenerar nunca un PFX. GitHub no guarda secretos.
 3. **Preparar PostgreSQL** (tarea B7): los roles `mt_owner` y `mt_app`, la base con ICU `es-AR`, y las extensiones `unaccent`, `pg_trgm` y `btree_gist` permitidas en `azure.extensions` antes de la primera migración ([Base de datos](base-de-datos.md)).
-4. **Armar la imagen** (tarea B4) con `dotnet publish /t:PublishContainer`, sin Dockerfile, sobre la imagen `aspnet` completa (trae ICU). Antes se compila el front con `VITE_AUTH_ISSUER` de producción y se copia a `wwwroot` ([El front](front.md)), y se genera el código de Wolverine con `codegen write`, que pide sumar `RunJasperFxCommands` a la Api (tarea B11).
+4. **Armar la imagen** (tarea B4) con `dotnet publish /t:PublishContainer`, sin Dockerfile, sobre la imagen `aspnet` completa (trae ICU). Antes se compila el front con `VITE_AUTH_ISSUER` de producción y se copia a `wwwroot` ([El front](front.md)).
 5. **Migrar antes de cada revisión** (tarea B11): un comando de la misma imagen corre como `mt_owner`, con su conexión en `Migrations__ConnectionString`, aplica las migraciones de EF y después crea el esquema de Hangfire. La Api corre solo como `mt_app` y nunca migra.
 6. **Desplegar** (tarea B4) con `.github/workflows/deploy.yml` y `scripts/deploy/desplegar`: acceso a Azure por OIDC sin claves permanentes; el mismo artefacto verificado se promueve por digest, sin recompilar; el despliegue corta si faltan las tres pruebas (arranque y vida en `/alive`, disponibilidad en `/health`) y da 45 segundos de gracia al apagar.
 7. **Cargar los secretos** de cada página: conexiones, emisor, certificados, correo y WhatsApp ([Secretos](secretos.md)). Dos excepciones propias de Container Apps: `ForwardedHeaders:TrustAll=true` y `Cache:AllowInsecureInternalConnection=true` ([Dominios y proxies](dominios-y-proxies.md), [Redis y caché](redis-y-cache.md)).
@@ -56,7 +56,7 @@ Plan de la decisión P8: la app de Meta de desarrollo queda para desarrollo, y p
 
 ## La restauración
 
-El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y las colas de Wolverine para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. La recuperación de una sola organización y los traslados son del plan de [almacenamiento híbrido](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
+El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y los consumidores de RabbitMQ para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. La recuperación de una sola organización y los traslados son del plan de [almacenamiento híbrido](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
 
 ## Al lanzar un producto
 
@@ -81,7 +81,7 @@ El código no usa nada propio de Azure: PostgreSQL, Redis, SMTP y OTLP son está
 Aunque se armara la imagen a mano, hoy:
 
 - **Una base nueva no arranca.** Fuera de Development la Api no aplica migraciones ni crea el esquema de Hangfire: solo valida los roles y los esquemas (entre ellos `hangfire` y `messaging`), y en una base nueva no están. Falta el migrador (tarea B11).
-- **Wolverine espera código generado.** `appsettings.json` trae `Queues:TypeLoadMode=Static`, y nadie lo genera. Mientras no esté la tarea B11 hay que fijar `Queues__TypeLoadMode=Dynamic`; no está comprobado en qué momento falla sin hacerlo.
+- **RabbitMQ.** Antes de habilitar tráfico verificá el origen, los permisos del broker y las rutas de [mensajería](base-de-datos.md).
 - **Los archivos quedan en el disco de la copia** ([Archivos](archivos.md)), hasta el adaptador de Blob (tarea B3).
 - **Nada exige declarar el proxy**, y sin eso todas las personas comparten una cuota (tarea B6).
 - **Los certificados no se pueden rotar** hasta las listas `Previous` (tarea B4).

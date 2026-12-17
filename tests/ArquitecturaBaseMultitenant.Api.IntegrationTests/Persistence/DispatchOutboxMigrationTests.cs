@@ -18,7 +18,7 @@ public sealed class DispatchOutboxMigrationTests
     public async Task File_batches_keep_individual_history_and_refuse_to_drop_members()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory { BackgroundJobs = false };
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
         await app.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -65,10 +65,10 @@ public sealed class DispatchOutboxMigrationTests
     }
 
     [Fact]
-    public async Task File_route_defaults_to_Wolverine_and_refuses_to_lose_a_cutover_even_after_reversal()
+    public async Task File_route_starts_inactive_and_refuses_to_lose_a_cutover_even_after_a_pause()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = new ApiFactory();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -103,7 +103,7 @@ public sealed class DispatchOutboxMigrationTests
     public async Task Private_dispatch_is_additive_transactional_and_refuses_to_drop_work()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

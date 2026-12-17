@@ -15,7 +15,7 @@ public sealed partial class MessagingSchemaMigrationTests
         const string current = "20261212143951_WhatsAppAssistantQueue";
         const string previous = "20261212143950_ConversationTopicAudit";
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

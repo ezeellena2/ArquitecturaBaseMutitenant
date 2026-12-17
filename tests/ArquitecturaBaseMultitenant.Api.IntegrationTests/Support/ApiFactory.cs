@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -38,6 +39,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly string _pickupDirectory = Path.Combine(Path.GetFullPath(Path.GetTempPath()),
         $"mt-tests-{Guid.NewGuid():N}");
     private string? _sharedDatabase;
+    private SharedRabbit? _dispatch;
+
+    public bool ManualDispatch { get; init; }
+
+    private bool PreparingSchema { get; init; }
+
+    // Una prueba de migración necesita las generaciones originales sin publicar avisos en una base que va a bajar.
+    internal static ApiFactory ForSchemaMigration(bool backgroundJobs = true) => new()
+    {
+        ManualDispatch = true,
+        PreparingSchema = true,
+        BackgroundJobs = backgroundJobs
+    };
     private Type? OmittedModuleDataSeed { get; init; }
 
     public ApiFactory()
@@ -123,6 +137,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         if (_external is null && _postgres is null)
         {
             _sharedDatabase ??= await SharedPostgres.CreateDatabaseAsync(ct);
+            if (!ManualDispatch && OmittedModuleDataSeed is null)
+                _dispatch ??= await SharedRabbit.CreateAsync(this, ct);
             return;
         }
 
@@ -132,6 +148,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             AdminConnectionString,
             RuntimeConnectionString,
             ct);
+
+        if (_external is not null && !ManualDispatch)
+            _dispatch ??= await SharedRabbit.CreateAsync(this, ct);
 
         if (_postgres is not null)
         {
@@ -145,6 +164,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         try
         {
             await base.DisposeAsync();
+            if (_dispatch is not null) await _dispatch.DisposeAsync();
             if (_postgres is not null) await _postgres.DisposeAsync();
             if (_sharedDatabase is not null) await SharedPostgres.DropDatabaseAsync(_sharedDatabase);
         }
@@ -200,7 +220,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // `dotnet test` se queda sin memoria al armar la salida. Los tests que miran el SQL usan sus interceptores.
         builder.UseSetting("Logging:Console:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("Files:RootPath", Path.Combine(_pickupDirectory, "private-files"));
-        builder.UseSetting("Queues:TypeLoadMode", "Dynamic");
+        _dispatch?.Configure(builder);
         builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://localhost:5174/auth/callback");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");
@@ -223,15 +243,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 services.Remove(services.Single(registration =>
                     registration.ServiceType == typeof(IModuleDataSeedContributor) && registration.ImplementationType == omitted));
-                // ForMigrationBeforeBankEntities prepara datos para versiones que todavía no tenían la cola outbox.
-                // Mantener las filas de negocio sin generar avisos modernos al crear las cuentas de la prueba.
-                // Los sobres explícitos y las guardas de Down sobre las colas reales siguen intactos.
-                services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null));
             });
+        }
+        if (PreparingSchema || OmittedModuleDataSeed is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null)));
         }
         if (!BackgroundJobs)
         {
-            builder.ConfigureTestServices(RemoveNonWolverineHostedServices);
+            builder.ConfigureTestServices(RemoveHostedServices);
         }
         if (_external is null)
             builder.ConfigureTestServices(services =>
@@ -245,84 +265,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             });
     }
 
-    internal static void RemoveNonWolverineHostedServices(IServiceCollection services)
+    internal static void RemoveHostedServices(IServiceCollection services)
     {
         for (var index = services.Count - 1; index >= 0; index--)
         {
-            if (services[index].ServiceType == typeof(IHostedService) && !IsWolverineHostedService(services[index]))
+            if (services[index].ServiceType == typeof(IHostedService) && services[index].ImplementationType != typeof(FileDispatchHost))
             {
                 services.RemoveAt(index);
             }
         }
-    }
-
-    private static bool IsWolverineHostedService(ServiceDescriptor descriptor)
-    {
-        if (IsWolverineOrJasperFxType(descriptor.ImplementationType)
-            || IsWolverineOrJasperFxType(descriptor.ImplementationInstance?.GetType())
-            || IsWolverineOrJasperFxType(descriptor.ImplementationFactory?.Method.ReturnType)
-            || IsWolverineOrJasperFxType(descriptor.ImplementationFactory?.Method.DeclaringType))
-        {
-            return true;
-        }
-
-        if (descriptor.ImplementationFactory?.Target is { } target)
-        {
-            var targetType = target.GetType();
-            if (IsWolverineOrJasperFxType(targetType))
-            {
-                return true;
-            }
-
-            foreach (var field in targetType.GetFields(
-                         System.Reflection.BindingFlags.Instance
-                         | System.Reflection.BindingFlags.Public
-                         | System.Reflection.BindingFlags.NonPublic))
-            {
-                if (IsWolverineOrJasperFxType(field.FieldType))
-                {
-                    return true;
-                }
-
-                if (field.GetValue(target) is Delegate innerDelegate
-                    && (IsWolverineOrJasperFxType(innerDelegate.Method.ReturnType)
-                        || IsWolverineOrJasperFxType(innerDelegate.Method.DeclaringType)
-                        || IsWolverineOrJasperFxType(innerDelegate.Target?.GetType())))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool IsWolverineOrJasperFxType(Type? type)
-    {
-        if (type is null)
-        {
-            return false;
-        }
-
-        if (type.Namespace is { } ns
-            && (ns.StartsWith("Wolverine", StringComparison.Ordinal)
-                || ns.StartsWith("JasperFx", StringComparison.Ordinal)))
-        {
-            return true;
-        }
-
-        if (type.IsGenericType)
-        {
-            foreach (var argument in type.GetGenericArguments())
-            {
-                if (IsWolverineOrJasperFxType(argument))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private static RSAParameters CreateRsaKey()

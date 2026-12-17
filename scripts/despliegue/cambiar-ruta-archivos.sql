@@ -10,9 +10,9 @@ BEGIN
     INTO STRICT request FROM pg_temp.file_cutover;
 
     -- La misma protección que en cambiar-ruta-cola.sql, también para la copia suplente.
-    IF request.origin = 'local' AND request.target = 'wolverine' THEN
+    IF request.origin = 'local' AND request.target = 'pause' THEN
         IF NOT pg_try_advisory_xact_lock(hashtextextended('dispatch:local:retired:files',0)) THEN
-            RAISE EXCEPTION 'Stop local replicas with retired Wolverine listeners before rollback';
+            RAISE EXCEPTION 'Stop local replicas before pausing producers';
         END IF;
     END IF;
 
@@ -26,7 +26,7 @@ BEGIN
        AND (r.origin IS NULL OR r.origin = o.origin)
        AND r.generation = request.generation
        AND ((request.target = 'rabbitmq' AND NOT r.rabbit)
-         OR (request.target = 'wolverine' AND r.rabbit))
+         OR (request.target = 'pause' AND r.rabbit))
     RETURNING r.generation INTO next_generation;
 
     IF NOT FOUND THEN

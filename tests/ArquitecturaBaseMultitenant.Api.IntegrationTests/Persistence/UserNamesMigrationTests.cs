@@ -19,7 +19,7 @@ public sealed class UserNamesMigrationTests
     [Fact]
     public async Task Migration_splits_first_word_and_remainder_keeps_nulls_and_skips_deleted_accounts()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient();
         var names = new string?[] { null, "", "Ana", "María José de la Cruz", "Cuenta eliminada" };

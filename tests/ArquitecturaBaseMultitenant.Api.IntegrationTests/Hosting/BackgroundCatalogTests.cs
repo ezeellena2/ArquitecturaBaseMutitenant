@@ -8,8 +8,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Background
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
-using Wolverine.Runtime;
-using Wolverine.Runtime.Handlers;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -17,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// K1 (KAN-404, ADR 0076 §4 y §5): verifica en ambos sentidos que el catálogo de trabajos recurrentes
 /// (<see cref="ScheduledJobCatalog"/>, sincronizado en Hangfire) y el catálogo de mensajes durables
 /// (<see cref="QueuedMessageCatalog"/>) coincidan exactamente con la lista cerrada declarada por el núcleo y los módulos
-/// instalados (id, cron y clase en Hangfire; identidad, tipo, cola, esperas, anillo de claves y alcance de organización en Wolverine).
+/// instalados (id, cron y clase en Hangfire; identidad, tipo, cola, esperas, anillo de claves y alcance de organización en RabbitMQ).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed partial class BackgroundCatalogTests(ApiFactory factory)
@@ -119,20 +117,13 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             Assert.Equal(expected.ResolvesTenantKind, actual.ResolvesTenantKind);
             Assert.Equal(expected.ExecutionTimeout, actual.ExecutionTimeout);
 
-            // El plazo declarado es el que Wolverine aplica al token del consumidor; sin plazo rige el suyo, de 60 s.
-            var chain = ChainFor(host.Services, actual.MessageType);
-            Assert.NotNull(chain);
-            Assert.Equal(
-                expected.ExecutionTimeout is { } timeout ? (int?)Math.Ceiling(timeout.TotalSeconds) : null,
-                chain.ExecutionTimeoutInSeconds);
+            Assert.Equal(expected.ExecutionTimeout ?? QueuedMessageDefinition.DefaultExecutionTimeout,
+                actual.EffectiveExecutionTimeout);
         }
     }
 
-    /// <summary>La cadena que Wolverine compiló para el mensaje: su plazo es el que cancela el token del consumidor.</summary>
-    private HandlerChain? ChainFor(Type messageType) => ChainFor(factory.Services, messageType);
-
-    private static HandlerChain? ChainFor(IServiceProvider services, Type messageType) =>
-        ((WolverineRuntime)services.GetRequiredService<IWolverineRuntime>()).Handlers.ChainFor(messageType);
+    private TimeSpan DeadlineFor(Type type) =>
+        factory.Services.GetRequiredService<QueuedMessageCatalog>().GetRequired(type).EffectiveExecutionTimeout;
 
     internal sealed record ExpectedScheduledJob(string Id, string Cron, Type JobType);
 

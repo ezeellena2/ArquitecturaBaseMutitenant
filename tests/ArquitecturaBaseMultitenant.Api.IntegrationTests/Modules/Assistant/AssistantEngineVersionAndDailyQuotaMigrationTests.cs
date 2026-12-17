@@ -20,7 +20,7 @@ public sealed class AssistantEngineVersionAndDailyQuotaMigrationTests
     public async Task Down_refuses_to_lose_the_organization_of_a_daily_quota()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

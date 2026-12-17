@@ -20,7 +20,7 @@ public sealed class PlatformTenantCountersTests(ApiFactory factory)
     [Fact]
     public async Task Forward_migration_preserves_existing_totals_without_recounting_private_rows()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

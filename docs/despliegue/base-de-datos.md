@@ -1,6 +1,6 @@
 # Base de datos
 
-El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y dos roles que no se mezclan.
+El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
 
 ## Roles
 
@@ -9,19 +9,22 @@ El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organ
 | `postgres` (o el administrador del servidor) | crear los roles y la base; en local, lo usa solo el arranque de Development | — |
 | `mt_owner` | dueño de la base y de todas las tablas; aplica las migraciones y crea el esquema de Hangfire | sin superusuario ni `BYPASSRLS` |
 | `mt_app` | el rol con el que corre la Api | sin superusuario, sin `BYPASSRLS`, sin `CREATEDB` ni `CREATEROLE`, no es dueño de nada, no pertenece a `mt_owner` y no puede crear en los esquemas de la aplicación |
+| `file_publisher` | publicar eventos del origen asignado | lectura de rutas, elección del titular y confirmación de publicación bajo RLS |
+| `file_receiver` | consumir entregas del origen asignado | lectura de eventos y registro de efectos bajo RLS |
 
-La Api recibe solo la cadena de `mt_app` (`ConnectionStrings:appdb`). En Development recibe además `ConnectionStrings:appdb-admin` (`mt_owner`) y `ConnectionStrings:postgres-bootstrap` (`postgres`), que el AppHost arma con las tres contraseñas de [Levantar en local](levantar-en-local.md).
+La Api recibe la cadena de `mt_app` (`ConnectionStrings:appdb`). Las copias con transporte activo reciben además las credenciales de publicación, recepción y RabbitMQ. En Development recibe además `ConnectionStrings:appdb-admin` (`mt_owner`) y `ConnectionStrings:postgres-bootstrap` (`postgres`), que el AppHost arma con las tres contraseñas de [Levantar en local](levantar-en-local.md).
 
 ## Esquemas y extensiones
 
 - **Esquemas de la aplicación**, creados por la primera migración: `platform`, `identity`, `tenant`, `public_site` y `engagement`.
-- **`messaging`**: las colas de Wolverine. Lo crea una migración de EF; Wolverine no crea nada por su cuenta.
+- **`messaging`** contiene las funciones de enrutamiento y las tablas históricas de Wolverine que usa el inventario previo al corte. Conservar los registros anteriores hasta conciliarlos.
+- **`dispatch`** guarda rutas, orígenes, eventos, miembros de lotes y efectos del procesamiento.
 - **`hangfire`**: los trabajos programados. **No sale de una migración**: lo crea `HangfireSchemaInstaller`, que exige correr como `mt_owner` y da a `mt_app` solo uso y lectura y escritura sobre sus tablas.
 - **Extensiones**: `unaccent` y `pg_trgm` (primera migración) y `btree_gist` (una migración posterior), todas en el esquema `public`. En un servicio administrado hay que permitirlas antes de migrar; en Azure, en el parámetro `azure.extensions` (plan, B7).
 
 ## Pools
 
-Cada copia de la Api arma cinco pools sobre la misma cadena, con un nombre de aplicación propio para verlos en `pg_stat_activity`: `App` 10, `Cache` 4, `Messaging` 4, `Jobs` 2 y `Health` 1, o sea 21 conexiones con pool. Además abre una conexión sin pool por cada trabajo programado que corre, para su lock. Los topes se cambian con `Database:Pools:*` (ver [Referencia](referencia.md)). Al calcular cuántas copias entran en un servidor, sumá las conexiones de todas las copias y de las dos versiones que conviven durante un despliegue.
+Cada copia de la API tiene cuatro pools de aplicación con nombre en `pg_stat_activity`. Los máximos por defecto son `App` 10, `Cache` 4, `Jobs` 2 y `Health` 1, en total 17. Sumá una conexión sin pool por cada trabajo programado que corre para su bloqueo. Cada copia con transporte activo agrega una sesión directa de publicación y un pool de una conexión que comparten los receptores. Los topes de aplicación se cambian con `Database:Pools:*` ([Referencia](referencia.md)). Contá todas las copias, incluidas las de la versión anterior durante un despliegue.
 
 ## Perfil opcional de B1ms durante la convivencia
 
@@ -29,12 +32,12 @@ Cada copia de la Api arma cinco pools sobre la misma cadena, con un nombre de ap
 
 | Concepto por proceso | Sesiones |
 |---|---:|
-| Aplicación 4, caché 1, Wolverine 4, Hangfire 2 y salud 1 | 12 |
+| Aplicación 4, caché 1, Hangfire 2 y salud 1 | 8 |
 | Un worker de Hangfire con su lock | 1 |
 | Validación de rol al arrancar, sin pool antes de iniciar los servicios | 0 permanentes |
-| Publicador activo o en espera y un pool de recepción de archivos compartido por la copia | 2 |
+| Publicador activo o en espera y un pool de recepción compartido por la copia | 2 |
 
-El límite proyectado es **2 × 15 + 3 = 33**, incluidas tres plazas para migración, administración y diagnóstico. Quedan dos plazas de margen sobre las 35 de usuario. El validador de rol cierra su sesión al terminar. Una versión antigua que conserve esa conexión ocupa una plaza adicional. Contar también monitores y herramientas de operación. Para la cadena original usar un solo servidor con mínimo de pool cero. Evitar procesos adicionales, otra versión simultánea u otros destinos en el mismo servidor sin rehacer el cálculo. El perfil reduce concurrencia. Vigilar esperas de entrada a transacciones y caché, ejecución de jobs, tiempos de respuesta y errores de conexión. `DeploymentConfigurationTests` controla el perfil declarado. Comprobar también las variables efectivas y las [reservas del servidor](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits) antes de cada corte.
+La proyección con dos procesos de R3 es **2 × 11 + 3 = 25** plazas, incluidas tres para migración, administración y diagnóstico. Quedan diez sobre las 35 de usuario. Si una copia anterior conserva un pool de mensajería de cuatro, sumá esas cuatro plazas. Reservá margen para las conexiones transitorias de validación y recuperación al iniciar y para comprobar entregas cuando hay trabajo rescatable. Contar también monitores y herramientas de operación. Para la cadena original usar un solo servidor con mínimo de pool cero. Evitar procesos adicionales, otra versión simultánea u otros destinos en el mismo servidor sin rehacer el cálculo. El perfil reduce concurrencia. Vigilar esperas de entrada a transacciones y caché, ejecución de jobs, tiempos de respuesta y errores de conexión. `DeploymentConfigurationTests` controla el perfil declarado. Comprobar también las variables efectivas y las [reservas del servidor](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits) antes de cada corte.
 
 ```sql
 SELECT current_setting('max_connections')::int
@@ -44,29 +47,29 @@ SELECT current_setting('max_connections')::int
 
 ## Arranque de la cola de archivos en Aspire
 
-El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` (predeterminado del AppHost) la API declara las colas del catálogo instalado y activa las rutas iniciales de generación 1 sin origen después de preparar el broker y validar los roles. Solo se admite en Development con recursos locales. El cambio de las rutas iniciales se confirma en una transacción. Un reinicio conserva una ruta revertida. Si falta una familia o tiene otro origen, falla el arranque. La API fuera del AppHost conserva el corte manual por base.
+El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` (predeterminado del AppHost) la API declara las colas del catálogo instalado y activa las rutas iniciales de generación 1 sin origen después de preparar el broker y validar los roles. Solo se admite en Development con recursos locales. El cambio de las rutas iniciales se confirma en una transacción. El arranque falla si falta una familia, su ruta está pausada o tiene otro origen. La API fuera del AppHost conserva el corte manual por base.
 
-Con todos los módulos, las diez familias pasan a RabbitMQ para las nuevas entregas en una base inicial. El disparo de difusión sigue la ruta de WhatsApp desde la migración `BroadcastDispatchRoute`. El modo de drenaje de Wolverine permite completar el trabajo anterior y los archivos históricos sin revisión en RabbitMQ. Conservar su infraestructura hasta completar el drenaje y la reversión. Al pasar una instalación existente, detener los productores de versiones anteriores al soporte de marcas duraderas antes del primer corte. Mantener consumidores habilitados para todas las familias.
+Con todos los módulos hay diez familias. El disparo de difusión usa la ruta de WhatsApp desde la migración `BroadcastDispatchRoute`. Mantené consumidores habilitados para cada familia y revisá los permisos y la configuración de cada réplica.
 
 ### Escuchas de Wolverine y reversión en el corte local
 
-Por defecto, el AppHost local arranca la API sin el entorno de ejecución de Wolverine, sus agentes ni el muestreo periódico de su cola de errores. El control de errores de las nuevas entregas corresponde a RabbitMQ y al registro de efectos en PostgreSQL. La API comprueba el inventario en la misma transacción que activa las rutas iniciales. Si una familia instalada necesita Wolverine, se revierte esa activación y la API se detiene antes de aceptar pedidos. Una ruta antigua detectada después del arranque aborta la transacción que intenta usarla.
+**Antes de pasar a R3**, detené las altas y los escritores anteriores. Conservá la base y el broker. Inventariá las rutas y los compromisos de negocio de cada familia, incluidos los diferidos. La API actual solo entrega por RabbitMQ. Si el enrutamiento de una operación exige el transporte anterior, aborta la transacción de negocio.
 
-**Drenaje local con datos anteriores.** Conservá la base y el broker. Iniciá el AppHost con `FileDispatch__DrainLegacy=true` y el corte local habilitado. El aviso de arranque identifica las familias que requieren atención. Conciliá el trabajo anterior, incluidos los mensajes diferidos y fallidos. Comprobá que todas las rutas instaladas estén en RabbitMQ. Detené el AppHost, quitá la variable y reiniciá. El modo de drenaje mantiene los agentes internos de Wolverine mientras esté habilitado, incluso si ya no quedan escuchas.
+**Drenaje con la versión anterior.** Si hay pendientes históricos, usá el binario `73e27ddeb` antes de actualizar. Solo en el AppHost de esa versión iniciá con `FileDispatch__DrainLegacy=true` y `FileDispatch__LocalCutover=true`. En una instalación manual usá la configuración de drenaje de esa versión y verificá las suscripciones de cada familia. Conciliá los resultados en destino, incluidos los fallidos. Si quedan programados, mantené esa versión hasta resolverlos. Detené las copias anteriores antes del corte. En R3 se retiró `DrainLegacy`.
 
-En modo de drenaje, la API puede omitir las escuchas de `files`, `work`, `outbox`, `assistant`, `forms`, `formpublications`, `whatsapp`, `whatsappassistant`, `whatsappinbound` y `whatsapptranscription` si la ruta local está en RabbitMQ. Una familia nueva conserva su escucha hasta revisar sus productores.
+El corte local verifica el inventario en la misma transacción que activa las rutas iniciales. Si falla, revierte las activaciones y detiene el arranque. En el corte manual el operador debe hacer el inventario antes de habilitar el tráfico. Una API que arranca con rutas parciales permite inspeccionar y drenar RabbitMQ, pero no acredita que el trabajo histórico esté completo.
 
-Una entrega inmediata o programada, un sobre entrante sin finalizar, uno saliente o un fallo sin archivar o marcado para reenvío mantiene la escucha de la familia. Una identidad desconocida en las bandejas compartidas conserva todas. Se respetan las opciones de consumo de cada copia. Tras drenar, la escucha se retira en el siguiente arranque. No hay una consulta periódica para decidirlo.
+Impiden el corte las entregas inmediatas o programadas, los sobres entrantes sin finalizar, los salientes y los fallidos sin archivar o marcados para reenvío. Una identidad desconocida en las bandejas compartidas bloquea todas las familias.
 
-Para `files`, el mismo inventario comprueba las bajas de Plataforma y de todas las organizaciones. Mientras exista una baja con rescates disponibles sin historial de RabbitMQ para ese archivo y su dueño, se mantiene la escucha. Incluye las que esperan el primer rescate o una fecha futura. El rescate incrementa el contador antes de elegir la ruta. La vista `dispatch.file_history` reconoce tanto el envío individual anterior como cada integrante de un lote. Un archivo agotado sin sobre queda para revisión manual. No se cambia el transporte de una baja ni se reinicia su contador.
+Para `files`, el mismo inventario comprueba las bajas de Plataforma y de todas las organizaciones. Mientras exista una baja con rescates disponibles sin historial de RabbitMQ para ese archivo y su dueño, se bloquea el corte. Incluye las que esperan el primer rescate o una fecha futura. El rescate incrementa el contador antes de elegir la ruta. La vista `dispatch.file_history` reconoce tanto el envío individual anterior como cada integrante de un lote. Un archivo agotado sin sobre queda para revisión manual. No se cambia el transporte de una baja ni se reinicia su contador.
 
-Para volver a Wolverine en la misma base local, pausá el ingreso, detené las réplicas del corte automático y verificá el inventario de ambos transportes. Conservá la base y el broker. Ejecutá el [cambio de archivos](../../scripts/despliegue/cambiar-ruta-archivos.sql) o el [cambio de otra familia](../../scripts/despliegue/cambiar-ruta-cola.sql) con la generación vigente. Reiniciá las API con `FileDispatch__DrainLegacy=true` y comprobá las entregas en ambos transportes antes de reabrir el ingreso. El modo de drenaje respeta la generación revertida y vuelve a abrir esa escucha. RabbitMQ sigue drenando los mensajes anteriores.
+**Pausa y reanudación.** Cerrá el ingreso y detené todas las copias antes de pausar. Los productores de una versión anterior podrían interpretar la pausa como una orden de escribir en Wolverine. Usá el [cambio de archivos](../../scripts/despliegue/cambiar-ruta-archivos.sql) o el [cambio de otra familia](../../scripts/despliegue/cambiar-ruta-cola.sql) con la generación vigente y destino `pause`. Conservá el origen, el broker y los eventos ya publicados. Para reanudar elegí `rabbitmq` con la generación que dejó la pausa. Verificá todas las rutas, reiniciá las copias y conciliá las obligaciones antes de abrir el ingreso. Si volvés al binario anterior, mantené activas las rutas RabbitMQ.
 
-La sesión de publicación de cada copia, también la suplente, mantiene un bloqueo compartido por escucha retirada. Ambos scripts rechazan la reversión si detectan alguno. La protección dura mientras existe la sesión. Si una ruta cambió durante una desconexión, la API se detiene al detectarlo al reconectar y necesita reiniciarse. No modificar las rutas a mano ni interpretar la ausencia del bloqueo como inventario completo.
+La sesión de publicación de cada copia, también la suplente, mantiene un bloqueo compartido por familia durante el corte automático. Ambos scripts rechazan la pausa si detectan alguno. La protección dura mientras existe la sesión. Si una ruta cambió durante una desconexión, la API se detiene al detectarlo al reconectar y necesita reiniciarse. No modificar las rutas a mano ni interpretar la ausencia del bloqueo como inventario completo.
 
 ### Calendario y modos del AppHost
 
-En este perfil Hangfire deja de registrar `whatsapp.chat-media-rescue` y `whatsapp.turn-rescue`. Al arrancar cada copia hace una pasada de recuperación, incluida la programación futura. Una réplica anterior aún puede mantener los horarios compartidos. La decisión de revisión ante intentos agotados y la recuperación manual del broker siguen vigentes.
+Hangfire deja de registrar `whatsapp.chat-media-rescue` y `whatsapp.turn-rescue` en todos los perfiles. Cada copia con transporte activo ejecuta una pasada de recuperación al arrancar, incluida la programación futura. En modo manual solo la hace fuera de Testing si todas las rutas instaladas están activas en el origen. Después de habilitar la última ruta reiniciá las copias. Una versión anterior todavía puede mantener los horarios compartidos.
 
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
 |---|---|---|
@@ -86,15 +89,15 @@ try {
 }
 ```
 
-Al terminar, volver las altas a Wolverine, conciliar y ejecutar `aspire stop --apphost src/ArquitecturaBaseMultitenant.AppHost`. La ruta se conserva al reiniciar la API sobre la misma base. El entorno aislado crea recursos nuevos al reconstruir el AppHost.
+Al terminar, detener las altas, conciliar y ejecutar `aspire stop --apphost src/ArquitecturaBaseMultitenant.AppHost`. La ruta se conserva al reiniciar la API sobre la misma base. El entorno aislado crea recursos nuevos al reconstruir el AppHost.
 
-**Vuelta al calendario anterior.** Seguí el procedimiento de reversión por familia antes de volver a habilitar los rescates. Con `FileDispatch__LocalCutover=false` vuelven los dos horarios y la selección por `FileDispatch__AdditionalQueues`. Mantener esa lista completa para drenar los avisos ya publicados y las entregas futuras. Usar `FileDispatch__Enabled=false` únicamente si la base no tiene rutas para RabbitMQ ni obligaciones abiertas.
+**Corte manual.** Con `FileDispatch__LocalCutover=false`, configurá las [rutas adicionales](#rutas-adicionales-en-laboratorio) y verificá que el conjunto de copias cubra todas las familias instaladas. Mantené el ingreso cerrado hasta completar el corte. Un consumidor también puede necesitar publicar un relevo en otra familia. Una pausa afecta la selección de rutas nuevas y deja intactos los encargos anteriores, incluso los rescates de archivos con historial.
 
-**Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Mantener el publicador limitado por política a los eventos de archivos del origen. No trasladar la cuenta de creación de colas de Aspire al despliegue.
+**Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Limitá los roles mediante políticas al origen autorizado. El publicador necesita `SELECT (family, origin, rabbit)` sobre `dispatch.routes` para comprobar la activación. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 
 En la base local, el rol `file_publisher` usa [`client_connection_check_interval`](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-CLIENT-CONNECTION-CHECK-INTERVAL) de 30 segundos. PostgreSQL en Linux comprueba el cierre del socket mientras espera el bloqueo. No ejecuta SQL adicional. El plazo depende de que el sistema operativo detecte el corte de la conexión. En E10 comprobar el soporte y el ajuste por rol antes de desplegar.
 
-El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de volver las altas a Wolverine. La preparación no agrega verificaciones periódicas a la API.
+El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP de publicación cuando tiene trabajo. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. El suplente espera el lock del origen. Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de pausar las altas. La preparación no agrega verificaciones periódicas a la API.
 
 ## Ensayo de activación y reversión de archivos
 
@@ -102,8 +105,8 @@ El titular mantiene una sesión directa de PostgreSQL y abre la conexión AMQP d
 
 **Dos versiones en local.** Usar la misma base, el mismo origen, Redis, RabbitMQ y un directorio de archivos compartido. Identificar las copias por su nombre de aplicación. Una versión anterior puede respetar la ruta al escribir y carecer de publicador y receptor. Con esa combinación, una sola copia nueva deja el transporte sin relevo. Para probar el relevo, reemplazar la copia anterior por otra con el transporte habilitado. Confirmar dos consumidores y un titular. Con el broker detenido y un lote pendiente, interrumpir al titular, restablecer el broker y exigir el cierre del lote por el sucesor sin generar otra alta.
 
-1. Confirmar que todas las versiones que escriben respetan `dispatch.routes`. Verificar las colas quorum `dispatch.files` y `failed.files`, las credenciales separadas de ejecución, publicación y recepción, un publicador titular, suscripciones conectadas y una entrega de prueba de extremo a extremo en el entorno aislado. Conservar Wolverine en servicio.
-2. Inventariar los archivos por ID y organización. En Wolverine mirar la salida, la entrada (incluidos los `Scheduled`), las tablas de la cola y los fallidos. En RabbitMQ mirar listos, diferidos, en curso y fallidos. Usar la consulta de eventos de la sección siguiente para distinguir pendientes del outbox, confirmados y efectos terminados. Conciliar cualquier diferencia antes de cambiar la ruta.
+1. Confirmar que todas las versiones que escriben respetan `dispatch.routes`. Verificar las colas quorum `dispatch.files` y `failed.files`, las credenciales separadas de ejecución, publicación y recepción, un publicador titular, suscripciones conectadas y una entrega de prueba de extremo a extremo en el entorno aislado.
+2. Inventariar los archivos por ID y organización. En una base histórica revisar antes del corte la salida, la entrada (incluidos los `Scheduled`), las tablas de la cola y los fallidos. En RabbitMQ mirar listos, diferidos, en curso y fallidos. Usar la consulta de eventos de la sección siguiente para distinguir pendientes del outbox, confirmados y efectos terminados. Conciliar cualquier diferencia antes de cambiar la ruta.
 3. Leer el estado con el origen asignado al ensayo. Si la consulta no devuelve exactamente una fila, frenar. Para la orden usar la generación de **la ruta**, independiente de la del publicador.
 
 ```sql
@@ -113,7 +116,7 @@ FROM dispatch.routes r JOIN dispatch.dispatch_owner o
 WHERE r.family = 'files' AND o.origin = '<origen>';
 ```
 
-4. Usar una sesión operativa separada con permiso para crear tablas temporales, uso del esquema, lectura de la ruta y actualización de sus columnas `generation`, `rabbit` y `origin`. La lectura de `origin` y `lineage_id` del titular requiere también una política de lectura que deje ver el origen bajo RLS. No dar estos permisos de cambio a la API ni al transporte. Cargar una sola orden con los valores inventariados y destino explícito `rabbitmq` o `wolverine`. Ejemplo desde la raíz del repositorio en una sesión nueva de psql.
+4. Usar una sesión operativa separada con permiso para crear tablas temporales, uso del esquema, lectura de la ruta y actualización de sus columnas `generation`, `rabbit` y `origin`. La lectura de `origin` y `lineage_id` del titular requiere también una política de lectura que deje ver el origen bajo RLS. No dar estos permisos de cambio a la API ni al transporte. Cargar una sola orden con los valores inventariados y destino explícito `rabbitmq` o `pause`. Ejemplo desde la raíz del repositorio en una sesión nueva de psql.
 
 ```sql
 \set ON_ERROR_STOP on
@@ -125,9 +128,9 @@ SELECT '<base>'::text AS db, '<origen>'::text AS origin, '<linaje>'::uuid AS lin
 COMMIT;
 ```
 
-5. Verificar la nueva generación con la misma consulta y producir un lote de prueba. El [script](../../scripts/despliegue/cambiar-ruta-archivos.sql) rechaza órdenes vencidas o repetidas. Si hay error, ejecutar `ROLLBACK` y revisar el inventario. Ante un corte de conexión durante el commit, consultar la ruta antes de decidir. Nunca reenviar la orden con la generación siguiente a ciegas.
-6. Para revertir, repetir el inventario y elegir `wolverine` con la generación actual. Mantener el origen, el historial y ambos transportes hasta conciliar las bajas, los bytes y los efectos de cada encargo. El cambio solo afecta a encargos nuevos. No copiar pendientes entre colas ni deshacer migraciones. Si falla el consumo, volver las altas a Wolverine y recuperar los pendientes por su ruta original. Reservar la reapertura manual para pérdida comprobada del broker.
-7. **Antes de apagar la última copia con RabbitMQ**, verificar que el outbox no tenga publicaciones pendientes ni cuarentenas y que cada entrega, incluso la diferida, tenga su efecto conciliado. Comprobar también los fallidos en el broker. Una cola vacía puede ocultar un lote sin publicar. La API anterior puede estar sana y procesar rescates por Wolverine mientras queda un lote confirmado sin consumir. Si se retiró la última copia antes de tiempo, levantar una compatible con el mismo origen y almacenamiento, dejando las altas en Wolverine. Comprobar el cierre antes de retirarla.
+5. Verificar la nueva generación con la misma consulta y, solo al activar, producir un lote de prueba. El [script](../../scripts/despliegue/cambiar-ruta-archivos.sql) rechaza órdenes vencidas o repetidas. Si hay error, ejecutar `ROLLBACK` y revisar el inventario. Ante un corte de conexión durante el commit, consultar la ruta antes de decidir. Nunca reenviar la orden con la generación siguiente a ciegas.
+6. Para pausar, seguir el [procedimiento de pausa y reanudación](#escuchas-de-wolverine-y-reversión-en-el-corte-local). Mantener el historial hasta conciliar bajas, bytes y efectos. No copiar pendientes entre colas ni deshacer migraciones. Reservar la recuperación manual para pérdida comprobada del broker.
+7. **Antes de apagar la última copia con RabbitMQ**, verificar que el outbox no tenga publicaciones pendientes ni cuarentenas y que cada entrega, incluso la diferida, tenga su efecto conciliado. Comprobar también los fallidos en el broker. Una cola vacía puede ocultar un lote sin publicar. Si se retiró la última copia antes de tiempo, levantar una compatible con el mismo origen y almacenamiento, manteniendo el ingreso cerrado.
 
 **Cierre del ensayo.** Conciliar los IDs con las bajas físicas, los efectos y las confirmaciones. Una lectura inmediata de los contadores puede mostrar datos anteriores. Tras cerrar los adaptadores de prueba, verificar que no queden entregas listas, diferidas ni sin confirmar y revisar la cola de fallidos. Si falta un efecto o los estados no coinciden, investigar antes de reabrir encargos. Hacer estas lecturas solo durante la intervención.
 
@@ -135,9 +138,9 @@ COMMIT;
 
 Usar una base descartable con `QueueDispatchRoutes` y `DispatchTurnReservations`. Ninguna ruta cambia al aplicar las migraciones. El script para archivos sigue siendo independiente. Mantener dos copias compatibles con los modelos de mensaje y el esquema durante la prueba de relevo.
 
-1. Inventariar ambos transportes y las reservas de negocio, incluidos los programados. Drenar o conciliar los turnos de Redis antes del primer cambio. Retirar los escritores que no respeten la ruta y actualizar los lectores antes de emitir `forms.resume-activation`.
-2. Configurar `FileDispatch__Enabled=true` y `FileDispatch__AdditionalQueues` con las colas requeridas separadas por comas. Para M2 se agregan `formpublications,forms`. M3 comprende `whatsapptranscription,whatsapp,work,whatsappassistant,assistant`. M4 agrega `outbox,whatsappinbound`. La suscripción a `files` es implícita. Respetar también los interruptores del módulo. Los recursos locales se preparan en Development. En otro ambiente revisar permisos, topología quorum y colas de fallidos antes de conectar.
-3. Verificar consumidores conectados y un publicador titular para ese origen. Verificar el linaje contra la base esperada. Con cada familia por separado y los valores leídos de `dispatch.routes` y `dispatch.dispatch_owner`, reemplazar los marcadores del ejemplo. Los destinos permitidos son `rabbitmq` y `wolverine`.
+1. Inventariar el historial, las entregas de RabbitMQ y las reservas de negocio, incluidos los programados. Drenar o conciliar los turnos de Redis antes del primer cambio. Retirar los escritores que no respeten la ruta y actualizar los lectores antes de emitir `forms.resume-activation`.
+2. Configurar `FileDispatch__Enabled=true` y `FileDispatch__AdditionalQueues` con las colas requeridas separadas por comas. Con todos los módulos usar `formpublications,forms,whatsapptranscription,whatsapp,work,whatsappassistant,assistant,outbox,whatsappinbound`. La suscripción a `files` es implícita. Respetar también los interruptores del módulo. Los recursos locales se preparan en Development. En otro ambiente revisar permisos, topología quorum y colas de fallidos antes de conectar.
+3. Verificar consumidores conectados y un publicador titular para ese origen. Verificar el linaje contra la base esperada. Con cada familia por separado y los valores leídos de `dispatch.routes` y `dispatch.dispatch_owner`, reemplazar los marcadores del ejemplo. Los destinos permitidos son `rabbitmq` y `pause`.
 
 ```sql
 \set ON_ERROR_STOP on
@@ -149,10 +152,10 @@ SELECT '<base>'::text AS db, '<origen>'::text AS origin, '<linaje>'::uuid AS lin
 COMMIT;
 ```
 
-4. Confirmar generación y transporte por familia. Producir un caso identificable, observar su efecto final y conciliar las dos colas. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
-5. Volver con la generación nueva y destino `wolverine`. Mantener el receptor y el publicador hasta agotar los compromisos pendientes de RabbitMQ. La marca de los turnos sigue en PostgreSQL después de revertir. No volver a un binario que solo consulta Redis. Eliminar el esquema o borrar marcas rompe esta garantía.
+4. Confirmar generación, origen y estado por familia. Con todas las rutas activas reiniciar la API, producir un caso identificable y observar el efecto final. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
+5. Si hace falta interrumpir las altas, aplicar la pausa con la nueva generación. Conservar las marcas de turnos de PostgreSQL. Al reanudar comprobar el relevo entre copias y los efectos en destino.
 
-El disparo `whatsapp.trigger-broadcast` usa la ruta de `whatsapp`. Si la base ya tiene esa ruta en RabbitMQ, la migración activa los disparos nuevos al aplicarse. Preparar previamente consumidores compatibles con revisión, vencimiento y recuperación por destinatario. Los avisos de inicio y cierre anteriores siguen en Wolverine hasta su vencimiento o ejecución. Para deshacer la migración, revertir primero la ruta y conciliar todos los disparos de RabbitMQ. El descenso se rechaza si queda alguno sin completar. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes del corte, comprobar vencimientos y conciliación de aceptaciones en ambas versiones, incluida la de retorno. Volver la ruta a Wolverine conserva el trabajo ya publicado en RabbitMQ.
+El disparo `whatsapp.trigger-broadcast` usa la ruta de `whatsapp`. Si la base ya tiene esa ruta en RabbitMQ, la migración activa los disparos nuevos al aplicarse. Preparar previamente consumidores compatibles con revisión, vencimiento y recuperación por destinatario. Conciliar los avisos históricos de inicio y cierre con la versión de drenaje antes del corte. Usar datos de prueba y canales simulados. Comprobar que una difusión vencida quede pausada y verificar las aceptaciones individuales antes de reprogramar.
 
 ### Pérdida de las colas con publicaciones confirmadas
 
@@ -166,7 +169,7 @@ Un reinicio con disco íntegro conserva los diferidos. Si se reemplaza el broker
 
 Usar solo ante pérdida comprobada del broker con PostgreSQL íntegro y la misma identidad de origen. Con disco íntegro, restablecer la conexión y verificar el relevo. Con una restauración de PostgreSQL o posible divergencia de linaje, detener el procedimiento. No ejecutarlo por calendario.
 
-1. Aislar el broker perdido y retirar sus credenciales. Volver a Wolverine las altas de cada familia afectada con la generación vigente. Detener receptores, publicadores, suplentes y escritores antes del inventario. Preparar las colas y permisos del broker nuevo. Mantener el mismo origen y linaje. Conservar el historial de fallidos por separado.
+1. Aislar el broker perdido y retirar sus credenciales. Detener receptores, publicadores, suplentes y escritores. Aplicar `pause` a cada familia afectada con la generación vigente antes del inventario. Preparar las colas y permisos del broker nuevo. Mantener el mismo origen y linaje. Conservar el historial de fallidos por separado.
 2. Elegir por ID los avisos que necesitan una nueva entrega. Contrastar los resultados con las filas de negocio y, cuando corresponda, con el proveedor. Un mensaje en RabbitMQ representa una referencia al evento. La recuperación nunca crea otro evento de negocio. Conservar los vencimientos y las reservas propias de cada ítem.
 
 | Familias | Comprobación antes de autorizar |
@@ -201,7 +204,7 @@ FROM dispatch.dispatch_events e JOIN pg_temp.queue_recovery i USING (origin,even
 -- Ante dudas ejecutar ROLLBACK.
 ```
 
-5. Arrancar una copia compatible y comprobar por ID la nueva confirmación, el efecto, los resultados de negocio y los diferidos. El publicador lee al tomar el control. Antes de restablecer las altas, revisar también fallidos, cuarentena y resultados inciertos. Cerrar la sesión administrativa para descartar el inventario temporal.
+5. Verificar el nuevo broker y reactivar las rutas con `rabbitmq` y su generación actual, todavía sin ingreso externo. Arrancar una copia compatible en modo manual y comprobar por ID la nueva confirmación, el efecto, los resultados de negocio y los diferidos. El publicador lee al tomar el control. Antes de restablecer las altas, revisar también fallidos, cuarentena y resultados inciertos. Cerrar la sesión administrativa para descartar el inventario temporal.
 
 ### Conciliación de una señal de salida agotada
 
@@ -238,9 +241,9 @@ DROP TABLE pg_temp.outbox_recovery;
 
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
-Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Volver la ruta de altas a Wolverine mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
+Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Pausar la ruta de altas mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
 
-1. Aislar el broker perdido y revocar el acceso de los procesos anteriores. Detener todas las suscripciones y publicadores del origen, incluidos suplentes. Comprobar que la ruta `files` esté en Wolverine y que el origen siga asignado. Si queda alguna copia antigua activa, frenar.
+1. Aislar el broker perdido y revocar el acceso de los procesos anteriores. Detener los escritores, las suscripciones y los publicadores del origen, incluidos suplentes. Aplicar `pause` a la ruta `files` y comprobar `rabbit=false` con el origen asignado. Si queda alguna copia antigua activa, frenar.
 2. Preparar el broker vacío con sus permisos, las colas quorum `dispatch.files` y `failed.files`, rechazo al llenarse y transferencia a fallidos al menos una vez. Verificar publicación, consumo y diferidos en un entorno aislado. Inventariar también los fallidos en el respaldo o registro operativo. El outbox no reconstruye el contenido perdido de una cola de fallidos.
 3. Contrastar cada ID con su última revisión, miembros, organización, archivos liberados y efectos antes de autorizarlo. Guardar el manifiesto y la generación observada fuera del repositorio. Ejemplo de inventario de **solo lectura** para el origen elegido.
 
@@ -272,7 +275,7 @@ FROM dispatch.dispatch_events e JOIN pg_temp.files_to_recover i USING (origin,ev
 ```
 
 5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar por separado la cuarentena, los fallidos y los casos en revisión.
-6. Arrancar publicador y receptor compatibles contra el broker nuevo. El publicador lee al adquirir la titularidad. Verificar por ID la publicación, el estado de negocio y los archivos restantes antes de volver a habilitar altas. Mantener aislado el broker anterior. Este procedimiento no autoriza repetir envíos de WhatsApp, correo o IA.
+6. Con el ingreso cerrado, reactivar `files` con `rabbitmq` y la generación actual. Arrancar publicador y receptor compatibles contra el broker nuevo. El publicador lee al adquirir la titularidad. Verificar por ID la publicación, el estado de negocio y los archivos restantes antes de volver a habilitar altas. Mantener aislado el broker anterior. Este procedimiento no autoriza repetir envíos de WhatsApp, correo o IA.
 
 ## Cómo se aplican las migraciones hoy
 
@@ -325,6 +328,7 @@ En local, nada más que cargar las tres contraseñas del AppHost. Para un ambien
 
 | Interruptor | Qué apaga en esa copia |
 |---|---|
+| `FileDispatch:Enabled=false` y `FileDispatch:LocalCutover=false` | el publicador y los receptores de RabbitMQ. Aislar también las credenciales y evitar escrituras de negocio hasta conciliar el origen restaurado |
 | `Messaging:Outbox:DrainInBackground=false` | la entrega de la cola de salida: correos y mensajes de WhatsApp |
 | `WhatsApp:ProcessInboundInBackground=false` | la entrada de WhatsApp, las difusiones, los avisos de espera y los chequeos de Flow |
 | `Assistant:TurnWorkerEnabled=false` | los turnos del asistente |

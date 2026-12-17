@@ -66,7 +66,7 @@ public static class RecorridoWhatsAppModule
             services.AddSingleton<RecorridoWhatsAppMediaClient>();
             services.AddSingleton<IWhatsAppMediaClient>(provider => provider.GetRequiredService<RecorridoWhatsAppMediaClient>());
 
-            // orgProcess drena el webhook; Wolverine descarga adjuntos y procesa los turnos simulados.
+            // orgProcess drena el webhook; el consumidor de RabbitMQ descarga adjuntos y procesa los turnos simulados.
             foreach (var queue in new[] { "whatsapp", WhatsAppModule.AssistantQueueName })
             {
                 var listenerDescriptor = services.Single(service =>

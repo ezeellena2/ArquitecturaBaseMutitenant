@@ -49,11 +49,11 @@ public sealed class DeploymentConfigurationTests
         var options = configuration.GetRequiredSection(DatabasePoolOptions.SectionName).Get<DatabasePoolOptions>()!;
         var schedule = configuration.GetRequiredSection(ScheduledJobOptions.SectionName).Get<ScheduledJobOptions>()!;
         var connections = DatabaseConnections.FromConfiguration(configuration, options);
-        var pools = new[] { connections.App, connections.Cache, connections.Jobs, connections.Messaging, connections.Health }
+        var pools = new[] { connections.App, connections.Cache, connections.Jobs, connections.Health }
             .Select(value => new NpgsqlConnectionStringBuilder(value)).ToArray();
         Assert.All(pools, pool => Assert.True(pool.Pooling && pool.MinPoolSize == 0 && pool.MaxPoolSize > 0));
-        Assert.Equal(5, pools.Select(pool => pool.ApplicationName).Distinct().Count());
-        Assert.True(options.App >= 4 && options.Messaging >= 4 && options.Jobs >= 2);
+        Assert.Equal(4, pools.Select(pool => pool.ApplicationName).Distinct().Count());
+        Assert.True(options.App >= 4 && options.Jobs >= 2);
         Assert.False(new NpgsqlConnectionStringBuilder(connections.JobLocks).Pooling);
         const int userSlots = 50 - 15;
         var receiver = new NpgsqlConnectionStringBuilder(DatabaseConnections.FileReceiver(

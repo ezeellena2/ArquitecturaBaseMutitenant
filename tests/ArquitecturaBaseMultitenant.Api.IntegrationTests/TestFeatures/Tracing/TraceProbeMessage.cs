@@ -1,43 +1,29 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Threading.Channels;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Tracing;
 
-/// <summary>Un mensaje del catálogo, consumido por el camino real (adaptador de Wolverine y runner), que anota su traza.</summary>
-public sealed record TraceProbeMessage(Guid? TenantId, Guid ItemId) : IQueuedMessage;
-
-public sealed class TraceProbeContributor : IQueuedMessageContributor
+/// <summary>Observa entregas reales de una señal de Plataforma en el host aislado, sin enviar avisos.</summary>
+public sealed class TraceProbeConsumer(TraceProbeTracker tracker) : IQueuedMessageConsumer<NotifyAccountRecovery>
 {
-    public IEnumerable<QueuedMessageDefinition> Messages
+    public Task<Result> ConsumeAsync(NotifyAccountRecovery message, CancellationToken ct)
     {
-        get
-        {
-            yield return QueuedMessageDefinition.For<TraceProbeMessage>("probe.trace", [TimeSpan.FromSeconds(5)], runsAsPlatform: true);
-        }
-    }
-}
-
-public sealed class TraceProbeConsumer(TraceProbeTracker tracker) : IQueuedMessageConsumer<TraceProbeMessage>
-{
-    public Task<Result> ConsumeAsync(TraceProbeMessage message, CancellationToken ct)
-    {
-        tracker.Record(message.ItemId, Activity.Current?.TraceId);
+        tracker.Record(Activity.Current?.TraceId);
         return Task.FromResult(Result.Success());
     }
 }
 
-/// <summary>La traza en la que corrió el consumidor de cada mensaje.</summary>
 public sealed class TraceProbeTracker
 {
-    private readonly ConcurrentDictionary<Guid, TaskCompletionSource<ActivityTraceId?>> traces = new();
+    private readonly Channel<ActivityTraceId?> _deliveries = Channel.CreateUnbounded<ActivityTraceId?>();
 
-    public void Record(Guid itemId, ActivityTraceId? traceId) => Waiter(itemId).TrySetResult(traceId);
+    public void Record(ActivityTraceId? traceId) => _deliveries.Writer.TryWrite(traceId);
 
-    public Task<ActivityTraceId?> WaitForAsync(Guid itemId) => Waiter(itemId).Task;
+    public Task<ActivityTraceId?> NextAsync(CancellationToken ct) =>
+        _deliveries.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(15), ct);
 
-    private TaskCompletionSource<ActivityTraceId?> Waiter(Guid itemId) =>
-        traces.GetOrAdd(itemId, static _ => new TaskCompletionSource<ActivityTraceId?>(TaskCreationOptions.RunContinuationsAsynchronously));
+    public bool HasDelivery => _deliveries.Reader.TryPeek(out _);
 }

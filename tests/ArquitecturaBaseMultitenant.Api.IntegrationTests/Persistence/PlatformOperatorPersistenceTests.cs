@@ -31,7 +31,7 @@ public sealed class PlatformOperatorPersistenceTests(ApiFactory factory)
     [Fact]
     public async Task Migration_turns_owner_and_support_roles_into_their_effective_permissions_and_back()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         using var client = isolated.CreateClient();
         var ownerId = await CreateAccountAsync(isolated.Services, "Operador anterior a R00");

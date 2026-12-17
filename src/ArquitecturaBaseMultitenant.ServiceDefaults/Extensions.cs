@@ -21,7 +21,6 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
-    private const string WolverineMeter = "Wolverine:ArquitecturaBaseMultitenant";
     private static readonly string[] LiveTags = ["live"];
 
     /// <summary>El ambiente del arnés de integración.</summary>
@@ -78,17 +77,13 @@ public static class Extensions
                     // Enviados y descartados de la cola, por canal (ADR 0066).
                     .AddMeter("ArquitecturaBaseMultitenant.Messaging")
                     .AddMeter("ArquitecturaBaseMultitenant.Integrations")
-                    .AddMeter(WolverineMeter)
-                    .AddView(instrument => instrument.Meter.Name == WolverineMeter
-                        ? new MetricStreamConfiguration { ExcludedTagKeys = ["tenant.id"] }
-                        : null)
-                    // Los ejemplares guardarían los atributos excluidos por la vista (ADR 0076 §9).
+                    // Evitar que los ejemplares expongan identificadores del contexto de la petición.
                     .SetExemplarFilter(ExemplarFilterType.AlwaysOff);
             })
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
-                    .AddSource("Wolverine")
+                    .AddSource("ArquitecturaBaseMultitenant.Dispatch")
                     .AddAspNetCoreInstrumentation(options =>
                         options.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)

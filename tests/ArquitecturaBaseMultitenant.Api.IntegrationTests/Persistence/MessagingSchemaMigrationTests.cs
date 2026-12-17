@@ -24,7 +24,7 @@ public sealed partial class MessagingSchemaMigrationTests
     public async Task Down_goes_back_without_envelopes_and_refuses_to_lose_one()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
@@ -117,7 +117,7 @@ public sealed partial class MessagingSchemaMigrationTests
     public async Task WhatsApp_attachment_migration_goes_back_only_when_the_dedicated_queue_is_empty()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

@@ -20,7 +20,7 @@ public sealed class PlatformSecondFactorMigrationTests
     public async Task Pre_e9_platform_sessions_are_revoked_and_operators_get_a_new_stamp()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

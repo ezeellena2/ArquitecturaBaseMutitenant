@@ -17,7 +17,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
 /// <summary>
-/// Ejecutor durable de un turno del Asistente despertado por Wolverine (<c>assistant.execute-turn</c>) o por rescate
+/// Ejecutor durable de un turno del Asistente despertado por RabbitMQ (<c>assistant.execute-turn</c>) o por rescate
 /// (KAN-426, ADR 0076 §4). El descubrimiento con <c>FOR UPDATE SKIP LOCKED</c> es la autoridad y el ciclo de vida del
 /// pedido HTTP nunca cancela el turno.
 /// </summary>

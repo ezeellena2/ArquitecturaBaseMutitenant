@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Agenda en el outbox transaccional de Wolverine el disparo puntual de <see cref="CheckWhatsAppWaitingNotices"/> al cumplirse el
+/// Agenda en el outbox transaccional de PostgreSQL el disparo puntual de <see cref="CheckWhatsAppWaitingNotices"/> al cumplirse el
 /// plazo <c>NotifyAfterMinutes</c> del equipo cuya bandeja tiene conversaciones sin tomar (enmienda 2026-12-08 a ADR 0076, KAN-472).
 /// </summary>
 internal sealed class WhatsAppWaitingNoticeTriggerIssuer(

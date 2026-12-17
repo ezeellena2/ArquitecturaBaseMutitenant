@@ -77,10 +77,7 @@ public sealed partial class FileTransportCutoverTests
         Assert.True(tenant.Activate().IsSuccess);
         using var access = services.GetRequiredService<ITenantScope>().Enter(tenant.Id);
         var uow = services.GetRequiredService<IUnitOfWork>();
-        IMessageQueue sender = reduced
-            ? new DispatchMessageQueue(services.GetRequiredService<ApplicationDbContext>(),
-                services.GetRequiredService<ITenantContext>(), services.GetRequiredService<ICurrentUser>(), catalog)
-            : services.GetRequiredService<IMessageQueue>();
+        var sender = services.GetRequiredService<IMessageQueue>();
         var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "cambiar-ruta-cola.sql"), ct);
         if (reduced)
         {
@@ -89,7 +86,7 @@ public sealed partial class FileTransportCutoverTests
                 await sender.SendAsync(new DrainOutbox(), token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
-            Assert.Contains("DrainLegacy", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("73e27ddeb", failure.Message, StringComparison.Ordinal);
         }
         foreach (var queue in queues) await ChangeAsync(queue, 1, "rabbitmq");
         var replay = await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync("outbox", 1, "rabbitmq"));
@@ -110,7 +107,7 @@ public sealed partial class FileTransportCutoverTests
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(result.IsSuccess);
-        foreach (var queue in queues) await ChangeAsync(queue, 2, "wolverine");
+        foreach (var queue in queues) await ChangeAsync(queue, 2, "pause");
         await using var count = admin.CreateCommand("""
             SELECT count(*) FROM dispatch.dispatch_events
             WHERE route_generation=2 AND published_at IS NULL AND delivery_at IS NOT NULL
@@ -136,8 +133,8 @@ public sealed partial class FileTransportCutoverTests
         }
         if (cutover is not null)
         {
-            // El inventario de recuperación exige las rutas revertidas. Solo después de conciliar
-            // se reactivan en una generación nueva y se inicia la copia sin las nueve escuchas de estas familias.
+            // El inventario de recuperación exige las rutas pausadas. Solo después de conciliar
+            // se reactivan en una generación nueva y se inicia la copia con las nueve rutas protegidas.
             foreach (var queue in queues) await ChangeAsync(queue, 3, "rabbitmq");
             await using var db = await admin.OpenConnectionAsync(ct);
             await using var grant = new NpgsqlCommand("GRANT SELECT(family,origin,rabbit) ON dispatch.routes TO file_publisher", db);
@@ -170,7 +167,7 @@ public sealed partial class FileTransportCutoverTests
         }
 
         if (reduced)
-            await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync("outbox", 4, "wolverine"));
+            await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync("outbox", 4, "pause"));
 
         Task ChangeAsync(string queue, int generation, string target) =>
             ChangeRouteAsync(admin, script, queue, generation, target, ct);
@@ -193,6 +190,15 @@ public sealed partial class FileTransportCutoverTests
         await using var apply = new NpgsqlCommand(script, db, tx);
         await apply.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
+    }
+
+    private static async Task ActivateRoutesAsync(NpgsqlDataSource admin, string[] queues, CancellationToken ct)
+    {
+        await using var activate = admin.CreateCommand("""
+            UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family=ANY($1) AND generation=1
+            """);
+        activate.Parameters.AddWithValue(queues);
+        Assert.Equal(queues.Length, await activate.ExecuteNonQueryAsync(ct));
     }
 
     private static async Task DeclareQueuesAsync(RabbitMQ.Client.IChannel channel, string[] queues, CancellationToken ct)

@@ -33,13 +33,18 @@ public sealed partial class FormLookupQueryCountTests(ApiFactory factory)
         var members = await stage.MembersAsync(Volume, "Persona", ct);
         await SeedDirectoryAsync(stage, members, ct);
         var catalogId = await SeedTypedCatalogAsync(stage, ct);
-        await stage.SaveAsync((db, _, _) =>
+        // Cada publicación inserta cuatro entidades. Preparar las 110 juntas agotó el tiempo
+        // de escritura en CI. La medición HTTP empieza después de confirmar todos los lotes.
+        foreach (var batch in Enumerable.Range(0, Volume).Chunk(10))
         {
-            for (var index = 0; index < Volume; index++)
-                FormQueryCountStage.Publish(db, $"Usa {index:D3}", $"U{index:D3}", stage.OwnerId,
-                    FormQueryCountStage.ChoiceQuestion(catalogId));
-            return Task.CompletedTask;
-        }, ct);
+            await stage.SaveAsync((db, _, _) =>
+            {
+                foreach (var index in batch)
+                    FormQueryCountStage.Publish(db, $"Usa {index:D3}", $"U{index:D3}", stage.OwnerId,
+                        FormQueryCountStage.ChoiceQuestion(catalogId));
+                return Task.CompletedTask;
+            }, ct);
+        }
 
         const string catalogs = FormsTestData.Catalogs;
         await stage.AssertGetAsync("GET /api/organization/forms/catalogs/sample-contacts", $"{catalogs}/sample-contacts", ct);

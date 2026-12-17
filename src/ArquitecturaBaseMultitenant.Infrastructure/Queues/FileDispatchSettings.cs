@@ -45,6 +45,19 @@ internal sealed class FileDispatchSettings
         return new ConnectionFactory { Uri = uri, AutomaticRecoveryEnabled = false };
     }
 
+    internal async Task<bool> HasActiveRoutesAsync(IEnumerable<string> families, CancellationToken ct)
+    {
+        var names = families.Distinct(StringComparer.Ordinal).ToArray();
+        await using var db = DatabaseConnections.ForRoleValidation(Publisher);
+        await db.OpenAsync(ct);
+        await using var check = new NpgsqlCommand("""
+            SELECT count(*) FROM dispatch.routes WHERE family=ANY($1) AND origin=$2 AND rabbit
+            """, db);
+        check.Parameters.AddWithValue(names);
+        check.Parameters.AddWithValue(Origin);
+        return await check.ExecuteScalarAsync(ct) is long count && count == names.Length;
+    }
+
     internal async Task VerifyOriginAsync(CancellationToken ct)
     {
         foreach (var connection in new[] { Publisher, Receiver })

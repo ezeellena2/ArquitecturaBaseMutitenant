@@ -94,7 +94,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
 
         Assert.Equal(2, recordingQueue.ImmediateDrainSignals);
 
-        // 4. Rollback real contra Wolverine/PostgreSQL en una copia sin oyente para poder contar los sobres.
+        // 4. Rollback real contra PostgreSQL en una copia sin oyente para poder contar los sobres.
         await using var realQueueHost = factory.WithWebHostBuilder(builder =>
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "false"));
         using var __ = realQueueHost.CreateClient();
@@ -277,17 +277,9 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         // El oyente sigue apagado. Ni el reclamo sin trabajo ni la confirmación vieja prolongan la cadena.
         Assert.Equal(wakeup, Assert.Single(await ScheduledAsync()));
 
-        async Task<List<DateTime>> ScheduledAsync()
-        {
-            await using var scope = host.Services.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<DateTime>($"""
-                SELECT execution_time AS "Value" FROM messaging.wolverine_queue_outbox_scheduled
-                WHERE message_type = 'messaging.drain-outbox'
-                UNION ALL
-                SELECT execution_time FROM messaging.wolverine_incoming_envelopes
-                WHERE message_type = 'messaging.drain-outbox' AND status = 'Scheduled'
-                """).ToListAsync(Ct);
-        }
+        async Task<List<DateTime>> ScheduledAsync() =>
+            [.. (await DispatchTestEvents.PendingAsync(host.Services, "messaging.drain-outbox", Ct))
+                .Where(row => row.DeliveryAt.HasValue).Select(row => row.DeliveryAt!.Value)];
     }
 
     [Theory]
@@ -409,7 +401,6 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         await using var host = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
-            builder.UseSetting("Queues:FallbackPollSeconds", "30");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IChannelSender>();
@@ -427,7 +418,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         });
         using var producerClient = producer.CreateClient();
 
-        // Calienta la conexión LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir.
+        // Calienta la conexión LISTEN/NOTIFY y la suscripción de RabbitMQ antes de medir.
         var warmupWaiter = sender.WaitForPayloadAsync("warmup-payload");
         await EnqueuePayloadAsync(producer.Services, isolatedChannel, "warmup-payload");
         await warmupWaiter.WaitAsync(TimeSpan.FromSeconds(15), Ct);
@@ -461,7 +452,6 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         {
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
             builder.UseSetting("Queues:KeyRingRetrySeconds", "3");
-            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IChannelSender>();
@@ -558,9 +548,7 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync(Ct);
         await using var command = new NpgsqlCommand("""
-            SELECT (SELECT count(*) FROM messaging.wolverine_outgoing_envelopes WHERE message_type = 'messaging.drain-outbox')
-                 + (SELECT count(*) FROM messaging.wolverine_queue_outbox WHERE message_type = 'messaging.drain-outbox')
-                 + (SELECT count(*) FROM messaging.wolverine_queue_outbox_scheduled WHERE message_type = 'messaging.drain-outbox')
+            SELECT count(*) FROM dispatch.dispatch_events WHERE contract='messaging.drain-outbox'
             """, connection);
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }

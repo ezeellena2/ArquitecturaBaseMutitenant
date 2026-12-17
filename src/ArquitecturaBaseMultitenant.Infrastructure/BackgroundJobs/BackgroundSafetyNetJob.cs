@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Única red de seguridad recurrente cada 15 minutos tras cerrar los despertadores de evento y de vencimiento en Wolverine
+/// Única red de seguridad recurrente cada 15 minutos tras cerrar los despertadores de evento y de vencimiento en RabbitMQ
 /// (enmienda 2026-12-08 a ADR 0076, KAN-472). Recorre los <see cref="IBackgroundSafetyNetParticipant"/> registrados por el
 /// núcleo y los módulos instalados, aislando cualquier falla técnica de un participante para no frenar a los demás.
 /// </summary>

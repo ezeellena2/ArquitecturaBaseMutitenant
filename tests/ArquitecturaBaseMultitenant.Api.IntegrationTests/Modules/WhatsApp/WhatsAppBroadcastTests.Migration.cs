@@ -1,8 +1,12 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -89,12 +93,17 @@ public sealed partial class WhatsAppBroadcastTests
         await migrator.MigrateAsync(cancellationToken: Ct);
         Assert.False(db.Database.HasPendingModelChanges());
 
-        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph(), templates: new FakeTemplates());
+        // El caso anterior verifica el disparo real. Acá el Down debe encontrar la programación, sin rutas activas.
+        var signals = new WhatsAppOrganizationInboundTests.WaitingNoticeQueue();
+        await using var original = WhatsAppAttentionJourney.Host(isolated, new FakeGraph(), templates: new FakeTemplates());
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(signals))));
         using var owner = WhatsAppAttentionJourney.Client(host);
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, owner, Ct);
         var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo persistida", "promo_persistida",
             WhatsAppAttentionJourney.NewPhone());
+        Assert.NotEmpty(signals.Inbound);
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(migrations[index - 1], Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
         Assert.Contains("Broadcast windows", refused.MessageText, StringComparison.Ordinal);

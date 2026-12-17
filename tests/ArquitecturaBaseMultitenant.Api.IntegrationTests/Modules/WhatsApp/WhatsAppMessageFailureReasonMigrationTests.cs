@@ -20,7 +20,7 @@ public sealed class WhatsAppMessageFailureReasonMigrationTests
     public async Task Down_goes_back_without_the_column_and_refuses_to_lose_a_pending_failure()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();

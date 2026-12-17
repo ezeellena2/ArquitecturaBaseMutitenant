@@ -13,7 +13,7 @@ BEGIN
         RAISE EXCEPTION 'Invalid manifest or publisher still active';
     END IF;
 
-    -- La ruta de altas debe haber vuelto a Wolverine. El linaje y la generación se tomaron del inventario.
+    -- La ruta de altas debe estar pausada. El linaje y la generación se tomaron del inventario.
     PERFORM 1 FROM dispatch.routes r JOIN dispatch.dispatch_owner o USING (origin)
         WHERE r.family='files' AND NOT r.rabbit AND o.origin=source_name
         FOR UPDATE OF r,o NOWAIT;

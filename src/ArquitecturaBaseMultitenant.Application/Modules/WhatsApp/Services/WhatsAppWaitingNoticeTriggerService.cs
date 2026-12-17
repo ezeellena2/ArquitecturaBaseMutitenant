@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Comprueba y emite los avisos «Chats esperando» vencidos al dispararse <see cref="CheckWhatsAppWaitingNotices"/> en Wolverine
+/// Comprueba y emite los avisos «Chats esperando» vencidos al dispararse <see cref="CheckWhatsAppWaitingNotices"/> en RabbitMQ
 /// (enmienda 2026-12-08 a ADR 0076, KAN-472), dejando <c>WhatsAppWaitingNoticeJob</c> como respaldo cada 15 minutos.
 /// </summary>
 internal sealed class WhatsAppWaitingNoticeTriggerService(

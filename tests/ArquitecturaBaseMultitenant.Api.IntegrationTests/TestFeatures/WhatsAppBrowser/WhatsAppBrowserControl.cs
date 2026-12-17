@@ -165,11 +165,11 @@ public sealed partial class WhatsAppBrowserControl
             && value.CreatedAtUtc >= scenario.SinceUtc && value.Status == AccountRecoveryStatus.Pending && value.UserId != null, ct)
             ?? throw new InvalidOperationException("Fixture recovery is not owned by this scenario.");
         var beforeIds = await db.OutboxMessages.AsNoTracking().Select(row => row.Id).ToArrayAsync(ct);
-        // El aviso ya pudo haber salido al momento por Wolverine tras el commit del pedido; esta llamada procesa cualquier
+        // El aviso ya pudo haber salido al momento por RabbitMQ tras el commit del pedido; esta llamada procesa cualquier
         // pendiente si el sobre aún no corrió y comprueba que repetirla no cambia la versión ni agrega avisos duplicados.
         var result = await services.GetRequiredService<IAccountRecoveryNoticeService>().NotifyAccountsAsync(ct);
         if (result.IsFailure) throw new InvalidOperationException("Fixture recovery notice failed.");
-        // SKIP LOCKED deja el pedido a Wolverine si ya lo tomó. La marca y el outbox se ven juntos al confirmar.
+        // SKIP LOCKED deja el pedido al consumidor si ya lo tomó. La marca y el outbox se ven juntos al confirmar.
         var marked = await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == recovery.Id, ct);
         for (var attempt = 0; attempt < 200 && !marked; attempt++)
         {

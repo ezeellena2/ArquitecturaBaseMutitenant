@@ -62,7 +62,7 @@ Después, el host valida todas las opciones registradas con `ValidateOnStart`. S
 - **`Authentication:Issuer`** no se valida: sin él, OpenIddict deduce el issuer del pedido y los subdominios públicos no se resuelven.
 - **`Authentication:LoginCode:HashKey`** se valida recién la primera vez que se usa, no al arrancar.
 - **Sin proxies conocidos** fuera de Development la Api arranca igual; la guarda que lo impide está planeada (B6).
-- **Wolverine en modo `Static` sin código generado**: no está comprobado si falla al arrancar o con el primer mensaje (B11).
+- **Colas sin ruta activa.** Una escritura que necesita encolar falla y se revierte. Revisá el [procedimiento de corte](base-de-datos.md).
 
 ## Qué tenés que hacer
 
