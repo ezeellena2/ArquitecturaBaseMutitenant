@@ -2,13 +2,32 @@
 
 **Estado:** insumo · se retira cuando la decisión se incorpore a los lienzos y las fichas y la etapa correspondiente tome las pruebas de implementación.
 
-[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2g-en-revisión) · Propuesta visual en revisión. Las ocho parejas del Estudio siguen vigentes. El visor local V2G.html y su guía presentan 40 pasos y 189 situaciones independientes de Organización y Plataforma. El paso puede ser una página, una pestaña, un diálogo o el resultado de una acción. No se crean rutas ni operaciones. El mismo caso se compara en Genérico, Nexobyte, Tower Travel y Del Sud. Los datos, modelos, cuotas, días de retención, importes y fechas son ilustrativos.
+[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2g-aprobada) · Diseño aprobado el 16/12/2026 en ambos dispositivos y cuatro marcas. Las ocho parejas anteriores quedan para comparación. El visor local V2G.html y su guía presentan 40 pasos y 189 situaciones independientes de Organización y Plataforma. El paso puede ser una página, una pestaña, un diálogo o el resultado de una acción. No se crean rutas ni operaciones. El mismo caso se compara en Genérico, Nexobyte, Tower Travel y Del Sud. Los datos, modelos, cuotas, días de retención, importes y fechas son ilustrativos.
+
+## Referencias del Estudio
+
+El [índice de lienzos y casos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/434ca72fe5890770b9dc43cd9cac31b43882aad6/docs/design/estudio/V2G-Asistente/README.md) vincula los identificadores de cada pareja. Abrí [escritorio](http://127.0.0.1:4202/?tablero=V2G-Inicio&marca=generico) o [celular](http://127.0.0.1:4202/?tablero=M-V2G-Inicio&marca=generico) y elegí el recorrido V2G de 229 pasos. Los pasos 01–40 corresponden a la primera columna de la matriz. Para ubicar un caso de la última columna sumá 40 a su número. En celular se antepone M- a cada identificador.
+
+| Bloque | Identificadores con prefijo V2G- |
+|---|---|
+| 01–04 · Inicio y consultas | Inicio · Consentimiento · Rapidas · Respuesta |
+| 05–08 · Conversaciones | Historial · Nombre · Exportar · Borrar |
+| 09–12 · Adjuntos, audio, reportes y propuestas | Adjuntos · Audio · Reporte · Propuesta |
+| 13–16 · Configuración de Organización | Configuracion · Clave · Propia · Modelo |
+| 17–20 · Uso y topes de Organización | Dia · Persona · Presupuesto · Cupo |
+| 21–24 · Asistente de Plataforma | Operador · Lecturas · HistorialOperador · CupoOperador |
+| 25–28 · Configuración global | Global · Permitidos · Limites · Retencion |
+| 29–32 · Catálogo de modelos | Catalogo · Editor · Capacidades · Tokens |
+| 33–36 · Consumo y política por organización | Consumo · Costos · Consulta · Politica |
+| 37–40 · Campana y avisos | Campana · Abrir · CampanaPlataforma · Version |
+
+La aprobación cierra V2. La propuesta de 12 se revisa en [V3A](2026-12-17-whatsapp-organizacion-mensajes-diseno.md) dentro de su destino. Se conserva la condición de calificación previa. La campana de 37–40 mantiene su separación de las pantallas futuras de Notificaciones.
 
 ## Qué se compara
 
 Tomar la navegación de [V2E](2026-12-16-inicio-navegacion-tareas-diseno.md), la ficha de Organización de V2B, la configuración general de [V2D](2026-12-16-administracion-global-diseno.md) y los patrones transversales de [V1E](2026-12-16-modernizacion-visual.md#v1e--biblioteca-de-diseño). Cada identificador incluye su par con prefijo M-. En el visor, «Ver original» recupera el antecedente más próximo a la tarea. Varias hojas y estados no tenían lienzo individual.
 
-| Pasos | Antecedentes | Decisión para revisar |
+| Pasos | Antecedentes | Decisión visual aprobada |
 |---|---|---|
 | 01–08 | Asistente-Org | Inicio con pendientes y consultas rápidas. Historial lateral en escritorio y de ancho completo en celular. Acciones de la conversación en una sola hoja. |
 | 09–12 | Asistente-Org y referencias Asistente-Org-25, Asistente-Org-Reporte, Asistente-Org-Acciones | Bandeja de adjuntos junto al mensaje. Audio revisable antes de enviar. Separar descarga del diálogo, descarga de datos y revisión de una propuesta. |
@@ -109,4 +128,4 @@ La última columna numera los casos del segundo PDF, independientemente del reco
 
 ## Límite de la revisión
 
-El visor local representa situaciones aisladas. No pide claves, usa el micrófono ni llama a proveedores reales. No confirma permisos del servidor, persistencia, facturación, simultaneidad, caducidad, descargas ni accesibilidad con tecnología de asistencia. Antes de promover las 40 parejas, resolver la aprobación visual de ambas vistas y cuatro marcas. Antes de implementar, validar la conducta con las fichas y los contratos vigentes. Mantener intactos los originales para la comparación.
+El visor local representa situaciones aisladas. No pide claves, usa el micrófono ni llama a proveedores reales. No confirma permisos del servidor, persistencia, facturación, simultaneidad, caducidad, descargas ni accesibilidad con tecnología de asistencia. La aprobación comprende 40 parejas, 189 casos y las cuatro marcas. Antes de implementar, validar la conducta con las fichas y los contratos vigentes. Mantener intactos los originales para la comparación.
