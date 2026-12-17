@@ -153,7 +153,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationMo
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/TenantIsolationModelValidator.cs | TenantIsolationModelValidator.Validate(IReadOnlyModel, IReadOnlyDictionary<Type, string>?) | 32 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/PlatformSeeder.cs | PlatformSeeder.SeedAsync(PlatformOwnerSeed?, ReferenceDataSeedSnapshot, CancellationToken) | 28 | 92
 src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageCatalog.cs | QueuedMessageCatalog..ctor(IEnumerable<IQueuedMessageContributor>, IEnumerable<QueuedMessageListenerRegistration>?, bool) | - | 78
-src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs | QueuesRegistration.AddQueues(IServiceCollection, IConfiguration, IHostEnvironment) | - | 61
 src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSync.cs | ScheduledJobCatalogSync.SyncCoreAsync(bool, bool, CancellationToken) | - | 77
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs | InvitationCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 97
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/PlatformCommand.cs | PlatformCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 86

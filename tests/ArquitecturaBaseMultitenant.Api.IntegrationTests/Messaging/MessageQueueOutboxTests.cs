@@ -216,7 +216,7 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<
         {
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var queue = scope.ServiceProvider.GetRequiredService<IMessageQueue>();
-            var wolverineQueue = Assert.IsType<WolverineMessageQueue>(queue);
+            var wolverineQueue = scope.ServiceProvider.GetRequiredService<WolverineMessageQueue>();
             wolverineQueue.SuppressPostCommitFlushForTesting = true;
 
             var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>

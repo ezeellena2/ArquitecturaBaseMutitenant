@@ -10,10 +10,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// llega detrás de ella, y reencolarlo solo suma duplicados; con el consumidor apagado en todas las copias, la fila crecería sin
 /// límite y después demoraría lo nuevo.
 /// </summary>
-internal sealed class QueuedMessageBacklog(DatabaseConnections connections)
+internal sealed class QueuedMessageBacklog(DatabaseConnections connections, LocalQueueCutover? cutover = null)
 {
     public async Task<bool> HasWaitingAsync(string queue, CancellationToken ct)
     {
+        if (cutover?.Retired.Contains(queue) == true) return false;
         await using var connection = new NpgsqlConnection(connections.Messaging);
         await connection.OpenAsync(ct);
         await using var command = new NpgsqlCommand(WaitingSql(queue), connection);

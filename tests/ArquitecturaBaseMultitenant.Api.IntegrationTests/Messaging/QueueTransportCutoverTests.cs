@@ -77,8 +77,20 @@ public sealed partial class FileTransportCutoverTests
         Assert.True(tenant.Activate().IsSuccess);
         using var access = services.GetRequiredService<ITenantScope>().Enter(tenant.Id);
         var uow = services.GetRequiredService<IUnitOfWork>();
-        var sender = services.GetRequiredService<IMessageQueue>();
+        IMessageQueue sender = reduced
+            ? new DispatchMessageQueue(services.GetRequiredService<ApplicationDbContext>(),
+                services.GetRequiredService<ITenantContext>(), services.GetRequiredService<ICurrentUser>(), catalog)
+            : services.GetRequiredService<IMessageQueue>();
         var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "cambiar-ruta-cola.sql"), ct);
+        if (reduced)
+        {
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => uow.ExecuteInTransactionAsync(async token =>
+            {
+                await sender.SendAsync(new DrainOutbox(), token);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct));
+            Assert.Contains("DrainLegacy", failure.Message, StringComparison.Ordinal);
+        }
         foreach (var queue in queues) await ChangeAsync(queue, 1, "rabbitmq");
         var replay = await Assert.ThrowsAsync<PostgresException>(() => ChangeAsync("outbox", 1, "rabbitmq"));
         Assert.Equal(PostgresErrorCodes.RaiseException, replay.SqlState);

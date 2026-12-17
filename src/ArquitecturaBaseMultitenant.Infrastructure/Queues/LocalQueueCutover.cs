@@ -4,7 +4,7 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>Decisión de arranque por copia. Una familia nueva conserva su escucha hasta revisar sus productores.</summary>
-internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
+internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbitOnly = false)
 {
     private static readonly string[] Candidates =
     [
@@ -41,7 +41,8 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
         // Solo identificadores de la lista cerrada. Una sola instantánea para que un sobre que pasa
         // de la bandeja de salida a la cola física nunca quede entre dos lecturas.
         var installed = Candidates.Intersect(catalog.All.Select(x => x.Queue), StringComparer.Ordinal).ToArray();
-        if (installed.Length == 0) return;
+        if (installed.Length == 0 && !rabbitOnly) return;
+        if (installed.Length == 0) throw new InvalidOperationException("No supported RabbitMQ routes installed.");
         var empty = string.Join(" UNION ALL ", installed.Select(name => $"""
             SELECT '{name}' AS family
             WHERE NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name})
@@ -82,6 +83,15 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
         var retired = new HashSet<string>(StringComparer.Ordinal);
         while (await reader.ReadAsync(ct))
             retired.Add(reader.GetString(0));
+        // Dentro de la transacción que activa las rutas. No confirmar el corte si se necesita
+        // algún consumidor anterior. El perfil de drenaje conserva esos consumidores y el historial.
+        if (rabbitOnly)
+        {
+            var required = catalog.All.Select(x => x.Queue).Except(retired, StringComparer.Ordinal).Order().ToArray();
+            if (required.Length != 0)
+                throw new InvalidOperationException(
+                    $"Legacy work or inactive RabbitMQ routes in {string.Join(", ", required)}. Restart with FileDispatch:DrainLegacy=true.");
+        }
         Retired = retired;
     }
 }

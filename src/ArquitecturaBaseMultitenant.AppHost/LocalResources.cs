@@ -77,6 +77,7 @@ internal static class LocalResources
             .WithEnvironment("FileDispatch__Enabled", "true")
             .WithEnvironment("FileDispatch__Origin", "local")
             .WithEnvironment("FileDispatch__LocalCutover", builder.Configuration["FileDispatch:LocalCutover"] ?? "true")
+            .WithEnvironment("FileDispatch__DrainLegacy", builder.Configuration["FileDispatch:DrainLegacy"] ?? "false")
             .WithEnvironment("FileDispatch__AdditionalQueues", builder.Configuration["FileDispatch:AdditionalQueues"] ?? string.Empty)
             .WaitFor(broker);
     }

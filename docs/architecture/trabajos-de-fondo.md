@@ -12,7 +12,7 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Rabbi
 
 ## 1. Dónde corre cada cosa
 
-En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, incluidos los disparos de difusión. Las bajas históricas sin revisión en RabbitMQ y los sobres anteriores siguen en Wolverine hasta su drenaje. Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
+En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, incluidos los disparos de difusión. La API omite Wolverine en el arranque habitual. Si quedan bajas históricas sin revisión en RabbitMQ, sobres anteriores o rutas revertidas, el arranque requiere el [modo de drenaje](../despliegue/base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local). Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
 
 El diagrama incluye el rescate periódico del perfil anterior. Se conserva mientras alguna copia viva lo declare.
 

@@ -35,7 +35,7 @@ public sealed record QueuedMessageListenerRegistration(
 public sealed record QueuedMessageCopySwitch(Type MessageType, bool ConsumesHere);
 
 /// <summary>
-/// Registra Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> y colas dedicadas por módulo con
+/// Registra las colas. Solo para el drenaje local y los perfiles manuales incorpora Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> y colas dedicadas por módulo con
 /// <c>LISTEN/NOTIFY</c> compartido y <c>AutoCreate.None</c>, ADR 0076 §2, §4, §6 y §9). No se levanta durante la
 /// exportación OpenAPI (<c>GetDocument.Insider</c>) ni cuando no hay conexión configurada.
 /// </summary>
@@ -140,11 +140,35 @@ public static class QueuesRegistration
             return services;
         }
 
-        if (configuration.GetValue<bool>("FileDispatch:LocalCutover")
-            && (!environment.IsDevelopment() || !configuration.GetValue<bool>("FileDispatch:Enabled")))
+        var local = configuration.GetValue<bool>("FileDispatch:LocalCutover");
+        var drain = configuration.GetValue<bool>("FileDispatch:DrainLegacy");
+        if (drain && !local)
+            throw new InvalidOperationException("Legacy drain requires local cutover.");
+        if (local && (!environment.IsDevelopment() || !configuration.GetValue<bool>("FileDispatch:Enabled")))
             throw new InvalidOperationException("Local cutover requires the Development environment and RabbitMQ.");
 
-        RegisterQueueServices(services, configuration);
+        services.TryAddSingleton<QueuedMessageRunner>();
+        services.AddScoped<IMessageQueue, DispatchMessageQueue>();
+        if (configuration.GetValue<bool>("FileDispatch:Enabled"))
+        {
+            services.AddSingleton<DispatchMetrics>();
+            services.AddHostedService<FileDispatchHost>();
+        }
+        if (local)
+        {
+            services.AddSingleton(provider => new LocalQueueCutover(
+                provider.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: !drain));
+            if (!drain) return services;
+        }
+
+        AddLegacyTransport(services, configuration, environment);
+        return services;
+    }
+
+    private static void AddLegacyTransport(
+        IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        RegisterLegacyServices(services);
 
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
         // inscribe y valida al arrancar; el singleton DatabaseConnections de DI sigue resolviéndose perezosamente en
@@ -193,8 +217,6 @@ public static class QueuesRegistration
                     transportSchema: SchemaName)
                 .EnableQueueNotifications();
         });
-
-        return services;
     }
 
     // Después de las migraciones, antes de que el seed pueda resolver el transporte.
@@ -224,18 +246,10 @@ public static class QueuesRegistration
         }
     }
 
-    private static void RegisterQueueServices(IServiceCollection services, IConfiguration configuration)
+    private static void RegisterLegacyServices(IServiceCollection services)
     {
-        services.TryAddSingleton<QueuedMessageRunner>();
-        if (configuration.GetValue<bool>("FileDispatch:Enabled"))
-        {
-            if (configuration.GetValue<bool>("FileDispatch:LocalCutover"))
-                services.AddSingleton<LocalQueueCutover>();
-            services.AddSingleton<DispatchMetrics>();
-            services.AddHostedService<FileDispatchHost>();
-        }
         services.AddSingleton<IMissingHandler, QueuedMessageMissingHandler>();
-        services.AddScoped<IMessageQueue, WolverineMessageQueue>();
+        services.AddScoped<WolverineMessageQueue>();
         services.AddWolverineExtension<QueuedMessageContributorsExtension>();
         services.AddSingleton<DeadLetterHealthSampler>();
         services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetRequiredService<DeadLetterHealthSampler>());

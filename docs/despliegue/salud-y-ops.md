@@ -20,7 +20,9 @@ Los chequeos de `/health`:
 | `email` | si el servidor SMTP rechazó las credenciales | `Degraded` hasta el próximo envío que sale ([Correo](correo.md)) |
 | `whatsapp` | si el módulo está configurado | siempre sano; solo informa |
 | `ai-keyring` | si el anillo de Data Protection de esta copia coincide con el de las demás | `Unhealthy` ([IA](ia.md)) |
-| `dead-letters` | si la cola de mensajes muertos recibió fallas recientes | `Degraded` |
+| `dead-letters` | si Wolverine recibió fallas recientes, solo en el perfil manual o de drenaje | `Degraded` |
+
+En el [corte local de RabbitMQ](base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local) no se ejecuta el muestreo de Wolverine. Una respuesta sana de `/health` no acredita la entrega de mensajes. Revisá las colas `failed.*` del broker, los eventos en cuarentena y los efectos pendientes de revisión en PostgreSQL.
 
 ## Qué tenés que hacer
 

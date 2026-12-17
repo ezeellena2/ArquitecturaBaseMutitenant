@@ -1111,6 +1111,21 @@
       "tarea": null
     },
     {
+      "clave": "FileDispatch:DrainLegacy",
+      "grupo": "Colas y trabajos",
+      "descripcion": "Solo para el corte local. Inicia temporalmente Wolverine si hay pendientes históricos o rutas revertidas. Desactivar después de conciliarlos.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs",
+      "enLocal": "AppHost",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "FileDispatch:Enabled",
       "grupo": "Colas y trabajos",
       "descripcion": "Inicia el transporte RabbitMQ. El AppHost local lo incluye por defecto. Fuera del corte local las rutas se cambian aparte en la base.",

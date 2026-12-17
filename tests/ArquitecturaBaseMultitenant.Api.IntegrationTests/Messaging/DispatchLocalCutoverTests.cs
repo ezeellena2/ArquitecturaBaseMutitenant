@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Hosting;
+using Wolverine.Runtime;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -10,6 +12,29 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Local_cutover_registers_the_legacy_runtime_only_for_drain(bool drain)
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            EnvironmentName = Environments.Development,
+            DisableDefaults = true
+        });
+        builder.Configuration["ConnectionStrings:appdb"] = "Host=localhost;Database=appdb;Username=mt_app";
+        builder.Configuration["FileDispatch:Enabled"] = "true";
+        builder.Configuration["FileDispatch:LocalCutover"] = "true";
+        builder.Configuration["FileDispatch:DrainLegacy"] = drain.ToString();
+        builder.Services.AddQueues(builder.Configuration, builder.Environment);
+
+        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(IWolverineRuntime)));
+        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(DeadLetterHealthSampler)));
+        Assert.Equal(drain, builder.Services.Any(x => x.ServiceType == typeof(WolverineMessageQueue)));
+        Assert.Contains(builder.Services, x => x.ImplementationType == typeof(DispatchMessageQueue));
+        Assert.Contains(builder.Services, x => x.ImplementationType == typeof(FileDispatchHost));
+    }
+
     [Fact]
     public async Task Local_listeners_stay_for_legacy_work_only_until_the_next_clean_start()
     {
@@ -55,6 +80,11 @@ public sealed partial class FileTransportCutoverTests
         await plan.InspectAsync(db, ct);
         Assert.DoesNotContain("files", plan.Retired);
         Assert.DoesNotContain("whatsapp", plan.Retired);
+        var strict = new LocalQueueCutover(catalog, rabbitOnly: true);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.InspectAsync(db, ct));
+        Assert.Contains("whatsapp", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("DrainLegacy", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(strict.Retired);
 
         await using var unknown = new NpgsqlCommand("""
             UPDATE messaging.wolverine_outgoing_envelopes SET message_type='unknown'
@@ -90,6 +120,10 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
 
         config["FileDispatch:LocalCutover"] = "true";
+        var strict = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            FileDispatchDevelopment.PrepareAsync(settings, config, queues, strict, ct));
+        Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
         await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
         Assert.Equal(["files", "work"], cutover.Retired.Order(StringComparer.Ordinal));
         Assert.Equal(2L, await active.ExecuteScalarAsync(ct));
