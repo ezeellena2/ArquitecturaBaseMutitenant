@@ -38,6 +38,8 @@ Antes de enviar, mostrar al autor audiencia interna y datos que salen al proveed
 
 ## Pantallas ✓
 
+**Modernización en revisión.** [V3F](../2026-12-17-soporte-v3f-diseno.md) compara las 18 parejas S1–S7 en las cuatro marcas, español e inglés. Conservá la referencia aprobada que sigue hasta decidir la propuesta. En 04–06 revisar el seguimiento por canal de N8 y el emisor de Plataforma de N11.
+
 **Aprobación del usuario · 16/12/2026.** [36 tableros](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/24953655b71d7cc289874c6ecc8dd7d3c78e2e46/docs/design/estudio/SO-Pedidos/canvas.json) del [corte presentado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/121682cdb7b1fdda5b6868a5a9b186767abcf8a8/docs/design/estudio/SO-Pedidos) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. Cada ID incluye su par `M-`. Las 288 variantes corresponden a esas revisiones. [Guías de Diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/24953655b71d7cc289874c6ecc8dd7d3c78e2e46/docs/design/recorridos) por fase `soporte-s01` a `soporte-s07`, sufijo `-escritorio` o `-telefono` y `-en` para inglés.
 
 | Recorrido | Tableros multitenant aprobados | Adaptación y estados obligatorios |

@@ -1,6 +1,6 @@
 # Soporte · Pedidos al proveedor en siete fases
 
-**Estado:** pendiente · Una etapa `soporte`, después del Centro de avisos y antes de ARCA. Diseño aprobado el 16/12/2026. Programación sin iniciar.
+**Estado:** pendiente · Una etapa `soporte`, después del Centro de avisos y antes de ARCA. Diseño base aprobado el 16/12/2026. [V3F en revisión](2026-12-17-soporte-v3f-diseno.md). Programación sin iniciar.
 
 **Spec:** [soporte.md](formularios/soporte.md) · [H1–H9 y pruebas cruzadas X1–X5](formularios/soporte-parte-contratos-y-pruebas.md) · [Matriz por operación y auditoría](formularios/soporte-parte-matriz-y-auditoria.md) · [Traspaso 21](2026-12-16-traspaso-soporte.md) · [Revisión](2026-12-16-revision-soporte.md).
 
