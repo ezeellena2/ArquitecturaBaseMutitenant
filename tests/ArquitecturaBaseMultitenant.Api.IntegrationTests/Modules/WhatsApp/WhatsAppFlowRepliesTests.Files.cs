@@ -30,6 +30,14 @@ public sealed partial class WhatsAppFlowRepliesTests
     {
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
+        await VerifyInterruptedReceiptAsync(isolated);
+        // El Up reconstruye un índice parcial CONCURRENTLY. Antes de hacerlo hay que cerrar
+        // la réplica de prueba que espera el bloqueo del publicador con una instantánea anterior.
+        await AssertFlowFilesMigrationRoundTripAsync(isolated);
+    }
+
+    private static async Task VerifyInterruptedReceiptAsync(ApiFactory isolated)
+    {
         var clock = new AdvancingTimeProvider(TimeProvider.System.GetUtcNow());
         var cloud = new CapturingCloudHandler();
         var media = new FlowMediaFake();
@@ -124,7 +132,6 @@ public sealed partial class WhatsAppFlowRepliesTests
         Assert.Equal(["11", "11", "12"], media.RequestedIds);
         Assert.Same(Assert.Single(intake.Staged), Assert.Single(intake.Discarded));
         Assert.Null((await ReadWhatsAppMessageAsync(host.Services, wamid)).NextAttemptAtUtc);
-        await AssertFlowFilesMigrationRoundTripAsync(isolated);
     }
 
     private static async Task<JsonElement> ReadResponseCardAsync(HttpClient ownerClient, Guid chatId, Guid responseId)

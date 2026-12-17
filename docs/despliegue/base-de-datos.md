@@ -51,6 +51,22 @@ El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` 
 
 Con todos los módulos hay diez familias. El disparo de difusión usa la ruta de WhatsApp desde la migración `BroadcastDispatchRoute`. Mantené consumidores habilitados para cada familia y revisá los permisos y la configuración de cada réplica.
 
+### Migraciones con varias copias y un índice concurrente
+
+Antes de reconstruir un índice con `CREATE INDEX CONCURRENTLY`, dejá un solo publicador por origen y detené las copias suplentes de forma ordenada. Una sesión `dispatch-listener` que espera el bloqueo de relevo puede retener una instantánea anterior durante toda la espera. Se reprodujo al reconstruir el índice parcial de sesiones de WhatsApp. El relevo queda sin suplente durante esta ventana. Si la capacidad disponible lo exige, pausá el ingreso durante el mantenimiento.
+
+Si el índice queda en `waiting for old snapshots`, verificá qué sesión lo demora en la base afectada. Esta consulta de diagnóstico se ejecuta a pedido.
+
+```sql
+SELECT p.pid AS index_pid, p.phase, a.pid AS waiting_pid,
+       a.application_name, a.wait_event, a.backend_xmin
+FROM pg_stat_progress_create_index p
+JOIN pg_stat_activity a ON a.pid = p.current_locker_pid
+WHERE p.datname = current_database() AND p.phase = 'waiting for old snapshots';
+```
+
+No fuerces la terminación del titular. Esperá la finalización de la migración, comprobá que el índice esté válido y recién entonces volvé a levantar las copias suplentes. Verificá las suscripciones y el relevo. Este procedimiento mitiga el bloqueo durante la migración. La duración de la instantánea del suplente durante la operación normal queda pendiente de resolver antes de E10.
+
 ### Escuchas de Wolverine y reversión en el corte local
 
 **Antes de pasar a R3**, detené las altas y los escritores anteriores. Conservá la base y el broker. Inventariá las rutas y los compromisos de negocio de cada familia, incluidos los diferidos. La API actual solo entrega por RabbitMQ. Si el enrutamiento de una operación exige el transporte anterior, aborta la transacción de negocio.

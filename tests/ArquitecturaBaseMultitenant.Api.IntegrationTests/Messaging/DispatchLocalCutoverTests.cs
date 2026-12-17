@@ -111,6 +111,22 @@ public sealed partial class FileTransportCutoverTests
             """);
         string[] queues = ["files", "work"];
         var cutover = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
+        // Los roles pertenecen al servidor. Otra base del mismo servidor puede estar preparándolos.
+        await using (var server = new NpgsqlConnection(app.BootstrapConnectionString))
+        {
+            await server.OpenAsync(ct);
+            await using var transaction = await server.BeginTransactionAsync(ct);
+            await using var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('dispatch:setup',0))", server);
+            await gate.ExecuteNonQueryAsync(ct);
+            config["ConnectionStrings:postgres-bootstrap"] = new NpgsqlConnectionStringBuilder(app.BootstrapConnectionString)
+            {
+                Options = "-c lock_timeout=500ms"
+            }.ConnectionString;
+            var blocked = await Assert.ThrowsAsync<PostgresException>(() =>
+                FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, blocked.SqlState);
+        }
+        config["ConnectionStrings:postgres-bootstrap"] = app.BootstrapConnectionString;
         await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
 

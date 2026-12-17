@@ -735,19 +735,22 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
         const string previous = "20261212142201_WhatsAppFormNoticeIndexes";
         const string current = "20261212142202_FormActionDeliveryEvents";
         const string table = "tenant.\"FormActionDeliveryEvents\"";
-        await using var isolated = ApiFactory.ForMigrationBeforeBankEntities();
+        await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new TenantContext());
         var migrator = db.GetService<IMigrator>();
 
-        await migrator.MigrateAsync(previous, Ct);
+        // Solo cambia esta tabla. Conservar las rutas actuales para que la captura encole el turno real.
+        var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToArray();
+        await TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, current, previous, Ct);
+        Assert.Equal(applied.Where(value => value != current), await db.Database.GetAppliedMigrationsAsync(Ct));
         Assert.False(await db.Database.SqlQuery<bool>($"""
             SELECT to_regclass({table}) IS NOT NULL AS "Value"
             """).SingleAsync(Ct));
-        await migrator.MigrateAsync(current, Ct);
-        await migrator.MigrateAsync(cancellationToken: Ct);
+        await TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, previous, current, Ct);
+        Assert.Equal(applied, await db.Database.GetAppliedMigrationsAsync(Ct));
 
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(isolated, "Reversión de historial");
         using var http = client;
@@ -766,8 +769,8 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
             }, CommitPolicy.OnSuccess, Ct));
         Assert.True(recorded.IsSuccess);
 
-        await migrator.MigrateAsync(current, Ct);
-        var refusal = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
+        var refusal = await Assert.ThrowsAsync<PostgresException>(() =>
+            TransactionalMigrationScripts.ApplyAsync(migrator, isolated.AdminConnectionString, current, previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
         Assert.Equal("FormActionDeliveryEvents cannot be reverted with saved delivery history", refusal.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));

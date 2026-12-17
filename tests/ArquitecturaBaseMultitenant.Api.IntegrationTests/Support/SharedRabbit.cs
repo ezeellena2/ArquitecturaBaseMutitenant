@@ -18,7 +18,6 @@ internal sealed class SharedRabbit(string name, FileDispatchSettings settings, s
     private static readonly string PublisherPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private static readonly string ReceiverPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private static readonly Lazy<Task<IContainer>> Server = new(StartAsync);
-    private static readonly SemaphoreSlim Setup = new(1, 1);
 
     private static async Task<IContainer> StartAsync()
     {
@@ -72,10 +71,7 @@ internal sealed class SharedRabbit(string name, FileDispatchSettings settings, s
         await db.OpenAsync(ct);
         await using var names = new NpgsqlCommand("SELECT array_agg(family::text ORDER BY family) FROM dispatch.routes", db);
         var families = (string[])(await names.ExecuteScalarAsync(ct))!;
-        // Los roles se crean en el servidor compartido. Solo se serializa la preparación, nunca el consumo.
-        await Setup.WaitAsync(ct);
-        try { await FileDispatchDevelopment.PrepareAsync(options, config, families, null, ct); }
-        finally { Setup.Release(); }
+        await FileDispatchDevelopment.PrepareAsync(options, config, families, null, ct);
         await using var activate = new NpgsqlCommand("""
             UPDATE dispatch.routes SET origin='local', generation=generation+1, rabbit=true
             WHERE generation=1 AND origin IS NULL AND NOT rabbit

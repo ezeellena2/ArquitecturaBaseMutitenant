@@ -20,12 +20,18 @@ internal static class FileDispatchDevelopment
             string.IsNullOrWhiteSpace(publisher.Password) || string.IsNullOrWhiteSpace(receiver.Password))
             throw new InvalidOperationException("File dispatch bootstrap requires local Aspire resources.");
 
-        bootstrap.Database = publisher.Database;
+        // Los roles son comunes al servidor. Un advisory lock en la base de cada aplicación
+        // no coordina dos arranques de bases distintas que alteran el mismo rol.
         bootstrap.Pooling = false;
         await ConfigureAsync(bootstrap.ConnectionString, async db =>
         {
             await DatabaseBootstrapExtensions.EnsureRoleAsync(db, "file_publisher", publisher.Password, ct);
             await DatabaseBootstrapExtensions.EnsureRoleAsync(db, "file_receiver", receiver.Password, ct);
+        }, ct);
+
+        bootstrap.Database = publisher.Database;
+        await ConfigureAsync(bootstrap.ConnectionString, async db =>
+        {
             await using var prepare = new NpgsqlCommand(Grants, db);
             await prepare.ExecuteNonQueryAsync(ct);
         }, ct);
