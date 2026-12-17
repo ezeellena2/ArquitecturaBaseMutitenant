@@ -14,6 +14,8 @@ Las carpetas ordenan elementos de la organización en dos niveles. Un formulario
 
 ## Pantallas ✓
 
+**Modernización aprobada el 17/12/2026.** En [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) usar A01–A07 para navegación, selección y acceso, A08 para el filtro de catálogos y A19 para el destino de la copia. Elegir las versiones de escritorio y M- con su marca. Los CM1–CM6 siguen como antecedentes de comportamiento y referencia para estados alternativos. El contrato y los permisos de E26 se mantienen.
+
 Los [12 tableros del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/estudio/E26-CM1/canvas.json) tienen aprobación visual en Genérico, Nexobyte, Tower Travel y Del Sud. Cada ID incluye su par con prefijo `M-`. Son seis pares y 48 combinaciones de tablero y marca. Las revisiones exactas están en el manifiesto. Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/recorridos/e26-carpetas-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/recorridos/e26-carpetas-telefono.json), 12 pasos por tamaño.
 
 | Par aprobado | Recorrido y resultado esperado |

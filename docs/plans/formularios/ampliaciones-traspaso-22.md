@@ -44,6 +44,8 @@ Cambiar proveedor, región o destino invalida la reutilización de la clave. Mos
 
 ### Catálogos
 
+La pareja A16 de [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) aprobada el 17/12/2026 actualiza la presentación de T22R-Catalogos en escritorio y celular. A08–A09 distinguen falta de referencias actuales y permiso para consultar usos. La evidencia histórica de 320 sigue siendo necesaria.
+
 BC1-A exige demostrar que el catálogo local nunca se usó. Excluir orígenes externos y propuestas pendientes. Informar cuántas opciones propias desaparecerán. Ocultar datos de dependencias privadas. Conservar descarte de propuestas y decisión 129 (borrar opción sin uso, permitir baja si está usada).
 
 Registrar una marca irreversible de uso en la transacción que incorpora la referencia. Reconstruir con borradores, formularios borrados, versiones retiradas, reglas, respuestas, campos y opciones dependientes y datos de persona incluso inactivos. Si falta evidencia, bloquear. Reutilizar `FormDraftEditor.LockReferencesAsync` y los bloqueos de catálogo en orden común. Revalidar revisión e historial antes de eliminar dependientes propios y auditar en una transacción. Ante conflicto conservar y explicar.

@@ -1,8 +1,10 @@
 # Formularios
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-17
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Para quien usa el producto: [el manual](../manual/formularios/index.mdx).
+
+**Referencia visual aprobada · 17/12/2026.** [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) reúne los listados, carpetas, catálogos, biblioteca, personas y límites de Organización. A13 distingue pegar de reemplazar por archivo y A19 conserva la carpeta al reintentar la copia. Las [carpetas E26](../plans/formularios/26-carpetas.md) y el [borrado de catálogos de la decisión 320](../plans/formularios/ampliaciones-traspaso-22.md) siguen planificados. El [plan de modernización](../plans/2026-12-16-modernizacion-visual.md#v4-por-tarea-y-acceso) separa la aprobación del desarrollo.
 
 Se habla con WhatsApp y con el Asistente solo por puertos del núcleo: el núcleo nunca referencia `*.Modules.Forms` ([modulos](../rules/modulos.md), [modulos-habilitados](../rules/modulos-habilitados.md)). Las decisiones técnicas que el código cita como `(C4)` o `(T7)` están en la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md); quitar el módulo, en [quitar-formularios](../guides/quitar-formularios.md).
 
