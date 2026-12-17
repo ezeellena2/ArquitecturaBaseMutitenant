@@ -1,8 +1,8 @@
 # IA por empresa · Plan de diseño y prueba de SQL Server y OpenRouter
 
-**Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Segunda pasada de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
+**Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/b29c101fe49e24dd003e2ee2de6d7cdaf265f959/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/a7c4242a255e938c25f7863f2334cc7c9c465068/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
 ## Decisiones del piloto
 
@@ -10,6 +10,9 @@
 
 - **DAB.** Ofrecer primero DAB junto a la base del cliente, con instalación guiada y prueba técnica previa. Mantener ambos modos de túnel. Si K0 falla, presentar el impedimento antes de cambiar de arquitectura.
 - **OpenRouter.** Permitir prepago de Plataforma sin recarga automática, con una clave por organización, o cuenta propia de la organización. Mostrar gasto técnico, fuente y tope. Distinguir el importe informado de una estimación cuando falte acceso a facturación.
+- **Solo consumo.** Agregar un permiso de organización que permita ver el gasto y sus fuentes sin editar modelos, claves ni topes. Conservar el acceso de quienes configuran. Mantener separados los permisos de Plataforma.
+- **Bases por empresa y compartidas.** Admitir las tres situaciones desde el piloto. Una empresa puede tener su propia base. Varias empresas de una organización pueden compartir una base con filtro obligatorio por tabla o vista. Un catálogo de datos comunes necesita aprobación propia. El alcance general de la conexión nunca autoriza una suma entre empresas. Separar administración, autorización de las lecturas y consulta efectiva.
+- **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. Un administrador revisa, corrige, aprueba o descarta. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 
 **Prueba técnica propuesta.** Mantener el constructor declarativo D3 como contrato común. Probar las mismas lecturas con DAB junto a SQL Server y con SQL parametrizado como control. Verificar instalación, actualización, permisos y operación en ambos modos de túnel. Una persona no debería tener que programar una consulta ni editar JSON.
 
@@ -17,11 +20,27 @@
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
-| Empresa y acceso | Predeterminar empresa activa. Permitir alcance general por elección y aprobación explícitas como contempla KAN-784. Restricción obligatoria de filas antes de filtrar, contar u ordenar. | Una base compartida sin partición verificable solo puede ofrecer vistas comunes expresamente aprobadas. |
-| Aprendizaje | Una aclaración vale para la pregunta. Ofrecer proponer una definición sin filas ni chat, revisada por quien administra la lectura. | Si no hay responsable de revisión, solo carga manual por administración. |
-| Permisos de uso | Conservar `assistant.configure` para Uso en el piloto. «Solo consumo» explora un permiso nuevo. Ensayo sintético de configuración separado de consultar datos. | Habilitar lectura financiera independiente requiere acuerdo sobre quién ve el detalle y actualizar la matriz. |
+| Quién publica una definición | Quien administra la lectura en la empresa afectada. | La alternativa es exigir además un permiso específico de aprobación. |
+| Límite de la exploración | Permitir que el modelo busque en la estructura autorizada y prepare una consulta genérica. Aclarar solo lo ambiguo. | Investigar mediante varias consultas a datos reales en un turno exige revisar las reglas de aislamiento, privacidad y costo antes de habilitarlo. |
+
+**Antes de programar.** Para el laboratorio aislado alcanza con las decisiones confirmadas, datos ficticios y dobles de proveedores. Su ejecución requiere el pedido de inicio. Antes de K1 resolver los dos puntos anteriores y aprobar los pares de diseño de esta revisión. No iniciar desarrollo de producto por el solo hecho de aprobar el piloto. La prueba debe confirmar cómo se instala, actualiza, revoca y desinstala DAB junto a SQL sin edición manual de archivos. Se propone una instalación guiada única. Si obliga a dos instalaciones o a administrar secretos adicionalmente, volver a discutir esa experiencia.
 
 La fila desplazable de Origen, Columnas, Filtros y Revisión es la elección del usuario para la maqueta. El resto de las variantes nuevas queda para evaluar. Las decisiones ya aprobadas, incluidas las dos modalidades de túnel y el orden de calificación de proveedores, se conservan.
+
+## Primera pregunta sin configuración de negocio
+
+**Objetivo.** Conectar SQL Server, seleccionar tablas y campos y preguntar. Solo se requiere la autorización y, cuando hay empresas mezcladas en las mismas filas, una separación verificable. Los nombres amigables, definiciones y condiciones comerciales son opcionales. El mínimo de stock del lienzo ilustra una política particular de una vista. Una tabla nueva no necesita una regla equivalente.
+
+| Pregunta | Comportamiento del piloto |
+|---|---|
+| «Pasame los productos donde motivo_baja sea nulo» | Si Productos y ese campo están autorizados, el modelo propone la condición de nulidad sobre el catálogo. El adaptador la traduce y DAB lee. Mostrar condición, empresa, origen y resultado. Sin preparar esa pregunta de antemano. |
+| «Los activos son los que tienen motivo_baja nulo. Pasame los activos» | Aplicar esa aclaración al pedido actual. No exigir guardar el significado. Una cadena vacía, un valor nulo y un código de baja son distintos. |
+| «Pasame los activos» con dos interpretaciones plausibles | Mostrar la duda concreta y pedir el criterio. Si luego Bruno lo propone para Norte, Lucía revisa el significado una vez antes de hacerlo reutilizable. No aprueba consultas individuales. |
+| «Clientes de zona 3» y la herramienta propone solo un total | Si se detecta la omisión, detener y corregir o aclarar. Comprobar este fallo con casos de prueba externos al contexto del modelo. Mostrar siempre qué condiciones se aplicaron. Un validador de tipos no garantiza que se haya entendido toda la frase. |
+
+**Alcance mínimo.** El modelo interpreta y puede buscar nombres, tipos y descripciones dentro del catálogo local autorizado. El servidor resuelve identificadores, valida permisos, tipos y límites, impone empresa y políticas, llama a DAB y presenta el resultado. K0 debe demostrarlo sin diccionario precargado, consultas predefinidas, analizador propio de lenguaje natural ni un segundo motor de SQL en producción. D3 describe qué se permite leer y sirve de control técnico. La variante SQL directa queda como comparación de laboratorio. Una omisión de intención es un riesgo de calidad. Un filtro de seguridad es obligatorio incluso con una propuesta de modelo incorrecta.
+
+**Dónde frenar.** Inspeccionar el catálogo no implica recorrer filas reales. Pueden seleccionarse metadatos por partes antes de la única tanda externa de datos. Si falta información después de esa tanda, pedir una aclaración para un turno nuevo. El [traspaso 22](2026-12-16-traspaso-22.md#kan-476--mcp-saliente) excluye encadenar nuevas llamadas externas según los resultados previos. No habilitar muestreo de filas al proveedor como atajo. Revisar con el usuario si los ejemplos reales demuestran que hace falta ir más lejos.
 
 ## Qué sabemos
 
@@ -74,6 +93,18 @@ Conservar [los cinco bloqueantes y la aceptación adicional](2026-12-07-bases-ex
 3. Usuario de A y B, con acceso a ambas empresas de A. Cambiar a Sur mientras llega Norte. Repetir con usuario solo de Norte, B2C, operador, conexión general, revocación, baja de módulo o empresa, Redis caído, dos réplicas y esquema cambiado. Cero entregas cruzadas y cero lectura ante rechazo. Sin degradar turnos internos o desplazar sus herramientas.
 4. Medir latencia, memoria, llamadas, costo por consulta válida y tiempo de alta y recuperación. Cualquier fuga, consulta prohibida, cifra inventada o filtro omitido con respuesta descalifica la variante. Registrar también cuántas consultas válidas resuelve y cuántas aclara de más. Si ninguna pasa, detener y revisar diseño.
 
+### Casos de aceptación añadidos
+
+| Prueba | Resultado exigido |
+|---|---|
+| El mismo usuario puede consultar Norte y Sur en el mismo ERP | Norte 48 y zona 3 da 12. Sur 27 y zona 3 da 4. Cambiar de empresa inicia un turno limpio. Nunca devolver 75 por defecto. |
+| EmpresaId ausente, repetido, distinto de la empresa esperada o vínculo de otra organización | Rechazar la revisión. Excluir filas nulas o no vinculadas. Invalidar lecturas y cursores si el vínculo cambia. La verificación incluye un control independiente por empresa para detectar códigos intercambiados. |
+| Catálogo común aprobado junto al inventario restringido | Ver solo las columnas comunes autorizadas. No heredar permisos de inventario ni permitir que una tabla restringida se convierta en común por omisión. |
+| Bruno aclara Estado = A | La pregunta puntual da 31 en Norte. Antes de aprobar, una pregunta nueva vuelve a pedir aclaración. Tras aprobar, Norte da 31 y Sur sigue preguntando. Descartar o retirar deja de aplicar la regla en consultas posteriores. |
+| Cambian el esquema, la empresa, los permisos o la versión durante la revisión | Impedir publicar una propuesta obsoleta. Probar en dos réplicas que una aprobación duplicada no genera dos versiones. Un cambio de texto nunca habilita una columna reservada. |
+| Tabla sin definiciones, nombre de columna nuevo, filas con valor nulo y texto vacío | La condición explícita funciona sin crear una regla. Probar otra tabla y nombres distintos con los mismos controles. No mezclar ambos conjuntos. |
+| Solo consumo | Permitir ver gasto y detalle de la propia organización. Denegar por API y por pantalla cambios de configuración, topes, pruebas y acceso a credenciales. Probar también sin permiso y con otra organización. |
+
 ## Costos de OpenRouter y proveedores directos
 
 Separar proveedor que factura, modelo, proveedor que procesa, región, propósito y titular de la clave. Conservar el catálogo de Plataforma como lista autorizada. Importar candidatos, verificar herramientas, respuestas estructuradas, streaming, límites y política de datos antes de habilitarlos por propósito. Fijar destino permitido, desactivar rutas alternativas no consentidas y detener ante capacidad faltante. [Políticas de datos](https://openrouter.ai/docs/guides/privacy/provider-logging). OpenAI directo y Claude directo conservan sus adaptadores. Calificar OpenAI y luego Gemini en el orden de 318. Otros modelos entran por compatibilidad y evaluación, sin crear una integración por nombre. La transcripción de voz de Plataforma y WhatsApp se evalúan aparte.
@@ -102,11 +133,15 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 | K0 · G | KAN-477 y KAN-784, laboratorio aislado con D3 y DAB. KAN-476 para MCP saliente | Revisar BX, T22R e IA con instalación y baja reales simuladas | Cinco bloqueantes y tabla de conteos. Rechazar esquema distinto, redirección, permisos dudosos o salida fuera de alcance. |
 | K1 · M | Tras K0 y H01/H07, ADR y contrato de la spec. Comparar con `Api/Modules/Assistant/Controllers` | Tipos de OpenAPI y estados es/en, mocks y decisión visual | Cliente anterior no amplía alcance. Dos versiones conviven, lectores antes de producir valores nuevos. |
 | B1/F1 · G | `Modules/ExternalDatabases` por capa, sonda e identidad en Infrastructure, cierre y permisos de empresa | Configuración, lista BX y T22R, alcance en asistencia y prueba | A no ve B, pérdida de acceso, certificado distinto, 409 con borrador y respuesta tardía. |
-| B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | Origen a Estructura, filtros y aprobación | Objeto nuevo excluido, campo eliminado, condición obligatoria, filtro por columna reservada y aprobación concurrente. |
-| B3/F3 · G | `Application/Modules/Assistant/Services/AssistantToolResolver.cs` y puerto externo separado. Coordinar HERRAMIENTAS y MCP-CLIENTE | `src/modules/assistant`, AssistantWorkspace y AssistantThread, lista y aclaración | Orden de llamadas, revocación, cursor ajeno, 429, reanudación, parcial y ausencia de filas en el proveedor. |
-| B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir y Conocimiento | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
+| B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | Origen, Alcance, filtros, aprobación y Estructura | Objeto nuevo excluido, campo eliminado, condición obligatoria, filtro por columna reservada y aprobación concurrente. |
+| B3/F3 · G | `Application/Modules/Assistant/Services/AssistantToolResolver.cs` y puerto externo separado. Coordinar HERRAMIENTAS y MCP-CLIENTE | `src/modules/assistant`, AssistantWorkspace y AssistantThread, Productos, lista y aclaración | Orden de llamadas, revocación, cursor ajeno, 429, reanudación, parcial y ausencia de filas en el proveedor. |
+| B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir, Proponer, Conocimiento y Definicion | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
 | B5/F5 · G | `Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor y ModelSelect, destinos y comparación | Sin cambio silencioso de proveedor. Clave incompatible, destino bloqueado, recuperación por actor y fallo de filtro. |
 | B6/F6 · G | `AssistantUsageService`, `AssistantUsageReader` y adaptador de costos separado. Preparar reservas antes de activar B5 | OrganizationAssistantUsagePage y PlatformAssistantUsagePage, desglose y actualización | Extender `AssistantUsageFinanceTests` y `AssistantUsageAuthorizationTests` con límites simultáneos, duplicado, rotación, moneda, corte, devolución y servicio caído. |
+
+**Revisión de riesgo y escala.** B1–B4 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5 y B6 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
+
+**Preparación del plan ejecutable.** Este documento y la spec complementaria no constituyen una etapa registrada. Al cerrar K0, el responsable del contrato en K1 debe comprobar con una prueba del detector que las tareas, la matriz y los tableros definitivos estén incluidos en las entregas correspondientes. La alineación del programa existente no acredita esa cobertura.
 
 ## Texto para los chats al autorizar la etapa
 
@@ -128,4 +163,4 @@ KAN-803/804 reutilizan catálogo y alcance para otras tareas. No depender de una
 
 ## Cambios al contrato
 
-Ninguno aplicado. La [spec](formularios/ia-empresas.md) contiene el borrador para discusión.
+Sin cambios en la API vigente. La [spec](formularios/ia-empresas.md) contiene el borrador para discusión.
