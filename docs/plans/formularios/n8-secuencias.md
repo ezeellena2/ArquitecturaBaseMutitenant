@@ -19,7 +19,7 @@ El administrador de una empresa edita casos de su empresa sin conocer datos de o
 
 ## Pantallas
 
-**Presentación vigente.** [V3D](../2026-12-17-notificaciones-n7-n9-diseno.md) aprobada el 17/12/2026 para 39–44 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 4–9 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Origenes`, `V3D-Secuencia`, `V3D-Calendario`, `V3D-Simulacion`, `V3D-Empresa`, `V3D-Seguimiento` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 110, paso 122 del Estudio, conserva la corrección de 41. Para 44 queda pendiente especificar el canal opcional en lectura, escritura, restablecimiento y control de versión antes de implementar B6 y F6.
+**Presentación vigente.** [V3D](../2026-12-17-notificaciones-n7-n9-diseno.md) aprobada el 17/12/2026 para 39–44 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 4–9 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Origenes`, `V3D-Secuencia`, `V3D-Calendario`, `V3D-Simulacion`, `V3D-Empresa`, `V3D-Seguimiento` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 110, paso 122 del Estudio, conserva la corrección de 41. En 44 usar el [contrato por canal](#seguimiento-por-canal) de B6 y F6.
 
 [Seguimiento de Diseño](../2026-12-15-notificaciones-diseno.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-telefono.json).
 
@@ -76,12 +76,20 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/companies/{companyId}/automations/rules/{id}/submit` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/pause` | E+ · `company.automations.manage` | `revision, reason, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/timeline` | E+ · `company.automations.manage` | `draft, exampleRef, range` | 200 simulación de empresa | `L` |
-| `GET /api/me/notifications/follows/{id}` | C · `propio` | `origin` | 200 choice,mutedUntilUtc?,version | `GET` |
-| `GET /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin` | 200 choice,mutedUntilUtc?,version | `GET` |
-| `PUT /api/me/notifications/follows/{id}` | C · `propio` | `origin, choice, mutedUntilUtc?, version` | 200 versión | `A personalfollows.edit@1` |
-| `PUT /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin, choice, mutedUntilUtc?, version` | 200 versión | `H` |
+| `GET /api/me/notifications/follows/{id}` | C · `propio` | `origin, channel?` | 200 channel?,choice,mutedUntilUtc?,version | `GET` |
+| `GET /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin, channel?` | 200 channel?,choice,mutedUntilUtc?,version | `GET` |
+| `PUT /api/me/notifications/follows/{id}` | C · `propio` | `origin, channel?, choice, mutedUntilUtc?, version` | 200 versión | `A personalfollows.edit@1` |
+| `PUT /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin, channel?, choice, mutedUntilUtc?, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/activate` | E+ · `company.automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/resume` | E+ · `company.automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
+
+### Seguimiento por canal
+
+En las cuatro operaciones de 44, `channel` es la clave estable de un canal opcional registrado para el origen. Omitirla conserva el alcance general del objeto para clientes anteriores. En persistencia usar una clave general reservada, distinta de cualquier canal y no nula. Evitar duplicados por valores nulos. Resolver acceso, titular o período y recurso autorizado en el servidor. Un canal desconocido, obligatorio o ajeno al origen no admite esta edición. Rechazar la combinación inválida con 422 tras autorizar.
+
+GET devuelve la elección local del alcance pedido, con su vencimiento y versión. Sin fila devuelve herencia y versión inicial 0. PUT con 0 solo crea si el alcance sigue ausente. Con versión vigente solo cambia ese alcance. Restablecer guarda herencia sin vencimiento, con nueva versión para evitar que una escritura antigua reviva el silencio. La versión procede de la fila. Dos altas concurrentes del mismo alcance tienen un ganador. Conflicto de versión da 409 y obliga a releer. Cambiar de canal recarga su versión. El cliente anterior nunca reemplaza la colección de canales. Habilitar primero lectores y restricciones compatibles, luego escritura específica.
+
+Revalidar participación y permiso antes de evaluar el objeto. El silencio vigente general o del canal restringe las salidas opcionales correspondientes. Restablecer el canal no levanta el silencio general. Al vencer, recalcular con la política actual sin disparar atrasados. Seguir no concede acceso, consentimiento ni habilitación de WhatsApp. N1 gobierna resumen, N6 retiros, N11 preferencias por emisor, finalidad y período. D4 de Soporte agrupa hechos elegibles por episodio y canal. Una obligación legítima conserva su tratamiento. Nunca transformar una comunicación comercial en obligatoria.
 
 ### Errores propios
 
@@ -103,8 +111,8 @@ Diccionario del [contrato común](../2026-12-15-notificaciones-contratos.md). Ca
 | T | `AutomationSequences` | `RuleId:g, Revision:i, CompanyId:g?, SourceRef:g, SourceRevision:i, CalendarId:g, CalendarRevision:i, Steps:j, Ends:j, Digest:h` | Única regla y revisión. Índice por empresa y vigencia |
 | T | `AutomationEpisodes` | `Origin:k, OriginId:g, EpisodeId:g, CompanyId:g?, OpenedAtUtc:t, ClosedAtUtc:t?, Generation:i` | Única apertura y cierre por hecho del origen |
 | T | `AutomationInteractions` | `EffectKey:h, Kind:k, EventRef:h, OccurredAtUtc:t, ReceivedAtUtc:t` | Única señal verificable por canal y emisor. Índice efecto y tipo |
-| P | `PersonalNoticeFollows` | `OwnerId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única por titular, origen y objeto |
-| T | `MemberNoticeFollows` | `MembershipPeriodId:g, Origin:k, ObjectId:g, Choice:k, MutedUntilUtc:t?` | Única por período, origen y objeto. Depurar tras perder acceso |
+| P | `PersonalNoticeFollows` | `OwnerId:g, Origin:k, ObjectId:g, ChannelScope:k, Choice:k, MutedUntilUtc:t?` | Única por titular, origen, objeto y alcance de canal |
+| T | `MemberNoticeFollows` | `MembershipPeriodId:g, Origin:k, ObjectId:g, ChannelScope:k, Choice:k, MutedUntilUtc:t?` | Única por período, origen, objeto y alcance de canal. Depurar tras perder acceso |
 
 **Despliegue y reversión.** Añadir discriminador compatible y referencias opcionales. Publicar primero el lector con los campos originales anulables y las restricciones por tipo. Mientras exista un escritor anterior, impedir que reciba o reemplace el tipo general. La edición simple rechaza ese tipo. El editor de secuencia guarda sus pasos sobre la versión leída y contrasta el origen con el borrador. Los episodios de Forms conservan EpisodeId y Generation, incluso tras la conversión. Publicar primero lectores de tipos y calendario. Representar la regla sencilla como una secuencia equivalente de un paso conservando episodio y claves anteriores. Validar paridad por simulación. Congelar secuencias incompatibles al revertir.
 
@@ -141,6 +149,8 @@ El catálogo de orígenes devuelve sourceRef y revisión autorizada. El alta des
 ### AV-08B · Seguimiento y calendario
 
 La clave de seguimiento incluye el acceso efectivo, titular o período, origen tipado e ID local. Verificar empresa al listar, simular y ejecutar. Resolver fechas civiles con la zona y calendario sellados. Conservar la clave de la ocurrencia elegida aunque se reinicie la réplica.
+
+**Prueba de 44.** Silenciar solo el correo de S-082. Recargar en dos sesiones y mantener campana, S-083 y obligatorios. Restablecer correo, rechazar una versión atrasada y comprobar que un PUT general anterior no borra elecciones específicas. Competir desde dos réplicas por la primera fila. Al reingresar con otro período no heredar. Con Automations retirado conservar la propuesta personal del núcleo sobre un recurso vigente y denegar MCP directo.
 
 **Prueba.** Silenciar un objeto y abrir otro con igual ID en otra fuente. Revocar una empresa entre simulación y ejecución. Simular la excepción de la 41 a la 01:30 del 07/11/2027 en Nueva York y procesar desde dos copias.
 

@@ -1,6 +1,6 @@
 # N12 · Resultados, operación y cierre integral
 
-**Estado:** pendiente · [V3E en revisión · 58–61](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3E aprobada · 58–61](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n12-operacion.md](formularios/n12-operacion.md)
 
@@ -87,10 +87,10 @@ Referencia real para estructura y estados en `src/modules/assistant/components/A
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Resultados` → `src/modules/automations/pages/AutomationResultsPage.tsx` | `AutomationResultsPage.test.tsx` · En móvil mostrar tendencia y detalle accesible sin gráficos obligatorios. Suprimir cohortes identificables y combinaciones que las reconstruyan. Atraso visible. |
-| Pendiente · F2 (R) | F1 | `Plat-NT-Operacion` → `src/areas/platform/notifications/pages/NoticeOperationsPage.tsx` | `NoticeOperationsPage.test.tsx` · En teléfono separar consulta de cambio operativo. Mostrar alcance antes de confirmar y límites aún activos. El freno comercial no desactiva Identidad. |
-| Pendiente · F3 (R) | F2 | `NT-Detalle-Ejecucion` → `src/modules/automations/pages/AutomationTracePage.tsx` | `AutomationTracePage.test.tsx` · En teléfono un hecho por fila. Diferenciar falta de confirmación, entrega y lectura. La evidencia tardía se agrega sin borrar la incertidumbre anterior. |
-| Pendiente · F4 (R) | F3 | `Plat-NT-Recuperacion` → `src/areas/platform/notifications/pages/RecoveryChecklistPage.tsx` | `RecoveryChecklistPage.test.tsx` · En móvil solo controles cuyo alcance se puede revisar completo. Evidencia faltante mantiene el bloqueo. El panel no restaura bases ni ejecuta comandos. |
+| Pendiente · F1 (R) | K1 | `NT-Resultados` · `V3E-Resultados` → `src/modules/automations/pages/AutomationResultsPage.tsx` | `AutomationResultsPage.test.tsx` · En móvil mostrar tendencia y detalle accesible sin gráficos obligatorios. Suprimir cohortes identificables y combinaciones que las reconstruyan. Atraso visible. |
+| Pendiente · F2 (R) | F1 | `Plat-NT-Operacion` · `V3E-Operacion` → `src/areas/platform/notifications/pages/NoticeOperationsPage.tsx` | `NoticeOperationsPage.test.tsx` · En teléfono separar consulta de cambio operativo. Mostrar alcance antes de confirmar y límites aún activos. El freno comercial no desactiva Identidad. |
+| Pendiente · F3 (R) | F2 | `NT-Detalle-Ejecucion` · `V3E-Detalle` → `src/modules/automations/pages/AutomationTracePage.tsx` | `AutomationTracePage.test.tsx` · En teléfono un hecho por fila. Diferenciar falta de confirmación, entrega y lectura. La evidencia tardía se agrega sin borrar la incertidumbre anterior. |
+| Pendiente · F4 (R) | F3 | `Plat-NT-Recuperacion` · `V3E-Recuperacion` → `src/areas/platform/notifications/pages/RecoveryChecklistPage.tsx` | `RecoveryChecklistPage.test.tsx` · En móvil solo controles cuyo alcance se puede revisar completo. Evidencia faltante mantiene el bloqueo. El panel no restaura bases ni ejecuta comandos. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 
@@ -118,7 +118,7 @@ Combinar restauración, pérdida de Redis, consumidor reiniciado, dos versiones 
 
 Comparar totales con efectos únicos y recibos tardíos. Consultar cohortes pequeñas y descargas después de revocación. Trasladar con dos copias y estados inciertos. Aislar una caída externa. Verificar los recorridos completos de las tres audiencias y la incorporación de un origen ficticio sin modificar el evaluador.
 
-En el front, `scripts/test-e2e-real-n12.mjs` recorre los casos de [Cómo se cierra](formularios/n12-operacion.md#cómo-se-cierra). `scripts/recorrido-usuario-n12.mjs` y `docs/design/recorridos/n12-operacion.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n12.mjs` contrasta `NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion`, `Plat-NT-Recuperacion` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita. Agregar revisión transversal de arquitectura y pasada integral con el usuario, con los clics a cargo del agente.
+En el front, `scripts/test-e2e-real-n12.mjs` recorre los casos de [Cómo se cierra](formularios/n12-operacion.md#cómo-se-cierra). `scripts/recorrido-usuario-n12.mjs` y `docs/design/recorridos/n12-operacion.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n12.mjs` contrasta `NT-Resultados`, `Plat-NT-Operacion`, `NT-Detalle-Ejecucion`, `Plat-NT-Recuperacion` y variantes móviles como antecedentes. La referencia visual definitiva es `V3E-Resultados`, `V3E-Operacion`, `V3E-Detalle`, `V3E-Recuperacion` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita. Agregar revisión transversal de arquitectura y pasada integral con el usuario, con los clics a cargo del agente.
 
 ## Relación con otras etapas
 

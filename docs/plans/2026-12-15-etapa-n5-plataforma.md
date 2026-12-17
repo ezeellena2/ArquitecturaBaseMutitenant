@@ -119,7 +119,7 @@ Segmentar activas, suspendidas y cerradas. Publicar un mantenimiento con actuali
 
 Comunicar mantenimiento a Delta y Bosque. Probar Delta sin suscripción, Bosque sin responsable, alta tardía, destino institucional reemplazado y dos acuses simultáneos. Verificar que Alicia vea cobertura pero no miembros o contenido privado.
 
-En el front, `scripts/test-e2e-real-n5.mjs` recorre los casos de [Cómo se cierra](formularios/n5-plataforma.md#cómo-se-cierra). `scripts/recorrido-usuario-n5.mjs` y `docs/design/recorridos/n5-plataforma.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n5.mjs` contrasta `Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables`, `NT-Comunicado-Lectura` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n5.mjs` recorre los casos de [Cómo se cierra](formularios/n5-plataforma.md#cómo-se-cierra). `scripts/recorrido-usuario-n5.mjs` y `docs/design/recorridos/n5-plataforma.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n5.mjs` contrasta `Plat-NT-Comunicados`, `Plat-NT-Editor`, `Plat-NT-Resultado`, `NT-Responsables`, `NT-Comunicado-Lectura` y variantes móviles como antecedentes. La referencia visual definitiva es `V3C-Comunicados`, `V3C-Editor`, `V3C-Cobertura`, `V3C-Responsables`, `V3C-Acuse` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 

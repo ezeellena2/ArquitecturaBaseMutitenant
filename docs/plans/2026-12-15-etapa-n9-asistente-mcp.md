@@ -118,7 +118,7 @@ Inspeccionar web, WhatsApp del Asistente y MCP propio. Ejecutar con mandato acot
 
 Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir solicitud tras perder respuesta. Cambiar el público por argumento extra y rechazar. Validar propuesta en chat web, enlace de WhatsApp y reporte sin dimensión empresarial explícita.
 
-En el front, `scripts/test-e2e-real-n9.mjs` recorre los casos de [Cómo se cierra](formularios/n9-asistente-mcp.md#cómo-se-cierra). `scripts/recorrido-usuario-n9.mjs` y `docs/design/recorridos/n9-asistente-mcp.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n9.mjs` contrasta `NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n9.mjs` recorre los casos de [Cómo se cierra](formularios/n9-asistente-mcp.md#cómo-se-cierra). `scripts/recorrido-usuario-n9.mjs` y `docs/design/recorridos/n9-asistente-mcp.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n9.mjs` contrasta `NT-Asistente`, `NT-Integraciones`, `NT-Ejecucion` y variantes móviles como antecedentes. La referencia visual definitiva es `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 

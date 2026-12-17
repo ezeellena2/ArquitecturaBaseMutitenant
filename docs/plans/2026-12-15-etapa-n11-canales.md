@@ -1,6 +1,6 @@
 # N11 · Push, SMS, avisos internos, webhooks y chat
 
-**Estado:** pendiente · [V3E en revisión · 52–57](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3E aprobada · 52–57](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n11-canales.md](formularios/n11-canales.md)
 
@@ -93,12 +93,12 @@ Referencia real para estructura y estados en `src/modules/whatsapp/templates/pag
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `Plat-NT-Canales` → `src/areas/platform/notifications/pages/ChannelCatalogPage.tsx` | `ChannelCatalogPage.test.tsx` · En teléfono separar instalado de certificado. Una familia sin receptor probado conserva estado pendiente. No habilitar por herencia accidental. |
-| Pendiente · F2 (R) | F1 | `NT-Canales` → `src/modules/automations/pages/ChannelBindingsPage.tsx` | `ChannelBindingsPage.test.tsx` · En móvil mostrar advertencias de costo y verificación. Suspender uno conserva bajas y no cambia automáticamente la autorización del segundo. |
-| Pendiente · F3 (R) | F2 | `NT-Canal` → `src/modules/automations/pages/ChannelBindingEditorPage.tsx` | `ChannelBindingEditorPage.test.tsx` · En teléfono mostrar el orden final y su costo. Resultado incierto bloquea ambas alternativas. Un destino inválido no dispara una llamada de prueba libre. |
-| Pendiente · F4 (R) | F3 | `NT-Dispositivos` → `src/shared/notifications/components/NoticeDevices.tsx` | `NoticeDevices.test.tsx` · En teléfono probar bloqueo y reapertura. Al cerrar sesión se desvincula. Con permiso denegado ofrecer ayuda y conservar la bandeja. La siguiente cuenta no ve datos de la anterior. |
-| Pendiente · F5 (R) | F4 | `NT-Preferencia-Canal` → `src/shared/notifications/components/ChannelChoices.tsx` | `ChannelChoices.test.tsx` · En móvil reordenar con botones accesibles. Un retiro impide usar ese canal como alternativa. Al cambiar de acceso recargar desde cero. |
-| Pendiente · F6 (R) | F5 | `NT-Aviso-Interno` → `src/shared/notifications/components/InAppBanner.tsx` | `InAppBanner.test.tsx` · En móvil no tapar navegación ni formulario. No robar foco. Descartar la banda no equivale a acusar recibo. |
+| Pendiente · F1 (R) | K1 | `Plat-NT-Canales` · `V3E-Catalogo` → `src/areas/platform/notifications/pages/ChannelCatalogPage.tsx` | `ChannelCatalogPage.test.tsx` · En teléfono separar instalado de certificado. Una familia sin receptor probado conserva estado pendiente. No habilitar por herencia accidental. |
+| Pendiente · F2 (R) | F1 | `NT-Canales` · `V3E-Canales` → `src/modules/automations/pages/ChannelBindingsPage.tsx` | `ChannelBindingsPage.test.tsx` · En móvil mostrar advertencias de costo y verificación. Suspender uno conserva bajas y no cambia automáticamente la autorización del segundo. |
+| Pendiente · F3 (R) | F2 | `NT-Canal` · `V3E-SMS` → `src/modules/automations/pages/ChannelBindingEditorPage.tsx` | `ChannelBindingEditorPage.test.tsx` · En teléfono mostrar el orden final y su costo. Resultado incierto bloquea ambas alternativas. Un destino inválido no dispara una llamada de prueba libre. |
+| Pendiente · F4 (R) | F3 | `NT-Dispositivos` · `V3E-Dispositivos` → `src/shared/notifications/components/NoticeDevices.tsx` | `NoticeDevices.test.tsx` · En teléfono probar bloqueo y reapertura. Al cerrar sesión se desvincula. Con permiso denegado ofrecer ayuda y conservar la bandeja. La siguiente cuenta no ve datos de la anterior. |
+| Pendiente · F5 (R) | F4 | `NT-Preferencia-Canal` · `V3E-Preferencias` → `src/shared/notifications/components/ChannelChoices.tsx` | `ChannelChoices.test.tsx` · En móvil reordenar con botones accesibles. Un retiro impide usar ese canal como alternativa. Al cambiar de acceso recargar desde cero. |
+| Pendiente · F6 (R) | F5 | `NT-Aviso-Interno` · `V3E-Aviso` → `src/shared/notifications/components/InAppBanner.tsx` | `InAppBanner.test.tsx` · En móvil no tapar navegación ni formulario. No robar foco. Descartar la banda no equivale a acusar recibo. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 
@@ -130,7 +130,7 @@ Para cada adaptador probar rechazo, respuesta dudosa, aceptación, recibo tardí
 
 Probar seis adaptadores con dobles y su contrato de rechazo, duplicado, demora, aceptación e incertidumbre. Cambiar usuario del navegador, revocar dispositivo y retirar chat. Probar costo de SMS, webhook repetido, acuse en otra copia y alternativa excluida por consentimiento.
 
-En el front, `scripts/test-e2e-real-n11.mjs` recorre los casos de [Cómo se cierra](formularios/n11-canales.md#cómo-se-cierra). `scripts/recorrido-usuario-n11.mjs` y `docs/design/recorridos/n11-canales.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n11.mjs` contrasta `Plat-NT-Canales`, `NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal`, `NT-Aviso-Interno` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n11.mjs` recorre los casos de [Cómo se cierra](formularios/n11-canales.md#cómo-se-cierra). `scripts/recorrido-usuario-n11.mjs` y `docs/design/recorridos/n11-canales.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n11.mjs` contrasta `Plat-NT-Canales`, `NT-Canales`, `NT-Canal`, `NT-Dispositivos`, `NT-Preferencia-Canal`, `NT-Aviso-Interno` y variantes móviles como antecedentes. La referencia visual definitiva es `V3E-Catalogo`, `V3E-Canales`, `V3E-SMS`, `V3E-Dispositivos`, `V3E-Preferencias`, `V3E-Aviso` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 

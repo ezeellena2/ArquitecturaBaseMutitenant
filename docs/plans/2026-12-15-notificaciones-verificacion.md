@@ -49,6 +49,12 @@ Conservar los 27 casos y los 61 diseños del Centro. Para los cruces con otras �
 - **N3–N8.** Combinar correo aceptado, WhatsApp incierto y bandeja disponible. Reentregar el turno durante un traslado y revocar una plantilla o el consentimiento antes de la salida. Recuperar por destino sin repetir correo ni sustituir plantilla por texto libre. Separar emisor de Plataforma, organización, empresa y destinatario B2C. En AV-07A distinguir revisión humana de KAN-825, plantilla de Flow y difusión. Reservar para Soporte sus episodios y reingreso [D1–D5](formularios/soporte.md).
 - **N9–N12.** Una lectura externa no encadena otra llamada ni autoriza enviar. Verificar N9 entrante por separado de KAN-476 y las fuentes N10 sin exigir disponibilidad de KAN-477. En AV-10B comprobar que una empresa retirada suspende su origen SQL sin ampliar el acceso (KAN-784). Correlacionar por origen y efecto, con costo de canal, baja, conciliación y retención por separado.
 
+### Variantes de la revisión transversal
+
+Aplicar [los siete circuitos](2026-12-17-notificaciones-revision-transversal.md) sin sustituir los diez casos integrales ni cambiar la numeración AV. Para los casos 7 y 8 desconectar solo Redis de A, mantener B conectada, retirar el permiso o mandato y repetir lectura privada y ejecución con caché caliente. En un ensayo distinto disputar el último cupo vigente. Una reserva durable, un efecto y un costo. Repetir con cambio de primario si la topología lo admite. Registrar qué se probó y qué quedó simulado.
+
+En 6 y AV-12A eliminar la cola después de la confirmación del publicador y antes del acuse del consumidor en prueba aislada. Cubrir cada familia y contrato con recuperación elegible, conciliación o freno. No repetir aceptados ni inciertos. Reabrir por generación y demostrar reposo sin sondeo. En 9 y 10 retirar Automations sin perder las propuestas personales de N2 y N8 ni el seguimiento por canal.
+
 ### Criterio de salida
 
 Cero fugas entre accesos, dobles efectos admitidos por la misma identidad, salidas nuevas tras revocación comprobada, avances de cursor sobre páginas incompletas y reintentos ciegos de inciertos. Cada intención queda explicada por estado vigente, cancelación, supresión, vencimiento, resultado o revisión pendiente. Un proveedor sin prueba real autorizada figura pendiente de certificación.

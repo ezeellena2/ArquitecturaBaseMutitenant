@@ -1,10 +1,10 @@
 # Notificaciones N10 a N12 · Modernización V3E
 
-**Estado:** insumo · se retira cuando se decida la presentación, los lienzos elegidos queden en el Estudio y las verificaciones de aplicación se incorporen a sus etapas.
+**Estado:** insumo · se retira cuando la aplicación se haya contrastado con las parejas aprobadas y se trasladen los pendientes a sus etapas.
 
-[Plan visual](2026-12-16-modernizacion-visual.md#v3e-en-revisión) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contratos comunes](2026-12-15-notificaciones-contratos.md) · [Pruebas de aceptación](2026-12-15-notificaciones-verificacion.md)
+[Plan visual](2026-12-16-modernizacion-visual.md#v3e-aprobada) · [Control de las 61 parejas](2026-12-15-notificaciones-diseno.md) · [Contratos comunes](2026-12-15-notificaciones-contratos.md) · [Pruebas de aceptación](2026-12-15-notificaciones-verificacion.md)
 
-Propuesta del 17/12/2026 en revisión para 48–61. La decisión visual corresponde al responsable de producto. Siguen aprobadas las modernizaciones de [01–14](2026-12-17-notificaciones-n1-n3-diseno.md), [15–35](2026-12-17-notificaciones-n4-n6-diseno.md) y [36–47](2026-12-17-notificaciones-n7-n9-diseno.md). El panel NT conserva las 61 aprobaciones de base. Esta comparación no inicia N0 ni modifica la aplicación.
+Aprobación visual del 17/12/2026 para 48–61. El Estudio incorpora las [14 parejas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/README.md) y los recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Pasos 1–14 para las principales y 15–341 para los casos. Sumá 14 a cada número de caso. [Revisión transversal](2026-12-17-notificaciones-revision-transversal.md). Siguen aprobadas las modernizaciones de [01–14](2026-12-17-notificaciones-n1-n3-diseno.md), [15–35](2026-12-17-notificaciones-n4-n6-diseno.md) y [36–47](2026-12-17-notificaciones-n7-n9-diseno.md). El panel NT conserva las 61 aprobaciones de base. Esta comparación no inicia N0 ni modifica la aplicación.
 
 ## Cómo revisar
 
@@ -155,7 +155,7 @@ Se ordenan aislamiento, supresiones, conciliación y apertura. La ficha reúne r
 
 ## Índice de situaciones
 
-Elegí la pantalla y el caso en V3E.html. En el recorrido impreso, la guía del paquete enlaza cada situación con su página inicial y su escena interactiva.
+Abrí el [Estudio de escritorio](http://127.0.0.1:4202/?tablero=V3E-Conexion&marca=generico) o [de celular](http://127.0.0.1:4202/?tablero=M-V3E-Conexion&marca=generico). Podés comparar con V3E.html. En el recorrido impreso, la guía del paquete enlaza cada situación con su página inicial y su escena interactiva.
 
 - **48 · Conexión externa.** 1 Falta certificación · 2 Cargando · 3 Sin datos · 4 Sin coincidencias · 5 Error recuperable · 6 Cobertura parcial · 7 Sin conexión · 8 Hay cambios · 9 Límite de solicitudes · 10 Mantenimiento · 11 Sin permiso · 12 Organización no disponible · 13 No disponible · 14 Texto largo · 15 Módulo inactivo · 16 Lectura por túnel · 17 Ensayo de lectura · 18 Solo uso interactivo · 19 Revisar autorización · 20 Conexión autorizada · 21 Permiso retirado.
 - **49 · Asignación de campos.** 22 Referencia ambigua · 23 Cargando · 24 Sin datos · 25 Sin coincidencias · 26 Error recuperable · 27 Cobertura parcial · 28 Sin conexión · 29 Hay cambios · 30 Límite de solicitudes · 31 Mantenimiento · 32 Sin permiso · 33 Organización no disponible · 34 No disponible · 35 Texto largo · 36 Módulo inactivo · 37 Ejemplo ficticio · 38 Tipo incompatible · 39 Texto externo · 40 Revisar línea base · 41 Línea base aceptada · 42 Revisión ya registrada.

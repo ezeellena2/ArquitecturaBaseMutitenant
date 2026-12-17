@@ -89,9 +89,9 @@ Referencia real para estructura y estados en `src/layouts/notifications/Notifica
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Bandeja` → `src/shared/notifications/components/NotificationHistory.tsx` | `NotificationHistory.test.tsx` · S-082 sale del resumen, sigue localizable y se puede guardar. En teléfono mostrar asunto, fecha y menú de fila. Ante 404 retirar la fila. Una fuente caída muestra cobertura parcial y reintento sin borrar el resto. |
-| Pendiente · F2 (R) | F1 | `NT-Preferencias` → `src/shared/notifications/components/NoticePreferences.tsx` | `NoticePreferences.test.tsx` · Alternar en Personal no modifica Delta. En móvil la explicación precede al control. Conflicto ofrece «Ver lo nuevo» y mantiene el valor aún no aplicado. |
-| Pendiente · F3 (R) | F2 | `NT-Abrir` → `src/shared/notifications/components/NoticeReturn.tsx` | `NoticeReturn.test.tsx` · Probar desde Bosque un vínculo de Delta en teléfono. Cancelar devuelve a la sesión anterior. Vencido, inexistente y ajeno muestran la misma salida segura. Nunca mostrar el asunto antes de autorizar. |
+| Pendiente · F1 (R) | K1 | `NT-Bandeja` · `V3B-Bandeja` → `src/shared/notifications/components/NotificationHistory.tsx` | `NotificationHistory.test.tsx` · S-082 sale del resumen, sigue localizable y se puede guardar. En teléfono mostrar asunto, fecha y menú de fila. Ante 404 retirar la fila. Una fuente caída muestra cobertura parcial y reintento sin borrar el resto. |
+| Pendiente · F2 (R) | F1 | `NT-Preferencias` · `V3B-Preferencias` → `src/shared/notifications/components/NoticePreferences.tsx` | `NoticePreferences.test.tsx` · Alternar en Personal no modifica Delta. En móvil la explicación precede al control. Conflicto ofrece «Ver lo nuevo» y mantiene el valor aún no aplicado. |
+| Pendiente · F3 (R) | F2 | `NT-Abrir` · `V3B-Abrir` → `src/shared/notifications/components/NoticeReturn.tsx` | `NoticeReturn.test.tsx` · Probar desde Bosque un vínculo de Delta en teléfono. Cancelar devuelve a la sesión anterior. Vencido, inexistente y ajeno muestran la misma salida segura. Nunca mostrar el asunto antes de autorizar. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 
@@ -121,7 +121,7 @@ Partir de 50 tareas actuales y una novedad adicional. Abrir desde el historial e
 
 Aprobar S-082 en otra copia, abrir el aviso 51, guardarlo y retirar el permiso. Probar rollback, lecturas simultáneas, ID de otra cuenta, fuente caída, reconexión SSE y reingreso con nueva membresía. Verificar que el cliente anterior no pierda avisos vivos.
 
-En el front, `scripts/test-e2e-real-n1.mjs` recorre los casos de [Cómo se cierra](formularios/n1-bandeja.md#cómo-se-cierra). `scripts/recorrido-usuario-n1.mjs` y `docs/design/recorridos/n1-bandeja.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n1.mjs` contrasta `NT-Bandeja`, `NT-Preferencias`, `NT-Abrir` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n1.mjs` recorre los casos de [Cómo se cierra](formularios/n1-bandeja.md#cómo-se-cierra). `scripts/recorrido-usuario-n1.mjs` y `docs/design/recorridos/n1-bandeja.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n1.mjs` contrasta `NT-Bandeja`, `NT-Preferencias`, `NT-Abrir` y variantes móviles como antecedentes. La referencia visual definitiva es `V3B-Bandeja`, `V3B-Preferencias`, `V3B-Abrir` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 

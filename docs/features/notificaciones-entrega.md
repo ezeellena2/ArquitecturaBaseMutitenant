@@ -205,6 +205,8 @@ El panel distingue población seleccionada, elegibles, exclusiones, admisiones, 
 
 ## Pruebas de entrega y recuperación (N3, N11 y N12)
 
+Para AV-12A usá la [matriz de cobertura por familia y contrato](../plans/2026-12-17-notificaciones-revision-transversal.md#transporte-y-recuperación-por-familia). Contrastar el registro de la versión desplegada antes de elegir el procedimiento. La existencia de una cola no certifica la recuperación de cualquier efecto.
+
 ### Una obligación y sus intentos (AV-03A y AV-03B)
 
 El emisor conserva lo que debe hacer. La autoridad que recibe confirma localmente su comprobante y el trabajo de salida. Si están en bases diferentes, cada una usa su propia transacción. La referencia del efecto permite preguntar por lo que ya se aceptó, incluso al trasladar la organización. La generación impide escribir desde una réplica que perdió su turno. Un cambio de generación no vuelve a crear el aviso.

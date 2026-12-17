@@ -6,6 +6,7 @@ La propuesta permite que Plataforma informe a sus clientes por organización, qu
 
 | Necesito | Documento de trabajo |
 |---|---|
+| Recorrer las 61 parejas modernizadas y revisar los cruces antes de implementar | [Revisión transversal e integraciones](2026-12-17-notificaciones-revision-transversal.md) |
 | Ver cómo lo usa cada persona y quién controla cada opción | [Comunicaciones y pantallas](../features/notificaciones-comunicaciones.md) |
 | Revisar los lienzos | [Seguimiento, mapa de pantallas y escenas](2026-12-15-notificaciones-diseno.md) |
 | Integrar un área nueva, el Asistente o un sistema externo | [Orígenes e integraciones](../features/notificaciones-integracion.md) |

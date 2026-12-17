@@ -59,6 +59,8 @@ De las 242 operaciones, 106 son candidatas a `BusinessWrites` según los accesos
 
 Solo las escrituras con Business entran en `BusinessWrites`. El conteo por borde incluye otros accesos y nunca se suma al techo histórico. Para registrar una ruta H o L incluida en Business se exige nombre exacto, motivo, prueba de ausencia en herramientas, prueba de denegación y categoría acotada revisada por arquitectura en N0. Las comprobaciones se ejecutan por etapa, aunque el servidor completo se verifique en N9.
 
+Las cinco A permanecen en el núcleo de Notifications, incluso al retirar Automations. Las tres operaciones de recordatorios, la preferencia de N1 y el [seguimiento por canal de N8](formularios/n8-secuencias.md#seguimiento-por-canal) requieren la sesión personal. Mantener la separación de las filas H empresariales y de los writers W. [Cruces y pruebas](2026-12-17-notificaciones-revision-transversal.md).
+
 ## Formas y respuestas
 
 - **Operaciones.** GET de detalle y edición trabajan sobre el mismo ID opaco. Las revisiones activas se pausan o retiran. DELETE de definición solo admite borrador sin uso. Los nombres de propiedades HTTP se escriben en camelCase.

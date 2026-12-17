@@ -2,6 +2,8 @@
 
 Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N0–N12](../plans/2026-12-15-notificaciones.md).
 
+Para contrastar el diseño aprobado con cada autoridad, consultá los [siete circuitos de integración](../plans/2026-12-17-notificaciones-revision-transversal.md). Las propuestas de IA por empresa y las pantallas de Notificaciones tienen aprobaciones independientes.
+
 ## Qué reutilizar hoy
 
 | Necesidad | Punto de extensión y límite |

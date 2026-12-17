@@ -1,6 +1,6 @@
 # N10 · MCP saliente y bases externas
 
-**Estado:** pendiente · [V3E en revisión · 48–51](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3E aprobada · 48–51](2026-12-17-notificaciones-n10-n12-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n10-fuentes-externas.md](formularios/n10-fuentes-externas.md)
 
@@ -87,10 +87,10 @@ Referencia real para estructura y estados en `src/modules/integrations/component
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Fuente-Externa` → `src/modules/automations/pages/ObservationSourcePage.tsx` | `ObservationSourcePage.test.tsx` · En teléfono configuración resumida. Sin conector certificado explicar qué falta. No mostrar secretos, SQL ni herramientas no aprobadas. |
-| Pendiente · F2 (R) | F1 | `NT-Mapeo` → `src/modules/automations/pages/ObservationMappingPage.tsx` | `ObservationMappingPage.test.tsx` · En móvil asignar un campo por vez. Instrucciones devueltas por el origen son datos inertes. Una referencia ambigua va a revisión, sin asociar por correo. |
-| Pendiente · F3 (R) | F2 | `NT-Sincronizacion` → `src/modules/automations/pages/ObservationRunsPage.tsx` | `ObservationRunsPage.test.tsx` · En móvil distinguir vacío válido, atraso y lectura parcial. La nueva línea base muestra que no reproducirá históricos. Nunca mostrar las filas externas. |
-| Pendiente · F4 (R) | F3 | `NT-Entrada` → `src/modules/automations/pages/InboundSourcePage.tsx` | `InboundSourcePage.test.tsx` · En móvil ocultar detalles de autenticación. Repetición se correlaciona sin nuevo hecho. Cambiar la conexión no amplía el público. |
+| Pendiente · F1 (R) | K1 | `NT-Fuente-Externa` · `V3E-Conexion` → `src/modules/automations/pages/ObservationSourcePage.tsx` | `ObservationSourcePage.test.tsx` · En teléfono configuración resumida. Sin conector certificado explicar qué falta. No mostrar secretos, SQL ni herramientas no aprobadas. |
+| Pendiente · F2 (R) | F1 | `NT-Mapeo` · `V3E-Mapeo` → `src/modules/automations/pages/ObservationMappingPage.tsx` | `ObservationMappingPage.test.tsx` · En móvil asignar un campo por vez. Instrucciones devueltas por el origen son datos inertes. Una referencia ambigua va a revisión, sin asociar por correo. |
+| Pendiente · F3 (R) | F2 | `NT-Sincronizacion` · `V3E-Sincronizacion` → `src/modules/automations/pages/ObservationRunsPage.tsx` | `ObservationRunsPage.test.tsx` · En móvil distinguir vacío válido, atraso y lectura parcial. La nueva línea base muestra que no reproducirá históricos. Nunca mostrar las filas externas. |
+| Pendiente · F4 (R) | F3 | `NT-Entrada` · `V3E-Entrada` → `src/modules/automations/pages/InboundSourcePage.tsx` | `InboundSourcePage.test.tsx` · En móvil ocultar detalles de autenticación. Repetición se correlaciona sin nuevo hecho. Cambiar la conexión no amplía el público. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 
@@ -124,7 +124,7 @@ Con dobles, dos túneles, herramienta saliente y emisor entrante, interrumpir la
 
 Simular herramientas que cambian esquema y devuelven instrucciones. Cortar cada túnel en la segunda página, repetir filas y recibir datos viejos. Dos copias disputan la posición. Revocar conexión o empresa durante la lectura. Ningún caso dispara un envío duplicado.
 
-En el front, `scripts/test-e2e-real-n10.mjs` recorre los casos de [Cómo se cierra](formularios/n10-fuentes-externas.md#cómo-se-cierra). `scripts/recorrido-usuario-n10.mjs` y `docs/design/recorridos/n10-fuentes-externas.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n10.mjs` contrasta `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion`, `NT-Entrada` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n10.mjs` recorre los casos de [Cómo se cierra](formularios/n10-fuentes-externas.md#cómo-se-cierra). `scripts/recorrido-usuario-n10.mjs` y `docs/design/recorridos/n10-fuentes-externas.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n10.mjs` contrasta `NT-Fuente-Externa`, `NT-Mapeo`, `NT-Sincronizacion`, `NT-Entrada` y variantes móviles como antecedentes. La referencia visual definitiva es `V3E-Conexion`, `V3E-Mapeo`, `V3E-Sincronizacion`, `V3E-Entrada` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 

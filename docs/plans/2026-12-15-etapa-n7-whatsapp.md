@@ -118,7 +118,7 @@ Comparar Difusiones, campaña y conversación sobre un número propio. Cambiar l
 
 Cerrar la ventana después de programar. Revocar plantilla en una WABA, quitar el número y cambiar el contacto vinculado. Repetir webhook, recibir baja y demorar recibo de aceptación. Probar E21 y aviso por equipo simultáneos sin duplicación. Retirar WhatsApp y conservar correo.
 
-En el front, `scripts/test-e2e-real-n7.mjs` recorre los casos de [Cómo se cierra](formularios/n7-whatsapp.md#cómo-se-cierra). `scripts/recorrido-usuario-n7.mjs` y `docs/design/recorridos/n7-whatsapp.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n7.mjs` contrasta `NT-WhatsApp`, `NT-Canal-Estado`, `NT-Conversacion` y variantes móviles con los tableros definitivos. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
+En el front, `scripts/test-e2e-real-n7.mjs` recorre los casos de [Cómo se cierra](formularios/n7-whatsapp.md#cómo-se-cierra). `scripts/recorrido-usuario-n7.mjs` y `docs/design/recorridos/n7-whatsapp.json` conservan identidad inicial, regreso y resultado. `scripts/galeria-etapa-n7.mjs` contrasta `NT-WhatsApp`, `NT-Canal-Estado`, `NT-Conversacion` y variantes móviles como antecedentes. La referencia visual definitiva es `V3D-WhatsApp`, `V3D-Estado`, `V3D-Conversacion` con sus pares `M-` en las cuatro marcas. Cubrir 1440, 390 y 320, con control del quiebre a 768. Verificar contrato y E2E una vez en la copia del corte. Proveedores reales solo con autorización explícita.
 
 ## Relación con otras etapas
 
