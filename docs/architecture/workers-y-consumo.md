@@ -17,7 +17,7 @@ Cada suscripción habilitada abre una conexión AMQP. La copia que publica abre 
 
 ## 2. Un día sin usuarios
 
-En reposo, el publicador espera un aviso de PostgreSQL o la fecha de un reintento conocido. Cuando adquiere el bloqueo, incluso tras una reconexión, activa `LISTEN` y revisa lo pendiente. Los consumidores esperan entregas de RabbitMQ. Ninguno necesita ejecutar una búsqueda periódica de mensajes en las diez colas vacías.
+En reposo, el publicador espera un aviso de PostgreSQL o la fecha de un reintento conocido. Cada copia activa `LISTEN` antes de revisar pendientes al iniciar o reconectar. Solo compite por el turno si hay trabajo listo y lo libera al terminar cada lote. Los consumidores esperan entregas de RabbitMQ. Ninguno necesita ejecutar una búsqueda periódica de mensajes en las diez colas vacías.
 
 Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos activos, sin tráfico, sin pendientes ni fallas de conexión.
 
@@ -33,7 +33,9 @@ El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo 
 
 **Sí quedan consultas periódicas.** `whatsapp.broadcast` busca difusiones pendientes cada cinco minutos cuando el procesamiento y las claves están habilitados. `platform.background-safety-net` revisa varios procesos de negocio cada quince. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos. Esos cuatro casos ya no tienen horarios de rescate propios.
 
-Hangfire también consulta su almacenamiento. La [configuración inicial](../../src/ArquitecturaBaseMultitenant.Api/appsettings.json) fija 30 segundos para la cola de Hangfire, 15 para su programador y 30 para el latido y la revisión de cancelaciones. Mientras se ejecuta un trabajo, `ScheduledJobLocks` comprueba cada cinco segundos con `SELECT 1` que siga viva la conexión que mantiene su bloqueo. A esto se suman las [pruebas de salud](../despliegue/salud-y-ops.md) y las comunicaciones de mantenimiento de conexiones. Las cifras de horarios no cuentan sentencias SQL.
+Hangfire también consulta su almacenamiento. La [configuración inicial](../../src/ArquitecturaBaseMultitenant.Api/appsettings.json) fija 30 segundos para la cola de Hangfire, 60 para su programador y 30 para el latido y la revisión de cancelaciones. Mientras se ejecuta un trabajo, `ScheduledJobLocks` comprueba cada cinco segundos con `SELECT 1` que siga viva la conexión que mantiene su bloqueo. A esto se suman las [pruebas de salud](../despliegue/salud-y-ops.md) y las comunicaciones de mantenimiento de conexiones. Las cifras de horarios no cuentan sentencias SQL.
+
+Para interpretar el consumo en reposo, mirá las operaciones de cada réplica. Hangfire revisa por separado los trabajos recurrentes y los diferidos. En una pasada sin vencimientos, con el proveedor PostgreSQL actual, se observaron tres operaciones de bloqueo, una lectura de calendario, dos aperturas y dos cierres de transacción, y una limpieza de conexión. Estas nueve sentencias no equivalen a nueve viajes de red. El intervalo de un minuto reduce las pasadas sin modificar los horarios. Una tarea recién vencida puede esperar hasta el próximo ciclo antes de entrar en la cola. La entrega de mensajes de RabbitMQ es independiente de ese intervalo.
 
 ## 3. Qué aumenta con los clientes y qué pasa al fallar
 

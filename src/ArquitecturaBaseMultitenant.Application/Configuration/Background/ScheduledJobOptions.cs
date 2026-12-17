@@ -16,7 +16,7 @@ public sealed class ScheduledJobOptions : IValidatableObject
     public int QueuePollSeconds { get; init; } = 30;
 
     [Range(1, 300)]
-    public int SchedulePollSeconds { get; init; } = 15;
+    public int SchedulePollSeconds { get; init; } = 60;
 
     [Range(5, 300)]
     public int HeartbeatSeconds { get; init; } = 30;

@@ -190,11 +190,14 @@ public sealed class QueuedMessageContractTests
 
         Assert.Equal(2, jobs.WorkerCount);
         Assert.Equal(30, jobs.QueuePollSeconds);
-        Assert.Equal(15, jobs.SchedulePollSeconds);
+        Assert.Equal(60, jobs.SchedulePollSeconds);
         Assert.Equal(30, jobs.HeartbeatSeconds);
         Assert.Equal(30, jobs.CancellationCheckSeconds);
         Assert.Equal(300, jobs.ServerTimeoutSeconds);
         Assert.Equal(14, jobs.FailedRetentionDays);
+
+        using var previousInterval = BuildProvider([new("ScheduledJobs:SchedulePollSeconds", "15")]);
+        Assert.Equal(15, previousInterval.GetRequiredService<IOptions<ScheduledJobOptions>>().Value.SchedulePollSeconds);
 
         using var invalidPoolProvider = BuildProvider([new("Database:Pools:App", "0")]);
         Assert.Throws<OptionsValidationException>(() =>

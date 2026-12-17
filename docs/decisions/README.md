@@ -14,7 +14,7 @@ Estas diez explican casi todo el sistema:
 6. **[0042](0042-operadores-de-plataforma.md)** y **[0044](0044-sesion-de-plataforma-aparte.md)** · Los operadores de Plataforma, con cuenta y sesión aparte.
 7. **0001** y **[0060](0060-dos-versiones-conviven.md)** · Una sola forma de guardar, y dos versiones que conviven en cada despliegue.
 8. **0028** y **[0069](0069-modulos-y-suscripciones.md)** · Los módulos se habilitan por organización.
-9. **[0076](0076-mensajeria-y-trabajos-programados.md)** y **[0080](0080-turno-por-organizacion-en-las-colas.md)** · Mensajes con Wolverine, trabajos con Hangfire y un turno por organización.
+9. **[0076](0076-mensajeria-y-trabajos-programados.md)**, **[0080](0080-turno-por-organizacion-en-las-colas.md)** y **[0083](0083-transporte-rabbitmq.md)** · Mensajes con RabbitMQ, trabajos con Hangfire y un turno por organización.
 10. **[0068](0068-acciones-del-asistente.md)** y **[0074](0074-ia-integral-reportes-y-mcp.md)** · La IA prepara y una persona confirma; lo mismo por la web, el asistente y MCP.
 
 **De un pedido a sus decisiones:** entra con un token (0013, 0030), la ruta pide su acceso (0021), se autoriza por permiso (0012, 0061), se guarda en una transacción con RLS (0001, 0008), avisa por la cola (0076) y la caché se renueva después de guardar (0052).
@@ -100,11 +100,11 @@ Estas diez explican casi todo el sistema:
 
 | Nº | Decisión | Estado | Programada |
 |---|---|---|---|
-| 0014 | Correo y WhatsApp salen por un outbox persistente (`OutboxMessages`), nunca por colas en memoria. Su drenaje lo despierta un mensaje de Wolverine (0076), y lo que no se sabe si salió, en la 0066. | vigente | sí |
+| 0014 | Correo y WhatsApp salen por un outbox persistente (`OutboxMessages`). Un mensaje de RabbitMQ (0083) despierta el drenaje. La 0066 explica los envíos de resultado incierto. | vigente | sí |
 | [0063](0063-topes-de-correo-de-la-plataforma.md) | Topes de correo en 24 horas: uno global por debajo del cupo de la cuenta, con aviso al 80 % y reserva para invitaciones, y uno de invitaciones por persona y otro por organización, compartidos entre copias. | enmendada | sí |
 | [0066](0066-lo-que-no-se-sabe-si-salio.md) | Lo que no se sabe si salió queda «Sin confirmar» y no se repite solo: lo revisa una persona. Lo que seguro no salió se reintenta, cada falla tiene un código estable y todo envío vence. | enmendada | sí |
-| [0076](0076-mensajeria-y-trabajos-programados.md) | Lo que dispara un hecho es un mensaje de Wolverine, encolado en la misma transacción; lo que corre por reloj es un trabajo de Hangfire, una vez entre copias. No hay trabajos de fondo propios. | enmendada | sí |
-| [0083](0083-transporte-rabbitmq.md) | Traspaso gradual a RabbitMQ con outbox local a cada base y señal transaccional. Wolverine conserva las familias pendientes. | vigente | parcial (E10) |
+| [0076](0076-mensajeria-y-trabajos-programados.md) | Los eventos se guardan en la misma transacción para RabbitMQ (0083). Hangfire revisa el calendario cada minuto por defecto y ejecuta cada trabajo una vez entre copias. | enmendada | sí |
+| [0083](0083-transporte-rabbitmq.md) | Las diez familias de mensajes usan RabbitMQ con outbox local a cada base y señal transaccional. El mantenimiento por calendario sigue en Hangfire. | vigente | parcial (E10) |
 | [0077](0077-patrones-transversales-pre-e18.md) | Costuras comunes: el turno del Asistente despierta por señal, los trabajos recurrentes descubren antes qué organizaciones tienen trabajo, una sola pieza de idempotencia durable y un solo registro de clientes HTTP externos. | enmendada | parcial (E10) |
 | [0080](0080-turno-por-organizacion-en-las-colas.md) | Lo que una organización puede mandar en ráfaga se encola como un turno por organización, con lo pendiente en la tabla del módulo, así ninguna frena a las demás. Cada mensaje declara su reparto. | vigente | parcial |
 

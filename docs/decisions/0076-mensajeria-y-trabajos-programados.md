@@ -183,3 +183,5 @@
 **2026-12-12.** La [0080](0080-turno-por-organizacion-en-las-colas.md) precisa el §4: lo que una organización puede mandar en ráfaga se encola como un turno por organización, no como un mensaje por ítem.
 
 **2026-12-15.** La [0083](0083-transporte-rabbitmq.md) define el traspaso por familia a RabbitMQ. En M1 siguen vigentes todas las rutas anteriores y Hangfire conserva los trabajos recurrentes.
+
+**2026-12-17.** En el §6, `ScheduledJobs:SchedulePollSeconds` pasa de 15 a 60 segundos por defecto. Cada copia coordina dos revisiones de Hangfire, para recurrentes y diferidos. Hacerlas cuatro veces por minuto genera bloqueos y transacciones incluso en reposo. Los horarios tienen al menos cinco minutos de separación por trabajo. El intervalo de detección puede crecer hasta 45 segundos adicionales. Se conservan la espera de la cola, los latidos, los controles de cancelación y la exclusión entre copias. Las instalaciones que fijaron un valor explícito lo conservan.

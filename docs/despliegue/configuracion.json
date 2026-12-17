@@ -1458,9 +1458,9 @@
     {
       "clave": "ScheduledJobs:SchedulePollSeconds",
       "grupo": "Colas y trabajos",
-      "descripcion": "Sondeo de los trabajos programados.",
+      "descripcion": "Segundos entre revisiones de trabajos recurrentes y diferidos de Hangfire por réplica.",
       "tipo": "int",
-      "defecto": "15",
+      "defecto": "60",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
       "secreto": false,
       "obligatoriaEnProduccion": false,
