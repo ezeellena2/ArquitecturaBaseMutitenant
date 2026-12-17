@@ -83,6 +83,9 @@ public sealed partial class FileTransportCutoverTests
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
         await delivered.WaitAsync(timeout.Token);
+        // La misma notificación, una vez que el productor y el consumidor ya están activos.
+        using var repeat = await WhatsAppInboundDrainTests.PostSignedWebhookAsync(listener, phone, "+5491140000001", wamid, "Prueba");
+        Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
         await WaitForAsync(admin, """
             SELECT count(DISTINCT e.queue)=2 FROM dispatch.dispatch_events e
             JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
@@ -92,6 +95,14 @@ public sealed partial class FileTransportCutoverTests
             SELECT count(*) FROM dispatch.dispatch_events WHERE queue='outbox' AND delivery_at IS NOT NULL
             """);
         Assert.True((long)(await scheduled.ExecuteScalarAsync(ct))! > 0);
+        await WaitForAsync(admin, $"""
+            SELECT (SELECT count(*)=1 AND bool_and("ProcessedAtUtc" IS NOT NULL AND "Status"='Processed')
+                    FROM identity."WhatsAppMessages" WHERE "Wamid"='{wamid}' AND "EventType"='inbound')
+               AND (SELECT count(*)=1 AND bool_and("Status"='Sent' AND "Attempts"=1 AND "LeaseId" IS NULL)
+                    FROM platform."OutboxMessages" WHERE "Channel"='{sender.Key}')
+            """, null, timeout.Token);
+        Assert.Equal(0u, await channel.MessageCountAsync("failed.whatsappinbound", timeout.Token));
+        Assert.Equal(0u, await channel.MessageCountAsync("failed.outbox", timeout.Token));
     }
 
     // Solo se sustituyen el destinatario de la entrada y el canal de salida.

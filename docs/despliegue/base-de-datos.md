@@ -175,6 +175,39 @@ FROM dispatch.dispatch_events e JOIN pg_temp.queue_recovery i USING (origin,even
 
 5. Arrancar una copia compatible y comprobar por ID la nueva confirmación, el efecto, los resultados de negocio y los diferidos. El publicador lee al tomar el control. Antes de restablecer las altas, revisar también fallidos, cuarentena y resultados inciertos. Cerrar la sesión administrativa para descartar el inventario temporal.
 
+### Conciliación de una señal de salida agotada
+
+Si aparece el evento de log `3410`, buscar el efecto en `dispatch.dispatch_effects` y la referencia en `failed.outbox`. El aviso puede haber fallado por otro motivo o una nueva señal puede haber conciliado ya las reservas. Conservar el historial. Usar el [script de conciliación](../../scripts/despliegue/conciliar-salida.sql) solo si la ruta sigue en RabbitMQ, el bloqueo ya terminó y queda una reserva vencida. La operación despierta **todos los canales y organizaciones** del drenaje. La reserva elegida acredita trabajo pendiente y no limita el alcance.
+
+1. Con el rol de mantenimiento, contrastar el origen, linaje, versiones, vigencia y resultados con las filas de negocio y las aceptaciones del proveedor. Revisar también el resto de las salidas listas. Un resultado incierto requiere conciliación con el proveedor antes de plantear un reenvío. Si falta autorización para el drenaje global o el linaje es dudoso, detenerse.
+2. En una sesión exclusiva de `psql` desde la raíz del back, cargar las variables `evento` y `salida` con los UUID investigados. Obtener una sola fila y revisar sus valores antes de aprobar. La señal agrupa trabajo y no tiene relación uno a uno con esa salida.
+
+```sql
+\set ON_ERROR_STOP on
+CREATE TEMP TABLE outbox_recovery AS
+SELECT current_database() AS db, o.origin, o.lineage_id, o.generation, r.generation AS route_version,
+       e.event_id, e.xmin::text AS event_version, f.xmin::text AS effect_version, false AS all_channels,
+       m."Id" AS message_id, m."TenantId" AS tenant_id, m."LeaseId" AS lease_id, m."Channel" AS channel
+FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
+JOIN dispatch.dispatch_owner o USING(origin)
+JOIN dispatch.routes r ON r.family=e.queue AND r.origin=o.origin
+JOIN platform."OutboxMessages" m ON m."Id"=:'salida'::uuid
+WHERE e.event_id=:'evento'::uuid AND e.queue='outbox' AND f.status='failed';
+TABLE pg_temp.outbox_recovery;
+```
+
+3. Solo con la aprobación registrada, en la misma sesión y sin regenerar el manifiesto, ejecutar una vez.
+
+```sql
+BEGIN;
+UPDATE pg_temp.outbox_recovery SET all_channels=true;
+\i scripts/despliegue/conciliar-salida.sql
+COMMIT;
+DROP TABLE pg_temp.outbox_recovery;
+```
+
+4. Si se rechaza la solicitud, cancelar la transacción y revisar el estado actual. El ID nuevo es estable por evento original. Ante una desconexión comprobar el commit por ese ID antes de volver a intervenir. El log de solicitud por sí solo no confirma el commit. Comprobar la publicación y el efecto `done` del aviso nuevo, el original en `failed`, la reserva despejada y el resultado individual de cada salida. La aceptación por el proveedor no acredita entrega al teléfono. Las salidas `Uncertain` siguen en revisión. Conservar ambos IDs en el registro de intervención.
+
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
 Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Volver la ruta de altas a Wolverine mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.

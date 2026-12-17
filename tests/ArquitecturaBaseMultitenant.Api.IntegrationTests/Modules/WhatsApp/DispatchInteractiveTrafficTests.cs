@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -204,6 +205,7 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(audience, http.Sent.Distinct().Count());
         Assert.Equal(3, http.Replies.Count);
         Assert.Equal(3, http.Replies.Distinct().Count());
+        if (!profile) await VerifyBusinessEffectsAsync(admin, tenant, session, conversation.Id, audience, ct);
         foreach (var queue in queues) Assert.Equal(0u, await channel.MessageCountAsync("failed." + queue, ct));
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"Audience={audience}, total={timer.ElapsedMilliseconds} ms, replies={repliesMs} ms at {whenReplied}, assistant={assistantMs} ms at {whenAnswered}");
@@ -306,9 +308,31 @@ public sealed partial class FileTransportCutoverTests
             }
             timings?.Finish(http.Sent.Count);
             if (audience == 0) timings?.CheckCoverage();
-            if (profile) Assert.True(textReceived);
+            Assert.True(textReceived);
             return (timer.ElapsedMilliseconds - start, http.Sent.Count);
         }
+    }
+
+    private static async Task VerifyBusinessEffectsAsync(NpgsqlDataSource admin, Guid campaignTenant, AssistantTurnTestSession session,
+        Guid conversationId, int audience, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(40));
+        await WaitForAsync(admin, $"""
+            SELECT count(*)={audience + 3}
+               AND count(DISTINCT m."ProviderMessageId")={audience + 3}
+               AND count(*) FILTER (WHERE m."TenantId"='{campaignTenant}')={audience}
+            FROM platform."OutboxMessages" m
+            JOIN identity."WhatsAppMessages" a ON a."OutboxMessageId"=m."Id"
+              AND a."Wamid"=m."ProviderMessageId" AND a."EventType"='accepted'
+            WHERE m."Channel"='whatsapp' AND m."Status"='Sent' AND m."Attempts"=1 AND m."LeaseId" IS NULL
+            """, null, limit.Token);
+        var history = await session.HistoryAsync(conversationId, limit.Token);
+        Assert.NotNull(history);
+        Assert.Null(history.ActiveTurnId);
+        var answer = Assert.Single(history.Messages.Items, message => message.Role == AssistantMessageRole.Assistant);
+        Assert.Equal(AssistantMessageStatus.Complete, answer.Status);
+        Assert.Equal(AssistantTurnTestProvider.Answer, answer.Text);
     }
 
     // El bot se sustituye por una respuesta determinista. El webhook, las dos colas y la aceptación son reales.

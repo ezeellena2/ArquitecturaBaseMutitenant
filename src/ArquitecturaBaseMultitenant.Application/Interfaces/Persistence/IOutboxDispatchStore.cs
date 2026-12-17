@@ -16,9 +16,10 @@ public interface IOutboxDispatchStore
     Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);
     /// <summary>
     /// El primer vencimiento posterior a <paramref name="afterUtc"/> (el comienzo de la vuelta del despacho) de un mensaje de esos
-    /// canales, o null si no hay ninguno. Lo que venció antes ya lo intentó la vuelta; lo que venció mientras drenaba se devuelve,
-    /// así el despacho no espera el sondeo completo.
+    /// canales, o null si no hay ninguno. Una reserva ya vencida al comenzar que sigue sin conciliar
+    /// requiere reentrega de la señal con el presupuesto del transporte.
     /// </summary>
+    /// <exception cref="TimeoutException">Quedó una reserva vencida después del drenaje.</exception>
     Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, DateTime afterUtc, CancellationToken cancellationToken);
     /// <summary>Comprueba en una sola consulta de lectura si existe alguna fila vencida y reclamable para esos canales.</summary>
     Task<bool> HasDueAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);

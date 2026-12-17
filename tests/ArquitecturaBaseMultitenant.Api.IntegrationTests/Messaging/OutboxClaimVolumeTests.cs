@@ -216,6 +216,8 @@ public sealed class OutboxClaimVolumeTests
         var nodes = Nodes(document.RootElement.GetProperty("Plan")).ToArray();
         Assert.DoesNotContain(nodes, node => node.GetProperty("Node Type").GetString() is "Sort" or "Incremental Sort" or "Seq Scan");
         // Una sonda por estado: p (pendientes) y f (fallidos que esperan su reintento).
+        Assert.Contains(nodes, node => node.TryGetProperty("Index Name", out var index)
+            && index.GetString() == "IX_OutboxMessages_ActiveLease");
         var scans = nodes.Where(node => node.TryGetProperty("Alias", out var alias) && alias.GetString() is "p" or "f").ToArray();
         Assert.Equal(2, scans.Length);
         Assert.All(scans, scan =>

@@ -21,6 +21,8 @@ internal sealed class DrainGate
 
     internal static readonly TimeSpan DefaultCutoff = TimeSpan.FromSeconds(30);
 
+    internal bool AnotherPassRequested => Volatile.Read(ref _state) == RunningWithMore;
+
     private int _state;
     private TaskCompletionSource _moreArrived = NewSignal();
 

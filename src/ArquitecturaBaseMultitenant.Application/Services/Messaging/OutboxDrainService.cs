@@ -9,9 +9,9 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 
 /// <summary>
-/// Recibe y emite la señal <see cref="DrainOutbox"/> sobre Wolverine, delegando el drenaje al puerto <see cref="IOutboxDrain"/>.
+/// Recibe y emite la señal <see cref="DrainOutbox"/> y delega el drenaje al puerto <see cref="IOutboxDrain"/>.
 /// </summary>
-internal sealed class OutboxDrainService(
+internal sealed partial class OutboxDrainService(
     IOutboxDrain drain,
     IUnitOfWork unitOfWork,
     IMessageQueue messageQueue,
@@ -25,6 +25,16 @@ internal sealed class OutboxDrainService(
             await drain.DrainBackgroundAsync(cancellationToken);
             return Result.Success();
         });
+
+    public Task GiveUpAsync(DrainOutbox message, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, timeProvider, "GiveUpDrainOutbox", () =>
+        {
+            LogExhausted(logger);
+            return Task.FromResult(Result.Success());
+        });
+
+    [LoggerMessage(3410, LogLevel.Error, "Outbox drain exhausted its delivery attempts. Reconcile expired reservations before any resend.")]
+    private static partial void LogExhausted(ILogger logger);
 
     public Task<Result> EnqueueSignalAsync(TimeSpan? delay, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, timeProvider, "EnqueueOutboxDrainSignal", () =>

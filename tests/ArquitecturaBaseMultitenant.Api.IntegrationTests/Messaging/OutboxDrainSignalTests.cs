@@ -129,6 +129,30 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    public async Task An_expired_reservation_left_behind_requires_redelivery_instead_of_a_short_wait()
+    {
+        var channel = $"locked-{Guid.NewGuid():N}"[..24];
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped<IChannelSender>(_ => new NotifyingChannelSender(channel));
+            services.RemoveAll<IMessageQueue>();
+            services.AddSingleton<IMessageQueue>(new RecordingMessageQueue());
+        }));
+        await EnqueuePayloadAsync(host.Services, channel, "interrupted");
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var claim = Assert.IsType<OutboxDispatchClaim>(
+            (await services.GetRequiredService<IOutboxDispatchService>().ClaimNextAsync([channel], Ct)).Value);
+        var row = await services.GetRequiredService<ApplicationDbContext>().OutboxMessages
+            .AsNoTracking().SingleAsync(m => m.Id == claim.MessageId, Ct);
+        var expiry = row.LeaseExpiresAtUtc!.Value;
+        var store = services.GetRequiredService<IOutboxDispatchStore>();
+        Assert.Null(await store.FindNextDueAtUtcAsync([channel], expiry.AddSeconds(-1), Ct));
+        Assert.Null(await store.FindNextDueAtUtcAsync(["different"], expiry, Ct));
+        await Assert.ThrowsAsync<TimeoutException>(() => store.FindNextDueAtUtcAsync([channel], expiry, Ct));
+    }
+
+    [Fact]
     public async Task Fresh_scopes_read_the_outbox_row_once_per_claim_and_confirmation()
     {
         var channel = $"fresh-{Guid.NewGuid():N}"[..24];
@@ -309,8 +333,10 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.False(sender.WaitForPayloadAsync("retry-once").IsCompleted);
     }
 
-    [Fact]
-    public async Task One_wakeup_reconciles_interrupted_reservations_across_multiple_pages()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_wakeup_reconciles_interrupted_reservations_across_multiple_pages(bool lockOne)
     {
         var sender = new NotifyingChannelSender($"page-{Guid.NewGuid():N}"[..24]);
         var signals = new RecordingMessageQueue();
@@ -336,7 +362,26 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(5, signals.DelayedSignals.Count);
         clock.Advance(signals.DelayedSignals.Max() + TimeSpan.FromSeconds(1));
 
-        await host.Services.GetRequiredService<IOutboxDrain>().DrainAsync(Ct);
+        var drain = host.Services.GetRequiredService<IOutboxDrain>();
+        if (lockOne)
+        {
+            await using var db = new NpgsqlConnection(factory.AdminConnectionString);
+            await db.OpenAsync(Ct);
+            await using var tx = await db.BeginTransactionAsync(Ct);
+            await using var hold = new NpgsqlCommand("""
+                SELECT "Id" FROM platform."OutboxMessages" WHERE "Channel"=$1 ORDER BY "Id" LIMIT 1 FOR UPDATE
+                """, db, tx);
+            hold.Parameters.AddWithValue(sender.Key);
+            Assert.IsType<Guid>(await hold.ExecuteScalarAsync(Ct));
+            await Assert.ThrowsAsync<TimeoutException>(() => drain.DrainAsync(Ct));
+            await using var settled = new NpgsqlCommand("""
+                SELECT count(*) FROM platform."OutboxMessages" WHERE "Channel"=$1 AND "Status"='Uncertain'
+                """, db, tx);
+            settled.Parameters.AddWithValue(sender.Key);
+            Assert.Equal(4L, await settled.ExecuteScalarAsync(Ct));
+            await tx.RollbackAsync(Ct);
+        }
+        await drain.DrainAsync(Ct);
 
         await using var check = host.Services.CreateAsyncScope();
         var rows = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()

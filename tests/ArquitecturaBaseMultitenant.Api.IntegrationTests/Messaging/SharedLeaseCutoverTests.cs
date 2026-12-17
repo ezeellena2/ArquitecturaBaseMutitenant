@@ -6,12 +6,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
-using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -55,8 +52,7 @@ public sealed partial class FileTransportCutoverTests
         var b = two.Services;
         await ChangeRouteAsync(admin, script, "outbox", 1, "rabbitmq", ct);
 
-        var checkAfterDrain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var consumer = app.WithWebHostBuilder(builder =>
+        void ConfigureConsumer(IWebHostBuilder builder)
         {
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
             builder.UseSetting("FileDispatch:Enabled", "true");
@@ -69,17 +65,16 @@ public sealed partial class FileTransportCutoverTests
             {
                 ApiFactory.RemoveNonWolverineHostedServices(services);
                 services.AddHostedService<FileDispatchHost>();
-                services.AddScoped<IQueuedMessageConsumer<DrainOutbox>>(sp => new LeaseCheck(
-                    sp.GetRequiredService<IOutboxDrainService>(), sp.GetRequiredService<ApplicationDbContext>(),
-                    sp.GetRequiredService<TimeProvider>(), sender.Key, checkAfterDrain.Task.IsCompleted));
                 services.AddSingleton<IChannelSender>(sender);
             });
-        });
+        }
+        await using var consumer = app.WithWebHostBuilder(ConfigureConsumer);
         if (exhaust)
         {
             using var active = consumer.CreateClient();
             await MeasureLeaseCheckAsync(app, consumer.Services, sender.Key, ct);
-            checkAfterDrain.SetResult();
+            await using var peer = app.WithWebHostBuilder(ConfigureConsumer);
+            using var secondReceiver = peer.CreateClient();
             await ExhaustAsync();
             return;
         }
@@ -167,10 +162,7 @@ public sealed partial class FileTransportCutoverTests
         await VerifyAsync(late);
         TestContext.Current.TestOutputHelper?.WriteLine("Receptor bloqueado hasta el commit tardío. Ambas reservas conciliadas.");
 
-        // Mismo bloqueo de una reserva confirmada, con y sin la comprobación al finalizar el drenaje.
-        var closed = await BlockedAsync(3, guard: false);
-        checkAfterDrain.SetResult();
-        await BlockedAsync(closed + 1, guard: true);
+        await BlockedAsync(3);
         Assert.Equal(0, sender.Calls);
         Assert.Equal(0u, await channel.MessageCountAsync("failed.outbox", ct));
 
@@ -222,10 +214,7 @@ public sealed partial class FileTransportCutoverTests
             pending.Parameters.AddWithValue(stuck.LeaseId);
             Assert.True((bool)(await pending.ExecuteScalarAsync(ct))!);
 
-            // Simular la intervención puntual del operador. El evento fallido conserva su historial.
-            await using var manual = a.CreateAsyncScope();
-            Assert.True((await manual.ServiceProvider.GetRequiredService<IOutboxDrainService>()
-                .EnqueueSignalAsync(null, ct)).IsSuccess);
+            await RecoverExhaustedDrainAsync(admin, stuck, ct);
             await FinishedAsync(1);
             await CompleteAsync(b, stuck);
             await VerifyAsync(stuck);
@@ -233,6 +222,12 @@ public sealed partial class FileTransportCutoverTests
             await VerifyAsync(prolonged);
             await VerifyAsync(acceptedOnce, "Sent");
             await AssertEventsAsync(2);
+            await using var history = admin.CreateCommand("""
+                SELECT count(*) FILTER (WHERE status='failed' AND attempts=4)=1
+                   AND count(*) FILTER (WHERE status='done' AND attempts=1)=1
+                FROM dispatch.dispatch_effects
+                """);
+            Assert.True((bool)(await history.ExecuteScalarAsync(ct))!);
             Assert.Equal(1u, await channel.MessageCountAsync("failed.outbox", ct));
             Assert.Equal(0, sender.Calls);
         }
@@ -246,7 +241,7 @@ public sealed partial class FileTransportCutoverTests
             Assert.Equal(id, await hold.ExecuteScalarAsync(ct));
         }
 
-        async Task<int> BlockedAsync(int expected, bool guard)
+        async Task BlockedAsync(int expected)
         {
             await SeedAsync(2);
             var locked = await ClaimAsync(a);
@@ -256,48 +251,25 @@ public sealed partial class FileTransportCutoverTests
             await using (var tx = await db.BeginTransactionAsync(ct))
             {
                 await HoldAsync(db, tx, locked.MessageId);
-                if (guard)
-                {
-                    using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    bound.CancelAfter(TimeSpan.FromSeconds(45));
-                    await WaitForAsync(admin, """
-                        SELECT EXISTS (SELECT FROM dispatch.dispatch_effects
-                            WHERE status='ready' AND attempts=1 AND not_before IS NOT NULL)
-                        """, null, bound.Token);
-                }
-                else await FinishedAsync(expected);
+
+                using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                bound.CancelAfter(TimeSpan.FromSeconds(45));
+                await WaitForAsync(admin, """
+                    SELECT EXISTS (SELECT FROM dispatch.dispatch_effects
+                        WHERE status='ready' AND attempts=1 AND not_before IS NOT NULL)
+                    """, null, bound.Token);
                 await VerifyAsync(free);
                 await tx.RollbackAsync(ct);
             }
-            if (guard)
-            {
-                await FinishedAsync(expected);
-                await AssertEventsAsync(expected);
-                await using var repeated = admin.CreateCommand("""
-                    SELECT count(*) FROM dispatch.dispatch_effects WHERE status='done' AND attempts=2
-                    """);
-                Assert.Equal(1L, await repeated.ExecuteScalarAsync(ct));
-                TestContext.Current.TestOutputHelper?.WriteLine("La reentrega del mismo evento recuperó la fila tras el desbloqueo.");
-            }
-            else
-            {
-                await using var pending = admin.CreateCommand("""
-                    SELECT "Status"='Pending' AND "LeaseExpiresAtUtc"<=clock_timestamp() AND "LeaseId"=$2
-                    FROM platform."OutboxMessages" WHERE "Id"=$1
-                    """);
-                pending.Parameters.AddWithValue(locked.MessageId);
-                pending.Parameters.AddWithValue(locked.LeaseId);
-                if (await pending.ExecuteScalarAsync(ct) is true)
-                {
-                    TestContext.Current.TestOutputHelper?.WriteLine("SKIP LOCKED dejó una reserva vencida. Se emite una señal manual.");
-                    await using var manual = a.CreateAsyncScope();
-                    var signal = manual.ServiceProvider.GetRequiredService<IOutboxDrainService>();
-                    Assert.True((await signal.EnqueueSignalAsync(null, ct)).IsSuccess);
-                    await FinishedAsync(++expected);
-                }
-            }
+
+            await FinishedAsync(expected);
+            await AssertEventsAsync(expected);
+            await using var repeated = admin.CreateCommand("""
+                SELECT count(*) FROM dispatch.dispatch_effects WHERE status='done' AND attempts=2
+                """);
+            Assert.Equal(1L, await repeated.ExecuteScalarAsync(ct));
+            TestContext.Current.TestOutputHelper?.WriteLine("La reentrega del mismo evento recuperó la fila tras el desbloqueo.");
             await VerifyAsync(locked);
-            return expected;
         }
 
         void Producer(IWebHostBuilder builder, SharedLeaseProbe probe) =>
@@ -360,19 +332,4 @@ public sealed partial class FileTransportCutoverTests
         }
     }
 
-    // Solo para el canal de prueba. El transporte ya tiene un presupuesto de reintentos por señal.
-    private sealed class LeaseCheck(IOutboxDrainService drain, ApplicationDbContext db, TimeProvider clock,
-        string channel, bool enabled) : IQueuedMessageConsumer<DrainOutbox>
-    {
-        public async Task<Result> ConsumeAsync(DrainOutbox message, CancellationToken ct)
-        {
-            var result = await drain.ConsumeAsync(message, ct);
-            if (!enabled || result.IsFailure) return result;
-            var nowUtc = clock.GetUtcNow().UtcDateTime;
-            if (await db.OutboxMessages.AnyAsync(m => m.Channel == channel && m.LeaseId != null
-                && m.LeaseExpiresAtUtc <= nowUtc, ct))
-                throw new TimeoutException("An expired reservation is still locked.");
-            return result;
-        }
-    }
 }

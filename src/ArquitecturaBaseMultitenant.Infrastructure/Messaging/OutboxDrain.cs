@@ -83,7 +83,9 @@ internal sealed class OutboxDrain(
                 return true;
             }
 
-            if (channels.Length == 0)
+            // Una página completa conciliada pidió otra vuelta al confirmar. Las reservas de la
+            // siguiente página aún no se intentaron y no son evidencia de un bloqueo.
+            if (channels.Length == 0 || _gate.AnotherPassRequested)
             {
                 return false;
             }
