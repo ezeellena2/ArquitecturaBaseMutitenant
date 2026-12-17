@@ -1,10 +1,10 @@
-# Servidores MCP sin programación · Diseño y prueba de SQL Server e IA
+# MCP para Plataforma y organizaciones · Sistema, conexiones y constructor
 
 **Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3cd938f8fa8e26398b3aff958c4a0c2edca40328/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/e8395940897ff5e4817f7e8fbcdf551a9d619f90/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
-**Producto.** Cada empresa crea y publica varios [servidores MCP dinámicos](formularios/ia-empresas.md#constructor-de-servidores-mcp). Configura una vez y elige Asistente, WhatsApp, Codex, ChatGPT u otros clientes compatibles. El constructor funciona sin chat, proveedor de IA ni despliegue por servidor.
+**Producto.** Plataforma y organizaciones exponen funciones propias, conectan servidores externos a asistentes elegidos y crean MCP dinámicos sin programar. Cada acceso administra únicamente sus recursos. Ver [arquitectura, autenticación y pruebas](formularios/ia-empresas-parte-mcp.md).
 
 ## Decisiones del piloto
 
@@ -17,7 +17,7 @@
 - **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 - **Una modalidad para toda la organización.** Conversacional es la recomendada. Con consentimiento, el proveedor recibe evidencia mínima autorizada y puede solicitar nuevas lecturas del mismo origen. En privacidad estricta recibe pregunta y estructura autorizada, sin resultados. La decisión cubre todas las empresas y usuarios. El empleado no puede cambiarla.
 
-**Recorrido principal.** Mis servidores MCP → Crear MCP → conexión verificada → objetos y campos → herramientas automáticas o personalizadas → accesos y canales → prueba → publicación → conexión. Revisar o suspender cada servidor por separado. D3 define las lecturas. K0 compara DAB y SQL parametrizado.
+**Recorridos.** MCP del sistema → cliente autorizado. Conexiones externas → [identidad y método](formularios/ia-empresas-parte-mcp.md#métodos-de-acceso) → herramientas aprobadas → asistentes → prueba. Mis servidores → conexión → campos → publicación independiente del modelo. El resto del plan detalla SQL e IA.
 
 ## Para decidir
 
@@ -27,8 +27,11 @@
 | Qué se comparte y conserva | Aprobar por lectura y destino los campos que pueden salir en conversacional. Empezar sin campos compartidos. Usar los resultados solo durante el turno. | En el historial quedarían origen, hora y criterios permitidos. Para ver cantidades se volvería a consultar con permisos actuales. Verificar también la retención del proveedor. |
 | Destinatarios | Empezar con cuentas de empresa verificadas, incluso en WhatsApp. | Atender clientes externos requiere definir qué datos propios puede ver cada uno. |
 | Privacidad estricta | Solo Asistente en el portal. | Restringir WhatsApp y clientes externos evita que reciban resultados fuera de la organización. |
+| MCP de terceros | Primero lecturas, acceso personal preferido y cuentas técnicas explícitas. | Para escrituras hay que definir consecuencias, confirmación y recuperación. |
+| Autenticación | OAuth personal o de aplicación, token y clave de API. Basic y acceso público solo con autorización explícita de administración. | Un proveedor con certificado o firma especial requiere validar un adaptador antes de ofrecerlo. |
+| Plataforma | Comenzar por lecturas propias delegadas a operadores. | Habilitar acciones privilegiadas externas amplía el riesgo. |
 
-**Antes de programar.** Revisar lienzos y destinos. K0 sigue pendiente. Antes de K1 resolver custodia, comprobar identidad por canal y documentar la excepción SQL de KAN-476.
+**Antes de programar.** Validar destinos y lienzos. Formalizar ampliaciones de 0079 y KAN-476. K0 sigue pendiente para SQL.
 
 Conservar las solapas desplazables, las dos modalidades de túnel y el orden de calificación de proveedores.
 
@@ -43,7 +46,7 @@ SQL Server es el primer conector. Explorar estructura, listar, filtrar y contar 
 | «Pasame los activos» con dos interpretaciones plausibles | Mostrar la duda concreta y pedir el criterio. Si luego Bruno lo propone para Norte, Lucía revisa el significado una vez antes de hacerlo reutilizable. No aprueba consultas individuales. |
 | «Clientes de zona 3» y la herramienta propone solo un total | Si se detecta la omisión, detener y corregir o aclarar. Comprobar este fallo con casos de prueba externos al contexto del modelo. Mostrar siempre qué condiciones se aplicaron. Un validador de tipos no garantiza que se haya entendido toda la frase. |
 
-**Alcance mínimo.** El modelo interpreta y puede buscar nombres, tipos y descripciones dentro del catálogo local autorizado. El servidor resuelve identificadores, valida permisos, tipos y límites, impone empresa y políticas, llama a DAB y presenta el resultado. K0 debe demostrarlo sin diccionario precargado, consultas predefinidas, analizador propio de lenguaje natural ni un segundo motor de SQL en producción. D3 describe qué se permite leer y sirve de control técnico. La variante SQL directa queda como comparación de laboratorio. Una omisión de intención es un riesgo de calidad. Un filtro de seguridad es obligatorio incluso con una propuesta de modelo incorrecta.
+**Alcance mínimo.** En K0 probar descubrimiento y lectura sin diccionario, consultas predefinidas ni analizador propio. Comparar DAB con D3 parametrizado de laboratorio. Los filtros de seguridad se imponen aun con un error del modelo.
 
 **Investigación acotada.** Reutilizar el [circuito de turnos](../features/asistente-turnos.md) y medir el presupuesto actual de cinco llamadas al modelo, título incluido. Reservar el cierre. Una consulta simple termina al tener evidencia suficiente. Cortar repeticiones sin progreso. [Comparación con Base y n8n](formularios/ia-empresas.md#exploración-del-catálogo-y-consultas-sucesivas).
 
@@ -55,6 +58,8 @@ SQL Server es el primer conector. Explorar estructura, listar, filtrar y contar 
 - [El enum](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantProvider.cs#L7) incluye OpenAI y Anthropic. [El catálogo actual](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs#L12) parte de Anthropic. [Uso de Organización](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/OrganizationAssistantUsageController.cs#L20) y [Uso de Plataforma](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssistantUsageController.cs#L20) ya tienen autoridades distintas.
 
 ## Forma de trabajo y contrato
+
+El [diagrama general](formularios/ia-empresas-parte-mcp.md#qué-administra-cada-uno) distingue los tres recorridos. El siguiente amplía el constructor SQL.
 
 ```mermaid
 flowchart TD
@@ -157,10 +162,12 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 | B4/F4 · M | Definiciones tipadas del módulo, versiones y aprobación | Corregir, Proponer, Conocimiento y Definicion | Propuesta privada, aprobación cruzada denegada, retiro y repetición de controles. |
 | B5/F5 · G | `Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs`, `IChatClientFactory`, `IAssistantProviderCatalog` y política. Respetar 324/320, OPENAI y 318 | AssistantSettingsEditor y ModelSelect, Privacidad de organización, destinos y comparación | Sin cambio silencioso de proveedor. Cambio de política con dos réplicas, destino bloqueado, recuperación por actor y filtro omitido. |
 | B6/F6 · G | `AssistantUsageService`, `AssistantUsageReader` y adaptador de costos separado. Preparar reservas antes de activar B5 | OrganizationAssistantUsagePage y PlatformAssistantUsagePage, desglose y actualización | Extender `AssistantUsageFinanceTests` y `AssistantUsageAuthorizationTests` con límites simultáneos, duplicado, rotación, moneda, corte, devolución y servicio caído. |
-| B7/F7 · G | Versiones por empresa y publicación desde D3. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | Integraciones, ServidoresMCP a GestionMCP | Dos servidores, misma base, permisos distintos, revocación, suspensión y conflicto. |
+| B7/F7 · G | Versiones por titular y publicación desde D3. Extender `McpCapabilityCatalog` y `McpToolEndpoint` | Integraciones, ServidoresMCP a GestionMCP | Dos servidores, misma base, permisos distintos, revocación, suspensión y conflicto. |
 | B8/F8 · G | Clientes autenticados, Asistente y bot. Ver matriz de la spec | CanalesMCP, PruebaMCP y ConectarMCP | Misma lectura en los canales autorizados. Probar catálogo y ejecución tras retiro. |
+| B9/F9 · G | Ampliar Integraciones con autorización personal y acceso separado de Plataforma | SistemaMCP y AutorizarMCP | Audiencia, confirmación y revocación. |
+| B10/F10 · G | KAN-476, perfiles de autenticación y asignaciones | CentroMCP y ExternosMCP a EstadoMCP | Matriz por método, permisos y asistente. |
 
-**Revisión de riesgo y escala.** B1–B4 y B7–B8 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5–B8 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
+**Revisión de riesgo y escala.** B1–B4 y B7–B10 necesitan revisión de datos, permisos y aislamiento. B1, B3, B5–B10 también requieren revisar efectos externos. Paginar catálogo, propuestas, versiones y costos en origen por ámbito y cursor. Con 1.000 organizaciones y una lenta, acotar concurrencia por organización y destino, liberar PostgreSQL antes de la red y rechazar exceso sin agotar el cupo de otras. Para conciliación y alertas usar eventos de RabbitMQ, deduplicar por intento y comprobar reentrega, recuperación tras caída y reposo sin sondeo. Probar una revocación en otra réplica aun con Redis caído.
 
 **Preparación del plan ejecutable.** Este documento y la spec complementaria no constituyen una etapa registrada. Al cerrar K0, el responsable del contrato en K1 debe comprobar con una prueba del detector que las tareas, la matriz y los tableros definitivos estén incluidos en las entregas correspondientes. La alineación del programa existente no acredita esa cobertura.
 
@@ -180,7 +187,7 @@ Cuando esté autorizada y registrada, pasar por Código listo y Verificada. Ampl
 
 ## Relación con otras etapas
 
-KAN-803/804 reutilizan catálogo y alcance para otras tareas. No depender de una consulta en vivo para responder formularios. La validación de OpenRouter puede diseñarse en forma independiente de SQL. La activación depende de calidad, privacidad, costo, reservas y revisión de ambos contratos.
+B9 y B10 pueden diseñarse sin esperar la prueba SQL. KAN-803/804 reutilizan catálogo y alcance para otras tareas. No depender de una consulta en vivo para responder formularios. La validación de OpenRouter puede diseñarse en forma independiente de SQL. La activación depende de calidad, privacidad, costo, reservas y revisión de ambos contratos.
 
 ## Cambios al contrato
 

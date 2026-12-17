@@ -1,4 +1,4 @@
-# Servidores MCP dinámicos · Contrato y recorridos de diseño
+# MCP e IA · Contrato y recorridos de Plataforma y organización
 
 **Estado:** pendiente · propuesta para revisar antes de K0. Complementa la [spec del traspaso 22](ampliaciones-traspaso-22.md) y el [plan de evaluación](../2026-12-17-ia-empresas.md). No habilita desarrollo, despliegue ni pruebas con proveedores.
 
@@ -8,21 +8,15 @@
 
 ## Qué se construye
 
-Una empresa configura tantos MCP como necesite desde Mis servidores MCP. Elige nombre, conexión, objetos, columnas, herramientas, personas y canales. Puede probar, publicar, revisar y suspender cada uno sin programar ni desplegar. El constructor es independiente del modelo y del Asistente. No requiere diccionario, consultas preparadas ni nombres de tablas específicos. SQL Server es el primer origen. Los ejemplos de las otras guías son datos de prueba reemplazables.
+En ambos accesos se puede exponer el sistema, conectar herramientas externas a los asistentes y publicar servidores dinámicos sin programación. La [parte de MCP](ia-empresas-parte-mcp.md) contiene las tres capacidades, las identidades, los métodos de autenticación, la matriz adicional y las pruebas de B7–B10. Esta ficha desarrolla en detalle SQL Server como primer origen, la privacidad y el gasto. No requiere diccionario ni conocimientos del negocio.
 
 La organización elige la privacidad de todas sus empresas. La modalidad Conversacional permite compartir resultados aprobados. Privacidad estricta los mantiene en el portal. Una persona autorizada puede preguntar en Inicio y obtener datos verificables, una aclaración o una explicación. El prepago se administra por separado.
 
 ## Pantallas ✓
 
-45 pares y 304 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3cd938f8fa8e26398b3aff958c4a0c2edca40328/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{mcp,dueno,empleado,admin}-{escritorio,telefono}`. Conservar V1E, V2G, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
+78 pares y 526 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/e8395940897ff5e4817f7e8fbcdf551a9d619f90/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{propio,operacion,constructor,mcp,dueno,empleado,admin}-{escritorio,telefono}`. Conservar V1E, V2G, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
 
-| Persona | Pantallas | Prueba de uso propuesta |
-|---|---|---|
-| Lucía, administradora de empresa | ServidoresMCP, CrearMCP, OrigenMCP, CamposMCP, HerramientasMCP, EditarMCP, CanalesMCP, PruebaMCP, PublicarMCP, ConectarMCP, GestionMCP | Recorrido principal. Crear con una vista diferente, omitir la personalización y repetir con un parámetro propio. Verificar denegación y campos de salida. Publicar, elegir canal, crear revisión y suspender sin afectar otro MCP. |
-| Lucía, dueña | Conexion, Tunel, Prueba, Origen, Campos, Alcance, Reglas, DatosIA, Revision, Aprobada, Estructura, Conocimiento, Definicion | En ambos túneles confirmar identidad, probar lectura, buscar una vista. Recorrer las solapas, volver con el teclado, revisar los campos que podrían enviarse al proveedor, corregir el filtro, verificar el código por empresa, comparar un conflicto, cancelar la salida. Simular cambio de esquema y revisar una propuesta. |
-| Bruno, empleado | Pregunta, Dialogo, Productos, Aclarar, Resultado, Detalle, Corregir, Clientes, Proponer, Limite, Cambio | Preguntar por M8 y luego por el depósito Norte en ambos modos sin poder elegirlos. Aclarar poco stock, ordenar y paginar, distinguir parcial, vacío y dato anterior. Comparar el total y zona 3 en ambas empresas. Aclarar una vez, proponer y comprobar que la aprobación rige solo en Norte. Cancelar conserva estado. Cambiar descarta el contexto. |
-| Lucía, administradora | Proveedor, Claves, Modelos, Evaluacion, Privacidad, Accesos, Ensayo, Uso, Costos | Elegir una modalidad para toda la organización, comprobar qué se comparte, comparar la misma tarea, revisar pagador y permisos, recuperar intento, probar rotación, volver a Uso, reconciliar períodos y monedas sin sumar dos fuentes. |
-| Martín, operador | Plataforma, caso independiente en la guía de administración | Sesión exclusiva de Plataforma. Ver saldo común, alerta y topes. Sin navegación desde Organización, conversaciones ni secretos. Para asistencia puntual rige T22R-Asistencia. |
+Ver [pantallas, actor, estados y criterios por acceso](ia-empresas-parte-mcp.md#pantallas-por-acceso). La entrada es MCP e integraciones, con sesiones de organización y operador independientes.
 
 ## Contrato ✓
 
@@ -40,7 +34,7 @@ Borrador para K1. Los prefijos de organización y Plataforma son `/api/organizat
 
 ## Datos ✓
 
-PostgreSQL mantiene la autoridad. Resolver ubicación con H01 y recuperación con H07. Conexión, lectura, versión, autorización, catálogo y definición son privados, `ITenantOwned`, RLS forzada y claves compuestas por organización. Un vínculo con empresa conserva la referencia aunque se suspenda. Incluir empresa efectiva, permisos, conexión, versión, destino y huella en toda resolución, caché y mensaje que corresponda. Ante baja, traslado o revocación, invalidar mandatos y copias. Revalidar al recibir **y** entregar. Una respuesta tardía se descarta aun cuando el proveedor haya cobrado.
+PostgreSQL mantiene la autoridad. Resolver ubicación con H01 y recuperación con H07. En organización, conexión, lectura, versión, autorización, catálogo y definición son privados, `ITenantOwned`, RLS forzada y claves compuestas por organización. Un vínculo con empresa conserva la referencia aunque se suspenda. Incluir empresa efectiva, permisos, conexión, versión, destino y huella en toda resolución, caché y mensaje que corresponda. Ante baja, traslado o revocación, invalidar mandatos y copias. Revalidar al recibir **y** entregar. Una respuesta tardía se descarta aun cuando el proveedor haya cobrado. En Plataforma aplicar el almacenamiento separado de la parte de MCP.
 
 Credenciales SQL, MCP, túnel, inferencia y gestión de costos con protección y rotación separadas. La clave administrativa nunca llega al navegador, al modelo ni al proceso de inferencia. Solo eventos técnicos, ids opacos, decisión y cantidades permitidas. Sin secretos, preguntas, SQL, enlaces, filas ni datos personales en trazas. Definir retención, borrado, cierre de organización y restauración por revisión antes del piloto.
 
@@ -75,28 +69,7 @@ Inspeccionar con datos ficticios cada envío. Probar ausencia de consentimiento,
 
 ### Constructor de servidores MCP
 
-**Una configuración por servidor.** Un MCP pertenece a una organización y una empresa. Puede usar una conexión compartida con partición comprobada. Proponemos empezar con una conexión por MCP y permitir varios MCP sobre ella. Una URL estable con identificador opaco distingue publicaciones alojadas por la plataforma. Reconocer la URL nunca acredita identidad. Cada publicación tiene versión, catálogo y accesos propios. Los borradores son privados. La operación administrativa se realiza en pantalla.
-
-1. **Descubrir.** Desde la conexión verificada explorar tablas, vistas, columnas, tipos y relaciones declaradas visibles. Mostrar ambas puntas de una relación solo con autorización. Un objeto nuevo empieza sin autorización. Los vínculos son informativos. No inferir relaciones de negocio ni habilitar cruces. Reutilizar el alta y el control de partición de las guías de conexión.
-2. **Generar.** A partir de la selección aprobada, producir herramientas para describir el catálogo autorizado, listar con filtros tipados y contar donde el origen lo permita. Paginar el descubrimiento. Cada herramienta tiene identificador estable, descripción y esquema de entradas y salidas derivados de la versión. No generar clases, código de negocio, procesos o consultas guardadas por cliente.
-
-3. **Personalizar, opcional.** Agregar una o varias herramientas por formulario. Nombre único, descripción, objeto autorizado, parámetros tipados, condición, campos devueltos y límites. El primer ejemplo visual admite una herramienta adicional y una igualdad. El compilador de la lectura valida tipos, nulabilidad, operadores, campos y valores. Una descripción ayuda al modelo y nunca amplía permisos. Rechazar SQL, scripts, URL arbitraria y campos reservados, también para ordenar, filtrar o contar.
-
-4. **Probar y publicar.** Elegir destinatarios y canales, comparar el resultado autorizado con el de acceso denegado y revisar qué sale. Una prueba de datos requiere permiso de consulta. Invalidar la prueba al cambiar borrador, acceso, política, esquema o destino. Publicar una versión inmutable y activar de forma atómica. Un conflicto conserva el borrador y la revisión vigente. Un cambio incompatible de origen bloquea las lecturas afectadas. Revertir mediante una nueva revisión probada. Suspender corta descubrimiento, invocaciones, entregas tardías y cursores sin afectar otros MCP. No puede borrar lo ya entregado.
-
-5. **Conectar.** Reutilizar el [servidor de Integraciones](../../features/mcp.md). Conservar `/mcp` y su autenticación actual. Para cada publicación proponer `/mcp/s/{publicId}` o su alias de entrada HTTPS. En `tools/list` y `tools/call` resolver la misma versión autorizada. No heredar el catálogo general, acciones ni reportes. El conector DAB queda privado y separado del MCP presentado al cliente. En el portal y el bot usar el mismo catálogo y ejecutor sin llamar por red a la propia API. La llamada remota al origen queda fuera de la transacción.
-
-**Contrato propuesto.** Bajo `/api/organization/mcp-servers` (S), borrador con `name, description, companyId, connectionId, readingRevisions[], tools[], grants[], channels[], version`. Las herramientas referencian identificadores de objetos, campos y parámetros. Cada destino acota su proyección. Resolver la política vigente y la organización en el servidor. Responder con identificadores, estado, revisión, prueba vigente y dirección cuando corresponda. Sin secretos. Aplicar concurrencia, idempotencia, cuotas, respuestas y errores del contrato común. RLS, claves compuestas, versiones y auditoría por actor, canal, MCP y herramienta. Nunca registrar argumentos o resultados.
-
-**Autorización en cada canal.** Validar identidad, permiso vigente en la empresa, alcance de la conexión, publicación activa, herramienta, destino y política en cada paso. Combinar por intersección. El identificador enviado por el cliente nunca selecciona una empresa fuera de su acceso. Revalidar al entregar. Aislar cachés y cursores por actor, organización, empresa, servidor, versión, herramienta, política y canal. Las restricciones de salida aplican también a estructura, filtros, conteos y datos derivados.
-
-| Canal | Identidad y entrega propuestas | Comprobación pendiente |
-|---|---|---|
-| Asistente | Sesión de negocio, empresa activa y permiso de consulta. Mostrar origen, versión y filtros. | Cambio de empresa o servidor limpia el contexto. |
-| WhatsApp | Bot interno con cuenta vinculada, teléfono verificado y empresa inequívoca. Solo campos aprobados para ese destino. | Desvincular antes de enviar, remitente desconocido y chat externo sin acceso. |
-| Codex, ChatGPT y otros clientes | URL HTTPS y autorización individual delegada. Probar OAuth, audiencia, permisos y revocación. Cliente explícitamente permitido. | Probar inicio de sesión, descubrimiento, ejecución, actualización del catálogo y denegación en cada cliente compatible. La credencial técnica actual no representa a una persona. |
-
-En estricta proponemos bloquear WhatsApp y clientes externos para estas lecturas. En conversacional habilitar cada salida expresamente. El modelo del cliente externo puede pedir varias lecturas independientes. La plataforma controla cada llamada y el consumo acumulado por identidad, MCP y organización. No controla el razonamiento ni la retención del cliente. Antes de autorizarlo informar ese límite. El presupuesto de turnos de Inicio y la excepción SQL de KAN-476 se aplican al agente propio.
+Ver [selección, publicación y canales](ia-empresas-parte-mcp.md#constructor-de-servidores-mcp) y [conexiones externas](ia-empresas-parte-mcp.md#conectar-un-mcp-externo).
 
 ### Costos por canal
 
@@ -106,7 +79,7 @@ Promedio técnico por consulta completada = importes atribuibles a los turnos co
 
 ## Acciones del asistente ✓
 
-Solo negocio con módulos y permisos vigentes. Separar editar, publicar y consultar. Los permisos nuevos son candidatos para K1. Administrar integraciones no confiere lectura de datos. No ofrecer administración, publicación ni secretos al modelo. Los cambios de seguridad requieren confirmación humana. Sin datasets de reportes en este alcance.
+Negocio y Plataforma con identidad, módulos y permisos propios. La tabla siguiente describe organización. La [matriz complementaria](ia-empresas-parte-mcp.md#contratos-y-pruebas-de-las-tres-capacidades) cubre los dos accesos. Separar editar, publicar y consultar. Los permisos nuevos son candidatos para K1. Administrar integraciones no confiere lectura de datos. No ofrecer administración, publicación ni secretos al modelo. Los cambios de seguridad requieren confirmación humana. Sin datasets de reportes en este alcance.
 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
@@ -141,7 +114,7 @@ Las [decisiones del piloto](../2026-12-17-ia-empresas.md#decisiones-del-piloto) 
 
 Se aprobaron las bases exclusivas y compartidas con separación obligatoria de filas, el catálogo común autorizado por objeto y las definiciones propuestas por empleados con aprobación del administrador de la lectura en la empresa correspondiente. No se agrega un permiso especial para publicar definiciones comerciales. Publicar un servidor es una operación distinta. El diseño ofrece la empresa activa al conectar y exige elegir explícitamente el alcance de organización. La definición de una empresa nunca se publica para todas por compartir la base.
 
-Se aprobó un permiso independiente para ver el gasto sin editar modelos, claves ni límites. En B6 actualizar catálogo, textos es/en, roles, API y navegación. Verificar que la actualización respete a quienes ya tienen acceso y no otorgue nuevos permisos de edición. Se eligió Conversacional como recomendada y Privacidad estricta como alternativa para toda la organización, sin selector para el empleado. La custodia, los destinatarios y los límites por canal quedan para [decidir](../2026-12-17-ia-empresas.md#para-decidir). Crear y publicar MCP genéricos sin programar es el objetivo principal. Se mantiene pendiente la aprobación visual de los nuevos pares y el inicio del trabajo.
+Se aprobó un permiso independiente para ver el gasto sin editar modelos, claves ni límites. En B6 actualizar catálogo, textos es/en, roles, API y navegación. Verificar que la actualización respete a quienes ya tienen acceso y no otorgue nuevos permisos de edición. Se eligió Conversacional como recomendada y Privacidad estricta como alternativa para toda la organización, sin selector para el empleado. La custodia, los destinatarios y los límites por canal quedan para [decidir](../2026-12-17-ia-empresas.md#para-decidir). Las tres capacidades son parte del diseño para ambos accesos. Se mantiene pendiente la aprobación visual de los nuevos pares y el inicio del trabajo.
 
 ## Fuera de esta etapa
 
