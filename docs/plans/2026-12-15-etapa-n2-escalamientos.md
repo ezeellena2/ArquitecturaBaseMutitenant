@@ -1,6 +1,6 @@
 # N2 · Recordatorios y escalamientos
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3B aprobada · 04–09](2026-12-17-notificaciones-n1-n3-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n2-escalamientos.md](formularios/n2-escalamientos.md)
 

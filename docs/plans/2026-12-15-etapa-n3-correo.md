@@ -1,6 +1,6 @@
 # N3 · Correo, resúmenes y diagnóstico
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3B aprobada · 10–14](2026-12-17-notificaciones-n1-n3-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n3-correo.md](formularios/n3-correo.md)
 

@@ -1,10 +1,10 @@
 # Notificaciones N1 a N3 · Modernización V3B
 
-**Estado:** insumo · se retira cuando se decida la propuesta, los lienzos elegidos figuren en el Estudio y las pruebas de aplicación queden en sus etapas.
+**Estado:** insumo · se retira cuando las pruebas de aplicación queden en sus etapas.
 
-[Plan visual](2026-12-16-modernizacion-visual.md#v3b-en-revisión) · [Control de las 61 pantallas](2026-12-15-notificaciones-diseno.md) · [Contrato común](2026-12-15-notificaciones-contratos.md)
+[Plan visual](2026-12-16-modernizacion-visual.md#v3b-aprobada) · [Control de las 61 pantallas](2026-12-15-notificaciones-diseno.md) · [Contrato común](2026-12-15-notificaciones-contratos.md)
 
-Propuesta del 17/12/2026 pendiente de aprobación. Continúan vigentes las 61 parejas aprobadas. Esta revisión cubre solo 01–14. El visor separado conserva las fuentes y los recorridos originales de escritorio y teléfono de N1, N2 y N3. Sin cambios en código de producto, contratos, permisos ni dependencias. N0 sigue la hoja de ruta.
+Aprobación visual de 01–14 el 17/12/2026 en Genérico, Nexobyte, Tower Travel y Del Sud. El Estudio incorpora las [14 parejas aprobadas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/README.md) y los recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json). En ambos, los pasos 01–14 son principales y 15–320 son situaciones. Para localizar un caso adicional sumá 14 a su número de guía. Abrí el [Estudio de escritorio](http://127.0.0.1:4202/?tablero=V3B-Bandeja&marca=generico) o [de celular](http://127.0.0.1:4202/?tablero=M-V3B-Bandeja&marca=generico). El visor separado conserva las fuentes y los recorridos originales de escritorio y teléfono de N1, N2 y N3. Sin cambios en código de producto, contratos, permisos ni dependencias. N0 sigue la hoja de ruta.
 
 ## Cómo leer la comparación
 
@@ -171,4 +171,4 @@ La primera columna sigue el recorrido de 01 a 14. Los números en las dos column
 2. Probar 1440 × 900 y 390 × 844. Repetir con anchos de 768 y 320, ampliación de texto, traducción larga, lector, foco visible, teclado virtual y fecha nativa. Comprobar desplazamiento hasta la última fila, acciones fuera del teclado y estado comprensible sin color. Ningún menú necesita pasar el mouse.
 3. Confirmar con dos sesiones la versión de preferencias, el recordatorio, el borrador y la revisión de entrega. Cubrir hora inexistente y ambigua, medianoche, pausa, calendario y cambio de zona. No suponer una fecha efectiva cuando todavía falta verificar el correo.
 4. En el escenario integrado, cruzar campana y correo con distintas autorizaciones. Distinguir la confirmación de publicación en RabbitMQ, la aceptación del proveedor y la lectura. Probar caída del consumidor, repetición y recibo tardío por destino sin duplicar costos. Verificar que cerrar el visor o abrir la agenda no cambie la ejecución ni introduzca sondeo.
-5. Contrastar la pantalla 06 y el caso 104 antes de aprobar. Confirmar alcance por número de pantalla, tamaño y marca. Al aprobar, conservar la correspondencia con estas fuentes, actualizar el inventario y mantener separadas las 47 parejas restantes.
+5. Contrastar la pantalla 06 con el caso 104, paso 118 del Estudio. Conservar el efecto de pausa y reanudación aprobado. [V3C](2026-12-17-notificaciones-n4-n6-diseno.md) se revisa de forma independiente.

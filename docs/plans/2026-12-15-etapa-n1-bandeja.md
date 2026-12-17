@@ -1,6 +1,6 @@
 # N1 · Bandeja e historial del núcleo
 
-**Estado:** pendiente · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
+**Estado:** pendiente · [V3B aprobada · 01–03](2026-12-17-notificaciones-n1-n3-diseno.md) · [Programa](2026-12-15-notificaciones.md) · [Criterios de corrección](2026-12-16-notificaciones-trazabilidad.md)
 
 **Spec:** [n1-bandeja.md](formularios/n1-bandeja.md)
 
