@@ -2,7 +2,7 @@
 
 **Estado:** insumo · se retira cuando la decisión visual se incorpore a los lienzos y las fichas y se asignen las pruebas pendientes a la implementación.
 
-[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2f-en-revisión) · Propuesta en revisión. Las catorce fuentes históricas siguen vigentes. El paquete local reúne 32 pantallas y 146 situaciones adicionales, en escritorio y celular con Genérico, Nexobyte, Tower Travel y Del Sud. Cada paso representa una tarea o una decisión, incluidos diálogos y hojas móviles. Se mantienen las seis rutas actuales. No se programa la aplicación ni se opera sobre Meta.
+[Modernización progresiva](2026-12-16-modernizacion-visual.md#v2f-aprobada) · Diseño aprobado el 16/12/2026 con las mejoras de 15, 27 y 32. Las catorce fuentes históricas quedan para comparación. El [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/79a8d3b04666eeb1ada1346b044d456b5c3ecc2a/docs/design/estudio/V2F-WhatsApp/README.md) reúne 32 pantallas y 146 situaciones adicionales, en escritorio y celular con Genérico, Nexobyte, Tower Travel y Del Sud. Cada paso representa una tarea o una decisión, incluidos diálogos y hojas móviles. Se mantienen las seis rutas actuales. No se programa la aplicación ni se opera sobre Meta.
 
 ## Alcance por acceso y origen
 
@@ -72,7 +72,7 @@ En el visor elegí el paso y después la situación. La numeración de casos cor
 
 - Un solo número vigente. No ofrecer desconexión. Encender o apagar consultas cambia la atención, conserva el bot de ingreso y los servicios del núcleo. Mostrar la última lectura confirmada y releer ante conflicto de versión. Sin medio de pago deben distinguirse el correo para códigos y avisos y el cupo disponible para consultas. Mes de Plataforma en UTC. Límites y tarifas de ejemplo no constituyen configuración.
 - Probar primera alta disponible e indisponible, cancelación, autorización vencida, conflicto de número o cuenta, espera y respuesta perdida. No mostrar dueño ajeno, PIN, identificadores sensibles ni credenciales. Reconectar el mismo número y reemplazarlo por otro tienen consecuencias distintas. Verificar la conexión antes de declarar éxito. No confundir una restricción de Meta con una autorización vencida.
-- El aviso previo de reemplazo del paso 15 es una mejora propuesta. La ventana externa es una representación local sin formulario de credenciales. La integración real exige pruebas autorizadas específicas.
+- En 15, antes de continuar a Meta, identificar el número vigente y explicar el efecto del reemplazo en los servicios. Al cancelar se conserva la conexión actual. La ventana externa es una representación local sin formulario de credenciales. La integración real exige pruebas autorizadas específicas.
 
 ### Bot y equipos
 
@@ -82,12 +82,12 @@ En el visor elegí el paso y después la situación. La numeración de casos cor
 
 ### Plantillas
 
-- Plataforma crea Utilidad para consultas. No incorporar Marketing, difusiones ni encabezados de documento del editor de Organización. Verificar nombre, variables consecutivas, ejemplos y número vigente. La vista previa ampliada de 27 se propone para Plataforma. Los datos de la muestra se reinician al navegar.
+- Plataforma crea Utilidad para consultas. No incorporar Marketing, difusiones ni encabezados de documento del editor de Organización. Verificar nombre, variables consecutivas, ejemplos y número vigente. Se aprobó extender la vista previa de 27 a Utilidad de Plataforma. Los datos de la muestra se reinician al navegar.
 - Diferenciar recepción en Meta, revisión, aprobación, rechazo, pausa y eliminación sin confirmar. Una plantilla rechazada se duplica y corrige con otro nombre. Conservar la original y no confundir una sincronización con una orden de envío.
-- El inventario de sistema es de lectura. El detalle del paso 32 y la alternancia de idioma son una propuesta para inspección con texto ficticio. No incluir códigos, botones de edición o duplicación, borrado ni envío. Cotejar nombres, idiomas y categorías con [el catálogo del sistema](../operations/whatsapp-plantillas.md). Los seis ejemplos no sustituyen el inventario completo.
+- El inventario de sistema es de lectura. En 32 se aprobó inspeccionar el contenido por idioma disponible con datos de ejemplo y códigos enmascarados. No incluir códigos, botones de edición o duplicación, borrado ni envío. Cotejar nombres, idiomas y categorías con [el catálogo del sistema](../operations/whatsapp-plantillas.md). Los seis ejemplos no sustituyen el inventario completo.
 
 ## Entrega y límites
 
-Las diferencias a decidir son el aviso previo al reemplazo, la vista previa de Utilidad y el detalle de solo lectura del sistema. Conservar la fuente aprobada hasta que exista una decisión explícita. No publicar capturas de esta propuesta en el manual operativo.
+Los recorridos de [escritorio](http://127.0.0.1:4202/?tablero=V2F-Consultas&marca=generico) y [celular](http://127.0.0.1:4202/?tablero=M-V2F-Consultas&marca=generico) del Estudio contienen 178 pasos cada uno. Para ubicar un caso de la última columna, sumar 32 a su número. En 15 comparar V2F-Reemplazar y su par con prefijo M-, en 27 V2F-Variables y en 32 V2F-Detalle. La aprobación visual no acredita que las tres mejoras estén implementadas. Mantenerlas fuera del manual operativo hasta probarlas.
 
 Revisar las dos vistas de 1440 × 900 y 390 × 844, redistribución a 768 y 320, nombres largos, botones compactos y controles alcanzables, desplazamiento de la hoja, retorno y foco. El prototipo ilustra estados y enlaces locales. Verificar en implementación las autorizaciones en servidor, concurrencia real, paginación, accesibilidad con lector, textos en inglés, teclado virtual, errores del proveedor, idempotencia y entrega entre réplicas. Las pruebas de Meta quedan fuera del diseño.
