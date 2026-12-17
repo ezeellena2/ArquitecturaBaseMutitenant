@@ -2,6 +2,10 @@
 
 **Estado:** insumo · se retira cuando se haya cotejado la aplicación con las versiones aprobadas y se conserven los recorridos definitivos.
 
+## Revisión de presentación
+
+[V3B · N1 a N3](2026-12-17-notificaciones-n1-n3-diseno.md) está en revisión desde el 17/12/2026. Mantener la aprobación de las 61 parejas y el texto de 06 sobre pausa y reanudación. Los 14 ejemplos nuevos con sus situaciones se comparan fuera del panel de seguimiento. La decisión pendiente solo afecta a la presentación de 01–14.
+
 ## Texto para Diseño
 
 El [manifiesto aprobado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) declara 12 páginas, 61 parejas y un control por pantalla. Abrí el [panel local](http://127.0.0.1:4179/?tablero=NT-Bandeja&marca=generico&panel=seguimiento) con el [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/scripts/estudio-diseno/README.md) iniciado. **Abrir** lleva al tablero editable. **Recorrer** presenta el caso en su tamaño y su estado alternativo. Los 24 recorridos de diseño viven en `docs/design/recorridos/avisos-nNN-{escritorio,telefono}.json`. Los recorridos de aplicación indicados en los planes son entregables posteriores.
