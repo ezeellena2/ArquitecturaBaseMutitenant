@@ -1,12 +1,12 @@
 # Modernización progresiva de pantallas
 
-**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B, V2C, V2D, V2E, V2F y V2G aprobadas en ambas vistas y cuatro marcas. V2 cerrada en diseño. V3A aprobada el 17/12/2026. V3B aprobada el 17/12/2026. V3C aprobada el 17/12/2026. V3D aprobada el 17/12/2026. V3E aprobada el 17/12/2026. Notificaciones cerrada en diseño. V3F en revisión. V4 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B, V2C, V2D, V2E, V2F y V2G aprobadas en ambas vistas y cuatro marcas. V2 cerrada en diseño. V3A aprobada el 17/12/2026. V3B aprobada el 17/12/2026. V3C aprobada el 17/12/2026. V3D aprobada el 17/12/2026. V3E aprobada el 17/12/2026. Notificaciones cerrada en diseño. V3F aprobada el 17/12/2026. V3 cerrada en diseño. V4 a V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
 
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
 
-El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/modernizacion.md) clasifica 1586 tableros y localiza 97 archivos con sufijo `Page.tsx`. El corte del 17/12 tiene 172 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las renovaciones posteriores a V3E. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
+El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/modernizacion.md) clasifica 1650 tableros y localiza 97 archivos con sufijo `Page.tsx`. El corte del 17/12 tiene 186 recorridos. El corte incluye los 34 [T22R](formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) y los 12 [CM1–CM6](formularios/26-carpetas.md) aprobados el 16/12. Los 32 T22 originales pasan a referencias. SQL sigue sujeto a K0. La aprobación de estas fuentes no aprueba las renovaciones posteriores a V3F. Los recuentos incluyen material auxiliar. Una pantalla puede tener dos tableros, varias rutas, estados, hojas y diálogos. Para estimar esfuerzo contar tareas por acceso tras el cruce, nunca multiplicar el total por cuatro marcas.
 
 | Tanda | Tableros de partida | Entrega de Diseño y prueba principal |
 | --- | ---: | --- |
@@ -24,13 +24,13 @@ El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitena
 | V3C · Aprobada | 42 | Notificaciones N4–N6. Dos recorridos de 475 pasos. |
 | V3D · Aprobada | 24 | Notificaciones N7–N9. Dos recorridos de 282 pasos. |
 | V3E · Aprobada | 28 | Notificaciones N10–N12. Dos recorridos de 341 pasos. Los cuatro recorridos transversales reutilizan los estados aprobados. |
-| V3F · En revisión | 36 | Soporte S1–S7. Se cuentan los 18 pares aprobados de origen. Mantener las preferencias por recurso y canal al cruzar D4 con N8. |
+| V3F · Aprobada | 36 | Soporte S1–S7. Dos recorridos de 279 pasos, dos de 39 y cuatro de 36. Mantener las preferencias por recurso y canal al cruzar D4 con N8. |
 | V4 · Pendiente | 272 | Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
 | V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
 | V6 · Pendiente | 95 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
-| IA · Propuesta independiente | 156 | 78 parejas y catorce recorridos de IA por empresa. Se incluyen en el inventario sin cambiar las aprobaciones previas ni incorporarlas a V3C. |
+| IA · Propuesta independiente | 184 | 92 parejas y dieciocho recorridos de IA por empresa. Se incluyen en el inventario sin cambiar las aprobaciones previas ni incorporarlas a V3C. |
 | Control transversal | 28 | Pareja de V1E, criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
-| Referencias | 375 | Catorce antecedentes de V2A, ocho de V2B, dieciséis de V2C, seis de V2D, trece de V2E, catorce de V2F, dieciséis de V2G, 74 de V3A, 28 de V3B, 42 de V3C, 24 de V3D, 28 de V3E, archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
+| Referencias | 411 | Catorce antecedentes de V2A, ocho de V2B, dieciséis de V2C, seis de V2D, trece de V2E, catorce de V2F, dieciséis de V2G, 74 de V3A, 28 de V3B, 42 de V3C, 24 de V3D, 28 de V3E, 36 de V3F, archivo, fuente histórica de Módulos y T22 original. Preservar para comparación. Excluir de la cola de rediseño. |
 
 El orden sirve para preparar diseños. La [hoja de ruta](2026-09-27-plan-de-desarrollo.md) conserva las dependencias de implementación. Cuando una etapa vaya a programarse antes de su tanda, revisar sus pantallas en ese momento o mantener el diseño vigente. Ninguna tanda visual obliga a desplegar un módulo futuro.
 
@@ -202,6 +202,10 @@ Las siete entregas suman 160 parejas de lienzos aprobados, 320 tableros y 14 rec
 
 [Notificaciones N10 a N12](2026-12-17-notificaciones-n10-n12-diseno.md) reúne las últimas 14 parejas de Notificaciones. Fuentes externas en 48–51, canales, dispositivos y avisos en 52–57, resultados, operación y recuperación en 58–61. Los 327 casos adicionales permiten contrastar cobertura parcial, entrega incierta, supresión de grupos pequeños, evidencia tardía y reapertura limitada. El [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/notificaciones.md) reúne las 61 parejas aprobadas y siete circuitos de [revisión transversal](2026-12-17-notificaciones-revision-transversal.md). Se conservan las correcciones de 06 y 41. Soporte se evalúa por separado.
 
-## V3F en revisión
+## V3F aprobada
 
-[Soporte S1 a S7](2026-12-17-soporte-v3f-diseno.md) presenta las 18 parejas en cuatro marcas y dos idiomas. Incluye los 36 pasos de contraste por idioma y dispositivo, 279 situaciones y 39 pasos dedicados a las integraciones. Comparar especialmente 04–06, 12 y 16–18. Conservar el diseño SO aprobado hasta la decisión de producto.
+[Soporte S1 a S7](2026-12-17-soporte-v3f-diseno.md) presenta las 18 parejas en cuatro marcas y dos idiomas. Incluye los 36 pasos de contraste por idioma y dispositivo, 279 situaciones y 39 pasos dedicados a las integraciones. Comparar especialmente 04–06, 12 y 16–18. [V3F](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md) reemplaza en presentación a SO, que se conserva como referencia.
+
+## Cierre de V3 y revisión transversal
+
+V3 agrupa 135 parejas. Con las 13 de MS y las 160 de V2 se llega a 308. [Revisión, riesgos y preparación de V4–V6](2026-12-17-modernizacion-revision-transversal.md) · [Doce circuitos del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/revision-transversal.md).

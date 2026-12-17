@@ -1,6 +1,6 @@
 # Soporte · Pedidos al proveedor en siete fases
 
-**Estado:** pendiente · Una etapa `soporte`, después del Centro de avisos y antes de ARCA. Diseño base aprobado el 16/12/2026. [V3F en revisión](2026-12-17-soporte-v3f-diseno.md). Programación sin iniciar.
+**Estado:** pendiente · Una etapa `soporte`, después del Centro de avisos y antes de ARCA. [Diseño V3F aprobado el 17/12/2026](2026-12-17-soporte-v3f-diseno.md). Programación sin iniciar.
 
 **Spec:** [soporte.md](formularios/soporte.md) · [H1–H9 y pruebas cruzadas X1–X5](formularios/soporte-parte-contratos-y-pruebas.md) · [Matriz por operación y auditoría](formularios/soporte-parte-matriz-y-auditoria.md) · [Traspaso 21](2026-12-16-traspaso-soporte.md) · [Revisión](2026-12-16-revision-soporte.md).
 
@@ -26,7 +26,7 @@ Por tarea, prueba dirigida que falle primero, corrección, prueba verde y build 
 | [Centro N0–N12](2026-12-15-notificaciones.md), WhatsApp y Asistente | Confirmar autoridad de período N1, origen y episodios, N8, N11 y selector X3, guardia SSE, emisor 305, turnos H7, motor durable y catálogo MCP. Registrar diferencias en sus contratos de origen. |
 | Jira de Plataforma | Inventariar SOP, tipos Error/Tarea, cuenta, permisos para historial, comentarios, archivos y transiciones, firma H2 y rotación. Probar configuración ausente, parcial y caída con dobles. Reservar acceso real para verificación autorizada. |
 | Perfil de auditoría y licencias | Contrastar los [límites y muestras](formularios/soporte-parte-matriz-y-auditoria.md#perfil-y-muestras-de-auditoría) con el motor. Identificar componentes, imágenes, versiones, avisos y dictamen aplicable al uso previsto. Asignar la medición al dueño indicado por fila. |
-| Índice y Diseño H9 | El programa reconoce `soporte.md`, sus dos partes y el plan. Después de N0, verificar el manifiesto y los recorridos S1–S7. Extender el detector común si falta cobertura. |
+| Índice y Diseño H9 | El programa reconoce `soporte.md`, sus dos partes y el plan. Después de N0, verificar [el manifiesto y los recorridos V3F](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md). Contrastar S1–S7 con 01–18 y las 261 variantes en ambos tamaños. Usar los recorridos v3f-avisos-escritorio y v3f-avisos-telefono para los 39 cruces con el Centro y sus pantallas de origen. Extender el detector común si falta cobertura. |
 
 Para H9, separar el hallazgo de la spec por `conformidad` del control de tableros de `alinear-etapas`. Primero probar en copia la omisión de cada pieza, cero resultados y colisión. Exigir diagnóstico con ruta y luego detección positiva de 36 tableros, 28 guías, 144 pasos y 288 variantes. Correr `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Resolver brechas de prerrequisitos en su dueño antes de acreditar K0.
 
@@ -126,4 +126,4 @@ El guardado de ajustes exige reautenticación cuando falta prueba reciente, sin 
 
 ## Para decidir
 
-Ninguna decisión de producto pendiente. Rigen [304, 305 y D1–D5](2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5), incluida D5-A, y los 36 tableros aprobados.
+Ninguna decisión de producto pendiente. Rigen [304, 305 y D1–D5](2026-10-12-formularios-dinamicos-hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5), incluida D5-A, y los 36 tableros de V3F. Para los riesgos compartidos consultar la [revisión transversal](2026-12-17-modernizacion-revision-transversal.md).

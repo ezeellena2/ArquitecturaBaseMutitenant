@@ -1,14 +1,14 @@
 # Soporte S1 a S7 · Modernización V3F
 
-**Estado:** insumo · se retira cuando se decida la propuesta, las parejas elegidas estén en el Estudio y se trasladen los controles a sus etapas. Revisión visual del 17/12/2026. La decisión de producto sigue pendiente.
+**Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md). Implementación pendiente.
 
-[Plan visual](2026-12-16-modernizacion-visual.md#v3f-en-revisión) · [Spec de Soporte](formularios/soporte.md) · [Matriz de autorización](formularios/soporte-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](formularios/soporte-parte-contratos-y-pruebas.md) · [Notificaciones](2026-12-17-notificaciones-revision-transversal.md)
+[Plan visual](2026-12-16-modernizacion-visual.md#v3f-aprobada) · [Spec de Soporte](formularios/soporte.md) · [Matriz de autorización](formularios/soporte-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](formularios/soporte-parte-contratos-y-pruebas.md) · [Notificaciones](2026-12-17-notificaciones-revision-transversal.md)
 
 ## Cómo comparar
 
 En el paquete de diseño, abrí **V3F.html** y elegí pantalla, situación, marca, dispositivo e idioma del lienzo. **Ver original** recupera la misma situación de la [base aprobada](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/SO-Pedidos/README.md) o el antecedente identificado para un caso nuevo. **Reiniciar** descarta las ediciones. Las vistas son independientes. La navegación de muestra no comparte sesión, persistencia ni efectos entre tamaños o escenas.
 
-Son 288 variantes principales en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y celular, español e inglés. La propuesta reutiliza 216 situaciones de origen y añade 63 para revisar 279 posiciones por dispositivo. Los 39 pasos de integración y los 36 de comparación reutilizan posiciones. No constituyen pantallas adicionales.
+Son 288 variantes principales en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y celular, español e inglés. V3F reutiliza 216 situaciones de origen y añade 63 para revisar 279 posiciones por dispositivo. Los 39 pasos de integración y los 36 de comparación reutilizan posiciones. No constituyen pantallas adicionales.
 
 **Lectura de los archivos.** En Cuatro marcas, la página coincide con la pantalla. En Recorrido y English, cada pantalla ocupa cuatro páginas consecutivas en el orden de marcas anterior. Integraciones tiene una página por paso y alterna marcas. En celular desplazá el contenido en el visor.
 
@@ -20,28 +20,28 @@ La muestra se limita al acceso Empresa de la organización activa y a las dos ta
 
 ## Índice de decisión
 
-| Pantalla | Fase y origen | Actor inicial | Superficie | Situaciones | Páginas por marca |
+| Pantalla | Fase y pareja aprobada | Actor inicial | Superficie | Situaciones | Páginas por marca |
 | --- | --- | --- | --- | ---: | --- |
-| 01 · Pedidos de soporte | S1 · `SO-Pedidos` | Lucía · Delta | /soporte | 18 | 1–4 |
-| 02 · Nuevo pedido | S1 · `SO-Nuevo` | Lucía · Delta | /soporte/nuevo | 18 | 5–8 |
-| 03 · Propuesta del Asistente | S1 · `SO-Inicio` | Lucía · Delta | Inicio · Asistente | 11 | 9–12 |
-| 04 · Conversación | S2 · `SO-Detalle` | Lucía · Delta | /soporte/{id} | 25 | 13–16 |
-| 05 · Avisos de Soporte | S2 · `SO-Avisos` | Lucía · Delta | /avisos | 30 | 17–20 |
-| 06 · Preferencias de avisos | S2 · `SO-Preferencias` | Lucía · Delta | /avisos/preferencias | 24 | 21–24 |
-| 07 · Grabación y cámara | S3 · `SO-Grabacion` | Lucía · Delta | Formularios · Grabación | 12 | 25–28 |
-| 08 · Video del pedido | S3 · `SO-Video` | Lucía · Delta | /soporte/nuevo · Archivos | 16 | 29–32 |
-| 09 · Límites de Soporte | S3 · `SO-Limites` | Martín · Plataforma | Plataforma · Configuración | 11 | 33–36 |
-| 10 · Eliminar pedido | S3 · `SO-Borrar` | Lucía · Delta | /soporte/{id} · Cierre | 10 | 37–40 |
-| 11 · Pedidos parecidos | S4 · `SO-Similares` | Lucía · Delta | /soporte/nuevo · Sugerencias | 11 | 41–44 |
-| 12 · Sumarse a un pedido | S4 · `SO-Adhesion` | Lucía · Delta | /soporte/{id} · Compañero | 11 | 45–48 |
-| 13 · Clasificación | S5 · `SO-Clasificacion` | Lucía · Delta | /soporte/nuevo · Orden | 9 | 49–52 |
-| 14 · Reportar un problema | S6 · `SO-Falla` | Lucía · Delta | Formularios · Error | 11 | 53–56 |
-| 15 · Falla del sistema | S6 · `SO-Sistema` | Lucía · Delta | /soporte · De todos | 10 | 57–60 |
-| 16 · Confirmar la solución | S6 · `SO-Resolucion` | Lucía · Delta | /soporte/{id} · Resolución | 17 | 61–64 |
-| 17 · Soporte por WhatsApp | S7 · `SO-WhatsApp` | Lucía · Delta | WhatsApp · Número de Plataforma | 24 | 65–68 |
-| 18 · Casos del asistente | S7 · `SO-Agente` | Martín · Plataforma | Plataforma · WhatsApp · Asistente | 11 | 69–72 |
+| 01 · Pedidos de soporte | S1 · `V3F-Pedidos` | Lucía · Delta | /soporte | 18 | 1–4 |
+| 02 · Nuevo pedido | S1 · `V3F-Nuevo` | Lucía · Delta | /soporte/nuevo | 18 | 5–8 |
+| 03 · Propuesta del Asistente | S1 · `V3F-Inicio` | Lucía · Delta | Inicio · Asistente | 11 | 9–12 |
+| 04 · Conversación | S2 · `V3F-Detalle` | Lucía · Delta | /soporte/{id} | 25 | 13–16 |
+| 05 · Avisos de Soporte | S2 · `V3F-Avisos` | Lucía · Delta | /avisos | 30 | 17–20 |
+| 06 · Preferencias de avisos | S2 · `V3F-Preferencias` | Lucía · Delta | /avisos/preferencias | 24 | 21–24 |
+| 07 · Grabación y cámara | S3 · `V3F-Grabacion` | Lucía · Delta | Formularios · Grabación | 12 | 25–28 |
+| 08 · Video del pedido | S3 · `V3F-Video` | Lucía · Delta | /soporte/nuevo · Archivos | 16 | 29–32 |
+| 09 · Límites de Soporte | S3 · `V3F-Limites` | Martín · Plataforma | Plataforma · Configuración | 11 | 33–36 |
+| 10 · Eliminar pedido | S3 · `V3F-Borrar` | Lucía · Delta | /soporte/{id} · Cierre | 10 | 37–40 |
+| 11 · Pedidos parecidos | S4 · `V3F-Similares` | Lucía · Delta | /soporte/nuevo · Sugerencias | 11 | 41–44 |
+| 12 · Sumarse a un pedido | S4 · `V3F-Adhesion` | Lucía · Delta | /soporte/{id} · Compañero | 11 | 45–48 |
+| 13 · Clasificación | S5 · `V3F-Clasificacion` | Lucía · Delta | /soporte/nuevo · Orden | 9 | 49–52 |
+| 14 · Reportar un problema | S6 · `V3F-Falla` | Lucía · Delta | Formularios · Error | 11 | 53–56 |
+| 15 · Falla del sistema | S6 · `V3F-Sistema` | Lucía · Delta | /soporte · De todos | 10 | 57–60 |
+| 16 · Confirmar la solución | S6 · `V3F-Resolucion` | Lucía · Delta | /soporte/{id} · Resolución | 17 | 61–64 |
+| 17 · Soporte por WhatsApp | S7 · `V3F-WhatsApp` | Lucía · Delta | WhatsApp · Número de Plataforma | 24 | 65–68 |
+| 18 · Casos del asistente | S7 · `V3F-Agente` | Martín · Plataforma | Plataforma · WhatsApp · Asistente | 11 | 69–72 |
 
-Cada origen tiene su pareja con prefijo `M-`. Las 18 propuestas siguen fuera del catálogo aprobado. La aprobación corresponde al responsable de producto.
+Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
 ## Recorrido de las 18 pantallas
 
@@ -276,6 +276,6 @@ Cada origen tiene su pareja con prefijo `M-`. Las 18 propuestas siguen fuera del
 3. **Antes de entregar.** Agrupar solo lo pendiente del mismo caso, episodio, destinatario, período y canal. Revalidar el acceso, el retiro y la ventana al despachar. Dentro de la ventana de 24 horas usar el circuito del número de Plataforma. Fuera de ella se requiere la plantilla de sistema aprobada en el idioma elegido. Sin autorización o plantilla conservar la bandeja y un motivo seguro. El número comercial de otra organización nunca funciona como alternativa.
 4. **Después de entregar.** Mantener separados la recepción técnica, la lectura de lo efectivamente mostrado y la decisión sobre la solución. Si el proveedor pudo aceptar, conciliar antes de repetir. Un comprobante tardío actualiza el intento original. La baja, la edición, el retiro de la respuesta o el cambio de autoridad deben cortar lo cancelable. Las notificaciones no reponen permisos de archivos.
 5. **Prueba real pendiente.** Cruzar Jira, almacenamiento, calendario, señalización SSE, RabbitMQ y caché con dos réplicas, corte parcial de Redis, versiones coexistentes y traslado de organización. Incluir duplicados, recuperación de una cola vacía, proveedor sin respuesta y reposo sin búsqueda periódica de pendientes. Ver [entrega y recuperación](../features/notificaciones-entrega.md). Para IA y MCP usar únicamente las filas permitidas de la matriz H8. Una lectura autorizada no marca leído ni genera una respuesta.
-6. **Aceptación visual pendiente.** Verificar en la implementación navegación con teclado, lector de pantalla, regreso del foco, contraste, texto ampliado, teclado virtual, permisos del dispositivo, captura real y reproducción. Comprobar con contenido extremo, ambas culturas, cuatro marcas, 320, 390, 768 y 1440 px. El control de maquetas no certifica accesibilidad, seguridad, entrega ni rendimiento productivos.
+6. **Prueba en aplicación pendiente.** Verificar en la implementación navegación con teclado, lector de pantalla, regreso del foco, contraste, texto ampliado, teclado virtual, permisos del dispositivo, captura real y reproducción. Comprobar con contenido extremo, ambas culturas, cuatro marcas, 320, 390, 768 y 1440 px. El control de maquetas no certifica accesibilidad, seguridad, entrega ni rendimiento productivos.
 
 La muestra no llama a Jira, Meta, almacenamiento, proveedores de IA o MCP. No solicita cámara ni micrófono. No publica una plantilla, programa un envío, ejecuta una migración o cambia la app.
