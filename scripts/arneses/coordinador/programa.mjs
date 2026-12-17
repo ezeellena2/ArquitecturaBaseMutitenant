@@ -38,6 +38,9 @@ export function evaluar(filas) {
 }
 
 const etapas = evaluar(programa);
+export const pausa = etapas.find(f=>f.id==='ASIGNAR').faltan;
+export const avisoPausa = (faltan=pausa) => faltan.length
+  ? 'Nuevas reservas en pausa · faltan '+faltan.join(', ')+'. Solo análisis de candidatos.' : '';
 const porTicket = new Map(etapas.flatMap(f=>f.tickets.map(k=>[k,f])));
 export function porSpec(ruta) {
   if (!ruta.startsWith('docs/plans/formularios/') || !ruta.endsWith('.md')) return undefined;

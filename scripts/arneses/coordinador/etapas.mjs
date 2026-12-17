@@ -22,7 +22,9 @@ base('VIGENCIA','Vigencias de la cola de salida','',verificada,[475]);
 
 const local = pasos('Cierre local');
 local('AUD','Línea base local de auditoría con pendientes declarados','',verificada,[],undefined,'auditoria-tecnica');
-local('REV-AUD','Reconciliar hallazgos locales y arneses','AUD',curso);
+local('REV-AUD','Auditoría · conciliar hallazgos y confirmar cierre local','AUD',curso);
+local('ARNESES','Arneses · confirmar cobertura y cierre de los controles transversales','',curso);
+local('ASIGNAR','Revisar la cola antes de habilitar nuevos tickets','REV-AUD RABBIT ARNESES');
 local('ACCIONES','Acciones del asistente','BASE12',codigo);
 local('COSTURAS','Costuras de módulos','BASE12',codigo);
 local('EXTERNA','Verificación de la revisión externa','BASE12',codigo);
@@ -44,19 +46,22 @@ local('INTEGRAL','Completar el bloque y sus verificaciones diferidas · decisió
 const mq = pasos('RabbitMQ');
 mq('M1','Transporte y contratos locales','',verificada);
 mq('M2','Convivencia local','M1',verificada);
-mq('M3','Difusiones y recuperación','M2',curso);
+mq('M3','Difusiones y recuperación local con dobles','M2',verificada);
+mq('M3-IA','Conciliar con el proveedor una interrupción anterior al commit','M3',externa);
 mq('M4.7-A','Medición completa del asistente','M2',verificada);
-mq('M4.7-B','Reservas bloqueadas y conciliación','M2');
+mq('M4.7-B','Reservas bloqueadas y conciliación local','M2',verificada);
 mq('M4.7-C','Acceso y entrega del asistente','M4.7-A',verificada);
-mq('M4.7-D','Consumo por destinatario y recuperación individual','M2',curso,[],'10-mensajeria');
-mq('M4','Verificación de entrega por familia','M3 M4.7-B M4.7-C M4.7-D');
-mq('J1','Sustituir búsquedas periódicas por eventos','M4');
+mq('M4.7-D','Consumo por destinatario y recuperación individual','M2',verificada);
+mq('M4','Entrega por familia con proveedores simulados','M3 M4.7-B M4.7-C M4.7-D',verificada);
+mq('J1','Sustituir búsquedas periódicas por eventos','M4',curso,[],'10-mensajeria');
 mq('J2','Separar limpieza y reintento','J1');
 mq('J3','Comprobar la agenda y el reposo','J2');
-mq('RABBIT','Cierre local de mensajería','J3');
-mq('R1','Demostrar independencia del transporte anterior','I2');
-mq('R2','Retirar adaptadores anteriores','R1');
-mq('R3','Retirar estructuras obsoletas después de la convivencia','R2');
+// ADR 0083, enmienda R3. El retiro del transporte local precede al despliegue.
+mq('R1','Corte local de las diez escuchas anteriores','M3',verificada);
+mq('R2','Arranque local sin el entorno de Wolverine','R1',verificada);
+mq('R3','Retiro de Wolverine y comprobación de las diez colas en CI','R2',codigo);
+mq('RABBIT','Confirmar cierre local de mensajería y pendientes de destino','J3 R3',curso);
+mq('RETIRO-BD','Retirar tablas históricas en otra versión tras validar todas las bases','I2 R3');
 
 const t = pasos('Traspaso 22');
 t('T22','Alcance y diseño aprobados','',verificada,[],undefined,'ampliaciones-traspaso-22');
@@ -166,5 +171,31 @@ otros('CONSUMO','Consumo de WhatsApp','E10',pendiente,[807]);
 otros('PASE','Migración de clientes y módulos en uso','E10 MS MARCA',pendiente,[808]);
 otros('BOT','Bot de desarrollo','',curso,[809]);
 otros('IA','Acciones de ABM y reportes semánticos','ACCIONES',pendiente,[334]);
+
+const visual = pasos('Modernización visual');
+// Solo es el estado de revisión de los lienzos. No acredita código ni modifica el orden funcional.
+const familias = {V0:'Suscribirme',V1:'Módulos y suscripciones',V2A:'Usuarios y roles',
+  V2B:'Empresas y organizaciones',V2C:'Configuración y auditoría',V2D:'Plataforma y legales',
+  V2E:'Inicio, navegación y avisos',V2F:'WhatsApp de Plataforma',V2G:'Asistente y campana',
+  V3A:'WhatsApp, Mensajes y Asistente',V3B:'Notificaciones N1–N3'};
+for (const [id,nombre] of Object.entries(familias)) visual(id,'Diseño aprobado · '+nombre,'',verificada);
+visual('V3C','Revisar 21 pares de Notificaciones N4–N6','V3B',curso);
+visual('V3D','Revisar Notificaciones N7–N9','V3C');
+visual('V3-RESTO','Notificaciones N10–N12 y después Soporte S1–S7','V3D');
+visual('V4','Formularios, E26 y biblioteca','V3-RESTO');
+visual('V5','Público, ingreso y cuenta','V4');
+visual('V6','Bases externas, MCP y proveedores','V5');
+
+const piloto = pasos('IA por empresa · propuesta');
+piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);
+piloto('IA-DAB','Contrastar DAB y D3 en el laboratorio aislado de SQL-K0','IA-DISENO T22 MCP');
+piloto('IA-LECTURAS','Contrato de lecturas por empresa y definiciones revisadas','IA-DAB SQL-K1 H01 H07');
+piloto('IA-ROUTER','Validación separada de privacidad, calidad, costo y residencia de OpenRouter','IA-DISENO');
+piloto('IA-REAL','Piloto real con autorización y presupuesto','IA-ROUTER IA-LECTURAS',externa);
+
+const docs = pasos('Documentación');
+docs('MINT','Revisar manual, QA y navegación contra los dos repos','',curso);
+docs('MINT-QA','Validar sitio, enlaces y recorridos de las páginas actualizadas','MINT');
+docs('MINT-PUB','Publicación autorizada y comprobación del sitio','MINT-QA',externa);
 
 export const programa = filas;

@@ -16,6 +16,7 @@ import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
 import { reservas, rutaReserva, incompatibles, ajenas, planificar } from './reservas.mjs';
 import { claves, ordenar } from './cola.mjs';
+import { avisoPausa, pausa } from './programa.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
 import { comprobarBases, conCopia, delimitar } from './alcance.mjs';
 import { revisarEntrega, leerDevolucion, comprobarDevolucion, olvidarDevolucion, cambiosDeCorreccion,
@@ -298,9 +299,13 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
 
 // Serializar operaciones del mismo ticket. Solo tomar el candado común al cambiar
 // el mapa de rutas, nunca mientras se ejecuta o se espera una prueba.
-export async function flujo(roots, args, runner = ejecutarProceso) {
+export async function flujo(roots, args, runner = ejecutarProceso, pendientes = pausa) {
   const [accion,key] = args;
   const ejecutar = () => operar(roots,args,runner);
+  const aviso = avisoPausa(pendientes);
+  if (aviso && accion==='iniciar') throw new Error('No iniciar · '+aviso);
+  if (aviso && accion==='preparar') return await ejecutar()+'\nNo iniciar · '+aviso;
+  if (aviso && accion==='paralelos') return aviso+'\n'+await ejecutar();
   if (['preparar','paralelos','metricas','sincronizar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
     return ejecutar();
   const opciones = {esperaMaxima:15000,cadaCuanto:75};

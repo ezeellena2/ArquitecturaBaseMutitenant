@@ -44,6 +44,17 @@ test('sin bloqueo en Jira, un pedido de soporte igual espera al Centro',()=>{
   assert.deepEqual(r.todos.find(t=>t.key==='KAN-811').etapas,['N12']);
 });
 
+test('las nuevas asignaciones exigen tres cierres y conservan los requisitos técnicos del programa',()=>{
+  const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
+  assert.deepEqual(porId.get('ASIGNAR')?.requiere,['REV-AUD','RABBIT','ARNESES']);
+  assert.ok(porId.get('RABBIT').requiere.includes('R3'));
+  assert.ok(!porId.get('R1').requiere.includes('I2'));
+  assert.ok(porId.get('RETIRO-BD').requiere.includes('I2'));
+  assert.equal(porId.get('V3B').estado,'verificada');
+  assert.ok(porId.has('V3C') && porId.has('MINT') && porId.has('IA-DAB'));
+  assert.ok(!porId.get('IA-ROUTER').requiere.includes('SQL-K0'));
+});
+
 test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no al iniciar KAN-274',()=>{
   const filas=evaluar(programa);
   const inicio=filas.find(f=>f.tickets.includes('KAN-274'));

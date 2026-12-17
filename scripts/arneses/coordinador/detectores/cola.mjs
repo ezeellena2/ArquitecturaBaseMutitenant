@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { git } from '../../comun/git.mjs';
 import { OWNER, REPOS, STATUS } from '../../../../.github/bot/config.mjs';
 import { ordenar } from '../cola.mjs';
+import { avisoPausa } from '../programa.mjs';
 import { sitio } from '../fuentes.mjs';
 
 export const nombre = 'cola';
@@ -68,7 +69,7 @@ export function informe(r, fecha, cortes, referencia) {
   const lineas = ['# Cola de KAN', '', 'Corte importado el ' + fecha + ' · ' + cortes.join(' · '), '',
     r.todos.length + ' tickets sin épicas · ' + r.pendientes.length + ' por hacer · ' +
     r.revision.length + ' en revisión · ' + r.prs.length + ' PR abiertos.', '',
-    'Ejecutá `node scripts/arneses/coordinador/ticket.mjs paralelos` para repartir candidatos. Confirmá estado en Jira, alcance, pruebas y reserva por chat.', ''];
+    avisoPausa() || 'Ejecutá `node scripts/arneses/coordinador/ticket.mjs paralelos` para repartir candidatos. Confirmá estado en Jira, alcance, pruebas y reserva por chat.', ''];
   if (r.antiguo) lineas.push('**Actualizá el corte antes de elegir. La fecha queda fuera de las últimas 24 horas.**', '');
   if (referencia) lineas.push('[Informe de regresiones usado para desempatar](' + referencia +
     '). Confirmá la versión probada antes de programar.', '');
@@ -96,6 +97,7 @@ export async function detectar(ctx) {
   const local = await inspeccionar(ctx.raices);
   const evidencia = await regresiones(ctx);
   const r = ordenar(datos, { ...local, fallos:evidencia.fallos });
+  if (avisoPausa()) ctx.avisar(avisoPausa());
   const ruta = join(ctx.raiz, dir, 'cola.md');
   await writeFile(ruta, informe(r, datos.fecha, local.cortes, evidencia.enlace));
   ctx.avisar(datos.fecha + ' · ' + r.todos.length + ' sin épicas · ' + r.pendientes.length +

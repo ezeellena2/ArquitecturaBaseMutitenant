@@ -94,9 +94,22 @@ async function entorno(t) {
   const corte = (d = preparar([incidencia(90001,'10000',['ReadingService.cs'])],[])) =>
     poner('back/.local/arneses/coordinador/entrada.json',JSON.stringify(d));
   await corte();
-  const ejecutar = (args, runner) => flujo(roots,args,runner);
+  // Estos repos temporales representan una cola abierta tras los cierres del programa.
+  const ejecutar = (args, runner) => flujo(roots,args,runner,[]);
   return {ejecutar, poner, corte, roots};
 }
+
+test('pausa general: permite consultar y terminar reservas previas, impide iniciar incluso una devolución',async t=>{
+  const {roots,ejecutar}=await entorno(t);
+  const consultar=(...args)=>flujo(roots,args,undefined,['REV-AUD','RABBIT','ARNESES']);
+  assert.match(await consultar('preparar',key,service),/No iniciar .*REV-AUD.*RABBIT.*ARNESES/);
+  assert.match(await consultar('paralelos'),/pausa.*REV-AUD.*RABBIT.*ARNESES/i);
+  for (const motivo of ['REV-AUD','RABBIT','ARNESES'])
+    await assert.rejects(flujo(roots,['iniciar',key,service],undefined,[motivo]),new RegExp(motivo));
+  await assert.rejects(consultar('iniciar',key,'--devolucion=1'),/pausa/i);
+  await ejecutar(['iniciar',key,service]);
+  assert.match(await consultar('liberar',key),/liberada/);
+});
 
 test('el programa frena un inicio de Soporte sin tocar la reserva ni depender de enlaces Jira',async t=>{
   const {ejecutar,corte,roots}=await entorno(t);

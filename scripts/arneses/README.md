@@ -62,6 +62,8 @@ La cola conserva por separado los bloqueos de Jira y los del programa. La compar
 
 ## Cómo elegir el siguiente arreglo
 
+El hito `ASIGNAR` de [etapas.mjs](coordinador/etapas.mjs) exige los cierres explícitos de Auditoría local (`REV-AUD`), RabbitMQ local (`RABBIT`) y Arneses (`ARNESES`). Mientras falte alguno, `preparar` y `paralelos` permiten analizar, e `iniciar` rechaza toda reserva nueva, incluidas las devoluciones. Las reservas existentes conservan sus controles y la posibilidad de entregar o liberar. Actualizá los estados con evidencia de cada cierre. Al quedar los tres verificados, siguen vigentes los controles propios de cada ticket.
+
 Desde la raíz del back, con `JIRA_EMAIL`, `JIRA_TOKEN` y `GITHUB_TOKEN` en el entorno y acceso de lectura a KAN y ambos repos, corré
 
 ```bash
