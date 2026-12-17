@@ -21,3 +21,6 @@ ee2990ceef0f42cef088aab4c1c8cf3dee46078d:docs/reviews/2026-10-10-etapa-8-cuentas
 ce1494d7f620e0e152a12fde2c8d2eeea5b791e6:docs/reviews/2026-10-09-etapa-8b-contrato.md:generic-api-key:92
 633d5501fa03843ec24f20f0b19b8f1a6b92ee9b:docs/reviews/2026-10-09-etapa-8-coordinacion.md:generic-api-key:16
 0374aede0f50d90dedcaefa5f1eb917904ea1cfd:docs/reviews/2026-10-09-etapa-8-prueba-integral.md:generic-api-key:46
+
+# El argumento de prueba --devolucion=1 junto a la clave del ticket ficticio KAN-90001.
+01e53dccb88f5a8925f67eeb48ea2c60eacd1cd2:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:109

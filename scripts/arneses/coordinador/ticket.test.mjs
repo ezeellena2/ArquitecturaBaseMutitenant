@@ -106,7 +106,8 @@ test('pausa general: permite consultar y terminar reservas previas, impide inici
   assert.match(await consultar('paralelos'),/pausa.*REV-AUD.*RABBIT.*ARNESES/i);
   for (const motivo of ['REV-AUD','RABBIT','ARNESES'])
     await assert.rejects(flujo(roots,['iniciar',key,service],undefined,[motivo]),new RegExp(motivo));
-  await assert.rejects(consultar('iniciar',key,'--devolucion=1'),/pausa/i);
+  const vuelta = '--devolucion=1';
+  await assert.rejects(consultar('iniciar',key,vuelta),/pausa/i);
   await ejecutar(['iniciar',key,service]);
   assert.match(await consultar('liberar',key),/liberada/);
 });
