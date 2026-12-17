@@ -299,14 +299,49 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_single_signal_continues_past_fifty_requests_without_a_timer()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var queue = new NoOpMessageQueue();
+        await using var host = isolated.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IMessageQueue>(queue)));
+        await using var seed = host.Services.CreateAsyncScope();
+        var services = seed.ServiceProvider;
+        var repo = services.GetRequiredService<IAccountRecoveryRepository>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            for (var index = 0; index < 51; index++)
+                repo.Add(AccountRecoveryRequest.Submit(Guid.NewGuid(), LoginMethodType.Email, "old@example.test",
+                    Email.Create($"new{index}@example.test").Value, null, now));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+
+        for (var pass = 0; pass < 2; pass++)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var consumer = scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
+            Assert.True((await consumer.ConsumeAsync(new NotifyAccountRecovery(), Ct)).IsSuccess);
+            Assert.Equal(1, queue.Continuations);
+        }
+        Assert.Equal(51, await services.GetRequiredService<ApplicationDbContext>().AccountRecoveryNotices.CountAsync(Ct));
+    }
+
+    [Fact]
     public async Task Two_concurrent_consumers_leave_a_single_account_notice()
     {
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<AccountRecoveryNotice>().Any());
         await using var manualQueueHost = factory.WithWebHostBuilder(builder =>
+        {
+            hold.Install(builder);
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
                 services.AddScoped<IMessageQueue, NoOpMessageQueue>();
-            }));
+            });
+        });
         using var person = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, person, Ct);
         using var anonymous = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
@@ -319,11 +354,13 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         var firstConsumer = firstScope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
         var secondConsumer = secondScope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
 
-        var results = await Task.WhenAll(
-            firstConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct),
-            secondConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct));
+        var (first, second) = await hold.RaceAsync(manualQueueHost.Services,
+            () => firstConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct),
+            () => secondConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct), Ct);
 
-        Assert.All(results, result => Assert.True(result.IsSuccess));
+        Assert.True((await first).IsSuccess);
+        Assert.True((await second).IsSuccess);
+        Assert.True(hold.SecondWaited);
         await using var verifyScope = factory.Services.CreateAsyncScope();
         var warning = Assert.Single(await EmailsToAsync(verifyScope.ServiceProvider, account.Email.Value, before));
         Assert.Equal("Alguien pidió recuperar tu cuenta", warning.Subject);
@@ -423,9 +460,14 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
 
     private sealed class NoOpMessageQueue : IMessageQueue
     {
+        public int Continuations { get; private set; }
+
         public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
-            where TMessage : class, IQueuedMessage =>
-            Task.CompletedTask;
+            where TMessage : class, IQueuedMessage
+        {
+            if (message is NotifyAccountRecovery) Continuations++;
+            return Task.CompletedTask;
+        }
 
         public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
             where TMessage : class, IQueuedMessage =>

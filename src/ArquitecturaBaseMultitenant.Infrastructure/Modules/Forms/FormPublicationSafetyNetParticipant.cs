@@ -19,18 +19,13 @@ internal sealed partial class FormPublicationSafetyNetParticipant(
 
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var readyBeforeUtc = startedAtUtc ?? nowUtc - MinimumReadyAge;
-        var repository = scope.ServiceProvider.GetRequiredService<IFormPublicationRepository>();
-        var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, readyBeforeUtc, BatchSize, cancellationToken);
-        if (rescuableIds.Count == 0)
-        {
-            return;
-        }
-
-        var enqueued = await scope.ServiceProvider.GetRequiredService<IFormPublicationExecutionService>()
-            .EnqueueRescueAsync(rescuableIds, cancellationToken);
+        var enqueued = await StartupRecovery.RunAsync(scopes, BatchSize,
+            (services, after, ct) => services.GetRequiredService<IFormPublicationRepository>()
+                .ListRescuableAsync(nowUtc, readyBeforeUtc, after, BatchSize, ct),
+            (services, ids, ct) => services.GetRequiredService<IFormPublicationExecutionService>()
+                .EnqueueRescueAsync(ids, ct), cancellationToken);
         if (enqueued.IsFailure)
         {
             LogFailed(logger, enqueued.Error.Code);

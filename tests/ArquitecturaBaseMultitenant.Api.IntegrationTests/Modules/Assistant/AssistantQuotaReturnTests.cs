@@ -156,7 +156,7 @@ public sealed class AssistantQuotaReturnTests
         }
         using var reading = factory.Services.CreateScope();
         var repository = reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
-        var ready = await repository.ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct);
+        var ready = (await repository.ListRescuableAsync(nowUtc, nowUtc, null, 4, Ct)).Select(row => row.Id).ToArray();
         Assert.Equal(ids.Take(4), ready);
 
         // Si toda la primera página ya tiene aviso, el rescate igual debe alcanzar la siguiente.
@@ -167,7 +167,7 @@ public sealed class AssistantQuotaReturnTests
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(queued.IsSuccess, queued.Error.Code);
-        Assert.Equal(ids.Skip(4), await repository.ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct));
+        Assert.Equal(ids.Skip(4), (await repository.ListRescuableAsync(nowUtc, nowUtc, null, 4, Ct)).Select(row => row.Id));
     }
 
     private static async Task<(Guid TurnId, AssistantSseTestReader Stream)> OpenTurnAsync(AssistantTurnTestSession session)

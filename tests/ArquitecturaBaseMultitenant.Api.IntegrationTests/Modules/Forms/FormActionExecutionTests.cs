@@ -498,10 +498,12 @@ public sealed partial class FormActionExecutionTests(ApiFactory factory)
             var now = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var cutoffUtc = now.AddMinutes(1);
             Assert.DoesNotContain(tenantId, await repository.ListOrganizationsWithReadyActionsAsync(cutoffUtc,
-                now, [FormRuleActionKind.BuildPdf], 100, Ct));
+                now, [FormRuleActionKind.BuildPdf], Guid.Empty, 100, Ct));
             await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: true);
             Assert.Contains(tenantId, await repository.ListOrganizationsWithReadyActionsAsync(cutoffUtc,
-                now, [FormRuleActionKind.BuildPdf], 100, Ct));
+                now, [FormRuleActionKind.BuildPdf], Guid.Empty, 100, Ct));
+            Assert.DoesNotContain(tenantId, await repository.ListOrganizationsWithReadyActionsAsync(cutoffUtc,
+                now, [FormRuleActionKind.BuildPdf], tenantId, 100, Ct));
         }
 
         await DeliverAsync(host.Services, tenantId, actions[0].Id);

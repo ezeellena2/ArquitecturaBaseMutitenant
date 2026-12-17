@@ -11,5 +11,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 public interface IWhatsAppInboundDrainService : IQueuedMessageConsumer<DrainWhatsAppInbound>
 {
     /// <summary>Encola una señal <see cref="DrainWhatsAppInbound"/> en su propia unidad de trabajo.</summary>
-    Task<Result> EnqueueSignalAsync(CancellationToken cancellationToken);
+    Task<Result> EnqueueSignalAsync(TimeSpan delay, CancellationToken cancellationToken);
 }

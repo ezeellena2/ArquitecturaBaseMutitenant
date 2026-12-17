@@ -72,20 +72,15 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
             .Take(limit).Select(action => new FormActionReadyRow(action.Id,
                 action.State == FormActionExecutionState.Done ? FormActionExecutionState.Failed : action.State)).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<Guid>> ListDormantReadyAsync(DateTime createdBeforeUtc,
-        IReadOnlyCollection<FormRuleActionKind> supported, int limit, CancellationToken ct) =>
-        await Ready(createdBeforeUtc, supported).Where(action => action.NextAttemptAtUtc == null)
-            .OrderBy(action => action.CreatedAtUtc).ThenBy(action => action.Id).Take(limit).Select(action => action.Id).ToListAsync(ct);
-
     public async Task<IReadOnlyList<Guid>> ListDormantPageAsync(DateTime activatedAtUtc, IReadOnlyCollection<FormRuleActionKind> supported,
         Guid after, int take, CancellationToken ct) =>
         await Ready(activatedAtUtc, supported).Where(action => action.NextAttemptAtUtc == null && action.Id.CompareTo(after) > 0)
             .OrderBy(action => action.Id).Take(take).Select(action => action.Id).ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, int limit,
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, Guid after, int limit,
         CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"SELECT tenant.list_organizations_with_due_form_actions({dueBeforeUtc}, {nowUtc}, {limit}) AS \"Value\"").ToListAsync(ct);
+            $"SELECT tenant.list_organizations_with_due_form_actions({dueBeforeUtc}, {nowUtc}, {after}, {limit}) AS \"Value\"").ToListAsync(ct);
 
     public async Task<OrganizationTurnItem?> ClaimNextDueAsync(DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct)
     {
@@ -131,11 +126,11 @@ internal sealed class FormActionRepository(ApplicationDbContext context, ITenant
     }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReadyActionsAsync(DateTime createdBeforeUtc, DateTime nowUtc,
-        IReadOnlyCollection<FormRuleActionKind> supported, int limit, CancellationToken ct)
+        IReadOnlyCollection<FormRuleActionKind> supported, Guid after, int limit, CancellationToken ct)
     {
         var kinds = supported.Select(kind => (short)kind).ToArray();
         return await context.Database.SqlQuery<Guid>(
-            $"SELECT tenant.list_organizations_with_pending_form_actions({createdBeforeUtc}, {nowUtc}, {kinds}, {limit}) AS \"Value\"")
+            $"SELECT tenant.list_organizations_with_pending_form_actions({createdBeforeUtc}, {nowUtc}, {kinds}, {after}, {limit}) AS \"Value\"")
             .ToListAsync(ct);
     }
 

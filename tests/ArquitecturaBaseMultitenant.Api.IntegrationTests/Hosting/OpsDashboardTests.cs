@@ -57,9 +57,8 @@ public sealed partial class OpsDashboardTests(ApiFactory factory) : IDisposable
 
             if (path == "/ops/hangfire/recurring")
             {
-                var safetyNet = Assert.Single(html.Split("</tr>", StringSplitOptions.RemoveEmptyEntries),
-                    row => row.Contains("platform.background-safety-net", StringComparison.Ordinal));
-                Assert.Contains("*/15 * * * *", WebUtility.HtmlDecode(safetyNet), StringComparison.Ordinal);
+                Assert.DoesNotContain("platform.background-safety-net", html, StringComparison.Ordinal);
+                Assert.Contains("files.safety-net", html, StringComparison.Ordinal);
             }
 
             var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));

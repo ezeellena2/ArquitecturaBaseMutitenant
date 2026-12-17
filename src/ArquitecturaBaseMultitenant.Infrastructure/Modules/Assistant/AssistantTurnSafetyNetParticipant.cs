@@ -20,18 +20,13 @@ internal sealed partial class AssistantTurnSafetyNetParticipant(
 
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var createdBeforeUtc = startedAtUtc ?? nowUtc - MinimumAge;
-        var repository = scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
-        var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, createdBeforeUtc, BatchSize, cancellationToken);
-        if (rescuableIds.Count == 0)
-        {
-            return;
-        }
-
-        var enqueued = await scope.ServiceProvider.GetRequiredService<IAssistantTurnExecutionService>()
-            .EnqueueRescueAsync(rescuableIds, cancellationToken);
+        var enqueued = await StartupRecovery.RunAsync(scopes, BatchSize,
+            (services, after, ct) => services.GetRequiredService<IAssistantTurnRepository>()
+                .ListRescuableAsync(nowUtc, createdBeforeUtc, after, BatchSize, ct),
+            (services, ids, ct) => services.GetRequiredService<IAssistantTurnExecutionService>()
+                .EnqueueRescueAsync(ids, ct), cancellationToken);
         if (enqueued.IsFailure)
         {
             LogFailed(logger, enqueued.Error.Code);

@@ -18,20 +18,13 @@ public interface IFormActionRepository
     Task<IReadOnlyList<FormActionReadyRow>> ListReadyAsync(DateTime? createdBeforeUtc, IReadOnlyCollection<FormRuleActionKind> supported,
         int limit, CancellationToken ct);
     Task<IReadOnlyList<Guid>> ListOrganizationsWithReadyActionsAsync(DateTime createdBeforeUtc, DateTime nowUtc,
-        IReadOnlyCollection<FormRuleActionKind> supported, int limit, CancellationToken ct);
-
-    /// <summary>
-    /// Las listas de <see cref="ListReadyAsync"/> que no esperan su turno (<c>NextAttemptAtUtc</c> nula): las de antes de la
-    /// migración y las que la versión anterior despertó solo con su sobre (ADR 0060). El rescate las despierta.
-    /// </summary>
-    Task<IReadOnlyList<Guid>> ListDormantReadyAsync(DateTime createdBeforeUtc, IReadOnlyCollection<FormRuleActionKind> supported,
-        int limit, CancellationToken ct);
+        IReadOnlyCollection<FormRuleActionKind> supported, Guid after, int limit, CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListDormantPageAsync(DateTime activatedAtUtc, IReadOnlyCollection<FormRuleActionKind> supported,
         Guid after, int take, CancellationToken ct);
 
     /// <summary>Las organizaciones activas con Formularios y alguna acción vencida hace más de <paramref name="dueBeforeUtc"/> (ADR 0080 §4).</summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, int limit, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithDueActionsAsync(DateTime dueBeforeUtc, DateTime nowUtc, Guid after, int limit, CancellationToken ct);
 
     /// <summary>
     /// Reclama la acción vencida más vieja del alcance activo con <c>FOR NO KEY UPDATE SKIP LOCKED</c> y corre su próxima vez a

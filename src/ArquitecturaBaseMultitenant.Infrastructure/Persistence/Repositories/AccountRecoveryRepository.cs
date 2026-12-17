@@ -48,12 +48,13 @@ internal sealed class AccountRecoveryRepository(ApplicationDbContext context) : 
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         context.RequireTransaction();
+        // La última señal no puede dar por atendido un pedido mientras otra transacción podría revertirlo.
         var candidates = await context.AccountRecoveryRequests.FromSqlInterpolated($"""
             SELECT request.*, request.xmin FROM platform."AccountRecoveryRequests" AS request
             WHERE NOT EXISTS (SELECT 1 FROM platform."AccountRecoveryNotices" AS notice WHERE notice."Id" = request."Id")
             ORDER BY request."CreatedAtUtc", request."Id"
             LIMIT {limit}
-            FOR UPDATE OF request SKIP LOCKED
+            FOR UPDATE OF request
             """).ToListAsync(cancellationToken);
         // READ COMMITTED: otra tanda puede haber confirmado una marca después del snapshot del SELECT anterior,
         // sin editar el pedido. Releer las marcas con los locks ya tomados evita preparar otra vez ese aviso.

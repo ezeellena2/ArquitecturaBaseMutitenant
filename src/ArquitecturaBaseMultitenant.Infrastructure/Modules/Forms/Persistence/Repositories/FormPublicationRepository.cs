@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
@@ -30,15 +31,20 @@ internal sealed class FormPublicationRepository(
         return work is null ? null : ToWorkRow(work);
     }
 
-    public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime nowUtc, DateTime readyBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        return await ReadyWorks(nowUtc, checkDueBeforeUtc: readyBeforeUtc)
-            .Where(work => !DispatchFunctions.HasWorkSignal(FormsModule.PublicationQueue, work.Id))
-            .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
-            .ThenBy(work => work.Id)
-            .Take(take)
-            .Select(work => work.Id)
+        var ready = ReadyWorks(nowUtc, checkDueBeforeUtc: readyBeforeUtc)
+            .Where(work => !DispatchFunctions.HasWorkSignal(FormsModule.PublicationQueue, work.Id));
+        if (after is not null)
+        {
+            ready = ready.Where(work => (work.NextCheckAtUtc ?? DateTime.MinValue) > after.ReadyAtUtc
+                || ((work.NextCheckAtUtc ?? DateTime.MinValue) == after.ReadyAtUtc && work.Id.CompareTo(after.Id) > 0));
+        }
+
+        return await ready.OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
+            .ThenBy(work => work.Id).Take(take)
+            .Select(work => new RecoveryPosition(work.Id, work.NextCheckAtUtc ?? DateTime.MinValue, false))
             .ToArrayAsync(ct);
     }
 

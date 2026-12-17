@@ -26,8 +26,20 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
              && message.NextAttemptAtUtc <= untilUtc
          select message.NextAttemptAtUtc).MinAsync(ct);
 
-    public Task<bool> HasClaimableInboundAsync(DateTime nowUtc, CancellationToken ct) =>
-        FilterClaimableInbound(context.Set<WhatsAppMessage>().AsNoTracking(), nowUtc).AnyAsync(ct);
+    public Task<DateTime?> FindInboundWakeupAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        var pending = PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking());
+        return pending.Where(row => row.NextAttemptAtUtc <= nowUtc)
+            .Where(row => row.ContactId == null || row.ProtectedFlowResponse != null
+                || (row.EventType != WhatsAppMessage.InboundEventType && row.EventType != WhatsAppMessage.EchoEventType)
+                || !pending.Any(previous => previous.PhoneNumberId == row.PhoneNumberId && previous.ContactId == row.ContactId
+                    && previous.ProtectedFlowResponse == null
+                    && (previous.EventType == WhatsAppMessage.InboundEventType || previous.EventType == WhatsAppMessage.EchoEventType)
+                    && (previous.ReceivedAtUtc < row.ReceivedAtUtc || (previous.ReceivedAtUtc == row.ReceivedAtUtc
+                        && (previous.OccurredAtUtc < row.OccurredAtUtc || (previous.OccurredAtUtc == row.OccurredAtUtc
+                            && previous.Id.CompareTo(row.Id) < 0))))))
+            .MinAsync(row => row.LeaseUntilUtc > nowUtc ? row.LeaseUntilUtc : (DateTime?)nowUtc, ct);
+    }
 
     public async Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct)
     {
@@ -37,6 +49,10 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
     }
 
     private static IQueryable<WhatsAppMessage> FilterClaimableInbound(IQueryable<WhatsAppMessage> query, DateTime nowUtc) =>
+        PendingInbound(query).Where(value => value.NextAttemptAtUtc <= nowUtc
+            && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc));
+
+    private static IQueryable<WhatsAppMessage> PendingInbound(IQueryable<WhatsAppMessage> query) =>
         query.Where(value =>
             ((value.Direction == WhatsAppMessageDirection.Inbound && value.EventType == WhatsAppMessage.InboundEventType)
                 || (value.Direction == WhatsAppMessageDirection.Outbound && (value.EventType == WhatsAppMessage.EchoEventType
@@ -44,9 +60,7 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                     || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
                     || value.EventType == WhatsAppMessage.DeliveryReadEventType)))
             && value.ProcessedAtUtc == null
-            && value.NextAttemptAtUtc != null
-            && value.NextAttemptAtUtc <= nowUtc
-            && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc));
+            && value.NextAttemptAtUtc != null);
 
     public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit,
         IReadOnlyCollection<Guid> excludedIds, CancellationToken ct)

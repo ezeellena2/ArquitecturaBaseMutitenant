@@ -121,8 +121,10 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.Equal(0, await TurnsAsync(host, tenantId));
     }
 
-    [Fact]
-    public async Task One_activation_resumes_101_actions_and_pages_publications_across_hosts()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_activation_resumes_101_actions_and_pages_publications_across_hosts(bool startup)
     {
         // Sin rescate al arrancar la segunda copia ni por calendario. Solo escucha RabbitMQ.
         await using var isolated = new ApiFactory { BackgroundJobs = false };
@@ -163,15 +165,25 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct));
 
-        await InTenantAsync(producer, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        if (startup)
         {
-            foreach (var observer in sp.GetServices<IModuleActivationObserver>())
-                await observer.OnModuleActivatedAsync(tenantId, "forms", ct);
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, Ct));
+            await using var scope = producer.Services.CreateAsyncScope();
+            foreach (var participant in scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>()
+                .Where(item => item is FormActionSafetyNetParticipant or FormPublicationSafetyNetParticipant))
+                await participant.RunAsync(nowUtc, Ct);
+        }
+        else
+        {
+            await InTenantAsync(producer, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                foreach (var observer in sp.GetServices<IModuleActivationObserver>())
+                    await observer.OnModuleActivatedAsync(tenantId, "forms", ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct));
+        }
         Assert.Equal(100, await DueAsync(producer, tenantId));
         Assert.Equal(1, await TurnsAsync(producer, tenantId));
-        Assert.Equal(100, await PublicationCountAsync());
+        Assert.Equal(startup ? 101 : 100, await PublicationCountAsync());
         var resume = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.resume-activation", Ct));
         Assert.Equal(tenantId, resume.TenantId);
         Assert.Null(resume.DeliveryAt);
@@ -188,7 +200,8 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
         Assert.Equal(0, await DueAsync(producer, tenantId));
         var scheduled = (await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct))
             .Where(row => row.DeliveryAt.HasValue).Select(row => row.DeliveryAt!.Value);
-        Assert.InRange(Assert.Single(scheduled), dueUtc.AddSeconds(-5), dueUtc.AddSeconds(5));
+        if (startup) Assert.Empty(scheduled);
+        else Assert.InRange(Assert.Single(scheduled), dueUtc.AddSeconds(-5), dueUtc.AddSeconds(5));
 
         // Un sobre demorado no reabre un módulo que Plataforma volvió a apagar.
         await FormPublicationExecutionTests.SetFormsEnabledAsync(producer.Services, tenantId, enabled: false);

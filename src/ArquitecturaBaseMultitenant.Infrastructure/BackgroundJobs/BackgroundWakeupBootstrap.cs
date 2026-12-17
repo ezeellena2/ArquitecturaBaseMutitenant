@@ -10,9 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Despertador de un solo paso al arrancar el host (enmienda 2026-12-08 a ADR 0076, KAN-472): reencola en RabbitMQ cualquier
 /// trabajo pendiente o con lease vencido que hubiera quedado sin sobre tras una caída abrupta o un reinicio de todas las réplicas,
-/// sin ningún bucle periódico propio. No frena el arranque (KAN-712): corre en segundo plano y toma el mismo lock que la red
-/// periódica (<see cref="BackgroundSafetyNetJob"/>), así que entre las copias que arrancan juntas corre una sola y las demás
-/// la saltean.
+/// sin frenar el arranque. Un lock compartido evita que dos copias hagan la pasada al mismo tiempo.
 /// </summary>
 internal sealed partial class BackgroundWakeupBootstrap(
     IServiceScopeFactory scopes,

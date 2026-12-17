@@ -35,11 +35,11 @@ internal sealed class WhatsAppInboundDrainService(
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
-    public Task<Result> EnqueueSignalAsync(CancellationToken cancellationToken) =>
+    public Task<Result> EnqueueSignalAsync(TimeSpan delay, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "EnqueueWhatsAppInboundDrainSignal", () =>
             unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await queue.SendAsync(new DrainWhatsAppInbound(null), ct);
+                await queue.SendAsync(new DrainWhatsAppInbound(), delay, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 }

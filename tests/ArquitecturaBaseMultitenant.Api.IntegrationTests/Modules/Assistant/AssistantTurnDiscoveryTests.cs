@@ -38,7 +38,8 @@ public sealed class AssistantTurnDiscoveryTests
         var now = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var missing = Guid.NewGuid();
         var firstTenant = Guid.NewGuid();
-        using var scope = factory.Services.CreateScope();
+        await using var producer = factory.WithWebHostBuilder(builder => builder.UseSetting("Assistant:TurnWorkerEnabled", "false"));
+        using var scope = producer.Services.CreateScope();
         var services = scope.ServiceProvider;
         const ArquitecturaBaseMultitenant.Domain.Tenancy.TenantKind kind = ArquitecturaBaseMultitenant.Domain.Tenancy.TenantKind.Business;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
@@ -59,10 +60,14 @@ public sealed class AssistantTurnDiscoveryTests
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.Error.Code);
         var repo = services.GetRequiredService<IAssistantTurnRepository>();
-        var batch = await repo.ListRescuableIdsAsync(now, now.AddMinutes(-1), 250, Ct);
+        var batch = await repo.ListRescuableAsync(now, now.AddMinutes(-1), null, 250, Ct);
         Assert.Equal(250, batch.Count);
-        Assert.Equal(missing, batch[0]);
+        Assert.Equal(missing, batch[0].Id);
         Assert.Equal(250, batch.Distinct().Count());
+
+        var rescue = ActivatorUtilities.CreateInstance<ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnSafetyNetParticipant>(services);
+        await rescue.RunAsync(now, Ct);
+        Assert.Empty(await repo.ListRescuableAsync(now, now, null, 250, Ct));
     }
 
     [Fact]

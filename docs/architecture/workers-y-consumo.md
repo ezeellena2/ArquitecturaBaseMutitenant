@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **21 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
+Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **20 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
 
 ## 1. Qué estamos contando
 
@@ -23,15 +23,17 @@ Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos 
 
 | Actividad en 24 horas | Una copia | Tres copias |
 |---|---:|---:|
-| Horarios previstos entre todas las copias | 1.182 | 1.182 |
+| Horarios previstos entre todas las copias | 1.086 | 1.086 |
 | Pasadas de difusiones incluidas en esos horarios | 288 | 288 |
 | Pasadas de recuperación general incluidas en esos horarios | 96 | 96 |
 | Pasadas programadas para rescatar turnos de WhatsApp o descargas de chat | 0 | 0 |
 | Búsquedas SQL periódicas del transporte en colas vacías | 0 | 0 |
 
-El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, uno cada diez, seis cada quince, siete por hora y seis diarios. Suman 1.182 horarios por día o 35.460 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
+El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, uno cada diez, cinco cada quince, siete por hora y seis diarios. Suman 1.086 horarios por día o 32.580 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
-**Sí quedan consultas periódicas.** `whatsapp.broadcast` busca difusiones pendientes cada cinco minutos cuando el procesamiento y las claves están habilitados. `platform.background-safety-net` revisa varios procesos de negocio cada quince. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos. Esos cuatro casos ya no tienen horarios de rescate propios.
+El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada de WhatsApp, avisos de cuenta, Asistente y Formularios. Cada lote continúa por evento o por la fecha del trabajo pendiente.
+
+**Sí quedan consultas periódicas.** Por ejemplo, `whatsapp.broadcast` busca difusiones pendientes cada cinco minutos cuando el procesamiento y las claves están habilitados. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos.
 
 Hangfire también consulta su almacenamiento. La [configuración inicial](../../src/ArquitecturaBaseMultitenant.Api/appsettings.json) fija 30 segundos para la cola de Hangfire, 60 para su programador y 30 para el latido y la revisión de cancelaciones. Mientras se ejecuta un trabajo, `ScheduledJobLocks` comprueba cada cinco segundos con `SELECT 1` que siga viva la conexión que mantiene su bloqueo. A esto se suman las [pruebas de salud](../despliegue/salud-y-ops.md) y las comunicaciones de mantenimiento de conexiones. Las cifras de horarios no cuentan sentencias SQL.
 

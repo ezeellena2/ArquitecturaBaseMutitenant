@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -45,7 +46,8 @@ internal sealed class WhatsAppInboundDrain(
             await using var scope = scopes.CreateAsyncScope();
             if (scope.ServiceProvider.GetService<IWhatsAppInboundDrainService>() is { } service)
             {
-                await service.EnqueueSignalAsync(cancellationToken);
+                var queued = await service.EnqueueSignalAsync(TimeSpan.Zero, cancellationToken);
+                if (queued.IsFailure) throw new InvalidOperationException(queued.Error.Code);
             }
         }
     }
@@ -69,9 +71,7 @@ internal sealed class WhatsAppInboundDrain(
     private async Task<bool> RunPassAsync(Func<bool> shouldCutOff, CancellationToken ct)
     {
         if (!await keyRings.AllMatchAsync(ct))
-        {
-            return false;
-        }
+            throw new InvalidOperationException("WhatsApp inbound keys changed after dispatch.");
 
         for (var batch = 0; batch < MaxBatchesPerIteration && !ct.IsCancellationRequested; batch++)
         {
@@ -83,7 +83,21 @@ internal sealed class WhatsAppInboundDrain(
             var (claimed, _) = await ProcessBatchCoreAsync(shouldCutOff, ct);
             if (claimed < BatchSize)
             {
-                return shouldCutOff() && claimed > 0;
+                if (shouldCutOff() && claimed > 0) return true;
+                if (_gate.AnotherPassRequested) return false;
+
+                // SKIP LOCKED puede ocultar la última fila. Solo se comprueba al terminar una señal real.
+                await using var scope = scopes.CreateAsyncScope();
+                var services = scope.ServiceProvider;
+                if (!services.GetServices<IWhatsAppInboundConsumer>().Any()) return false;
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                var next = await services.GetRequiredService<IWhatsAppMessageRepository>().FindInboundWakeupAsync(nowUtc, ct);
+                if (next is null) return false;
+                // Una entrada ya lista quedó bloqueada. Conservar los reintentos acotados de la entrega original.
+                if (next <= nowUtc) throw new InvalidOperationException("WhatsApp inbound work is still locked.");
+                var queued = await services.GetRequiredService<IWhatsAppInboundDrainService>().EnqueueSignalAsync(next.Value - nowUtc, ct);
+                if (queued.IsFailure) throw new InvalidOperationException(queued.Error.Code);
+                return false;
             }
         }
 

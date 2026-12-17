@@ -118,7 +118,7 @@ public sealed partial class FileTransportCutoverTests
         await using var abandon = admin.CreateCommand("""
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
             SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),now()-interval '1 second'
-            FROM dispatch.dispatch_events WHERE queue IN ('outbox','whatsappinbound')
+            FROM dispatch.dispatch_events WHERE queue IN ('outbox','whatsappinbound') OR contract='identity.notify-account-recovery'
                 OR contract IN ('forms.execute-action','whatsapp.trigger-broadcast','whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
                                 'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')
             """);

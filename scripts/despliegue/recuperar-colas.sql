@@ -40,10 +40,11 @@ BEGIN
                           'work','assistant','outbox','whatsappinbound')
           AND e.contract <> 'files.delete-stored-files'
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
+          AND (e.contract <> 'identity.notify-account-recovery' OR (e.queue='work' AND e.tenant_id IS NULL))
           AND f.first_unknown_at IS NULL
           AND (f.status IS NULL OR (f.tenant_id IS NOT DISTINCT FROM e.tenant_id AND (
               f.status='ready' OR (f.status='sending' AND f.lease_expires_at<=statement_timestamp()
-                AND e.contract IN ('messaging.drain-outbox','whatsapp.drain-inbound','forms.execute-action',
+                AND e.contract IN ('identity.notify-account-recovery','messaging.drain-outbox','whatsapp.drain-inbound','forms.execute-action',
                     'whatsapp.download-chat-media','whatsapp.copy-form-action-notices','whatsapp.trigger-broadcast',
                     'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')))))
         FOR UPDATE OF e NOWAIT

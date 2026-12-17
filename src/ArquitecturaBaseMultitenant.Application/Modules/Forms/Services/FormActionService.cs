@@ -108,18 +108,6 @@ internal sealed class FormActionService(
         return sent ? delay : null;
     }
 
-    public async Task<Result> ResumeTurnAsync(DateTime readyBeforeUtc, int limit, CancellationToken ct)
-    {
-        if (_effects.Count == 0 || tenant.TenantId is null || !await module.IsEnabledAsync(ct)) return Result.Success();
-        var dormant = await executions.ListDormantReadyAsync(readyBeforeUtc, _effects.Keys, limit, ct);
-        var (result, _) = await SendTurnAsync("ResumeFormActionTurn", async c =>
-        {
-            if (dormant.Count > 0 && await plan.WakeDormantAsync(dormant, c) is { } woken) return woken;
-            return await executions.FindNextDueAtUtcAsync(c) is { } dueAtUtc ? await plan.SendTurnAsync(c, Wait(dueAtUtc)) : null;
-        }, ct);
-        return result;
-    }
-
     // Un sobre por ejecución de la versión anterior (ADR 0060): solo despierta la fila; el turno hace lo que su estado pida.
     public Task<Result> ConsumeAsync(ReconcileFormAction message, CancellationToken ct) =>
         WakeLegacyAsync(nameof(ReconcileFormAction), message.TenantId, message.ExecutionId, ct);

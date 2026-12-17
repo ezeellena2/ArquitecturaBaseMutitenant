@@ -215,7 +215,7 @@ LEFT JOIN dispatch.dispatch_effects f ON f.origin=e.origin AND f.effect_key=e.ef
 TABLE queue_recovery;
 ```
 
-4. Con las copias aún detenidas ejecutar el [script de recuperación](../../scripts/despliegue/recuperar-colas.sql) en una transacción breve. Si cambió el inventario, hay una reserva vigente, un resultado terminal, un contrato desconocido en revisión o un intento individual interrumpido, excluirlo y conciliarlo aparte. Solo para señales de drenaje y turnos con reserva vencida se permite recuperar la entrega interrumpida. El receptor decide si puede continuar según el presupuesto de intentos. Un ID inválido aborta todo el lote.
+4. Con las copias aún detenidas ejecutar el [script de recuperación](../../scripts/despliegue/recuperar-colas.sql) en una transacción breve. Si cambió el inventario, hay una reserva vigente, un resultado terminal, un contrato desconocido en revisión o un intento individual interrumpido, excluirlo y conciliarlo aparte. Solo para señales de drenaje y turnos con reserva vencida se permite recuperar la entrega interrumpida. Esto incluye `identity.notify-account-recovery` en la cola `work` sin organización. La marca del pedido y la salida se confirman juntas para evitar otro aviso. El receptor decide si puede continuar según el presupuesto de intentos. Un ID inválido aborta todo el lote.
 
 ```sql
 BEGIN;

@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
@@ -10,12 +11,12 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 
 /// <summary>
 /// Toma los pedidos de «Recuperar mi cuenta» cuyo aviso a la cuenta no se resolvió, avisa a la cuenta encontrada (si la
-/// hay) y los marca, en una transacción por tanda. Corre al momento al consumirse <see cref="NotifyAccountRecovery"/> y
-/// cada minuto como rescate; su categoría de logs queda en Warning por el rescate periódico.
+/// hay) y los marca en la misma transacción que la continuación de una tanda completa.
 /// </summary>
 internal sealed class AccountRecoveryNoticeService(
     IAccountRecoveryRepository recoveries,
     AccountRecoveryNotifier messenger,
+    IMessageQueue queue,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ILogger<AccountRecoveryNoticeService> logger) : IAccountRecoveryNoticeService
@@ -44,6 +45,9 @@ internal sealed class AccountRecoveryNoticeService(
                         await messenger.NotifyAccountAsync(userId, recovery.CreatedAtUtc, ct);
                     recoveries.AddAccountNotice(AccountRecoveryNotice.Complete(recovery.Id, nowUtc));
                 }
+
+                if (pending.Count == BatchSize)
+                    await queue.SendAsync(new NotifyAccountRecovery(), ct);
 
                 return pending.Count;
             }, CommitPolicy.OnSuccess, cancellationToken));

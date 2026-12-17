@@ -23,7 +23,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
     private static readonly ExpectedScheduledJob[] CoreScheduledJobs =
     [
         new(AccountDeletionJob.Id, AccountDeletionJob.Cron, typeof(AccountDeletionJob)),
-        new(BackgroundSafetyNetJob.Id, BackgroundSafetyNetJob.Cron, typeof(BackgroundSafetyNetJob)),
+        // El rescate global solo corre al iniciar. No tiene una entrada recurrente.
         new(IdempotencyCleanupJob.Id, IdempotencyCleanupJob.Cron, typeof(IdempotencyCleanupJob)),
         new(IdentityRetentionJob.Id, IdentityRetentionJob.Cron, typeof(IdentityRetentionJob)),
         new(IntegrationCredentialExpiryJob.Id, IntegrationCredentialExpiryJob.Cron, typeof(IntegrationCredentialExpiryJob)),

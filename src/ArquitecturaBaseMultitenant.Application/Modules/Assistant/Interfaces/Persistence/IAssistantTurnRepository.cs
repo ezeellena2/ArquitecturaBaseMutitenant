@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -6,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 
 public interface IAssistantTurnRepository
 {
-    Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct);
+    Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime nowUtc, DateTime createdBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct);
     Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
     /// <summary>El vencimiento del lease de un turno que todavía corre con su lease vivo, o null (KAN-709).</summary>
     Task<DateTime?> FindLiveLeaseExpiryAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);

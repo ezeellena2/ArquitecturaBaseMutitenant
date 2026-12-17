@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using System.Globalization;
 using System.Linq.Expressions;
@@ -36,19 +37,25 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
                 && row.DeadlineAtUtc <= nowUtc
                 && (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running);
 
-    public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime nowUtc, DateTime createdBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        return await db.Set<AssistantTurnWork>().AsNoTracking()
+        var ready = db.Set<AssistantTurnWork>().AsNoTracking()
             .Where(row => row.CreatedAtUtc <= createdBeforeUtc)
             .Where(Ready(nowUtc))
-            .Where(row => !DispatchFunctions.HasWorkSignal(AssistantModule.TurnQueue, row.Id))
-            // Los estacionados ya tienen un despertar al liberarse el cupo. Recuperar primero las señales perdidas.
-            .OrderBy(row => row.QueuedAtUtc != null)
-            .ThenBy(row => row.CreatedAtUtc)
-            .ThenBy(row => row.Id)
-            .Take(take)
-            .Select(row => row.Id)
+            .Where(row => !DispatchFunctions.HasWorkSignal(AssistantModule.TurnQueue, row.Id));
+        if (after is not null)
+        {
+            // Primero los turnos sin aviso, luego los estacionados a la espera de cupo.
+            ready = ready.Where(row => (!after.WaitingForCapacity && row.QueuedAtUtc != null)
+                || ((row.QueuedAtUtc != null) == after.WaitingForCapacity
+                    && (row.CreatedAtUtc > after.ReadyAtUtc
+                        || (row.CreatedAtUtc == after.ReadyAtUtc && row.Id.CompareTo(after.Id) > 0))));
+        }
+
+        return await ready.OrderBy(row => row.QueuedAtUtc != null)
+            .ThenBy(row => row.CreatedAtUtc).ThenBy(row => row.Id).Take(take)
+            .Select(row => new RecoveryPosition(row.Id, row.CreatedAtUtc, row.QueuedAtUtc != null))
             .ToArrayAsync(ct);
     }
 

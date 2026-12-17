@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -11,7 +12,7 @@ public interface IFormPublicationRepository
 {
     Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
-    Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct);
+    Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime nowUtc, DateTime readyBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct);
 
     Task<Guid?> LastOpenWorkIdAsync(DateTime activatedAtUtc, CancellationToken ct);
 

@@ -185,7 +185,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Rescue_job_stays_silent_when_idle_or_leased_and_enqueues_drain_signal_when_claimable_or_lease_expired()
+    public async Task Startup_and_redelivery_wake_an_interrupted_reservation_at_expiry_and_stop_when_idle()
     {
         var phoneNumberId = "drain-rescue-" + Guid.NewGuid().ToString("N")[..12];
         var clock = new FakeTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
@@ -215,7 +215,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         await safetyParticipant.RunAsync(startedAtUtc: null, Ct);
         Assert.Equal(0, recordingQueue.Signals);
 
-        // Fila con lease vigente: todavía no es reclamable -> 0 señales.
+        // Una reserva vigente necesita un aviso para su vencimiento si se interrumpió la copia anterior.
         var seededId = await SeedInboundAsync(host.Services, phoneNumberId, "+5491141000301");
         await using (var claimScope = host.Services.CreateAsyncScope())
         {
@@ -226,18 +226,71 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
 
         clock.Advance(TimeSpan.FromSeconds(30));
         await safetyParticipant.RunAsync(startedAtUtc: null, Ct);
-        Assert.Equal(0, recordingQueue.Signals);
+        Assert.Equal(1, recordingQueue.Signals);
+        Assert.True(recordingQueue.LastDelay > TimeSpan.Zero);
 
-        // Lease vencido: ahora sí es reclamable -> encola 1 señal DrainWhatsAppInbound, y tras drenar vuelve a silencio.
+        // Si la red entrega la última señal antes de que expire la reserva, queda una continuación para esa fecha.
+        await host.Services.GetRequiredService<IWhatsAppInboundDrain>().DrainAsync(Ct);
+        Assert.Equal(2, recordingQueue.Signals);
+        Assert.True(recordingQueue.LastDelay > TimeSpan.Zero);
+
+        // Lease vencido: el aviso de respaldo al arrancar tampoco repite la entrada.
         clock.Advance(TimeSpan.FromMinutes(3));
         await safetyParticipant.RunAsync(startedAtUtc: null, Ct);
-        Assert.Equal(1, recordingQueue.Signals);
+        Assert.Equal(3, recordingQueue.Signals);
 
         Assert.Equal(1, await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct));
         Assert.Equal(1, consumer.Counts[seededId]);
 
         await safetyParticipant.RunAsync(startedAtUtc: null, Ct);
-        Assert.Equal(1, recordingQueue.Signals);
+        Assert.Equal(3, recordingQueue.Signals);
+    }
+
+    [Fact]
+    public async Task A_locked_last_input_or_key_change_cannot_acknowledge_the_only_signal()
+    {
+        var number = "drain-blocked-" + Guid.NewGuid().ToString("N")[..12];
+        var consumer = new CountingInboundConsumer(number);
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        await using var host = isolated.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", number);
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
+            });
+        });
+        var id = await SeedInboundAsync(host.Services, number, "+5491141000310");
+        var unavailable = new WhatsAppInboundDrain(
+            host.Services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new WhatsAppOptions { PhoneNumberId = number, ProcessInboundInBackground = true }),
+            [new UnavailableKeys()], host.Services.GetRequiredService<TimeProvider>(), NullLogger<WhatsAppInboundDrain>.Instance);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unavailable.DrainAsync(Ct));
+
+        var drain = CreateReplicaDrain(host.Services, number);
+        await using (var connection = new Npgsql.NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            await using var command = new Npgsql.NpgsqlCommand(
+                """SELECT "Id" FROM identity."WhatsAppMessages" WHERE "Id"=$1 FOR UPDATE""", connection, transaction);
+            command.Parameters.AddWithValue(id);
+            Assert.Equal(id, await command.ExecuteScalarAsync(Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => drain.DrainAsync(Ct));
+            Assert.Empty(consumer.Counts);
+            await transaction.RollbackAsync(Ct);
+        }
+        await drain.DrainAsync(Ct);
+        await drain.DrainAsync(Ct);
+        Assert.Equal(1, consumer.Counts[id]);
+    }
+
+    private sealed class UnavailableKeys : IKeyRingReadiness
+    {
+        public Task<bool> MatchesAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
     private static WhatsAppInboundDrain CreateReplicaDrain(IServiceProvider services, string phoneNumberId) =>
@@ -374,6 +427,7 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         private int signals;
 
         public int Signals => Volatile.Read(ref signals);
+        public TimeSpan? LastDelay { get; private set; }
 
         public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
             where TMessage : class, IQueuedMessage
@@ -387,7 +441,10 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         }
 
         public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
-            where TMessage : class, IQueuedMessage =>
-            SendAsync(message, cancellationToken);
+            where TMessage : class, IQueuedMessage
+        {
+            LastDelay = delay;
+            return SendAsync(message, cancellationToken);
+        }
     }
 }
