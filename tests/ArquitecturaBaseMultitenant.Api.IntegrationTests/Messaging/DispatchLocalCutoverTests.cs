@@ -147,6 +147,7 @@ public sealed partial class FileTransportCutoverTests
         var denied = await Assert.ThrowsAsync<PostgresException>(() => ChangeRouteAsync(db, script, "work", 2, "pause", ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, denied.SqlState);
         await listener.CloseAsync();
+        await WaitForRouteReleaseAsync(db, "work", ct);
         await ChangeRouteAsync(db, script, "work", 2, "pause", ct);
         await listener.OpenAsync(ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));

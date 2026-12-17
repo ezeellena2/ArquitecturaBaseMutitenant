@@ -53,6 +53,7 @@ public sealed partial class FileTransportCutoverTests
             await plan.ProtectAsync(session, ct);
             await RejectAsync(2, "pause", lineage);
         }
+        await WaitForRouteReleaseAsync(admin, "files", ct);
         await ChangeAsync(2, "pause", lineage);
         await RejectAsync(2, "pause", lineage);
         await using var route = admin.CreateCommand("""
@@ -83,6 +84,17 @@ public sealed partial class FileTransportCutoverTests
             await apply.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
         }
+    }
+
+    // El cierre del cliente puede terminar antes de que PostgreSQL libere el bloqueo de sesión.
+    // Esta única sentencia espera la liberación y su transacción implícita termina antes de la pausa.
+    private static async Task WaitForRouteReleaseAsync(NpgsqlDataSource db, string family, CancellationToken ct)
+    {
+        await using var wait = db.CreateCommand(
+            "SELECT pg_advisory_xact_lock(hashtextextended('dispatch:local:retired:' || $1::text,0))");
+        wait.Parameters.AddWithValue(family);
+        wait.CommandTimeout = 5;
+        await wait.ExecuteNonQueryAsync(ct);
     }
 
     [Theory]
