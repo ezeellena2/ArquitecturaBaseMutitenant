@@ -8,8 +8,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Ejecuta las tandas pendientes de difusiones de la organización al dispararse <see cref="TriggerWhatsAppBroadcast"/> en
-/// Wolverine (KAN-440), reencolando continuación inmediata si quedan más de <see cref="MaxBatchesPerRun"/> tandas.
+/// Ejecuta las tandas pendientes de difusiones de la organización al recibir <see cref="TriggerWhatsAppBroadcast"/>.
+/// Encola una continuación inmediata si quedan más de <see cref="MaxBatchesPerRun"/> tandas.
 /// </summary>
 internal sealed class WhatsAppBroadcastTriggerService(
     IWhatsAppBroadcastDispatchService dispatch,

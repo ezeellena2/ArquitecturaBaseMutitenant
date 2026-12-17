@@ -112,7 +112,8 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             queue: "whatsapp",
-            fairness: QueuedMessageFairness.Bounded("Una señal por difusión programada; los envíos salen por el outbox, que reparte por organización.")),
+            fairness: QueuedMessageFairness.Bounded("Una señal por difusión programada; los envíos salen por el outbox, que reparte por organización."))
+            with { IsDrainSignal = true },
         QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
             DefaultRetries,

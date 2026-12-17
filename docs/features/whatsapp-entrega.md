@@ -48,4 +48,4 @@ Cubre el webhook y la cola de entrada, la salida por el outbox con lo que pasa c
 | `WhatsAppTemplateSyncJob` | diario, 04:55 | sincroniza las plantillas pendientes con Meta, una copia |
 | `WhatsAppMessageRetentionJob` | diario, 03:45 | retención de chats y de la copia técnica |
 
-Los disparos inmediatos son mensajes de Wolverine (`DrainWhatsAppInbound`, `CheckWhatsAppWaitingNotices`, `RunWhatsAppAssistantTurn`, `DownloadChatMedia`, `ResendLostFlowReply`, `SyncWhatsAppTemplates` y las señales de difusiones y retiros); los recurrentes corren una vez entre copias ([trabajos de fondo](../rules/trabajos-de-fondo.md)).
+Los disparos inmediatos usan la ruta de cada familia en RabbitMQ o Wolverine (`DrainWhatsAppInbound`, `CheckWhatsAppWaitingNotices`, `RunWhatsAppAssistantTurn`, `DownloadChatMedia`, `ResendLostFlowReply`, `SyncWhatsAppTemplates` y las señales de difusiones y retiros). Los recurrentes corren una vez entre copias ([trabajos de fondo](../rules/trabajos-de-fondo.md)).

@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Agenda en el outbox transaccional de Wolverine el disparo puntual de una difusión a su <c>ScheduledAtUtc</c> (o de
+/// Agenda en la transacción de la campaña el disparo puntual de una difusión a su <c>ScheduledAtUtc</c> (o de
 /// inmediato si ya le toca salir o se reanudó, KAN-440).
 /// </summary>
 internal sealed class WhatsAppBroadcastTriggerIssuer(

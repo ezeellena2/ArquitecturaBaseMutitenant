@@ -12,7 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -67,7 +67,7 @@ public sealed partial class FileTransportCutoverTests
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        string[] queues = ["outbox", "whatsappinbound", "assistant"];
+        string[] queues = ["outbox", "whatsappinbound", "assistant", "whatsapp"];
         await DeclareQueuesAsync(channel, queues, ct);
         await using var activate = admin.CreateCommand("""
             UPDATE dispatch.routes SET rabbit=true, origin='local', generation=2 WHERE family=ANY($1)
@@ -146,14 +146,27 @@ public sealed partial class FileTransportCutoverTests
             TimeProvider.System.GetUtcNow().UtcDateTime);
         Assert.NotEqual(session.TenantId, tenant);
         timer.Restart();
-        await using (var turn = consumer.Services.CreateAsyncScope())
+        if (!profile)
         {
-            var services = turn.ServiceProvider;
-            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
-            var broadcast = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(ct);
-            var trigger = new TriggerWhatsAppBroadcast(tenant, broadcast.Id, broadcast.ScheduleRevision);
-            Assert.True((await services.GetRequiredService<IWhatsAppBroadcastTriggerService>().ConsumeAsync(trigger, ct)).IsSuccess);
+            var (expired, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(app, true, 1, 0,
+                TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(-2));
+            await TriggerAsync(consumer.Services, expired, ct);
+            await WaitForAsync(admin, $"""
+                SELECT count(*)=2 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
+                USING(origin,effect_key,revision) WHERE e.tenant_id='{expired}' AND e.contract='whatsapp.trigger-broadcast'
+                AND f.status='done'
+                """, null, ct);
+            await using var check = consumer.Services.CreateAsyncScope();
+            using var access = check.ServiceProvider.GetRequiredService<ITenantScope>().Enter(expired);
+            var context = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var campaign = await context.Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(ct);
+            Assert.Equal(WhatsAppBroadcastPauseReason.WindowExpired, campaign.PausedReason);
+            Assert.Empty(http.Sent);
+            await using var notices = admin.CreateCommand("SELECT count(*) FROM platform.\"OutboxMessages\" WHERE \"TenantId\"=$1 AND \"Channel\"='whatsapp'");
+            notices.Parameters.AddWithValue(expired);
+            Assert.Equal(0L, await notices.ExecuteScalarAsync(ct));
         }
+        await TriggerAsync(consumer.Services, tenant, ct);
         await http.Started.Task.WaitAsync(TimeSpan.FromSeconds(45), ct);
         start = timer.ElapsedMilliseconds;
         session.Provider.Release();
@@ -197,8 +210,8 @@ public sealed partial class FileTransportCutoverTests
             WHERE m."TenantId"='{tenant}' AND m."Channel"='whatsapp' AND m."Status"='Sent' AND r."Status"='Sent'
             """, null, ct);
         await WaitForAsync(admin, """
-            SELECT count(DISTINCT e.queue)=3 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
-            USING(origin,effect_key,revision) WHERE e.queue IN ('outbox','whatsappinbound','assistant')
+            SELECT count(DISTINCT e.queue)=4 FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f
+            USING(origin,effect_key,revision) WHERE e.queue IN ('outbox','whatsappinbound','assistant','whatsapp')
             AND f.status='done' AND e.published_at IS NOT NULL
             """, null, ct);
         Assert.Equal(audience, http.Sent.Count);
@@ -353,6 +366,21 @@ public sealed partial class FileTransportCutoverTests
             }, CommitPolicy.OnSuccess, ct);
             Assert.True(saved.IsSuccess);
         }
+    }
+
+    private static async Task TriggerAsync(IServiceProvider root, Guid tenant, CancellationToken ct)
+    {
+        await using var turn = root.CreateAsyncScope();
+        var services = turn.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
+        var broadcast = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking().SingleAsync(ct);
+        var issuer = services.GetRequiredService<WhatsAppBroadcastTriggerIssuer>();
+        var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            await issuer.ScheduleAsync(broadcast, token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct);
+        Assert.True(result.IsSuccess);
     }
 
     private sealed class BroadcastTraffic(int audience) : HttpMessageHandler

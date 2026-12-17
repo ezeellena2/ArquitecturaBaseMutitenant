@@ -37,12 +37,13 @@ BEGIN
               WHERE other.origin=e.origin AND other.effect_key=e.effect_key AND other.revision<>e.revision)
           AND e.queue IN ('forms','formpublications','whatsapp','whatsappassistant','whatsapptranscription',
                           'work','assistant','outbox','whatsappinbound')
-          AND e.contract NOT IN ('whatsapp.trigger-broadcast','files.delete-stored-files')
+          AND e.contract <> 'files.delete-stored-files'
+          AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND f.first_unknown_at IS NULL
           AND (f.status IS NULL OR (f.tenant_id IS NOT DISTINCT FROM e.tenant_id AND (
               f.status='ready' OR (f.status='sending' AND f.lease_expires_at<=statement_timestamp()
                 AND e.contract IN ('messaging.drain-outbox','whatsapp.drain-inbound','forms.execute-action',
-                    'whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
+                    'whatsapp.download-chat-media','whatsapp.copy-form-action-notices','whatsapp.trigger-broadcast',
                     'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')))))
         FOR UPDATE OF e NOWAIT
     )

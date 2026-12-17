@@ -46,11 +46,11 @@ SELECT current_setting('max_connections')::int
 
 El AppHost de desarrollo incluye RabbitMQ. Con `FileDispatch:LocalCutover=true` (predeterminado del AppHost) la API declara las colas del catálogo instalado y activa las rutas iniciales de generación 1 sin origen después de preparar el broker y validar los roles. Solo se admite en Development con recursos locales. El cambio de las rutas iniciales se confirma en una transacción. Un reinicio conserva una ruta revertida. Si falta una familia o tiene otro origen, falla el arranque. La API fuera del AppHost conserva el corte manual por base.
 
-Con todos los módulos, las diez familias pasan a RabbitMQ para las nuevas entregas en una base inicial. El disparo de difusión sigue en Wolverine. También drena el trabajo anterior y los archivos históricos sin revisión en RabbitMQ. Conservar su infraestructura hasta completar el drenaje y la reversión. Al pasar una instalación existente, detener los productores de versiones anteriores al soporte de marcas duraderas antes del primer corte. Mantener consumidores habilitados para todas las familias.
+Con todos los módulos, las diez familias pasan a RabbitMQ para las nuevas entregas en una base inicial. El disparo de difusión sigue la ruta de WhatsApp desde la migración `BroadcastDispatchRoute`. Wolverine drena el trabajo anterior y los archivos históricos sin revisión en RabbitMQ. Conservar su infraestructura hasta completar el drenaje y la reversión. Al pasar una instalación existente, detener los productores de versiones anteriores al soporte de marcas duraderas antes del primer corte. Mantener consumidores habilitados para todas las familias.
 
 ### Escuchas de Wolverine y reversión en el corte local
 
-Después de activar las rutas y antes de inicializar los consumidores, la API hace un inventario de Wolverine en una sola lectura. Puede omitir las escuchas de `files`, `work`, `outbox`, `assistant`, `forms`, `formpublications`, `whatsappassistant`, `whatsappinbound` y `whatsapptranscription` si la ruta local está en RabbitMQ. Las familias nuevas y `whatsapp` conservan la configuración anterior.
+Después de activar las rutas y antes de inicializar los consumidores, la API hace un inventario de Wolverine en una sola lectura. Puede omitir las escuchas de `files`, `work`, `outbox`, `assistant`, `forms`, `formpublications`, `whatsapp`, `whatsappassistant`, `whatsappinbound` y `whatsapptranscription` si la ruta local está en RabbitMQ. Una familia nueva conserva su escucha hasta revisar sus productores.
 
 Una entrega inmediata o programada, un sobre entrante sin finalizar, uno saliente o un fallo sin archivar o marcado para reenvío mantiene la escucha de la familia. Una identidad desconocida en las bandejas compartidas conserva todas. Se respetan las opciones de consumo de cada copia. Tras drenar, la escucha se retira en el siguiente arranque. No hay una consulta periódica para decidirlo.
 
@@ -148,7 +148,7 @@ COMMIT;
 4. Confirmar generación y transporte por familia. Producir un caso identificable, observar su efecto final y conciliar las dos colas. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
 5. Volver con la generación nueva y destino `wolverine`. Mantener el receptor y el publicador hasta agotar los compromisos pendientes de RabbitMQ. La marca de los turnos sigue en PostgreSQL después de revertir. No volver a un binario que solo consulta Redis. Eliminar el esquema o borrar marcas rompe esta garantía.
 
-El disparo `whatsapp.trigger-broadcast` queda en Wolverine aunque se cambie la ruta de `whatsapp`. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes del corte, comprobar vencimientos y conciliación de aceptaciones en ambas versiones, incluida la de retorno. Volver la ruta a Wolverine conserva el trabajo ya publicado en RabbitMQ.
+El disparo `whatsapp.trigger-broadcast` usa la ruta de `whatsapp`. Si la base ya tiene esa ruta en RabbitMQ, la migración activa los disparos nuevos al aplicarse. Preparar previamente consumidores compatibles con revisión, vencimiento y recuperación por destinatario. Los avisos de inicio y cierre anteriores siguen en Wolverine hasta su vencimiento o ejecución. Para deshacer la migración, revertir primero la ruta y conciliar todos los disparos de RabbitMQ. El descenso se rechaza si queda alguno sin completar. El drenaje de salida puede alcanzar difusiones ya encoladas. Usar solo datos de prueba y canales simulados. Antes del corte, comprobar vencimientos y conciliación de aceptaciones en ambas versiones, incluida la de retorno. Volver la ruta a Wolverine conserva el trabajo ya publicado en RabbitMQ.
 
 ### Pérdida de las colas con publicaciones confirmadas
 
@@ -168,7 +168,7 @@ Usar solo ante pérdida comprobada del broker con PostgreSQL íntegro y la misma
 | Familias | Comprobación antes de autorizar |
 |---|---|
 | `outbox`, `whatsappinbound` | Conciliar la salida o el webhook por ID. Una señal puede drenar varios ítems. Conservar aceptaciones, bajas, vigencia y resultados inciertos. |
-| `forms`, `whatsapp`, `whatsappassistant`, `whatsapptranscription` | Distinguir turnos por organización y carril de mensajes individuales. Verificar vigencia del turno y sus ítems. El disparo de campaña sigue en Wolverine. |
+| `forms`, `whatsapp`, `whatsappassistant`, `whatsapptranscription` | Distinguir turnos por organización y carril de mensajes individuales. Verificar vigencia del turno y sus ítems. Para una difusión recuperar solo el aviso. Comprobar revisión, ventana y estado de cada destinatario. Nunca volver a enviar una aceptación incierta para vaciar la cola. |
 | `assistant`, `formpublications`, `work` | Revisar el turno de IA, publicación, aviso o respuesta específica. Ante una posible llamada ya realizada, conciliar el resultado antes de autorizar. |
 
 3. En una misma sesión administrativa de la base verificada, cargar de 1 a 100 IDs revisados. El ejemplo captura las versiones de las filas sin mostrar cuerpos. Comparar la cantidad, el origen, el linaje, la generación del titular y las rutas con el inventario de la intervención. Guardar el listado fuera del repositorio. Si falta un ID o hay un resultado dudoso, detenerse.

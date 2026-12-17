@@ -41,7 +41,7 @@ public sealed partial class FileTransportCutoverTests
         var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
         var cutover = reduced ? new LocalQueueCutover(catalog) : null;
         var definitions = catalog.All
-            .Where(x => x.Queue != "files" && x.Identity != "whatsapp.trigger-broadcast").ToArray();
+            .Where(x => x.Queue != "files").ToArray();
         var queues = definitions.Select(x => x.Queue).Distinct().ToArray();
         await DeclareQueuesAsync(channel, queues, ct);
         var observed = new ConcurrentQueue<Type>();
@@ -110,10 +110,10 @@ public sealed partial class FileTransportCutoverTests
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
             SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),now()-interval '1 second'
             FROM dispatch.dispatch_events WHERE queue IN ('outbox','whatsappinbound')
-                OR contract IN ('forms.execute-action','whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
+                OR contract IN ('forms.execute-action','whatsapp.trigger-broadcast','whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
                                 'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')
             """);
-        var drains = definitions.Count(entry => entry.Queue is "outbox" or "whatsappinbound"
+        var drains = definitions.Count(entry => entry.IsDrainSignal
             || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType));
         Assert.Equal(drains, await abandon.ExecuteNonQueryAsync(ct));
         if (replaceBroker)
@@ -125,13 +125,13 @@ public sealed partial class FileTransportCutoverTests
         if (cutover is not null)
         {
             // El inventario de recuperación exige las rutas revertidas. Solo después de conciliar
-            // se reactivan en una generación nueva y se inicia la copia sin las ocho escuchas.
+            // se reactivan en una generación nueva y se inicia la copia sin las nueve escuchas de estas familias.
             foreach (var queue in queues) await ChangeAsync(queue, 3, "rabbitmq");
             await using var db = await admin.OpenConnectionAsync(ct);
             await using var grant = new NpgsqlCommand("GRANT SELECT(family,origin,rabbit) ON dispatch.routes TO file_publisher", db);
             await grant.ExecuteNonQueryAsync(ct);
             await cutover.InspectAsync(db, ct);
-            Assert.Equal(queues.Where(q => q != "whatsapp").Order(), cutover.Retired.Order());
+            Assert.Equal(queues.Order(), cutover.Retired.Order());
         }
         using var started = consumer.CreateClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

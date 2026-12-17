@@ -8,7 +8,7 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
 {
     private static readonly string[] Candidates =
     [
-        "files", "work", "outbox", "assistant", "forms", "formpublications",
+        "files", "work", "outbox", "whatsapp", "assistant", "forms", "formpublications",
         "whatsappassistant", "whatsappinbound", "whatsapptranscription"
     ];
 

@@ -12,7 +12,7 @@ Inventario de todo lo que el back hace fuera de un pedido: los mensajes de Rabbi
 
 ## 1. Dónde corre cada cosa
 
-En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, salvo el disparo de difusiones y los archivos con historial anterior que aún requieren Wolverine. Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
+En el [corte local de Aspire](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) las nuevas entregas de las familias instaladas pasan por RabbitMQ, incluidos los disparos de difusión. Las bajas históricas sin revisión en RabbitMQ y los sobres anteriores siguen en Wolverine hasta su drenaje. Los dos rescates de turnos de WhatsApp pasan a ejecutarse al arrancar, incluyendo las reservas futuras. El consumidor decide cuándo vence cada ítem.
 
 El diagrama incluye el rescate periódico del perfil anterior. Se conserva mientras alguna copia viva lo declare.
 
@@ -59,7 +59,7 @@ flowchart LR
 | `whatsapp.copy-form-action-notice` | `whatsapp` | 60 s | sobre individual anterior al turno de avisos |
 | `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | sobre anterior al turno por organización |
 | `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | sobre anterior al turno de transcripción |
-| `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | crear o reanudar una difusión |
+| `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | inicio, reanudación, continuación y cierre de una difusión |
 | `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |

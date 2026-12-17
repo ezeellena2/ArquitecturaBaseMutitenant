@@ -42,16 +42,19 @@ public sealed partial class FileTransportCutoverTests
         seed.Parameters.AddWithValue("publication", catalog.All.First(x => x.Queue == "formpublications").Identity);
         await seed.ExecuteNonQueryAsync(ct);
         await plan.InspectAsync(db, ct);
-        Assert.Equal(["files", "whatsappassistant", "whatsappinbound", "whatsapptranscription"],
+        Assert.Equal(["files", "whatsapp", "whatsappassistant", "whatsappinbound", "whatsapptranscription"],
             plan.Retired.Order(StringComparer.Ordinal));
 
         await using var scheduled = new NpgsqlCommand("""
             INSERT INTO messaging.wolverine_queue_files_scheduled(id,body,message_type,execution_time)
-            VALUES(gen_random_uuid(),'','files.delete-stored-files',now()+interval '1 day')
+            VALUES(gen_random_uuid(),'','files.delete-stored-files',now()+interval '1 day');
+            INSERT INTO messaging.wolverine_queue_whatsapp_scheduled(id,body,message_type,execution_time)
+            VALUES(gen_random_uuid(),'','whatsapp.trigger-broadcast',now()+interval '1 day')
             """, db);
         await scheduled.ExecuteNonQueryAsync(ct);
         await plan.InspectAsync(db, ct);
         Assert.DoesNotContain("files", plan.Retired);
+        Assert.DoesNotContain("whatsapp", plan.Retired);
 
         await using var unknown = new NpgsqlCommand("""
             UPDATE messaging.wolverine_outgoing_envelopes SET message_type='unknown'
