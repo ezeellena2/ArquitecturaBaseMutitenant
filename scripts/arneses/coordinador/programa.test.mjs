@@ -47,7 +47,10 @@ test('sin bloqueo en Jira, un pedido de soporte igual espera al Centro',()=>{
 test('las nuevas asignaciones exigen tres cierres y conservan los requisitos técnicos del programa',()=>{
   const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
   assert.deepEqual(porId.get('ASIGNAR')?.requiere,['REV-AUD','RABBIT','ARNESES']);
-  assert.ok(porId.get('RABBIT').requiere.includes('R3'));
+  assert.deepEqual(porId.get('RABBIT').requiere,['J3','R3']);
+  assert.equal(porId.get('RABBIT').estado,'verificada');
+  for (const id of ['J1','J2','J3','R3','RABBIT']) assert.deepEqual(porId.get(id).faltan,[],id);
+  assert.ok(porId.get('319').requiere.includes('J3'));
   assert.ok(!porId.get('R1').requiere.includes('I2'));
   assert.ok(porId.get('RETIRO-BD').requiere.includes('I2'));
   assert.equal(porId.get('V3B').estado,'verificada');
@@ -59,7 +62,8 @@ test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no 
   const filas=evaluar(programa);
   const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
   const cierre=filas.find(f=>f.id==='INTEGRAL');
-  assert.deepEqual(inicio.faltan,['RABBIT','REV-AUD']);
+  assert.ok(inicio.requiere.includes('RABBIT'));
+  assert.deepEqual(inicio.faltan,['REV-AUD']);
   for (const id of [inicio.id,'E12','EXTERNA','ACCIONES','COSTURAS']) assert.ok(cierre.requiere.includes(id));
   assert.ok(filas.find(f=>f.id==='H01').faltan.includes(cierre.id));
 });

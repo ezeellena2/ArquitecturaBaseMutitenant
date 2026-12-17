@@ -139,8 +139,7 @@ public static class QueuesRegistration
             services.AddHostedService<FileDispatchHost>();
         }
         if (local)
-            services.AddSingleton(provider => new LocalQueueCutover(
-                provider.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: true));
+            services.AddSingleton<LocalQueueCutover>();
 
         return services;
     }

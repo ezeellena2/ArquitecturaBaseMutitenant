@@ -53,14 +53,14 @@ mq('M4.7-B','Reservas bloqueadas y conciliación local','M2',verificada);
 mq('M4.7-C','Acceso y entrega del asistente','M4.7-A',verificada);
 mq('M4.7-D','Consumo por destinatario y recuperación individual','M2',verificada);
 mq('M4','Entrega por familia con proveedores simulados','M3 M4.7-B M4.7-C M4.7-D',verificada);
-mq('J1','Sustituir búsquedas periódicas por eventos','M4',curso,[],'10-mensajeria');
-mq('J2','Separar limpieza y reintento','J1');
-mq('J3','Comprobar la agenda y el reposo','J2');
+mq('J1','Sustituir rescates de turnos y medios por eventos y revisar los restantes','M4',verificada,[],'10-mensajeria');
+mq('J2','Separar recuperación del transporte y mantenimiento local','J1',verificada);
+mq('J3','Comprobar la agenda y el reposo','J2',verificada);
 // ADR 0083, enmienda R3. El retiro del transporte local precede al despliegue.
 mq('R1','Corte local de las diez escuchas anteriores','M3',verificada);
 mq('R2','Arranque local sin el entorno de Wolverine','R1',verificada);
-mq('R3','Retiro de Wolverine y comprobación de las diez colas en CI','R2',codigo);
-mq('RABBIT','Confirmar cierre local de mensajería y pendientes de destino','J3 R3',curso);
+mq('R3','Retiro de Wolverine y comprobación de las diez colas en CI','R2',verificada);
+mq('RABBIT','Confirmar cierre local de mensajería y pendientes de destino','J3 R3',verificada);
 mq('RETIRO-BD','Retirar tablas históricas en otra versión tras validar todas las bases','I2 R3');
 
 const t = pasos('Traspaso 22');

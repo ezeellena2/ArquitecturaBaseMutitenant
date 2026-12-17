@@ -39,10 +39,10 @@ public sealed partial class FileTransportCutoverTests
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
         var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
-        var cutover = reduced ? new LocalQueueCutover(catalog) : null;
         var definitions = catalog.All
             .Where(x => x.Queue != "files").ToArray();
         var queues = definitions.Select(x => x.Queue).Distinct().ToArray();
+        var cutover = reduced ? CutoverFor(catalog, queues) : null;
         await DeclareQueuesAsync(channel, queues, ct);
         var observed = new ConcurrentQueue<Type>();
         await using var consumer = app.WithWebHostBuilder(builder =>
@@ -140,7 +140,7 @@ public sealed partial class FileTransportCutoverTests
             await using var grant = new NpgsqlCommand("GRANT SELECT(family,origin,rabbit) ON dispatch.routes TO file_publisher", db);
             await grant.ExecuteNonQueryAsync(ct);
             await cutover.InspectAsync(db, ct);
-            Assert.Equal(queues.Order(), cutover.Retired.Order());
+            Assert.Equal(queues.Order(), cutover.ActiveFamilies.Order());
         }
         using var started = consumer.CreateClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

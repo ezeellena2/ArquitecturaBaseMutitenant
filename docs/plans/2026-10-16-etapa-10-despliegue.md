@@ -28,7 +28,7 @@ B indica back, F front, H almacenamiento híbrido e I integración y verificaci�
 Continuar [mensajería](2026-12-15-etapa-10-mensajeria.md) y [ampliaciones locales](formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación) sin esperar Azure. Relevar datos para H01 en paralelo. Gestionar [KAN-858](https://ezequielellena0003.atlassian.net/browse/KAN-858) desde ahora para el alta embebida real de I1.
 
 - [x] E23, E24 y E25 verificadas según la [hoja de ruta](2026-09-27-plan-de-desarrollo.md). Las pruebas con proveedores reales siguen en I1.
-- [ ] Completar la verificación de [Wolverine y Hangfire](../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire) y de la [migración de los trabajos](../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo).
+- [ ] Conservar los casos de verificación compatibles de [mensajería y Hangfire](../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire) y de la [migración de los trabajos](../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo).
 - [ ] Revisar la arquitectura de Formularios, realizar la prueba integral local de E12–E25 con el usuario (incluye Acciones, Costuras y los pendientes de E12 y de la revisión externa según la decisión 313) y revisar el núcleo, WhatsApp y el Asistente. Incorporar los arreglos de «Hoy» según la [ADR 0059](../decisions/0059-revision-de-arquitectura.md).
 
 ### Decisiones y recursos del usuario
@@ -58,12 +58,12 @@ Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/
 
 [Arranque, copias y nube portable](2026-10-16-etapa-10-arranque-y-copias.md) reúne los requisitos de arranque y capacidad. Preparar el migrador antes de promover la imagen.
 
-### B11 · Preparar PostgreSQL y Wolverine
+### B11 · Preparar PostgreSQL y RabbitMQ
 
-**Arranque en producción** ([arranque §2](2026-10-16-etapa-10-arranque-y-copias.md#2-sin-esto-la-api-no-arranca-en-producción-b11)): el comando migrador de la imagen (migraciones de EF y después `HangfireSchemaInstaller`, como `mt_owner`, serializado), `Migrations:ConnectionString` en `DesignTimeApplicationDbContextFactory`, y `RunJasperFxCommands` en `Program.cs` para el `codegen write` de la imagen
+**Arranque en producción** ([arranque §2](2026-10-16-etapa-10-arranque-y-copias.md#2-sin-esto-la-api-no-arranca-en-producción-b11)): el comando migrador de la imagen (migraciones de EF y después `HangfireSchemaInstaller`, como `mt_owner`, serializado), `Migrations:ConnectionString` en `DesignTimeApplicationDbContextFactory` y validación de los roles, el origen, las rutas y las suscripciones de RabbitMQ antes de abrir el ingreso.
 
 - **Referencia.** `Infrastructure/Persistence/DatabaseBootstrapExtensions.cs` (cómo llama a Hangfire), `Infrastructure/Scheduling/HangfireSchemaInstaller.cs`, `Infrastructure/Queues/QueuesRegistration.cs`
-- **Prueba.** `MigratorCommandTests` y el arranque en modo `Static` con y sin código generado ([arranque §2.1 y §2.2](2026-10-16-etapa-10-arranque-y-copias.md#21-el-paso-migrador))
+- **Prueba.** `MigratorCommandTests` y el arranque con rutas completas y la detección de rutas faltantes ([arranque §2.1 y §2.2](2026-10-16-etapa-10-arranque-y-copias.md#21-el-paso-migrador))
 
 ### B7 · Dimensionar las conexiones y validar Azure (parcial)
 
@@ -78,7 +78,7 @@ Habilitar `GRANT mt_owner TO <admin>` y las extensiones `unaccent`, `pg_trgm` y 
 
 Simular dos aplicaciones del provisionador. Con los mismos identificadores debe conservar recursos y reaplicar los parámetros de Redis aunque no cambie la imagen. Ante entorno, identidad o nombres incompatibles detenerse antes de modificar recursos. Verificar permisos mínimos y ausencia de secretos en paquete y logs. Separar credenciales de ambientes, Plataforma y conexiones de organización. Evitar una instalación o un registro por cliente.
 
-Imagen con `PublishContainer` (sin Dockerfile, como ArquitecturaBase) y el código generado de Wolverine, `.github/workflows/deploy.yml`, `scripts/deploy/{proveer,desplegar}` y configuración de P1 ([arranque §4](2026-10-16-etapa-10-arranque-y-copias.md#4-nube-portable-b3-y-b4)); el migrador es B11 y release de dos repos; Previous en IdentityRegistration/OpenIddictRegistration. Ajustes mínimos en `.github/workflows/ci.yml` y scripts/secretos para verificar nombres productivos, incluidos los de WhatsApp (P8), y la CSP del SDK de Facebook en el dominio principal. Compresión (nunca `text/event-stream`), caché de `/assets`, los tres probes exigidos y `terminationGracePeriodSeconds: 45`. Ya están `index.html` con `no-cache`, `/alive`, `/health` y la CSP de Meta
+Imagen con `PublishContainer` (sin Dockerfile, como ArquitecturaBase) y el [control de mensajería](2026-10-16-etapa-10-arranque-y-copias.md#22-rabbitmq-en-la-imagen), `.github/workflows/deploy.yml`, `scripts/deploy/{proveer,desplegar}` y configuración de P1 ([arranque §4](2026-10-16-etapa-10-arranque-y-copias.md#4-nube-portable-b3-y-b4)); el migrador es B11 y release de dos repos; Previous en IdentityRegistration/OpenIddictRegistration. Ajustes mínimos en `.github/workflows/ci.yml` y scripts/secretos para verificar nombres productivos, incluidos los de WhatsApp (P8), y la CSP del SDK de Facebook en el dominio principal. Compresión (nunca `text/event-stream`), caché de `/assets`, los tres probes exigidos y `terminationGracePeriodSeconds: 45`. Ya están `index.html` con `no-cache`, `/alive`, `/health` y la CSP de Meta
 
 - **Referencia.** `Api/Program.cs`, `Api/DependencyInjection.cs`, `Api/Hosting/SpaExtensions.cs`, `Api/Hosting/ForwardedHeadersExtensions.cs`; `Infrastructure/Persistence/DatabaseBootstrapExtensions.cs` para SQL ICU/roles (no invocar su recreación Development en Production) y `Infrastructure/Persistence/DesignTimeApplicationDbContextFactory.cs`; `Infrastructure/Identity/OpenIddict/CertificateLoader.cs`; `.github/workflows/ci.yml` para acciones fijadas
 - **Prueba.** Nuevos DeploymentConfigurationTests, con los probes; ampliar Hosting/SpaHostingTests (caché y compresión, también en un subdominio) y Auth/StartupConfigurationTests. Imagen sin SDK/secretos, rutas profundas/404/405, proxy/issuer/subdominio; bundle dos veces y migración previa→actual, mt_app sin DDL/bypass; restauración y rotación entre réplicas
@@ -135,7 +135,7 @@ Coordinar las pruebas de varias copias con H06 y H07. Distinguir el mantenimient
 
 ### B6 · Actualizar y restaurar sin repetir efectos (parcial)
 
-Completar [apagado y convivencia de versiones](2026-10-16-etapa-10-arranque-y-copias.md#31-los-avisos-en-vivo-cortan-al-apagar-b6). Cortar avisos y stream del asistente con `ApplicationStopping`, evitar que el seed retroceda, reencolar trabajos desconocidos y probar orden del outbox entre dos hosts. Exigir proxies y 45 s de gracia en ACA para el apagado de 30 s. Con KAN-462, apagar Hangfire y listeners de Wolverine mediante `BackgroundExecution:Enabled` al restaurar. Leer el formato antes de deserializar `FormDraft` y tolerar enums desconocidos en SecurityEventReader y OrganizationAuditReader. Aplicar la [ADR 0060](../decisions/0060-dos-versiones-conviven.md) también en WhatsApp. Revisar `ResourceParityTests` sin lista manual y la actualización de la CLI local de Aspire con autorización.
+Completar [apagado y convivencia de versiones](2026-10-16-etapa-10-arranque-y-copias.md#31-los-avisos-en-vivo-cortan-al-apagar-b6). Cortar avisos y stream del asistente con `ApplicationStopping`, evitar que el seed retroceda, reencolar trabajos desconocidos y probar orden del outbox entre dos hosts. Exigir proxies y 45 s de gracia en ACA para el apagado de 30 s. Con KAN-462, apagar Hangfire, el publicador y los receptores de RabbitMQ mediante `BackgroundExecution:Enabled` al restaurar. Leer el formato antes de deserializar `FormDraft` y tolerar enums desconocidos en SecurityEventReader y OrganizationAuditReader. Aplicar la [ADR 0060](../decisions/0060-dos-versiones-conviven.md) también en WhatsApp. Revisar `ResourceParityTests` sin lista manual y la actualización de la CLI local de Aspire con autorización.
 
 - **Referencia.** `Infrastructure/Messaging/OutboxDispatchStore.cs`, `Domain/Forms/FormDraft.cs`, `Infrastructure/Persistence/Readers/SecurityEventReader.cs`, `Api/Hosting/ForwardedHeadersExtensions.cs`, `ServiceDefaults/Extensions.cs`
 - **Prueba.** Dos hosts contra la misma base: un trabajo corre en uno, dos salidas al mismo destinatario salen en orden, un tipo desconocido vuelve a la cola y un `FormDraft` con `format` superior o un `SecurityEvent` con valor desconocido no tiran 500 en la copia anterior. Production sin proxies no arranca. `GracefulShutdownTests` (con un aviso en vivo abierto para en mucho menos de 30 s) y dos versiones del seed en los dos órdenes. Lleva revisión adversarial
@@ -150,6 +150,10 @@ Completar [apagado y convivencia de versiones](2026-10-16-etapa-10-arranque-y-co
 ### B13 · Gestionar tareas de Plataforma (319)
 
 Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) sobre `ScheduledJobRegistration` y `ScheduledJobLocks`. Revisión adversarial de permisos, persistencia y efectos. Incluir migración aditiva, catálogo, traducciones, auditoría y compatibilidad con la versión anterior. `ScheduledJobClusterTests` con J1–J3 y B6.
+
+1. Inventariar los [trabajos instalados](../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj) por ID estable. Separar las obligaciones de los pasos opcionales en trabajos mixtos. La decisión 319 excluye desactivar seguridad, retención, recuperación y conciliación. Confirmar con Producto la lista de operaciones autorizadas por tarea antes de exponerlas. Sin política guardada se conserva el cron de la versión instalada.
+2. Implementar los permisos separados y las tres operaciones del contrato. Guardar política, versión, motivo y auditoría en la misma transacción. Aplicar los cambios por evento y reconciliar al iniciar con `ScheduledJobCatalogSync`. Una réplica que reinicia no debe restablecer el cron original. No habilitar la edición hasta que todas las versiones que puedan ejecutar la tarea reconozcan la política.
+3. En `ScheduledJobDispatcher`, verificar estado y revisión al tomar un trabajo. Una pausa impide un disparo viejo y respeta una ejecución ya aceptada. La ejecución manual y el vencimiento simultáneo comparten una única ocurrencia. Distinguir solicitud, omisión, éxito, fallo parcial y resultado incierto en el historial. Verificar reinicio, convivencia, autorización revocada, cambios de zona, reentrega y caída tras aceptar con dos réplicas. Medir por separado el costo del servidor de Hangfire, que sigue activo aunque se pause una tarea.
 
 ### F8 · Configurar y ejecutar tareas (319)
 

@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -11,6 +13,25 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class FileTransportCutoverTests
 {
+    // Una prueba con menos familias declara solo sus contratos. Siempre se exige el catálogo completo.
+    private sealed class TestFamilies(QueuedMessageCatalog catalog, string[] families) : IQueuedMessageContributor
+    {
+        public IEnumerable<QueuedMessageDefinition> Messages => catalog.All.Where(x => families.Contains(x.Queue));
+    }
+
+    private static LocalQueueCutover CutoverFor(QueuedMessageCatalog catalog, params string[] families) =>
+        new(new QueuedMessageCatalog([new TestFamilies(catalog, families)]));
+
+    [Fact]
+    public async Task Local_cutover_rejects_an_empty_catalog_before_connecting()
+    {
+        var cutover = new LocalQueueCutover(new QueuedMessageCatalog([]));
+        await using var db = new NpgsqlConnection();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            cutover.InspectAsync(db, TestContext.Current.CancellationToken));
+        Assert.Contains("No supported RabbitMQ routes", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Local_cutover_registers_only_the_rabbitmq_transport()
     {
@@ -41,8 +62,8 @@ public sealed partial class FileTransportCutoverTests
         await db.OpenAsync(ct);
         await using var tx = await db.BeginTransactionAsync(ct);
         var plan = new LocalQueueCutover(catalog);
-        await plan.InspectAsync(db, ct);
-        Assert.Empty(plan.Retired);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Empty(plan.ActiveFamilies);
 
         await using var seed = new NpgsqlCommand("""
             INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
@@ -61,9 +82,9 @@ public sealed partial class FileTransportCutoverTests
         seed.Parameters.AddWithValue("outbox", catalog.All.First(x => x.Queue == "outbox").Identity);
         seed.Parameters.AddWithValue("publication", catalog.All.First(x => x.Queue == "formpublications").Identity);
         await seed.ExecuteNonQueryAsync(ct);
-        await plan.InspectAsync(db, ct);
-        Assert.Equal(["files", "whatsapp", "whatsappassistant", "whatsappinbound", "whatsapptranscription"],
-            plan.Retired.Order(StringComparer.Ordinal));
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Contains("assistant, formpublications, forms, outbox, work.", blocked.Message, StringComparison.Ordinal);
+        Assert.Empty(plan.ActiveFamilies);
 
         await using var scheduled = new NpgsqlCommand("""
             INSERT INTO messaging.wolverine_queue_files_scheduled(id,body,message_type,execution_time)
@@ -72,21 +93,19 @@ public sealed partial class FileTransportCutoverTests
             VALUES(gen_random_uuid(),'','whatsapp.trigger-broadcast',now()+interval '1 day')
             """, db);
         await scheduled.ExecuteNonQueryAsync(ct);
-        await plan.InspectAsync(db, ct);
-        Assert.DoesNotContain("files", plan.Retired);
-        Assert.DoesNotContain("whatsapp", plan.Retired);
-        var strict = new LocalQueueCutover(catalog, rabbitOnly: true);
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.InspectAsync(db, ct));
-        Assert.Contains("whatsapp", failure.Message, StringComparison.Ordinal);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Contains("files,", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("whatsapp,", failure.Message, StringComparison.Ordinal);
         Assert.Contains("73e27ddeb", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(strict.Retired);
+        Assert.Empty(plan.ActiveFamilies);
 
         await using var unknown = new NpgsqlCommand("""
             UPDATE messaging.wolverine_outgoing_envelopes SET message_type='unknown'
             """, db);
         await unknown.ExecuteNonQueryAsync(ct);
-        await plan.InspectAsync(db, ct);
-        Assert.Empty(plan.Retired);
+        var unrecognized = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Contains("whatsapptranscription", unrecognized.Message, StringComparison.Ordinal);
+        Assert.Empty(plan.ActiveFamilies);
         await tx.RollbackAsync(ct);
     }
 
@@ -110,7 +129,8 @@ public sealed partial class FileTransportCutoverTests
             SELECT count(*) FROM dispatch.routes WHERE rabbit AND generation=2 AND origin='local'
             """);
         string[] queues = ["files", "work"];
-        var cutover = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
+        var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
+        var cutover = CutoverFor(catalog, queues);
         // Los roles pertenecen al servidor. Otra base del mismo servidor puede estar preparándolos.
         await using (var server = new NpgsqlConnection(app.BootstrapConnectionString))
         {
@@ -131,12 +151,12 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
 
         config["FileDispatch:LocalCutover"] = "true";
-        var strict = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: true);
+        var strict = new LocalQueueCutover(catalog);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             FileDispatchDevelopment.PrepareAsync(settings, config, queues, strict, ct));
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
         await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
-        Assert.Equal(["files", "work"], cutover.Retired.Order(StringComparer.Ordinal));
+        Assert.Equal(["files", "work"], cutover.ActiveFamilies.Order(StringComparer.Ordinal));
         Assert.Equal(2L, await active.ExecuteScalarAsync(ct));
         await using var listener = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(publisher) { Pooling = false }.ConnectionString);
         await listener.OpenAsync(ct);
@@ -152,8 +172,13 @@ public sealed partial class FileTransportCutoverTests
         await listener.OpenAsync(ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));
         await listener.CloseAsync();
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
-        Assert.Equal(["files"], cutover.Retired);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
+        Assert.Empty(cutover.ActiveFamilies);
+        cutover = CutoverFor(catalog, "files");
+        await using (var manual = await db.OpenConnectionAsync(ct))
+            await cutover.InspectAsync(manual, ct);
+        Assert.Equal(["files"], cutover.ActiveFamilies);
         Assert.Equal(1L, await active.ExecuteScalarAsync(ct));
         await using var previous = db.CreateCommand("""
             SELECT NOT rabbit AND generation=3 AND origin='local' FROM dispatch.routes WHERE family='work'

@@ -4,7 +4,7 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>Decisión de arranque por copia. El corte exige verificar todas las familias instaladas.</summary>
-internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbitOnly = false)
+internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
 {
     private static readonly string[] Candidates =
     [
@@ -12,14 +12,14 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
         "whatsappassistant", "whatsappinbound", "whatsapptranscription"
     ];
 
-    internal IReadOnlySet<string> Retired { get; private set; } = new HashSet<string>();
+    internal IReadOnlySet<string> ActiveFamilies { get; private set; } = new HashSet<string>();
 
     // La misma sesión del publicador, incluso en la réplica suplente. Al cerrarse libera los
     // bloqueos. Si se revirtió mientras estaba desconectada, hace falta revisar las rutas antes de reiniciar.
     internal async Task ProtectAsync(NpgsqlConnection db, CancellationToken ct)
     {
-        if (Retired.Count == 0) return;
-        var families = Retired.ToArray();
+        if (ActiveFamilies.Count == 0) throw new InvalidOperationException("Missing verified RabbitMQ routes.");
+        var families = ActiveFamilies.ToArray();
         await using var guard = new NpgsqlCommand("""
             SELECT pg_advisory_lock_shared(hashtextextended('dispatch:local:retired:' || family,0))
             FROM unnest($1::text[]) AS f(family)
@@ -40,8 +40,8 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
     {
         // Solo identificadores de la lista cerrada. Una sola instantánea para que un sobre que pasa
         // de la bandeja de salida a la cola física nunca quede entre dos lecturas.
+        ActiveFamilies = new HashSet<string>();
         var installed = Candidates.Intersect(catalog.All.Select(x => x.Queue), StringComparer.Ordinal).ToArray();
-        if (installed.Length == 0 && !rabbitOnly) return;
         if (installed.Length == 0) throw new InvalidOperationException("No supported RabbitMQ routes installed.");
         var empty = string.Join(" UNION ALL ", installed.Select(name => $"""
             SELECT '{name}' AS family
@@ -80,18 +80,15 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog, bool rabbi
         check.Parameters.AddWithValue(catalog.All.Select(x => x.Identity).ToArray());
         check.Parameters.AddWithValue(catalog.All.Select(x => x.Queue).ToArray());
         await using var reader = await check.ExecuteReaderAsync(ct);
-        var retired = new HashSet<string>(StringComparer.Ordinal);
+        var ready = new HashSet<string>(StringComparer.Ordinal);
         while (await reader.ReadAsync(ct))
-            retired.Add(reader.GetString(0));
+            ready.Add(reader.GetString(0));
         // Dentro de la transacción que activa las rutas. No confirmar el corte si se necesita
         // algún consumidor anterior. La versión de drenaje conserva el historial.
-        if (rabbitOnly)
-        {
-            var required = catalog.All.Select(x => x.Queue).Except(retired, StringComparer.Ordinal).Order().ToArray();
-            if (required.Length != 0)
-                throw new InvalidOperationException(
-                    $"Legacy work or inactive RabbitMQ routes in {string.Join(", ", required)}. Check routes and drain historical work with version 73e27ddeb.");
-        }
-        Retired = retired;
+        var required = catalog.All.Select(x => x.Queue).Except(ready, StringComparer.Ordinal).Order().ToArray();
+        if (required.Length != 0)
+            throw new InvalidOperationException(
+                $"Legacy work or inactive RabbitMQ routes in {string.Join(", ", required)}. Check routes and drain historical work with version 73e27ddeb.");
+        ActiveFamilies = ready;
     }
 }

@@ -44,7 +44,7 @@ public sealed partial class FileTransportCutoverTests
         await RejectAsync(1, "rabbitmq", lineage);
         await RejectAsync(1, "pause", lineage);
         await RejectAsync(2, "rabbitmq", lineage);
-        var plan = new LocalQueueCutover(app.Services.GetRequiredService<QueuedMessageCatalog>());
+        var plan = CutoverFor(app.Services.GetRequiredService<QueuedMessageCatalog>(), "files");
         // Como el publicador, usar una sesión directa. Devolverla al pool no cierra el socket.
         await using (var session = DatabaseConnections.ForRoleValidation(app.AdminConnectionString))
         {
@@ -134,12 +134,8 @@ public sealed partial class FileTransportCutoverTests
         Assert.Equal(file.Value, Assert.Single(released.Value));
         Assert.Equal(1, await SwitchAsync(admin, 1, ct));
         await using var db = await admin.OpenConnectionAsync(ct);
-        var plan = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>());
-        await plan.InspectAsync(db, ct);
-        Assert.DoesNotContain("files", plan.Retired);
-
-        var strict = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>(), rabbitOnly: true);
-        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.InspectAsync(db, ct));
+        var plan = CutoverFor(services.GetRequiredService<QueuedMessageCatalog>(), "files");
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
         Assert.Contains("files", blocked.Message, StringComparison.Ordinal);
         var cleanup = services.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IStoredFileCleanupService>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => cleanup.RequeueReleasedPageAsync(now.AddHours(2), ct));
@@ -149,8 +145,8 @@ public sealed partial class FileTransportCutoverTests
             : """SELECT "CleanupAttempts" FROM platform."PlatformStoredFiles" WHERE "Id"=$1 AND "ReleasedAtUtc" IS NOT NULL""");
         pending.Parameters.AddWithValue(file.Value);
         Assert.Equal(0, await pending.ExecuteScalarAsync(ct));
-        await plan.InspectAsync(db, ct);
-        Assert.DoesNotContain("files", plan.Retired);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Empty(plan.ActiveFamilies);
         await using var copies = admin.CreateCommand("SELECT count(*) FROM dispatch.file_history");
         Assert.Equal(0L, await copies.ExecuteScalarAsync(ct));
     }
@@ -194,9 +190,9 @@ public sealed partial class FileTransportCutoverTests
         // Un lote pendiente con propietario RabbitMQ no necesita la escucha anterior.
         await using (var db = await admin.OpenConnectionAsync(ct))
         {
-            var plan = new LocalQueueCutover(services.GetRequiredService<QueuedMessageCatalog>());
+            var plan = CutoverFor(services.GetRequiredService<QueuedMessageCatalog>(), "files");
             await plan.InspectAsync(db, ct);
-            Assert.Contains("files", plan.Retired);
+            Assert.Contains("files", plan.ActiveFamilies);
         }
 
         // Ni una discrepancia del índice ni un cuerpo trucado autorizan borrar un subconjunto.

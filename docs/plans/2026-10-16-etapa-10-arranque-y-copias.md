@@ -29,13 +29,12 @@ Hoy el esquema `hangfire` **no sale de una migración de EF**: lo crea `Hangfire
 - La conexión de `mt_owner` llega solo al job, por `Migrations__ConnectionString`, nunca a la Api.
 - **Tests:** `MigratorCommandTests`: sobre una base vacía crea el esquema de EF y el de Hangfire; corrido dos veces no cambia nada; con `mt_app` falla con un mensaje claro; después, `RuntimeRoleValidator` pasa.
 
-### 2.2 El código generado de Wolverine
+### 2.2 RabbitMQ en la imagen
 
-`appsettings.json` trae `Queues:TypeLoadMode = Static`, y fuera de Development y Testing `QueuesRegistration.cs` usa `TypeLoadMode.Static`, que exige el código pregenerado de los consumidores. Hoy nadie lo genera: `Program.cs` termina en `app.RunAsync()` sin los comandos de JasperFx. La ADR 0076 lo asigna al armado de la imagen.
+El transporte se registra en `QueuesRegistration` con el catálogo de los módulos instalados. El mismo binario debe iniciar el publicador y los receptores configurados sin generar código para el transporte anterior. La topología, las credenciales y las rutas de cada origen se preparan antes del ingreso, fuera de la API. La activación automática del AppHost corresponde solo a Development.
 
-- `Program.cs` termina con `RunJasperFxCommands(args)` (sigue arrancando igual sin argumentos).
-- El armado de la imagen corre `codegen write` y compila con ese código, que **no** se commitea: se genera en cada armado.
-- **Tests:** un test de arranque en modo `Static` con el código generado levanta los consumidores. Otro arranca **sin** el código generado y falla al arrancar con un error claro, no a la primera llegada de un mensaje. Esto último se comprueba; si Wolverine no falla al arrancar, se agrega una guarda.
+- Probar la imagen con los roles de ejecución y sin credenciales de migrador. Contrastar las rutas requeridas con las suscripciones efectivas entre réplicas. Impedir la promoción con rutas incompletas, origen o linaje incorrectos, mensajes anteriores sin conciliar o consumidores ausentes.
+- Probar publicación, confirmación, efecto, reentrega y apagado con dos revisiones. Al restaurar, aislar el origen anterior antes de reabrir las salidas. Ver [operación](../despliegue/base-de-datos.md) y [pruebas en destino](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación).
 
 ### 2.3 Crear la base en Azure
 
@@ -49,7 +48,7 @@ Lo que la base dejó para el apagado y las dos versiones está en el [backlog](.
 
 ### 3.1 Los avisos en vivo cortan al apagar (B6)
 
-`Api/Notifications/LiveNoticeStreamResult.cs` y el stream del asistente (`Api/Modules/Assistant/AssistantStreamResult.cs`) solo miran `RequestAborted`. En el apagado, Kestrel espera a que terminen los pedidos abiertos hasta que vence `ShutdownTimeout`, y cada pestaña con sesión tiene un aviso en vivo abierto. Con una sola pestaña, el apagado se come los 30 s y Hangfire, Wolverine y el outbox reciben el token ya vencido: los trabajos se cortan sin terminar.
+`Api/Notifications/LiveNoticeStreamResult.cs` y el stream del asistente (`Api/Modules/Assistant/AssistantStreamResult.cs`) solo miran `RequestAborted`. En el apagado, Kestrel espera a que terminen los pedidos abiertos hasta que vence `ShutdownTimeout`, y cada pestaña con sesión tiene un aviso en vivo abierto. Con una sola pestaña, el apagado se come los 30 s y Hangfire, el transporte RabbitMQ y el outbox reciben el token ya vencido: los trabajos se cortan sin terminar.
 
 - Los dos streams enlazan `IHostApplicationLifetime.ApplicationStopping` con `RequestAborted` y cierran apenas empieza el apagado. El front ya reconecta, y el aviso «resync» existe.
 - **Test:** `GracefulShutdownTests`: con un aviso en vivo abierto, el host para en mucho menos de 30 s y el outbox termina lo que tenía.
@@ -62,14 +61,14 @@ Lo que la base dejó para el apagado y las dos versiones está en el [backlog](.
   - vuelve a escribir el token del número de Plataforma desde su configuración (`WhatsAppChannelBootstrapService`).
 
   Arreglo: el seed guarda su versión (un número que sube cuando cambian sus datos) y una copia con una versión **menor** no deshabilita ni reescribe. **Test:** dos versiones del seed sobre la misma base, en los dos órdenes.
-- **Un trabajo programado desconocido no se pierde.** `Infrastructure/Scheduling/ScheduledJobDispatcher.cs`: cuando una copia vieja toma un trabajo que solo existe en la nueva, lo registra y termina con éxito, y esa vuelta se pierde. Wolverine sí reagenda los tipos desconocidos (`QueuedMessageMissingHandler.cs`). Arreglo: reencolarlo con demora, como hace Wolverine. **Test:** el de B6 «un tipo desconocido vuelve a la cola» cubre también Hangfire.
+- **Un trabajo programado desconocido no se pierde.** `Infrastructure/Scheduling/ScheduledJobDispatcher.cs`: cuando una copia vieja toma un trabajo que solo existe en la nueva, lo registra y termina con éxito, y esa vuelta se pierde. Antes de habilitar tareas nuevas, verificar que las revisiones activas las entiendan o conservar la ocurrencia para una copia compatible. Evitar reintentos sin límite. **Test:** el de B6 «un tipo desconocido vuelve a la cola» cubre también Hangfire.
 - **El cron que cambió:** cada copia hace `AddOrUpdate` con su catálogo al arrancar, así que una copia vieja que reinicia vuelve al cron viejo hasta que arranque una nueva. Impacto bajo y solo durante el despliegue: se documenta en la [migración](../guides/migracion.md#convivencia-de-versiones), sin código.
 
 ### 3.3 La cuenta de conexiones (B7)
 
-Los valores generales permiten 21 conexiones de pool por proceso y dos locks de Hangfire. Con publicador y una sesión de recepción por copia proyectan 2 × (21 + 2 + 2) + 3 = 53. Antes de M2.6 el validador de rol podía dejar otra conexión abierta por proceso, elevando la proyección a 55. La B1ms ofrece por defecto [35 plazas de usuario](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits).
+Los valores generales permiten 17 conexiones de pool por proceso y dos locks de Hangfire. Con publicador y una sesión de recepción por copia proyectan 2 × (17 + 2 + 2) + 3 = 45. La B1ms ofrece por defecto [35 plazas de usuario](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-limits).
 
-- Aplicar el [perfil opcional B1ms](../despliegue/base-de-datos.md#perfil-opcional-de-b1ms-durante-la-convivencia) a ambas revisiones. Una sola réplica por revisión y como máximo dos simultáneas en el servidor. App 4, Cache 1, Messaging 4, Jobs 2, Health 1 y un lock de Hangfire. El validador libera la sesión al terminar. Con publicador y receptor de archivos da 2 × (12 + 1 + 2) + 3 = 33. Los tres lugares compartidos cubren operación, migrador y diagnóstico.
+- Aplicar el [perfil opcional B1ms](../despliegue/base-de-datos.md#perfil-opcional-de-b1ms-durante-la-convivencia) a ambas revisiones. Una sola réplica por revisión y como máximo dos simultáneas en el servidor. App 4, Cache 1, Jobs 2, Health 1 y un lock de Hangfire. El validador libera la sesión al terminar. Con publicador y receptor compartido da 2 × (8 + 1 + 2) + 3 = 25. Por cada proceso de una versión anterior que mantenga el pool de mensajería, sumar su límite de conexiones y reservar margen para el arranque. Los tres lugares compartidos cubren operación, migrador y diagnóstico.
 - `DeploymentConfigurationTests` valida la configuración propuesta con las cadenas de `DatabaseConnections`. Antes del corte, comprobar los límites reales, todos los procesos y consumidores del servidor y las variables del despliegue. Si el perfil anterior no cabe durante la transición, preparar primero el cambio de límites en una ventana controlada. No activar otra réplica permanente ni sumar destinos sin recalcular.
 - La I1 valida en destino tiempos de espera, salud, cola de trabajos y rendimiento de HTTP y caché durante el despliegue. Un perfil que entra en las conexiones puede saturar CPU o demorar los trabajos. Evaluar capacidad adicional solo a partir de esa medición.
 
@@ -104,7 +103,7 @@ El código de hoy **no usa nada de Azure**: PostgreSQL, Redis, SMTP y OTLP son e
 
 Además de las del plan y de [Borde §5](2026-10-16-etapa-10-borde-y-bots.md#5-antes-del-primer-despliegue-i1-y-lanzamiento):
 - **Primero, ICU `es-AR`** en un servidor de descarte (§2.3).
-- El migrador sobre la base vacía y después la Api con `mt_app` (§2.1); el arranque con el código generado de Wolverine (§2.2).
+- El migrador sobre la base vacía y después la Api con `mt_app` (§2.1); el arranque con RabbitMQ y las rutas de los módulos instalados (§2.2).
 - **El comodín en ACA:** la documentación no lo menciona; se vincula `*.<dominio>` validando con el TXT `asuid` (la validación por CNAME no anda con el proxy de Cloudflare prendido) y recién después se prende el proxy.
 - Los avisos en vivo y el stream del asistente a través de Cloudflare y del ingress de ACA (latidos de 30 s y 15 s, por debajo de los cortes de 100 s de Cloudflare y 240 s de ACA). La compresión de B4 no toca `text/event-stream`.
 - Las conexiones con carga y un despliegue en curso (§3.3); el apagado con una pestaña abierta (§3.1).
@@ -113,4 +112,4 @@ Además de las del plan y de [Borde §5](2026-10-16-etapa-10-borde-y-bots.md#5-a
 
 ## 7. Costo estimado
 
-Central US, precios públicos de Azure consultados el 2026-12-12: PostgreSQL B1ms con 32 GB ≈ 18 USD; la Api en ACA (1 vCPU, 2 GiB, una copia siempre) ≈ 24 USD quieta y ≈ 79 USD siempre activa; Redis ≈ 6 a 20 USD; Blob, Log Analytics y el registro de imágenes, unos pocos dólares. **Total: unos 45 a 110 USD por mes.** B2s suma la diferencia de la base. Si los sondeos de Wolverine y Hangfire mantienen la copia «activa» se mide en la I1. Se confirma con la cotización de P1, antes de crear recursos.
+Central US, precios públicos de Azure consultados el 2026-12-12: PostgreSQL B1ms con 32 GB ≈ 18 USD; la Api en ACA (1 vCPU, 2 GiB, una copia siempre) ≈ 24 USD quieta y ≈ 79 USD siempre activa; Redis ≈ 6 a 20 USD; Blob, Log Analytics y el registro de imágenes, unos pocos dólares. **Total: unos 45 a 110 USD por mes.** B2s suma la diferencia de la base. En I1 medir si Hangfire, las comprobaciones de salud y el tráfico de conexión mantienen la copia «activa». Se confirma con la cotización de P1, antes de crear recursos.
