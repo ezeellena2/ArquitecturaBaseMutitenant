@@ -1,6 +1,6 @@
 # Diseño y publicación
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-17
 
 Cómo se arma y se publica un formulario: el borrador, el circuito de la publicación, las condiciones, cálculos e ítems, el ciclo de vida (dar de baja, reactivar, borrar y copiar) y la biblioteca de plantillas. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
@@ -53,4 +53,10 @@ Cómo se arma y se publica un formulario: el borrador, el circuito de la publica
 - La copia conserva las identidades de preguntas, opciones y campos, así las reglas, el PDF y las fórmulas apuntan a lo mismo; los catálogos se crean siempre nuevos y el diseño del PDF entra como revisión 1.
 - Cada organización cuenta una sola vez en el uso de una plantilla, aunque borre la copia (`FormTemplateUsages`, con `ON CONFLICT`).
 - Las reglas sugeridas no se copian: se leen de la versión de la plantilla mientras el formulario no tenga reglas, y se aplican cuando una persona las revisa y guarda.
-- En Plataforma, las escrituras piden confirmar la identidad y registran el motivo. Publicar valida el paquete y el perfil de WhatsApp sin llamar a Meta; las versiones publicadas quedan selladas. Retirar impide copias nuevas y conserva las existentes. Los topes están en `FormTemplateLimits`; republicar sin cambios da `Forms.Template.NothingToPublish` y una categoría en uso no se borra.
+- En Plataforma, publicar y retirar reciben un motivo, al igual que crear, modificar, mover y eliminar categorías. Publicar valida el paquete y el perfil de WhatsApp sin llamar a Meta; las versiones publicadas quedan selladas. Retirar impide copias nuevas y conserva las existentes. Los topes están en `FormTemplateLimits`; republicar sin cambios da `Forms.Template.NothingToPublish` y una categoría en uso no se borra.
+
+### Gestión móvil de Plataforma · Decisión del 17/12/2026
+
+**Pendiente de implementación.** Se eligió gestión completa desde teléfono y escritorio para la biblioteca oficial. Mantener `platform.formtemplates.manage`, la confirmación de identidad del operador y el motivo obligatorio al crear o guardar una plantilla, publicarla o retirarla y al modificar categorías. Las reglas de ejemplo, la lectura y el PDF se guardan dentro del borrador. Cancelar la confirmación conserva lo editado y no confirma la operación. Ante conflicto se revisa la versión vigente.
+
+Hoy el front reserva la edición de la biblioteca para escritorio. En `FormLibraryHttpContracts.cs`, `CreateFormTemplateHttpRequest` y `SaveFormTemplateDraftHttpRequest` todavía no reciben el motivo. Antes de habilitar la edición hay que alinear contrato, validación, registro del motivo, confirmación de identidad y pruebas en ambos dispositivos. La [propuesta visual V4E](../plans/2026-12-16-modernizacion-visual.md#v4-por-tarea-y-acceso) sigue en revisión.

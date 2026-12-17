@@ -227,6 +227,8 @@ En [MS 02](2026-12-16-modulos-diseno.md#suscribirme-combinado) ambos tamaños ti
 
 **V4E en revisión visual.** Comparar 13 originales en diez tareas de Plataforma. E03–E09 y E01 incorporan la variante móvil. Conservar los permisos independientes de configuración, biblioteca y Asistente. Verificar máximos efectivos con V2D y V2G, uso desde A19, reglas sugeridas de B15 y documento de D12. Una versión oficial no actualiza las copias existentes. Los identificadores E01–E10 de esta tanda son tareas visuales.
 
+**Decisión de alcance móvil del 17/12/2026.** Gestión completa de la biblioteca oficial en ambos dispositivos, con motivo y confirmación de identidad en cada escritura. La aprobación visual sigue pendiente. La [ficha de biblioteca](../features/formularios-diseno.md#biblioteca-de-plantillas) detalla la diferencia con el alta y el guardado actuales. Al implementar, actualizar las pruebas que hoy reservan la edición para escritorio y comprobar cancelación, pérdida de permiso, motivo vacío, versión vencida y reintento sin duplicación. Los permisos de máximos de Formularios y configuración del Asistente son independientes de la biblioteca.
+
 El [inventario de V4](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/inventario-v4.md) distribuye las 272 fuentes. Se cuenta una tarea al comparar un objetivo y sus variantes de acceso, anfitrión y estado. Se conservan los antecedentes por etapa. Las 97 tareas son independientes del recuento de archivos del front. No determinan cuántas vistas nuevas hacen falta.
 
 | Orden | Tareas | Fuentes de escritorio y celular | Adaptaciones sin fuente móvil específica | Decisión que se debe preservar |
