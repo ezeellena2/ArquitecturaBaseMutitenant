@@ -1,9 +1,11 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -153,9 +155,19 @@ public sealed class AssistantQuotaReturnTests
             Assert.True(saved.IsSuccess, saved.Error.Code);
         }
         using var reading = factory.Services.CreateScope();
-        var ready = await reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>()
-            .ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct);
+        var repository = reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
+        var ready = await repository.ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct);
         Assert.Equal(ids.Take(4), ready);
+
+        // Si toda la primera página ya tiene aviso, el rescate igual debe alcanzar la siguiente.
+        var queue = reading.ServiceProvider.GetRequiredService<IMessageQueue>();
+        var queued = await reading.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            foreach (var id in ready) await queue.SendAsync(new ExecuteAssistantTurn(id), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(queued.IsSuccess, queued.Error.Code);
+        Assert.Equal(ids.Skip(4), await repository.ListRescuableIdsAsync(nowUtc, nowUtc, 4, Ct));
     }
 
     private static async Task<(Guid TurnId, AssistantSseTestReader Stream)> OpenTurnAsync(AssistantTurnTestSession session)

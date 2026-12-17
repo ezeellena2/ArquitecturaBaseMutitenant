@@ -2,16 +2,13 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
 /// <summary>
-/// Participante de la red de seguridad para turnos del Asistente (ADR 0076 §4 y §5, KAN-426 y KAN-472): hace una única consulta
-/// de lectura y, si hay turnos listos sin terminar (<c>Pending</c> o <c>Running</c> con lease vencido) y la cola dedicada no tiene
-/// sobres esperando, vuelve a encolarlos en <c>assistant</c>. En reposo no abre transacción ni emite registros informativos.
+/// Recupera solo turnos listos sin señal propia. La actividad de otro turno o audio no frena el rescate.
 /// </summary>
 internal sealed partial class AssistantTurnSafetyNetParticipant(
     IServiceScopeFactory scopes,
@@ -28,8 +25,7 @@ internal sealed partial class AssistantTurnSafetyNetParticipant(
         var createdBeforeUtc = startedAtUtc ?? nowUtc - MinimumAge;
         var repository = scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
         var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, createdBeforeUtc, BatchSize, cancellationToken);
-        if (rescuableIds.Count == 0
-            || await scope.ServiceProvider.GetRequiredService<QueuedMessageBacklog>().HasWaitingAsync(AssistantModule.TurnQueue, cancellationToken))
+        if (rescuableIds.Count == 0)
         {
             return;
         }

@@ -121,6 +121,52 @@ public sealed class AssistantTurnExecutionTests
     }
 
     [Fact]
+    public async Task An_audio_in_another_organization_does_not_block_or_duplicate_a_turn_rescue()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync(access: "business", workerEnabled: false);
+        var other = await OrganizationJourney.StageAsync(session.Factory, session.Account, "Otra organización", Ct);
+        Assert.NotEqual(session.TenantId, other);
+        session.Provider.Release();
+        var conversation = await session.ConversationAsync();
+        using var send = AssistantTurnTestSession.Request(HttpMethod.Post, session.Path + $"/conversations/{conversation.Id:D}/messages",
+            AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+        using (var response = await session.OpenStreamAsync(send, Ct))
+        using (var stream = await AssistantSseTestReader.OpenAsync(response, Ct))
+            Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
+
+        var services = session.Host.Services;
+        const string contract = "assistant.execute-turn";
+        var lost = Assert.Single(await DispatchTestEvents.PendingAsync(services, contract, Ct));
+        var id = lost.Message.GetProperty("TurnId").GetGuid();
+        await DispatchTestEvents.TakeAsync(services, contract, lost.EventId, Ct);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var provider = scope.ServiceProvider;
+            using var tenant = provider.GetRequiredService<ITenantScope>().Enter(other);
+            var queue = provider.GetRequiredService<IMessageQueue>();
+            var result = await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new TranscribeAssistantAudio(other, Guid.NewGuid()), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(result.IsSuccess, result.Error.Code);
+        }
+
+        var startup = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var participant = ActivatorUtilities.CreateInstance<AssistantTurnSafetyNetParticipant>(services);
+        await participant.RunAsync(startup, Ct);
+        await participant.RunAsync(startup, Ct);
+        var rescued = Assert.Single(await DispatchTestEvents.PendingAsync(services, contract, Ct));
+        Assert.Equal(id, rescued.Message.GetProperty("TurnId").GetGuid());
+        Assert.Single(await DispatchTestEvents.PendingAsync(services, "assistant.transcribe-audio", Ct));
+        await using var replica = session.Replica();
+        using var client = replica.CreateClient();
+        await WaitForTurnCompleteAsync(replica.Services, id);
+        Assert.Equal(1, session.Provider.Calls);
+        Assert.All(session.Provider.Invocations, call => Assert.Equal(session.TenantId, call.TenantId));
+    }
+
+    [Fact]
     public async Task Stranded_pending_turn_and_expired_lease_running_turn_are_reenqueued_by_rescue_job()
     {
         await using var session = await AssistantTurnTestSession.CreateAsync(

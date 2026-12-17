@@ -248,8 +248,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// Con el oyente de <c>forms</c> apagado en todas las copias (por ejemplo, durante una restauración), el rescate por minuto no
-    /// vuelve a mandar las mismas publicaciones a la cola mientras sus sobres siguen esperando: la cola no crece minuto a minuto.
+    /// Con el oyente de publicaciones apagado, el rescate repone solo el aviso perdido, incluso con otra organización en espera.
     /// </summary>
     [Fact]
     public async Task Rescue_job_does_not_pile_up_envelopes_while_no_copy_consumes_the_queue()
@@ -258,8 +257,12 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
         await using var producer = CreateHost(channel, workerEnabled: false, isolated);
-        var (client, _, _) = await FormsTestData.BusinessAsync(isolated, producer, "Rescate sin consumidor");
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(isolated, producer, "Rescate sin consumidor");
         using var http = client;
+        var (other, otherTenantId, _) = await FormsTestData.BusinessAsync(isolated, producer, "Otra organización");
+        using var otherClient = other;
+        Assert.NotEqual(tenantId, otherTenantId);
+        var otherId = await CreateAndStartPublicationAsync(otherClient, "Publicación con aviso vigente");
 
         var publicationId = await CreateAndStartPublicationAsync(http, "Formulario sin consumidor");
 
@@ -283,13 +286,21 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
 
         await RunRescueAsync(producer.Services);
         var afterFirstPass = await CountQueuedAsync(producer.Services);
-        Assert.True(afterFirstPass >= 1);
+        Assert.Equal(2, afterFirstPass);
+        var pending = await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct);
+        Assert.Equal(new[] { otherId, publicationId }.Order(), pending.Select(row => row.Message.GetProperty("PublicationId").GetGuid()).Order());
 
         // Las vueltas siguientes encuentran la publicación lista otra vez, pero su sobre sigue esperando: no lo duplican.
         await RunRescueAsync(producer.Services);
         await RunRescueAsync(producer.Services);
         Assert.Equal(afterFirstPass, await CountQueuedAsync(producer.Services));
         Assert.Empty(channel.PublishCalls);
+
+        await using var consumer = CreateHost(channel, workerEnabled: true, isolated);
+        using var receiver = consumer.CreateClient();
+        await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
+        await WaitForWorkStatusAsync(consumer.Services, otherId, FormPublicationWorkStatus.Completed);
+        Assert.Equal(new[] { otherId, publicationId }.Order(), channel.PublishCalls.Order());
     }
 
     private static async Task RunRescueAsync(IServiceProvider services)

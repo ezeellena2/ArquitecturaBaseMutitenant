@@ -23,6 +23,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -1575,8 +1576,11 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         await using (var discovery = services.CreateAsyncScope())
         {
             var nowUtc = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-            ready = await discovery.ServiceProvider.GetRequiredService<IFormPublicationRepository>()
-                .ListRescuableIdsAsync(nowUtc, nowUtc, 10, Ct);
+            // Este doble hace de consumidor de los avisos existentes, no de rescate de avisos perdidos.
+            var repository = Assert.IsType<FormPublicationRepository>(discovery.ServiceProvider.GetRequiredService<IFormPublicationRepository>());
+            ready = await repository.ReadyWorks(nowUtc, nowUtc)
+                .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue).ThenBy(work => work.Id)
+                .Take(10).Select(work => work.Id).ToArrayAsync(Ct);
         }
 
         var runner = services.GetRequiredService<IFormPublicationRunner>();

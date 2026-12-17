@@ -137,6 +137,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
 
         builder.HasDefaultSchema(Schemas.Platform);
         builder.HasDbFunction(() => SearchFunctions.Unaccent(default!));
+        builder.HasDbFunction(() => DispatchFunctions.HasWorkSignal(default!, default));
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly,
             type => type.Namespace?.StartsWith("ArquitecturaBaseMultitenant.Infrastructure.Modules.", StringComparison.Ordinal) != true);
         foreach (var contributor in contributors) contributor.Configure(builder);

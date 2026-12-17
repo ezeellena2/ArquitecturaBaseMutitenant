@@ -42,6 +42,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         return await db.Set<AssistantTurnWork>().AsNoTracking()
             .Where(row => row.CreatedAtUtc <= createdBeforeUtc)
             .Where(Ready(nowUtc))
+            .Where(row => !DispatchFunctions.HasWorkSignal(AssistantModule.TurnQueue, row.Id))
             .OrderBy(row => row.CreatedAtUtc)
             .ThenBy(row => row.Id)
             .Take(take)

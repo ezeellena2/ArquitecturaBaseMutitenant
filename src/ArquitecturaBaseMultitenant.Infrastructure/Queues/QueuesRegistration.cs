@@ -130,7 +130,6 @@ public static class QueuesRegistration
         if (local && (!environment.IsDevelopment() || !configuration.GetValue<bool>("FileDispatch:Enabled")))
             throw new InvalidOperationException("Local cutover requires the Development environment and RabbitMQ.");
 
-        services.TryAddSingleton<QueuedMessageBacklog>();
         services.TryAddSingleton<QueuedMessageRunner>();
         services.AddScoped<IMessageQueue, DispatchMessageQueue>();
         if (configuration.GetValue<bool>("FileDispatch:Enabled"))

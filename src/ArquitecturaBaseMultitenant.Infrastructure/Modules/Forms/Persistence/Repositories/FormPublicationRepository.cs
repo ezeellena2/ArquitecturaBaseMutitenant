@@ -34,6 +34,7 @@ internal sealed class FormPublicationRepository(
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
         return await ReadyWorks(nowUtc, checkDueBeforeUtc: readyBeforeUtc)
+            .Where(work => !DispatchFunctions.HasWorkSignal(FormsModule.PublicationQueue, work.Id))
             .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
             .ThenBy(work => work.Id)
             .Take(take)
@@ -65,7 +66,7 @@ internal sealed class FormPublicationRepository(
     /// <paramref name="checkDueBeforeUtc"/>, o en curso con el lease vencido. <see cref="ClaimWorkAsync"/> repite en SQL el criterio
     /// de estado y vencimiento, porque bloquea la fila con <c>FOR UPDATE SKIP LOCKED</c>.
     /// </summary>
-    private IQueryable<FormPublicationWork> ReadyWorks(DateTime nowUtc, DateTime checkDueBeforeUtc)
+    internal IQueryable<FormPublicationWork> ReadyWorks(DateTime nowUtc, DateTime checkDueBeforeUtc)
     {
         var enabledTenants = EnabledFormsTenants(nowUtc);
         return context.Set<FormPublicationWork>().AsNoTracking()
