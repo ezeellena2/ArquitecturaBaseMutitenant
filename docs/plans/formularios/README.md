@@ -1,5 +1,7 @@
 # Formularios por WhatsApp: specs por etapa
 
+**IA por empresa · Propuesta.** [Diseño y matriz de permisos](ia-empresas.md) · [Plan para discutir SQL Server, DAB y OpenRouter](../2026-12-17-ia-empresas.md). Complementa el traspaso 22 y conserva la condición de K0. No agrega una etapa ejecutable.
+
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
 
 La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes según la [secuencia aprobada](ampliaciones-traspaso-22.md#secuencia-de-implementación). La [matriz de diseño aprobada](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) vincula los 17 pares T22R con sus recorridos en las cuatro marcas. Los cuatro pares de SQL quedan sujetos a K0 de KAN-477. Las verificaciones de E12–E25 siguen referidas al alcance original.
