@@ -1,10 +1,10 @@
-# MCP para Plataforma y organizaciones · Sistema, conexiones y constructor
+# Atención conversacional, asistentes y MCP para Plataforma y organizaciones
 
-**Estado:** insumo · se retira cuando las decisiones se incorporen a las ADR, K1 y las entregas de proveedores y consumo, o se descarte el piloto. Revisión de diseño del 17/12/2026. Sin implementación ni autorización para conectar datos reales.
+**Estado:** insumo · se retira cuando se incorporen las decisiones o se descarten las propuestas. Sin autorización para programar ni conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/fcaefd6b42a0b31d123191b9be90cddcec47b294/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
 
-**Producto.** Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin programar en ámbitos separados. Conectores como en n8n. Una conexión admite consultas directas y varios MCP personalizados, cada uno sobre una única conexión en el piloto. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución, regla y RabbitMQ](formularios/ia-empresas-parte-ejecucion.md).
+**Producto.** [Conversar, verificar y pasar a una persona](formularios/ia-empresas-parte-atencion.md) en WhatsApp. Inicio comparte criterios con acceso propio. Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin código. Conectores como en n8n, una fuente por publicación. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución](formularios/ia-empresas-parte-ejecucion.md).
 
 ## Decisiones del piloto
 
@@ -17,22 +17,24 @@
 - **Conocimiento progresivo.** Una aclaración resuelve la pregunta puntual. El empleado puede proponer su definición sin filas ni conversación. El administrador de esa lectura en la empresa revisa, corrige, aprueba o descarta la definición, sin permiso adicional de publicación. Solo la aprobación habilita su uso en preguntas nuevas de esa empresa y lectura. Las otras empresas conservan sus propios significados, incluso sobre una base compartida. La carga directa por administración sigue disponible.
 - **Una modalidad para toda la organización.** Conversacional es la recomendada. Con consentimiento, el proveedor recibe evidencia mínima autorizada y puede solicitar nuevas lecturas del mismo origen. En privacidad estricta recibe pregunta y estructura autorizada, sin resultados. La decisión cubre todas las empresas y usuarios. El empleado no puede cambiarla.
 
-**Orden propuesto.** Primero capacidad interna con API, Inicio, WhatsApp y `/mcp` autorizado. Luego servidores remotos y locales elegidos por asistente. Después conectores y publicaciones sin código. Cada alta amplía el catálogo sin reprogramar el Asistente. Configuración por API y turnos por RabbitMQ como hoy.
+**Orden propuesto.** Primero conversación, pases humanos y capacidades internas en Inicio, WhatsApp y `/mcp`. Después MCP externos y conectores. API para configuración y RabbitMQ para turnos. Cada alta amplía el catálogo sin reprogramar el Asistente.
 
 ## Para decidir
+
+Ver [decisiones de atención](formularios/ia-empresas-parte-atencion.md#decisiones-de-producto-pendientes) antes de ampliar permisos.
 
 | Tema | Propuesta abierta | Qué cambia la decisión |
 |---|---|---|
 | Acceso inicial | Confirmar alcance y destinatarios una vez. Permitir solo MCP sin acceso directo. | La cuenta SQL fija el máximo. Nunca habilitar automáticamente objetos nuevos. |
 | Varios roles | Una publicación por alcance, sin sumar permisos entre MCP. | Advertir si el acceso directo es más amplio. Aclarar ante dos fuentes posibles. |
 | Qué se comparte y conserva | Aprobar por lectura y destino los campos que pueden salir en conversacional. Empezar sin campos compartidos. Usar los resultados solo durante el turno. | En el historial quedarían origen, hora y criterios permitidos. Para ver cantidades se volvería a consultar con permisos actuales. Verificar también la retención del proveedor. |
-| Destinatarios | Empezar con cuentas de empresa verificadas, incluso en WhatsApp. | Atender clientes externos requiere definir qué datos propios puede ver cada uno. |
-| Privacidad estricta | Solo Asistente en el portal. | Restringir WhatsApp y clientes externos evita que reciban resultados fuera de la organización. |
+| Datos externos | Empezar con empleados verificados. | En Clientes proponer solo operaciones sobre datos propios con vínculo comprobado. |
+| Privacidad estricta | Lecturas SQL solo en el portal. | No impide conversar ni derivar en WhatsApp. |
 | MCP de terceros | Primero lecturas, acceso personal preferido y cuentas técnicas explícitas. | Para escrituras hay que definir consecuencias, confirmación y recuperación. |
 | Autenticación | OAuth personal o de aplicación, token y clave de API. Basic y acceso público solo con autorización explícita de administración. | Un proveedor con certificado o firma especial requiere validar un adaptador antes de ofrecerlo. |
 | Plataforma | Comenzar por lecturas propias delegadas a operadores. | Habilitar acciones privilegiadas externas amplía el riesgo. |
 
-**Antes de programar.** Validar lienzos y destinos. Formalizar OAuth, enlace local y cambios de 0079 y KAN-476. K0 pendiente para SQL.
+**Antes de programar.** Validar propuestas. Formalizar OAuth, enlace local, 0079 y KAN-476. K0 aplica a SQL.
 
 Ver [acceso directo y publicaciones](formularios/ia-empresas-parte-mcp.md#conectores-genéricos-y-acceso-directo).
 
@@ -80,7 +82,7 @@ flowchart TD
   E -->|Falta un criterio| F[Preguntar o detener sin leer]
   E -->|Sí| G[Servidor impone permisos, partición y límites]
   G --> H[Lectura remota fuera de PostgreSQL]
-  H --> I[Conector genérico DAB privado]
+  H --> I[Conector privado en evaluación]
   I --> J[SQL Server de solo lectura]
   J --> K[Validar respuesta y reautorizar]
   K -->|Cliente habilitado| Y[Devolver solo su proyección autorizada]
@@ -153,11 +155,12 @@ Calcular el promedio por consulta completada, por moneda y fuente. [Ejemplo y cr
 
 ## Tareas propuestas
 
-Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. Las rutas de módulos son relativas a las capas de cada repositorio. Los nombres nuevos son candidatos hasta K1. No crear otra etapa ni tickets duplicados.
+Pendientes. Tamaño relativo P, M o G. Rutas relativas a cada capa. Nombres sujetos a K1. Evitar tickets duplicados.
 
 | Tarea | Back · pieza de partida | Front · referencia y trabajo | Prueba roja que debe pasar |
 |---|---|---|---|
-| K0 · G | KAN-477 y KAN-784, laboratorio aislado con D3 y DAB. KAN-476 para MCP saliente | Revisar BX, T22R e IA con instalación y baja reales simuladas | Cinco bloqueantes y tabla de conteos. Rechazar esquema distinto, redirección, permisos dudosos o salida fuera de alcance. |
+| [A1–A5 · Atención](formularios/ia-empresas-parte-atencion.md#trabajo-pendiente-y-pruebas-de-aceptación) | Agente, vínculo y atención | Cliente, equipo y configuración | Saludo, autorización, relevo y devolución. |
+| K0 · G | KAN-477 y KAN-784, laboratorio aislado con D3, DAB y Text-to-SQL. KAN-476 para MCP saliente | Revisar BX, T22R e IA con instalación y baja reales simuladas | Cinco bloqueantes y tabla de conteos. Rechazar esquema distinto, redirección, permisos dudosos o salida fuera de alcance. |
 | K1 · M | Tras K0 y H01/H07, ADR y contrato de la spec. Comparar con `Api/Modules/Assistant/Controllers` | Tipos de OpenAPI y estados es/en, mocks y decisión visual | Cliente anterior no amplía alcance. Dos versiones conviven, lectores antes de producir valores nuevos. |
 | B1/F1 · G | `Modules/ExternalDatabases` por capa, sonda e identidad en Infrastructure, cierre y permisos de empresa | ConectoresMCP, EnlaceBDMCP, BX y T22R | A no ve B, pérdida de acceso, certificado distinto, 409 con borrador y respuesta tardía. |
 | B2/F2 · G | Catálogo, revisión, sello y autorización en servicios y persistencia del módulo | PermisosBDMCP, Origen, Alcance, DatosIA y Estructura | Aprobación por destino y campo. Bloquear columnas nuevas y suspender al cambiar el esquema. |
@@ -178,7 +181,7 @@ Esfuerzo relativo orientativo P pequeño, M medio y G grande. Todas pendientes. 
 
 ## Texto para los chats al autorizar la etapa
 
-- **K0.** «Validá DAB administrado y local, con D3 como control sintético. Aplicá los bloqueantes de KAN-477 antes de K1».
+- **K0.** «Compará DAB local y administrado con Text-to-SQL, usando D3 como control sintético. Aplicá los bloqueantes de KAN-477 antes de K1».
 - **Contrato.** «Alineá la spec con la ADR elegida, los permisos, cuotas, tableros aprobados y los lectores de ambas versiones. Cerrá la matriz de operaciones antes de distribuir tareas».
 - **Back y front.** «Tomá la fila B o F asignada con su contrato congelado. Reutilizá los módulos y patrones indicados. Verificá el caso rojo, la mejora y el build. Elevá cualquier cambio que afecte una pantalla, permiso o destino».
 
@@ -192,7 +195,7 @@ Cuando esté autorizada y registrada, pasar por Código listo y Verificada. Ampl
 
 ## Relación con otras etapas
 
-B9–B12 y OpenRouter se diseñan independientemente de SQL. KAN-803/804 reutilizan catálogo y alcance sin consultas en vivo para formularios. Activar tras verificar calidad, privacidad, costo, reservas y contratos.
+A1–A4, B9–B12 y OpenRouter no dependen de SQL. KAN-803/804 reutilizan catálogo y alcance sin consultas en vivo. Verificar calidad, privacidad, costos y contratos.
 
 ## Cambios al contrato
 

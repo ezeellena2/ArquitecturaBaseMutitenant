@@ -1,4 +1,4 @@
-# MCP e IA · Contrato y recorridos de Plataforma y organización
+# Asistente, atención y MCP · Contrato y recorridos
 
 **Estado:** pendiente · propuesta para revisar antes de K0. Complementa la [spec del traspaso 22](ampliaciones-traspaso-22.md) y el [plan de evaluación](../2026-12-17-ia-empresas.md). No habilita desarrollo, despliegue ni pruebas con proveedores.
 
@@ -8,15 +8,15 @@
 
 ## Qué se construye
 
-Plataforma y organizaciones pueden exponer su MCP, conectar herramientas y publicar servidores sin programación. Ver [permisos y autenticación](ia-empresas-parte-mcp.md) y [ejecución y pruebas B9–B12](ia-empresas-parte-ejecucion.md). Esta ficha detalla SQL Server, privacidad y gasto. Sin diccionario obligatorio.
+Para WhatsApp e Inicio ver [estado real, permisos y plan A1–A5](ia-empresas-parte-atencion.md). Plataforma y organizaciones pueden exponer su MCP, conectar herramientas y publicar servidores sin programación. Ver [permisos y autenticación](ia-empresas-parte-mcp.md) y [ejecución y pruebas B9–B12](ia-empresas-parte-ejecucion.md). Esta ficha detalla SQL Server, privacidad y gasto. Sin diccionario obligatorio.
 
 La organización elige la privacidad de todas sus empresas. La modalidad Conversacional permite compartir resultados aprobados. Privacidad estricta los mantiene en el portal. Una persona autorizada puede preguntar en Inicio y obtener datos verificables, una aclaración o una explicación. El prepago se administra por separado.
 
 ## Pantallas ✓
 
-102 pares y 726 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/fcaefd6b42a0b31d123191b9be90cddcec47b294/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{propio,operacion,constructor,mcp,dueno,empleado,admin,flujoorg,flujoplat,datosorg,datosplat}-{escritorio,telefono}`. Conservar V1E, V2G, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
+117 pares y 862 pasos de guía entre ambos dispositivos en el [Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/estudio/IA-Empresas). Para cada sufijo hay dos tableros, `IA-` y `M-IA-`. Recorridos `ia-{propio,operacion,constructor,mcp,dueno,empleado,admin,flujoorg,flujoplat,datosorg,datosplat,atencion,operador,agente}-{escritorio,telefono}`. Conservar V1E, V2G, V3A, BX y T22R. Los pares nuevos son propuestas. La aceptación visual de T22R para SQL sigue condicionada a K0.
 
-Ver [pantallas, actor, estados y criterios por acceso](ia-empresas-parte-mcp.md#pantallas-por-acceso). La entrada es MCP e integraciones, con sesiones de organización y operador independientes. Para bases empezar por Conectores y permisos. Las vistas previas del constructor quedan como edición avanzada.
+Ver [pantallas, actor, estados y criterios por acceso](ia-empresas-parte-mcp.md#pantallas-por-acceso). Para conectores la entrada es MCP e integraciones, con sesiones de organización y operador independientes. Para bases empezar por Conectores y permisos. Las vistas previas del constructor quedan como edición avanzada.
 
 ## Contrato ✓
 
@@ -86,7 +86,7 @@ Negocio y Plataforma con identidad, módulos y permisos propios. La tabla siguie
 | GET S y S/{id}, POST S, PUT S/{id} | Empresa, `mcpservers.manage` propuesto y conexión autorizada | Pantalla para borradores | Metadatos privados | Ninguno | Dos MCP con igual base e identidades distintas, B7 |
 | POST S/{id}/checks, …/publish, …/suspend | Simulación ficticia. Prueba real con lectura. Publicar o suspender con `mcpservers.publish` propuesto y alcance delegable | Confirmación del administrador | Versión y prueba | Simular destinatario sin suplantar personas | 409, baja, reintento idempotente, B7 |
 | MCP `/mcp/s/{publicId}`, listar y ejecutar | Cliente permitido, identidad y `mcpservers.use` propuesto, empresa y lectura | Solo herramientas aprobadas | Sin reportes | Catálogo y ejecución acotados | URL ajena, credencial vencida, cambio entre descubrimiento y llamada, B8 |
-| Bot de WhatsApp e Inicio | Permisos del canal y lectura, más publicación cuando corresponda | Mismo contrato de lectura | Salida filtrada | DAB por el adaptador privado | Contacto externo, cambios de vínculo y privacidad, B8 |
+| SQL de Internos e Inicio de empresa | Permisos del canal y lectura, más publicación cuando corresponda | Mismo contrato de lectura | Salida filtrada | Adaptador privado sujeto a K0 | Contacto externo, cambios de vínculo y privacidad, B8 |
 | GET X, X/{id} y X/{id}/objects | Organización, bases externas, `externaldatabases.manage` y alcance | Solo pantalla. Descubrir exige prueba vigente | Metadatos paginados, sin secretos | Descripción administrativa acotada si se elige DAB | A/B y búsqueda, B1 |
 | POST X, PUT X/{id}, POST X/{id}/identity, checks o suspension | Mismo alcance. Asistencia de Plataforma solo por D4 | Pantalla, confirmación explícita, sin agente para credenciales | Estado y revisión, sin filas | Prueba del destino autorizado | Certificado y 409, B1 |
 | PUT X/{id}/readings/{rid}, POST …/approval | Administración, autorización de la lectura y alcance de cada empresa vinculada | Confirmar alcance y destinatarios. Sin asignación directa, solo vía publicación autorizada | Lectura declarativa versionada | Herramientas y esquema sellados si aplica | Campo vedado y cambio de esquema, B2 |
@@ -116,9 +116,9 @@ Se aprobaron las bases exclusivas y compartidas con separación obligatoria de f
 
 Se aprobó un permiso independiente para ver el gasto sin editar modelos, claves ni límites. En B6 actualizar catálogo, textos es/en, roles, API y navegación. Verificar que la actualización respete a quienes ya tienen acceso y no otorgue nuevos permisos de edición. Se eligió Conversacional como recomendada y Privacidad estricta como alternativa para toda la organización, sin selector para el empleado. La custodia, los destinatarios y los límites por canal quedan para [decidir](../2026-12-17-ia-empresas.md#para-decidir). Las tres capacidades son parte del diseño para ambos accesos. Se mantiene pendiente la aprobación visual de los nuevos pares y el inicio del trabajo.
 
-## Fuera de esta etapa
+## Fuera del piloto SQL de empresa
 
-SQL manual, escritura en origen, cruces, métricas de negocio, dashboards, reportes, exportación de filas externas, uso automático de conversaciones como entrenamiento, atención a clientes externos por WhatsApp, B2C, recargas automáticas, precio comercial y conmutación automática de modelos.
+SQL manual, escritura en origen, cruces, métricas de negocio, dashboards, reportes, exportación de filas externas, uso automático de conversaciones como entrenamiento, acceso SQL genérico de clientes externos o personas, recargas automáticas, precio comercial y conmutación automática de modelos.
 
 ## Cómo se cierra ✓
 
