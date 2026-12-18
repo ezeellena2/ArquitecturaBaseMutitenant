@@ -130,12 +130,12 @@ internal sealed class RequestSqlRecorder : DbCommandInterceptor
     }
 
     /// <summary>
-    /// Por tabla (<c>esquema."Tabla"</c>), las columnas con las que un índice encuentra filas de una organización: la segunda de
-    /// cada índice que empieza por <c>TenantId</c> y la primera de los demás. Un índice parcial cuenta solo si su <c>WHERE</c> son
-    /// <c>IS [NOT] NULL</c>, que la propia búsqueda por esa columna ya implica; uno que compara valores (el de <c>AuditEntries</c>, solo
-    /// para invitaciones) puede no servir a la consulta y no cuenta. Tampoco cuenta el que pide <c>IS NOT NULL</c> de una columna
-    /// posterior de su clave, el único «cuando hay valor» de <c>(TenantId, ExecutionId, UserId)</c>: buscar por la columna
-    /// anterior sola no lo implica y PostgreSQL no lo puede usar (KAN-852). Se lee del catálogo con el primer plan (KAN-724).
+    /// Por tabla (<c>esquema."Tabla"</c>), las columnas con las que un índice válido y disponible encuentra filas de una
+    /// organización: la segunda clave de cada índice que empieza por <c>TenantId</c> y la primera de los demás. Un índice parcial
+    /// cuenta solo cuando su predicado queda lógicamente implicado por buscar esa columna por igualdad (es decir, exige únicamente
+    /// <c>IS NOT NULL</c> sobre la propia columna buscada o sobre <c>TenantId</c>); se excluyen <c>IS NULL</c>, condiciones sobre
+    /// otras columnas o claves posteriores, predicados compuestos con ramas no garantizadas e índices inválidos o no disponibles
+    /// (KAN-724, KAN-852).
     /// </summary>
     internal IReadOnlyDictionary<string, HashSet<string>> IndexedColumns =>
         indexedColumns ?? new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -146,33 +146,154 @@ internal sealed class RequestSqlRecorder : DbCommandInterceptor
         NpgsqlTransaction? transaction, CancellationToken ct)
     {
         await using var query = new NpgsqlCommand("""
-            SELECT format('%s.%I', n.nspname, t.relname),
-                   CASE WHEN first.attname = 'TenantId' THEN second.attname ELSE first.attname END
+            SELECT format('%s.%I',
+                          CASE WHEN n.oid = pg_catalog.pg_my_temp_schema() THEN 'pg_temp' ELSE n.nspname END,
+                          t.relname),
+                   first.attname,
+                   second.attname,
+                   pg_catalog.pg_get_expr(i.indpred, i.indrelid)
             FROM pg_catalog.pg_index i
             JOIN pg_catalog.pg_class t ON t.oid = i.indrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
-            JOIN pg_catalog.pg_attribute first ON first.attrelid = t.oid AND first.attnum = i.indkey[0]
-            LEFT JOIN pg_catalog.pg_attribute second ON second.attrelid = t.oid AND second.attnum = i.indkey[1]
-            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-              AND (i.indpred IS NULL OR pg_catalog.pg_get_expr(i.indpred, i.indrelid) !~ '(=|<|>|ANY|LIKE)')
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS key(attnum, position)
-                  JOIN pg_catalog.pg_attribute later ON later.attrelid = t.oid AND later.attnum = key.attnum
-                  WHERE key.position > CASE WHEN first.attname = 'TenantId' THEN 2 ELSE 1 END
-                    AND strpos(pg_catalog.pg_get_expr(i.indpred, i.indrelid), quote_ident(later.attname) || ' IS NOT NULL') > 0)
+            JOIN pg_catalog.pg_class ix ON ix.oid = i.indexrelid
+            JOIN pg_catalog.pg_am am ON am.oid = ix.relam
+            JOIN pg_catalog.pg_attribute first ON i.indnkeyatts >= 1
+                AND first.attrelid = t.oid AND first.attnum = i.indkey[0] AND NOT first.attisdropped
+            LEFT JOIN pg_catalog.pg_attribute second ON i.indnkeyatts >= 2
+                AND second.attrelid = t.oid AND second.attnum = i.indkey[1] AND NOT second.attisdropped
+            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
+              AND (n.oid = pg_catalog.pg_my_temp_schema() OR n.nspname !~ '^pg_(toast_)?temp_')
+              AND i.indisvalid
+              AND i.indisready
+              AND i.indislive
+              AND am.amname IN ('btree', 'hash')
             """, connection, transaction);
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         await using var reader = await query.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            if (await reader.IsDBNullAsync(1, ct)) continue;
+            var first = reader.GetString(1);
+            var target = first == "TenantId"
+                ? await reader.IsDBNullAsync(2, ct) ? null : reader.GetString(2)
+                : first;
+            if (target is null) continue;
+            var predicate = await reader.IsDBNullAsync(3, ct) ? null : reader.GetString(3);
+            if (!PredicateImpliedByLookup(predicate, first, target)) continue;
             var table = reader.GetString(0);
             if (!result.TryGetValue(table, out var columns)) result[table] = columns = new(StringComparer.Ordinal);
-            columns.Add(reader.GetString(1));
+            columns.Add(target);
         }
 
         return result;
+    }
+
+    private static bool PredicateImpliedByLookup(string? predicate, string firstColumn, string targetColumn)
+    {
+        if (predicate is null) return true;
+        var text = UnwrapParentheses(predicate.AsSpan().Trim());
+        var orParts = SplitTopLevel(text, " OR ");
+        if (orParts.Count > 1)
+        {
+            foreach (var part in orParts)
+                if (PredicateImpliedByLookup(part, firstColumn, targetColumn)) return true;
+            return false;
+        }
+
+        var andParts = SplitTopLevel(text, " AND ");
+        if (andParts.Count > 1)
+        {
+            foreach (var part in andParts)
+                if (!PredicateImpliedByLookup(part, firstColumn, targetColumn)) return false;
+            return true;
+        }
+
+        const string suffix = " IS NOT NULL";
+        if (!text.EndsWith(suffix, StringComparison.Ordinal)) return false;
+        var columnExpr = UnwrapParentheses(text[..^suffix.Length].Trim());
+        if (columnExpr.IsEmpty) return false;
+        var column = UnquoteIdentifier(columnExpr);
+        return column is not null
+            && (string.Equals(column, targetColumn, StringComparison.Ordinal)
+                || firstColumn == "TenantId" && string.Equals(column, "TenantId", StringComparison.Ordinal));
+    }
+
+    private static ReadOnlySpan<char> UnwrapParentheses(ReadOnlySpan<char> span)
+    {
+        while (span.Length >= 2 && span[0] == '(' && span[^1] == ')' && ClosesAtEnd(span))
+            span = span[1..^1].Trim();
+        return span;
+    }
+
+    private static bool ClosesAtEnd(ReadOnlySpan<char> span)
+    {
+        var depth = 0;
+        var quote = '\0';
+        for (var index = 0; index < span.Length; index++)
+        {
+            var ch = span[index];
+            if (quote != '\0')
+            {
+                if (ch == quote) quote = '\0';
+                continue;
+            }
+
+            if (ch is '\'' or '"') quote = ch;
+            else if (ch == '(') depth++;
+            else if (ch == ')' && --depth == 0) return index == span.Length - 1;
+        }
+
+        return false;
+    }
+
+    private static List<string> SplitTopLevel(ReadOnlySpan<char> span, string separator)
+    {
+        var parts = new List<string>();
+        var depth = 0;
+        var quote = '\0';
+        var start = 0;
+        for (var index = 0; index < span.Length; index++)
+        {
+            var ch = span[index];
+            if (quote != '\0')
+            {
+                if (ch == quote) quote = '\0';
+                continue;
+            }
+
+            if (ch is '\'' or '"') quote = ch;
+            else if (ch == '(') depth++;
+            else if (ch == ')') depth--;
+            else if (depth == 0 && index + separator.Length <= span.Length
+                && span.Slice(index, separator.Length).Equals(separator.AsSpan(), StringComparison.Ordinal))
+            {
+                parts.Add(span[start..index].ToString());
+                index += separator.Length - 1;
+                start = index + 1;
+            }
+        }
+
+        parts.Add(span[start..].ToString());
+        return parts;
+    }
+
+    private static string? UnquoteIdentifier(ReadOnlySpan<char> span)
+    {
+        if (span.Length >= 2 && span[0] == '"' && span[^1] == '"')
+        {
+            var inner = span[1..^1];
+            for (var index = 0; index < inner.Length; index++)
+            {
+                if (inner[index] != '"') continue;
+                if (index + 1 >= inner.Length || inner[index + 1] != '"') return null;
+                index++;
+            }
+
+            return inner.ToString().Replace("\"\"", "\"", StringComparison.Ordinal);
+        }
+
+        foreach (var ch in span)
+            if (!char.IsLetterOrDigit(ch) && ch != '_') return null;
+        return span.ToString();
     }
 
     private static async Task RunAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, CancellationToken ct)
