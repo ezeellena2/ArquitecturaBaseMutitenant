@@ -12,7 +12,7 @@ import { flujo } from './ticket.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
 import { consumo, resumir } from './metricas.mjs';
-import { exigirRojo, manifiesto } from './entrega.mjs';
+import { exigirRegresion, exigirRojo, manifiesto } from './entrega.mjs';
 
 test('el cierre suma solo métodos de las fuentes cambiadas y respeta la clase que ya corre', () => {
   const roots = { back:raizBackPorDefecto(), front:'' };
@@ -864,6 +864,25 @@ test('un error exige rojo real y verde sobre la misma prueba, luego comprueba el
   assert.match(resumen,/sin dato/);
   await ejecutar(['revision',key,'1','2']);
   await assert.rejects(ejecutar(['validar-pr',key,'back',sha]),/Falta la entrega/);
+});
+
+test('el recorrido de Node del front demuestra el fallo y exige una prueba del mismo repo', async t => {
+  const {ejecutar,poner,roots} = await entorno(t);
+  const src = 'front/scripts/recorrido-usuario.mjs';
+  const spec = 'front/scripts/recorrido-usuario.test.mjs';
+  await poner(src,"export const salida = 'Más';");
+  await git(roots.front,['add','scripts']);
+  await git(roots.front,['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false','commit','-qm','Recorrido']);
+  await ejecutar(['iniciar',key,src,spec]);
+  await poner(spec,`import {test} from 'node:test';
+    import assert from 'node:assert/strict';
+    import {salida} from './recorrido-usuario.mjs';
+    test('volver al listado',()=>assert.equal(salida,'Catálogos'));`);
+  await ejecutar(['rojo',key]);
+  await poner(src,"export const salida = 'Catálogos';");
+  await ejecutar(['verificar',key]);
+  assert.match(await ejecutar(['entregar',key]),/Entrega comprobada/);
+  assert.throws(()=>exigirRegresion([src,'back/scripts/arneses/otro.test.mjs'],null,'',false),/prueba permanente/);
 });
 
 test('rechaza excepciones y errores de preparación en los tres ejecutores',()=>{

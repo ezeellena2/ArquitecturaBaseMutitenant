@@ -26,7 +26,7 @@ export async function invalidar(dir, key) {
 function familia(ruta) {
   if (/^back\/(?:src\/.*\.cs$|tests\/.*Tests\.cs$)/.test(ruta)) return 'net';
   if (/^front\/src\/.*\.(tsx?|css)$/.test(ruta)) return 'web';
-  if (/^back\/scripts\/arneses\/.*\.mjs$/.test(ruta)) return 'node';
+  if (/^(?:back\/scripts\/arneses|front\/scripts)\/.*\.mjs$/.test(ruta)) return 'node';
   return null;
 }
 
@@ -64,7 +64,8 @@ export function pruebasRojas(roots,cambios) {
 export function exigirRegresion(cambios,rojo,pruebas,esError) {
   const codigo = cambios.filter(r=>!esPrueba(r) && familia(r));
   for (const ruta of codigo) {
-    const test = cambios.some(p=>esPrueba(p) && familia(p)===familia(ruta));
+    const repo = ruta.split('/')[0]+'/';
+    const test = cambios.some(p=>p.startsWith(repo) && esPrueba(p) && familia(p)===familia(ruta));
     if (!test) throw new Error('Falta la prueba permanente para '+ruta+'. Registrá el rojo antes del arreglo.');
     if (esError && (!rojo || rojo.huella !== pruebas))
       throw new Error('Falta el rojo con la misma prueba permanente. Revisá el caso en la base original.');
