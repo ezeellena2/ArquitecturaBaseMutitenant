@@ -18,7 +18,7 @@ Ya hay proveedor, clave propia o de Plataforma, topes locales y consumos. Assist
 
 **Contexto.** CtxCosto. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
-Priorizar T22R-Proveedor y Modelos. Integrar privacidad, destinos, prueba, clave protegida, gasto por canal y motivo, hora y fuente del último dato, tope, reservado, liquidado, estimación, saldo externo desconocido o pendiente. En Solo consumo ocultar configuración, claves, cambios de topes y actualización remota.
+Contrastar T22R-Proveedor y Modelos con [V6D en revisión](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/616d1b3a4c21621a43f85c350f348e4dd6e6ec94/docs/design/estudio/inventario-v6.md#v6d) y los circuitos 23–30 de [V6](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/616d1b3a4c21621a43f85c350f348e4dd6e6ec94/docs/design/estudio/revision-v6.md). D01 cubre organización, personal, consulta de consumo y vista agregada de operadores. D02 distingue catálogo, calificación por uso y revisión de tarifas. Los valores ilustrativos no fijan precios, límites ni modelos disponibles. Integrar privacidad, destinos, prueba, clave protegida, gasto por canal y motivo, hora y fuente del último dato, tope, reservado, liquidado, estimación, saldo externo desconocido o pendiente. En Solo consumo ocultar configuración, claves, cambios de topes y actualización remota.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · admin, flujoorg, flujoplat.
 

@@ -18,7 +18,7 @@ El servidor técnico de organización existe. Conectar servidores de terceros es
 
 **Contexto.** CtxOrigen. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
-Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, externos, vía, puente, destino, método, identidad, catálogo, asistentes, simulación y estado. Conservar canvas-mcp.json para KAN-476. Integrar en la administración existente, con guía de URL y comprobación desde el cliente.
+Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, externos, vía, puente, destino, método, identidad, catálogo, asistentes, simulación y estado. Conservar canvas-mcp.json para KAN-476. [V6C aprobada el 18/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/616d1b3a4c21621a43f85c350f348e4dd6e6ec94/docs/design/estudio/V6C-MCP/README.md) aporta C01–C14 en ambos tamaños y cuatro marcas. Los recorridos v6c-escritorio y v6c-telefono tienen 280 pasos cada uno. La decisión visual no aprueba acceso personal, puente local ni publicación de fuentes. Contrastar los circuitos 17–22 y 30 de la [revisión transversal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/616d1b3a4c21621a43f85c350f348e4dd6e6ec94/docs/design/estudio/revision-v6.md). Integrar en la administración existente, con guía de URL y comprobación desde el cliente.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, flujoorg, flujoplat.
 
