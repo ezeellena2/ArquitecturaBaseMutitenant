@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { incidencia } from './fixtures/corte.mjs';
 import { preparar, ordenar } from './cola.mjs';
-import { evaluar, programa, porPlan, comprobarPlan, declaraciones } from './programa.mjs';
+import { evaluar, programa, porPlan, comprobarPlan, declaraciones, pausa } from './programa.mjs';
+import { flujo } from './ticket.mjs';
 
 test('rechaza un plan desconocido o bloqueado y conserva las trece claves exactas',()=>{
   assert.throws(()=>comprobarPlan('inexistente.md'),/sin registrar/);
@@ -48,6 +49,9 @@ test('sin bloqueo en Jira, un pedido de soporte igual espera al Centro',()=>{
 test('las nuevas asignaciones exigen tres cierres y conservan los requisitos técnicos del programa',()=>{
   const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
   assert.deepEqual(porId.get('ASIGNAR')?.requiere,['REV-AUD','RABBIT','ARNESES']);
+  assert.deepEqual(porId.get('REV-AUD').requiere,['AUD']);
+  assert.deepEqual(porId.get('ASIGNAR').faltan,[]);
+  assert.deepEqual(pausa,[]);
   assert.deepEqual(porId.get('RABBIT').requiere,['J3','R3']);
   assert.equal(porId.get('RABBIT').estado,'verificada');
   for (const id of ['J1','J2','J3','R3','RABBIT']) assert.deepEqual(porId.get(id).faltan,[],id);
@@ -58,6 +62,22 @@ test('las nuevas asignaciones exigen tres cierres y conservan los requisitos té
   assert.ok(porId.has('V3C') && porId.has('MINT') && porId.has('IA-DAB'));
   assert.ok(!porId.get('IA-ROUTER').requiere.includes('SQL-K0'));
 });
+
+for (const falta of ['REV-AUD','RABBIT','ARNESES']) {
+  test('sin '+falta+' se frenan el inicio y la devolución antes de reservar',async ()=>{
+    const filas=evaluar(programa.map(f=>f.id===falta ? {...f,estado:'en curso'} : f));
+    const pendientes=filas.find(f=>f.id==='ASIGNAR').faltan;
+    assert.deepEqual(pendientes,[falta]);
+    const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
+    assert.deepEqual(inicio.faltan,falta==='ARNESES' ? [] : [falta]);
+    // La pausa debe actuar antes de consultar siquiera el directorio de reservas.
+    const ruta='back/docs/guia.md';
+    for (const args of [[ruta],['--devolucion=1'],['--retomar=back/0123456789','--motivo=Falta la guía',ruta]]) {
+      await assert.rejects(flujo({},['iniciar','KAN-90001',...args],undefined,pendientes),
+        new RegExp('No iniciar .*pausa .*faltan '+falta));
+    }
+  });
+}
 
 test('319 permite planificar ahora, programar en paralelo tras K1 y probar en destino solo en I1',()=>{
   const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
@@ -93,8 +113,12 @@ test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no 
   const filas=evaluar(programa);
   const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
   const cierre=filas.find(f=>f.id==='INTEGRAL');
-  assert.ok(inicio.requiere.includes('RABBIT'));
-  assert.deepEqual(inicio.faltan,['REV-AUD']);
-  for (const id of [inicio.id,'E12','EXTERNA','ACCIONES','COSTURAS']) assert.ok(cierre.requiere.includes(id));
-  assert.ok(filas.find(f=>f.id==='H01').faltan.includes(cierre.id));
+  assert.equal(inicio.id,'PASADA');
+  assert.deepEqual(inicio.requiere,['E25','RABBIT','REV-AUD']);
+  assert.deepEqual(inicio.faltan,[]);
+  assert.deepEqual(ordenar(preparar([incidencia(274)],[])).listos.map(t=>t.key),['KAN-274']);
+  assert.deepEqual(cierre.requiere,[inicio.id,'E12','ACCIONES','COSTURAS','EXTERNA','TRABAJOS']);
+  assert.deepEqual(cierre.faltan,cierre.requiere);
+  assert.deepEqual(filas.find(f=>f.id==='H01').faltan,[cierre.id]);
+  assert.deepEqual(filas.find(f=>f.id==='S1').faltan,['N12']);
 });

@@ -22,8 +22,8 @@ base('VIGENCIA','Vigencias de la cola de salida','',verificada,[475]);
 
 const local = pasos('Cierre local');
 local('AUD','Línea base local de auditoría con pendientes declarados','',verificada,[],undefined,'auditoria-tecnica');
-local('REV-AUD','Auditoría · conciliar hallazgos y confirmar cierre local','AUD',curso);
-local('ARNESES','Arneses · confirmar cobertura y cierre de los controles transversales','',curso);
+local('REV-AUD','Auditoría · conciliar hallazgos y confirmar cierre local','AUD',verificada);
+local('ARNESES','Arneses · confirmar cobertura y cierre de los controles transversales','',verificada);
 local('ASIGNAR','Revisar la cola antes de habilitar nuevos tickets','REV-AUD RABBIT ARNESES');
 local('ACCIONES','Acciones del asistente','BASE12',codigo);
 local('COSTURAS','Costuras de módulos','BASE12',codigo);

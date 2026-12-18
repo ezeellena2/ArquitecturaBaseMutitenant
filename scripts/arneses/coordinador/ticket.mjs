@@ -107,9 +107,39 @@ function leerReanudacion(rutas) {
   if (!rutas[0]?.startsWith('--retomar=')) return;
   const commit = rutas.shift().slice('--retomar='.length);
   const motivo = rutas[0]?.startsWith('--motivo=') ? rutas.shift().slice('--motivo='.length).trim() : '';
-  if (!/^(back|front)\/[a-f0-9]{10}$/.test(commit) || !motivo || /[\x00-\x1f\x7f]/.test(motivo))
+  return validarReanudacion({commit,motivo});
+}
+
+function validarReanudacion({commit,motivo}) {
+  if (typeof commit!=='string' || !/^(back|front)\/[a-f0-9]{10}$/.test(commit) ||
+      typeof motivo!=='string' || !motivo.trim() || /[\x00-\x1f\x7f]/.test(motivo))
     throw new Error('Indicá --retomar=repo/hash de la mención revisada y --motivo="qué falta".');
   return {commit,motivo};
+}
+
+// El tope de la cola no limita la vigencia de una aprobación. Solo al retomar
+// buscamos menciones fuera de esa ventana, también en ramas ya integradas.
+async function comprobarMencion(roots,bases,key,reanudacion,previa) {
+  const {commit}=validarReanudacion(reanudacion);
+  const [repo,prefijo]=commit.split('/');
+  const error='Revisá la mención actual de '+key+' antes de retomar · ';
+  const consultar=(r,...args)=>git(roots[r],['--no-replace-objects',...args]);
+  const sha=(await consultar(repo,'rev-parse','--disambiguate='+prefijo)).trim();
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error(error+'SHA ausente o ambiguo '+commit);
+  const asunto=(await consultar(repo,'log','-1','--format=%H %s',sha,'--')).trim();
+  if (!asunto.startsWith(sha+' ') || !new RegExp('\\b'+key+'\\b','i').test(asunto))
+    throw new Error(error+'el asunto de '+commit+' no identifica el ticket');
+  const base=previa ? previa.bases?.[repo] : bases[repo];
+  if (!/^[a-f0-9]{40}$/.test(base) || (await consultar(repo,'merge-base',sha,base)).trim()!==sha)
+    throw new Error(error+commit+' no pertenece a la base');
+  for (const [r,fin] of Object.entries(bases)) {
+    if ((await consultar(r,'rev-parse','--is-shallow-repository')).trim()!=='false')
+      throw new Error(error+'historia incompleta en '+r);
+    const rango=r===repo ? sha+'..'+fin : fin;
+    const log=await consultar(r,'log','--format=%H %s','-i','--fixed-strings','--grep=KAN-',rango,'--');
+    const otra=log.split('\n').find(l=>claves(l).includes(key));
+    if (otra) throw new Error(error+r+'/'+otra.slice(0,10));
+  }
 }
 
 async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) {
@@ -130,11 +160,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
     if ((otro.estado !== STATUS.todo || otro.prs.length) && !t.ocupados.includes(otro.key)) t.ocupados.push(otro.key);
   }
   if (reanudacion) {
-    // El resumen de la cola muestra una sola mención. La de otro repositorio nunca queda aprobada por arrastre.
-    const repo = reanudacion.commit.split('/')[0];
-    const otra = local.historial.find(l => !l.startsWith(repo+'/') && claves(l).includes(key));
-    if (t.commit!==reanudacion.commit || !reanudacion.motivo?.trim() || otra)
-      throw new Error('Revisá la mención actual de '+key+' antes de retomar · '+(otra?.split(' ')[0] ?? t.commit ?? 'sin mención'));
+    await comprobarMencion(roots,local.bases,key,reanudacion,previa);
     t.reanudacion = reanudacion;
   }
   const motivos = [t.decision && 'decisión de producto',t.bloqueos.join(', '),t.prs.length && 'PR abierto',
@@ -146,10 +172,10 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
   if (activo) {
     const propia = activas.get(key)?.reserva;
     if (!propia) throw new Error('Reserva local inexistente para '+key);
-    local.ajenas = await ajenas(dir,local,propia,activas,r=>{
+    Object.assign(local,await ajenas(dir,local,propia,activas,r=>{
       const p=archivo(roots,r);
       return existsSync(p) ? readFileSync(p) : null;
-    });
+    }));
   }
   return {local,t,motivos,cola,activas};
 }
@@ -215,7 +241,7 @@ async function inspeccionarCambios(roots, cambios, individuales) {
 
 async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno, baseProbada) {
   if (reserva.bases) await comprobarBases(roots,reserva.bases,local.bases,reserva.rutas,true);
-  const cambios = delimitar(local,reserva);
+  const cambios = await delimitar(local,reserva,roots,archivo);
   const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
   const {texto,textoBack,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
   const riesgos = analizar(cambios, texto, textoBack);
@@ -252,7 +278,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     const {local:final,motivos} = await situacion(roots,t.key,dir,true,reserva.rutas,reserva.reanudacion);
     if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
     await comprobarBases(roots,local.bases,final.bases,reserva.rutas);
-    if (huella !== (await inspeccionarCambios(roots,delimitar(final,reserva))).huella)
+    const actuales=await delimitar(final,reserva,roots,archivo);
+    if (huella !== (await inspeccionarCambios(roots,actuales)).huella)
       throw new Error('Cambió el código durante la verificación o entrega. Revisá de nuevo.');
   }
   if (accion==='entregar') {
@@ -363,6 +390,12 @@ async function operar(roots, args, runner) {
     ?? (reserva?.key===key ? reserva.reanudacion : undefined);
   const interno = accion==='verificar' && rutas.length===1 && rutas[0].startsWith('--interno=')
     ? rutas.shift().slice('--interno='.length).trim() : '';
+  let reconocer;
+  if (accion==='revisar' && rutas[0]?.startsWith('--ajenos=')) {
+    const motivo=rutas.shift().slice('--ajenos='.length).trim();
+    if (!motivo || /[\x00-\x1f\x7f]/.test(motivo)) throw new Error('Indicá el motivo de los cambios ajenos.');
+    reconocer={motivo,rutas:rutas.splice(0)};
+  }
   const baseProbada = accion==='entregar' && rutas.length===1 && rutas[0]==='--base-verificada';
   if (baseProbada) rutas.shift();
   if (!consulta && !inicio && !ampliar && rutas.length) throw new Error(uso);
@@ -412,6 +445,7 @@ async function operar(roots, args, runner) {
     const actual = trasEspera ? await situacion(roots,key,dir,true,alcance,reanudacion) : {local,t,motivos};
     if (actual.motivos.length) throw new Error('No continuar · '+actual.motivos.join(' · '));
     actual.t.planes = t.planes;
+    actual.local.reconocer=reconocer;
     const inicio = Date.now();
     if (ejecutar) {
       await invalidar(dir,key);
@@ -423,6 +457,7 @@ async function operar(roots, args, runner) {
     let ok=false;
     try {
       const salida = await comprobar(roots,reserva,actual.t,actual.local,indice,accion,runner,dir,estado,interno,baseProbada);
+      if (reconocer) await guardar(estado,reserva);
       ok = Boolean(accion!=='verificar' || (await leerJson(estado)).verificado?.pasos);
       return salida;
     } finally {

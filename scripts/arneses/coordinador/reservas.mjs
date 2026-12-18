@@ -54,9 +54,12 @@ export function incompatibles(cola,t,rutas,activas) {
 // Un vecino liberado solo explica cambios nuevos si sigue en disco su entrega exacta.
 // Un abandono, un archivo adicional o una edición posterior no autorizan a ignorarlos.
 export async function ajenas(dir,local,propia,activas,contenido) {
-  const otras = new Set();
+  const otras = new Set(), reclamadas = new Set();
   for (const {reserva:r} of activas.values())
-    if (r.key!==propia.key) for (const p of r.rutas) otras.add(p);
+    if (r.key!==propia.key) for (const p of r.rutas) {
+      otras.add(p);
+      reclamadas.add(normal(p));
+    }
   const nuevas = local.rutas.filter(p=>!propia.rutas.includes(p) && !propia.previas.includes(p) && !otras.has(p));
   if (nuevas.length) {
     for (const nombre of await readdir(dir)) {
@@ -66,13 +69,14 @@ export async function ajenas(dir,local,propia,activas,contenido) {
       if (e?.key!==key) continue;
       const rutas = e.cambios ?? Object.entries(e.archivos).flatMap(([repo,archivos])=>
         Object.keys(archivos).map(p=>repo+'/'+p));
+      for (const r of [...rutas,...(e.rutas ?? [])]) reclamadas.add(normal(r));
       if (!nuevas.some(p=>rutas.includes(p)) || !rutas.every(p=>local.rutas.includes(p))) continue;
       const hash = createHash('sha256');
       for (const r of rutas.sort()) sumarContenido(hash,r,contenido(r));
       if (hash.digest('hex')===(e.verde?.huella ?? e.huella)) for (const r of rutas) otras.add(r);
     }
   }
-  return otras;
+  return {ajenas:otras,reclamadas};
 }
 
 // En la preselección separar incluso las áreas que podrían compartir manual o pruebas.

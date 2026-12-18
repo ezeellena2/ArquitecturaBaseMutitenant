@@ -1,6 +1,8 @@
 import { basename, dirname, join } from 'node:path';
 import { copyFile, mkdir, mkdtemp, rm, rmdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { areas } from '../../docs-site/impacto.mjs';
 import { git } from '../comun/git.mjs';
 import { crearCopia, enlazarNodeModules, quitarCopia } from '../comun/copia.mjs';
 
@@ -24,10 +26,86 @@ export function afecta(ruta, rutas) {
   return true;
 }
 
-export function delimitar(local, reserva) {
+const pagina = /^back\/docs\/manual\/(?:pruebas\/([a-z-]+)|([a-z-]+)\/[a-z0-9-]+)\.mdx$/;
+const adjunto = /^back\/\.codex-attachments\/(?:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/){2}[\w-]+\.jpg$/;
+function areaManual(r) {
+  return /^back\/docs\/manual\/(?:pruebas\/)?([a-z-]+)(?:\/|\.mdx$)/i.exec(r)?.[1].toLowerCase();
+}
+
+// Comparar con el commit, nunca con otro archivo del checkout. El MDX puede
+// contener código: proteger cabecera, módulos y expresiones, incluso en el simulador.
+async function soloTexto(back,base,ruta,bytes,zonas) {
+  const antes=await git(back,['show',base+':'+ruta.slice(5)]);
+  const despues=bytes.toString().replaceAll('\r\n','\n');
+  function protegido(s) {
+    const cabecera=s.match(/^---\n[^]*?\n---\n/)?.[0] ?? '';
+    const fin=/^\s*(?:import|export)\b/m.test(s) ? s.lastIndexOf('\n}')+2 : 0;
+    const inicio=s.slice(0,Math.max(cabecera.length,fin));
+    const etiquetas=s.slice(inicio.length).split('\n').filter(l=>
+      /[<>{}]|^\s*(?:import|export)\b|\bon\w+\s*=|javascript:/i.test(l) &&
+      !/^\s*<(?:Accordion title="[^"{}<>]+"|\/Accordion)>\s*$/.test(l));
+    return JSON.stringify([inicio,etiquetas]);
+  }
+  if (protegido(antes)!==protegido(despues)) return false;
+  const texto=(antes+'\n'+despues).toLowerCase();
+  return !/[\0\uFFFD]|\bkan-\d+/.test(texto) && !zonas.some(z=>
+    texto.includes('/manual/'+z+'/') || texto.includes('/manual/pruebas/'+z));
+}
+
+// Solo cambios locales. No cambia afecta(), que también decide la validez
+// de commits posteriores al verde. Una autorización nunca cubre una ruta futura.
+async function separar(roots,local,reserva,archivo,riesgo) {
+  const impacto=areas(reserva.rutas);
+  const guias=reserva.rutas.map(areaManual).filter(Boolean);
+  const guiaPropia=reserva.rutas.some(r=>pagina.test(r) && impacto.includes(areaManual(r)));
+  const zonas=[...new Set([...impacto.filter(a=>a!=='*'),...guias])];
+  const dudoso=impacto.includes('*');
+  const pendientes=[], huellas={};
+  const indice=riesgo.some(r=>pagina.test(r)) ? (await git(roots.back,
+    ['ls-tree','-r','--name-only',local.bases.back,'--','docs/manual'])).split('\n') : [];
+  const conocidas=new Set(indice.map(r=>/^docs\/manual\/(?!pruebas\/)([a-z-]+)\/index\.mdx$/.exec(r)?.[1]).filter(Boolean));
+  for (const r of riesgo) {
+    const zona=pagina.test(r) && areaManual(r);
+    const foto=adjunto.test(r);
+    const estado=local.estados.get(r);
+    const normal=r.normalize('NFC').toLowerCase();
+    if (local.reclamadas.has(normal) || reserva.rutas.some(p=>p.normalize('NFC').toLowerCase()===normal)) continue;
+    if (foto) {
+      if (estado!=='??') continue;
+    } else {
+      if (!zona || estado!==' M' || !zonas.length || zonas.includes(zona)) continue;
+      if (dudoso && !guiaPropia) continue;
+      if (!conocidas.has(zona) && r!=='back/docs/manual/pruebas/auditoria-tecnica.mdx') continue;
+    }
+    const nombre=archivo(roots,r);
+    if (lstatSync(nombre).mode & 0o111) continue;
+    const bytes=readFileSync(nombre);
+    if (foto) {
+      if (bytes.subarray(0,3).toString('hex')!=='ffd8ff' || bytes.subarray(-2).toString('hex')!=='ffd9') continue;
+    } else if (!await soloTexto(roots.back,local.bases.back,r,bytes,zonas)) continue;
+    if (!foto && !dudoso && zona!=='auditoria-tecnica') {
+      local.ajenas.add(r);
+      continue;
+    }
+    pendientes.push(r);
+    huellas[r]=createHash('sha256').update(estado).update(bytes).digest('hex');
+  }
+  if (local.reconocer) {
+    const {motivo,rutas}=local.reconocer;
+    if (!pendientes.length || pendientes.length!==rutas.length || pendientes.some(r=>!rutas.includes(r)))
+      throw new Error('Indicá la lista exacta de cambios reconocibles fuera del alcance.\n'+riesgo.join('\n'));
+    reserva.ajenos={motivo,huellas};
+  }
+  for (const r of pendientes)
+    if (reserva.ajenos?.motivo?.trim() && reserva.ajenos.huellas[r]===huellas[r]) local.ajenas.add(r);
+}
+
+export async function delimitar(local, reserva, roots, archivo) {
   const propias = local.rutas.filter(r=>reserva.rutas.includes(r));
   const nuevas = local.rutas.filter(r=>!reserva.previas.includes(r) && !reserva.rutas.includes(r));
-  const riesgo = nuevas.filter(r=>!local.ajenas?.has(r) && afecta(r,reserva.rutas));
+  const revisar = nuevas.filter(r=>!local.ajenas.has(r) && (afecta(r,reserva.rutas) || pagina.test(r)));
+  if (revisar.length || local.reconocer) await separar(roots,local,reserva,archivo,revisar);
+  const riesgo = revisar.filter(r=>!local.ajenas.has(r));
   if (riesgo.length) throw new Error('Cambios nuevos fuera del alcance. Identificá al dueño antes de continuar.\n'+riesgo.join('\n'));
   if (!propias.length) throw new Error('Sin cambios del ticket.');
   return propias;

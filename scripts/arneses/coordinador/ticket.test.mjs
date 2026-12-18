@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -146,6 +147,45 @@ test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas m
   await mencionar('front','Nuevo cambio');
   await assert.rejects(ejecutar(['revisar',key]),/mención/);
   await ejecutar(['liberar',key]);
+});
+
+// Avanzar la historia ficticia sin lanzar centenares de procesos.
+async function alejar(cwd,asunto='Sin relación') {
+  const ref=(await git(cwd,['symbolic-ref','HEAD'])).trim();
+  const base=(await git(cwd,['rev-parse','HEAD'])).trim();
+  const input=Array.from({length:225},(_,i)=>{
+    const titulo=i ? 'Otro cambio' : asunto;
+    return 'commit '+ref+'\ncommitter Test <test@example.invalid> '+(1700000000+i)+' +0000\n'+
+      'data '+Buffer.byteLength(titulo)+'\n'+titulo+'\n'+(i?'':'from '+base+'\n')+'\n';
+  }).join('');
+  execFileSync('git',['fast-import','--quiet'],{cwd,input,windowsHide:true});
+}
+
+test('retomar antiguo distingue asunto, clave exacta, SHA único e historia de los dos repos',async t=>{
+  const {roots,ejecutar,poner,corte}=await entorno(t);
+  const ruta='back/docs/parcial.md';
+  await poner(ruta,'primera parte');
+  const falso=await confirmar(roots,ruta,key+'0\n\n'+key);
+  await poner(ruta,'segunda parte');
+  const sha=await confirmar(roots,ruta,'Parte de '+key);
+  const lateral=(await git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree','HEAD^{tree}','-p',falso,'-m','En otra historia '+key])).trim();
+  const iniciar=id=>ejecutar(['iniciar',key,'--retomar=back/'+id.slice(0,10),'--motivo=Queda una prueba',service]);
+  await alejar(roots.back,key+'0');
+  await assert.rejects(iniciar(falso),/asunto/);
+  await assert.rejects(iniciar(lateral),/no pertenece/);
+  await corte(preparar([incidencia(90001)],[pr(key)]));
+  await assert.rejects(iniciar(sha),/PR abierto/);
+  await corte();
+  await assert.rejects(iniciar('ffffffff00'),/mención/);
+  await iniciar(sha);
+  await ejecutar(['liberar',key]);
+  const duplicado='back/.git/objects/'+sha.slice(0,2)+'/'+sha.slice(2,10)+'0'.repeat(30);
+  await poner(duplicado,'');
+  await assert.rejects(iniciar(sha),/mención/);
+  await rm(join(roots.back,'..',duplicado));
+  await alejar(roots.front,'Otra parte '+key);
+  await assert.rejects(iniciar(sha),/mención.*front/);
 });
 
 test('una revisión parcial caduca con el siguiente commit del ticket y respeta dependencias', async t => {
@@ -306,6 +346,95 @@ test('paralelo: la prueba .NET conserva su resultado si entran reglas y diseños
   await poner(config,'<Project/>');
   await confirmar(roots,config);
   await assert.rejects(ejecutar(['entregar',key]),/Directory.Packages.props/);
+});
+
+test('convivencia: manual por área, QA y adjuntos quedan fuera de la copia y de la entrega',async t=>{
+  const {ejecutar,poner,roots}=await entorno(t);
+  const propia='back/docs/manual/formularios/documentos.mdx';
+  const compartida='back/src/App.Infrastructure/Spreadsheets/Sheet.cs';
+  const otra='back/docs/manual/identidad/avisos.mdx';
+  const qa='back/docs/manual/pruebas/identidad.mdx';
+  const global='back/docs/manual/pruebas/auditoria-tecnica.mdx';
+  const foto='back/.codex-attachments/12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789def/123.jpg';
+  const jpeg=Buffer.from([255,216,255,1,255,217]);
+  const docs=[otra,qa,global];
+  const portada='back/docs/manual/identidad/index.mdx';
+  await poner(portada,'Identidad');
+  await confirmar(roots,portada);
+  const simulador='export const Simulador = () => {\n  return 1;\n}\n';
+  const original=r=>(r===global ? simulador : '<CardGroup cols={2}>\n')+'Original\n';
+  for (const r of docs) {
+    await poner(r,original(r));
+    await confirmar(roots,r);
+  }
+  await ejecutar(['iniciar',key,service,prueba,propia]);
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests { int n; }');
+  await poner(otra,'<Accordion title="Pregunta">\nCambio independiente\n</Accordion>\n<CardGroup cols={2}>\n');
+  const tarea='Otra tarea\n<CardGroup cols={2}>\n';
+  await poner(qa,tarea);
+  assert.match(await ejecutar(['revisar',key]),/2 cambios ajenos/);
+  await ejecutar(['ampliar',key,compartida]);
+  await poner(global,simulador+'Guía de auditoría\n');
+  await poner(foto,jpeg);
+  const args=['revisar',key,'--ajenos=Confirmé con documentación y soporte que son tareas independientes'];
+  await assert.rejects(ejecutar(['revisar',key]),/avisos.mdx/);
+  await assert.rejects(ejecutar([...args,foto]),/alcance|exacta/);
+  await assert.rejects(ejecutar([...args,...docs,foto,propia]),/alcance|exacta/);
+  await assert.rejects(ejecutar(['revisar',key,'--ajenos=  ',...docs,foto]),/motivo/);
+  await poner(foto,'MZ');
+  await assert.rejects(ejecutar([...args,...docs,foto]),/123.jpg/);
+  await poner(foto,jpeg);
+  await poner(global,simulador.replace('return 1','return 2')+'Guía de auditoría\n');
+  await assert.rejects(ejecutar([...args,...docs,foto]),/auditoria-tecnica/);
+  await poner(global,simulador+'Guía de auditoría\n');
+  assert.match(await ejecutar([...args,...docs,foto]),/4 cambios ajenos/);
+  const runner=async (_,opts)=>{
+    await assert.rejects(access(join(opts.cwd,foto.slice(5))),/ENOENT/);
+    for (const r of docs) assert.equal((await readFile(join(opts.cwd,r.slice(5)),'utf8')).replaceAll('\r',''),original(r));
+    return {codigo:0,stdout:'total: 1\nfailed: 0\nsucceeded: 1\nskipped: 0'};
+  };
+  await ejecutar(['verificar',key],runner);
+  await poner(foto,Buffer.from([255,216,255,2,255,217]));
+  await assert.rejects(ejecutar(['entregar',key]),/123.jpg/);
+  await poner(foto,jpeg);
+  await poner(qa,tarea+'Edición posterior\n');
+  await assert.rejects(ejecutar(['entregar',key]),/identidad.mdx/);
+  await poner(qa,tarea);
+  await git(roots.back,['add',qa.slice(5)]);
+  await assert.rejects(ejecutar(['entregar',key]),/identidad.mdx/);
+  await git(roots.back,['restore','--staged','--',qa.slice(5)]);
+  await ejecutar(['entregar',key]);
+  const entrega=JSON.parse(await readFile(join(roots.back,'.local/arneses/coordinador/'+key+'.entrega.json')));
+  assert.deepEqual(Object.keys(entrega.archivos.back),[prueba.slice(5)]);
+  assert.deepEqual(await readFile(join(roots.back,foto.slice(5))),jpeg);
+});
+
+test('convivencia: no se reconocen cruces, otras entregas alteradas ni archivos de código',async t=>{
+  const {ejecutar,poner,roots}=await entorno(t);
+  const otra='back/docs/manual/identidad/avisos.mdx';
+  for (const r of [otra,'back/docs/manual/identidad/index.mdx','back/docs/manual/formularios/index.mdx',
+    'back/docs/manual/formularios/otra.mdx','back/docs/manual/pruebas/formularios.mdx']) {
+    await poner(r,'Antes');
+    await confirmar(roots,r);
+  }
+  await ejecutar(['iniciar',key,service,prueba]);
+  await poner(prueba,'namespace App.UnitTests; class ReadingTests { int x; }');
+  const args=['revisar',key,'--ajenos=Confirmado como cambio documental independiente'];
+  for (const rel of ['docs/manual/formularios/otra.mdx','docs/manual/pruebas/formularios.mdx',
+    'src/Otro.cs','docs/contracts/v1.json','Directory.Build.props','appsettings.json','.codex-attachments/otro.exe']) {
+    const r='back/'+rel;
+    await poner(r,'No excluir');
+    await assert.rejects(ejecutar([...args,r]),/alcance|exacta/);
+    if (rel.startsWith('docs/manual/')) await poner(r,'Antes');
+    else await rm(join(roots.back,rel));
+  }
+  await poner(otra,'Guía de [mi área](/manual/formularios/documentos)');
+  await assert.rejects(ejecutar(['revisar',key]),/avisos.mdx/);
+  await poner(otra,'Guía nueva');
+  await poner('back/.local/arneses/coordinador/KAN-90002.devuelta.json',
+    JSON.stringify({key:'KAN-90002',cambios:[otra],huella:'distinta'}));
+  await assert.rejects(ejecutar(['revisar',key]),/avisos.mdx/);
+  await assert.rejects(ejecutar([...args,otra]),/avisos.mdx/);
 });
 
 test('paralelo: un cambio compartido invalida el resultado y no queda copia', async t => {
@@ -649,8 +778,9 @@ test('devolución: solo retoma el contenido revisado, exige rojo nuevo sobre él
   const prueba=n=>"import {test} from 'node:test'; import assert from 'node:assert/strict'; import {n} from './dato.mjs'; test('dato',()=>assert.equal(n,"+n+"));";
   const retomar=['iniciar',key,'--devolucion=1'];
   await poner(src,'export const n=1;');
-  await confirmar(roots,src);
-  await ejecutar(['iniciar',key,src,spec]);
+  const sha=await confirmar(roots,src,'Arreglo parcial ('+key+')');
+  const commit='back/'+sha.slice(0,10);
+  await ejecutar(['iniciar',key,'--retomar='+commit,'--motivo=Falta comprobar la segunda lectura',src,spec]);
   await poner(spec,prueba(2));
   await ejecutar(['rojo',key]);
   await poner(src,'export const n=2;');
@@ -659,6 +789,7 @@ test('devolución: solo retoma el contenido revisado, exige rojo nuevo sobre él
   await ejecutar(['liberar',key]);
   await assert.rejects(ejecutar(retomar),/devolución/i);
   await ejecutar(['revision',key,'1','2']);
+  await alejar(roots.back);
   await assert.rejects(ejecutar(['iniciar',key,src,spec]),/previos/);
   await assert.rejects(ejecutar(['iniciar',key,'--devolucion=2']),/devolución/i);
   await poner(src,'export const n=8;');
@@ -682,6 +813,9 @@ test('devolución: solo retoma el contenido revisado, exige rojo nuevo sobre él
   const dir=join(roots.back,'.local/arneses/coordinador');
   const entrega=JSON.parse(await readFile(join(dir,key+'.entrega.json'),'utf8'));
   assert.deepEqual(Object.keys(entrega.archivos.back).sort(),[src.slice(5),spec.slice(5)].sort());
+  assert.equal(entrega.reanudacion.commit,commit);
+  await alejar(roots.back,'Otra corrección '+key);
+  await assert.rejects(ejecutar(['entregar',key]),/mención/);
   assert.equal(await readFile(join(roots.back,'src/ajeno.cs'),'utf8'),'en curso');
   await ejecutar(['liberar',key]);
   await assert.rejects(ejecutar(retomar),/devolución/i);
