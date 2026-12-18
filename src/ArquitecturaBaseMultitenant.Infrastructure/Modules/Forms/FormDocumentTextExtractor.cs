@@ -18,7 +18,8 @@ internal sealed class FormDocumentTextExtractor(IFormCatalogSpreadsheet spreadsh
     private const long MaxSourceBytes = 100_000_000;
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(15);
     private static readonly FormCatalogFileLimits SheetLimits = new(FormCatalogLimits.MaxFileColumns, FormCatalogLimits.MaxFileRows,
-        FormCatalogLimits.MaxFileCells, FormCatalogLimits.MaxFileUncompressedBytes, FormCatalogLimits.MaxFileEntries);
+        FormCatalogLimits.MaxFileCells, FormCatalogLimits.MaxFileUncompressedBytes, FormCatalogLimits.MaxFileEntries)
+    { IdentifyTotals = true };
 
     public async Task<FormDocumentPreparation> PrepareAsync(Stream content, string mediaType, bool fromWhatsApp,
         int maxPdfPages, CancellationToken ct)
@@ -99,9 +100,12 @@ internal sealed class FormDocumentTextExtractor(IFormCatalogSpreadsheet spreadsh
     private async Task<FormDocumentPreparation> ReadSheetAsync(Stream content, string formatName, CancellationToken ct)
     {
         var sheet = await spreadsheet.ReadAsync(formatName, content, SheetLimits, ct);
-        if (sheet.Status != FormCatalogSheetStatus.Read || sheet.Rows.Count == 0) return Unreadable();
-        return sheet.Rows.Count > MaxSpreadsheetRows
-            ? new(UnreadReason: FormDocumentUnreadReason.Unreadable, SpreadsheetRowsExceeded: true) : new(Sheet: sheet);
+        if (sheet.Status != FormCatalogSheetStatus.Read) return Unreadable();
+        var rows = sheet.Rows.Where(row => !row.IsTotalsRow).ToArray();
+        if (rows.Length == 0) return Unreadable();
+        return rows.Length > MaxSpreadsheetRows
+            ? new(UnreadReason: FormDocumentUnreadReason.Unreadable, SpreadsheetRowsExceeded: true)
+            : new(Sheet: sheet with { Rows = rows });
     }
 
     private static FormDocumentPreparation Unreadable() => new(UnreadReason: FormDocumentUnreadReason.Unreadable);

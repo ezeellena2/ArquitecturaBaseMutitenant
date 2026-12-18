@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
@@ -18,6 +19,9 @@ internal sealed record TabularCell(string? Text, decimal? Number = null, DateOnl
 {
     public static TabularCell Blank { get; } = new((string?)null);
 
+    public bool IsTableTotal { get; init; }
+    public bool IsAmbiguousAggregate { get; init; }
+
     public bool IsBlank => Number is null && Date is null && Timestamp is null && Boolean is null && string.IsNullOrWhiteSpace(Text);
 
     public override string ToString() => nameof(TabularCell);
@@ -26,6 +30,8 @@ internal sealed record TabularCell(string? Text, decimal? Number = null, DateOnl
 /// <summary>Fila leída de una planilla, con su número en el archivo (el encabezado es la 1).</summary>
 internal sealed record TabularRow(int Number, IReadOnlyList<TabularCell> Cells)
 {
+    public bool IsTotalsRow { get; init; }
+
     public override string ToString() => nameof(TabularRow);
 }
 
@@ -52,6 +58,7 @@ internal sealed record TabularReadOptions(
     bool ComputeSha256 = false)
 {
     public bool IncludeFirstRowAsData { get; init; }
+    public bool IdentifyTotals { get; init; }
 }
 
 internal enum TabularReadStatus
@@ -81,9 +88,21 @@ internal sealed record TabularReadResult(
 /// escanea el paquete <c>.xlsx</c> con <see cref="SpreadsheetScanner.ScanXlsx"/> antes de abrir <see cref="XLWorkbook"/>,
 /// toma el valor guardado de las fórmulas sin evaluarlas y protege las celdas escritas con <see cref="SpreadsheetCellText"/>.
 /// </summary>
-internal static class TabularSpreadsheet
+internal static partial class TabularSpreadsheet
 {
     private static readonly char[] CsvSeparators = [',', ';', '\t'];
+
+    [GeneratedRegex(@"^\s*=?\s*(?:ROUND\s*\(\s*)?(?:_xlfn\.)?(?:SUM|SUBTOTAL|AGGREGATE)\s*\((?<args>[^()]+)\)(?:\s*[,;]\s*[+-]?[0-9]+\s*\))?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AggregateFunctionRegex();
+
+    [GeneratedRegex(@"(?:^|[,;])\s*\$?(?<column>[A-Za-z]{1,3})\$?(?<row>[0-9]{1,7})\s*(?=[,;]|$)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex CellArgumentRegex();
+
+    [GeneratedRegex(@"(?<![!A-Za-z0-9_'])\$?(?<c1>[A-Za-z]{1,3})\$?(?<r1>\d+)\s*:\s*\$?(?<c2>[A-Za-z]{1,3})\$?(?<r2>\d+)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex SameSheetRangeRegex();
 
     /// <summary>
     /// Escribe un libro <c>.xlsx</c> de una hoja con encabezados en negrita (y nota opcional), celdas tipadas y protección
@@ -259,14 +278,112 @@ internal static class TabularSpreadsheet
         var headers = Enumerable.Range(1, width)
             .Select(column => ReadCell(sheet.Cell(1, column), options.PreserveTypedCells).Text ?? string.Empty)
             .ToArray();
+        var tables = options.IdentifyTotals ? ReadTableSpans(sheet) : [];
+        var totalsByRow = tables.ToLookup(table => table.TotalsRow);
         var rows = new List<TabularRow>();
         for (var row = firstDataRow; row <= lastRow && (options.FailWhenRowsExceedMax || rows.Count <= limits.MaxRows); row++)
         {
-            var cells = Enumerable.Range(1, width).Select(column => ReadCell(sheet.Cell(row, column), options.PreserveTypedCells)).ToArray();
-            if (!options.SkipBlankRows || !cells.All(cell => cell.IsBlank)) rows.Add(new TabularRow(row, cells));
+            var cells = ReadWorkbookRowCells(sheet, row, width, options);
+            if (!options.SkipBlankRows || !cells.All(cell => cell.IsBlank))
+            {
+                var onlyTotals = totalsByRow.Contains(row) && MarkTableTotals(totalsByRow[row], tables, row, cells);
+                rows.Add(new TabularRow(row, cells) { IsTotalsRow = onlyTotals });
+            }
         }
 
         return new TabularReadResult(TabularReadStatus.Read, sheet.Name, headers, rows, sha256);
+    }
+
+    private readonly record struct TableSpan(int FirstColumn, int LastColumn, int FirstDataRow, int LastDataRow, int? TotalsRow);
+
+    private static TableSpan[] ReadTableSpans(IXLWorksheet sheet)
+    {
+        var list = new List<TableSpan>();
+        foreach (var table in sheet.Tables)
+        {
+            var range = table.RangeAddress;
+            var firstRow = range.FirstAddress.RowNumber + (table.ShowHeaderRow ? 1 : 0);
+            var totalsRow = table.ShowTotalsRow && table.TotalsRow() is { } total ? total.RowNumber() : (int?)null;
+            var lastRow = totalsRow is { } totalNumber ? totalNumber - 1 : range.LastAddress.RowNumber;
+            list.Add(new TableSpan(range.FirstAddress.ColumnNumber, range.LastAddress.ColumnNumber, firstRow, lastRow, totalsRow));
+        }
+        return [.. list];
+    }
+
+    private static TabularCell[] ReadWorkbookRowCells(IXLWorksheet sheet, int row, int width, TabularReadOptions options)
+    {
+        var cells = new TabularCell[width];
+        for (var column = 1; column <= width; column++)
+        {
+            var xlCell = sheet.Cell(row, column);
+            var cell = ReadCell(xlCell, options.PreserveTypedCells);
+            if (options.IdentifyTotals && cell.Number is not null && IsVerticalColumnAggregate(xlCell))
+                cell = cell with { IsAmbiguousAggregate = true };
+            cells[column - 1] = cell;
+        }
+        return cells;
+    }
+
+    // El intervalo declarado incluye las celdas vacías. Solo los datos de otra tabla
+    // justifican conservar la fila, independientemente del tipo de la nota al costado.
+    private static bool MarkTableTotals(IEnumerable<TableSpan> totals, TableSpan[] tables, int row, TabularCell[] cells)
+    {
+        foreach (var span in totals)
+        {
+            for (var column = span.FirstColumn; column <= Math.Min(span.LastColumn, cells.Length); column++)
+                cells[column - 1] = cells[column - 1] with { IsTableTotal = true, IsAmbiguousAggregate = false };
+        }
+
+        for (var index = 0; index < cells.Length; index++)
+        {
+            var cell = cells[index];
+            if (cell.IsBlank || cell.IsTableTotal) continue;
+            if (IsInDataSpan(tables, row, index + 1)) return false;
+        }
+        return true;
+    }
+
+    private static bool IsInDataSpan(TableSpan[] tables, int row, int column)
+    {
+        for (var index = 0; index < tables.Length; index++)
+        {
+            var span = tables[index];
+            if (row >= span.FirstDataRow && row <= span.LastDataRow && column >= span.FirstColumn && column <= span.LastColumn) return true;
+        }
+        return false;
+    }
+
+    private static bool IsVerticalColumnAggregate(IXLCell cell)
+    {
+        if (!cell.HasFormula) return false;
+        var match = AggregateFunctionRegex().Match(cell.FormulaA1 ?? string.Empty);
+        if (!match.Success) return false;
+        var column = cell.Address.ColumnLetter;
+        var row = cell.Address.RowNumber;
+        var arguments = match.Groups["args"].Value;
+        foreach (Match range in SameSheetRangeRegex().Matches(arguments))
+        {
+            if (!string.Equals(range.Groups["c1"].Value, column, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(range.Groups["c2"].Value, column, StringComparison.OrdinalIgnoreCase)
+                || !int.TryParse(range.Groups["r1"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var startRow)
+                || !int.TryParse(range.Groups["r2"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var endRow))
+                continue;
+            var minRow = Math.Min(startRow, endRow);
+            var maxRow = Math.Max(startRow, endRow);
+            if (row < minRow || row > maxRow) return true;
+        }
+        // SUM(B2,B3) también agrupa filas. Una sola referencia con un ajuste
+        // constante no alcanza para identificar una suma vertical.
+        int? firstRow = null;
+        foreach (Match argument in CellArgumentRegex().Matches(arguments))
+        {
+            if (!string.Equals(argument.Groups["column"].Value, column, StringComparison.OrdinalIgnoreCase)
+                || !int.TryParse(argument.Groups["row"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var sourceRow)
+                || sourceRow == row) continue;
+            firstRow ??= sourceRow;
+            if (sourceRow != firstRow) return true;
+        }
+        return false;
     }
 
     /// <summary>Una fórmula cuenta por su valor guardado, sin evaluarse; en modo tipado, números y fechas conservan su valor.</summary>

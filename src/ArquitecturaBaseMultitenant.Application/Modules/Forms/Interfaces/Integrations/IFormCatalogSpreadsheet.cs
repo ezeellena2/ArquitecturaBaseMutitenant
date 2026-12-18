@@ -25,6 +25,7 @@ public interface IFormCatalogSpreadsheet
 public sealed record FormCatalogFileLimits(int MaxColumns, int MaxRows, int MaxCells, long MaxUncompressedBytes, int MaxEntries)
 {
     public bool IncludeFirstRowAsData { get; init; }
+    public bool IdentifyTotals { get; init; }
 }
 
 public sealed record FormCatalogSheetLayout(string Name, IReadOnlyList<FormCatalogSheetHeader> Headers);
@@ -39,6 +40,12 @@ public sealed record FormCatalogSheetHeader(string Text, string? Note);
 public sealed record FormCatalogCell(string? Text, decimal? Number = null, DateOnly? Date = null, string? Format = null)
 {
     public static FormCatalogCell Blank { get; } = new((string?)null);
+
+    /// <summary>Indica si la celda pertenece a la fila de totales declarada por una tabla de Excel.</summary>
+    public bool IsTableTotal { get; init; }
+
+    /// <summary>Indica si la celda contiene un agregado vertical de su propia columna sin metadatos de tabla.</summary>
+    public bool IsAmbiguousAggregate { get; init; }
 
     public bool IsBlank => Number is null && Date is null && string.IsNullOrWhiteSpace(Text);
 
@@ -62,5 +69,8 @@ public sealed record FormCatalogSheetRead(FormCatalogSheetStatus Status, string?
 /// <summary>Una fila con su número en el archivo (el encabezado es la 1).</summary>
 public sealed record FormCatalogSheetRow(int Number, IReadOnlyList<FormCatalogCell> Cells)
 {
+    /// <summary>Indica si la fila corresponde a una fila de totales declarada por una tabla de Excel.</summary>
+    public bool IsTotalsRow { get; init; }
+
     public override string ToString() => nameof(FormCatalogSheetRow);
 }

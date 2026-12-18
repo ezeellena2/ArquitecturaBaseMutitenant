@@ -14,20 +14,35 @@ internal sealed class FormDocumentSheetBuilder(FormDocumentValuePolicy policy)
         if (map.DefinitionId != candidate.Model.DefinitionId) return [];
         var columns = map.Columns.ToDictionary(item => item.FieldId, item => item.ColumnIndex);
         var fields = candidate.Model.Questions.Where(question => columns.ContainsKey(question.FieldId)).ToArray();
-        var filtered = new List<FormDocumentSheetValueRow>(sheet.Rows.Count);
+        var rows = sheet.Rows.Where(row => !row.IsTotalsRow).ToArray();
+        var filtered = new List<FormDocumentSheetValueRow>(rows.Length);
         var banks = await policy.LoadBankSnapshotAsync(candidate.Reading, ct);
-        foreach (var row in sheet.Rows)
+        foreach (var row in rows)
         {
-            var extraction = new StructuredDocumentExtraction([.. fields.Select(field => ReadCell(field, row.Cells.ElementAtOrDefault(columns[field.FieldId])))
-                .OfType<StructuredDocumentProposedValue>()]);
-            filtered.Add(new(row.Number, await policy.CheckAsync(candidate, extraction, banks, ct)));
+            var proposed = new List<StructuredDocumentProposedValue>(fields.Length);
+            HashSet<Guid>? ambiguousFields = null;
+            var skippedTableTotal = false;
+            foreach (var field in fields)
+            {
+                var cell = row.Cells.ElementAtOrDefault(columns[field.FieldId]);
+                if (cell is { IsTableTotal: true }) { skippedTableTotal = true; continue; }
+                if (ReadCell(field, cell) is not { } value) continue;
+                proposed.Add(value);
+                if (cell is { IsAmbiguousAggregate: true }) (ambiguousFields ??= []).Add(field.FieldId);
+            }
+            if (proposed.Count == 0 && skippedTableTotal) continue;
+            var checkedValues = await policy.CheckAsync(candidate, new StructuredDocumentExtraction(proposed), banks, ct);
+            if (ambiguousFields is not null)
+                checkedValues = [.. checkedValues.Select(item => ambiguousFields.Contains(item.FieldId) && item.Status == FormFixedValidationStatus.Valid
+                    ? item with { Status = FormFixedValidationStatus.Review } : item)];
+            filtered.Add(new(row.Number, checkedValues));
         }
         return filtered;
     }
 
     internal static StructuredDocumentProposedValue? ReadCell(StructuredDocumentQuestion field, FormCatalogCell? cell)
     {
-        if (cell is null) return null;
+        if (cell is null || cell.IsTableTotal) return null;
         var raw = string.IsNullOrWhiteSpace(cell.Text) ? FormCatalogValueText.Of(cell.Date, cell.Number) : cell.Text.Trim();
         if (string.IsNullOrEmpty(raw)) return null;
         StructuredCapturedValue? value = field.Type switch
