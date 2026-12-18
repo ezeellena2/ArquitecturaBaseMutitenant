@@ -215,7 +215,7 @@ El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenant
 
 ## Revisión visual V6B
 
-**En revisión desde el 18/12/2026.** [Inventario y pasos de las doce tareas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/28ea68bb4d0cfdf3c78d9612b750aa953ba54778/docs/design/estudio/inventario-v6.md#v6b). Las 240 situaciones se presentan por separado del catálogo aprobado en Genérico, Nexobyte, Tower Travel y Del Sud para ambos tamaños. Las pantallas usan ejemplos independientes. Mantener el diagnóstico técnico, la aprobación del diseño y la autorización efectiva de producto como comprobaciones separadas.
+**[Aprobación visual del 18/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/aff44018b30ede5ba62858c5b97df3e5111bb235/docs/design/estudio/V6B-Bases/README.md).** [Inventario y pasos de las doce tareas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/aff44018b30ede5ba62858c5b97df3e5111bb235/docs/design/estudio/inventario-v6.md#v6b). Los recorridos aprobados del Estudio incluyen 240 situaciones por tamaño en Genérico, Nexobyte, Tower Travel y Del Sud para ambos tamaños. Las pantallas usan ejemplos independientes. Mantener el diagnóstico técnico, la aprobación del diseño y la autorización efectiva de producto como comprobaciones separadas.
 
 | Secuencia | Aceptación visual | Comprobación pendiente en producto |
 | --- | --- | --- |
