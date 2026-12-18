@@ -213,6 +213,20 @@ El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenant
 - **Baja y traslado.** Si se retira la empresa, suspender el vínculo, sus mandatos y el uso de su copia local. No reasignar, borrar el ámbito ni rescatar automáticamente la conexión. Cambiar el alcance requiere acción explícita autorizada, revisión nueva y volver a verificar antes de consultar. Nunca ampliar por omisión de un campo desde un cliente anterior. Descartar resultados tardíos de la revisión o destino anterior.
 - **Prueba.** Con dos organizaciones y empresas Norte y Sur, comparar conexión general y restringida. Una persona de Norte no descubre ni obtiene datos de Sur por id, búsqueda, catálogo, formulario, Asistente o [N10](formularios/n10-fuentes-externas.md). Revocar durante la consulta y retirar la empresa durante la sincronización. Verificar cero publicaciones cruzadas y continuidad de Norte. Repetir con Redis caído, dos réplicas y traslado.
 
+## Revisión visual V6B
+
+**En revisión desde el 18/12/2026.** [Inventario y pasos de las doce tareas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/28ea68bb4d0cfdf3c78d9612b750aa953ba54778/docs/design/estudio/inventario-v6.md#v6b). Las 240 situaciones se presentan por separado del catálogo aprobado en Genérico, Nexobyte, Tower Travel y Del Sud para ambos tamaños. Las pantallas usan ejemplos independientes. Mantener el diagnóstico técnico, la aprobación del diseño y la autorización efectiva de producto como comprobaciones separadas.
+
+| Secuencia | Aceptación visual | Comprobación pendiente en producto |
+| --- | --- | --- |
+| B01–B03 · Organización | Separar pausa, borrador, baja y suspensión. Ofrecer instalación de una sola entrega o renovación. Indicar la causa del bloqueo sin revelar credenciales. | Probar los dos túneles, Access abierto, usuario con escritura o ejecución, visibilidad insuficiente y resultado anterior. No publicar al fallar ni recuperar secretos. |
+| B04–B05 · Intervención | Distinguir ficha, pedido vigente y revisión. Mostrar solo metadatos y pedir motivo e identidad. El antecedente con edición libre queda sustituido por D3. | Con permiso individual y autorización vigente registrar antes de entrar al ámbito. Revocar entre vista y confirmación. Rechazar sin efectos ni fuga de filas o valores. |
+| B06–B08 · Administración | Distinguir consumo de muestra, rotación, retiro con dependencias, permiso de gestión, operador e invitación. | Validar la llave nueva antes de reemplazar, proteger los vínculos y comprobar el permiso al guardar. No heredar administración de Plataforma desde un rol. |
+| B09–B10 · Alcance e identidad | Cruzar toda la organización y Norte con los dos túneles. Volver a contrastar el certificado si cambia el destino. | Probar Norte y Sur con pertenencia retirada, revisión vieja y redirección. Cero credenciales al destino ajeno, cero ampliaciones implícitas. |
+| B11–B12 · Lectura y asistencia | Inspeccionar columnas, filtros tipados, revisión, destino y autorización con vencimiento. Distinguir aprobación, permiso de consumo y mandato de soporte. | Invalidar ante cambio de esquema y revocar durante la lectura. Descartar la entrega tardía y comprobar la separación de copias y mandatos en dos réplicas. |
+
+La referencia visual no resuelve los cinco bloqueantes de K0 de KAN-477. Conservar el orden de §9 y la prueba de N10 con dobles mientras falte el conector.
+
 ## Fuentes
 
 - [Arbitrary TCP con Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/cloudflared-authentication/arbitrary-tcp/)
