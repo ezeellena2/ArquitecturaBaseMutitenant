@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// Primero toma la marca del turno vigente de la organización (<see cref="OrganizationTurnQueue"/>): si es de otro turno, este
 /// es de más y termina sin trabajar ni volver a encolar (un turno de la versión anterior, sin id, solo trabaja si no hay
 /// marca). Después toma el lugar <c>turn:&lt;cola&gt;:&lt;mensaje&gt;[:&lt;carril&gt;]</c> entre copias. Si otro lo tiene,
-/// conserva la marca de PostgreSQL para la reentrega o suelta la de Redis. Con el lugar, reclama y procesa ítems hasta el tope de cantidad o
+/// conserva la marca de PostgreSQL para la reentrega. Con el lugar, reclama y procesa ítems hasta el tope de cantidad o
 /// de tiempo; un ítem que falla se anota en su fila con la espera que declara el mensaje y el tramo sigue. Suelta el lugar.
 /// La transacción de relevo libera la marca y encola el siguiente turno: al final de la cola si queda algo vencido, o agendado
 /// para el próximo vencimiento. Si el tramo lanza, la marca queda: el reintento del mismo sobre la vuelve a tomar. Cada ítem se
@@ -53,8 +53,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
 
         // Un turno de la versión anterior no trae id: toma la marca con uno propio solo si no hay otro vigente (0060).
         var turnId = message.TurnId ?? Guid.NewGuid();
-        var (held, durable) = await turns.TryHoldAsync(message, turnId, definition.EffectiveExecutionTimeout, ct);
-        if (!held)
+        if (!await turns.TryHoldAsync(message, turnId, definition.EffectiveExecutionTimeout, ct))
         {
             metrics.Superseded(definition.Queue);
             return Result.Success();
@@ -70,9 +69,7 @@ internal sealed partial class OrganizationTurnConsumer<TTurn>(
                 {
                     // Ceder la marca acá dejaría al dueño sin posibilidad de entregar el relevo.
                     metrics.Skipped(definition.Queue);
-                    if (durable) throw new InvalidOperationException("The organization turn slot is still occupied.");
-                    await turns.ReleaseAsync(message, turnId, ct);
-                    return Result.Success();
+                    throw new InvalidOperationException("The organization turn slot is still occupied.");
                 }
 
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, slot.LeaseLost);

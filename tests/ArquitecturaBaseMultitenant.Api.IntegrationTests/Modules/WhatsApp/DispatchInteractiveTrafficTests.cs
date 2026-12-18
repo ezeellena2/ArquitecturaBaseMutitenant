@@ -28,7 +28,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     // La variante larga se ejecuta a pedido. El mismo recorrido corto protege la prioridad en CI.
     [Theory]
@@ -99,7 +99,7 @@ public sealed partial class FileTransportCutoverTests
             builder.ConfigureTestServices(services =>
             {
                 ApiFactory.RemoveHostedServices(services);
-                services.AddHostedService<FileDispatchHost>();
+                services.AddHostedService<DispatchHost>();
                 if (grouped) probe.Register(services);
                 services.RemoveAll<IWhatsAppInboundConsumer>();
                 services.AddScoped<IWhatsAppInboundConsumer, InteractiveReply>();

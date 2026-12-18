@@ -20,7 +20,7 @@ public sealed class DeploymentConfigurationTests
             ["FileDispatch:Origin"] = "local"
         }).Build();
         var database = DatabaseConnections.FromConfiguration(configuration, new DatabasePoolOptions());
-        Assert.False(FileDispatchSettings.Read(configuration, database).Broker.AutomaticRecoveryEnabled);
+        Assert.False(RabbitMqDispatchSettings.Read(configuration, database).Broker.AutomaticRecoveryEnabled);
         foreach (var (key, value) in new[]
         {
             ("FileDispatch:Origin", ""),
@@ -32,7 +32,7 @@ public sealed class DeploymentConfigurationTests
         {
             var previous = configuration[key];
             configuration[key] = value;
-            Assert.Throws<InvalidOperationException>(() => FileDispatchSettings.Read(configuration, database));
+            Assert.Throws<InvalidOperationException>(() => RabbitMqDispatchSettings.Read(configuration, database));
             configuration[key] = previous;
         }
     }
@@ -56,7 +56,7 @@ public sealed class DeploymentConfigurationTests
         Assert.True(options.App >= 4 && options.Jobs >= 2);
         Assert.False(new NpgsqlConnectionStringBuilder(connections.JobLocks).Pooling);
         const int userSlots = 50 - 15;
-        var receiver = new NpgsqlConnectionStringBuilder(DatabaseConnections.FileReceiver(
+        var receiver = new NpgsqlConnectionStringBuilder(DatabaseConnections.DispatchReceiver(
             "Host=localhost;Username=file_receiver;Pooling=false;Maximum Pool Size=100"));
         Assert.True(receiver.Pooling && receiver.MinPoolSize == 0);
         Assert.Equal(1, receiver.MaxPoolSize);

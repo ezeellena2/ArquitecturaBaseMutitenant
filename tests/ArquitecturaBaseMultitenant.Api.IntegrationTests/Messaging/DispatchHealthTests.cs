@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Theory]
     [InlineData("4.3.9", false)]

@@ -30,7 +30,7 @@ public sealed class QueuedMessageCopySwitchTests(ApiFactory factory) : IClassFix
         var on = new Probe();
         await using var producer = CreateHost(off, false);
         using var web = producer.CreateClient();
-        var settings = FileDispatchSettings.Read(producer.Services.GetRequiredService<IConfiguration>(),
+        var settings = RabbitMqDispatchSettings.Read(producer.Services.GetRequiredService<IConfiguration>(),
             producer.Services.GetRequiredService<DatabaseConnections>());
         await using var connection = await settings.Broker.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);

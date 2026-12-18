@@ -22,7 +22,7 @@ public sealed partial class TransactionBoundaryTests
     private const string ReferenceSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.ReferenceDataSeeder";
     private const string DatabaseSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.DatabaseSeeder";
     private const string IdempotencyStore = "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyStore";
-    private const string FileDispatchDevelopment = "ArquitecturaBaseMultitenant.Infrastructure.Queues.FileDispatchDevelopment";
+    private const string DispatchDevelopment = "ArquitecturaBaseMultitenant.Infrastructure.Queues.DispatchDevelopment";
     // ADR 0068 §5 y 0074: el alcance de solo lectura abre una transacción READ ONLY que siempre se deshace; no guarda ni confirma.
     private const string CapabilityReadOnlyScope = "ArquitecturaBaseMultitenant.Infrastructure.Capabilities.CapabilityReadOnlyScope";
     private const string CacheExtensions = "ArquitecturaBaseMultitenant.Infrastructure.Caching.HybridCacheExtensions";
@@ -172,7 +172,7 @@ public sealed partial class TransactionBoundaryTests
     public void Only_unit_of_work_and_idempotency_store_open_transactions()
     {
         var calls = Production.SelectMany(CallSites.Calls)
-            .Where(call => IsTransactionCall(call) || call.DeclaringType == FileDispatchDevelopment)
+            .Where(call => IsTransactionCall(call) || call.DeclaringType == DispatchDevelopment)
             .ToArray();
         var transactions = calls.Where(IsTransactionCall).ToArray();
         var owners = transactions
@@ -181,14 +181,14 @@ public sealed partial class TransactionBoundaryTests
             .ToArray();
 
         // M2.8: el arranque local de Aspire serializa roles y permisos bajo un lock de transacción, fuera de EF.
-        var setup = Assert.Single(calls, call => call.DeclaringType == FileDispatchDevelopment && call.Method == "PrepareAsync");
-        Assert.Equal("ArquitecturaBaseMultitenant.Infrastructure.Queues.FileDispatchHost", setup.Owner);
+        var setup = Assert.Single(calls, call => call.DeclaringType == DispatchDevelopment && call.Method == "PrepareAsync");
+        Assert.Equal("ArquitecturaBaseMultitenant.Infrastructure.Queues.DispatchHost", setup.Owner);
         Assert.Equal(["BeginTransactionAsync", "CommitAsync"],
-            transactions.Where(call => call.Owner == FileDispatchDevelopment).Select(call => call.Method));
+            transactions.Where(call => call.Owner == DispatchDevelopment).Select(call => call.Method));
 
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            UnitOfWorkClass, IdempotencyStore, CapabilityReadOnlyScope, FileDispatchDevelopment,
+            UnitOfWorkClass, IdempotencyStore, CapabilityReadOnlyScope, DispatchDevelopment,
         };
         ContributeFormsTransactionOwners(declared);
         Assert.Equal(declared.Order(StringComparer.Ordinal), owners.Order(StringComparer.Ordinal));

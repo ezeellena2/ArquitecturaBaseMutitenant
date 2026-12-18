@@ -128,10 +128,10 @@ export const catalogo = [
   prueba(28, ['Infrastructure/Queues/DispatchReceiver'],
     'Messaging.DispatchReceiverTests.Redeliveries_keep_their_scope_lease_and_retry_budget_until_durable_closure'),
   prueba(29, ['Infrastructure/Queues/OrganizationTurnQueue','Infrastructure/Queues/OrganizationTurnConsumer'],
-    'Messaging.FileTransportCutoverTests.Turn_handoff_rolls_back_and_an_interrupted_final_attempt_gets_one_bounded_recovery',
+    'Messaging.DispatchCutoverTests.Turn_handoff_rolls_back_and_an_interrupted_final_attempt_gets_one_bounded_recovery',
     integracion, 'Modules/WhatsApp/DispatchTurnHandoffTests.cs'),
   prueba(29, ['Infrastructure/Queues/OrganizationTurnQueue'],
-    'Messaging.FileTransportCutoverTests.A_turn_releases_and_replaces_only_its_own_lane_while_a_producer_is_waiting',
+    'Messaging.DispatchCutoverTests.A_turn_releases_and_replaces_only_its_own_lane_while_a_producer_is_waiting',
     integracion, 'Modules/WhatsApp/DispatchTurnHandoffTests.cs'),
 ];
 

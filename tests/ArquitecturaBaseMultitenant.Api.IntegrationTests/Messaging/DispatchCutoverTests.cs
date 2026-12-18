@@ -22,7 +22,7 @@ using RabbitMQ.Client;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact]
     public async Task File_cutover_script_checks_the_inventory_and_never_toggles_on_replay()
@@ -352,7 +352,7 @@ public sealed partial class FileTransportCutoverTests
         await app.InitializeAsync();
         var store = new FailingStore();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IFileStore>(store)));
-        await using var db = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(app.AdminConnectionString));
+        await using var db = NpgsqlDataSource.Create(DatabaseConnections.DispatchReceiver(app.AdminConnectionString));
         await InstallOriginAsync(db, ct);
         Assert.Equal(1, await SwitchAsync(db, 1, ct));
         await using var owner = db.CreateCommand("SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'");
@@ -512,7 +512,7 @@ public sealed partial class FileTransportCutoverTests
         stop.CancelAfter(TimeSpan.FromSeconds(90));
         var metrics = new DispatchMetrics(services.GetRequiredService<IMeterFactory>());
         var clock = TimeProvider.System;
-        await using var database = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(receiverDb));
+        await using var database = NpgsqlDataSource.Create(DatabaseConnections.DispatchReceiver(receiverDb));
         var receiver = new DispatchReceiver(database,
             new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
             services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>());
@@ -714,7 +714,7 @@ public sealed partial class FileTransportCutoverTests
             timeout.CancelAfter(TimeSpan.FromSeconds(45));
             var token = timeout.Token;
             Assert.Single(services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
-                service => service.GetType().Name == "FileDispatchHost");
+                service => service.GetType().Name == "DispatchHost");
             Assert.Equal(1, await SwitchAsync(admin, 1, token));
             var first = await ReleaseAsync(services, TimeSpan.Zero, token);
             var delayed = await ReleaseAsync(services, TimeSpan.FromSeconds(3), token);
@@ -747,7 +747,7 @@ public sealed partial class FileTransportCutoverTests
         await InstallOriginAsync(admin, test);
         var (publisherDb, receiverDb) = await CreateRolesAsync(app, test);
         var metrics = new DispatchMetrics(services.GetRequiredService<IMeterFactory>());
-        await using var db = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(receiverDb));
+        await using var db = NpgsqlDataSource.Create(DatabaseConnections.DispatchReceiver(receiverDb));
         var receiver = new DispatchReceiver(db, new DispatchMessageReader(services.GetRequiredService<QueuedMessageCatalog>()),
             services.GetRequiredService<QueuedMessageRunner>(), TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(test);

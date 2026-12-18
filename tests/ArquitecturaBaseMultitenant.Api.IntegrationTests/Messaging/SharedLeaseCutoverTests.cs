@@ -15,7 +15,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact(Explicit = true)]
     public Task Shared_leases_survive_broker_loss_rollback_and_a_late_commit() =>
@@ -64,7 +64,7 @@ public sealed partial class FileTransportCutoverTests
             builder.ConfigureTestServices(services =>
             {
                 ApiFactory.RemoveHostedServices(services);
-                services.AddHostedService<FileDispatchHost>();
+                services.AddHostedService<DispatchHost>();
                 services.AddSingleton<IChannelSender>(sender);
             });
         }

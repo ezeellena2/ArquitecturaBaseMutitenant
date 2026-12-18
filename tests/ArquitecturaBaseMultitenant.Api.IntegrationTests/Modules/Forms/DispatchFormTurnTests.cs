@@ -12,7 +12,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact]
     public async Task Form_turns_drain_two_organizations_and_continue_past_the_limit_on_RabbitMQ()
@@ -60,7 +60,7 @@ public sealed partial class FileTransportCutoverTests
             builder.ConfigureTestServices(services =>
             {
                 ApiFactory.RemoveHostedServices(services);
-                services.AddHostedService<FileDispatchHost>();
+                services.AddHostedService<DispatchHost>();
                 services.RemoveAll<IFormActionEffect>();
                 services.AddScoped<IFormActionEffect>(_ => new FormActionFairnessTests.SlowPdf(built));
             });

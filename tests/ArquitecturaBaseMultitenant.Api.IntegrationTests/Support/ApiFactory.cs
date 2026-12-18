@@ -270,7 +270,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         for (var index = services.Count - 1; index >= 0; index--)
         {
-            if (services[index].ServiceType == typeof(IHostedService) && services[index].ImplementationType != typeof(FileDispatchHost))
+            if (services[index].ServiceType == typeof(IHostedService) && services[index].ImplementationType != typeof(DispatchHost))
             {
                 services.RemoveAt(index);
             }

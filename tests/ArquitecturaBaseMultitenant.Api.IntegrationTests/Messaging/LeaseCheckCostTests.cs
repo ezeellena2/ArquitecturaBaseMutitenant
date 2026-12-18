@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     private static async Task MeasureLeaseCheckAsync(ApiFactory app, IServiceProvider services, string channel, CancellationToken ct)
     {

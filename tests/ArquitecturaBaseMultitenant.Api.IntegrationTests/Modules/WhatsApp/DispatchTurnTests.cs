@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact]
     public async Task A_concurrent_turn_survives_the_first_producers_rollback_without_a_rescue()

@@ -14,7 +14,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact]
     public async Task A_signed_inbound_message_wakes_the_two_business_drains_across_replicas()
@@ -59,7 +59,7 @@ public sealed partial class FileTransportCutoverTests
             builder.ConfigureTestServices(services =>
             {
                 ApiFactory.RemoveHostedServices(services);
-                if (consume) services.AddHostedService<FileDispatchHost>();
+                if (consume) services.AddHostedService<DispatchHost>();
                 services.RemoveAll<IWhatsAppInboundConsumer>();
                 services.AddScoped<IWhatsAppInboundConsumer>(sp => new LocalReply(sp, sender.Key));
                 services.RemoveAll<IChannelSender>();

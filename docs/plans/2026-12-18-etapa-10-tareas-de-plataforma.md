@@ -14,7 +14,7 @@ JP0–JP7 desglosan la misma entrega de E10. Se puede resolver JP1 durante el ci
 | JP1 · Producto | JP0 | Matriz aprobada por ID, modos, horarios y efectos. Confirmar diferencias con los tableros. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. | 2–4 días |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable, auditoría y retención del transporte. | 2–4 días |
 | JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
 | JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
 | JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
@@ -30,6 +30,7 @@ Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la f
 | Grupo que debe resolver JP1 | Criterio propuesto antes de autorizar una acción |
 |---|---|
 | Bajas, retenciones, cuotas, idempotencia, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
+| Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
 
@@ -53,9 +54,18 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 - **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
 - **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
 
+### JP4 · Retención del transporte
+
+El outbox de negocio tiene su propia limpieza. Incorporar a B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
+
+1. **JP1–JP2.** Medir crecimiento por destino e índices. Aprobar plazo, lote y frecuencia antes de borrar. Contar desde el cierre del efecto y cubrir reentregas, fallidos, restauraciones, convivencia de versiones y deduplicación. Sin un límite seguro, conservar la clave y el historial necesario. Simular primero y contar candidatos y exclusiones por motivo.
+2. **Elegibilidad.** Exigir publicación confirmada, efecto `done` conciliado y ausencia de referencias vigentes para el origen, organización, clave y revisión. Excluir pendientes, diferidos, reservas, cuarentena, fallidos, revisión y resultados externos inciertos. Conservar las revisiones que impiden repetir un efecto. Verificar cada lote de archivos, sus miembros en `dispatch.file_members` y la vista `dispatch.file_history`. Conservar el historial de archivos aún liberados y de todo lote con un miembro pendiente.
+3. **Ejecución.** Usar Hangfire y la exclusión existente por tarea y destino. Dar permisos mínimos al mantenimiento. Recorrer por índice en lotes acotados y transacciones breves. Bloquear y revalidar cada conjunto antes de eliminar miembros elegibles, eventos y efectos sin referencias. Omitir filas ocupadas. Si falla, revertir el lote, registrar avance y causa sin contenido sensible y continuar en la próxima ejecución. Evitar sondeos de pendientes.
+4. **Aceptación de JP6 e I1.** Probar dos copias, dos organizaciones, un lote parcial de archivos, una reentrega tardía y una caída entre borrados. Verificar reversión, reanudación, idempotencia y restauración sin nuevos envíos ni cobros. Comparar filas, espacio, duración, bloqueos y plan SQL con volumen representativo. Ante inconsistencias suspender la purga y alertar.
+
 **Texto para el chat de contrato y back**
 
-> Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
+> Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13, incluida la retención del transporte. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
 
 ## Front · F8
 

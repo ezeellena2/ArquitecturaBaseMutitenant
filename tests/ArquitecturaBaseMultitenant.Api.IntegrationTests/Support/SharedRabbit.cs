@@ -12,7 +12,7 @@ using RabbitMQ.Client;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
 /// <summary>Un broker por corrida. Cada base recibe su propio vhost y todas sus réplicas lo comparten.</summary>
-internal sealed class SharedRabbit(string name, FileDispatchSettings settings, string[] queues) : IAsyncDisposable
+internal sealed class SharedRabbit(string name, RabbitMqDispatchSettings settings, string[] queues) : IAsyncDisposable
 {
     private static readonly string Password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private static readonly string PublisherPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
@@ -50,7 +50,7 @@ internal sealed class SharedRabbit(string name, FileDispatchSettings settings, s
             new { configure = ".*", write = ".*", read = ".*" }, ct);
         permissions.EnsureSuccessStatusCode();
 
-        var options = new FileDispatchSettings
+        var options = new RabbitMqDispatchSettings
         {
             Origin = "local",
             Publisher = Role("file_publisher", PublisherPassword),
@@ -71,7 +71,7 @@ internal sealed class SharedRabbit(string name, FileDispatchSettings settings, s
         await db.OpenAsync(ct);
         await using var names = new NpgsqlCommand("SELECT array_agg(family::text ORDER BY family) FROM dispatch.routes", db);
         var families = (string[])(await names.ExecuteScalarAsync(ct))!;
-        await FileDispatchDevelopment.PrepareAsync(options, config, families, null, ct);
+        await DispatchDevelopment.PrepareAsync(options, config, families, null, ct);
         await using var activate = new NpgsqlCommand("""
             UPDATE dispatch.routes SET origin='local', generation=generation+1, rabbit=true
             WHERE generation=1 AND origin IS NULL AND NOT rabbit

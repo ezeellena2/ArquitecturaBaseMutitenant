@@ -37,12 +37,10 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<IWhatsAppInboundDrain>(provider => provider.GetRequiredService<Inbound.WhatsAppInboundDrain>());
         AddInboundCopySwitches(services);
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
-        services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2, ProcessesInbound);
         AddTurnQueues(services);
         // El drenaje de la entrada baja de Meta los archivos de Flow: va en su cola, fuera de work (KAN-695). DrainGate deja uno por copia.
-        services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1,
-            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
+        services.AddQueuedMessageListener(WhatsAppModule.InboundQueueName, maxParallelMessages: 1, ProcessesInbound);
         AddBackgroundJobs(services);
         AddBroadcasts(services);
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
@@ -217,15 +215,11 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppTurnReader, WhatsAppTurnReader>();
     }
 
-    // Una copia con la entrada apagada devuelve la señal a la cola para las que la procesan, en vez de confirmarla sin drenar.
+    // Solo work comparte la suscripción con otros módulos. Las colas dedicadas se habilitan por cola.
     private static void AddInboundCopySwitches(IServiceCollection services)
     {
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.DrainWhatsAppInbound>(ProcessesInbound);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.TriggerWhatsAppBroadcast>(ProcessesInbound);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppFlowDeprecation>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.ResendLostFlowReply>(ProcessesInbound);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.SyncWhatsAppTemplates>(ProcessesInbound);
     }
 
     private static bool ProcessesInbound(IServiceProvider provider) =>

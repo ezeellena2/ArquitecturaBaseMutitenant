@@ -14,7 +14,7 @@
 
 ### Referencias que se contrastan al arrancar
 
-- `Infrastructure/Queues/FileDispatchHost.cs`
+- `Infrastructure/Queues/DispatchHost.cs`
 - `Application/Services/Messaging/MessageQuotaGuard.cs`
 - `Infrastructure/Persistence/Readers/AuditEntryDatasetSource.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/ConnectionBudgetTests.cs`

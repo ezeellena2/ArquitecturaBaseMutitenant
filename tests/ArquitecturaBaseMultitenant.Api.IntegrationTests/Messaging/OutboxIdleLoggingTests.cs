@@ -38,7 +38,7 @@ public sealed class OutboxIdleLoggingTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(0, await drain.ProcessOnceAsync([new UnusedSender()], ct));
         await using (var safetyScope = host.Services.CreateAsyncScope())
         {
-            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(ct);
+            await safetyScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, ct);
         }
 
         Assert.DoesNotContain(logs.Entries, entry =>
@@ -46,7 +46,7 @@ public sealed class OutboxIdleLoggingTests(ApiFactory factory) : IClassFixture<A
              || entry.Category == typeof(OutboxDrainService).FullName
              || entry.Category == typeof(OutboxSafetyNetParticipant).FullName
              || entry.Category == typeof(AccountRecoverySafetyNetParticipant).FullName
-             || entry.Category == typeof(BackgroundSafetyNetJob).FullName)
+             || entry.Category == typeof(StartupRecoveryCoordinator).FullName)
             && entry.Level == LogLevel.Information);
     }
 

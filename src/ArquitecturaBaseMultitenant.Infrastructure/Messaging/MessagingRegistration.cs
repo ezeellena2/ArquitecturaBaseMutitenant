@@ -48,9 +48,6 @@ internal static class MessagingRegistration
         services.AddScoped<OutboxDeliveryProcessor>();
         services.AddSingleton<OutboxDrain>();
         services.AddSingleton<IOutboxDrain>(provider => provider.GetRequiredService<OutboxDrain>());
-        // Una copia con el drenaje apagado devuelve la señal a la cola para las que drenan, en vez de confirmarla sin drenar.
-        services.AddQueuedMessageCopySwitch<DrainOutbox>(
-            static provider => provider.GetRequiredService<IOptions<OutboxOptions>>().Value.DrainInBackground);
         // El drenaje espera al correo y a Meta: va en su cola, fuera de work (KAN-694). DrainGate deja uno por copia.
         services.AddQueuedMessageListener(CoreQueueNames.Outbox, maxParallelMessages: 1,
             static provider => provider.GetRequiredService<IOptions<OutboxOptions>>().Value.DrainInBackground);

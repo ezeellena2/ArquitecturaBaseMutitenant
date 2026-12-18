@@ -11,7 +11,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     // Una prueba con menos familias declara solo sus contratos. Siempre se exige el catálogo completo.
     private sealed class TestFamilies(QueuedMessageCatalog catalog, string[] families) : IQueuedMessageContributor
@@ -48,7 +48,7 @@ public sealed partial class FileTransportCutoverTests
         Assert.DoesNotContain(typeof(QueuesRegistration).Assembly.GetReferencedAssemblies(),
             reference => reference.Name?.StartsWith("Wolverine", StringComparison.Ordinal) == true);
         Assert.Contains(builder.Services, x => x.ImplementationType == typeof(DispatchMessageQueue));
-        Assert.Contains(builder.Services, x => x.ImplementationType == typeof(FileDispatchHost));
+        Assert.Contains(builder.Services, x => x.ImplementationType == typeof(DispatchHost));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed partial class FileTransportCutoverTests
         await using var broker = BuildBroker(password);
         var factory = await StartBrokerAsync(broker, password, ct);
         var (publisher, receiver) = await CreateRolesAsync(app, ct);
-        var settings = new FileDispatchSettings { Origin = "local", Broker = factory, Publisher = publisher, Receiver = receiver };
+        var settings = new RabbitMqDispatchSettings { Origin = "local", Broker = factory, Publisher = publisher, Receiver = receiver };
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:postgres-bootstrap"] = app.BootstrapConnectionString
@@ -161,19 +161,19 @@ public sealed partial class FileTransportCutoverTests
                 Options = "-c lock_timeout=500ms"
             }.ConnectionString;
             var blocked = await Assert.ThrowsAsync<PostgresException>(() =>
-                FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
+                DispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
             Assert.Equal(PostgresErrorCodes.LockNotAvailable, blocked.SqlState);
         }
         config["ConnectionStrings:postgres-bootstrap"] = app.BootstrapConnectionString;
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+        await DispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
 
         config["FileDispatch:LocalCutover"] = "true";
         var strict = new LocalQueueCutover(catalog);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            FileDispatchDevelopment.PrepareAsync(settings, config, queues, strict, ct));
+            DispatchDevelopment.PrepareAsync(settings, config, queues, strict, ct));
         Assert.Equal(0L, await active.ExecuteScalarAsync(ct));
-        await FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+        await DispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
         Assert.Equal(["files", "work"], cutover.ActiveFamilies.Order(StringComparer.Ordinal));
         Assert.Equal(2L, await active.ExecuteScalarAsync(ct));
         await using var listener = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(publisher) { Pooling = false }.ConnectionString);
@@ -191,7 +191,7 @@ public sealed partial class FileTransportCutoverTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => cutover.ProtectAsync(listener, ct));
         await listener.CloseAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
+            DispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct));
         Assert.Empty(cutover.ActiveFamilies);
         cutover = CutoverFor(catalog, "files");
         await using (var manual = await db.OpenConnectionAsync(ct))

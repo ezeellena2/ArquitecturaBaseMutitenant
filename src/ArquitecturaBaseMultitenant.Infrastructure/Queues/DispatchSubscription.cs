@@ -109,7 +109,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         {
             var route = DispatchWire.WorkRoute(contract);
             if (prepareLocal)
-                await FileDispatchDevelopment.DeclareAsync(channel, route, QueuesRegistration.WorkQueueName, ct);
+                await DispatchDevelopment.DeclareAsync(channel, route, QueuesRegistration.WorkQueueName, ct);
             if (enabled)
                 await channel.BasicConsumeAsync(route, false, consumer, ct);
         }

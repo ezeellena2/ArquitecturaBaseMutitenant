@@ -401,7 +401,8 @@ public sealed class HealthCheckTests(ApiFactory factory)
                 services.PostConfigure<HealthCheckServiceOptions>(options =>
                 {
                     var current = options.Registrations.Single(registration => registration.Name == PostgresHealthCheck.Name);
-                    options.Registrations.Remove(current);
+                    // Solo se mide la caché de esta sonda. La conexión al broker tiene su propia prueba de caída y recuperación.
+                    options.Registrations.Clear();
                     options.Registrations.Add(new HealthCheckRegistration(
                         current.Name,
                         provider => new CountingHealthCheck(current.Factory(provider), counter),

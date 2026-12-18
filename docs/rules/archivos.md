@@ -44,7 +44,7 @@
 
 ## Lo verifica
 
-- `FileTransportCutoverTests` (E10) comprueba el corte de la ruta, la competencia entre copias, la validación de miembros y el rescate con varios fallos.
+- `DispatchCutoverTests` (E10) comprueba el corte de la ruta, la competencia entre copias, la validación de miembros y el rescate con varios fallos.
 - `DispatchOutboxMigrationTests` (E10) comprueba la protección del historial de rutas.
 - `StoredFileArchitectureTests` (E18): ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo las excepciones declaradas.
 - `FileContentInspectorTests` (E18): el tipo por el contenido, las medidas antes de decodificar, lo dañado o cifrado y el nombre sin U+202E.

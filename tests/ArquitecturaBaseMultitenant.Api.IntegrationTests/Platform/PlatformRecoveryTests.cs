@@ -148,7 +148,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
 
         await using (var safetyScope = factory.Services.CreateAsyncScope())
         {
-            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+            await safetyScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, Ct);
         }
         var afterNotice = await RowAsync(firstOperator, newEmail);
         Assert.Equal(savedVersion, afterNotice.GetProperty("version").GetUInt32());
@@ -285,7 +285,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var beforeAccountNotice = await OutboxIdsAsync();
         await using (var safetyScope = factory.Services.CreateAsyncScope())
         {
-            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+            await safetyScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, Ct);
         }
         Assert.Equal(version, (await RowAsync(platform, newEmail)).GetProperty("version").GetUInt32());
         await using (var noticeScope = factory.Services.CreateAsyncScope())

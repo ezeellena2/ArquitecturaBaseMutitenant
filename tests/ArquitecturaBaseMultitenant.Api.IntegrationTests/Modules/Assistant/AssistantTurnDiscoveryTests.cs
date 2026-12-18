@@ -232,8 +232,7 @@ public sealed class AssistantTurnDiscoveryTests
     }
 
     /// <summary>
-    /// En reposo el rescate por minuto (<c>assistant.turn-rescue</c>) no abre transacciones ni escribe registros informativos,
-    /// sin depender de filtros en <c>appsettings.json</c> (KAN-426, ADR 0076 §5).
+    /// Una recuperación de arranque sin turnos pendientes no genera registros informativos.
     /// </summary>
     [Fact]
     public async Task An_empty_rescue_pass_writes_no_information_logs()
@@ -245,14 +244,14 @@ public sealed class AssistantTurnDiscoveryTests
         using var client = host.CreateClient();
         await using var scope = host.Services.CreateAsyncScope();
 
-        var safetyNet = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.BackgroundSafetyNetJob>();
-        await safetyNet.RunAsync(Ct);
+        var recovery = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.StartupRecoveryCoordinator>();
+        await recovery.ExecuteAsync(startedAtUtc: null, Ct);
 
         Assert.DoesNotContain(logs.Entries, entry =>
             (entry.Category == typeof(AssistantTurnDiscoveryService).FullName
              || entry.Category == typeof(AssistantTurnExecutionService).FullName
              || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnSafetyNetParticipant).FullName
-             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.BackgroundSafetyNetJob).FullName)
+             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.StartupRecoveryCoordinator).FullName)
             && entry.Level == LogLevel.Information);
     }
 

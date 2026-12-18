@@ -641,9 +641,10 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         });
         using var _ = host.CreateClient();
 
-        var declared = Assert.Single(host.Services.GetServices<QueuedMessageCopySwitch>(),
-            value => value.MessageType == typeof(SyncWhatsAppTemplates));
-        Assert.Equal(consumes, declared.ConsumesHere);
+        var catalog = host.Services.GetRequiredService<QueuedMessageCatalog>();
+        var queue = catalog.GetRequired(typeof(SyncWhatsAppTemplates)).Queue;
+        var listener = Assert.Single(catalog.Listeners, value => value.QueueName == queue);
+        Assert.Equal(consumes, listener.IsEnabled?.Invoke(host.Services) ?? true);
     }
 
     private static WebApplicationFactory<Program> HostWith(ApiFactory factory, CountingTemplateClient client,

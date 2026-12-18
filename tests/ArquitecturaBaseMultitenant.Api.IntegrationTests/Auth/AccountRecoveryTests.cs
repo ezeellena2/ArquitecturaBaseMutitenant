@@ -293,7 +293,7 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         var afterFirstPass = await OutboxIdsAsync();
         await using (var safetyScope = factory.Services.CreateAsyncScope())
         {
-            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+            await safetyScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, Ct);
         }
         Assert.Empty(await EmailsToAsync(services, account.Email.Value, afterFirstPass));
     }
@@ -414,14 +414,14 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
 
         await using (var retryScope = factory.Services.CreateAsyncScope())
         {
-            await retryScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+            await retryScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, Ct);
         }
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == request.Id, Ct));
         Assert.Single(await EmailsToAsync(scope.ServiceProvider, account.Email.Value, before));
         var afterRetry = await OutboxIdsAsync();
         await using (var repeatScope = factory.Services.CreateAsyncScope())
         {
-            await repeatScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+            await repeatScope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(startedAtUtc: null, Ct);
         }
         Assert.Equal(afterRetry.Order(), (await OutboxIdsAsync()).Order());
     }

@@ -75,8 +75,8 @@ public sealed class DatabaseConnections
     internal static NpgsqlConnection ForRoleValidation(string connectionString) =>
         new(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, MinPoolSize = 0 }.ConnectionString);
 
-    // El receptor de archivos usa su propio rol. Libera la sesión antes de tocar el almacenamiento.
-    internal static string FileReceiver(string connectionString) => BuildPoolConnection(connectionString, "files", 1);
+    // El receptor usa su propio rol y libera la sesión antes de ejecutar el trabajo.
+    internal static string DispatchReceiver(string connectionString) => BuildPoolConnection(connectionString, "dispatch", 1);
 
     private static string BuildPoolConnection(string rawConnectionString, string poolKey, int maxPoolSize)
     {

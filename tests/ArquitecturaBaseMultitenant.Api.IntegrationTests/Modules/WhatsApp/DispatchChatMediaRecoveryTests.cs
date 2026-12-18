@@ -20,7 +20,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Theory]
     [InlineData(false)]
@@ -70,7 +70,7 @@ public sealed partial class FileTransportCutoverTests
                     ApiFactory.RemoveHostedServices(services);
                     services.AddHostedService<WhatsAppPlatformChannelBootstrap>();
                     if (media is null) return;
-                    services.AddHostedService<FileDispatchHost>();
+                    services.AddHostedService<DispatchHost>();
                     services.AddHttpClient<IWhatsAppMediaClient, WhatsAppMediaClient>().ConfigurePrimaryHttpMessageHandler(() => media);
                 });
             });
@@ -115,7 +115,7 @@ public sealed partial class FileTransportCutoverTests
                 await using var scope = producer.Services.CreateAsyncScope();
                 var recovery = Assert.Single(scope.ServiceProvider.GetServices<ILocalDispatchRecovery>()
                     .OfType<WhatsAppChatMediaRescueJob>());
-                await FileDispatchDevelopment.RecoverAsync(publisher, [recovery], ct);
+                await DispatchDevelopment.RecoverAsync(publisher, [recovery], ct);
             }
             await Task.WhenAll(RecoverAsync(), RecoverAsync());
         }

@@ -17,7 +17,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     [Fact]
     public async Task Turn_handoff_rolls_back_and_an_interrupted_final_attempt_gets_one_bounded_recovery()
@@ -34,6 +34,14 @@ public sealed partial class FileTransportCutoverTests
         var services = host.Services;
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
+        await using (var inactive = services.CreateAsyncScope())
+        {
+            var turns = inactive.ServiceProvider.GetRequiredService<OrganizationTurnQueue>();
+            var inactiveId = Guid.NewGuid();
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                turns.TryHoldAsync(new DownloadChatMedia(null, inactiveId), inactiveId, TimeSpan.FromMinutes(1), ct));
+            Assert.Contains("73e27ddeb", failure.Message, StringComparison.Ordinal);
+        }
         await using var activate = admin.CreateCommand("""
             UPDATE dispatch.routes SET origin='local', rabbit=true, generation=2 WHERE family='whatsapp';
             SELECT lineage_id FROM dispatch.dispatch_owner WHERE origin='local'

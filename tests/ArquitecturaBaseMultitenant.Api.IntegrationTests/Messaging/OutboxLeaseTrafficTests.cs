@@ -12,7 +12,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     // Laboratorio explícito. Solo hay avisos de reservas, sin altas, reintentos ni llamadas al proveedor en la muestra.
     [Fact(Explicit = true)]
@@ -55,7 +55,7 @@ public sealed partial class FileTransportCutoverTests
             builder.ConfigureTestServices(services =>
             {
                 ApiFactory.RemoveHostedServices(services);
-                services.AddHostedService<FileDispatchHost>();
+                services.AddHostedService<DispatchHost>();
                 services.AddSingleton<IChannelSender>(sender);
             });
         });

@@ -36,7 +36,7 @@ internal static class LocalResources
     {
         postgres.WithImageTag("18.3").WithArgs("-c", "max_connections=50", "-c", "reserved_connections=12",
             "-c", "shared_preload_libraries=pg_stat_statements");
-        var directory = Path.Combine(Path.GetTempPath(), "mt-files-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Path.GetTempPath(), "mt-dispatch-" + Guid.NewGuid().ToString("N"));
         return builder.AddProject<Projects.ArquitecturaBaseMultitenant_Api>("api", launchProfileName: null)
             .WithHttpEndpoint()
             .WithEnvironment("DOTNET_ENVIRONMENT", "Development")
@@ -54,7 +54,7 @@ internal static class LocalResources
             .WithEnvironment("Authentication__PlatformRecovery__HashKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
     }
 
-    internal static void AddFileDispatch(this IDistributedApplicationBuilder builder,
+    internal static void AddRabbitMqDispatch(this IDistributedApplicationBuilder builder,
         IResourceBuilder<ProjectResource> project, IResourceBuilder<PostgresServerResource> postgres, bool sandbox)
     {
         var endpoint = postgres.Resource.PrimaryEndpoint;

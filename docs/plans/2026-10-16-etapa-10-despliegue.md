@@ -60,6 +60,8 @@ Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/
 
 ### B11 · Preparar PostgreSQL y RabbitMQ
 
+Aplicar las [condiciones de salida de mensajería](2026-12-15-etapa-10-mensajeria.md#condiciones-de-salida-a-producción) en B11, B6 e I1–I2. Incluir la [retención de eventos y efectos](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--retención-del-transporte) en B13. El retiro de tablas históricas se evalúa aparte tras I2.
+
 **Arranque en producción** ([arranque §2](2026-10-16-etapa-10-arranque-y-copias.md#2-sin-esto-la-api-no-arranca-en-producción-b11)): el comando migrador de la imagen (migraciones de EF y después `HangfireSchemaInstaller`, como `mt_owner`, serializado), `Migrations:ConnectionString` en `DesignTimeApplicationDbContextFactory` y validación de los roles, el origen, las rutas y las suscripciones de RabbitMQ antes de abrir el ingreso.
 
 - **Referencia.** `Infrastructure/Persistence/DatabaseBootstrapExtensions.cs` (cómo llama a Hangfire), `Infrastructure/Scheduling/HangfireSchemaInstaller.cs`, `Infrastructure/Queues/QueuesRegistration.cs`
@@ -112,7 +114,7 @@ Domain/Legal/DataExport.cs y errores; Application/Services/Legal, modelos/valida
 
 Preparación por `IMessageQueue`, outbox y señal según [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Recuperar por identidad. Fuentes neutrales de Asistente, WhatsApp y Formularios, `AccountNotice`, plantilla de correo, participante de baja y `StoredFiles`.
 
-- **Referencia.** `Application/Interfaces/Integrations/Legal/IAccountDeletionParticipant.cs` para composición; `Infrastructure/Messaging/Email/EmailAccountNoticeChannel.cs` para correo; `Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs` para borrado fuera de UoW; `Application/Models/Auth/NotifyAccountRecovery.cs` con `Application/Services/Auth/AccountRecoveryNoticeService.cs` para el mensaje, e `Infrastructure/BackgroundJobs/AccountRecoverySafetyNetParticipant.cs` con `BackgroundSafetyNetJob.cs` para su rescate
+- **Referencia.** `Application/Interfaces/Integrations/Legal/IAccountDeletionParticipant.cs` para composición; `Infrastructure/Messaging/Email/EmailAccountNoticeChannel.cs` para correo; `Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs` para borrado fuera de UoW; `Application/Models/Auth/NotifyAccountRecovery.cs` con `Application/Services/Auth/AccountRecoveryNoticeService.cs` para el mensaje, e `Infrastructure/BackgroundJobs/AccountRecoverySafetyNetParticipant.cs` con `StartupRecoveryCoordinator.cs` para su rescate
 - **Prueba.** Nuevos DataExportProcessingTests: dos copias, reinicio, archivo parcial, expiración exacta de 48 h, reintentos sin segundo aviso; baja durante preparación/descarga, limpieza fallida durable; módulos apagados, retiro por guardas, teléfono reciclado; SMTP sólo correo
 
 ### F1 · Pedir los datos desde Cuenta

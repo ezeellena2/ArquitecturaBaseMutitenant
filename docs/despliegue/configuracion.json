@@ -183,7 +183,7 @@
     {
       "clave": "file-broker-password",
       "grupo": "AppHost",
-      "descripcion": "URI AMQP de RabbitMQ para archivos. Contraseña local que genera Aspire para ese recurso.",
+      "descripcion": "URI AMQP de RabbitMQ para todas las colas. Contraseña local que genera Aspire para ese recurso.",
       "tipo": "string",
       "defecto": "generada",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.AppHost/LocalResources.cs",
@@ -213,7 +213,7 @@
     {
       "clave": "file-receiver-password",
       "grupo": "AppHost",
-      "descripcion": "Conexión PostgreSQL del rol file_receiver para reservar y confirmar archivos. Contraseña local que genera Aspire para ese recurso.",
+      "descripcion": "Conexión PostgreSQL del rol file_receiver para reservar y confirmar entregas de todas las colas. Contraseña local que genera Aspire para ese recurso.",
       "tipo": "string",
       "defecto": "generada",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.AppHost/LocalResources.cs",
@@ -1045,7 +1045,7 @@
       "secreto": true,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchSettings.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/RabbitMqDispatchSettings.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
@@ -1060,7 +1060,7 @@
       "secreto": true,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchSettings.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/RabbitMqDispatchSettings.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
@@ -1075,7 +1075,7 @@
       "secreto": true,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchSettings.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/RabbitMqDispatchSettings.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
@@ -1086,11 +1086,11 @@
       "descripcion": "Colas adicionales separadas por comas cuando LocalCutover está apagado. Sin valor solo se suscribe a files. No cambia la ruta de escritura.",
       "tipo": "string",
       "defecto": "",
-      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchHost.cs",
       "secreto": false,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchHost.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
@@ -1120,7 +1120,7 @@
       "secreto": false,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchHost.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchHost.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null
@@ -1128,14 +1128,14 @@
     {
       "clave": "FileDispatch:Origin",
       "grupo": "Colas y trabajos",
-      "descripcion": "Origen de PostgreSQL asignado al broker de archivos. Obligatorio con el transporte activo. En desarrollo es local.",
+      "descripcion": "Origen de PostgreSQL asignado al broker de mensajería. Obligatorio con el transporte activo. En desarrollo es local.",
       "tipo": "string",
       "defecto": null,
       "dondeEstaElDefecto": null,
       "secreto": false,
       "obligatoriaEnProduccion": false,
       "seValidaAlArrancar": true,
-      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/FileDispatchSettings.cs",
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Queues/RabbitMqDispatchSettings.cs",
       "enLocal": "AppHost",
       "estado": "existe",
       "tarea": null

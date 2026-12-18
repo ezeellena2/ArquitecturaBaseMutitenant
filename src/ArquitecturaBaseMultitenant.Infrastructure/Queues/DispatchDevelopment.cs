@@ -6,9 +6,9 @@ using RabbitMQ.Client;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>Prepara solo los recursos locales de Aspire. El corte inicial es explícito y respeta las reversiones.</summary>
-internal static class FileDispatchDevelopment
+internal static class DispatchDevelopment
 {
-    internal static async Task PrepareAsync(FileDispatchSettings settings, IConfiguration configuration,
+    internal static async Task PrepareAsync(RabbitMqDispatchSettings settings, IConfiguration configuration,
         IEnumerable<string> queues, LocalQueueCutover? cutover, CancellationToken ct)
     {
         var names = queues.Distinct(StringComparer.Ordinal).ToArray();
@@ -19,7 +19,7 @@ internal static class FileDispatchDevelopment
             bootstrap.Host != publisher.Host || bootstrap.Port != publisher.Port ||
             settings.Broker.HostName is not ("localhost" or "127.0.0.1") ||
             string.IsNullOrWhiteSpace(publisher.Password) || string.IsNullOrWhiteSpace(receiver.Password))
-            throw new InvalidOperationException("File dispatch bootstrap requires local Aspire resources.");
+            throw new InvalidOperationException("RabbitMQ dispatch bootstrap requires local Aspire resources.");
 
         // Los roles son comunes al servidor. Un advisory lock en la base de cada aplicación
         // no coordina dos arranques de bases distintas que alteran el mismo rol.

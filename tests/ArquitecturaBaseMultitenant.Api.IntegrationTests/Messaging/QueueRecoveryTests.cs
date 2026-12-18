@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
-public sealed partial class FileTransportCutoverTests
+public sealed partial class DispatchCutoverTests
 {
     private static async Task LoseAndRestoreAsync(NpgsqlDataSource admin, string[] queues, int expected,
         string publisher, string password, DispatchMetrics metrics, CancellationToken ct)

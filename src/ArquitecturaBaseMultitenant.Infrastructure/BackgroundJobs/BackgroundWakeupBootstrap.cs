@@ -42,7 +42,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
         try
         {
             var locks = new ScheduledJobLocks(connections.JobLocks);
-            using var held = locks.TryAcquire(BackgroundSafetyNetJob.Id);
+            using var held = locks.TryAcquire(StartupRecoveryCoordinator.Id);
             if (held is null)
             {
                 LogSkipped(logger);
@@ -50,9 +50,9 @@ internal sealed partial class BackgroundWakeupBootstrap(
             }
 
             using var lease = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken, locks.GetLeaseToken(BackgroundSafetyNetJob.Id));
+                cancellationToken, locks.GetLeaseToken(StartupRecoveryCoordinator.Id));
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>()
+            await scope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>()
                 .ExecuteAsync(startedAtUtc, lease.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

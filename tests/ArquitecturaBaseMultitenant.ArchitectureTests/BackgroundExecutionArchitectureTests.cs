@@ -13,7 +13,7 @@ public sealed partial class BackgroundExecutionArchitectureTests
     private static readonly string[] CoreHostedServices =
     [
         "BackgroundWakeupBootstrap",
-        "FileDispatchHost",
+        "DispatchHost",
         "ScheduledJobCatalogSync",
     ];
 

@@ -18,7 +18,7 @@
 - `Infrastructure/Messaging/OutboxDrain.cs`
 - `Application/Interfaces/Integrations/Messaging/IOutbox.cs`
 - `Application/Services/Messaging/MessageQuotaGuard.cs`
-- `Infrastructure/Queues/FileDispatchHost.cs`
+- `Infrastructure/Queues/DispatchHost.cs`
 
 Rutas de producción del back relativas a `src/ArquitecturaBaseMultitenant.<capa>`. Las del front son relativas a su repositorio. Cada ruta de destino es una previsión. Mantener el archivo existente cuando corresponda y colocar tests de dominio, aplicación, integración o arquitectura en su proyecto. El test específico indicado en la tabla se crea o amplía con el comportamiento de la última columna.
 

@@ -137,7 +137,7 @@ public static class QueuesRegistration
             services.AddSingleton<RabbitMqHealthCheck>();
             services.AddHealthChecks().AddCheck<RabbitMqHealthCheck>("rabbitmq",
                 failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded);
-            services.AddHostedService<FileDispatchHost>();
+            services.AddHostedService<DispatchHost>();
         }
         if (local)
             services.AddSingleton<LocalQueueCutover>();
@@ -148,6 +148,6 @@ public static class QueuesRegistration
     // Después de las migraciones, antes de que el seed pueda resolver el transporte.
     public static Task PrepareLocalDispatchAsync(this IServiceProvider services, CancellationToken ct) =>
         services.GetService<LocalQueueCutover>() is { } cutover
-            ? FileDispatchHost.PrepareLocalAsync(services, cutover, ct)
+            ? DispatchHost.PrepareLocalAsync(services, cutover, ct)
             : Task.CompletedTask;
 }

@@ -16,11 +16,11 @@ internal interface ILocalDispatchRecovery
 }
 
 /// <summary>Un publicador por origen. Cada copia escucha solo las colas que puede consumir.</summary>
-internal sealed partial class FileDispatchHost(
+internal sealed partial class DispatchHost(
     IConfiguration configuration, IHostEnvironment environment, IHostApplicationLifetime lifetime,
     DatabaseConnections database, QueuedMessageCatalog catalog, QueuedMessageRunner runner,
     IOptions<QueueOptions> options, TimeProvider clock, DispatchMetrics metrics,
-    IServiceProvider services, ILogger<FileDispatchHost> logger) : IHostedService, IDisposable
+    IServiceProvider services, ILogger<DispatchHost> logger) : IHostedService, IDisposable
 {
     private readonly CancellationTokenSource _stop = new();
     private Task _running = Task.CompletedTask;
@@ -28,20 +28,20 @@ internal sealed partial class FileDispatchHost(
     internal static Task PrepareLocalAsync(IServiceProvider provider, LocalQueueCutover cutover, CancellationToken ct)
     {
         var config = provider.GetRequiredService<IConfiguration>();
-        var settings = FileDispatchSettings.Read(config, provider.GetRequiredService<DatabaseConnections>());
+        var settings = RabbitMqDispatchSettings.Read(config, provider.GetRequiredService<DatabaseConnections>());
         return PrepareAsync(settings, config, LocalQueues(provider.GetRequiredService<QueuedMessageCatalog>()), cutover, ct);
     }
 
     private static IEnumerable<string> LocalQueues(QueuedMessageCatalog messages) =>
         messages.Listeners.Select(entry => entry.QueueName).Append(QueuesRegistration.WorkQueueName);
 
-    private static Task PrepareAsync(FileDispatchSettings settings, IConfiguration config, IEnumerable<string> queues,
+    private static Task PrepareAsync(RabbitMqDispatchSettings settings, IConfiguration config, IEnumerable<string> queues,
         LocalQueueCutover? cutover, CancellationToken ct) =>
-        FileDispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
+        DispatchDevelopment.PrepareAsync(settings, config, queues, cutover, ct);
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var settings = FileDispatchSettings.Read(configuration, database);
+        var settings = RabbitMqDispatchSettings.Read(configuration, database);
         var subscriptions = Subscriptions();
         var local = configuration.GetValue<bool>("FileDispatch:LocalCutover");
         if (!local)
@@ -56,7 +56,7 @@ internal sealed partial class FileDispatchHost(
         if (local || (!environment.IsEnvironment("Testing") && await settings.HasActiveRoutesAsync(LocalQueues(catalog), cancellationToken)))
         {
             await using var scope = services.CreateAsyncScope();
-            await FileDispatchDevelopment.RecoverAsync(settings.Publisher,
+            await DispatchDevelopment.RecoverAsync(settings.Publisher,
                 scope.ServiceProvider.GetServices<ILocalDispatchRecovery>(), cancellationToken);
         }
         _running = RunAsync(settings, subscriptions);
@@ -84,10 +84,10 @@ internal sealed partial class FileDispatchHost(
         return queues;
     }
 
-    private async Task RunAsync(FileDispatchSettings settings, IReadOnlyDictionary<string, ushort> subscriptions)
+    private async Task RunAsync(RabbitMqDispatchSettings settings, IReadOnlyDictionary<string, ushort> subscriptions)
     {
         var token = _stop.Token;
-        await using var source = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(settings.Receiver));
+        await using var source = NpgsqlDataSource.Create(DatabaseConnections.DispatchReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
         var health = services.GetRequiredService<RabbitMqHealthCheck>();
         health.Expect(subscriptions.Values.Count(value => value > 0));

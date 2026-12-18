@@ -5,21 +5,21 @@ using RabbitMQ.Client;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
-internal sealed class FileDispatchSettings
+internal sealed class RabbitMqDispatchSettings
 {
     internal required string Origin { get; init; }
     internal required string Publisher { get; init; }
     internal required string Receiver { get; init; }
     internal required ConnectionFactory Broker { get; init; }
 
-    internal static FileDispatchSettings Read(IConfiguration configuration, DatabaseConnections connections)
+    internal static RabbitMqDispatchSettings Read(IConfiguration configuration, DatabaseConnections connections)
     {
         var app = new NpgsqlConnectionStringBuilder(connections.App);
         var origin = configuration["FileDispatch:Origin"];
         if (string.IsNullOrWhiteSpace(origin) || origin.Trim() != origin)
             throw new InvalidOperationException("FileDispatch:Origin is required.");
 
-        return new FileDispatchSettings
+        return new RabbitMqDispatchSettings
         {
             Origin = origin,
             Publisher = ForRole(configuration.GetConnectionString("file-publisher"), "file_publisher", app),
@@ -33,7 +33,7 @@ internal sealed class FileDispatchSettings
         var db = new NpgsqlConnectionStringBuilder(raw);
         if (db.Username != role || db.Database != app.Database || db.Port != app.Port ||
             !string.Equals(db.Host, app.Host, StringComparison.OrdinalIgnoreCase) || db.Multiplexing)
-            throw new InvalidOperationException($"File dispatch requires {role} on the application database.");
+            throw new InvalidOperationException($"RabbitMQ dispatch requires {role} on the application database.");
         return db.ConnectionString;
     }
 
@@ -41,7 +41,7 @@ internal sealed class FileDispatchSettings
     {
         if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || uri.Scheme is not ("amqp" or "amqps")
             || string.IsNullOrEmpty(uri.Host) || string.IsNullOrEmpty(uri.UserInfo))
-            throw new InvalidOperationException("File dispatch requires an AMQP connection string.");
+            throw new InvalidOperationException("RabbitMQ dispatch requires an AMQP connection string.");
         return new ConnectionFactory { Uri = uri, AutomaticRecoveryEnabled = false };
     }
 
@@ -70,7 +70,7 @@ internal sealed class FileDispatchSettings
                 """, db);
             check.Parameters.AddWithValue(Origin);
             if (await check.ExecuteScalarAsync(ct) is not true)
-                throw new InvalidOperationException("Invalid file dispatch origin or privileged database role.");
+                throw new InvalidOperationException("Invalid RabbitMQ dispatch origin or privileged database role.");
         }
     }
 }

@@ -56,7 +56,7 @@ if (sandbox)
     var standaloneApi = builder.AddFileSandboxApi(postgres)
         .WithReference(appDb).WithReference(appDbAdmin).WithReference(postgresBootstrap).WithReference(cache)
         .WaitFor(postgres).WaitFor(cache);
-    builder.AddFileDispatch(standaloneApi, postgres, sandbox);
+    builder.AddRabbitMqDispatch(standaloneApi, postgres, sandbox);
     builder.Build().Run();
     return;
 }
@@ -96,7 +96,7 @@ else
         .WithReference(appDb).WithReference(appDbAdmin).WithReference(postgresBootstrap).WithReference(cache)
         .WaitFor(postgres).WaitFor(cache);
     if (!bool.TryParse(builder.Configuration["FileDispatch:Enabled"], out var dispatch) || dispatch)
-        builder.AddFileDispatch(api, postgres, sandbox);
+        builder.AddRabbitMqDispatch(api, postgres, sandbox);
     front.WithReference(api).WaitFor(api);
     // Copiado de ArquitecturaBase: el túnel local expone sólo HTTPS de la API para Meta.
     if (bool.TryParse(builder.Configuration["DevTunnel:Enabled"], out var enabled) && enabled)

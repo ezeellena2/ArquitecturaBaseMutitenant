@@ -68,7 +68,7 @@ internal sealed class DispatchMessageQueue(
         return JsonSerializer.SerializeToUtf8Bytes(document);
     }
 
-    private static InvalidOperationException RouteUnavailable() =>
+    internal static InvalidOperationException RouteUnavailable() =>
         new("RabbitMQ route is inactive. Check routes and drain historical work with version 73e27ddeb.");
 
     private void EnsureSameOrganization(IQueuedMessage message)
