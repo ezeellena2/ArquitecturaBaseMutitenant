@@ -34,13 +34,14 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
 
         // 1. Inserta una fila ya vencida sin emitir ninguna señal de RabbitMQ.
         Guid messageId = Guid.Empty;
+        var signals = new NoOpMessageQueue();
         await using (var silentHost = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IChannelSender>();
                 services.AddScoped<IChannelSender>(_ => sender);
                 services.RemoveAll<IMessageQueue>();
-                services.AddScoped<IMessageQueue, NoOpMessageQueue>();
+                services.AddSingleton<IMessageQueue>(signals);
             })))
         {
             using var _ = silentHost.CreateClient();
@@ -55,15 +56,21 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(seeded.IsSuccess);
+            var signalsAfterSeed = signals.Count;
 
             // Con DrainInBackground=false (el valor base de ApiFactory), la red de seguridad no encola ni entrega nada.
-            await ActivatorUtilities.CreateInstance<OutboxSafetyNetParticipant>(silentHost.Services).RunAsync(startedAtUtc: null, Ct);
+            var rescue = ActivatorUtilities.CreateInstance<OutboxSafetyNetParticipant>(silentHost.Services);
+            await rescue.RunAsync(startedAtUtc: null, Ct);
+            Assert.Equal(signalsAfterSeed, signals.Count);
+            // Si esta copia gana el turno de arranque, despierta a la que sí puede consumir.
+            await rescue.RunAsync(nowUtc, Ct);
+            Assert.Equal(signalsAfterSeed + 1, signals.Count);
             var stillPending = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
                 .SingleAsync(row => row.Id == messageId, Ct);
             Assert.Equal(OutboxStatus.Pending, stillPending.Status);
         }
 
-        // 2. Con DrainInBackground=true, el bootstrap de un paso al arrancar (o la red de 15 min) detecta la fila vencida, encola DrainOutbox y el drenaje la envía.
+        // 2. Una copia con drenaje activo puede completar la entrega.
         await using var activeHost = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
@@ -229,13 +236,18 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
 
     private sealed class NoOpMessageQueue : IMessageQueue
     {
+        public int Count { get; private set; }
+
         public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
             where TMessage : class, IQueuedMessage =>
-            Task.CompletedTask;
+            SendAsync(message, TimeSpan.Zero, cancellationToken);
 
         public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
-            where TMessage : class, IQueuedMessage =>
-            Task.CompletedTask;
+            where TMessage : class, IQueuedMessage
+        {
+            Count++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class NotifyingSender(string key) : IChannelSender

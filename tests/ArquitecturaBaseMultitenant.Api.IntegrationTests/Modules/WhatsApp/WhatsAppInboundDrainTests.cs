@@ -225,7 +225,11 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         }
 
         clock.Advance(TimeSpan.FromSeconds(30));
-        await safetyParticipant.RunAsync(startedAtUtc: null, Ct);
+        var passive = ActivatorUtilities.CreateInstance<WhatsAppInboundSafetyNetParticipant>(host.Services,
+            Microsoft.Extensions.Options.Options.Create(new WhatsAppOptions { ProcessInboundInBackground = false }));
+        await passive.RunAsync(startedAtUtc: null, Ct);
+        Assert.Equal(0, recordingQueue.Signals);
+        await passive.RunAsync(clock.GetUtcNow().UtcDateTime, Ct);
         Assert.Equal(1, recordingQueue.Signals);
         Assert.True(recordingQueue.LastDelay > TimeSpan.Zero);
 

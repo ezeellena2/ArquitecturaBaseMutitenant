@@ -46,7 +46,11 @@ BEGIN
               f.status='ready' OR (f.status='sending' AND f.lease_expires_at<=statement_timestamp()
                 AND e.contract IN ('identity.notify-account-recovery','messaging.drain-outbox','whatsapp.drain-inbound','forms.execute-action',
                     'whatsapp.download-chat-media','whatsapp.copy-form-action-notices','whatsapp.trigger-broadcast',
-                    'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')))))
+                    'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios',
+                    -- Contratos Retry y RetryThenClose de DispatchReceiver.CanRepeat.
+                    'forms.resume-activation','forms.prepare-published-document-rereads','forms.auto-load-document',
+                    'forms.read-document','forms.extract-document','assistant.transcribe-audio',
+                    'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply')))))
         FOR UPDATE OF e NOWAIT
     )
     UPDATE dispatch.dispatch_events e SET published_at=NULL,published_by=NULL

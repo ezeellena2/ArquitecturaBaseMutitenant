@@ -47,7 +47,10 @@ internal sealed class DispatchReceiver(
         close.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, (object?)outcome.Decision.RetryAt ?? DBNull.Value);
         close.Parameters.AddWithValue(clock.GetUtcNow());
         close.Parameters.AddWithValue(claim.Token);
-        return await close.ExecuteNonQueryAsync(ct) == 1 ? outcome.Decision : Reject;
+        if (await close.ExecuteNonQueryAsync(ct) != 1) return Reject;
+        if (outcome.Status == "review" && claim.Message is IOrganizationTurnMessage turn)
+            await runner.ReleaseTurnAsync(turn, claim.Definition, ct);
+        return outcome.Decision;
     }
 
     private async Task<Outcome> ExecuteAsync(Claim claim, CancellationToken ct)
@@ -81,10 +84,13 @@ internal sealed class DispatchReceiver(
         {
             if (definition.OnInterruption == QueuedMessageInterruption.RetryThenClose)
                 return await CloseAsync(adapter, claim, ct);
-            if (claim.Message is not IOrganizationTurnMessage) return new("failed", true, Reject);
-            if (claim.Attempt > definition.RetryDelays.Count + 1) return new("review", true, Reject);
-            // El mismo evento conserva el presupuesto. Si la copia cae antes del cierre, Decide cuenta este intento.
-            return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow()));
+            if (claim.Message is not IOrganizationTurnMessage && !definition.IsDrainSignal)
+                return new("failed", true, Reject);
+            if (claim.Attempt > definition.RetryDelays.Count + 1)
+                return new(definition.IsDrainSignal ? "failed" : "review", true, Reject);
+            // Una sola oportunidad adicional con el mismo evento. Dejar pasar el bloqueo transitorio.
+            var recovery = definition.RetryDelays.LastOrDefault(ClosureTimeout);
+            return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + RetryWait(recovery)));
         }
         var delay = definition.RetryDelays[claim.Attempt - 1];
         return new("ready", true, new(DispatchAction.Defer, clock.GetUtcNow() + RetryWait(delay)));
@@ -160,6 +166,9 @@ internal sealed class DispatchReceiver(
             return (new(DispatchAction.Defer, now), null);
         }
         if (reservation.Status == "done") return (Ack, null);
+        if (reservation.Status == "review" && snapshot.Body is
+            { Message: IOrganizationTurnMessage turn, Definition: { } turnDefinition })
+            await runner.ReleaseTurnAsync(turn, turnDefinition, ct);
         return (reservation.Wake is { } wake ? new(DispatchAction.Defer, wake) : Reject, reservation.Claim);
     }
 
@@ -203,12 +212,12 @@ internal sealed class DispatchReceiver(
                 var closing = new Claim(Guid.NewGuid(), message, definition, attempts, snapshot.Body.TraceParent, CloseOnly: true);
                 return new("sending", snapshot.FirstUnknown, closing, now + ClosureTimeout);
             }
-            // Solo los turnos tienen una última recuperación. Los efectos externos se reclaman por ítem.
+            // Turnos y señales de drenaje recuperan una vez. Los efectos se reclaman por ítem.
             // Una segunda interrupción queda visible en revisión sin crear otra cadena de turnos.
-            if (message is IOrganizationTurnMessage)
+            if (message is IOrganizationTurnMessage || definition.IsDrainSignal)
             {
                 if (attempts > definition.RetryDelays.Count + 1)
-                    return new("review", snapshot.FirstUnknown, Interrupted: interrupted);
+                    return new(definition.IsDrainSignal ? "failed" : "review", snapshot.FirstUnknown, Interrupted: interrupted);
             }
             else if (abandoned && attempts > definition.RetryDelays.Count)
                 return new("failed", snapshot.FirstUnknown, Interrupted: interrupted);

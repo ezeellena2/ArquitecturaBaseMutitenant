@@ -134,6 +134,9 @@ public static class QueuesRegistration
         if (configuration.GetValue<bool>("FileDispatch:Enabled"))
         {
             services.AddSingleton<DispatchMetrics>();
+            services.AddSingleton<RabbitMqHealthCheck>();
+            services.AddHealthChecks().AddCheck<RabbitMqHealthCheck>("rabbitmq",
+                failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded);
             services.AddHostedService<FileDispatchHost>();
         }
         if (local)

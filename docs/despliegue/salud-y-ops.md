@@ -16,6 +16,7 @@ Los chequeos de `/health`:
 | Chequeo | Qué mira | Si falla |
 |---|---|---|
 | `database` | un `SELECT 1` a PostgreSQL, con 2 segundos de tope | `Unhealthy` |
+| `rabbitmq` | Con `FileDispatch:Enabled`, observa las suscripciones activas o, si la copia solo publica, su canal de envío. | `Degraded` hasta que se conecte o recupere la conexión. Una copia que solo publica conecta al recibir trabajo. [Operación y reintentos](base-de-datos.md#calendario-y-modos-del-apphost) |
 | `cache` | Redis | `Degraded`: la copia sigue con PostgreSQL ([Redis y caché](redis-y-cache.md)) |
 | `email` | si el servidor SMTP rechazó las credenciales | `Degraded` hasta el próximo envío que sale ([Correo](correo.md)) |
 | `whatsapp` | si el módulo está configurado | siempre sano; solo informa |

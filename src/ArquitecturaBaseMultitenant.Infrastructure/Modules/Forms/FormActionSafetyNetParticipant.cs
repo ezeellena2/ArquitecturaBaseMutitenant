@@ -2,7 +2,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrati
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 /// no tienen uno vigente: con la cola atrasada, la organización que ya tiene su turno en espera no suma otro.
 /// </summary>
 internal sealed partial class FormActionSafetyNetParticipant(
-    IFormActionRepository executions,
+    IServiceScopeFactory scopes,
     IEnumerable<IFormActionEffect> effects,
     TenantJobRunner tenants,
     TimeProvider clock,
@@ -34,13 +36,21 @@ internal sealed partial class FormActionSafetyNetParticipant(
         if (kinds.Length == 0) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var cutoffUtc = startedAtUtc ?? nowUtc - MinimumReadyAge;
-        var after = Guid.Empty;
-        while (true)
+        await StartupRecovery.RunAsync(scopes, BatchSize, ReadAsync, ResumeAsync, cancellationToken);
+
+        async Task<IReadOnlyList<RecoveryPosition>> ReadAsync(IServiceProvider services, RecoveryPosition? position, CancellationToken ct)
         {
-            var ready = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, after, BatchSize, cancellationToken);
-            var due = await executions.ListOrganizationsWithDueActionsAsync(cutoffUtc, nowUtc, after, BatchSize, cancellationToken);
-            var tenantIds = ready.Union(due).Order().Take(BatchSize).ToArray();
-            if (tenantIds.Length == 0) return;
+            var executions = services.GetRequiredService<IFormActionRepository>();
+            var after = position?.Id ?? Guid.Empty;
+            var ready = await executions.ListOrganizationsWithReadyActionsAsync(cutoffUtc, nowUtc, kinds, after, BatchSize, ct);
+            var due = await executions.ListOrganizationsWithDueActionsAsync(cutoffUtc, nowUtc, after, BatchSize, ct);
+            // El corte es fijo para ambas consultas. Solo avanza el ID de organización.
+            return ready.Union(due).Order().Take(BatchSize)
+                .Select(id => new RecoveryPosition(id, cutoffUtc, WaitingForCapacity: false)).ToArray();
+        }
+
+        async Task<Result> ResumeAsync(IServiceProvider _, Guid[] tenantIds, CancellationToken token)
+        {
             await tenants.RunAsync(tenantIds, async (services, ct) =>
             {
                 var tenantId = services.GetRequiredService<ITenantContext>().RequiredTenantId;
@@ -48,10 +58,8 @@ internal sealed partial class FormActionSafetyNetParticipant(
                 var page = new ResumeFormActivation(tenantId, cutoffUtc, null, Guid.Empty, Guid.Empty);
                 var result = await services.GetRequiredService<IQueuedMessageConsumer<ResumeFormActivation>>().ConsumeAsync(page, ct);
                 if (result.IsFailure) LogRescueFailed(logger, result.Error.Code);
-            }, cancellationToken);
-
-            if (tenantIds.Length < BatchSize) return;
-            after = tenantIds[^1];
+            }, token);
+            return Result.Success();
         }
     }
 

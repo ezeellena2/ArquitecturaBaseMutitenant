@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// mientras espera a RabbitMQ. Se inicia solo en las copias habilitadas.
 /// </summary>
 internal sealed class DispatchPublisher(string database, string origin, ConnectionFactory factory, TimeProvider clock,
-    DispatchMetrics metrics, LocalQueueCutover? cutover = null)
+    DispatchMetrics metrics, LocalQueueCutover? cutover = null, RabbitMqHealthCheck? health = null)
 {
     private readonly record struct Lease(Guid Lineage, long Generation);
     private readonly record struct Pending(Guid Id, string Contract, string Queue, DateTimeOffset? Due, Guid FairnessKey);
@@ -62,7 +62,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         db.Notification += (_, _) => { notified = true; metrics.Signals.Add(1); };
         await using (var listen = new NpgsqlCommand("LISTEN dispatch_ready", db))
             await listen.ExecuteNonQueryAsync(ct);
-        await using var sender = new Sender(factory, clock, metrics);
+        await using var sender = new Sender(factory, clock, metrics, health);
         Guid? cursor = null;
         while (!ct.IsCancellationRequested)
         {
@@ -163,7 +163,8 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
         return await check.ExecuteScalarAsync(ct) is true;
     }
 
-    private sealed class Sender(ConnectionFactory broker, TimeProvider clock, DispatchMetrics metrics) : IAsyncDisposable
+    private sealed class Sender(ConnectionFactory broker, TimeProvider clock, DispatchMetrics metrics,
+        RabbitMqHealthCheck? health) : IAsyncDisposable
     {
         private IConnection? _connection;
         private IChannel? _channel;
@@ -222,7 +223,9 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
                 try
                 {
                     _connection = await broker.CreateConnectionAsync(ct);
+                    DispatchWire.CheckBroker(_connection);
                     _channel = await _connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
+                    health?.ObservePublisher(_channel);
                 }
                 catch (Exception failure) when (IsDisconnect(failure))
                 {
@@ -235,6 +238,7 @@ internal sealed class DispatchPublisher(string database, string origin, Connecti
 
         public async ValueTask DisposeAsync()
         {
+            health?.ObservePublisher(null);
             var channel = _channel;
             var connection = _connection;
             _channel = null;

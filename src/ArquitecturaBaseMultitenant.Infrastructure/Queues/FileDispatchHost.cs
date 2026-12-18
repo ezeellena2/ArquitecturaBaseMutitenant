@@ -89,10 +89,12 @@ internal sealed partial class FileDispatchHost(
         var token = _stop.Token;
         await using var source = NpgsqlDataSource.Create(DatabaseConnections.FileReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
+        var health = services.GetRequiredService<RabbitMqHealthCheck>();
+        health.Expect(subscriptions.Values.Count(value => value > 0));
         var consumer = new DispatchSubscription(settings.Broker, metrics, clock, runner.SharedSubscriptions(catalog),
-            environment.IsDevelopment() || environment.IsEnvironment("Testing"));
+            environment.IsDevelopment() || environment.IsEnvironment("Testing"), health);
         var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics,
-            services.GetService<LocalQueueCutover>());
+            services.GetService<LocalQueueCutover>(), health);
         var tasks = new List<Task> { publisher.RunAsync(token) };
         foreach (var (queue, concurrency) in subscriptions)
             if (concurrency > 0)

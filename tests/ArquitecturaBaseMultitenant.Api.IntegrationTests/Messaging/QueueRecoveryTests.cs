@@ -55,7 +55,7 @@ public sealed partial class FileTransportCutoverTests
                     CASE WHEN '{status}' IN ('done','failed') THEN now() END,
                     CASE WHEN '{status}'='sending' THEN gen_random_uuid() END,
                     CASE WHEN '{status}'='sending' THEN now()-interval '1 hour' END
-                FROM dispatch.dispatch_events WHERE queue='assistant' LIMIT 1;
+                FROM dispatch.dispatch_events WHERE contract='assistant.execute-turn' LIMIT 1;
                 """;
             await RejectAsync("", insert);
         }
@@ -64,7 +64,7 @@ public sealed partial class FileTransportCutoverTests
         await RestoreAsync("", """
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,not_before)
             SELECT origin,effect_key,revision,tenant_id,'ready',now()+interval '2 seconds'
-            FROM dispatch.dispatch_events WHERE queue='assistant' LIMIT 1;
+            FROM dispatch.dispatch_events WHERE contract='assistant.execute-turn' LIMIT 1;
             """);
         Assert.Equal((long)expected, await count.ExecuteScalarAsync(ct));
         await RejectAsync("");

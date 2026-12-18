@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
@@ -40,8 +41,9 @@ public sealed partial class FileTransportCutoverTests
         var lineage = Assert.IsType<Guid>(await activate.ExecuteScalarAsync(ct));
         var catalog = services.GetRequiredService<QueuedMessageCatalog>();
         var definition = catalog.GetRequired(typeof(DownloadChatMedia));
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
         var receiver = new DispatchReceiver(admin, new DispatchMessageReader(catalog),
-            services.GetRequiredService<QueuedMessageRunner>(), TimeProvider.System, services.GetRequiredService<IOptions<QueueOptions>>());
+            services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>());
         await using var scope = services.CreateAsyncScope();
         var queue = scope.ServiceProvider.GetRequiredService<IOrganizationTurnQueue>();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -101,9 +103,16 @@ public sealed partial class FileTransportCutoverTests
         reset.Parameters.AddWithValue(definition.RetryDelays.Count);
         reset.Parameters.AddWithValue(id);
         Assert.Equal(1, await reset.ExecuteNonQueryAsync(ct));
+        var retry = await DeliverAsync();
+        Assert.Equal(DispatchAction.Defer, retry.Action);
+        var due = Assert.IsType<DateTimeOffset>(retry.RetryAt);
+        Assert.True(due >= clock.GetUtcNow() + definition.RetryDelays[^1]);
         Assert.Equal(DispatchAction.Defer, (await DeliverAsync()).Action);
+        Assert.Equal(turn.TurnId, await mark.ExecuteScalarAsync(ct));
+        clock.SetUtcNow(due.AddSeconds(1));
         Assert.Equal("ready:" + (definition.RetryDelays.Count + 1), await state.ExecuteScalarAsync(ct));
         Assert.Equal(DispatchAction.Reject, (await DeliverAsync()).Action);
+        Assert.Null(await mark.ExecuteScalarAsync(ct));
         Assert.Equal("review:" + (definition.RetryDelays.Count + 2), await state.ExecuteScalarAsync(ct));
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync()).Action);
         await using var count = admin.CreateCommand("SELECT count(*) FROM dispatch.dispatch_events WHERE queue='whatsapp'");

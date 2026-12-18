@@ -172,6 +172,21 @@ public sealed class DispatchReceiverTests(ApiFactory factory) : IClassFixture<Ap
         Assert.Equal(before + 2, probe.Calls);
         Assert.Equal(1, probe.GiveUps);
 
+        // Tras los reintentos ordinarios solo queda un aviso diferido, sin repetir la señal.
+        var stuck = await InsertAsync();
+        probe.Throw = true;
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            var retry = await drain.ReceiveAsync(origin, lineage, "work", stuck, Contract, ct);
+            Assert.Equal(DispatchAction.Defer, retry.Action);
+            var next = Assert.IsType<DateTimeOffset>(retry.RetryAt);
+            Assert.True(next >= clock.GetUtcNow().AddSeconds(8));
+            clock.SetUtcNow(next.AddMilliseconds(1));
+        }
+        Assert.Equal(DispatchAction.Reject, (await drain.ReceiveAsync(origin, lineage, "work", stuck, Contract, ct)).Action);
+        Assert.Equal("failed:5", await StateAsync(stuck));
+        Assert.Equal(DispatchAction.Ack, (await drain.ReceiveAsync(origin, lineage, "work", stuck, Contract, ct)).Action);
+
         async Task RaceAsync(string change, DispatchAction expected)
         {
             var key = await InsertAsync();

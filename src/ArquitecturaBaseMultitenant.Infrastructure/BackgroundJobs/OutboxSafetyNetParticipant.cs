@@ -9,8 +9,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Participante de la red de seguridad para el outbox persistente (KAN-401, KAN-472): con <c>Messaging:Outbox:DrainInBackground</c>
-/// prendido hace una única consulta de lectura y, si hay alguna fila vencida sin reclamar, encola <c>DrainOutbox</c>. En reposo no
+/// Al arrancar, la copia elegida puede encolar el aviso aunque otra copia ejecute el drenaje. En reposo no
 /// abre transacción ni escribe registros informativos.
 /// </summary>
 internal sealed partial class OutboxSafetyNetParticipant(
@@ -20,8 +19,7 @@ internal sealed partial class OutboxSafetyNetParticipant(
 {
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        _ = startedAtUtc;
-        if (!options.Value.DrainInBackground)
+        if (startedAtUtc is null && !options.Value.DrainInBackground)
         {
             return;
         }

@@ -89,11 +89,31 @@ public sealed partial class QueuedMessageRunner(
                 ExceptionLog.Write(logger, definition.Identity, exception);
             }
 
-            var maxAttempts = 1 + definition.RetryDelays.Count;
+            var maxAttempts = 1 + definition.RetryDelays.Count +
+                (message is IOrganizationTurnMessage || definition.IsDrainSignal ? 1 : 0);
             // Para RetryThenClose el receptor unifica excepción, vencimiento y caída con un plazo de cierre propio.
             var giveUpFailed = attempt >= maxAttempts && definition.OnInterruption != QueuedMessageInterruption.RetryThenClose
                 && !await RunGiveUpAsync(message, definition, cancellationToken);
             return new AttemptFailure(exception.GetType().Name, giveUpFailed);
+        }
+    }
+
+    // Solo después de confirmar el cierre. La reserva comprueba el ID y el carril del dueño.
+    internal async Task ReleaseTurnAsync(IOrganizationTurnMessage turn, QueuedMessageDefinition definition, CancellationToken ct)
+    {
+        if (turn.TurnId is null) return;
+        try
+        {
+            await RunInScopeAsync(turn.TenantId, definition, async (services, token) =>
+            {
+                await services.GetRequiredService<IOrganizationTurnQueue>().ReleaseAsync(turn, token);
+                return Result.Success();
+            }, ct);
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            // La reserva también caduca si el almacén no está disponible durante el cierre.
+            LogGiveUpFailed(logger, definition.Identity, turn.TenantId, error.GetType().Name);
         }
     }
 

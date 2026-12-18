@@ -91,6 +91,12 @@ La sesión de publicación de cada copia, también la suplente, mantiene un bloq
 
 Hangfire deja de registrar `whatsapp.chat-media-rescue` y `whatsapp.turn-rescue` en todos los perfiles. Cada copia con transporte activo ejecuta una pasada de recuperación al arrancar, incluida la programación futura. En modo manual solo la hace fuera de Testing si todas las rutas instaladas están activas en el origen. Después de habilitar la última ruta reiniciá las copias. Una versión anterior todavía puede mantener los horarios compartidos.
 
+Con `FileDispatch:Enabled=false` se omite el rescate de arranque. Con el transporte activo, una copia que gana la coordinación del arranque puede emitir la señal de salida o de entrada de WhatsApp aunque tenga desactivado su consumo local. Mantené al menos un consumidor habilitado para cada cola.
+
+Los turnos de organización y las señales de drenaje tienen una última oportunidad con el mismo ID y una espera basada en la última demora de la serie. Si se agota, la señal queda en `failed` o el turno en `review`. Al confirmar la revisión se libera la reserva de ese turno para admitir otro pedido. Si persiste el bloqueo, resolvé la causa y verificá que llegue una nueva señal o ejecutá la conciliación correspondiente. No hay un barrido periódico.
+
+Con el transporte activo, el chequeo `rabbitmq` usa el estado de las conexiones abiertas por la aplicación. Exige RabbitMQ 4.4 o posterior para las entregas diferidas. Si falta alguna suscripción habilitada, `/health` informa `Degraded` (HTTP 200 si el resto está sano). Una copia que solo publica queda en ese estado hasta abrir el canal al enviar trabajo. Leé el cuerpo de la respuesta. `/alive` sigue disponible y el chequeo no abre conexiones ni consulta la base.
+
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
 |---|---|---|
 | Aislado | `FileDispatch__Sandbox=true` | API real en Development, PostgreSQL con 35 plazas de usuario y estadísticas de sentencias, Redis y RabbitMQ en puertos propios. Sin front ni túnel. Datos descartables y almacenamiento en una carpeta temporal del ensayo. Incompatible con el recorrido E2E aislado. |
@@ -217,7 +223,7 @@ LEFT JOIN dispatch.dispatch_effects f ON f.origin=e.origin AND f.effect_key=e.ef
 TABLE queue_recovery;
 ```
 
-4. Con las copias aún detenidas ejecutar el [script de recuperación](../../scripts/despliegue/recuperar-colas.sql) en una transacción breve. Si cambió el inventario, hay una reserva vigente, un resultado terminal, un contrato desconocido en revisión o un intento individual interrumpido, excluirlo y conciliarlo aparte. Solo para señales de drenaje y turnos con reserva vencida se permite recuperar la entrega interrumpida. Esto incluye `identity.notify-account-recovery` en la cola `work` sin organización. La marca del pedido y la salida se confirman juntas para evitar otro aviso. El receptor decide si puede continuar según el presupuesto de intentos. Un ID inválido aborta todo el lote.
+4. Con las copias aún detenidas ejecutar el [script de recuperación](../../scripts/despliegue/recuperar-colas.sql) en una transacción breve. Si cambió el inventario, hay una reserva vigente, un resultado terminal o un efecto en revisión, excluirlo y conciliarlo aparte. Para una entrega interrumpida en `sending` se exige reserva vencida y un contrato explícitamente admitido por el script. Se incluyen los turnos, las señales de drenaje y los ocho contratos con política `Retry` o `RetryThenClose` de Formularios, WhatsApp y Asistente. Para `identity.notify-account-recovery` se exige la cola `work` sin organización. El receptor conserva el presupuesto de intentos y, cuando corresponde, ejecuta solo el cierre. Un ID inválido aborta todo el lote.
 
 ```sql
 BEGIN;

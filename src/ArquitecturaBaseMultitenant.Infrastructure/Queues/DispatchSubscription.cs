@@ -9,7 +9,7 @@ internal delegate Task<DispatchDecision> DispatchHandler(
 
 /// <summary>Una suscripción explícita. El llamador solo habilita las colas que esta copia puede ejecutar.</summary>
 internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMetrics metrics, TimeProvider clock,
-    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false)
+    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false, RabbitMqHealthCheck? health = null)
 {
     public async Task RunAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
@@ -45,6 +45,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         var inFlight = new InFlight();
         using var serial = new SemaphoreSlim(1);
         await using var conn = await factory.CreateConnectionAsync(ct);
+        DispatchWire.CheckBroker(conn);
         var options = new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency);
         await using var intake = await conn.CreateChannelAsync(options, ct);
         await using var outbound = await conn.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
@@ -90,7 +91,9 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             if (queue == QueuesRegistration.WorkQueueName && workSubscriptions is not null)
                 await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
-            await ended.Task.WaitAsync(ct);
+            health?.Subscribed();
+            try { await ended.Task.WaitAsync(ct); }
+            finally { health?.Disconnected(); }
         }
         finally
         {

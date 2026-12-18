@@ -50,7 +50,9 @@ public sealed class AiKeyRingWhatsAppInboundTests
         Assert.False(await other.Services.GetRequiredService<AiKeyRingReadiness>().MatchesAsync(Ct));
         var id = await SeedAsync(good.Services);
 
-        await RunIterationAsync(other.Services);
+        // Al entrar directamente al drenaje se simula una pérdida de claves después del despacho.
+        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => RunIterationAsync(other.Services));
+        Assert.Equal("WhatsApp inbound keys changed after dispatch.", rejected.Message);
 
         Assert.DoesNotContain(id, consumed);
         await using (var read = good.Services.CreateAsyncScope())

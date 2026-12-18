@@ -20,8 +20,8 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
 {
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        _ = startedAtUtc;
-        if (!options.Value.ProcessInboundInBackground)
+        // La copia elegida para despertar el trabajo puede no ser la que consume la señal.
+        if (startedAtUtc is null && !options.Value.ProcessInboundInBackground)
         {
             return;
         }

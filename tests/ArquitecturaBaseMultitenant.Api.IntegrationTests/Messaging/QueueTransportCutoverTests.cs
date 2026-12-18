@@ -118,13 +118,14 @@ public sealed partial class FileTransportCutoverTests
         await using var abandon = admin.CreateCommand("""
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
             SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),now()-interval '1 second'
-            FROM dispatch.dispatch_events WHERE queue IN ('outbox','whatsappinbound') OR contract='identity.notify-account-recovery'
-                OR contract IN ('forms.execute-action','whatsapp.trigger-broadcast','whatsapp.download-chat-media','whatsapp.copy-form-action-notices',
-                                'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios')
+            FROM dispatch.dispatch_events WHERE contract=ANY($1)
             """);
-        var drains = definitions.Count(entry => entry.IsDrainSignal
-            || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType));
-        Assert.Equal(drains, await abandon.ExecuteNonQueryAsync(ct));
+        var recoverable = definitions.Where(entry => entry.IsDrainSignal
+            || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType)
+            || entry.OnInterruption is QueuedMessageInterruption.Retry or QueuedMessageInterruption.RetryThenClose)
+            .Select(entry => entry.Identity).ToArray();
+        abandon.Parameters.AddWithValue(recoverable);
+        Assert.Equal(recoverable.Length, await abandon.ExecuteNonQueryAsync(ct));
         if (replaceBroker)
         {
             Assert.Equal(9, queues.Length);
@@ -151,7 +152,7 @@ public sealed partial class FileTransportCutoverTests
             FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision)
             """);
         var expected = definitions.Select(entry => entry.Identity + "/done/" +
-            (entry.IsDrainSignal || typeof(IOrganizationTurnMessage).IsAssignableFrom(entry.MessageType) ? "2" : "1"));
+            (recoverable.Contains(entry.Identity, StringComparer.Ordinal) ? "2" : "1"));
         Assert.Equal(expected.Order(StringComparer.Ordinal), (string[])(await recovered.ExecuteScalarAsync(ct))!);
         Assert.Equal(definitions.Select(x => x.MessageType.Name).Order(), observed.Select(x => x.Name).Order());
         await using var attempts = admin.CreateCommand("""

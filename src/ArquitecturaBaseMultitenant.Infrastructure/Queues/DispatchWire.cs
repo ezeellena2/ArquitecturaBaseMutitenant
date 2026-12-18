@@ -11,6 +11,17 @@ internal readonly record struct DispatchWire(Guid Id, Guid Lineage, string Contr
     internal string Route => Dedicated ? WorkRoute(Contract) : "dispatch." + Queue;
     internal static string WorkRoute(string contract) => "dispatch.work." + contract;
 
+    // Las entregas diferidas mediante x-opt-delivery-time requieren RabbitMQ 4.4.
+    internal static void CheckBroker(IConnection connection)
+    {
+        if (connection.ServerProperties?.TryGetValue("version", out var value) != true
+            || value is not byte[] bytes || !SupportsDeliveryTime(System.Text.Encoding.ASCII.GetString(bytes)))
+            throw new IOException("Delayed delivery requires RabbitMQ 4.4 or later.");
+    }
+
+    internal static bool SupportsDeliveryTime(string version) =>
+        Version.TryParse(version.Split('-', '+')[0], out var parsed) && parsed >= new Version(4, 4);
+
     internal bool IsValid => Id != Guid.Empty && Lineage != Guid.Empty && Contract is { Length: <= 255 } &&
         QueuedMessageDefinition.IsValidIdentity(Contract) && QueuedMessageDefinition.IsValidQueueName(Queue);
 

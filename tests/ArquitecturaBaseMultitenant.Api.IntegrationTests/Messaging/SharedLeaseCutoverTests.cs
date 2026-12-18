@@ -175,7 +175,7 @@ public sealed partial class FileTransportCutoverTests
             await HoldAsync(other, transient, prolonged.MessageId);
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            for (int attempt = 1; attempt <= 3; attempt++)
+            for (int attempt = 1; attempt <= 4; attempt++)
             {
                 await WaitForAsync(admin, $"""
                     SELECT count(*)=1 FROM dispatch.dispatch_effects WHERE status='ready'
@@ -189,7 +189,7 @@ public sealed partial class FileTransportCutoverTests
             }
             await WaitForAsync(admin, """
                 SELECT count(*)=1 FROM dispatch.dispatch_effects
-                WHERE status='failed' AND attempts=4 AND not_before IS NULL AND attempt_token IS NULL
+                WHERE status='failed' AND attempts=5 AND not_before IS NULL AND attempt_token IS NULL
                 """, null, ct);
             using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bound.CancelAfter(TimeSpan.FromSeconds(15));
@@ -215,7 +215,7 @@ public sealed partial class FileTransportCutoverTests
             await VerifyAsync(acceptedOnce, "Sent");
             await AssertEventsAsync(2);
             await using var history = admin.CreateCommand("""
-                SELECT count(*) FILTER (WHERE status='failed' AND attempts=4)=1
+                SELECT count(*) FILTER (WHERE status='failed' AND attempts=5)=1
                    AND count(*) FILTER (WHERE status='done' AND attempts=1)=1
                 FROM dispatch.dispatch_effects
                 """);

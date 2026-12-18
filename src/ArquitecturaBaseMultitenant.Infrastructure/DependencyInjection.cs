@@ -142,7 +142,7 @@ public static class DependencyInjection
                     provider.GetRequiredService<IOptions<Application.Configuration.Security.IdempotencyOptions>>().Value.ValidityHours)));
             services.AddScheduledJob<IdempotencyCleanupJob>();
             services.TryAddSingleton<BackgroundWakeupBootstrap>();
-            if (!environment.IsEnvironment("Testing"))
+            if (!environment.IsEnvironment("Testing") && configuration.GetValue<bool>("FileDispatch:Enabled"))
             {
                 services.AddHostedService(provider => provider.GetRequiredService<BackgroundWakeupBootstrap>());
             }
