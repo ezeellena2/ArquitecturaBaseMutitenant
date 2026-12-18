@@ -43,20 +43,28 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
         ActiveFamilies = new HashSet<string>();
         var installed = Candidates.Intersect(catalog.All.Select(x => x.Queue), StringComparer.Ordinal).ToArray();
         if (installed.Length == 0) throw new InvalidOperationException("No supported RabbitMQ routes installed.");
-        var empty = string.Join(" UNION ALL ", installed.Select(name => $"""
+        // El retiro local es opcional y atómico. Si queda alguna tabla, exigir el inventario
+        // de pendientes de las familias instaladas antes de habilitar sus rutas.
+        await using var inventory = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT FROM pg_catalog.pg_tables
+                WHERE schemaname='messaging' AND starts_with(tablename,'wolverine_'))
+            """, db);
+        var historical = await inventory.ExecuteScalarAsync(ct) is true;
+        var empty = string.Join(" UNION ALL ", installed.Select(name => historical ? $"""
             SELECT '{name}' AS family
             WHERE NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name})
               AND NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name}_scheduled)
-            """));
+            """ : $"SELECT '{name}' AS family"));
+        var pending = historical ? """
+            SELECT message_type FROM messaging.wolverine_incoming_envelopes WHERE status <> 'Handled'
+            UNION ALL SELECT message_type FROM messaging.wolverine_outgoing_envelopes
+            UNION ALL SELECT message_type FROM messaging.wolverine_dead_letters WHERE archived_at IS NULL OR replayable
+            """ : "SELECT NULL::text AS message_type WHERE false";
         // El rescate incrementa CleanupAttempts antes de llamar a route_files. Incluso una baja
         // con cero intentos y sin sobre puede producir un envío histórico cuando venza su espera.
         // file_history incluye tanto encargos individuales como miembros de lotes.
         await using var check = new NpgsqlCommand($"""
-            WITH pending AS (
-                SELECT message_type FROM messaging.wolverine_incoming_envelopes WHERE status <> 'Handled'
-                UNION ALL SELECT message_type FROM messaging.wolverine_outgoing_envelopes
-                UNION ALL SELECT message_type FROM messaging.wolverine_dead_letters WHERE archived_at IS NULL OR replayable
-            ), blocked AS (
+            WITH pending AS ({pending}), blocked AS (
                 SELECT DISTINCT c.family FROM pending p
                 LEFT JOIN unnest($1::text[], $2::text[]) c(identity_name, family) ON c.identity_name=p.message_type
             ), released AS (

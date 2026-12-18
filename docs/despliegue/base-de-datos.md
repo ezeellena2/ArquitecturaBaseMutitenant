@@ -17,7 +17,7 @@ La Api recibe la cadena de `mt_app` (`ConnectionStrings:appdb`). Las copias con 
 ## Esquemas y extensiones
 
 - **Esquemas de la aplicación**, creados por la primera migración: `platform`, `identity`, `tenant`, `public_site` y `engagement`.
-- **`messaging`** contiene las funciones de enrutamiento y las tablas históricas de Wolverine que usa el inventario previo al corte. Conservar los registros anteriores hasta conciliarlos.
+- **`messaging`** contiene las funciones de enrutamiento y, hasta su retiro, las tablas históricas de Wolverine que usa el inventario previo al corte. Conservar los registros anteriores hasta conciliarlos.
 - **`dispatch`** guarda rutas, orígenes, eventos, miembros de lotes y efectos del procesamiento.
 - **`hangfire`**: los trabajos programados. **No sale de una migración**: lo crea `HangfireSchemaInstaller`, que exige correr como `mt_owner` y da a `mt_app` solo uso y lectura y escritura sobre sus tablas.
 - **Extensiones**: `unaccent` y `pg_trgm` (primera migración) y `btree_gist` (una migración posterior), todas en el esquema `public`. En un servicio administrado hay que permitirlas antes de migrar; en Azure, en el parámetro `azure.extensions` (plan, B7).
@@ -78,6 +78,8 @@ No fuerces la terminación del titular. Esperá a que termine la migración, com
 El corte local verifica el inventario en la misma transacción que activa las rutas iniciales. Si falla, revierte las activaciones y detiene el arranque. En el corte manual el operador debe hacer el inventario antes de habilitar el tráfico. Una API que arranca con rutas parciales permite inspeccionar y drenar RabbitMQ, pero no acredita que el trabajo histórico esté completo.
 
 Impiden el corte las entregas inmediatas o programadas, los sobres entrantes sin finalizar, los salientes y los fallidos sin archivar o marcados para reenvío. Una identidad desconocida en las bandejas compartidas bloquea todas las familias.
+
+**Retiro opcional en desarrollo local.** Con todas las copias detenidas, confirmar la base y preparar el binario que admite el inventario retirado. Respaldar las tablas con `pg_dump -Fc -t 'messaging.wolverine_*'` y probar la restauración aislada con el esquema y los roles existentes. Revisar los registros históricos de nodos. El [script local](../../scripts/despliegue/retirar-wolverine-local.sql) bloquea las 29 tablas y exige que todas salvo `wolverine_node_records` estén vacías. Si falla, conservar los datos y revisar la causa. No forzar con `CASCADE`. Las funciones compartidas, las rutas y el control de bajas de archivos siguen vigentes. Antes de volver a un binario que requiera esas tablas, detener las copias, conciliar efectos y restaurar el respaldo con `pg_restore --single-transaction --exit-on-error`. El retiro en otros destinos sigue sujeto a I1 e I2.
 
 Para `files`, el mismo inventario comprueba las bajas de Plataforma y de todas las organizaciones. Mientras exista una baja con rescates disponibles sin historial de RabbitMQ para ese archivo y su dueño, se bloquea el corte. Incluye las que esperan el primer rescate o una fecha futura. El rescate incrementa el contador antes de elegir la ruta. La vista `dispatch.file_history` reconoce tanto el envío individual anterior como cada integrante de un lote. Un archivo agotado sin sobre queda para revisión manual. No se cambia el transporte de una baja ni se reinicia su contador.
 

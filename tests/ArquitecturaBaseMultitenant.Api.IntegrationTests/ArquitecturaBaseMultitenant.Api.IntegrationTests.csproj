@@ -10,6 +10,7 @@
   <ItemGroup>
     <!-- El algoritmo conservador de xUnit con todos los hilos (ApiTestCollectionFactory). -->
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../scripts/despliegue/retirar-wolverine-local.sql" Link="despliegue/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../scripts/despliegue/b1ms.json;../../scripts/despliegue/cambiar-ruta-archivos.sql;../../scripts/despliegue/cambiar-ruta-cola.sql;../../scripts/despliegue/recuperar-archivos.sql;../../scripts/despliegue/recuperar-colas.sql;../../scripts/despliegue/conciliar-salida.sql" Link="despliegue/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Lo que tardó cada clase en la última medición: ApiTestCollectionOrderer larga primero las colecciones más lentas. -->
     <EmbeddedResource Include="Support\api-test-durations.json" LogicalName="ApiTestDurations.json" />

@@ -106,7 +106,25 @@ public sealed partial class FileTransportCutoverTests
         var unrecognized = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
         Assert.Contains("whatsapptranscription", unrecognized.Message, StringComparison.Ordinal);
         Assert.Empty(plan.ActiveFamilies);
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "retirar-wolverine-local.sql"), ct);
+        await using var retire = new NpgsqlCommand(script, db);
+        var occupied = await Assert.ThrowsAsync<PostgresException>(() => retire.ExecuteNonQueryAsync(ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, occupied.SqlState);
         await tx.RollbackAsync(ct);
+
+        // En una base drenada se conserva el control de rutas aun sin las tablas históricas.
+        await using var empty = await db.BeginTransactionAsync(ct);
+        await retire.ExecuteNonQueryAsync(ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => plan.InspectAsync(db, ct));
+        Assert.Empty(plan.ActiveFamilies);
+        await using var activate = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
+            UPDATE dispatch.routes SET rabbit=true, generation=2, origin='local';
+            """, db);
+        await activate.ExecuteNonQueryAsync(ct);
+        await plan.InspectAsync(db, ct);
+        Assert.Equal(10, plan.ActiveFamilies.Count);
+        await empty.RollbackAsync(ct);
     }
 
     [Fact]
