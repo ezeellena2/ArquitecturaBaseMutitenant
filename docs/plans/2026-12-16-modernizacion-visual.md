@@ -1,6 +1,6 @@
 # Modernización progresiva de pantallas
 
-**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B, V2C, V2D, V2E, V2F y V2G aprobadas en ambas vistas y cuatro marcas. V2 cerrada en diseño. V3A aprobada el 17/12/2026. V3B aprobada el 17/12/2026. V3C aprobada el 17/12/2026. V3D aprobada el 17/12/2026. V3E aprobada el 17/12/2026. Notificaciones cerrada en diseño. V3F aprobada el 17/12/2026. V3 cerrada en diseño. V3G consolidada en el Estudio. V4A aprobada el 17/12/2026. V4B aprobada el 17/12/2026. V4C aprobada el 17/12/2026. V4D aprobada el 17/12/2026. V4E aprobada el 18/12/2026. V4 cerrada en diseño. V4F consolidada en el Estudio. V5–V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
+**Estado:** insumo · se retira cuando cada familia tenga su decisión en la ficha y en el lienzo correspondiente, las reglas comunes queden en el front y la verificación pendiente figure en su etapa. V0 y V1A–D aprobadas el 16/12/2026. V1E disponible como referencia de diseño. V2A, V2B, V2C, V2D, V2E, V2F y V2G aprobadas en ambas vistas y cuatro marcas. V2 cerrada en diseño. V3A aprobada el 17/12/2026. V3B aprobada el 17/12/2026. V3C aprobada el 17/12/2026. V3D aprobada el 17/12/2026. V3E aprobada el 17/12/2026. Notificaciones cerrada en diseño. V3F aprobada el 17/12/2026. V3 cerrada en diseño. V3G consolidada en el Estudio. V4A aprobada el 17/12/2026. V4B aprobada el 17/12/2026. V4C aprobada el 17/12/2026. V4D aprobada el 17/12/2026. V4E aprobada el 18/12/2026. V4 cerrada en diseño. V4F aprobada el 18/12/2026 en ambas vistas y las cuatro marcas. Inventario V5 cerrado. V5A en revisión. V5B–E y V6 pendientes. Este plan no habilita programación, publicación externa ni cambios de permisos.
 
 ## Alcance y orden
 
@@ -27,8 +27,8 @@ El [inventario del front](https://github.com/ezeellena2/ArquitecturaBaseMutitena
 | V3F · Aprobada | 36 | Soporte S1–S7. Dos recorridos de 279 pasos, dos de 39 y cuatro de 36. Mantener las preferencias por recurso y canal al cruzar D4 con N8. |
 | V3G · Consolidada | 0 | Reutiliza las fuentes de MS, V2 y V1E. [Dos recorridos de 15 pasos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v3g). Sin nuevas parejas. |
 | V4 · Cerrada en diseño | 272 | [97 tareas de diseño](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e9420af0bcd01fb9027b9c428813fae1bcd069b/docs/design/estudio/inventario-v4.md). Formularios, carpetas de E26 y biblioteca de Plataforma, decisiones 317/320/324. Separar diseño y publicación, carga y aprobación, resultados y archivos. Probar una planilla densa, un catálogo extenso y un documento en teléfono. Mantener la salida PDF y el diseño de documentos independientes. |
-| V4F · Consolidada | 0 | [Acciones compactas y estados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8bbef3a9d2cafaebf6989360003a9cfdf74fb786/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v4f). Se completan el control por revisión y los recorridos de 405 parejas. |
-| V5 · Pendiente | 44 | Público, ingreso, cuenta y perfil personal. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
+| V4F · Aprobada | 0 | [Acciones compactas y estados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/8bbef3a9d2cafaebf6989360003a9cfdf74fb786/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v4f). Se completan el control por revisión y los recorridos de 405 parejas. |
+| V5 · Inventariada | 44 | [Distribución por tarea y acceso](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5781446535219b1d4482c3c0883bdea693b69aad/docs/design/estudio/inventario-v5.md). A en revisión. B a E pendientes. Probar invitación, sesión vencida, cambio de acceso, página pública y regreso. Evitar que la identidad de la organización pública reemplace la marca elegida para el panel. |
 | V6 · Pendiente | 95 | Segunda parte de la base, bases externas, MCP, proveedores y decisiones 318/322. Comparar conexión, revisión de permisos, vigencia y revocación. Probar conector ausente, permiso retirado y secreto oculto. |
 | IA · Propuesta independiente | 184 | 92 parejas y dieciocho recorridos de IA por empresa. Se incluyen en el inventario sin cambiar las aprobaciones previas ni incorporarlas a V3C. |
 | Control transversal | 28 | Pareja de V1E, criterios, índices, mapas y textos. Ajustar referencias únicamente después de la aprobación de cada familia. |
@@ -215,6 +215,22 @@ V3 agrupa 135 parejas. Con las 13 de MS y las 160 de V2 se llega a 308. [Revisi�
 ## Consolidación V3G
 
 En [MS 02](2026-12-16-modulos-diseno.md#suscribirme-combinado) ambos tamaños tienen 20 opciones. Los pasos 02 y 03 distinguen el regreso pendiente del alta efectiva. Los pasos 05 a 07 distinguen edición, espera y rechazo del reemplazo de tarjeta. En 09 a 14 se conservan las dimensiones visibles de los seis controles de V2 y se amplía su zona táctil. Ver [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v3g). La confirmación del proveedor, la recuperación y la accesibilidad del producto se verifican al implementar.
+
+## V5 por tarea y acceso
+
+El [inventario definitivo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5781446535219b1d4482c3c0883bdea693b69aad/docs/design/estudio/inventario-v5.md) asigna los 44 originales una vez. Hay 20 parejas por nombre, una portada con dos nombres y dos vistas exclusivas de teléfono. La planificación distingue 35 parejas y dos comparaciones con el menú y la campana de escritorio. Las nuevas tareas siguen fuera del total aprobado de 405.
+
+| Tanda | Orígenes | Unidades | Alcance y condición de salida |
+| --- | ---: | ---: | --- |
+| A · Propuesta | 10 | 19 | [Ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5781446535219b1d4482c3c0883bdea693b69aad/docs/design/estudio/inventario-v5.md#v5a). Comparar 172 escenas por tamaño en los cuatro diseños antes de promover. |
+| B | 10 | 5 | Invitación, renovación de términos, enlaces al otro acceso y organización no disponible. Verificar destinatario y retorno tras cambio. |
+| C | 16 | 9 | Inicio, cuenta, métodos, exportación, borrado, Asistente, Más y Campana personales. Aislar conversación y avisos entre accesos. |
+| D | 8 | 4 | Portada, directorio, página pública y legales. Separar marcas, dominio principal y subdominio publicado. |
+| E | 0 | 0 | Revisión cruzada sobre A–D. No sumar pantallas ni inferir autorización por un enlace. |
+
+A01–A05 distinguen persona, empresa, código, retorno de Google y acceso restringido. A06–A08 son exclusivos del operador tras la identificación. A09 cubre las transiciones. A10–A11 crean cuenta personal y A12–A15 separan registro, verificación, organización y decisión de alta. En A16–A19 se recupera la [cuenta sin contraseña](../features/identidad.md). El contacto anterior identifica el caso. Se verifica el nuevo antes de presentar el pedido. El acuse deja pendiente la revisión de Plataforma. El respaldo del segundo factor tiene otra finalidad.
+
+La aprobación de producto queda pendiente para V5A-A01 a V5A-A19, sus equivalentes móviles y los dos recorridos. No se habilitan proveedores ni se modifican políticas de acceso. Las maquetas ilustran límites, errores y esperas. La etapa de producto tendrá que probar expiración, doble envío, revocación, inicio de sesión, dispositivos y accesibilidad con las integraciones reales autorizadas.
 
 ## Consolidación V4F
 
