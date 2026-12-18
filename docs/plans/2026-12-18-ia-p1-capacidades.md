@@ -23,7 +23,7 @@ Aplicar el [contrato de la spec](formularios/ia-p1-capacidades.md#contrato-) y e
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
 | K0 | Contrato | Revisar AssistantTechnicalLimits, AssistantActionCatalog, AssistantToolResolver, AssistantTurnRunner y McpCapabilityCatalog. Inventariar en KAN-334 por módulo las acciones faltantes, sus diálogos y calificaciones por modelo. Comparar con KAN-335 y KAN-341 sin reabrir lo cubierto. | Pendiente |
-| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K1 | Contrato y diseño | Seguir una consulta y una propuesta desde AssistantHome hasta AssistantTurnRunner. Comparar el catálogo y la referencia de pantalla con AssistantActionDeclarationTests y AssistantHome.test.tsx. Probar una capacidad desconocida y el permiso revocado. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Catálogo | Back B12 | Extender AssistantTurnToolBuilder, AssistantToolResolver y el registro de módulos. Probar una fuente nueva sin editar el motor, retirada de módulo, homónimos, búsqueda bilingüe y presupuesto de tokens. | Pendiente |
 | Motor | Back A1 | En AssistantTurnRunner y AssistantTechnicalLimits separar límite de ronda, herramientas, tiempo y costo. Probar quinta llamada, exceso de herramientas, cierre sin inventar, título y reentrega RabbitMQ sin segundo cobro. | Pendiente |
 | Ámbito | Back A5 | En AssistantChannelTurnBuilder, WhatsApp y CapabilityReadOnlyScope separar selección y ejecución local/remota. Con pool App de 10 simular 12 esperas de A mientras B lee. Revocar en otra réplica y exigir cero entregas. | Pendiente |
@@ -34,6 +34,8 @@ Aplicar el [contrato de la spec](formularios/ia-p1-capacidades.md#contrato-) y e
 | Cierre | Responsables de área | Actualizar asistente, asistente-acciones, asistente-turnos y guía de alta de capacidades. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P1. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p1-capacidades y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para el selector, el límite y las propuestas. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

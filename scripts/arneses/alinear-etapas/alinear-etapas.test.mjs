@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as markdown from '../comun/markdown.mjs';
 import * as decisiones from './detectores/decisiones.mjs';
+import * as ia from './detectores/ia.mjs';
 import * as enlaces from './detectores/enlaces.mjs';
 import * as estados from './detectores/estados.mjs';
 import * as orden from './detectores/orden.mjs';
@@ -315,4 +316,72 @@ test('backlog: lo que va antes de una etapa cerrada ya no se controla', async ()
   const archivos = { [BACKLOG]: '## Lo de acá\n\nVa antes de la E14.\n\n- Algo.' };
   assert.deepEqual(await backlog.detectar(contexto({ archivos, cerradas: [14] })), []);
   assert.equal((await backlog.detectar(contexto({ archivos }))).length, 1);
+});
+
+const maestro = 'docs/plans/2026-12-18-ia-plan-maestro.md';
+const planIA = 'docs/plans/2026-12-18-ia-p1-demo.md';
+const specIA = 'docs/plans/formularios/ia-p1-demo.md';
+function propuesta() {
+  return {
+    [maestro]: '| [P1 · Demo](2026-12-18-ia-p1-demo.md) | [Spec P1](formularios/ia-p1-demo.md) | Base | A1 | Demo |\n| prueba | P1 | 1 | 2 | Demo |',
+    [planIA]: '**Spec:** [Demo](formularios/ia-p1-demo.md)\n## Tareas\n| Leer | Equipo | Prueba | Pendiente |',
+    [specIA]: '## Acciones del asistente ✓\n| Operación y ruta | Acceso | Acción | Reporte | MCP | Prueba y tarea |\n| Lectura | Actor | Voz | Datos | Denegar | Leer · acceso ajeno |'
+  };
+}
+
+test('propuestas de IA: la matriz exige una tarea del mismo plan y una prueba', async () => {
+  const archivos = propuesta();
+  archivos[specIA] = archivos[specIA].replace('Leer · acceso ajeno','Otra · acceso ajeno');
+  const avisos = await ia.detectar(contexto({archivos,sinFront:true}));
+  assert(avisos.some(h=>h.tipo==='ia-tarea' && h.archivo===specIA));
+  assert(!avisos.some(h=>h.tipo==='ia-tablero'));
+  archivos[specIA] = archivos[specIA].replace('Otra · acceso ajeno','Leer · ');
+  assert((await ia.detectar(contexto({archivos}))).some(h=>h.tipo==='ia-tarea'));
+});
+
+test('propuestas de IA: detecta plan omitido, spec ausente, anexo sin declarar y enlace roto', async () => {
+  const archivos = propuesta();
+  archivos[specIA.replace('.md','-parte-reglas.md')] = '[origen](sin-origen.md)';
+  const tipos = async () => (await ia.detectar(contexto({archivos,sinFront:true}))).map(h=>h.tipo);
+  assert((await tipos()).includes('parte-sin-declarar'));
+  assert((await tipos()).includes('enlace-roto'));
+  delete archivos[specIA];
+  assert((await tipos()).includes('falta-spec'));
+  delete archivos[planIA];
+  assert((await tipos()).includes('falta-plan'));
+});
+
+test('propuestas de IA: distingue tablero móvil, guía y estado sin mezclar FRM ni WA', async () => {
+  const ctx = contexto({archivos:propuesta()});
+  ctx.hermano.existe = ruta => !ruta.endsWith('/M-IA-Demo.dc.html');
+  const leer = async ruta => ruta.endsWith('.json')
+    ? JSON.stringify({ pasos:[{tablero:'IA-Demo',tweaks:{estado:'Viejo'}}] })
+    : 'data-props=\'{"estado":{"options":["Actual"]}}\'';
+  const avisos = await ia.detectar(ctx, leer);
+  assert(avisos.some(h=>h.tipo==='ia-tablero' && h.real.includes('M-IA-Demo')));
+  assert(avisos.some(h=>h.tipo==='ia-guia'));
+  assert(avisos.some(h=>h.tipo==='ia-estado'));
+  assert(!avisos.some(h=>h.tipo==='ia-tarea'));
+  assert.deepEqual(await ia.detectar(contexto({archivos:{[PLAN]:'FRM-A y WA-B'}})),[]);
+});
+
+test('propuestas de IA: acepta el programa completo y señala una familia omitida aunque se borre la fila', async () => {
+  const archivos = propuesta();
+  for (let i=0;i<8;i++) {
+    if (i===1) continue;
+    const ajustar = texto=>texto.replaceAll('p1','p'+i).replaceAll('P1','P'+i);
+    archivos[maestro]+='\n'+ajustar(archivos[maestro].split('\n')[0]);
+    archivos[ajustar(planIA)] = ajustar(archivos[planIA]);
+    archivos[ajustar(specIA)] = archivos[specIA];
+  }
+  for (const documento of Object.keys(archivos).filter(a=>a.includes('/formularios/')))
+    archivos[documento]+='\n## Qué leer\n## Pantallas\n## Contrato\n## Datos\n## Pasos\n## Qué verificar\n## Cómo se cierra';
+  const ctx = contexto({archivos});
+  ctx.hermano = {existe:()=>true,archivos:['docs/design/recorridos/ia-prueba-telefono.json']};
+  const leer = async ruta => ruta.endsWith('.json')
+    ? JSON.stringify({pasos:[{tablero:(ruta.endsWith('telefono.json')?'M-':'')+'IA-Demo',tweaks:{estado:'Actual'}}]})
+    : 'data-props=\'{"estado":{"options":["Actual"]}}\'';
+  assert.deepEqual(await ia.detectar(ctx,leer),[]);
+  ctx.hermano.archivos.push('docs/design/recorridos/ia-otra-escritorio.json');
+  assert((await ia.detectar(ctx,leer)).some(h=>h.tipo==='ia-inventario'));
 });

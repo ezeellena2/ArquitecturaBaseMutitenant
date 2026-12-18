@@ -23,7 +23,7 @@ Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el 
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
 | K0 | Contrato | Revisar decisión 317, 321, IStructuredContactSource, límites de Formularios y WhatsApp, consentimiento y disponibilidad del portal. Identificar qué fuente puede demostrar titularidad. Verificar que la API de Persona no depende de permiso Business. | Pendiente |
-| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K1 | Contrato y diseño | Separar ayuda pública, prueba del titular y entrega privada. Contrastar AssistantConversationIsolationTests con el mismo usuario en ambos accesos, vínculo vencido y recurso ajeno. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Vínculo | Back A3 | En identidad, puertos del núcleo y adaptadores WhatsApp implementar desafío de uso único. Prueba de integración con dos consumidores, número reciclado, acceso Business, dos réplicas y expiración simultánea. | Pendiente |
 | Lectura | Back A3 | En servicio dueño del dato y AssistantToolResolver validar titular antes y después de leer. Probar IDs iguales en dos empresas, vínculo revocado, portal apagado y acceso por operador sin permiso. | Pendiente |
 | Flujo | Back A4 | En Modules/Forms y puertos existentes modelar 317 por versión. Probar salto condicional, corrección, baja, cancelación, salida humana y reanudación sin dependencia directa entre módulos. | Pendiente |
@@ -34,6 +34,8 @@ Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el 
 | Cierre | Responsables de área | Actualizar formularios-integracion, formularios-personas, whatsapp-privacidad y ayuda de la persona. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P4. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p4-gestiones y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para la identidad y las gestiones con Forms. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

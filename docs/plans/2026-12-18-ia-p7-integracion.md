@@ -23,7 +23,7 @@ Congelar el corte y la matriz de compatibilidad. No introducir privilegios ni ru
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
 | K0 | Contrato | Revisar entregas verificadas, licencias y configuraciones de prueba, modelos calificados y clientes admitidos. Registrar explícitamente cualquier tramo simulado o bloqueado. No confundir con el cierre original E12–E25. | Pendiente |
-| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K1 | Contrato y diseño | Vincular cada escenario R1–R8 con su caso positivo, denegación y recuperación. Partir de AssistantDurableAuthorizationTests y las pruebas de cada entrega. Distinguir evidencia simulada de la obtenida en el entorno objetivo. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Integral | Back y front | Extender tests de integración por área y scripts/test-e2e-real-assistant.mjs y recorrido-usuario del front con los 18 pasos, datos ficticios y aserciones de efectos. Reusar los casos dirigidos sin repetir suites por arreglo. | Pendiente |
 | Aislamiento | Back | En Api.IntegrationTests/Tenancy y pruebas de autorización ejecutar los negativos de esta spec con dos réplicas, cambios de permiso y pérdida parcial de Redis. | Pendiente |
 | Recuperación | Infraestructura | Con dobles de Meta, modelo, OAuth y túnel probar pico concurrente, retiro de módulo, recuperación de cola sin sondeo, dos versiones y vuelta a la anterior sin ampliar permisos. | Pendiente |
@@ -34,6 +34,8 @@ Congelar el corte y la matriz de compatibilidad. No introducir privilegios ni ru
 | Cierre | Responsables de área | Actualizar guías de operación, recuperación, soporte y manual de cada área. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P7. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p7-integracion y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para los escenarios de aislamiento y recuperación. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

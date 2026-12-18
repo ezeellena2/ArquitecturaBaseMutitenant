@@ -22,10 +22,10 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
-| K0 | Contrato | Comparar los SHA del informe con main, cotejar contratos, inventario del front y dependencias del coordinador. Confirmar qué K0 ya tiene evidencia reproducible y autorización para cada entorno. | Pendiente |
-| K1 | Contrato y diseño | Fijar el protocolo y los umbrales antes de medir. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K0 | Contrato | Comparar los SHA del informe con main, cotejar contratos, inventario del front y dependencias del coordinador. Contrastar las fichas de Asistente, Plataforma, Reportes, Roles y WhatsApp con el código si estado-docs marca cambios posteriores. Confirmar evidencia reproducible y autorización por entorno. | Pendiente |
+| K1 | Contrato y diseño | Antes de medir, fijar protocolo, presupuesto, límites y descarte por alternativa. Contrastar el arnés de planes y sus pruebas con el inventario real sin cambiar el orden aprobado. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Mapa | Diseño · front | En docs/design/estudio y recorridos vincular cada estado con conservar, integrar o reemplazar y destino equivalente. Comprobar 134 pares, 1.036 pasos y aprobación de diferencias. No borrar referencias. | Pendiente |
-| Control | Back · herramientas | En scripts/arneses/alinear-etapas y conformidad cubrir claves IA, anexos y ambos anchos. Al aprobar cada etapa, registrar clave y dependencias y actualizar nombre, enlaces y selección de la spec según el maestro. Probar spec ausente, vínculo roto y tablero móvil faltante sin falsos positivos en FRM/WA. H-09. | Pendiente |
+| Control | Back · herramientas | Al convertir una propuesta en etapa, registrar clave y dependencias. Migrar la referencia del detector de propuestas a la etapa y probar la selección de spec y partes por conformidad. Mantener cobertura de escritorio y teléfono y de FRM/WA. H-09. | Pendiente |
 | Datos | Back · arquitectura | En el inventario H01 de E10-H clasificar datos de P1–P6, secretos, reservas y evidencias. Revisar H07 para entrega, reintento y cambio de destino. Probar que la recuperación usa el destino vigente. | Pendiente |
 | SQL | Back · K0-SQL | KAN-477 y KAN-784 en laboratorio descartable. Ejecutar pasos 1–3 y comparar con consulta de control. Emitir ADR para 322 solo con aislamiento, exactitud, costo y latencia aceptados. Si falla, bloquear solo la variante afectada. | Pendiente |
 | OAuth | Back y front · K0-OAuth-MCP | Ensayar paso 4 con entorno de identidad separado. Confirmar matriz cliente × método × acceso, consentimiento y revocación. Un fallo conserva la vía técnica admitida. | Pendiente |
@@ -35,6 +35,8 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 | Cierre | Responsables de área | Actualizar decisiones, guía de túnel y guía de desarrollo. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P0. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p0-preparacion y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para el mapa y la evidencia de cada prueba. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

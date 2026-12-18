@@ -4,20 +4,20 @@ import { PLAN, CARPETA } from '../etapas.mjs';
 export const nombre = 'programa';
 
 // Un plan que se referencia a sí mismo o a un anexo no sustituye a la spec principal.
-export async function contrastar(ctx, fases) {
+export async function contrastar(ctx, fases, prefijo = 'etapa-', indice = PLAN) {
   const errores = [];
   function anotar(archivo, tipo, clave, real) {
     errores.push(ctx.crear({archivo,linea:1,tipo,clave,real,accion:'humano'}));
   }
-  const planes = ctx.archivos.archivos.filter(a=>/^docs\/plans\/\d{4}-\d\d-\d\d-etapa-[^/]+\.md$/.test(a));
+  const planes = ctx.archivos.archivos.filter(a=>/^docs\/plans\/\d{4}-\d\d-\d\d-[^/]+\.md$/.test(a));
   for (const f of fases) {
     if (!f.plan || f.estado==='verificada') continue;
-    const candidatos = planes.filter(p=>p.endsWith('-etapa-'+f.plan+'.md'));
-    if (!candidatos.length) anotar(PLAN,'falta-plan',f.id,'Falta el plan de '+f.id+' · '+f.plan);
-    if (candidatos.length>1) anotar(PLAN,'plan-repetido',f.id,candidatos.join(', '));
+    const candidatos = planes.filter(p=>p.replace(/^docs\/plans\/\d{4}-\d\d-\d\d-/,'')===prefijo+f.plan+'.md');
+    if (!candidatos.length) anotar(indice,'falta-plan',f.id,'Falta el plan de '+f.id+' · '+f.plan);
+    if (candidatos.length>1) anotar(indice,'plan-repetido',f.id,candidatos.join(', '));
     const principal = CARPETA+'/'+f.spec+'.md';
     if (!ctx.archivos.existe(principal)) {
-      anotar(PLAN,'falta-spec',f.id,'Falta '+principal);
+      anotar(indice,'falta-spec',f.id,'Falta '+principal);
       continue;
     }
     for (const ruta of candidatos) {

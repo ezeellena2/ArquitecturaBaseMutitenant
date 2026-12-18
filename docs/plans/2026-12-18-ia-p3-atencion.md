@@ -23,7 +23,7 @@ Aplicar el [contrato de la spec](formularios/ia-p3-atencion.md#contrato-) y el [
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
 | K0 | Contrato | Comparar WhatsAppChat.Attention, WhatsAppAssistantTurnIssuer, WhatsAppAssistantTurnService y WhatsAppConversationEditor con la ficha y los permisos reales. Confirmar ventana, reclamos, avisos, equipos alternativos y datos visibles a toda la bandeja. | Pendiente |
-| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K1 | Contrato y diseño | Separar ingreso, agrupación, sugerencia privada, toma y envío. Extender los casos de AssistantDynamicAuthorizationTests para cambio de teléfono, toma humana y pérdida de permiso con respuesta en curso. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Perfil | Back y front A4 | Extender OrganizationWhatsAppAssistantController, ConversationAgentService y AgentTestPanel. Probar dos perfiles, baja, duplicado, cambio concurrente, simulación gratuita y prueba explícita. | Pendiente |
 | Cola | Back A1 | En WhatsAppAttentionBotWriter y WhatsAppHandoffWriter comprobar saludo único, ruta general, audio incompleto, pedido humano prioritario, mensaje duplicado y fuera de horario con WhatsAppAttentionBotTests. | Pendiente |
 | Ayuda | Back A2 | En emisor, consumidor y dominio separar ráfaga automática de solicitud privada. WhatsAppAssistantTurnTests debe probar toma durante red, cambio de rol, mensaje nuevo, respuesta tardía, modo apagado y cero envíos a outbox. | Pendiente |
@@ -35,6 +35,8 @@ Aplicar el [contrato de la spec](formularios/ia-p3-atencion.md#contrato-) y el [
 | Cierre | Responsables de área | Actualizar whatsapp-atencion, asistente-whatsapp, privacidad y ayuda del asesor. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P3. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p3-atencion y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para la cola, la ayuda y la transferencia. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

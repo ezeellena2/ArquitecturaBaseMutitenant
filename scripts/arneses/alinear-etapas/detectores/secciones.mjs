@@ -16,8 +16,11 @@ const FORMATO = [
 
 /** Una fila por etapa con lo que le falta para programarse sin adivinar. */
 export async function detectar(ctx) {
+  return revisarSecciones(ctx, await leerEtapas(ctx));
+}
+
+export function revisarSecciones(ctx, etapas) {
   const hallazgos = [];
-  const etapas = await leerEtapas(ctx);
   for (const etapa of etapas.filter((e) => !esParte(e.archivo))) {
     const propias = etapas.filter((e) => e.id === etapa.id);
     const titulos = propias.flatMap((e) => ctx.markdown.secciones(e.texto)).map((s) => s.titulo.replace(/^\d+[a-z]?\.\s*/, ''));

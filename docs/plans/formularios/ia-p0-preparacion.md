@@ -10,7 +10,7 @@
 
 Separar las decisiones que necesitan evidencia y conservar cada recorrido al unificar pantallas.
 
-Antigravity detectó H-03 y H-09. El ensayo de DAB 2.1.7 con LocalDB midió medianas en frío de 1,61 / 6,64 / 28,57 s a 10 / 50 / 100 clientes. En caliente fueron 4,49 / 21,41 / 32,38 ms. El pico privado a 100 rondó 3.505 MiB. Falta medir el entorno objetivo bajo límites, túnel y fallas reales. El detector de alineación descubre etapas numeradas o registradas y reconoce familias acotadas de tableros. Las propuestas todavía no forman parte de ese programa.
+Antigravity detectó H-03 y H-09. El ensayo de DAB 2.1.7 con LocalDB midió medianas en frío de 1,61 / 6,64 / 28,57 s a 10 / 50 / 100 clientes. En caliente fueron 4,49 / 21,41 / 32,38 ms. El pico privado a 100 rondó 3.505 MiB. Falta medir el entorno objetivo bajo límites, túnel y fallas reales. El detector de IA revisa las propuestas por separado de las etapas habilitadas. La conversión de cada propuesta al programa sigue pendiente.
 
 ## Pantallas ✓
 
@@ -37,6 +37,39 @@ Para OAuth, cliente, recurso, audiencia, usuario, acceso, empresa, permisos conc
 ### Límites de la comparación
 
 Aplicar ADR 0053 y el contrato de lectura. Text-to-SQL queda limitado a experimentación aislada con datos sintéticos. En producto el modelo propone operaciones estructuradas y el código de confianza impone los filtros y arma consultas parametrizadas. No conectar un ejecutor de SQL arbitrario al agente. Medir por separado lo que cuesta descubrir, consultar y redactar.
+
+## Revisión previa por tarea
+
+**Una sola pasada al planificar.** Usar [evaluar-alternativas](../../../.agents/skills/evaluar-alternativas/SKILL.md) en K0 y registrar la elección en K1. Aplicar la [matriz de desarrollo](../../guides/nuevo-desarrollo.md#matriz-por-operación) y las [reglas del back](../../rules/README.md) y del front según cada camino. Una pregunta de producto pendiente limita únicamente su operación. Ninguna prueba autoriza por sí misma a activar una integración.
+
+**Al empezar o retomar.** Antes de la primera edición, revisar AGENTS.md de raíz y carpetas, fichas vigentes, ADR, contrato y anexos del área. Tomar de la matriz la fila de la tarea y comprobar qué test existente fallaría ante una regresión. Si falta cobertura, preparar primero el caso dirigido. En la verificación de la tarea indicar regla, prueba y resultado o revisión manual pendiente. Ante rutas nuevas ampliar solo lo afectado. Al cambiar una regla revisar y ajustar el arnés del cambio. No repetir una investigación vigente.
+
+| Plan | Riesgo y fichas prioritarias del back | Front y prueba que falta demostrar |
+|---|---|---|
+| P0 | Tests, documentación, rendimiento. Controlar evidencias y versiones idénticas por alternativa | Estructura y responsive. Vincular guía, estado y par de pantallas sin perder aprobaciones |
+| P1 | Capas y flujo, permisos, módulos, multitenancy, rendimiento. Capacidad nueva sin modificar el agente | Accesos y permisos, datos y API. Quitar contexto y volver sin perder borrador, incluso con IA desactivada |
+| P2 | Números y moneda, cuotas, guardado, idempotencia, logs y datos personales. Sin doble cargo en dos réplicas | Formatos y accesos. Solo consumo sin claves ni edición. En modo estricto ni las filas ni sus valores salen al modelo |
+| P3 | Teléfonos, trabajos de fondo, concurrencia e idempotencia. Una sola respuesta tras toma humana y reentrega | Teléfonos, accesibilidad y errores. Sugerencia privada, audio y relevo entre asesores |
+| P4 | Datos personales, permisos, archivos y validación. Verificar titular por recurso antes de entregar | Personal y formularios. Separar saludo, vínculo y confirmación. Un rechazo conserva ayuda humana |
+| P5 | API HTTP, módulos habilitados, permisos, logs y rendimiento. Separar invocación técnica, personal y salida externa | Formularios, errores y accesos. Vínculo revocado, cambio de esquema y proveedor caído |
+| P6 | Multitenancy, caché, paginado y búsqueda, persistencia EF. Misma partición en cada página y repregunta | Paginado y listados, formularios y permisos. Mostrar fuente y filtros, pedir aclaración si no hay evidencia. La definición propuesta espera aprobación del administrador de lectura |
+| P7 | Tests, concurrencia y recuperación. Comparar alcance real entre canales y corte en vuelo | Tests, responsive y accesibilidad. Verificar los estados afectados y el recorrido integral al cierre |
+
+**Cómo comprobar la preparación.** Desde el back ejecutar `node scripts/arneses/arnes.mjs alinear-etapas --detectar` al revisar planes. Revisar los hallazgos de IA y la presencia del front. Este control estructural no certifica la conducta del producto, la aprobación visual ni el cumplimiento de una regla por un agente. Antes de programar una etapa comprobar también su registro y dependencias. En el commit se mantienen los controles acotados al cambio.
+
+## Selección técnica del programa
+
+Se conserva el núcleo modular. La aplicación decide identidad, permisos, operación y confirmación. Un modelo elige una herramienta mediante tool calling. MCP permite ofrecerla o consumirla entre sistemas. Traducir una pregunta a una lectura de datos es una capacidad del catálogo. Saludar, explicar una pantalla o invitar un usuario no exige acceso SQL.
+
+| Alcance | Recomendación y fundamento | Cuándo reconsiderar |
+|---|---|---|
+| P1 y P2 | Mantener el ciclo de AssistantTurnRunner y los adaptadores sobre [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai). Conservar un único dueño de los límites, el presupuesto y la recuperación. Calificar por proveedor y propósito antes de habilitar voz o herramientas | Probar otro orquestador solo si un caso reproducible requiere agentes independientes y falla el ciclo actual. Medir llamadas, latencia, costo y calidad en los mismos turnos |
+| P1 y P5 | Filtrar por usuario y canal antes de buscar por módulo, descripción y esquema. Presentar al modelo solo las candidatas relevantes. Con dos orígenes ambiguos preguntar | Comparar búsqueda semántica si falla la elección con nombres parecidos, sinónimos y muchos conectores. Medir aciertos, herramientas incorrectas y tokens sin exponer herramientas prohibidas |
+| P2 y P3 | API para configuración y comprobaciones breves. Mantener el transporte y colas existentes para turnos, ráfagas y entregas. PostgreSQL conserva la verdad y Redis acelera. Evitar un segundo flujo de mensajes | Si una espera bloquea a otra organización, medir ocupación de consumidores, conexiones y tiempo en cola. Aislar primero la carga en la familia adecuada. Extraer un servicio solo si requiere escalar, fallar o desplegar de forma independiente |
+| P5 | Probar el [SDK oficial C# de MCP](https://github.com/modelcontextprotocol/csharp-sdk) ya usado en el servidor también como cliente detrás de un puerto. Verificar dependencias de la versión instalada. Conservar el transporte seguro, las herramientas de lectura aprobadas y las restricciones de ADR 0079 | Si el transporte no permite aplicar la política de salida, descartar esa integración hasta disponer de un adaptador seguro. Un puente local requiere aislamiento y aprobación propios |
+| P6 | Evaluar [SQL MCP de Microsoft](https://learn.microsoft.com/en-us/azure/data-api-builder/mcp/overview) como proceso privado aislado del API. Reutilizar el conector por motor con credenciales y alcance propios por conexión. Comparar las tres alternativas de los pasos 1–3 antes de adoptar otra dependencia | Una fuga o lectura sin filtro descarta la variante. Medir costo de inactividad, inicio en frío y pico. Acreditar SQL Server, PostgreSQL y MySQL por separado. La prueba de un motor no habilita otro |
+
+La [separación en microservicios](https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/microservices) requiere justificar red, observabilidad, credenciales, consistencia y recuperación. Para este alcance no se recomienda dividir permisos, chat, proveedores ni catálogo en servicios independientes. Un proceso externo para DAB o el puente puede aislar fallos sin duplicar reglas de negocio. K1 comunica cualquier nueva dependencia y su costo operativo antes de incorporarla.
 
 ## Datos ✓
 

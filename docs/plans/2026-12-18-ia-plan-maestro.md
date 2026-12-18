@@ -35,7 +35,7 @@ Usamos el equivalente documental de OpenSpec del repo. La propuesta y las priori
 
 ## Orden y dependencias
 
-Respetar el [orden aprobado del traspaso 22](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) y las [decisiones 317–324](formularios/ampliaciones-traspaso-22.md). P0–P7 son frentes de planificación. No reasignan etapas verificadas ni cambian el coordinador. Por eso los archivos usan el prefijo de programa IA. Al aprobar cada etapa ejecutable, la tarea Control de P0 debe registrar su clave y requisitos en el coordinador, adoptar el nombre de etapa, actualizar los enlaces y verificar que el detector incluya esa pareja. Mientras tanto, validar cada pareja directamente con leerSpec de conformidad. Un informe limpio de alineación general no valida estas propuestas.
+Respetar el [orden aprobado del traspaso 22](2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) y las [decisiones 317–324](formularios/ampliaciones-traspaso-22.md). P0–P7 son propuestas. Aplicar la [revisión previa por tarea](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) y la [selección técnica](formularios/ia-p0-preparacion.md#selección-técnica-del-programa). Al aprobar cada etapa, P0 Control registra clave y requisitos, adapta nombres y enlaces y comprueba selección por el coordinador, alineación y conformidad.
 
 1. Durante el cierre original E12–E25 mantener su alcance. En paralelo siguen 324, 320, KAN-667, mediciones KAN-839/859 y K0-SQL. Revisar diferencias de diseño y K0-OAuth-MCP en forma independiente. P0 registra H01 antes de fijar persistencia y H07 para trabajo durable según [E10-H](2026-12-12-etapa-10-almacenamiento-hibrido.md).
 2. Primer corte propuesto tras K1 de cada parte. P1 con conversación interna y calificación de acciones, P2 con Solo consumo y 318, P3 con ayuda privada y pases. Conservar Anthropic. OpenAI chat precede a Gemini. En paralelo 321 tras KAN-667 y luego 317 en P4, texto y confirmación antes de adjuntos. Revisar KAN-835/838. Dentro de ventana puede avanzarse sin Gemini.
@@ -131,7 +131,7 @@ Revisión de Antigravity del 18/12/2026, «Auditoría Independiente del Programa
 | H-06 · Identidad | P4 Vínculo y Lectura | Rechazar cuenta equivocada y desafío repetido. Separar titular y miembro. |
 | H-07 · Acciones sin calificar | P1 Acciones | Probar alta, baja y modificación por área y modelo. Calificación real autorizada en I1 de E10, sin activar por declaración. |
 | H-08 · Varias empresas | P1 Ámbito | Elección antes de consultar, cambio de contexto limpio. |
-| H-09 · Detectores | P0 Control | Verificar descubrimiento de los ocho planes, sus specs, anexos y tableros. La línea Spec permite resolución explícita. Falta cobertura automática de IA en alinear-etapas. |
+| H-09 · Detectores | P0 Control | alinear-etapas cruza propuestas, specs, anexos, tareas y guías en ambos anchos. Verificar nuevamente al migrar al coordinador. |
 
 R1 corresponde al saludo y audio de P1/P3. R2 a la atención de P3. R3 a identidad y gestiones de P4. R4 a costo y privacidad de P2. R5 a extensibilidad de P1. R6 y R7 al ingreso y la salida de P5. R8 a conexión y exactitud de P0/P6. P7 prueba los ocho requisitos en conjunto.
 
@@ -174,9 +174,11 @@ Total de 134 pares, 268 tableros, 32 guías y 1.036 pasos. [Escritorio](http://1
 
 ## Decisiones que siguen abiertas
 
+Mantener estos ocho planes. Resolver cada punto al llegar a su tarea, sin reabrir el programa. La aprobación visual corresponde a P0 y la secuencia de habilitación a P7.
+
 | Tema | Recomendación de diseño | Antes de |
 |---|---|---|
-| Identidad | Proponer revocación por vínculo y cierre global explícito por separado. Definir vigencia de WhatsApp y operaciones que exigen reconfirmación en el portal | P1 y P3 |
+| Identidad | Proponer revocación por vínculo y cierre global explícito por separado. Confirmar selector de empresa, vigencia de WhatsApp y operaciones que exigen reconfirmación en el portal | P1 y P3 |
 | MCP personalizados | Servicio único con publicaciones por alcance y alias opcional si hace falta una URL independiente | P6 Publicación |
 | Ayuda y continuidad | A demanda en nuevas bandejas, apagada o automática a elección. Motivo confirmado y resumen opcional. Definir alcance de atención humana web | P3 Ayuda y Web |
 | OpenRouter | Claves propias y de Plataforma primero. Mantener prepago por organización sin recarga automática y habilitarlo tras conciliación | P2 Fondos |

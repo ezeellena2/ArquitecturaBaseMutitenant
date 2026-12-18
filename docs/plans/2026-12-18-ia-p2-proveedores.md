@@ -23,7 +23,7 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
 | K0 | Contrato | Contrastar OrganizationAssistantUsageController, AssistantUsagePolicy, AssistantUsageReader, registration.ts y semántica de permisos implícitos. Preservar acceso de configuradores. El nuevo permiso aislado no concede uso del chat. Confirmar tarifas y retención vigentes antes de habilitar un proveedor. | Pendiente |
-| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| K1 | Contrato y diseño | Separar contrato de modelo, transcripción, credencial y fondos. Contrastar AssistantFinanceTests y AssistantUsagePage.test.tsx con corte antes y después de facturar, cambio de titular y devolución única. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Uso | Back y front B6/F6 | Modificar Permissions, resources, seed, AssistantUsagePolicy, controlador y registration.ts. Ampliar AssistantUsageAuthorizationTests y las dos UsagePage con Clara, configuración vigente, operador y acceso por URL ajena. | Pendiente |
 | Fondos | Back B6 | En AssistantUsageService, lector y persistencia reservar antes de activar nuevos adaptadores. Ampliar AssistantUsageFinanceTests con dos réplicas, mil solicitudes al último saldo, corte, devolución, moneda, conciliación repetida y clave rotada. | Pendiente |
 | Proveedor | Back B5 | En AssistantProviderCatalog e IChatClientFactory probar compatibilidad por propósito, destino fijo y ruta denegada. Ensayar una clave por organización y separación de gestión con dobles. Si cae OpenRouter, otros titulares continúan. | Pendiente |
@@ -34,6 +34,8 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 | Cierre | Responsables de área | Actualizar asistente-configuracion, consumo por acceso y operación de claves. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
+
+**En cada tarea, también al retomarla.** Aplicar [revisión previa y alternativas](formularios/ia-p0-preparacion.md#revisión-previa-por-tarea) para P2. Leer las fichas de las rutas tocadas y vincular la operación con un ejemplo real, su prueba y el control manual que falte. Conservar las decisiones vigentes.
 
 - **Contrato.** «Leé el maestro, ia-p2-proveedores y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
 - **Back.** «Aplicá el contrato para los permisos, las reservas y los proveedores. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».

@@ -7,6 +7,10 @@ export const nombre = 'enlaces';
 export async function detectar(ctx) {
   const etapas = await leerEtapas(ctx);
   const documentos = [...etapas.map((e) => e.archivo), INDICE, HOJA].filter((a) => ctx.archivos.existe(a));
+  return revisarEnlaces(ctx, documentos);
+}
+
+export async function revisarEnlaces(ctx, documentos) {
   const hallazgos = [];
   for (const archivo of documentos) {
     const texto = await ctx.leer(archivo);
