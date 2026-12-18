@@ -103,7 +103,17 @@ op('H07','Trabajo durable por origen','H05 H06');
 op('H08','Herramienta de traslado y recuperación','H03 H06 H07');
 op('H09','Compatibilidad integral','H05 H06 H07 H08');
 op('H10','Operación híbrida','H03 H04 H05 H06 H07 H08 H09');
-op('319','Tareas de Plataforma · B13 y F8','K1 J3');
+// JP desglosa la decisión 319 de E10. J1–J3 pertenecen al calendario de mensajería.
+const jobs = pasos('E10 · Jobs de Plataforma');
+jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
+jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0');
+jobs('JP2','Cerrar el contrato de tareas, permisos y persistencia · K1','JP1 K1',pendiente,[],'10-tareas-de-plataforma');
+jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2');
+jobs('JP4','Ejecución manual, historial y auditoría · B13','JP3');
+jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
+jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
+jobs('JP7','Documentación, QA y cierre local · B5 y F4','JP6');
+jobs('319','Tareas de Plataforma · validar convivencia con B6 antes de I1','JP7 CONTINUIDAD');
 op('I1','Operación y pruebas en destino','H10 BORDE 319 META AZURE',externa,[654,854]);
 op('I2','Reversión y verificación en destino','I1',externa);
 op('E10','Cierre de operación','I2 E10-PLAN');

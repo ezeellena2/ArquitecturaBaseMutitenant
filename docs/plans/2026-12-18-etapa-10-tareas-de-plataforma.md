@@ -1,0 +1,80 @@
+# E10 · Administración de tareas programadas desde Plataforma
+
+**Estado:** pendiente · Decisión 319. Inventario estático revisado. Falta acordar las operaciones de cada tarea. Sin autorización de implementación ni despliegue. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [Plan de E10](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319).
+
+**Spec:** [Traspaso 22, decisión 319](formularios/ampliaciones-traspaso-22.md) · [Contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) · [Calendario verificado](2026-12-15-etapa-10-mensajeria.md).
+
+## Forma de trabajo
+
+JP0–JP7 desglosan la misma entrega de E10. Se puede resolver JP1 durante el cierre de E12–E25. La implementación local espera H01 → K1 y las decisiones de JP1. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
+
+| Paso | Espera | Salida comprobable | Esfuerzo estimado |
+|---|---|---|---|
+| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo actual](../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). Cotejar altas y bajas al comenzar. | Revisión estática |
+| JP1 · Producto | JP0 | Matriz aprobada por ID, modos, horarios y efectos. Confirmar diferencias con los tableros. | ½–1 día |
+| JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
+| JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. | 2–4 días |
+| JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
+| JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
+| JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
+
+Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles y sin rediseño. No incluyen esperas de Producto, infraestructura ni validaciones externas. JP7 deja la parte local lista. El hito 319 requiere además CONTINUIDAD por B6. No es requisito para reabrir la cola de Jira.
+
+## Qué verificar al arrancar
+
+Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
+
+**Propuesta para JP1.** Mantener solo las tareas configurables en Configuración. El tablero técnico sigue sujeto a sus propios controles. Las obligaciones de seguridad, retención, conciliación y recuperación continúan aunque cambie la política. Separar primero el aviso de credenciales por vencer de la purga de devoluciones en `IntegrationCredentialExpiryJob`. Confirmar con Producto si ese aviso será configurable, qué frecuencias ofrecer y qué puede ejecutarse a demanda. La separación no habilita cambios en otras tareas. No presentar las tareas ficticias del lienzo como tareas instaladas.
+
+| Grupo que debe resolver JP1 | Criterio propuesto antes de autorizar una acción |
+|---|---|
+| Bajas, retenciones, cuotas, idempotencia, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
+| WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
+| Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
+
+## Contrato · JP2
+
+Completar los cuatro endpoints de [K1](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) bajo `/api/platform/scheduled-jobs`. Reutilizar el patrón de `Api/Controllers/Platform/PlatformSettingsController.cs`, `Application/Services/Platform/PlatformSettingsService.cs` y `Domain/Authorization/PlatformPermissions.cs`. Proponer `PlatformScheduledJobsController`, contratos HTTP, modelos y `IPlatformScheduledJobsService`. No aceptar tipo de clase, destino libre, cron ni parámetros arbitrarios.
+
+| Operación | Permiso individual de Plataforma | Entrada y resultado previstos | Prueba |
+|---|---|---|---|
+| GET listado | Consultar | Devolver ID estable, nombre, módulo, alcance, modos y acciones admitidas, frecuencia efectiva, zona, última y próxima ejecución UTC. Catálogo acotado por instalación. | Sin datos de clientes, sin módulo retirado ni consultas por fila. |
+| GET detalle | Consultar | Sumar descripción, impacto, revisión, horario y página de ejecuciones con identificador, origen, solicitante autorizado, fechas, estado y resultado seguro. Cursor por fecha e ID, límite validado y filtro opcional por ejecución. | Dos resultados en el mismo instante, recuperación por ID sin barrer páginas. |
+| PUT política | Administrar | Modo, frecuencia admitida, hora civil, zona, revisión y motivo. Devolver política efectiva y nueva revisión. | Guardar no ejecuta. Ante 409 conservar borrador y releer. |
+| POST ejecución | Ejecutar | Confirmación, revisión, motivo e `Idempotency-Key`. Devolver 202 con ID y estado de la solicitud aceptada o recuperar la existente. | Reintento, vencimiento coincidente y doble clic dejan un efecto. Una tarea desactivada rechaza el pedido. |
+
+Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la política y la autorización en el servidor. Prever 400 por entrada inválida, 401/403 por acceso, 404 por ID no disponible y 409 por estado o revisión incompatibles. Usar ProblemDetails y códigos de área como `Platform.ScheduledJob.RevisionConflict`. Recursos es/en y mensajes de conflicto, ejecución pendiente, parcial e incierta. Probar con cuentas B2B, B2C, sin permiso y permiso revocado.
+
+**Almacenamiento.** Proponer en `platform` una política por ID estable con versión y una tabla de ejecuciones con índice por tarea, fecha e ID. Relacionar por ID lógico aunque falte la política o se retire el módulo. Reservar una ocurrencia única por tarea y destino, distinguiendo el intento de su efecto. Conservar el recibo del efecto en el destino de H01. Reutilizar idempotencia, auditoría, retención y outbox. No almacenar cuerpos de mensajes, secretos ni datos de otras organizaciones en el historial. Migración aditiva con dos versiones y prueba de snapshot. Aplicar el plazo del proyecto sin agregar otro reloj de purga.
+
+## Back · B13
+
+- **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
+- **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
+
+**Texto para el chat de contrato y back**
+
+> Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
+
+## Front · F8
+
+**JP5.** En `src/areas/platform/settings` seguir `pages/PlatformSettingsPage.tsx` y `PlatformSettingsRateLimits.test.tsx`. Agregar lista, detalle, edición y confirmación, cliente, traducciones, dobles MSW y pruebas de interacción. Reusar los estados de `T22R-Tareas`, `T22R-Horario` y sus pares móviles. Explicar impacto antes de ejecutar, bloquear la ejecución mientras se guarda y conservar borradores. Refrescar al abrir, al confirmar o por acción explícita. Sin consultas constantes. Validar lista vacía, solo lectura, solo ejecución, revisión vencida, corte de red, resultado parcial y coincidencia de horario. Si se amplía el listado con obligaciones bloqueadas o se agrega una pantalla, validar el cambio visual antes de implementarlo.
+
+**Texto para el chat de front**
+
+> Una vez publicado JP2, trabajá en JP5 con MSW en paralelo con B13. Conservá el diseño aprobado y sus estados móviles. Mostrá únicamente acciones que autorice el servidor. Guardar y ejecutar son acciones separadas. Probá la pérdida de respuesta y el retorno al mismo resultado. Corré los tests dirigidos, tsc y lint de las rutas propias. No toques el back.
+
+## IA, reportes y MCP
+
+Las cuatro operaciones son de operador de Plataforma. No exponerlas al Asistente de organización, a reportes de empresa ni a MCP. El historial es operativo y restringido. Agregar pruebas negativas de exposición en los inventarios correspondientes. Cualquier delegación futura requiere otra decisión de alcance.
+
+## Pruebas y cierre
+
+**JP6.** Ampliar `Hosting/ScheduledJobClusterTests.cs` y las pruebas de arquitectura de frecuencia y descubrimiento. Dos hosts, una misma ocurrencia, relevo, restauración con ejecución deshabilitada, revisión anterior, módulo retirado, reentrega, caída del broker y caída tras aceptar o tras generar el efecto. Exigir cero efectos duplicados y resultado recuperable. Medir a igual carga y ventana el calendario, el trabajo de negocio y la pantalla por separado. Comparar consultas, latencia, conexiones, filas y crecimiento con y sin opcionales. Sin búsquedas periódicas nuevas. B6 comprueba la versión anterior antes de habilitar edición. I1 agrega traslado real y recuperación entre réplicas en destino.
+
+**JP7.** Actualizar [Plataforma](../features/plataforma-legales-y-auditoria.md), manual con capturas reales, QA y guía operativa B5. En F4 reutilizar los pasos 319 de `ajustes-traspaso22-escritorio.json` y `ajustes-traspaso22-telefono.json` en cuatro marcas. La revisión adversarial de datos, permisos, efectos y aislamiento, suites, arreglos y revisión final van una vez con E10 para «Código listo». Contrato, E2E autorizado, galería y recorrido van en «Verificada». Retirar este desglose al integrar su contenido vigente.
+
+**Texto para el chat de comprobación**
+
+> Al terminar JP4 y JP5, ejecutá los casos de JP6 con dobles y dos réplicas locales. Medí el costo marginal sin extrapolar dinero. Prepará JP7 con manual, QA y recorrido reproducible. Coordiná con B6 la convivencia y reservá para I1 lo que exige destino real. Evitá repetir las suites de E10.

@@ -149,6 +149,8 @@ Completar [apagado y convivencia de versiones](2026-10-16-etapa-10-arranque-y-co
 
 ### B13 · Gestionar tareas de Plataforma (319)
 
+Seguir el [desglose JP0–JP7 de B13 y F8](2026-12-18-etapa-10-tareas-de-plataforma.md). Adelantar el inventario y la matriz de Producto en paralelo al cierre del bloque. J1–J3 corresponden al calendario ya verificado. Usar su resultado una sola vez.
+
 Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) sobre `ScheduledJobRegistration` y `ScheduledJobLocks`. Revisión adversarial de permisos, persistencia y efectos. Incluir migración aditiva, catálogo, traducciones, auditoría y compatibilidad con la versión anterior. `ScheduledJobClusterTests` con J1–J3 y B6.
 
 1. Inventariar los [trabajos instalados](../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj) por ID estable. Separar las obligaciones de los pasos opcionales en trabajos mixtos. La decisión 319 excluye desactivar seguridad, retención, recuperación y conciliación. Confirmar con Producto la lista de operaciones autorizadas por tarea antes de exponerlas. Sin política guardada se conserva el cron de la versión instalada.
@@ -157,7 +159,7 @@ Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-cont
 
 ### F8 · Configurar y ejecutar tareas (319)
 
-Desde K1, lista, detalle, edición, historial y confirmación según `T22R-Tareas` y `T22R-Horario`. Probar rótulos móviles, coincidencia de horario, permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
+Desde el contrato de tareas de K1 (JP2), en paralelo con B13, lista, detalle, edición, historial y confirmación según `T22R-Tareas` y `T22R-Horario`. Probar rótulos móviles, coincidencia de horario, permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
 
 ### F6 · Explicar qué pasó cuando falla el servicio
 

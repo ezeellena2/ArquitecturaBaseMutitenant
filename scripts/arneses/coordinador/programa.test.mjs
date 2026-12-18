@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { incidencia } from './fixtures/corte.mjs';
 import { preparar, ordenar } from './cola.mjs';
-import { evaluar, programa, porPlan, comprobarPlan } from './programa.mjs';
+import { evaluar, programa, porPlan, comprobarPlan, declaraciones } from './programa.mjs';
 
 test('rechaza un plan desconocido o bloqueado y conserva las trece claves exactas',()=>{
   assert.throws(()=>comprobarPlan('inexistente.md'),/sin registrar/);
@@ -50,12 +51,42 @@ test('las nuevas asignaciones exigen tres cierres y conservan los requisitos té
   assert.deepEqual(porId.get('RABBIT').requiere,['J3','R3']);
   assert.equal(porId.get('RABBIT').estado,'verificada');
   for (const id of ['J1','J2','J3','R3','RABBIT']) assert.deepEqual(porId.get(id).faltan,[],id);
-  assert.ok(porId.get('319').requiere.includes('J3'));
+  assert.ok(porId.get('JP0').requiere.includes('J3'));
   assert.ok(!porId.get('R1').requiere.includes('I2'));
   assert.ok(porId.get('RETIRO-BD').requiere.includes('I2'));
   assert.equal(porId.get('V3B').estado,'verificada');
   assert.ok(porId.has('V3C') && porId.has('MINT') && porId.has('IA-DAB'));
   assert.ok(!porId.get('IA-ROUTER').requiere.includes('SQL-K0'));
+});
+
+test('319 permite planificar ahora, programar en paralelo tras K1 y probar en destino solo en I1',()=>{
+  const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
+  const requiere=id=>porId.get(id).requiere;
+  assert.deepEqual(requiere('JP0'),['T22','J3']);
+  assert.deepEqual(porId.get('JP0').faltan,[]);
+  assert.deepEqual(requiere('JP1'),['JP0']);
+  assert.deepEqual(requiere('JP2'),['JP1','K1']);
+  assert.ok(requiere('K1').includes('H01'));
+  assert.deepEqual(requiere('JP3'),['JP2']);
+  assert.deepEqual(requiere('JP4'),['JP3']);
+  assert.deepEqual(requiere('JP5'),['JP2']);
+  assert.deepEqual(requiere('JP6'),['JP4','JP5']);
+  assert.deepEqual(requiere('JP7'),['JP6']);
+  assert.deepEqual(requiere('319'),['JP7','CONTINUIDAD']);
+  assert.ok(requiere('I1').includes('319') && requiere('I1').includes('AZURE'));
+  assert.ok(!requiere('ASIGNAR').includes('319'));
+});
+
+test('el plan de jobs usa la spec compartida de T22 y no adelanta la implementación',()=>{
+  const ruta='2026-12-18-etapa-10-tareas-de-plataforma.md';
+  assert.equal(porPlan(ruta)?.id,'JP2');
+  const spec=programa.find(f=>f.id==='T22').spec;
+  const leer=nombre=>readFileSync(new URL('../../../docs/plans/'+nombre,import.meta.url),'utf8');
+  const plan=leer(ruta);
+  assert.ok(declaraciones(plan,spec).propias);
+  assert.match(leer('formularios/'+spec+'.md'),/319 · E10/);
+  for(const id of programa.filter(f=>/^JP\d+$/.test(f.id)).map(f=>f.id)) assert.ok(plan.includes(id),id);
+  assert.throws(()=>comprobarPlan(ruta),/JP2 espera JP1, K1/);
 });
 
 test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no al iniciar KAN-274',()=>{
