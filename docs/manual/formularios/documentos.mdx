@@ -57,6 +57,11 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
   <Accordion title="Los plazos">
     Los propuestos que nadie revisa vencen, y los descartados se borran pasado un plazo. Los fija [Configuración de Formularios](/manual/formularios/configuracion).
   </Accordion>
+  <Accordion title="Planillas de Excel">
+    Cada planilla admite hasta 50 operaciones. El total declarado por una tabla de Excel queda fuera del conteo, incluso si hay una nota numérica al costado. Si otra tabla tiene una operación en esa misma fila, podés usarla al elegir la columna de esa tabla.
+
+    Una suma manual de varios importes de la misma columna queda **Para revisar**, incluso si está redondeada. Se usa el valor guardado en el archivo. Una operación llamada «Total» se conserva.
+  </Accordion>
 </AccordionGroup>
 
 ## Errores comunes
@@ -71,7 +76,11 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
 
 ## Para probar
 
-Revisá el mismo documento desde dos sesiones. Pasalo en una y, en la otra, intentá pasarlo también: aparece «El documento cambió…» y queda una sola respuesta.
+1. Revisá el mismo documento desde dos sesiones. Pasalo en una y, en la otra, intentá pasarlo también: aparece «El documento cambió…» y queda una sola respuesta.
+2. Enviá por WhatsApp un `.xlsx` con una tabla de **Concepto** e **Importe**, cobros de **100** y **200**, la fila de totales de Excel activada con **300** y una nota **Revisado** en la columna siguiente. Elegí **Importe** y comprobá que solo se propongan o carguen los dos cobros por **300** en total.
+3. Repetí con 50 cobros y un **1** en C52 junto al total. Se aceptan los 50 cobros. Con 51 cobros reales se supera el límite.
+4. En el ejemplo de dos cobros, dejá B4 vacía en la fila de totales y agregá otra tabla con un **Monto** de **60** en la fila 4. Al elegir **Importe** aparecen solo las filas 2 y 3. Al elegir **Monto** se incluye el **60**.
+5. En una hoja sin tabla, sumá los dos cobros en B4 con `SUM(B2,B3)` o `ROUND(SUM(B2:B3),2)`. Los dos cobros siguen válidos y el resultado de **300** queda **Para revisar**.
 
 ## Seguí con
 

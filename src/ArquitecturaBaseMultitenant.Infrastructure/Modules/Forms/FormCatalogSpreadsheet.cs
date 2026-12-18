@@ -36,7 +36,7 @@ internal sealed class FormCatalogSpreadsheet : IFormCatalogSpreadsheet
             FailWhenRowsExceedMax: true,
             RequireHeaderRow: false,
             ComputeSha256: true)
-        { IncludeFirstRowAsData = limits.IncludeFirstRowAsData };
+        { IncludeFirstRowAsData = limits.IncludeFirstRowAsData, IdentifyTotals = limits.IdentifyTotals };
 
         var read = await TabularSpreadsheet.ReadAsync(fileName, content, options, ct);
         return read.Status switch
@@ -46,7 +46,14 @@ internal sealed class FormCatalogSpreadsheet : IFormCatalogSpreadsheet
                 read.SheetName,
                 read.Headers,
                 [.. read.Rows.Select(row => new FormCatalogSheetRow(row.Number,
-                    [.. row.Cells.Select(cell => new FormCatalogCell(cell.Text, cell.Number, cell.Date, cell.Format))]))],
+                    [.. row.Cells.Select(cell => new FormCatalogCell(cell.Text, cell.Number, cell.Date, cell.Format)
+                    {
+                        IsTableTotal = cell.IsTableTotal,
+                        IsAmbiguousAggregate = cell.IsAmbiguousAggregate,
+                    })])
+                {
+                    IsTotalsRow = row.IsTotalsRow,
+                })],
                 read.Sha256),
             TabularReadStatus.OverLimits => FormCatalogSheetRead.OverLimits,
             _ => FormCatalogSheetRead.Invalid,
