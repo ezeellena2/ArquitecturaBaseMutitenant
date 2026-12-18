@@ -4,6 +4,8 @@
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
+La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9e67e0b6bf3c85700eb3c4b2b120b696a9496a67/docs/design/estudio/V5A-Ingreso/README.md) y el [alcance de V5](../plans/2026-12-16-modernizacion-visual.md#v5-por-tarea-y-acceso) documentan el diseño. Esta ficha mantiene el comportamiento vigente.
+
 ## Ingreso
 
 - **Formas de entrar:** código de un solo uso al correo, código por un canal de teléfono disponible (lo aporta el módulo WhatsApp por `ILoginCodeChannel`) o Google. `GET /api/auth/methods` dice qué canales hay; un canal apagado no se ofrece ni sirve para entrar.
