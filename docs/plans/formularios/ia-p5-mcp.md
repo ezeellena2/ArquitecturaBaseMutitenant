@@ -1,0 +1,69 @@
+# P5 · MCP propio, externo y local · Especificación
+
+**Estado:** pendiente · propuesta de diseño. [Plan](../2026-12-18-ia-p5-mcp.md) · [Plan maestro](../2026-12-18-ia-plan-maestro.md).
+
+## Qué leer ✓
+
+[MCP vigente](../../features/mcp.md), [ADR 0079](../../decisions/0079-conexiones-mcp-salientes-del-asistente.md), [métodos y contratos](ia-empresas-parte-mcp.md) y [ejecución](ia-empresas-parte-ejecucion.md). Aplicar el contrato común del maestro y la [guía de desarrollo](../../guides/nuevo-desarrollo.md).
+
+## Qué se construye
+
+Exponer capacidades propias y conectar otras sin mezclar identidades, canales ni permisos.
+
+El servidor técnico de organización existe. Conectar servidores de terceros es otra dirección. El catálogo entrante proyecta fuentes internas. Registrar sin distinción una fuente remota podría republicarla o retener la transacción del pool de aplicación. H-02 y H-04.
+
+## Pantallas ✓
+
+Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, externos, vía, puente, destino, método, identidad, catálogo, asistentes, simulación y estado. Conservar canvas-mcp.json para KAN-476. Integrar en la administración existente, con guía de URL y comprobación desde el cliente.
+
+Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, flujoorg, flujoplat.
+
+## Contrato ✓
+
+Entrada. Preservar POST /mcp técnico y compatibilidad de listado, llamada, paginación, errores y cuota. Extender con autorización personal solo tras P0. Resolver en servidor cliente, audiencia, acceso, actor, permisos vigentes y empresa. La delegación nunca supera ni al usuario ni al alcance concedido. Separar el recurso de Plataforma y credenciales individuales de operador.
+
+Salida. Usar C = mcp-connections bajo el prefijo del acceso. Aplicar todas las rutas de la matriz del anexo, con borrador, prueba, descubrimiento, aprobación, asignación, activación, pausa y baja. Separar vínculo personal de la administración. En KAN-476 solo Inicio, lectura por HTTPS público, una tanda remota, sin lecturas internas sensibles en la tanda. La ampliación a otros canales, acceso personal y puente exige enmienda y pruebas por modalidad.
+
+**Rutas de salida.** En `GET/POST C` y `PUT C/{id}` intercambiar nombre, destino, método, alcance y versión. Usar `discover-auth`, `authorize` y `disconnect` para la vinculación, `checks` y `discover-tools` para el inventario, `approvals` y `assignments` para exposición, `enable`, `pause` y `revoke` para el ciclo de vida. Devolver estado, revisión y siguiente paso. Para conexiones personales la baja del usuario impide reutilizar el vínculo técnico de otra persona.
+
+## Datos ✓
+
+Guardar referencias protegidas a credenciales por titular y destino, método, permisos otorgados, revisión, SchemaSha256 por herramienta, canales y estado. Vincular la autorización al emisor, recurso y sesión. Sin credenciales, filas ni argumentos completos en logs. Auditar actor, cliente, herramienta, origen, resultado y traceId.
+
+## Pasos ✓
+
+1. Compartir la URL del MCP propio. Probar con credencial técnica y, por cliente aprobado, con consentimiento personal revocable. Las escrituras autorizables crean propuestas y abren la confirmación real. Un cliente sin esa capacidad recibe el siguiente paso seguro. Ningún token web se acepta por equivalencia.
+2. Agregar un servidor por URL. Validar Streamable HTTP, HTTPS, DNS y TLS en destino, descubrimiento, registro, emisor y token. Impedir redes internas, redirección automática y traslado de credenciales entre hosts. Revisar métodos ofrecidos y no degradar el acceso ante errores.
+3. Soportar Bearer, clave en encabezado permitido y OAuth Client Credentials en el alcance inicial. Para OAuth personal probar PKCE, retorno, registro y renovación por persona. Evaluar Basic y público solo con habilitación administrativa. Dejar certificados, firmas u otros métodos incompatibles en borrador hasta validar su adaptador. Sin scripts del usuario.
+4. Elegir herramientas y asignarlas a asistentes, empresas y canales. Simular sin efectos, probar en el ámbito real habilitado y aprobar. Ante cambio de sello suspender la herramienta afectada. Cada llamada revalida permisos. No sustituir al usuario por la cuenta del administrador.
+5. Para un MCP local evaluar primero publicación HTTPS protegida compatible y después puente saliente instalado para stdio. Vincular instalación, propietario, destino fijo, identidad y versión. Requerir binario firmado, actualización, revocación, reconexión acotada y prueba de equipo desconectado. Sin ejecución de comandos arbitrarios desde la nube.
+
+## Acciones del asistente ✓
+
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|
+| Listar e invocar en /mcp | Integración de organización con alcance vigente o delegación aprobada | Escritura solo como propuesta confirmable | Capacidades locales autorizadas | Lista explícita | Entrada · cliente revocado |
+| Autorizar cliente personal | Persona habilitada o operador propio | Consentimiento y retiro | Sin reporte de tokens | Audiencia específica | Delegación · retorno repetido |
+| Crear y administrar C | mcp.manage o platform.mcp.manage propuesto | Confirmar destino y permisos en pantalla | Metadatos limitados | Nunca republicar terceros | Salida · DNS y sello |
+| Vincular identidad y ejecutar | Titular, asistente asignado y permiso vigente | Consentimiento personal o servicio explícito | Evidencia acotada, sin dataset | Solo salida | Método · vínculo ausente |
+| Emparejar y revocar puente | Administrador del origen y equipo autorizado | Aprobación local y del ámbito | Solo estado | Sin publicar el puente | Local · suplantación |
+
+## Qué verificar al arrancar ✓
+
+Verificar alcance de KAN-341 y KAN-476, autenticación de Integraciones, McpToolEndpoint, McpCapabilityCatalog, ExternalHttpClientExtensions y K0 por cliente. Contrastar 0079 con los cambios propuestos antes de ampliar exposición.
+
+## Decisiones tomadas
+
+Conservar MCP propio, conexiones remotas y locales para ambos ámbitos. Una credencial técnica nunca representa por defecto al empleado. Las alternativas de producto siguen en [Para decidir](../2026-12-18-ia-p5-mcp.md#para-decidir).
+
+## Fuera de esta etapa
+
+Pasarela de red general, ejecución de escrituras de terceros sin contrato de confirmación y recuperación, publicación automática de servicios externos o acceso de Plataforma a organizaciones.
+
+## Cómo se cierra ✓
+
+En Inicio invitar por acción interna y en otro turno consultar un servidor externo simulado. Conectar y revocar clientes, comprobar que el catálogo propio nunca enumera la herramienta de terceros. Verificar cada cliente real solo con autorización. Aplicar los controles de regresión del maestro y trasladar a documentación vigente únicamente lo comprobado.
+
+## Requisitos previos
+
+Usa P1 para selección. KAN-476 es independiente de SQL y de completar 318. Solo delegación espera K0-OAuth-MCP. Entrega a P6 la proyección de publicaciones autorizadas.

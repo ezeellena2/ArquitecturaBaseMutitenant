@@ -2,7 +2,9 @@
 
 **Estado:** insumo · se retira cuando se incorporen las decisiones o se descarten las propuestas. Sin autorización para programar ni conectar datos reales.
 
-[Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+**Spec:** [Spec y matriz de permisos](formularios/ia-empresas.md) · [Diseños del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/estudio/IA-Empresas) · [Definiciones previas de SQL](2026-12-07-bases-externas-por-tunel.md) · [Traspaso 22](2026-12-16-traspaso-22.md).
+
+El [plan maestro y sus ocho entregas](2026-12-18-ia-plan-maestro.md) organizan estas tareas y sus dependencias. Este insumo conserva el detalle de diseño, los ensayos y los criterios originales.
 
 **Producto.** [Conversar, verificar y pasar a una persona](formularios/ia-empresas-parte-atencion.md) en WhatsApp. Inicio comparte criterios con acceso propio. Plataforma y organizaciones exponen su MCP, conectan servidores y crean MCP sin código. Conectores como en n8n, una fuente por publicación. Ver [contratos](formularios/ia-empresas-parte-mcp.md) y [ejecución](formularios/ia-empresas-parte-ejecucion.md).
 

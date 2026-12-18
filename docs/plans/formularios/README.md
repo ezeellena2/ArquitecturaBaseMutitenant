@@ -1,6 +1,6 @@
 # Formularios por WhatsApp: specs por etapa
 
-**IA por empresa · Propuesta.** [Diseño y matriz de permisos](ia-empresas.md) · [Plan para discutir SQL Server, DAB y OpenRouter](../2026-12-17-ia-empresas.md). Complementa el traspaso 22 y conserva la condición de K0. No agrega una etapa ejecutable.
+**IA, atención y MCP.** El [plan maestro](../2026-12-18-ia-plan-maestro.md) distribuye el trabajo en ocho planes y ocho specs pendientes, de P0 a P7. Conserva el [diseño y la matriz originales](ia-empresas.md), los [ensayos](../2026-12-17-ia-empresas.md) y las dependencias del traspaso 22. No habilita la ejecución.
 
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
 

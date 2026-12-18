@@ -1,0 +1,54 @@
+# P2 · Proveedores, privacidad y consumo
+
+**Estado:** pendiente · propuesta sin autorización de implementación. [Plan maestro](2026-12-18-ia-plan-maestro.md).
+
+**Spec:** [P2 · contrato y escenarios](formularios/ia-p2-proveedores.md)
+
+Elegir modelo, origen de fondos y privacidad, con gasto controlado por organización. Alcance original · IA-02 · B5/F5 y B6/F6.
+
+## Forma de trabajo
+
+Tras autorización, contrato primero y luego back y front en paralelo. Seguir las cinco fases de [conducción](../guides/conducir-una-etapa.md) y los dos hitos del maestro. Cada tarea lleva test dirigido y build del repo afectado. Referencias de partida · AssistantUsageService y OrganizationAssistantUsagePage.
+
+## Contrato
+
+Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
+
+## Tareas
+
+| ID | Responsable | Trabajo y prueba de aceptación | Estado |
+|---|---|---|---|
+| K0 | Contrato | Contrastar OrganizationAssistantUsageController, AssistantUsagePolicy, AssistantUsageReader, registration.ts y semántica de permisos implícitos. Preservar acceso de configuradores. El nuevo permiso aislado no concede uso del chat. Confirmar tarifas y retención vigentes antes de habilitar un proveedor. | Pendiente |
+| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| Uso | Back y front B6/F6 | Modificar Permissions, resources, seed, AssistantUsagePolicy, controlador y registration.ts. Ampliar AssistantUsageAuthorizationTests y las dos UsagePage con Clara, configuración vigente, operador y acceso por URL ajena. | Pendiente |
+| Fondos | Back B6 | En AssistantUsageService, lector y persistencia reservar antes de activar nuevos adaptadores. Ampliar AssistantUsageFinanceTests con dos réplicas, mil solicitudes al último saldo, corte, devolución, moneda, conciliación repetida y clave rotada. | Pendiente |
+| Proveedor | Back B5 | En AssistantProviderCatalog e IChatClientFactory probar compatibilidad por propósito, destino fijo y ruta denegada. Ensayar una clave por organización y separación de gestión con dobles. Si cae OpenRouter, otros titulares continúan. | Pendiente |
+| Privacidad | Back y front B5/F5 | En política de salida y AssistantSettingsEditor probar cambio a estricta a mitad del turno, historial y salida efectiva a cada destino. Bloquear propagación al segundo proveedor. | Pendiente |
+| Panel | Front F5/F6 | En ModelSelect y OrganizationAssistantUsagePage y PlatformAssistantUsagePage probar desglose sin doble conteo, fuente y hora, pendiente, saldo desconocido, presupuesto agotado, conflicto y navegación sin permisos. | Pendiente |
+| Cierre | Responsables de área | Actualizar asistente-configuracion, consumo por acceso y operación de claves. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
+
+## Texto para los chats
+
+- **Contrato.** «Leé el maestro, ia-p2-proveedores y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
+- **Back.** «Aplicá el contrato para los permisos, las reservas y los proveedores. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».
+- **Front.** «Usá el contrato y las guías admin, flujoorg, flujoplat. Cubrí los estados asignados a P2 en ambos anchos, permisos y errores, preservando los tableros aprobados. Probá también la navegación directa.»
+
+## Revisión y cierre
+
+Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
+
+## Verificación de la etapa
+
+Configurar una cuenta ficticia, simular una prueba facturable y una respuesta tardía, conciliar, entrar como Clara y cambiar a otra organización. Inspeccionar peticiones salientes con dobles en los dos modos.
+
+Usar en el front scripts/test-e2e-real-assistant.mjs, scripts/recorrido-usuario.mjs y scripts/capturar-etapa.mjs. Incorporar antes el mapeo de ia-p2-proveedores a las guías y tableros del inventario, sin asumir que el selector ya admite la clave. Galería a 1440, 390 y 320, con revisión intermedia a 768.
+
+## Relación con otras etapas
+
+Usa 318 con 324/320 según el traspaso. Entrega control de gasto y privacidad a P3–P6. El permiso de uso financiero puede salir solo. Prepago espera reservas y conciliación.
+
+## Cambios al contrato
+
+## Para decidir
+
+Mantener la decisión de prepago sin recarga. Recomiendo habilitar primero las claves de inferencia y después la gestión automatizada al pasar las pruebas de saldo. Alternativa, provisión manual de subclaves con los mismos controles.

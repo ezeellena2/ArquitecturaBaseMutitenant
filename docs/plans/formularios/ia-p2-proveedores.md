@@ -1,0 +1,67 @@
+# P2 · Proveedores, privacidad y consumo · Especificación
+
+**Estado:** pendiente · propuesta de diseño. [Plan](../2026-12-18-ia-p2-proveedores.md) · [Plan maestro](../2026-12-18-ia-plan-maestro.md).
+
+## Qué leer ✓
+
+[Configuración](../../features/asistente-configuracion.md), [costos y controles](../2026-12-17-ia-empresas.md#costos-de-openrouter-y-proveedores-directos), [matriz original](ia-empresas.md) y [318](ampliaciones-traspaso-22.md). Aplicar el contrato común del maestro y la [guía de desarrollo](../../guides/nuevo-desarrollo.md).
+
+## Qué se construye
+
+Elegir modelo, origen de fondos y privacidad, con gasto controlado por organización.
+
+Ya hay proveedor, clave propia o de Plataforma, topes locales y consumos. AssistantUsagePolicy y la navegación de Uso requieren revisar la dependencia de assistant.configure. Un tope mensual local y los créditos disponibles en el proveedor representan magnitudes diferentes.
+
+## Pantallas ✓
+
+Priorizar T22R-Proveedor y Modelos. Integrar privacidad, destinos, prueba, clave protegida, gasto por canal y motivo, hora y fuente del último dato, tope, reservado, liquidado, estimación, saldo externo desconocido o pendiente. En Solo consumo ocultar configuración, claves, cambios de topes y actualización remota.
+
+Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · admin, flujoorg, flujoplat.
+
+## Contrato ✓
+
+Conservar GET y PUT de assistant/settings, checks y seguimiento por requestId del anexo. GET assistant/usage y detalle por acceso, período y página. POST assistant/usage/refresh solo con permiso de administración, idempotente y limitado. El DTO de gasto excluye textos, credenciales y referencias reutilizables.
+
+La política resuelve titular, canal, propósito, proveedor, modelo/versionado, destino permitido, modalidad de privacidad y origen de pago. Clave de inferencia propia o administrada por Plataforma, separada de gestión. Una modalidad por organización cubre todas sus empresas. Recomendación conversacional con consentimiento y campos aprobados por destino. Estricta entrega al modelo solo pregunta y estructura autorizada. Aplicar a respuestas, resúmenes, títulos, errores, reintentos e historial.
+
+**Separación de permisos.** Reutilizar `/api/organization/assistant/usage` y `/api/platform/assistant/usage`. Devolver período, moneda, consumo, reservado, pendiente, fuente, última actualización y tope. Un dato ausente se informa como desconocido. Probar que el acceso de solo consumo tampoco permite entrar por URL a ajustes o refrescar la cuenta del proveedor. La prueba de clave debe responder compatibilidad por propósito sin devolver su valor.
+
+## Datos ✓
+
+Extender AssistantBudgetMonth y libro de consumo. Identificar titular, turno, propósito, intento, clave/versionado, moneda ISO, tarifa, reserva, importe técnico y referencia. Proteger secretos, rotar sin perder trazabilidad y separar cuenta de operador. Usar Money y decimal. Paginación y agregados por período. Nunca sumar liquidación a su estimación.
+
+## Pasos ✓
+
+1. Conservar Anthropic y el circuito de voz. Incorporar primero chat OpenAI y después Gemini en 318. Añadir OpenRouter con destino fijo y lista explícita de rutas y modelos compatibles. Probar capacidades, herramientas, límites, audio y privacidad por combinación. Sin sustitución silenciosa de proveedor, clave o modelo.
+2. Mantener cuenta propia de organización o Plataforma. Para prepago de Plataforma usar clave separada por organización y recarga automática desactivada. No mostrar el saldo común como saldo individual. Si no puede verificarse la política o el crédito, bloquear ese modo y mostrar el motivo.
+3. Antes de llamar reservar atómicamente el máximo por titular y, en prepago compartido, también contra disponibilidad global. Si hay bases distintas, asegurar ambas reservas por la misma operación y compensar reservas huérfanas antes de reusar saldo. Salir de transacción antes de llamar. Liquidar una vez, mantener incierto ante corte y conciliar por referencia. Contemplar caché, herramientas facturadas, reintentos, devoluciones y errores cobrados.
+4. Clara ve consumo y topes sin tocar configuración. El operador ve su agregado con permiso individual. La llamada directa a /mcp usa cuota de integración. Solo se registra inferencia propia cuando el sistema realmente invoca un modelo.
+
+## Acciones del asistente ✓
+
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|
+| Configurar y probar proveedor | assistant.configure o administración de Plataforma propia | Pantalla y confirmación de prueba facturable | Sin reporte de claves | Prohibido | Proveedor · rotación |
+| Consultar uso y detalle | assistant.configure o assistant.usage.read propuesto, platform.assistant.read separado | Solo lectura de pantalla | Agregado restringido, sin texto libre | Sin exposición | Uso · acceso directo |
+| Refrescar o conciliar | Configurador o servicio con titular resuelto | Confirmar actualización, sin recarga | Movimiento técnico interno | Sin exposición | Fondos · duplicado |
+| Aplicar política al turno | Usuario habilitado y destino aprobado | Consentimiento administrativo | Detalle mínimo según modo | P5/P6 aplican restricción | Privacidad · inspeccionar salida |
+
+## Qué verificar al arrancar ✓
+
+Contrastar OrganizationAssistantUsageController, AssistantUsagePolicy, AssistantUsageReader, registration.ts y semántica de permisos implícitos. Preservar acceso de configuradores. El nuevo permiso aislado no concede uso del chat. Confirmar tarifas y retención vigentes antes de habilitar un proveedor.
+
+## Decisiones tomadas
+
+Privacidad única para la organización, consulta de gasto independiente y opción de prepago sin recarga automática o cuenta propia. Las alternativas de producto siguen en [Para decidir](../2026-12-18-ia-p2-proveedores.md#para-decidir).
+
+## Fuera de esta etapa
+
+Facturar o revender créditos, recargar automáticamente, mover fondos reales en pruebas o garantizar un saldo externo que el proveedor no informa.
+
+## Cómo se cierra ✓
+
+Configurar una cuenta ficticia, simular una prueba facturable y una respuesta tardía, conciliar, entrar como Clara y cambiar a otra organización. Inspeccionar peticiones salientes con dobles en los dos modos. Aplicar los controles de regresión del maestro y trasladar a documentación vigente únicamente lo comprobado.
+
+## Requisitos previos
+
+Usa 318 con 324/320 según el traspaso. Entrega control de gasto y privacidad a P3–P6. El permiso de uso financiero puede salir solo. Prepago espera reservas y conciliación.

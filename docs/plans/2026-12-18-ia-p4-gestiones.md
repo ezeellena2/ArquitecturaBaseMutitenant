@@ -1,0 +1,54 @@
+# P4 · Identidad y gestiones guiadas
+
+**Estado:** pendiente · propuesta sin autorización de implementación. [Plan maestro](2026-12-18-ia-plan-maestro.md).
+
+**Spec:** [P4 · contrato y escenarios](formularios/ia-p4-gestiones.md)
+
+Completar una gestión y consultar datos propios con identidad comprobada. Alcance original · IA-06 · A3 y A4.
+
+## Forma de trabajo
+
+Tras autorización, contrato primero y luego back y front en paralelo. Seguir las cinco fases de [conducción](../guides/conducir-una-etapa.md) y los dos hitos del maestro. Cada tarea lleva test dirigido y build del repo afectado. Referencias de partida · IStructuredContactSource y AgentTestPanel.
+
+## Contrato
+
+Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
+
+## Tareas
+
+| ID | Responsable | Trabajo y prueba de aceptación | Estado |
+|---|---|---|---|
+| K0 | Contrato | Revisar decisión 317, 321, IStructuredContactSource, límites de Formularios y WhatsApp, consentimiento y disponibilidad del portal. Identificar qué fuente puede demostrar titularidad. Verificar que la API de Persona no depende de permiso Business. | Pendiente |
+| K1 | Contrato y diseño | Validar la matriz por operación y las diferencias con el código y los lienzos aprobados. Registrar diferencias antes de dividir trabajo. | Pendiente |
+| Vínculo | Back A3 | En identidad, puertos del núcleo y adaptadores WhatsApp implementar desafío de uso único. Prueba de integración con dos consumidores, número reciclado, acceso Business, dos réplicas y expiración simultánea. | Pendiente |
+| Lectura | Back A3 | En servicio dueño del dato y AssistantToolResolver validar titular antes y después de leer. Probar IDs iguales en dos empresas, vínculo revocado, portal apagado y acceso por operador sin permiso. | Pendiente |
+| Flujo | Back A4 | En Modules/Forms y puertos existentes modelar 317 por versión. Probar salto condicional, corrección, baja, cancelación, salida humana y reanudación sin dependencia directa entre módulos. | Pendiente |
+| Entrega | Back y front | Reusar confirmación, idempotencia, StoredFiles y recibo. Probar dos confirmaciones, corte al enviar, archivo ajeno, plantilla fuera de ventana y módulo retirado sin perder la gestión ya guardada. | Pendiente |
+| Portal | Front A3/A4 | En portal personal, src/modules/whatsapp y formularios representar los estados de la spec. Probar cambio de cuenta, volver sin sesión, rechazo, lectura mínima y continuidad sin revelar datos a la bandeja. | Pendiente |
+| Cierre | Responsables de área | Actualizar formularios-integracion, formularios-personas, whatsapp-privacidad y ayuda de la persona. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
+
+## Texto para los chats
+
+- **Contrato.** «Leé el maestro, ia-p4-gestiones y sus referencias. Confirmá K0 y K1 del tramo autorizado. Detené solo el tramo sin evidencia o decisión, sin ampliar alcance».
+- **Back.** «Aplicá el contrato para la identidad y las gestiones con Forms. Seguí las filas de back y compartidas. Probá denegación y recuperación en la capa dueña. No uses proveedores reales sin permiso».
+- **Front.** «Usá el contrato y las guías agente, atencion. Cubrí los estados asignados a P4 en ambos anchos, permisos y errores, preservando los tableros aprobados. Probá también la navegación directa.»
+
+## Revisión y cierre
+
+Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
+
+## Verificación de la etapa
+
+Completar dos gestiones, una por texto y otra con adjunto. Reutilizar el enlace desde otra cuenta, vencer durante la consulta y pedir una persona. Validar un único recibo tras una reentrega y ausencia de respuestas privadas en el pase.
+
+Usar en el front scripts/test-e2e-real-assistant.mjs, scripts/recorrido-usuario.mjs y scripts/capturar-etapa.mjs. Incorporar antes el mapeo de ia-p4-gestiones a las guías y tableros del inventario, sin asumir que el selector ya admite la clave. Galería a 1440, 390 y 320, con revisión intermedia a 768.
+
+## Relación con otras etapas
+
+Usa P3 para pausa y continuidad, 317 después de 321 en el orden aprobado. Puede usar Anthropic dentro de ventana. Lecturas de origen externo solo tras P5/P6 y habilitación expresa de una operación por titular.
+
+## Cambios al contrato
+
+## Para decidir
+
+Recomiendo verificar solo al solicitar datos privados y resolver en portal lo sensible. Alternativa inicial, asistencia pública y derivación hasta disponer de un vínculo verificable. Definir por operación qué respuesta puede mostrarse en el canal.
