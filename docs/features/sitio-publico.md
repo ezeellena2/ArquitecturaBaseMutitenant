@@ -4,6 +4,8 @@
 
 Lo que ve cualquiera, sin entrar: la página de una organización en su subdominio `<slug>.<host del issuer>` (con el esquema y el puerto de `Authentication:Issuer`) y el directorio de organizaciones del dominio principal. El host resuelve solo lo público: nunca da acceso a la organización ni cambia el `tenant_id` del token. La edición y la publicación están en [organizaciones](organizaciones.md#página-pública); el manual, en [Página pública](../manual/organizacion/pagina-publica.mdx).
 
+Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/cc7364c9bd90d1eb0a8e05506f8d549f931ab23c/docs/design/estudio/inventario-v5.md#v5d) están en revisión de diseño. El retorno a resultados desde el sitio y la navegación entre documentos se evalúan en el [plan de modernización](../plans/2026-12-16-modernizacion-visual.md#v5-por-tarea-y-acceso). Esta ficha describe el comportamiento actual.
+
 ## Resolución del subdominio
 
 - `PublicSiteResolutionMiddleware` acepta exactamente una etiqueta válida sobre el host y el puerto del issuer, sin distinguir mayúsculas, y llena `IPublicSiteContext` (`BusinessTenantId`, `Slug`) solo cuando la ruta declara `[PublicSite]`.
