@@ -43,7 +43,8 @@ test('validación distingue mensajes literales, recursos y validadores de la ent
   assert.deepEqual(revisar('return await service.ValidateAsync(request,ct);'), []);
   assert.deepEqual(revisar('class X(IValidator<AltaRequest> val);',servicio), [['validacion',true,1]]);
   assert.deepEqual(revisar('var val = new AltaRequestValidator();',servicio), [['validacion',false,1]]);
-  assert.deepEqual(revisar('class X(IEnumerable<IValidator<AltaRequest>> validators) : IAssistantActionPreparationSource;',servicio), []);
+  assert.deepEqual(revisar('class X(IEnumerable<IValidator<AltaRequest>> validators) : IAssistantActionPreparationSource;',servicio),
+    [['capas-y-flujo',true,1]]);
   assert.deepEqual(revisar('new ReportQueryValidator(dataset);',servicio), []);
   assert.deepEqual(revisar('await validator.ValidateAsync(request,ct);',servicio), []);
 });
