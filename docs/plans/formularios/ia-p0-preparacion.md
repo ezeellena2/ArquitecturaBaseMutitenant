@@ -14,6 +14,8 @@ Antigravity detectó H-03 y H-09. El ensayo de DAB 2.1.7 con LocalDB midió medi
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdMapa e IdAutorizar, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Usar el inventario completo del maestro. Contrastar cada pareja con T22R, BX, V1E, V2G, V3A y canvas-mcp.json. Presentar solo diferencias en el Estudio. Faltantes a resolver antes de la tarea afectada incluyen elección de empresa en Internos, desafío personal, ayuda a demanda y decisión de canal estricto.
@@ -21,6 +23,8 @@ Usar el inventario completo del maestro. Contrastar cada pareja con T22R, BX, V1
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, constructor, mcp, dueno, empleado, admin, flujoorg, flujoplat, datosorg, datosplat, atencion, operador, agente.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Inventariar las relaciones entre cuenta, acceso, miembro, rol, empresa y credencial. Contrastar SystemRoles, ActiveMemberPhoneReader, IntegrationCredentialAuthenticationHandler y el vínculo de historial. No dar por cubierto B2C con RunForLinkedAccountAsync. Registrar incompatibilidades por cliente y las diferencias que exijan ADR. El inventario de canales distingue cliente externo, proveedor del modelo y transporte. H01 clasifica concesiones y actividad.
 
 **Coordinación de canales.** Antes de K1 inventariar por área API, lectura, propuesta, reporte, publicación y ayuda. Separar disponible, pendiente y exclusión justificada. Contrastar AssistantHome y useAssistantSession con SendAssistantMessageRequest. Hoy faltan referencias estructuradas de pantalla. Probar el recorrido con dobles y el módulo de IA desactivado. Ninguna comparación de SQL u OAuth bloquea la ficha de Roles.
 
@@ -53,6 +57,7 @@ Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar 
 | Ensayar autorización | Usuarios ficticios y cliente registrado | Consentimiento explícito | Sin lectura de negocio | Recurso de prueba | OAuth · audiencia errónea |
 | Revisar diseños y cobertura | Diseño y responsables técnicos | Sin acción | Solo artefactos versionados | Sin exposición | Mapa · detectar omisión |
 | Inventariar pantallas y capacidades | Diseño y equipo técnico por acceso | Sin efectos | Material ficticio y manual aprobado | Auditar listas permitidas | Mapa de contexto · Ausencia de par o fuente |
+| Verificar cliente y actor | Solo laboratorio y cuentas de prueba | Consentimiento de ejemplo | Sin historial real | Recurso de prueba | Base de identidad · Otro emisor o audiencia |
 
 ## Qué verificar al arrancar ✓
 

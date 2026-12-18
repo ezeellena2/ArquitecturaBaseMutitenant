@@ -14,6 +14,8 @@ El servidor técnico de organización existe. Conectar servidores de terceros es
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdAutorizar, IdConexion, IdPolitica e IdCorte, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxOrigen. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, externos, vía, puente, destino, método, identidad, catálogo, asistentes, simulación y estado. Conservar canvas-mcp.json para KAN-476. Integrar en la administración existente, con guía de URL y comprobación desde el cliente.
@@ -21,6 +23,8 @@ Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, ex
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, flujoorg, flujoplat.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Garantizar tres rutas independientes. Entrada personal con el ingreso del portal y consentimiento revocable. Entrada de servicio con credencial técnica y permisos propios. Salida con credencial del titular externo comprobado o servicio habilitado para esa finalidad. Un cliente externo no hereda la cuenta del operador o creador. El token del portal no se acepta en /mcp. Cuando una consulta represente a la persona y el proveedor no permita limitar por titular, denegar. Listar solo clientes verificados en K0 como conectables. Desconectar localmente aun sin confirmación externa.
 
 **Coordinación de canales.** Resolver “buscá las tareas abiertas” entre sistema propio y MCP externo. Si no hay origen inequívoco, preguntar antes de transmitir. Mostrar el origen elegido. El servicio propio se invoca en proceso. Los clientes de /mcp usan su identidad y catálogo, sin heredar pestaña ni historial web. Las publicaciones de P6 restringen ese catálogo. Aplicar la misma revisión a HTTPS y puente local cuando esté habilitado. Un fallo externo nunca habilita otra identidad ni origen. No copiar al siguiente proveedor la respuesta del anterior.
 
@@ -52,6 +56,7 @@ Guardar referencias protegidas a credenciales por titular y destino, método, pe
 | Vincular identidad y ejecutar | Titular, asistente asignado y permiso vigente | Consentimiento personal o servicio explícito | Evidencia acotada, sin dataset | Solo salida | Método · vínculo ausente |
 | Emparejar y revocar puente | Administrador del origen y equipo autorizado | Aprobación local y del ámbito | Solo estado | Sin publicar el puente | Local · suplantación |
 | Elegir origen y ejecutar | Cliente o asistente autorizado para esa fuente | Aclarar destino ambiguo | Solo el origen elegido | Listar e invocar por concesión | Resolución · Conector retirado o suplantado |
+| Autorizar cliente y retirar permiso | Titular o gestor de la política en su propio ámbito | Mostrar empresa, permisos, vencimiento y consecuencias | Actividad depurada sin credenciales | Delegación sin reenvío de tokens | Delegación por cliente · No sustituir por cuenta técnica |
 
 ## Qué verificar al arrancar ✓
 

@@ -14,6 +14,8 @@ Las fuentes IReadCapabilitySource, IReportDatasetSource e IAssistantActionSource
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdCuenta, IdPolitica e IdOperador, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxRol y CtxLista. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Inicio conserva hilo, tarjetas, acciones, fuentes, tablas, paginado, audio y recuperación. Reusar AssistantWorkspace y AssistantThread. En Internos mostrar solo las empresas elegibles y cómo cambiar. ConversarMCP y DetalleUsoMCP se integran con P2 y P5.
@@ -21,6 +23,8 @@ Inicio conserva hilo, tarjetas, acciones, fuentes, tablas, paginado, audio y rec
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · empleado, flujoorg, flujoplat, agente.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Este plan es dueño del contrato de identidad compartido. P1 establece resolución del actor, habilitación del canal, validación del ámbito y decisión de acceso por herramienta. Mi cuenta administra los accesos propios. El administrador de organización solo reduce el conjunto habilitado. No copiar roles al número ni confiar en permisos enviados por un modelo. Exigir actor vigente aun si el turno se inició en otra réplica. La integración de cada protocolo y su interfaz específica pertenecen al plan de ese canal.
 
 **Coordinación de canales.** La web declara la tarea visible. Abrir el panel es local y no dispara una llamada facturable. Para cada mensaje proponer una referencia opcional de versión conocida con pantalla, tipo e identificador opaco del objeto, revisión, filtros tipados, modo de selección e IDs acotados. Los borradores usan una selección de campos consentida aparte. Si falta referencia, Inicio mantiene sus contratos actuales. Una referencia inválida nunca amplía a toda la base. Si la versión del servidor no soporta este alcance, deshabilitar el envío contextual.
 
@@ -58,6 +62,7 @@ Reutilizar conversación, turno, propuesta, catálogo y registro de consumo. Sep
 | Proponer users.invite@1 | Permiso real de invitar y alcance vigente | Confirmar en Usuarios | Sin dataset de escritura | Solo propuesta si se autoriza P5 | Acciones · doble confirmación |
 | Registrar capacidad y reporte | Módulo dueño y permiso original | Alta por desarrollo del módulo | Dataset tipado cuando aplica | Elegibilidad explícita | Catálogo · fuente nueva |
 | Resolver pantalla, filtros y selección | Usuario con módulo y permiso del objeto | Mostrar alcance antes de preparar cambios | Releer universo acotado por servidor | No transferir al cliente por defecto | Referencia · Filtro y selección discrepantes |
+| Consultar y revocar vínculos personales | Cuenta activa y titular de la concesión | Revisión y revocación expresa en Seguridad | Metadatos propios paginados | Sin inventario de otras autorizaciones | Autorización · Revocar una conexión y preservar otra |
 
 ## Qué verificar al arrancar ✓
 

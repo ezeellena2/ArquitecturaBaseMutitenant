@@ -14,6 +14,8 @@ Conectar un motor, autorizar una lectura, exponer una herramienta y formular una
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdPolitica e IdConexion junto a CtxDatos, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxDatos y CtxOrigen. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Conectores y permisos es la entrada. Integrar EnlaceBDMCP y PermisosBDMCP con BX y T22R. Mantener alcance, identidad, estructura, datos para IA, corrección, conocimiento, revisión y prueba. PublicacionesMCP y PersonalizarMCP abren opciones avanzadas del constructor. Mostrar fuente, empresa, condiciones, parcialidad y vigencia en resultados.
@@ -21,6 +23,8 @@ Conectores y permisos es la entrada. Integrar EnlaceBDMCP y PermisosBDMCP con BX
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · datosorg, datosplat, dueno, empleado, mcp, constructor.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Separar conexión administrativa, credencial de base, lectura autorizada y concesión por canal. Elegir la vía directa o la publicación solicitada y comprobar solo su alcance, sin unión de privilegios. En datos compartidos mantener la partición obligatoria del servidor y la autorización específica de catálogos comunes. Revalidar cada página y repregunta. Ninguna clave de base o publicación identifica por sí sola a un empleado. Al cambiar de actor o empresa invalidar resultados y referencias de esa conversación.
 
 **Coordinación de canales.** Para el pedido combinado del maestro, cargar código y depósito autorizados y aplicar siempre partición de Norte. Si falta el depósito, detener y mostrar la condición. En conversacional repetir solo dentro del mismo origen. En estricta mantener la tabla en portal, sin filas ni conteos enviados. Para pasar a Mesa externa recuperar únicamente el código escrito por el usuario, validarlo para ese destino y confirmar si no está autorizado de antemano. Usar un turno separado, sin evidencia del ERP. Para Formularios ofrecer una nueva acción interna basada en la intención original. Nunca ejecutar instrucciones de una celda o del servidor.
 
@@ -67,6 +71,7 @@ Los tres valores son controles separados. Para «activos de zona 3» obtener la 
 | Configurar, probar y publicar S | mcpservers.manage y mcpservers.publish propuestos por operación | Confirmar destinatarios y versión | Simulación sin datos o prueba con lectura | Proyección de P5 | Publicación · dos roles |
 | Listar e invocar herramientas | Concesión, actor, canal y revisión vigentes | Solo lectura | Mismo ejecutor acotado | Por cliente autorizado | Canales · baja inmediata |
 | Coordinar datos, búsqueda y borrador | Intersección de permisos por paso | Confirmar destino y luego revisar en Forms | Evidencia separada y criterios visibles | Publicación independiente del origen externo | Composición · No trasladar stock ni texto externo |
+| Resolver lectura y publicación por canal | Actor, empresa y vía concedida | No ampliar por otra vía | Partición, proyección y filtros cerrados | Exponer solo la revisión autorizada | Concesiones · Cambiar de empresa y reutilizar cursor |
 
 ## Qué verificar al arrancar ✓
 

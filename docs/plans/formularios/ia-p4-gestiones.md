@@ -14,6 +14,8 @@ RunForLinkedAccountAsync resuelve un miembro de empresa. Ese vínculo no acredit
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdPersona e IdWhatsApp, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxBorrador y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 AtIdentidad, AtConsulta, AtProceso, AtWeb y AtEnsayo. Completar ida y vuelta a portal personal, cuenta equivocada, rechazo, expiración, reintento, asistencia humana, confirmación, comprobante y corrección. Mantener Flow y carga tradicional disponibles.
@@ -21,6 +23,8 @@ AtIdentidad, AtConsulta, AtProceso, AtWeb y AtEnsayo. Completar ida y vuelta a p
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · agente, atencion.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Conservar saludo público, horario y derivación sin exigir registro. Para acciones en nombre del titular resolver la misma cuenta registrada en acceso Persona. La membresía empresarial no concede acceso al objeto personal. Validar titular, operación, conversación y vigencia aun en la segunda consulta. Frente a una cuenta incorrecta, responder de forma uniforme en el canal sin modificar las reglas de identificación del login web. Conservar la atención humana incluso cuando se deniega el acceso privado.
 
 **Coordinación de canales.** Distinguir “cómo agrego un teléfono” de “hacé obligatoria esta pregunta”. La ayuda usa el manual publicado para el acceso actual. Para asistir una edición mostrar antes qué fragmento saldrá. Excluir respuestas, archivos y campos no elegidos. Presentar una diferencia reversible. Aplicar al borrador no publica ni guarda la gestión. Una edición concurrente invalida la propuesta y conserva lo escrito. En Persona consultar exclusivamente el recurso del titular con verificación de P4. Ante cambio a Empresa limpiar la referencia.
 
@@ -50,6 +54,7 @@ Separar desafío efímero protegido, evidencia mínima de confirmación y respue
 | Configurar gestiones | Administración del perfil y formulario habilitado | Confirmación en pantalla | Catálogo publicado | Sin exposición nueva | Flujo · baja de versión |
 | Capturar, corregir y confirmar | Participante autorizado por Forms | Revisión final obligatoria | Recibo propio, reportes existentes sin ampliación | Sin alta automática | Entrega · duplicado |
 | Ayudar a editar una pregunta | Editor con permiso de formulario | Revisar diferencia y aplicar en borrador | Sin respuestas de participantes | No exponer el borrador | Edición asistida · Rechazo y versión anterior |
+| Consultar solicitud propia por canal | Persona registrada y titular comprobada | Confirmación puntual en portal | Mínimo autorizado o detalle en portal | Sin herramienta de búsqueda general | Titularidad · Reutilización desde otra cuenta |
 
 ## Qué verificar al arrancar ✓
 

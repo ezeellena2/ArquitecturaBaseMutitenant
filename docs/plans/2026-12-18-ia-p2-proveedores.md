@@ -12,6 +12,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+Aplicar el [contrato transversal de identidad por canal](formularios/ia-p1-capacidades-parte-identidad.md) en la tarea «Titular».
+
 Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Salida y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
 
 Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
@@ -28,6 +30,7 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 | Privacidad | Back y front B5/F5 | En política de salida y AssistantSettingsEditor probar cambio a estricta a mitad del turno, historial y salida efectiva a cada destino. Bloquear propagación al segundo proveedor. | Pendiente |
 | Panel | Front F5/F6 | En ModelSelect y OrganizationAssistantUsagePage y PlatformAssistantUsagePage probar desglose sin doble conteo, fuente y hora, pendiente, saldo desconocido, presupuesto agotado, conflicto y navegación sin permisos. | Pendiente |
 | Salida | Política y experiencia | En la política de salida y las vistas de Uso distinguir titular, propósito y fuente de cada paso. Inspeccionar el cuerpo exacto en dobles para título, contexto, audio, herramienta y reintento. Verificar que abrir, quitar o cambiar referencia no consume IA. | Pendiente |
+| Titular | Consumo e identidad | Vincular en AssistantUsagePolicy y AssistantUsageService cada reserva al titular, propósito, actor y canal resueltos. Bloquear la siguiente llamada si se revoca el acceso. Liquidar solo las ya realizadas y probar que una clave nunca identifica a la persona. | Pendiente |
 | Cierre | Responsables de área | Actualizar asistente-configuracion, consumo por acceso y operación de claves. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -41,6 +44,8 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Comprobar IdCuenta e IdOperador, junto a CtxCosto en las guías ia-identidad-escritorio e ia-identidad-telefono. Verificar la denegación con permisos retirados en el caso de esta etapa.
 
 Sumar CtxCosto en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 

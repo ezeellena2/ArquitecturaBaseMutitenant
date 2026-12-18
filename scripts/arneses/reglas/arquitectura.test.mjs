@@ -85,8 +85,26 @@ test('contexto del asistente avisa solo al declarar una fuente en líneas nuevas
   for (const source of ['IReadCapabilitySource','IAssistantActionSource','IReportDatasetSource']) {
     const code = 'internal sealed class Fuente : '+source+'\n{ }';
     assert.deepEqual(revisar(servicio,code),[[capas,true,1]]);
+    assert.match(revisarArchivo(servicio,code,'')[0].real,/identidad por canal/);
     assert.deepEqual(revisar(servicio,code,'@@ -2 +2 @@\n-{}\n+{ }'),[]);
     assert.deepEqual(revisar(servicio,'// ejemplo : '+source),[]);
   }
   assert.deepEqual(revisar(servicio,'void Ejecutar(IReadCapabilitySource source) { }'),[]);
 });
+
+test('contexto del asistente distingue una restricción genérica de un parámetro', () => {
+  const codigo = 'abstract class Fuente<T> : IAssistantActionWithoutFieldsSource\n    where T : Tema\n{ }';
+  assert.deepEqual(revisar(servicio,codigo),[[capas,true,1]]);
+  assert.deepEqual(revisar(servicio,'void Ejecutar(int id, IAssistantActionWithoutFieldsSource where) { }'),[]);
+});
+
+for (const fuente of ['IAssistantActionSaveSource','IAssistantActionPreparationSource','IAssistantActionWithoutFieldsSource']) {
+  test('contexto del asistente avisa al implementar '+fuente, () => {
+    const codigo = 'internal sealed class Fuente : IOtra,\n    '+fuente+'\n{ }';
+    assert.deepEqual(revisar(servicio,codigo,'@@ -2 +2 @@\n-    IAnterior\n+    '+fuente),[[capas,true,2]]);
+    assert.deepEqual(revisar(servicio,codigo,'@@ -3 +3 @@\n-{}\n+{ }'),[]);
+    assert.deepEqual(revisar(servicio,'void Ejecutar(int id, '+fuente+' fuente) { }'),[]);
+    assert.deepEqual(revisar(servicio,'// ejemplo : '+fuente),[]);
+    assert.deepEqual(revisar(infra,codigo),[]);
+  });
+}

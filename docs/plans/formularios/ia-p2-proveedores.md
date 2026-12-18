@@ -14,6 +14,8 @@ Ya hay proveedor, clave propia o de Plataforma, topes locales y consumos. Assist
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdCuenta e IdOperador, junto a CtxCosto, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxCosto. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Priorizar T22R-Proveedor y Modelos. Integrar privacidad, destinos, prueba, clave protegida, gasto por canal y motivo, hora y fuente del último dato, tope, reservado, liquidado, estimación, saldo externo desconocido o pendiente. En Solo consumo ocultar configuración, claves, cambios de topes y actualización remota.
@@ -21,6 +23,8 @@ Priorizar T22R-Proveedor y Modelos. Integrar privacidad, destinos, prueba, clave
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · admin, flujoorg, flujoplat.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). El proveedor de IA procesa un pedido permitido. Tener una API key no autoriza a entrar en la aplicación. Distinguir gasto de organización, clave propia y operación exclusiva de Plataforma. Si se retira el permiso durante una respuesta cobrada, descartarla y conciliar el cargo técnico una sola vez. Una lectura MCP directa con modelo del cliente consume su cuota técnica, sin inferencia propia por defecto. Restringir el detalle de actividad a la persona o administrador habilitado.
 
 **Coordinación de canales.** En Solo consumo abrir la vista de diciembre y preguntar por el canal de mayor gasto. Responder con datos permitidos del período. Rechazar el cambio de tope incluso por voz. El operador ve solo su agregado. Tratar filtros y títulos como contenido potencialmente sensible. Aplicar privacidad antes de formar el mensaje y de resumir. Si un modo impide la salida, mostrar el dato localmente o pedir reformular. Un paso con saldo incierto bloquea las siguientes llamadas facturables, preserva el trabajo manual y evita redoblar reservas.
 
@@ -54,6 +58,7 @@ Extender AssistantBudgetMonth y libro de consumo. Identificar titular, turno, pr
 | Refrescar o conciliar | Configurador o servicio con titular resuelto | Confirmar actualización, sin recarga | Movimiento técnico interno | Sin exposición | Fondos · duplicado |
 | Aplicar política al turno | Usuario habilitado y destino aprobado | Consentimiento administrativo | Detalle mínimo según modo | P5/P6 aplican restricción | Privacidad · inspeccionar salida |
 | Explicar consumo visible | Solo consumo o administración del ámbito | Consulta sin cambio de tope | Agregado permitido y fuente | Sin claves ni exportación implícita | Salida · Cambio de permiso durante resumen |
+| Vincular gasto al turno | Titular de pago y consulta de gasto según permiso propio | Sin edición por ver consumo | Período y agregado del ámbito | No revelar usuario o saldo al cliente | Titular · Revocación después de facturar |
 
 ## Qué verificar al arrancar ✓
 

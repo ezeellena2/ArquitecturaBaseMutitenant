@@ -8,6 +8,14 @@ Una empresa configura su asistente y le asigna herramientas. Una persona puede s
 
 Este índice organiza el [diseño original](2026-12-17-ia-empresas.md), la [matriz de permisos](formularios/ia-empresas.md) y los anexos de [atención](formularios/ia-empresas-parte-atencion.md), [MCP](formularios/ia-empresas-parte-mcp.md) y [ejecución](formularios/ia-empresas-parte-ejecucion.md). Conservan casos y restricciones. Para repartir trabajo prevalece P0–P7. Rigen las decisiones aprobadas, ADR y orden de la hoja de ruta. Una propuesta de auditoría no cambia una decisión de producto.
 
+## Identidad y permisos por canal
+
+**Plataforma** opera el sistema. Cada **organización** es un cliente y puede tener varias **empresas** independientes. Administrar el servicio no concede acceso al negocio. La misma cuenta puede actuar como Persona o como miembro de una organización. Los operadores de Plataforma usan cuentas exclusivas.
+
+Toda operación en nombre de una persona exige su cuenta registrada, autenticada y autorizada. El canal solo puede restringir los permisos vigentes. Revalidá antes de descubrir, ejecutar y entregar, incluso si la operación ya estaba en curso. Un contacto, un número agendado o una clave de IA no acreditan identidad. Separar consultas públicas, delegación personal e integraciones técnicas.
+
+P1 define el [contrato común](formularios/ia-p1-capacidades-parte-identidad.md). P0 verifica compatibilidad y P2–P7 aplican y prueban sus límites. Recorré el mapa en [escritorio](http://127.0.0.1:4198/?tablero=IA-IdMapa&marca=generico) o [celular](http://127.0.0.1:4198/?tablero=M-IA-IdMapa&marca=generico).
+
 ## Ocho entregas con un mismo resultado
 
 | Plan | Spec | Alcance previo | Tareas originales | Resultado comprobable |
@@ -49,7 +57,7 @@ Respetar el [orden aprobado del traspaso 22](2026-09-27-plan-de-desarrollo.md#or
 
 **Qué debe ser igual.** Para la misma identidad, contexto, permisos y operación, comparar alcance, valores, fuente, propuesta, validación y efecto. Pueden variar la redacción, la posibilidad de usar voz y la forma de confirmar. En un acceso técnico sin persona respetar el contrato técnico existente y sus exclusiones. En el asistente conversacional una escritura termina en revisión humana. No copiar una sesión entre accesos. Si se requiere conversar con nuestro modelo desde un cliente externo, evaluar por separado una herramienta explícita, con titular, costo, privacidad y protección contra recursión. Nunca invocar otro modelo automáticamente al entrar por MCP.
 
-**Referencia visual elegida.** En [Roles, escritorio](http://127.0.0.1:4197/?tablero=IA-CtxRol&marca=generico) la ficha Vendedores y el panel conviven. La referencia se puede quitar, la respuesta indica su fuente y el cambio se revisa antes de confirmar. En [celular](http://127.0.0.1:4197/?tablero=M-IA-CtxRol&marca=generico) el panel ocupa la pantalla y devuelve a la ficha. La preferencia por esta idea no sustituye la aprobación visual de cada pareja.
+**Referencia visual elegida.** En [Roles, escritorio](http://127.0.0.1:4198/?tablero=IA-CtxRol&marca=generico) la ficha Vendedores y el panel conviven. La referencia se puede quitar, la respuesta indica su fuente y el cambio se revisa antes de confirmar. En [celular](http://127.0.0.1:4198/?tablero=M-IA-CtxRol&marca=generico) el panel ocupa la pantalla y devuelve a la ficha. La preferencia por esta idea no sustituye la aprobación visual de cada pareja.
 
 **Qué sabe de la pantalla.** El marco de la aplicación aporta una referencia por pestaña y por mensaje. El servidor resuelve de nuevo el objeto, la revisión, la empresa y las condiciones permitidas. Distinguir selección, página y universo filtrado. La referencia ayuda a desambiguar y se puede quitar. Un pedido explícito que entra en conflicto requiere aclaración. No se envían capturas, HTML, formularios enteros o credenciales. Al navegar, marcar la respuesta anterior con su origen y descartar propuestas obsoletas. Al cambiar de acceso, revocar permiso o cerrar sesión, limpiar los datos que ya no pueden mostrarse.
 
@@ -129,7 +137,7 @@ R1 corresponde al saludo y audio de P1/P3. R2 a la atención de P3. R3 a identid
 
 ## Inventario de diseño
 
-[Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/estudio/IA-Empresas) y [guías](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/259a285ba6028ee580748350978e1fc50792824b/docs/design/recorridos). Cada sufijo representa IA- y M-IA- en canvas.json. Cada guía tiene ia- como prefijo y las variantes escritorio y telefono. P0 compara y P7 verifica. Son propuestas. Los pares aprobados de T22R conservan su condición, incluidos los cuatro de SQL sujetos a K0.
+[Estudio del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3bc953e2167d5eda6f0b232faf6ea55e71556988/docs/design/estudio/IA-Empresas) y [guías](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3bc953e2167d5eda6f0b232faf6ea55e71556988/docs/design/recorridos). Cada sufijo representa IA- y M-IA- en canvas.json. Cada guía tiene ia- como prefijo y las variantes escritorio y telefono. P0 compara y P7 verifica. Son propuestas. Los pares aprobados de T22R conservan su condición, incluidos los cuatro de SQL sujetos a K0.
 
 | Guía | Responsable | Pares | Pasos en ambos anchos | Sufijos cubiertos |
 |---|---|---:|---:|---|
@@ -148,13 +156,14 @@ R1 corresponde al saludo y audio de P1/P3. R2 a la atención de P3. R3 a identid
 | operador | P3 | 6 | 56 | AtCola, AtResumen, AtAtender, AtAyuda, AtPasar, AtVolver |
 | agente | P3 y P4 | 4 | 40 | AtPerfil, AtProceso, AtEnsayo, AtWeb |
 
-Los 117 pares, 234 tableros, 28 guías y 862 pasos del inventario original se conservan. La [extensión contextual](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/docs/design/estudio/IA-Empresas) agrega una familia.
+Los 117 pares, 234 tableros, 28 guías y 862 pasos del inventario original se conservan. La [extensión contextual](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3bc953e2167d5eda6f0b232faf6ea55e71556988/docs/design/estudio/IA-Empresas) agrega una familia.
 
 | Guía | Responsable | Pares | Pasos en ambos anchos | Sufijos cubiertos |
 |---|---|---:|---:|---|
 | contexto | P0–P7 | 8 | 82 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona |
+| identidad | P0–P7 | 9 | 92 | IdMapa, IdCuenta, IdAutorizar, IdWhatsApp, IdPersona, IdPolitica, IdConexion, IdCorte, IdOperador |
 
-Total de 125 pares, 250 tableros, 30 guías y 944 pasos. [Escritorio](http://127.0.0.1:4197/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4197/?tablero=M-IA-CtxDatos&marca=generico). Los ocho pares nuevos están propuestos, pendientes de aprobación. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, marcas Genérico, Nexobyte, Tower Travel y Del Sud. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
+Total de 134 pares, 268 tableros, 32 guías y 1.036 pasos. [Escritorio](http://127.0.0.1:4198/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4198/?tablero=M-IA-CtxDatos&marca=generico). Los pares nuevos están propuestos, pendientes de aprobación. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, las cuatro marcas del Estudio. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
 
 ## Cierre y regresiones
 
@@ -167,6 +176,7 @@ Total de 125 pares, 250 tableros, 30 guías y 944 pasos. [Escritorio](http://127
 
 | Tema | Recomendación de diseño | Antes de |
 |---|---|---|
+| Identidad | Proponer revocación por vínculo y cierre global explícito por separado. Definir vigencia de WhatsApp y operaciones que exigen reconfirmación en el portal | P1 y P3 |
 | MCP personalizados | Servicio único con publicaciones por alcance y alias opcional si hace falta una URL independiente | P6 Publicación |
 | Ayuda y continuidad | A demanda en nuevas bandejas, apagada o automática a elección. Motivo confirmado y resumen opcional. Definir alcance de atención humana web | P3 Ayuda y Web |
 | OpenRouter | Claves propias y de Plataforma primero. Mantener prepago por organización sin recarga automática y habilitarlo tras conciliación | P2 Fondos |

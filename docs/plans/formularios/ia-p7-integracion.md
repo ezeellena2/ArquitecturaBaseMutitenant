@@ -14,6 +14,8 @@ La aprobación de diseños, la presencia de acciones en el catálogo y las prueb
 
 ## Pantallas ✓
 
+**Identidad por canal.** Las nueve parejas IA-Id y M-IA-Id, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** Las ocho parejas IA-Ctx y M-IA-Ctx. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 Recorridos del maestro con datos ficticios a ambos anchos. Probar navegación por teclado, lectura asistida, vuelta atrás, errores, recuperación y cambio de acceso. Conservar aprobaciones y casos históricos aunque varias escenas desemboquen en la misma pantalla.
@@ -21,6 +23,8 @@ Recorridos del maestro con datos ficticios a ambos anchos. Probar navegación po
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, constructor, mcp, dueno, empleado, admin, flujoorg, flujoplat, datosorg, datosplat, atencion, operador, agente.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Ejecutar la batería para cuenta activa, contacto sin vínculo, cuenta suspendida, rol reducido, empresa distinta, autorización vencida, cliente técnico, operador y titular B2C. Repetir antes de descubrir, después de listar, con respuesta en curso y antes de confirmar. Exigir ausencia de nombres y datos ajenos, cero ejecución posterior al corte y cero efectos duplicados. Si ya hubo una entrega parcial, cesar las siguientes. En la auditoría quedan actor, canal, alcance y decisión sin contenido privado.
 
 **Coordinación de canales.** Tras el paso 12 intercalar la prueba contextual. Abrir el panel desde Roles, quitar contexto, volver y navegar a Invitaciones. Comprobar 12 coincidencias y 2 seleccionadas. Cambiar filtro durante la lectura y revocar permisos en otra réplica. Compartir solo un campo de Forms. Repetir por audio una solicitud interna y continuar con una referencia vencida. Probar el circuito TO-087, respuesta parcial y rechazo de envío al tercero. Cerrar con una capacidad ficticia desconocida, un nuevo MCP compatible y luego retirarlos. Exigir cero cambios de lógica del agente y cero ampliación de permisos entre contextos.
 
@@ -83,6 +87,7 @@ Repetir con el mismo audio reenviado, permiso retirado y confirmación repetida.
 | Intentar cruces y revocaciones | Actor sin acceso o revocado | Cero acciones | Sin filtración | Denegar | Aislamiento · negativos |
 | Suspender, conciliar y recuperar | Responsable de cada módulo | Confirmación operativa vigente | Agregados restringidos | Revocación inmediata | Recuperación · caída |
 | Verificar el circuito contextual | Dos cuentas y dos empresas, Persona y Plataforma | Inspeccionar todos los efectos | Totales y criterios comprobados | Mismos permisos al descubrir e invocar | Regresión contextual · Regresión con motor intacto |
+| Revisar actividad y cortar una operación | Cuenta propia o administrador del ámbito autorizado | Sin revocación por el modelo | Solo actividad correspondiente | Cortar llamadas y renovaciones afectadas | Corte en vuelo · Caída, recuperación y redelivery |
 
 ## Qué verificar al arrancar ✓
 

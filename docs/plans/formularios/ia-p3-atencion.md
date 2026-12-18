@@ -14,6 +14,8 @@ Existen perfiles por equipo, caso general, mensaje de bienvenida, derivación, c
 
 ## Pantallas ✓
 
+**Identidad por canal.** IdWhatsApp, IdCuenta e IdPolitica, en escritorio y celular. Propuesta pendiente de aprobación.
+
 **Contexto.** CtxCanal y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
 
 AtPerfil, AtEnsayo, AtSaludo, AtMotivo, AtEspera, AtCola, AtResumen, AtAtender, AtAyuda, AtPasar, AtVolver y AtWeb. Reusar bandejas, AgentTestPanel y ChatComposer. Mostrar quién atiende, gasto de ensayo, espera real, cancelación y devolución. Reserva de AtProceso para P4.
@@ -21,6 +23,8 @@ AtPerfil, AtEnsayo, AtSaludo, AtMotivo, AtEspera, AtCola, AtResumen, AtAtender, 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · agente, atencion, operador.
 
 ## Contrato ✓
+
+[Identidad por canal](ia-p1-capacidades-parte-identidad.md). Validar el canal receptor y remitente con el mecanismo de entrega de WhatsApp. Resolver el número verificado contra la cuenta activa y su membresía en la organización del canal. Exigir vinculación y habilitación antes de consultar datos internos. Ante múltiples empresas habilitadas preguntar. Al cambiar de empresa recomenzar el contexto de operación. Un contacto importado o una invitación pendiente no acceden. Una persona desconocida solo dispone de atención pública si existe esa bandeja. Un interno sin permiso no se transforma automáticamente en cliente para completar la misma consulta. Confirmar acciones sensibles en portal y dar salida humana.
 
 **Coordinación de canales.** En Internos, “invitá a Martín a Ventas” requiere empresa inequívoca y correo. Preparar la acción y volver al portal para revisar. Para Continuar en WhatsApp proponer un vínculo opaco, de uso único y vencimiento breve, ligado a titular, canal, operación, ámbito y revisión. Verificar de nuevo al canjear. Solo se recupera la referencia elegida, nunca la pestaña activa, el historial web ni un borrador del asesor. Sin vínculo, pedir el dato que falta. La ayuda al asesor queda privada. El pase conserva motivo autorizado y pausa automatización aunque el proveedor esté caído.
 
@@ -51,6 +55,7 @@ Conservar chat y cola existentes, identificador de mensaje, revisión de asignac
 | Tomar, sugerir y enviar | whatsapp.customers o whatsapp.internal, operador platform.whatsapp.attend en su ámbito | Envío manual explícito | Borrador privado, sin reporte | Prohibido | Ayuda · carrera |
 | Transferir y devolver | Asesor habilitado, gestión según operación | Confirmar destinatario o retorno | Historial permitido | Prohibido | Pase · conflicto |
 | Transferir referencia entre canales | Titular comprobado y canal permitido | Elegir qué compartir y aceptar | Releer con permisos actuales | Ningún token en herramientas | Continuidad · Otro destinatario o expiración |
+| Vincular o retirar WhatsApp interno | Cuenta autenticada, número verificado, membresía y empresa válidas | Confirmar vínculo o retiro en Mi cuenta | Alcance elegido y permiso vigente | No transferir sesión por audio | Teléfono · Teléfono reciclado y mensaje en cola |
 
 ## Qué verificar al arrancar ✓
 
