@@ -4,7 +4,7 @@
 
 Lo que ve cualquiera, sin entrar: la página de una organización en su subdominio `<slug>.<host del issuer>` (con el esquema y el puerto de `Authentication:Issuer`) y el directorio de organizaciones del dominio principal. El host resuelve solo lo público: nunca da acceso a la organización ni cambia el `tenant_id` del token. La edición y la publicación están en [organizaciones](organizaciones.md#página-pública); el manual, en [Página pública](../manual/organizacion/pagina-publica.mdx).
 
-Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/cc7364c9bd90d1eb0a8e05506f8d549f931ab23c/docs/design/estudio/inventario-v5.md#v5d) están en revisión de diseño. El retorno a resultados desde el sitio y la navegación entre documentos se evalúan en el [plan de modernización](../plans/2026-12-16-modernizacion-visual.md#v5-por-tarea-y-acceso). Esta ficha describe el comportamiento actual.
+Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e6510115a7f32bdcdf38b185c1114f2878ecc58d/docs/design/estudio/inventario-v5.md#v5d) se aprobaron en diseño el 18/12/2026. La [revisión V5E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e6510115a7f32bdcdf38b185c1114f2878ecc58d/docs/design/estudio/revision-v5.md#h06) documenta diferencias de la maqueta en perfil activo, regreso de lectura y búsqueda paginada. El retorno a resultados desde el sitio y la navegación entre documentos se describen en el [plan de modernización](../plans/2026-12-16-modernizacion-visual.md#v5-por-tarea-y-acceso). Esta ficha describe el comportamiento actual.
 
 ## Resolución del subdominio
 
