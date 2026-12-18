@@ -9,6 +9,8 @@ El plan tiene que poder ejecutarse sin adivinar. Las decisiones de producto las 
 
 ## Qué hacer
 
+Antes de fijar el contrato aplicá [evaluar-alternativas](../evaluar-alternativas/SKILL.md). En K0 anotá la evidencia y en K1 la decisión o prueba pendiente, con el tramo que condiciona. Conservá las decisiones vigentes si no cambiaron sus premisas.
+
 1. **Prepará la spec.** Si falta, creala con [la plantilla](../../../docs/plans/formularios/plantilla.md) y enlazala. Aplicá los [controles de nuevo desarrollo](../../../docs/guides/nuevo-desarrollo.md) y completá la matriz por operación. Corré `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Comprobá que el detector incluye la clave, la spec y sus partes. Si las omite, registrá la brecha y asigná la corrección con su prueba antes de acreditar la etapa. Resolvé los hallazgos propios.
 2. **Leé las fuentes:**
    - la spec de la etapa en `docs/plans/formularios/`, empezando por su sección «Qué leer»;

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evaluar alternativas técnicas"
+  short_description: "Comparar arquitectura, librerías y costo antes de programar"
+  default_prompt: "Usá $evaluar-alternativas para revisar este plan y recomendar qué reutilizar y qué conviene probar antes de programar."

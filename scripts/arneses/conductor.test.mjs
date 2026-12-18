@@ -154,7 +154,8 @@ test('conductor: una tarea con riesgo commitea como una sin riesgo, sin revisió
   for (const id of ['B1', 'B2']) {
     const prompt = promptDe(llamadas, `${id} · programa`);
     assert.match(prompt, new RegExp(`Commiteá cada parte coherente y verificada con la línea «Tarea: prueba/${id}»`));
-    assert.match(prompt, /Código primero/);
+    assert.match(prompt, /Antes de editar cada tarea[\s\S]*docs\/rules[\s\S]*prueba dirigida[\s\S]*Código primero/);
+    assert.match(prompt, /evaluar-alternativas/);
     assert.doesNotMatch(prompt, /NO commitees|lleva revisión adversarial/);
     assert.match(prompt, /la revisión adversarial antes del commit: eso cambió el 2026-11-26 y no se hace/, 'lo que el plan pide por tarea quedó sin efecto');
     assert.match(prompt, /Tampoco corrés el E2E real, la galería ni el recorrido/);

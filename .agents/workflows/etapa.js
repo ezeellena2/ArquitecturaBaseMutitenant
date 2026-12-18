@@ -600,6 +600,7 @@ ${t.texto}
 """
 Sus pasos, archivos y tests están en la spec que nombra el plan. Ya están commiteadas: ${ctx.hechas()}. Lo que el texto dice de avisarle a la Guía o de esperarla lo resuelve el conductor: no esperes a nadie, no avises y no hagas otra tarea.
 ${mapa}${cambios}${sigue}
+Antes de editar cada tarea, también al retomarla, cruzá sus rutas con AGENTS.md raíz y de carpeta, las fichas vigentes de docs/rules de cada repo afectado, la spec y sus anexos. Identificá qué regla cubre cada riesgo, el ejemplo real que vas a reutilizar, la prueba dirigida existente o faltante y qué exige revisión manual. Si cambia el alcance repetí solo para lo nuevo. Aplicá la decisión técnica del plan. Si falta o cambió una premisa relevante usá .agents/skills/evaluar-alternativas/SKILL.md del back antes de incorporar tecnología. No reabras decisiones vigentes. En verificacion resumí regla, prueba y resultado o pendiente.
 El texto del chat y el plan pueden pedir, por tarea, los tests rápidos enteros, la integración de las áreas o la revisión adversarial antes del commit: eso cambió el 2026-11-26 y no se hace. Tampoco corrés el E2E real, la galería ni el recorrido: desde el 2026-11-27 corren una vez, en la verificación de la etapa, después del código listo. Vale lo de abajo.
 
 Cómo trabajás:

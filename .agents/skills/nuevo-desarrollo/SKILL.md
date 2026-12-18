@@ -30,6 +30,8 @@ Recorré las preguntas de la guía y la tabla «Si vas a…» de cada repo. Leé
 
 ## 3. Controles que se deciden antes del contrato
 
+Aplicá [evaluar-alternativas](../evaluar-alternativas/SKILL.md) antes de fijar tecnología o arquitectura. Al ejecutar cada tarea, incluso al retomarla, contrastá rutas y riesgos con las fichas vigentes. Identificá qué prueba dirigida fallaría si se rompe la regla y qué queda para revisión humana. Reutilizá la decisión del plan si sigue vigente.
+
 Para cada operación completá la [matriz de la guía](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación). Asigná a cada control una tarea y una prueba. Si un control no aplica, explicá por qué.
 
 - **Límites de auditoría.** Cruzá cada operación con los [límites aprobados](../../../docs/operations/auditoria-tecnica.md#límites-aprobados) de A04.2–4, A11.4, A12.4, A15.4 y A16.3–4. La fuente ejecutable es [limites.mjs](../../../scripts/auditoria/limites.mjs). En la spec indicá el perfil, la muestra reproducible, la unidad, el riesgo y quién verifica cada resultado. Considerá plazos de avisos y licencias al incorporar componentes, carga de 50 operadores, ciclos de navegación, recuperación, alertas, margen de capacidad y costo por volumen. Usá los límites vigentes sin volver a decidirlos en cada desarrollo.
