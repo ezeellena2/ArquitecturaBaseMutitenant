@@ -12,6 +12,8 @@ Preparación documental y pruebas aisladas cuando se autoricen. Cada prueba tien
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Mapa de contexto y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 El protocolo de cada comparación y los criterios de rechazo están en la spec. El resultado no autoriza implementación.
 
 ## Tareas
@@ -20,12 +22,13 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 |---|---|---|---|
 | K0 | Contrato | Comparar los SHA del informe con main, cotejar contratos, inventario del front y dependencias del coordinador. Confirmar qué K0 ya tiene evidencia reproducible y autorización para cada entorno. | Pendiente |
 | K1 | Contrato y diseño | Fijar el protocolo y los umbrales antes de medir. Registrar diferencias antes de dividir trabajo. | Pendiente |
-| Mapa | Diseño · front | En docs/design/estudio y recorridos vincular cada estado con conservar, integrar o reemplazar y destino equivalente. Comprobar 117 pares, 862 pasos y aprobación de diferencias. No borrar referencias. | Pendiente |
+| Mapa | Diseño · front | En docs/design/estudio y recorridos vincular cada estado con conservar, integrar o reemplazar y destino equivalente. Comprobar 125 pares, 944 pasos y aprobación de diferencias. No borrar referencias. | Pendiente |
 | Control | Back · herramientas | En scripts/arneses/alinear-etapas y conformidad cubrir claves IA, anexos y ambos anchos. Al aprobar cada etapa, registrar clave y dependencias y actualizar nombre, enlaces y selección de la spec según el maestro. Probar spec ausente, vínculo roto y tablero móvil faltante sin falsos positivos en FRM/WA. H-09. | Pendiente |
 | Datos | Back · arquitectura | En el inventario H01 de E10-H clasificar datos de P1–P6, secretos, reservas y evidencias. Revisar H07 para entrega, reintento y cambio de destino. Probar que la recuperación usa el destino vigente. | Pendiente |
 | SQL | Back · K0-SQL | KAN-477 y KAN-784 en laboratorio descartable. Ejecutar pasos 1–3 y comparar con consulta de control. Emitir ADR para 322 solo con aislamiento, exactitud, costo y latencia aceptados. Si falla, bloquear solo la variante afectada. | Pendiente |
 | OAuth | Back y front · K0-OAuth-MCP | Ensayar paso 4 con entorno de identidad separado. Confirmar matriz cliente × método × acceso, consentimiento y revocación. Un fallo conserva la vía técnica admitida. | Pendiente |
 | Salida | Contrato y diseño | Consolidar resultados en ADR, contrato y diferencias de los tableros afectados. Verificar que cada decisión libera únicamente las tareas correspondientes. | Pendiente |
+| Mapa de contexto | Diseño y arquitectura | Clasificar pantallas por acceso y módulo, con fuente aprobada, permiso, operación, referencia, manual y retorno. Conservar cada guía anterior. Revisar las ocho parejas nuevas, los 41 estados y las cuatro marcas. | Pendiente |
 | Cierre | Responsables de área | Actualizar decisiones, guía de túnel y guía de desarrollo. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -39,6 +42,8 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). Una prueba inconclusa sigue pendiente.
 
 ## Verificación de la etapa
+
+Sumar CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos y CtxPersona en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Reproducir fallo de aislamiento, cliente delegado incompatible y referencia móvil rota. El control detiene la entrega afectada y conserva disponibles las demás.
 

@@ -14,11 +14,15 @@ La aprobación de diseños, la presencia de acciones en el catálogo y las prueb
 
 ## Pantallas ✓
 
+**Contexto.** Las ocho parejas IA-Ctx y M-IA-Ctx. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 Recorridos del maestro con datos ficticios a ambos anchos. Probar navegación por teclado, lectura asistida, vuelta atrás, errores, recuperación y cambio de acceso. Conservar aprobaciones y casos históricos aunque varias escenas desemboquen en la misma pantalla.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, constructor, mcp, dueno, empleado, admin, flujoorg, flujoplat, datosorg, datosplat, atencion, operador, agente.
 
 ## Contrato ✓
+
+**Coordinación de canales.** Tras el paso 12 intercalar la prueba contextual. Abrir el panel desde Roles, quitar contexto, volver y navegar a Invitaciones. Comprobar 12 coincidencias y 2 seleccionadas. Cambiar filtro durante la lectura y revocar permisos en otra réplica. Compartir solo un campo de Forms. Repetir por audio una solicitud interna y continuar con una referencia vencida. Probar el circuito TO-087, respuesta parcial y rechazo de envío al tercero. Cerrar con una capacidad ficticia desconocida, un nuevo MCP compatible y luego retirarlos. Exigir cero cambios de lógica del agente y cero ampliación de permisos entre contextos.
 
 Consumir contratos públicos de cada entrega sin crear APIs de verificación en producción. Cada caso identifica actor, organización, empresa, canal, estado anterior, operación, respuesta visible, efecto persistente permitido y efecto prohibido. Deshabilitar por capacidad, proveedor, cliente u origen. Los datos y configuraciones previos siguen accesibles conforme a permisos.
 
@@ -49,6 +53,20 @@ Grupo Delta con Norte y Sur, Vecina con Centro e identificadores repetidos. Luc�
 17. Cambiar a estricta y repetir desde Inicio, WhatsApp y cliente externo. Inspeccionar las solicitudes reales del doble y el historial para detectar salidas indebidas.
 18. Clara comprueba gasto por canal sin editar. Martín verifica agregado propio sin leer filas ni mensajes. Reconciliar intento incierto y retirar un módulo.
 
+### Misma intención desde los canales habilitados
+
+Usar el rol Vendedores de la maqueta como prueba sintética. Preguntar «¿Por qué este rol no puede consultar costos?» y después «prepará el cambio». La aplicación de referencia no necesita incorporar un módulo comercial para la prueba.
+
+| Entrada | Información que se espera | Veredicto |
+|---|---|---|
+| Ficha en la web, con audio y con texto | Referencia de rol y versión | Mismo permiso desactivado, misma fuente y revisión en Roles |
+| Inicio sin pantalla | Falta el rol | Pregunta por el rol, sin seleccionar el último de otra pestaña |
+| WhatsApp Internos | Voz transcripta, cuenta verificada y empresa | Pregunta por el alcance faltante. Ofrece revisión autenticada en portal si está habilitada |
+| Cliente personal conectado a /mcp | Alcance delegado equivalente, rol explícito | Misma lectura si está publicada. No accede a la sesión web. Si falta la capacidad, se deniega también por invocación directa |
+| Persona, otra organización o conexión revocada | Ámbito ajeno | No descubre ni ejecuta, no expone el nombre del rol ni los usuarios |
+
+Repetir con el mismo audio reenviado, permiso retirado y confirmación repetida. Medir llamadas de modelo, lecturas SQL, tiempo de conexión retenida, espera en cola y efectos por turno con dobles. Comparar 1, 10 y 100 filas por página sin aumentar las consultas una por fila. Exigir cero sondeos nuevos en reposo, cero llamadas a nuestro modelo por una lectura MCP directa y una sola operación de guardado tras la confirmación válida. Ejecutar con cada modelo aprobado para herramientas y documentar diferencias sin fallback silencioso.
+
 ### Casos que impiden habilitar
 
 - Forzar otra empresa por argumento, sesión o cursor no produce consulta a su túnel. Recurso de otra organización devuelve 404 sin revelar nombres. Un token de audiencia equivocada falla autenticación.
@@ -64,6 +82,7 @@ Grupo Delta con Norte y Sur, Vecina con Centro e identificadores repetidos. Luc�
 | Recorrer canales y administración | Permisos reales de P1–P6 | Confirmaciones originales | Solo datos sintéticos | Clientes acotados | Integral · pasos 1–18 |
 | Intentar cruces y revocaciones | Actor sin acceso o revocado | Cero acciones | Sin filtración | Denegar | Aislamiento · negativos |
 | Suspender, conciliar y recuperar | Responsable de cada módulo | Confirmación operativa vigente | Agregados restringidos | Revocación inmediata | Recuperación · caída |
+| Verificar el circuito contextual | Dos cuentas y dos empresas, Persona y Plataforma | Inspeccionar todos los efectos | Totales y criterios comprobados | Mismos permisos al descubrir e invocar | Regresión contextual · Regresión con motor intacto |
 
 ## Qué verificar al arrancar ✓
 

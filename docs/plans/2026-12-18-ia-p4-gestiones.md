@@ -12,6 +12,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Edición asistida y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
 
 ## Tareas
@@ -25,6 +27,7 @@ Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el 
 | Flujo | Back A4 | En Modules/Forms y puertos existentes modelar 317 por versión. Probar salto condicional, corrección, baja, cancelación, salida humana y reanudación sin dependencia directa entre módulos. | Pendiente |
 | Entrega | Back y front | Reusar confirmación, idempotencia, StoredFiles y recibo. Probar dos confirmaciones, corte al enviar, archivo ajeno, plantilla fuera de ventana y módulo retirado sin perder la gestión ya guardada. | Pendiente |
 | Portal | Front A3/A4 | En portal personal, src/modules/whatsapp y formularios representar los estados de la spec. Probar cambio de cuenta, volver sin sesión, rechazo, lectura mínima y continuidad sin revelar datos a la bandeja. | Pendiente |
+| Edición asistida | Forms y portal | En editor de Forms, adjuntos y confirmación de Persona probar que el manual funciona sin leer borrador, compartir un solo campo, editar tras la propuesta y cancelar. Probar mismo identificador bajo otra cuenta. | Pendiente |
 | Cierre | Responsables de área | Actualizar formularios-integracion, formularios-personas, whatsapp-privacidad y ayuda de la persona. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -38,6 +41,8 @@ Aplicar el [contrato de la spec](formularios/ia-p4-gestiones.md#contrato-) y el 
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Sumar CtxBorrador y CtxPersona en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Completar dos gestiones, una por texto y otra con adjunto. Reutilizar el enlace desde otra cuenta, vencer durante la consulta y pedir una persona. Validar un único recibo tras una reentrega y ausencia de respuestas privadas en el pase.
 

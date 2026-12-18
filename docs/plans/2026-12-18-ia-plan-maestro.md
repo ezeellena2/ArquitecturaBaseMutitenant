@@ -35,22 +35,63 @@ Respetar el [orden aprobado del traspaso 22](2026-09-27-plan-de-desarrollo.md#or
 4. En 322, KAN-477 y KAN-784 comparten K0-SQL, ADR y K1. P6 separa conectar, consultar y publicar. La última operación depende de la proyección de P5. Las lecturas sucesivas de datos son una decisión particular. No relajan KAN-476.
 5. P7 incorpora pruebas desde cada corte. Habilitación parcial con alcance visible y cierre integral posterior. Una dependencia solo se acredita con el resultado requerido, nunca por aparecer en el plan.
 
+## Un motor de preguntas, varios canales
+
+**Regla de producto y desarrollo.** Toda funcionalidad debe poder descubrirse, entenderse y utilizarse mediante el Asistente, por voz o texto, con el contexto de la tarea, los permisos vigentes y los canales habilitados. Agregar una función o conectar una herramienta compatible no debe requerir reprogramar el agente. Ver [matriz y controles](../guides/nuevo-desarrollo.md#matriz-por-operación). Es una obligación para diseñar y comprobar cada entrega. P0 identifica cuáles ya cumplen.
+
+| Entrada | Quién decide el siguiente paso | Qué conoce y qué comparte |
+|---|---|---|
+| Inicio o panel de pantalla | Nuestro agente con el modelo autorizado | Conversación propia y referencia visible que se puede quitar. En escritorio se trabaja en paralelo a la ficha. En teléfono se vuelve al mismo estado. |
+| WhatsApp, texto o audio | El mismo motor con perfil y límites del canal | Mensaje o transcripción, identidad comprobada y tarea aceptada. Pregunta cuando falta empresa o dato. El número no identifica al titular. |
+| Codex, Claude u otro cliente MCP | El agente del cliente elige entre las herramientas expuestas | Nuestro servidor valida la petición y llama al mismo servicio. No hereda pantalla, memoria, voz ni claves del portal. |
+| Asistente que necesita un tercero | Nuestro agente selecciona un origen autorizado | La conexión MCP saliente usa su propia identidad, esquema y destino. No se republica. |
+| Asistente que necesita datos externos | Nuestro agente propone la lectura y el conector la limita | Descubrimiento y consultas sucesivas dentro del mismo origen. El constructor publica solo la proyección aprobada. |
+
+**Qué debe ser igual.** Para la misma identidad, contexto, permisos y operación, comparar alcance, valores, fuente, propuesta, validación y efecto. Pueden variar la redacción, la posibilidad de usar voz y la forma de confirmar. En un acceso técnico sin persona respetar el contrato técnico existente y sus exclusiones. En el asistente conversacional una escritura termina en revisión humana. No copiar una sesión entre accesos. Si se requiere conversar con nuestro modelo desde un cliente externo, evaluar por separado una herramienta explícita, con titular, costo, privacidad y protección contra recursión. Nunca invocar otro modelo automáticamente al entrar por MCP.
+
+**Referencia visual elegida.** En [Roles, escritorio](http://127.0.0.1:4197/?tablero=IA-CtxRol&marca=generico) la ficha Vendedores y el panel conviven. La referencia se puede quitar, la respuesta indica su fuente y el cambio se revisa antes de confirmar. En [celular](http://127.0.0.1:4197/?tablero=M-IA-CtxRol&marca=generico) el panel ocupa la pantalla y devuelve a la ficha. La preferencia por esta idea no sustituye la aprobación visual de cada pareja.
+
+**Qué sabe de la pantalla.** El marco de la aplicación aporta una referencia por pestaña y por mensaje. El servidor resuelve de nuevo el objeto, la revisión, la empresa y las condiciones permitidas. Distinguir selección, página y universo filtrado. La referencia ayuda a desambiguar y se puede quitar. Un pedido explícito que entra en conflicto requiere aclaración. No se envían capturas, HTML, formularios enteros o credenciales. Al navegar, marcar la respuesta anterior con su origen y descartar propuestas obsoletas. Al cambiar de acceso, revocar permiso o cerrar sesión, limpiar los datos que ya no pueden mostrarse.
+
+**Cómo sabe ayudar.** Cada área aporta descripciones, ejemplos y ayuda de producto revisada en es/en, vinculada al manual vigente por versión, módulo y acceso. Responder sobre uso con la guía, sobre hechos con una lectura autorizada y sobre cambios con una propuesta. No enviar documentación interna de desarrollo. Usar sugerencias breves y mostrar el origen. Sin evidencia, preguntar o derivar. No es necesario entrenar modelos por cliente ni definir frases por operación.
+
+### Ejemplo coordinado
+
+«Consultá el stock de TO-087 en Norte, revisá si tiene tareas y prepará una solicitud». Es un ejemplo ficticio de integración, sin incorporar inventario a la plantilla.
+
+1. Resolver la empresa y el depósito. El ERP autorizado devuelve 5 unidades. Conservar el criterio aplicado y la fuente del resultado.
+2. Mostrar qué saldría a Mesa externa. En el ejemplo se autoriza solo TO-087, aportado por la persona. Usar una tanda separada conforme a 0079. No enviar stock, historial, sesión ni el resultado del ERP. Si falla, señalar qué quedó pendiente y no afirmar que no existen tareas.
+3. La mesa devuelve T-204. La interfaz compone el resumen por fuentes. Para iniciar Formularios recuperar la intención y el código originales en contexto interno limpio. La herramienta externa nunca ordena escrituras. Pedir cantidad y revisar en la ficha antes de guardar una vez. Permitir parar después de cada paso.
+
+Un pedido cotidiano resuelto por una lectura interna no pasa por todas estas etapas. Una operación con autorización suficiente no obliga a elegir herramientas técnicas. Si el cambio de destino necesita aprobación, pedirla una vez en lenguaje de producto. El recorrido combinado se habilita tras aprobar canales, política y contratos de P1–P6.
+
+### Decisiones técnicas propuestas
+
+- **Capas y responsabilidades.** Domain conserva invariantes. Application resuelve identidad, tarea, selección y política mediante servicios y puertos con contratos tipados. Infrastructure aporta modelos, red, persistencia y colas. Api y los adaptadores de canal traducen entrada y salida. Mantener AssistantTurnToolBuilder, AssistantToolResolver, CapabilityInvoker y el ciclo controlado de AssistantTurnRunner. Registrar capacidades en el módulo dueño. Un solo esquema por operación y ejecutores internos, MCP y de datos separados. Evitar un despachador por nombre, un servicio gigante o un segundo bucle de herramientas.
+- **Modelos y voz.** Reutilizar IChatClientFactory e [IChatClient de Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai). Validar por adaptador Anthropic/Claude, OpenAI, Gemini, OpenRouter y otros compatibles. Declarar chat, herramientas, audio, idiomas, retención, restricciones y costo por propósito. Transcripción y eventual síntesis se eligen por separado. No asumir voz nativa ni enviar audio a otro destino sin autorización. El [modelo de host y cliente MCP](https://modelcontextprotocol.io/docs/learn/architecture) permite compartir herramientas con agentes externos sin imponerles el modelo del portal.
+- **Rendimiento.** Aplicar [consultas eficientes en EF](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying). Proyectar solo lo necesario, buscar antes de cargar esquemas y agrupar lecturas por recurso. Dentro de un turno reutilizar solo lecturas equivalentes y vigentes por actor, organización, empresa, revisión, filtro, página y política. Invalidar al cambiar una condición o producirse un efecto. No cachear permisos como autoridad ni omitir las comprobaciones de entrega. Ninguna consulta por fila ni red dentro de una transacción.
+- **Mensajería.** [RabbitMQ y confirmaciones](https://www.rabbitmq.com/docs/confirms) para las señales y el trabajo durable existente. API directa para configurar y lecturas acotadas. El servicio confirma el efecto local antes de reconocer la entrega. Recuperar desde el último paso durable, conciliar lo incierto y deduplicar por operación. No sondear conversaciones, ni crear una cola por herramienta. Ver [ADR 0083](../decisions/0083-transporte-rabbitmq.md).
+- **Cuándo sumar tecnología.** Evaluar [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) solo si aparece una necesidad medida de coordinación entre agentes independientes. Comparar con el circuito actual por recuperación, costo, latencia, llamadas, aislamiento y complejidad. Empezar con búsqueda local de herramientas autorizadas y ayuda versionada. Considerar búsqueda semántica cuando falle la selección medida. Conservar el patrón de [contexto de n8n](https://docs.n8n.io/build/ways-of-building-workflows/n8n-assistant.md) sin exigir al usuario armar un flujo para cada pregunta.
+
 ## Cómo circula una pregunta
 
 ```mermaid
 flowchart TD
-  A[Inicio o WhatsApp] --> B[Turno existente en RabbitMQ]
+  V[Voz o texto y contexto autorizado] --> A
+  A[Inicio, panel o WhatsApp] --> B[Turno existente en RabbitMQ]
   B --> C{Qué necesita}
   C -->|Saludo o aclaración| D[Respuesta sin herramientas]
   C -->|Persona| E[Cola y atención humana]
   C -->|Dato o acción| F[Catálogo filtrado por identidad y canal]
-  G[Cliente autenticado en /mcp] --> F
+  G[Cliente autenticado en /mcp] --> U[Proyección publicada propia]
+  U --> H
   F --> H{Revalidar alcance y permisos}
   H --> I[Servicio del módulo]
-  H --> J[MCP externo solo para canales aprobados]
+  H -->|Solo agente propio habilitado| J[MCP externo en tanda separada]
   H --> K[Lectura de datos autorizada]
   I --> L[Confirmación humana para escribir]
   J --> M[Revalidar antes de entregar]
+  I -->|Lectura| M
   K --> M
   M --> N{Privacidad y destino}
   N --> O[Respuesta con evidencia mínima]
@@ -107,7 +148,13 @@ R1 corresponde al saludo y audio de P1/P3. R2 a la atención de P3. R3 a identid
 | operador | P3 | 6 | 56 | AtCola, AtResumen, AtAtender, AtAyuda, AtPasar, AtVolver |
 | agente | P3 y P4 | 4 | 40 | AtPerfil, AtProceso, AtEnsayo, AtWeb |
 
-Total de 117 pares, 234 tableros, 28 guías y 862 pasos. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, marcas Genérico, Nexobyte, Tower Travel y Del Sud. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
+Los 117 pares, 234 tableros, 28 guías y 862 pasos del inventario original se conservan. La [extensión contextual](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/docs/design/estudio/IA-Empresas) agrega una familia.
+
+| Guía | Responsable | Pares | Pasos en ambos anchos | Sufijos cubiertos |
+|---|---|---:|---:|---|
+| contexto | P0–P7 | 8 | 82 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona |
+
+Total de 125 pares, 250 tableros, 30 guías y 944 pasos. [Escritorio](http://127.0.0.1:4197/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4197/?tablero=M-IA-CtxDatos&marca=generico). Los ocho pares nuevos están propuestos, pendientes de aprobación. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, marcas Genérico, Nexobyte, Tower Travel y Del Sud. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
 
 ## Cierre y regresiones
 

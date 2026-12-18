@@ -12,6 +12,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Continuidad y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 Aplicar el [contrato de la spec](formularios/ia-p3-atencion.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
 
 ## Tareas
@@ -26,6 +28,7 @@ Aplicar el [contrato de la spec](formularios/ia-p3-atencion.md#contrato-) y el [
 | Pase | Back A2 | En WhatsAppConversationEditor y WhatsAppAttentionService probar doble toma, equipo, pase fallido y devolución sin reenvío con WhatsAppChatAttentionTests. Un corte entre commit y señal conserva espera y orden. | Pendiente |
 | Interfaz | Front A2 | En src/modules/whatsapp/chats ampliar ChatsPage.test.tsx y MessageThread.test.tsx. Probar edición, sugerencia descartable, conflicto 409, siguiente asesor sin borrador, devolución y espera accesible. | Pendiente |
 | Web | Producto y front | Presentar en AtWeb el alcance de atención humana web. Si se amplía, especificar cola, aceptación del cliente y vínculo explícito. Probar cambio de sesión y negativa sin copiar chats. | Pendiente |
+| Continuidad | Canal y front | En WhatsAppAssistantTurnIssuer, servicio de turnos, AssistantThread y ChatComposer distinguir audio nuevo, conversación vinculada, panel del asesor y pase humano. Simular token consumido, falta de cuenta, baja de empresa y reasignación durante la respuesta. | Pendiente |
 | Cierre | Responsables de área | Actualizar whatsapp-atencion, asistente-whatsapp, privacidad y ayuda del asesor. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -39,6 +42,8 @@ Aplicar el [contrato de la spec](formularios/ia-p3-atencion.md#contrato-) y el [
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Sumar CtxCanal y CtxPersona en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Recorrer Camila → asistente → Ana → Marcos → asistente. Repetir con ayuda apagada, sin saldo y con toma simultánea. En teléfono autorizado validar texto, nota de voz y ausencia de salida tardía.
 

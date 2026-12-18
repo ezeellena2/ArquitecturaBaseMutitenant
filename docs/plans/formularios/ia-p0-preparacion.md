@@ -14,17 +14,25 @@ Antigravity detectó H-03 y H-09. El ensayo de DAB 2.1.7 con LocalDB midió medi
 
 ## Pantallas ✓
 
+**Contexto.** CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 Usar el inventario completo del maestro. Contrastar cada pareja con T22R, BX, V1E, V2G, V3A y canvas-mcp.json. Presentar solo diferencias en el Estudio. Faltantes a resolver antes de la tarea afectada incluyen elección de empresa en Internos, desafío personal, ayuda a demanda y decisión de canal estricto.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, constructor, mcp, dueno, empleado, admin, flujoorg, flujoplat, datosorg, datosplat, atencion, operador, agente.
 
 ## Contrato ✓
 
+**Coordinación de canales.** Antes de K1 inventariar por área API, lectura, propuesta, reporte, publicación y ayuda. Separar disponible, pendiente y exclusión justificada. Contrastar AssistantHome y useAssistantSession con SendAssistantMessageRequest. Hoy faltan referencias estructuradas de pantalla. Probar el recorrido con dobles y el módulo de IA desactivado. Ninguna comparación de SQL u OAuth bloquea la ficha de Roles.
+
 Cada prueba entrega una decisión independiente con opciones medidas, límite aceptado antes de correr, fallos, costo por cliente activo y consecuencia sobre la interfaz. Sin ruta pública de laboratorio. Para SQL, comparar el mismo pedido tipado (origen, empresa resuelta, operación, proyección, condiciones, orden, tope y cursor) y la misma salida (filas o conteo, alcance, criterios aplicados, continuidad y rechazo).
 
 Para OAuth, cliente, recurso, audiencia, usuario, acceso, empresa, permisos concedidos y vencimiento forman un vínculo revocable. Descubrimiento del recurso protegido, consentimiento, PKCE y revocación separados del cliente web. Probar clientes locales y remotos por separado.
 
 **Resultado mínimo por alternativa.** Entregar versión, entorno, instalación, escenarios ejecutados, valores esperados y observados, presupuesto y veredicto por escenario. Decidir entre apta, descartada por evidencia o pendiente de prueba. Documentar también los costos de inactividad y la degradación ante diez arranques simultáneos. El antecedente local bajó a 9,83 s de mediana fría para cien clientes al limitar arranques. Verificar la hipótesis sin convertirla en valor fijo de producción.
+
+### Límites de la comparación
+
+Aplicar ADR 0053 y el contrato de lectura. Text-to-SQL queda limitado a experimentación aislada con datos sintéticos. En producto el modelo propone operaciones estructuradas y el código de confianza impone los filtros y arma consultas parametrizadas. No conectar un ejecutor de SQL arbitrario al agente. Medir por separado lo que cuesta descubrir, consultar y redactar.
 
 ## Datos ✓
 
@@ -44,6 +52,7 @@ Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar 
 | Comparar conectores en laboratorio | Equipo técnico, infraestructura aislada | Sin acción pública | Control independiente sin dataset | Sin publicación | SQL · certificado y cruce |
 | Ensayar autorización | Usuarios ficticios y cliente registrado | Consentimiento explícito | Sin lectura de negocio | Recurso de prueba | OAuth · audiencia errónea |
 | Revisar diseños y cobertura | Diseño y responsables técnicos | Sin acción | Solo artefactos versionados | Sin exposición | Mapa · detectar omisión |
+| Inventariar pantallas y capacidades | Diseño y equipo técnico por acceso | Sin efectos | Material ficticio y manual aprobado | Auditar listas permitidas | Mapa de contexto · Ausencia de par o fuente |
 
 ## Qué verificar al arrancar ✓
 

@@ -14,17 +14,25 @@ Ya hay proveedor, clave propia o de Plataforma, topes locales y consumos. Assist
 
 ## Pantallas ✓
 
+**Contexto.** CtxCosto. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 Priorizar T22R-Proveedor y Modelos. Integrar privacidad, destinos, prueba, clave protegida, gasto por canal y motivo, hora y fuente del último dato, tope, reservado, liquidado, estimación, saldo externo desconocido o pendiente. En Solo consumo ocultar configuración, claves, cambios de topes y actualización remota.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · admin, flujoorg, flujoplat.
 
 ## Contrato ✓
 
+**Coordinación de canales.** En Solo consumo abrir la vista de diciembre y preguntar por el canal de mayor gasto. Responder con datos permitidos del período. Rechazar el cambio de tope incluso por voz. El operador ve solo su agregado. Tratar filtros y títulos como contenido potencialmente sensible. Aplicar privacidad antes de formar el mensaje y de resumir. Si un modo impide la salida, mostrar el dato localmente o pedir reformular. Un paso con saldo incierto bloquea las siguientes llamadas facturables, preserva el trabajo manual y evita redoblar reservas.
+
 Conservar GET y PUT de assistant/settings, checks y seguimiento por requestId del anexo. GET assistant/usage y detalle por acceso, período y página. POST assistant/usage/refresh solo con permiso de administración, idempotente y limitado. El DTO de gasto excluye textos, credenciales y referencias reutilizables.
 
 La política resuelve titular, canal, propósito, proveedor, modelo/versionado, destino permitido, modalidad de privacidad y origen de pago. Clave de inferencia propia o administrada por Plataforma, separada de gestión. Una modalidad por organización cubre todas sus empresas. Recomendación conversacional con consentimiento y campos aprobados por destino. Estricta entrega al modelo solo pregunta y estructura autorizada. Aplicar a respuestas, resúmenes, títulos, errores, reintentos e historial.
 
 **Separación de permisos.** Reutilizar `/api/organization/assistant/usage` y `/api/platform/assistant/usage`. Devolver período, moneda, consumo, reservado, pendiente, fuente, última actualización y tope. Un dato ausente se informa como desconocido. Probar que el acceso de solo consumo tampoco permite entrar por URL a ajustes o refrescar la cuenta del proveedor. La prueba de clave debe responder compatibilidad por propósito sin devolver su valor.
+
+### Compatibilidad por propósito
+
+En la ficha del adaptador indicar si admite chat, herramientas tipadas, entrada de audio, transcripción separada, respuesta hablada opcional y modelo local. Validar cada combinación con preguntas, repreguntas, ambigüedad, límites y errores antes de ofrecerla en un canal. No exigir al proveedor de chat que sea también el de voz. Someter cada destino a la misma política. Si falta una capacidad, ofrecer texto o la tarea manual e indicar la limitación. Incluir el costo de audio y de cada invocación del agente, sin duplicar cargos por entrega.
 
 ## Datos ✓
 
@@ -45,6 +53,7 @@ Extender AssistantBudgetMonth y libro de consumo. Identificar titular, turno, pr
 | Consultar uso y detalle | assistant.configure o assistant.usage.read propuesto, platform.assistant.read separado | Solo lectura de pantalla | Agregado restringido, sin texto libre | Sin exposición | Uso · acceso directo |
 | Refrescar o conciliar | Configurador o servicio con titular resuelto | Confirmar actualización, sin recarga | Movimiento técnico interno | Sin exposición | Fondos · duplicado |
 | Aplicar política al turno | Usuario habilitado y destino aprobado | Consentimiento administrativo | Detalle mínimo según modo | P5/P6 aplican restricción | Privacidad · inspeccionar salida |
+| Explicar consumo visible | Solo consumo o administración del ámbito | Consulta sin cambio de tope | Agregado permitido y fuente | Sin claves ni exportación implícita | Salida · Cambio de permiso durante resumen |
 
 ## Qué verificar al arrancar ✓
 

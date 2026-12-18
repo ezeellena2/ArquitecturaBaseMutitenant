@@ -14,11 +14,15 @@ El servidor técnico de organización existe. Conectar servidores de terceros es
 
 ## Pantallas ✓
 
+**Contexto.** CtxOrigen. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 Centro MCP de Organización y de Plataforma. Sistema, cliente, autorización, externos, vía, puente, destino, método, identidad, catálogo, asistentes, simulación y estado. Conservar canvas-mcp.json para KAN-476. Integrar en la administración existente, con guía de URL y comprobación desde el cliente.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · propio, operacion, flujoorg, flujoplat.
 
 ## Contrato ✓
+
+**Coordinación de canales.** Resolver “buscá las tareas abiertas” entre sistema propio y MCP externo. Si no hay origen inequívoco, preguntar antes de transmitir. Mostrar el origen elegido. El servicio propio se invoca en proceso. Los clientes de /mcp usan su identidad y catálogo, sin heredar pestaña ni historial web. Las publicaciones de P6 restringen ese catálogo. Aplicar la misma revisión a HTTPS y puente local cuando esté habilitado. Un fallo externo nunca habilita otra identidad ni origen. No copiar al siguiente proveedor la respuesta del anterior.
 
 Entrada. Preservar POST /mcp técnico y compatibilidad de listado, llamada, paginación, errores y cuota. Extender con autorización personal solo tras P0. Resolver en servidor cliente, audiencia, acceso, actor, permisos vigentes y empresa. La delegación nunca supera ni al usuario ni al alcance concedido. Separar el recurso de Plataforma y credenciales individuales de operador.
 
@@ -47,6 +51,7 @@ Guardar referencias protegidas a credenciales por titular y destino, método, pe
 | Crear y administrar C | mcp.manage o platform.mcp.manage propuesto | Confirmar destino y permisos en pantalla | Metadatos limitados | Nunca republicar terceros | Salida · DNS y sello |
 | Vincular identidad y ejecutar | Titular, asistente asignado y permiso vigente | Consentimiento personal o servicio explícito | Evidencia acotada, sin dataset | Solo salida | Método · vínculo ausente |
 | Emparejar y revocar puente | Administrador del origen y equipo autorizado | Aprobación local y del ámbito | Solo estado | Sin publicar el puente | Local · suplantación |
+| Elegir origen y ejecutar | Cliente o asistente autorizado para esa fuente | Aclarar destino ambiguo | Solo el origen elegido | Listar e invocar por concesión | Resolución · Conector retirado o suplantado |
 
 ## Qué verificar al arrancar ✓
 

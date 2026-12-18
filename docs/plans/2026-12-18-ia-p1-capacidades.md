@@ -12,6 +12,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Referencia y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 Aplicar el [contrato de la spec](formularios/ia-p1-capacidades.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
 
 ## Tareas
@@ -25,6 +27,7 @@ Aplicar el [contrato de la spec](formularios/ia-p1-capacidades.md#contrato-) y e
 | Ámbito | Back A5 | En AssistantChannelTurnBuilder, WhatsApp y CapabilityReadOnlyScope separar selección y ejecución local/remota. Con pool App de 10 simular 12 esperas de A mientras B lee. Revocar en otra réplica y exigir cero entregas. | Pendiente |
 | Acciones | Back y front | Cubrir KAN-334 por operación en Modules/Assistant/Actions y diálogos de cada área. Test de omisión en catálogo y confirmación duplicada. Calificar modelo por modelo en I1 autorizada antes de habilitar. Conservar recorrido manual. | Pendiente |
 | Interfaz | Front F12 | En src/modules/assistant y whatsapp mostrar origen, aclaración, empresa y límite recuperable. Probar teclado, dictado incompleto, tarjeta vencida y cambio de acceso en AssistantThread y AssistantWorkspace. | Pendiente |
+| Referencia | Back y front | En useAssistantSession, AssistantWorkspace, marco compartido y SendAssistantMessageRequest agregar la referencia opcional y su resolución por módulo. Probar dos pestañas, selección vacía, borrador, navegación, memoria y regreso. No perder Inicio ni clientes anteriores. | Pendiente |
 | Cierre | Responsables de área | Actualizar asistente, asistente-acciones, asistente-turnos y guía de alta de capacidades. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -38,6 +41,8 @@ Aplicar el [contrato de la spec](formularios/ia-p1-capacidades.md#contrato-) y e
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Sumar CtxRol y CtxLista en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Saludar, pedir una invitación, revisarla y confirmar una vez. Usar dos orígenes simulados con el mismo nombre, revocar uno en vuelo, repetir en Internos y volver al hilo sin datos cruzados.
 

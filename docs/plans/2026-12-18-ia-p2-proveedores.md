@@ -12,6 +12,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Salida y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y el [contrato común](2026-12-18-ia-plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
 
 ## Tareas
@@ -25,6 +27,7 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 | Proveedor | Back B5 | En AssistantProviderCatalog e IChatClientFactory probar compatibilidad por propósito, destino fijo y ruta denegada. Ensayar una clave por organización y separación de gestión con dobles. Si cae OpenRouter, otros titulares continúan. | Pendiente |
 | Privacidad | Back y front B5/F5 | En política de salida y AssistantSettingsEditor probar cambio a estricta a mitad del turno, historial y salida efectiva a cada destino. Bloquear propagación al segundo proveedor. | Pendiente |
 | Panel | Front F5/F6 | En ModelSelect y OrganizationAssistantUsagePage y PlatformAssistantUsagePage probar desglose sin doble conteo, fuente y hora, pendiente, saldo desconocido, presupuesto agotado, conflicto y navegación sin permisos. | Pendiente |
+| Salida | Política y experiencia | En la política de salida y las vistas de Uso distinguir titular, propósito y fuente de cada paso. Inspeccionar el cuerpo exacto en dobles para título, contexto, audio, herramienta y reintento. Verificar que abrir, quitar o cambiar referencia no consume IA. | Pendiente |
 | Cierre | Responsables de área | Actualizar asistente-configuracion, consumo por acceso y operación de claves. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -38,6 +41,8 @@ Aplicar el [contrato de la spec](formularios/ia-p2-proveedores.md#contrato-) y e
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Sumar CtxCosto en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Configurar una cuenta ficticia, simular una prueba facturable y una respuesta tardía, conciliar, entrar como Clara y cambiar a otra organización. Inspeccionar peticiones salientes con dobles en los dos modos.
 

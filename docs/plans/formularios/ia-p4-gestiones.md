@@ -14,11 +14,15 @@ RunForLinkedAccountAsync resuelve un miembro de empresa. Ese vínculo no acredit
 
 ## Pantallas ✓
 
+**Contexto.** CtxBorrador y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 AtIdentidad, AtConsulta, AtProceso, AtWeb y AtEnsayo. Completar ida y vuelta a portal personal, cuenta equivocada, rechazo, expiración, reintento, asistencia humana, confirmación, comprobante y corrección. Mantener Flow y carga tradicional disponibles.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · agente, atencion.
 
 ## Contrato ✓
+
+**Coordinación de canales.** Distinguir “cómo agrego un teléfono” de “hacé obligatoria esta pregunta”. La ayuda usa el manual publicado para el acceso actual. Para asistir una edición mostrar antes qué fragmento saldrá. Excluir respuestas, archivos y campos no elegidos. Presentar una diferencia reversible. Aplicar al borrador no publica ni guarda la gestión. Una edición concurrente invalida la propuesta y conserva lo escrito. En Persona consultar exclusivamente el recurso del titular con verificación de P4. Ante cambio a Empresa limpiar la referencia.
 
 Proponer emisión de desafío desde el canal y confirmación o rechazo en el portal con access=consumer. El servidor resuelve destinatario comprobable, canal, hilo, organización, empresa, operación, objeto, uso único y vencimiento. Para un primer vínculo exigir prueba independiente de titularidad. Si no existe, ofrecer gestión autenticada en portal o asistencia sin revelar registros.
 
@@ -45,6 +49,7 @@ Separar desafío efímero protegido, evidencia mínima de confirmación y respue
 | Consultar un trámite propio | Titular probado y proyección habilitada | Operación limitada | Solo su registro, sin reporte general | Sin acceso genérico | Lectura · otra cuenta |
 | Configurar gestiones | Administración del perfil y formulario habilitado | Confirmación en pantalla | Catálogo publicado | Sin exposición nueva | Flujo · baja de versión |
 | Capturar, corregir y confirmar | Participante autorizado por Forms | Revisión final obligatoria | Recibo propio, reportes existentes sin ampliación | Sin alta automática | Entrega · duplicado |
+| Ayudar a editar una pregunta | Editor con permiso de formulario | Revisar diferencia y aplicar en borrador | Sin respuestas de participantes | No exponer el borrador | Edición asistida · Rechazo y versión anterior |
 
 ## Qué verificar al arrancar ✓
 

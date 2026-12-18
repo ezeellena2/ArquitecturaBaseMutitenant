@@ -12,6 +12,8 @@ Consolidar la verificación por entrega y hacer una sola pasada integral al fina
 
 ## Contrato
 
+Aplicar [un motor de preguntas, varios canales](2026-12-18-ia-plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Regresión contextual y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.
+
 Congelar el corte y la matriz de compatibilidad. No introducir privilegios ni rutas para facilitar pruebas.
 
 ## Tareas
@@ -23,8 +25,9 @@ Congelar el corte y la matriz de compatibilidad. No introducir privilegios ni ru
 | Integral | Back y front | Extender tests de integración por área y scripts/test-e2e-real-assistant.mjs y recorrido-usuario del front con los 18 pasos, datos ficticios y aserciones de efectos. Reusar los casos dirigidos sin repetir suites por arreglo. | Pendiente |
 | Aislamiento | Back | En Api.IntegrationTests/Tenancy y pruebas de autorización ejecutar los negativos de esta spec con dos réplicas, cambios de permiso y pérdida parcial de Redis. | Pendiente |
 | Recuperación | Infraestructura | Con dobles de Meta, modelo, OAuth y túnel probar pico concurrente, retiro de módulo, recuperación de cola sin sondeo, dos versiones y vuelta a la anterior sin ampliar permisos. | Pendiente |
-| Experiencia | Front y diseño | Cruzar galerías, guías y pruebas de los estados de los 117 pares. Probar en teléfono, escritorio y cuatro marcas. Mostrar cada diferencia pendiente con destino y responsable. | Pendiente |
+| Experiencia | Front y diseño | Cruzar galerías, guías y pruebas de los estados de los 125 pares. Probar en teléfono, escritorio y cuatro marcas. Mostrar cada diferencia pendiente con destino y responsable. | Pendiente |
 | Salida | Responsables de área | Revisar la arquitectura y el manual de cada tarea. Aislar capacidades pendientes, ensayar suspensión y recuperación, y hacer la pasada integral con el usuario. Publicar solo lo verificado. | Pendiente |
+| Regresión contextual | QA de ambos repos | Añadir al E2E dirigido los recorridos ia-contexto y el caso combinado con dobles. Comparar canales con y sin referencia, proveedor caído, módulo retirado y confirmación duplicada. Mantener los 18 pasos integrales y todas las pruebas de aislamiento. | Pendiente |
 | Cierre | Responsables de área | Actualizar guías de operación, recuperación, soporte y manual de cada área. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -38,6 +41,8 @@ Congelar el corte y la matriz de compatibilidad. No introducir privilegios ni ru
 Revisar uso real, entradas hostiles, volumen, reglas y diferencias con la spec. Revisión adversarial de las filas que toquen identidad, permisos, efectos externos, datos o aislamiento. Aplicar [cierre común](2026-12-18-ia-plan-maestro.md#cierre-y-regresiones). No acreditar un caso pendiente con un doble de proveedor.
 
 ## Verificación de la etapa
+
+Sumar Las ocho parejas IA-Ctx y M-IA-Ctx en las guías ia-contexto-escritorio y ia-contexto-telefono del Estudio. Probar volver y quitar referencia sin guardar ni perder filtros. Contrastar interfaz, voz y texto con la misma autorización donde corresponda. Distinguir simulación, experiencia en dispositivo y prueba real.
 
 Realizar la pasada completa con el usuario y credenciales de ensayo autorizadas. Registrar resultado por capacidad, cliente, motor y modalidad. Los defectos bloqueantes impiden habilitar la porción afectada y el cierre integral mientras persistan.
 

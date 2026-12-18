@@ -13,6 +13,8 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 
 ## Antes de escribir código: el arnés
 
+**[Regla del asistente contextual](docs/rules/capas-y-flujo.md).** Toda funcionalidad debe poder descubrirse, entenderse y utilizarse mediante el Asistente, por voz o texto, con el contexto de la tarea, los permisos vigentes y los canales habilitados. Agregar una función o conectar una herramienta compatible no debe requerir reprogramar el agente. Revisá la matriz por operación y las exclusiones antes de planificar y al cerrar.
+
 **No inventes.** Para cada tema hay una ficha en [`docs/rules/`](docs/rules/README.md), con la regla, cómo se hace, qué está prohibido, el archivo real que hay que copiar y el test que te va a frenar. Cada carpeta de código tiene además un `AGENTS.md` corto que dice qué va ahí y qué fichas leer. Cómo funciona: [`docs/architecture/arnes.md`](docs/architecture/arnes.md). Antes de crear un helper o método `private` para parsear, normalizar, validar o paginar, buscá en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/` e `Infrastructure/` si ya existe una pieza compartida; si hace falta en dos áreas o módulos, se centraliza en esa capa común (nunca llamando helpers estáticos entre `*Service` ni validando en `Api/Contracts` o controllers). Una copia de 100 tokens en `src/` rompe `DuplicateCodeTests` ([duplicacion](docs/rules/duplicacion.md)).
 
 | Si vas a… | Leé |

@@ -14,11 +14,15 @@ Existen perfiles por equipo, caso general, mensaje de bienvenida, derivación, c
 
 ## Pantallas ✓
 
+**Contexto.** CtxCanal y CtxPersona. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 AtPerfil, AtEnsayo, AtSaludo, AtMotivo, AtEspera, AtCola, AtResumen, AtAtender, AtAyuda, AtPasar, AtVolver y AtWeb. Reusar bandejas, AgentTestPanel y ChatComposer. Mostrar quién atiende, gasto de ensayo, espera real, cancelación y devolución. Reserva de AtProceso para P4.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · agente, atencion, operador.
 
 ## Contrato ✓
+
+**Coordinación de canales.** En Internos, “invitá a Martín a Ventas” requiere empresa inequívoca y correo. Preparar la acción y volver al portal para revisar. Para Continuar en WhatsApp proponer un vínculo opaco, de uso único y vencimiento breve, ligado a titular, canal, operación, ámbito y revisión. Verificar de nuevo al canjear. Solo se recupera la referencia elegida, nunca la pestaña activa, el historial web ni un borrador del asesor. Sin vínculo, pedir el dato que falta. La ayuda al asesor queda privada. El pase conserva motivo autorizado y pausa automatización aunque el proveedor esté caído.
 
 Extender GET/PUT whatsapp/attention, assistant/agents y su test dentro de WhatsApp. Conservar dos modos, Assistant y Person. En Person proponer ayuda desactivada, a demanda o automática por bandeja. Preservar la configuración efectiva de instalaciones existentes hasta elección explícita. Distinguir simulación local de ensayo facturable.
 
@@ -46,6 +50,7 @@ Conservar chat y cola existentes, identificador de mensaje, revisión de asignac
 | Responder o pedir persona | Contacto del canal autorizado | Derivación directa | Sin registros privados | Sin publicación | Cola · fuera de hora |
 | Tomar, sugerir y enviar | whatsapp.customers o whatsapp.internal, operador platform.whatsapp.attend en su ámbito | Envío manual explícito | Borrador privado, sin reporte | Prohibido | Ayuda · carrera |
 | Transferir y devolver | Asesor habilitado, gestión según operación | Confirmar destinatario o retorno | Historial permitido | Prohibido | Pase · conflicto |
+| Transferir referencia entre canales | Titular comprobado y canal permitido | Elegir qué compartir y aceptar | Releer con permisos actuales | Ningún token en herramientas | Continuidad · Otro destinatario o expiración |
 
 ## Qué verificar al arrancar ✓
 

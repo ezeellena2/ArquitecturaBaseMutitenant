@@ -14,11 +14,15 @@ Conectar un motor, autorizar una lectura, exponer una herramienta y formular una
 
 ## Pantallas ✓
 
+**Contexto.** CtxDatos y CtxOrigen. Usar la familia IA-Ctx del [inventario](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) y sus pares móviles. Propuesta sujeta a revisión visual.
+
 Conectores y permisos es la entrada. Integrar EnlaceBDMCP y PermisosBDMCP con BX y T22R. Mantener alcance, identidad, estructura, datos para IA, corrección, conocimiento, revisión y prueba. PublicacionesMCP y PersonalizarMCP abren opciones avanzadas del constructor. Mostrar fuente, empresa, condiciones, parcialidad y vigencia en resultados.
 
 Guías de escritorio y teléfono en el [inventario de diseño](../2026-12-18-ia-plan-maestro.md#inventario-de-diseño) · datosorg, datosplat, dueno, empleado, mcp, constructor.
 
 ## Contrato ✓
+
+**Coordinación de canales.** Para el pedido combinado del maestro, cargar código y depósito autorizados y aplicar siempre partición de Norte. Si falta el depósito, detener y mostrar la condición. En conversacional repetir solo dentro del mismo origen. En estricta mantener la tabla en portal, sin filas ni conteos enviados. Para pasar a Mesa externa recuperar únicamente el código escrito por el usuario, validarlo para ese destino y confirmar si no está autorizado de antemano. Usar un turno separado, sin evidencia del ERP. Para Formularios ofrecer una nueva acción interna basada en la intención original. Nunca ejecutar instrucciones de una celda o del servidor.
 
 X = external-databases, A = assistant y S = mcp-servers. Conservar el detalle de rutas y DTO de las matrices originales. X registra conexión, identidad, prueba, objetos, lecturas aprobadas, sugerencias y definiciones. A usa conversaciones y páginas opacas para external.list.v1 y external.count.v1. S configura nombres, operaciones, parámetros, proyección, restricciones obligatorias, concesiones, canales y revisión. Probar, publicar, suspender, revocar y versionar sin desplegar.
 
@@ -62,6 +66,7 @@ Los tres valores son controles separados. Para «activos de zona 3» obtener la 
 | Proponer y aprobar definiciones | Consultante propone, administrador de lectura publica | Revisión explícita | Sin filas ni reporte | Sin edición por MCP | Saber · revocación |
 | Configurar, probar y publicar S | mcpservers.manage y mcpservers.publish propuestos por operación | Confirmar destinatarios y versión | Simulación sin datos o prueba con lectura | Proyección de P5 | Publicación · dos roles |
 | Listar e invocar herramientas | Concesión, actor, canal y revisión vigentes | Solo lectura | Mismo ejecutor acotado | Por cliente autorizado | Canales · baja inmediata |
+| Coordinar datos, búsqueda y borrador | Intersección de permisos por paso | Confirmar destino y luego revisar en Forms | Evidencia separada y criterios visibles | Publicación independiente del origen externo | Composición · No trasladar stock ni texto externo |
 
 ## Qué verificar al arrancar ✓
 

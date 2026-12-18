@@ -79,6 +79,9 @@ function dependencias(archivo,codigo,buscar,marcar,controlador) {
 }
 
 export function revisarArquitectura(archivo,codigo,buscar,marcar) {
+  if (archivo.includes('.Application/'))
+    buscar(/[:,]\s*\b(?:IReadCapabilitySource|IAssistantActionSource|IReportDatasetSource)\b(?!\s+\w)/g,capas,
+      'Revisá el contexto del Asistente y su matriz por canal. Probá voz y texto, permisos revocados y alta sin modificar el agente.',true);
   const controlador = esControlador(archivo);
   persistencia(archivo,codigo,buscar,marcar);
   contratos(archivo,codigo,buscar,marcar,controlador);

@@ -80,3 +80,13 @@ test('solo se informa el fragmento editado, aun en una declaración partida', ()
   assert.deepEqual(revisar(infra.replace('/Persistence/','/Migrations/'),'db.Database.ExecuteSqlRaw(sql);'),[]);
   assert.deepEqual(revisar('tests/App.Api/Controllers/XController.cs','[DisableRequestSizeLimit]'),[]);
 });
+
+test('contexto del asistente avisa solo al declarar una fuente en líneas nuevas', () => {
+  for (const source of ['IReadCapabilitySource','IAssistantActionSource','IReportDatasetSource']) {
+    const code = 'internal sealed class Fuente : '+source+'\n{ }';
+    assert.deepEqual(revisar(servicio,code),[[capas,true,1]]);
+    assert.deepEqual(revisar(servicio,code,'@@ -2 +2 @@\n-{}\n+{ }'),[]);
+    assert.deepEqual(revisar(servicio,'// ejemplo : '+source),[]);
+  }
+  assert.deepEqual(revisar(servicio,'void Ejecutar(IReadCapabilitySource source) { }'),[]);
+});
