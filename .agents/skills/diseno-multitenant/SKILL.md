@@ -61,6 +61,8 @@ Compará el mismo caso con `marca=generico`, `marca=nexobyte`, `marca=tower-trav
 - Para configuración y mensajes revisá MS 36–38 y 39–56. En un ejemplo de pago distinguí salir, volver y tener confirmación. En un aviso separá contenido, canal y destinatario de la ficha técnica. No copies permisos comerciales a otra área. No atribuyas a un asistente o MCP la confirmación que corresponde a una persona.
 - Al modernizar, clasificá cada tarea como conservar, ajustar, rediseñar o referencia en el [inventario](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/modernizacion.md). Compará el mismo estado antes y después. Conservá los originales y el retorno a una fuente conocida. Cambiar el Estudio no modifica la aplicación.
 
+Para las 405 parejas consultá [V4F](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v4f). Verificá centro, lados y esquinas en el botón de la sección correspondiente. En Registro a 320 px controlá también el espacio entre filas. En Seguimiento usá el control del manifiesto para cotejar contexto y revisión de cada fuente. Conservá las decisiones locales separadas de la aprobación documentada. Los recorridos de estados cubren las opciones de MS y V4 que antes dependían del selector.
+
 ## Verificación y entrega
 
 - Reiniciá solo el proceso propio si cambió el catálogo. Montá la pareja con `node scripts/estudio-diseno/inventario.mjs NT-Bandeja M-NT-Bandeja` usando los ids reales. Contrastá visualmente cada fuente y propuesta a 1440 × 900 y 390 × 844, y revisá la adaptación a 768 y 320 en una vista que redistribuya contenido. El zoom de un tablero fijo solo cambia su escala. Si aún falta una vista adaptativa, declará esa cobertura pendiente.
