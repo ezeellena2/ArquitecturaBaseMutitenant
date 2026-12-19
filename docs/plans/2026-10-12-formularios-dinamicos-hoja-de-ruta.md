@@ -976,6 +976,8 @@ Producto, diseño y [orden de implementación](2026-09-27-plan-de-desarrollo.md#
 
 326. **Accesos y empresas.** Aprobadas el 18/12/2026 las siete parejas de [listas compactas](formularios/v7b-usuarios.md#siete-listas-de-accesos) en las cuatro marcas. Se conserva el alcance de la decisión 325. Para las próximas propuestas alcanza presentar Genérico en escritorio y celular. Mantener las cuatro marcas en el Estudio y revisar diferencias de contraste, cabecera, logo o distribución cuando corresponda. Actividad y vencimientos requiere su propia aprobación.
 
+327. **Consulta de las tandas 02 a 04.** El 19/12/2026 se aprueban en Genérico para escritorio y celular las [91 parejas de actividad, comunicación, formularios y conexiones](formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Suman con 326 las 98 referencias seleccionadas para ajustar o compactar. Se conservan las otras marcas para contraste. La aprobación se limita a la consulta y sus acciones representadas. Continúan el menú y el panel de la sección según la ruta y los permisos. Los marcos simplificados de las listas no alteran la navegación. Adopción en producto pendiente.
+
 ### Decisiones de Soporte D1 a D5
 
 **Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. El usuario también aprobó el 16/12/2026 los [36 tableros de Soporte](formularios/soporte.md#pantallas-) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. El [plan S1–S7](2026-12-16-etapa-soporte.md) organiza una etapa después del Centro de avisos y antes de ARCA. Programación pendiente.

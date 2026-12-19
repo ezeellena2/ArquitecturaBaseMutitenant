@@ -34,6 +34,22 @@ Decisión 326 del 18/12/2026. Referencia visual posterior de las familias vecina
 
 La lista, el menú permitido y la consulta rápida se superponen a la referencia previa. La edición, los permisos efectivos, las confirmaciones, las rutas y los contratos se conservan. Probar acceso parcial y solo consulta en ambos anchos. La aprobación de diseño no acredita implementación.
 
+### Listas de las tandas 02 a 04
+
+Decisión 327 del 19/12/2026. Aprobación en Genérico, escritorio y celular. El Estudio conserva las otras tres marcas para contrastar. Se actualizan 91 referencias de consulta fuera de la implementación del piloto. Cada carpeta de `docs/design/estudio/` del front incluye el manifiesto, las parejas, el índice por tarea y la correspondencia con sus originales. Para cada origen se antepone el prefijo indicado. Al id resultante se le antepone `M-` en celular. En `docs/design/recorridos/` se completa el nombre con `-escritorio.json` o `-telefono.json`.
+
+| Tanda | Parejas | Prefijo | Carpeta | Recorrido y pasos por dispositivo |
+| --- | ---: | --- | --- | --- |
+| 02 · Actividad y vencimientos | 27 | `LC2-` | `Actividad-Compacta` | `actividad-compacta` · 95 |
+| 03 · Comunicación y atención | 35 | `LC3-` | `Comunicacion-Compacta` | `comunicacion-compacta` · 130 |
+| 04 · Formularios e integraciones | 29 | `LC4-` | `Formularios-Compactos` | `formularios-compactos` · 112 |
+
+**Controles comunes.** Abrir el mismo registro por el nombre y por ⋮. Mantener estado, página, orden, filtro y foco al volver. Sin acción adicional basta la consulta. La selección directa en LC4-V4C-Opciones preserva el propósito del campo. En comunicación se abre el hilo o el aviso. Comprobar la revocación en origen antes de entregar información o confirmar un cambio. Las consultas de Plataforma y Organización conservan sus límites. La documentación de la pantalla original sigue vigente para edición, confirmación, error, espera y reintento.
+
+**Navegación.** En escritorio validar el lateral con su panel contextual abierto al entrar en una ruta de panel. El cierre del panel y la contracción del lateral se controlan por separado. Contrastar Gestión de formularios, Administración y Gestión de Plataforma. El ejemplo público, Inicio y Personal siguen su propio marco. En teléfono comprobar las entradas inferiores y Más. La referencia está en `docs/design/estudio/revision-compacta.md` y `docs/architecture/tema.md` del front.
+
+**Cruces.** LC4-V6A-A04 y LC4-V6A-A05 precisan la entrega de invitaciones de las listas de la tanda 01. Contrastar LC2-V2E-Historial en resultado incierto, LC3-V3B-Bandeja frente al destino autorizado y LC4-V6C-C11 en la separación de credenciales entrantes y MCP externo. V6A-A21 sigue como control de trece situaciones. Conservar la matriz por operación, la confirmación humana, los permisos y los contratos de cada área. El diseño no habilita operaciones ni acredita la verificación funcional.
+
 ## Contrato
 
 Conservar íntegra la [matriz vigente](v7a-modernizacion-visual.md#contrato). Acceso Business con users.read para lista, conteos y ficha. users.invite para emitir, reenviar o revocar. users.manage para cambios de rol, estado y quita de miembro. companies.read para filtrar por empresa. No mezclar roles de empresa con permisos de Organización. Identidad del recurso y autorización vigentes al ejecutar. El backend decide los rechazos y la versión.

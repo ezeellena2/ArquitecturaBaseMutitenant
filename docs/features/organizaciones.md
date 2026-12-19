@@ -2,6 +2,8 @@
 
 **Revisado:** 2026-12-13
 
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). En Miembros y Cuentas se distingue una entrega sin confirmar de la aceptación de la invitación. El rol de empresa y los permisos de operador conservan sus límites. La adaptación de estas listas está pendiente.
+
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
 
 **Diseño de Usuarios pendiente de adopción.** La [referencia compacta](../plans/formularios/v7b-usuarios.md#referencia-visual-aprobada-el-18122026) separa la consulta rápida de la edición y concentra las acciones permitidas en el menú de la fila. Los permisos, el contrato y el comportamiento vigente se mantienen.

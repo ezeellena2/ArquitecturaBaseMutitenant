@@ -2,6 +2,8 @@
 
 **Revisado:** 2026-12-16
 
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). La apertura de un aviso conserva el destino y los permisos vigentes. Separar lectura, resolución y acción sobre el recurso. La adaptación de estas listas está pendiente.
+
 La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
 ## Qué está disponible y qué se está diseñando

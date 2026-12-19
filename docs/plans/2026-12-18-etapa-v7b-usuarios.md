@@ -4,6 +4,8 @@
 
 **Referencias vecinas.** [Siete listas aprobadas](formularios/v7b-usuarios.md#siete-listas-de-accesos) para comprobar continuidad de navegación. Su adopción queda fuera del piloto de Usuarios.
 
+**Control transversal de diseño.** [Decisión 327](formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Usar la pareja de consulta correspondiente y sus antecedentes al contrastar la navegación. Incluir lateral expandido y contraído con el submenú activo, cierre independiente y regreso por Más en teléfono. La aprobación de las 91 parejas no agrega programación al piloto.
+
 **Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
 
 **Spec:** [v7b-usuarios.md](formularios/v7b-usuarios.md)
