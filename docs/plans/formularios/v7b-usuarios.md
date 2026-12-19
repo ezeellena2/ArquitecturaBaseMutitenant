@@ -18,6 +18,22 @@ Decisión 325. En el Estudio del front prevalecen `Usuarios-Compacta` y `M-Usuar
 - El menú ofrece Ver detalle. Para miembros con gestión agrega Editar acceso, Administrar roles, Administrar empresas y las acciones de estado y quita. Reactivar reemplaza a Dar de baja en inactivos. En borrado pendiente solo consulta y eventual quita. En invitaciones, roles y empresas dependen de gestión, reenvío y revocación de permiso e identificador vigentes. Con lectura sola alcanza el nombre.
 - Las opciones de administración llevan a los controles existentes. El gesto de consulta nunca modifica datos. Mantener el flujo de confirmación, protección del último dueño y de la propia cuenta, restricciones de asignación, versión y separación de permisos por operación. No trasladar estos menús a operadores de Plataforma.
 
+### Siete listas de accesos
+
+Decisión 326 del 18/12/2026. Referencia visual posterior de las familias vecinas, fuera de la implementación del piloto. En el front, `docs/design/estudio/Accesos-Compactos/README.md` detalla la correspondencia. En `docs/design/recorridos/` usar `accesos-compactos-escritorio.json` y `accesos-compactos-telefono.json`, de 28 pasos cada uno. Genérico, Nexobyte, Tower Travel y Del Sud. Los siete ids llevan el prefijo adicional `M-` para celular.
+
+| Origen | Consulta aprobada | Control |
+| --- | --- | --- |
+| V2A-Roles | LC1-Roles | Ámbito del homónimo y protección del rol en uso |
+| V2A-Cuentas | LC1-Cuentas | Cuenta propia, suspensión, baja e invitación |
+| V2A-Operadores | LC1-Operadores | Filtro de Cuentas. Permisos individuales, separar quita del operador y borrado de cuenta |
+| V2B-Empresas | LC1-Empresas | Conservar identidad y situación de la empresa |
+| V2B-Miembros | LC1-Miembros | Último administrador y vínculo de la empresa seleccionada |
+| V2B-Roles | LC1-RolesEmpresa | Solo roles del ámbito de la empresa |
+| V2B-Organizaciones | LC1-Organizaciones | La ficha de Plataforma respeta el estado de alta y no inicia sesión en la organización |
+
+La lista, el menú permitido y la consulta rápida se superponen a la referencia previa. La edición, los permisos efectivos, las confirmaciones, las rutas y los contratos se conservan. Probar acceso parcial y solo consulta en ambos anchos. La aprobación de diseño no acredita implementación.
+
 ## Contrato
 
 Conservar íntegra la [matriz vigente](v7a-modernizacion-visual.md#contrato). Acceso Business con users.read para lista, conteos y ficha. users.invite para emitir, reenviar o revocar. users.manage para cambios de rol, estado y quita de miembro. companies.read para filtrar por empresa. No mezclar roles de empresa con permisos de Organización. Identidad del recurso y autorización vigentes al ejecutar. El backend decide los rechazos y la versión.

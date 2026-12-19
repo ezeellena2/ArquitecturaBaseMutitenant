@@ -6,6 +6,8 @@ El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, 
 
 **Diseño de Usuarios pendiente de adopción.** La [referencia compacta](../plans/formularios/v7b-usuarios.md#referencia-visual-aprobada-el-18122026) separa la consulta rápida de la edición y concentra las acciones permitidas en el menú de la fila. Los permisos, el contrato y el comportamiento vigente se mantienen.
 
+**Diseño de accesos.** La [decisión 326](../plans/formularios/v7b-usuarios.md#siete-listas-de-accesos) define la consulta breve de Empresas, Miembros y Roles de empresa. La implementación sigue pendiente. La pertenencia se modifica dentro de la empresa elegida.
+
 ## Alta de una organización
 
 - El registro (`POST /api/auth/business-signup`) es de [Identidad](identidad.md). `BusinessOrganizationCreator` crea la organización, su primera empresa (CUIT opcional) y su dirección; `TenantSpaceProvisioner` crea la configuración, los roles de sistema y la membresía del creador como Dueño (`TenantAdmin`) y Administrador (`CompanyAdmin`) de esa empresa.

@@ -974,6 +974,8 @@ Producto, diseño y [orden de implementación](2026-09-27-plan-de-desarrollo.md#
 
 325. **Listados compactos y detalle a demanda.** Aprobado el 18/12/2026 para Usuarios de Organización, escritorio y celular, Genérico, Nexobyte, Tower Travel y Del Sud. En listas de identificación el nombre y como máximo un dato decisivo comparten la fila. Punto accesible para activo, texto breve para excepciones. Nombre o iniciales abren la ficha de consulta, centrada en escritorio y desde abajo en celular. Se retira el ojo. El menú ⋮ agrupa las acciones disponibles por fila. Mantener comparaciones, riesgos, derechos de acceso y pasos de confirmación. Precisa 206 y 263 para este tipo de lista. El criterio rige para diseñar y revisar las demás familias. Cada sustitución requiere comparar y aprobar sus propios lienzos. [Alcance de Usuarios](formularios/v7b-usuarios.md).
 
+326. **Accesos y empresas.** Aprobadas el 18/12/2026 las siete parejas de [listas compactas](formularios/v7b-usuarios.md#siete-listas-de-accesos) en las cuatro marcas. Se conserva el alcance de la decisión 325. Para las próximas propuestas alcanza presentar Genérico en escritorio y celular. Mantener las cuatro marcas en el Estudio y revisar diferencias de contraste, cabecera, logo o distribución cuando corresponda. Actividad y vencimientos requiere su propia aprobación.
+
 ### Decisiones de Soporte D1 a D5
 
 **Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. El usuario también aprobó el 16/12/2026 los [36 tableros de Soporte](formularios/soporte.md#pantallas-) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. El [plan S1–S7](2026-12-16-etapa-soporte.md) organiza una etapa después del Centro de avisos y antes de ARCA. Programación pendiente.
