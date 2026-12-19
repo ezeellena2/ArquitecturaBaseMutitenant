@@ -189,12 +189,16 @@ const familias = {V0:'Suscribirme',V1:'Módulos y suscripciones',V2A:'Usuarios y
   V2E:'Inicio, navegación y avisos',V2F:'WhatsApp de Plataforma',V2G:'Asistente y campana',
   V3A:'WhatsApp, Mensajes y Asistente',V3B:'Notificaciones N1–N3'};
 for (const [id,nombre] of Object.entries(familias)) visual(id,'Diseño aprobado · '+nombre,'',verificada);
-visual('V3C','Revisar 21 pares de Notificaciones N4–N6','V3B',curso);
-visual('V3D','Revisar Notificaciones N7–N9','V3C');
-visual('V3-RESTO','Notificaciones N10–N12 y después Soporte S1–S7','V3D');
-visual('V4','Formularios, E26 y biblioteca','V3-RESTO');
-visual('V5','Público, ingreso y cuenta','V4');
-visual('V6','Bases externas, MCP y proveedores','V5');
+visual('V3C','Diseño aprobado · Notificaciones N4–N6','V3B',verificada);
+visual('V3D','Diseño aprobado · Notificaciones N7–N9','V3C',verificada);
+visual('V3-RESTO','Diseño aprobado · Notificaciones N10–N12 y Soporte','V3D',verificada);
+visual('V4','Diseño aprobado · Formularios y biblioteca','V3-RESTO',verificada);
+visual('V5','Diseño aprobado · Público, ingreso y cuenta','V4',verificada);
+visual('V6','Diseño aprobado · Bases externas, MCP y proveedores','V5',verificada);
+visual('V7A','Mapa y contratos de adopción documentados','V6',verificada);
+
+const interfaz = pasos('Implementación del front');
+interfaz('V7B','Usuarios de Organización y navegación de Plataforma','BASE12 V7A',curso,[],'v7b-usuarios','v7b-usuarios');
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);

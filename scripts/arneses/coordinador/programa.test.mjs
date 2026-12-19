@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { incidencia } from './fixtures/corte.mjs';
 import { preparar, ordenar } from './cola.mjs';
-import { evaluar, programa, porPlan, comprobarPlan, declaraciones, pausa } from './programa.mjs';
+import { evaluar, programa, porPlan, porSpec, comprobarPlan, declaraciones, pausa } from './programa.mjs';
 import { flujo } from './ticket.mjs';
 
 test('rechaza un plan desconocido o bloqueado y conserva las trece claves exactas',()=>{
@@ -121,4 +121,16 @@ test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no 
   assert.deepEqual(cierre.faltan,cierre.requiere);
   assert.deepEqual(filas.find(f=>f.id==='H01').faltan,[cierre.id]);
   assert.deepEqual(filas.find(f=>f.id==='S1').faltan,['N12']);
+});
+
+test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de código', () => {
+  const plan = 'docs/plans/2026-12-18-etapa-v7b-usuarios.md';
+  const spec = 'docs/plans/formularios/v7b-usuarios.md';
+  const fase = porPlan(plan);
+  assert.equal(fase?.id, 'V7B');
+  assert.equal(porSpec(spec)?.id, fase.id);
+  assert.deepEqual(fase.requiere, ['BASE12', 'V7A']);
+  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec).propias, true);
+  assert.equal(comprobarPlan(plan), 'V7B');
+  assert.equal(porSpec('docs/plans/formularios/v7a-modernizacion-visual.md'), undefined);
 });
