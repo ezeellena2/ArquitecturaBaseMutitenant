@@ -982,6 +982,7 @@ Producto, diseño y [orden de implementación](2026-09-27-plan-de-desarrollo.md#
 330. **Accesos, empresas y organizaciones.** El 19/12/2026 se aprueba la [composición visual de V7C](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7c) en Genérico para escritorio y celular. Mantener la separación entre permisos de Organización, empresa y Plataforma. V7D sigue en revisión visual. Implementación y verificación pendientes.
 331. **Configuración, auditoría, inicio y avisos.** El 19/12/2026 se aprueba la [composición de V7D](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7d) en Genérico para escritorio y celular. La agenda conserva su dependencia de contrato y la campana existente mantiene su alcance. Sigue la revisión visual de V7E. Implementación y verificación pendientes.
 332. **Identidad, cuenta y portal público.** El 19/12/2026 se aprueba la [composición de V7E](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7e) en Genérico para escritorio y celular. Exportación de datos sigue como diseño previsto. V7F continúa en revisión visual. Implementación y verificación pendientes.
+333. **WhatsApp, Asistente e integraciones.** El 19/12/2026 se aprueba la [composición de V7F](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7f) en Genérico para escritorio y celular. Se mantienen las dependencias de las ocho tareas parciales. Continúa la revisión visual de V7G. Implementación y verificación pendientes.
 
 ### Decisiones de Soporte D1 a D5
 

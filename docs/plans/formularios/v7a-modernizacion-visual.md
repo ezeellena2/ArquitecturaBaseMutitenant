@@ -68,7 +68,22 @@ Decisión 332 del 19/12/2026. Se aprueban 38 parejas y 479 situaciones por dispo
 | E34–E37 | V5D | Reservar el marco público al portal y al sitio publicado. Preservar búsqueda y retorno desde documentos |
 | E38 | V6A A16 | Aplicar idioma y zona personales solo al titular |
 
-La aprobación cubre diseño. Las ampliaciones, las otras marcas y las verificaciones funcionales se mantienen independientes. V7F continúa en revisión visual.
+La aprobación cubre diseño. Las ampliaciones, las otras marcas y las verificaciones funcionales se mantienen independientes.
+
+### Cierre visual de V7F
+
+Decisión 333 del 19/12/2026. Aprobadas 146 parejas en Genérico para escritorio y celular. En el front, la sección «Cierre visual de V7F» de `docs/design/estudio/V7A/README.md` enlaza cada pareja, sus variantes compactas y el recorrido de 1.157 situaciones por dispositivo. La decisión cubre la composición con menú y submenú según acceso.
+
+| Tareas | Origen | Condiciones para implementar y verificar |
+| --- | --- | --- |
+| F001–F033 | V2B y V2F | Separar asistencia, atención y administración. Mantener las plantillas de sistema en consulta |
+| F034–F069 | V2G | Consultar el cupo en la conversación y la política de clave propia en la organización |
+| F070–F089 | V3A | Distinguir bandejas, responsable, ventana y consentimiento al enviar un Flow en F081 |
+| F090–F124 | V3A | Mantener F112–F113 en Personal y F114–F116 en Organización. La resolución humana de pendientes depende de la decisión 323. Reactivación sigue en Módulos y suscripciones |
+| F125–F146 | V6A, V6C y V6D | Respetar la vigencia de la asistencia en F141, los permisos en F143–F144 y la consulta de proveedores y modelos en F145–F146. P2, P5 y MCP saliente conservan sus dependencias |
+
+Las otras marcas y las verificaciones de producto siguen pendientes. V7G continúa en revisión visual.
+
 
 ## Contrato
 
