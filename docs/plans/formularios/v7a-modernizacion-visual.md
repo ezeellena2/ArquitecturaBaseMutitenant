@@ -54,7 +54,21 @@ Decisión 331 del 19/12/2026. Se aprueban 72 parejas en Genérico, escritorio y 
 | D65–D68 | V2G 37–40 | Avisos existentes por acceso y destino. N0–N12 continúa por separado |
 | D69–D72 | V6A A07, A11, A17 y A19 | Conservar privacidad, límites del servicio, zona de Organización y versión legal programada |
 
-La aprobación no cambia permisos ni autoriza desarrollo. V7E sigue en revisión visual. Quedan pendientes adopción, pruebas de producto y contraste de las demás marcas.
+La aprobación no cambia permisos ni autoriza desarrollo. Quedan pendientes adopción, pruebas de producto y contraste de las demás marcas.
+
+### Cierre visual de V7E
+
+Decisión 332 del 19/12/2026. Se aprueban 38 parejas y 479 situaciones por dispositivo en Genérico. El índice del front en `docs/design/estudio/V7A/README.md`, sección «Cierre visual de V7E», identifica el origen de escritorio y el par M-. Las condiciones de acceso de cada operación siguen en [Identidad](../../features/identidad.md).
+
+| Recorrido | Fuentes | Verificación de producto pendiente |
+| --- | --- | --- |
+| E01–E19 | V5A | Mantener el canal y el acceso elegidos. Diferenciar el pedido de recuperación del cambio efectivo |
+| E20–E24 | V5B | Respetar invitación, consentimiento, origen y destino del enlace y disponibilidad del perfil |
+| E25–E33 | V5C | Separar métodos de ingreso y chats. Excluir exportación de la adopción hasta su contrato. Comprobar cambio de perfil y aviso de respaldo |
+| E34–E37 | V5D | Reservar el marco público al portal y al sitio publicado. Preservar búsqueda y retorno desde documentos |
+| E38 | V6A A16 | Aplicar idioma y zona personales solo al titular |
+
+La aprobación cubre diseño. Las ampliaciones, las otras marcas y las verificaciones funcionales se mantienen independientes. V7F continúa en revisión visual.
 
 ## Contrato
 

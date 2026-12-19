@@ -981,6 +981,7 @@ Producto, diseño y [orden de implementación](2026-09-27-plan-de-desarrollo.md#
 329. **Cierre visual de Usuarios.** El 19/12/2026 se aprueba la [composición de V7B](formularios/v7b-usuarios.md#cierre-visual-de-usuarios) en Genérico, escritorio y celular. Confirmar antes de quitar de una empresa. Después mostrar el resultado sin tapar las acciones. Se preservan la organización y las otras asignaciones. Implementación y verificación pendientes.
 330. **Accesos, empresas y organizaciones.** El 19/12/2026 se aprueba la [composición visual de V7C](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7c) en Genérico para escritorio y celular. Mantener la separación entre permisos de Organización, empresa y Plataforma. V7D sigue en revisión visual. Implementación y verificación pendientes.
 331. **Configuración, auditoría, inicio y avisos.** El 19/12/2026 se aprueba la [composición de V7D](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7d) en Genérico para escritorio y celular. La agenda conserva su dependencia de contrato y la campana existente mantiene su alcance. Sigue la revisión visual de V7E. Implementación y verificación pendientes.
+332. **Identidad, cuenta y portal público.** El 19/12/2026 se aprueba la [composición de V7E](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7e) en Genérico para escritorio y celular. Exportación de datos sigue como diseño previsto. V7F continúa en revisión visual. Implementación y verificación pendientes.
 
 ### Decisiones de Soporte D1 a D5
 
