@@ -139,4 +139,15 @@ KAN-758 (una fila rechazada frena la autocarga del resto). Leer gráficos o imá
 
 ## Requisitos previos
 
-Aprobación de esta spec y de los cuatro tableros por Diseño. Tickets nuevos que reemplacen a KAN-774, KAN-775 y la lógica de totales de KAN-773.
+Spec aprobada el 19/12/2026. Antes del front, Diseño ajusta los cuatro tableros.
+
+| Ticket | Qué cubre | Pasos |
+| --- | --- | --- |
+| [KAN-869](https://ezequielellena0003.atlassian.net/browse/KAN-869) | Lectura entera y verificación contra la celda | B2–B5, B7 |
+| [KAN-870](https://ezequielellena0003.atlassian.net/browse/KAN-870) | Límites de hojas y filas en pantalla | B1, F2 |
+| [KAN-871](https://ezequielellena0003.atlassian.net/browse/KAN-871) | Cambiar de formulario desde el libro preparado | B6 |
+| [KAN-872](https://ezequielellena0003.atlassian.net/browse/KAN-872) | Origen, celda y omitidas en Documentos recibidos | F1 |
+| [KAN-873](https://ezequielellena0003.atlassian.net/browse/KAN-873) | Retirar la lectura por títulos y los totales | B8 |
+| [KAN-874](https://ezequielellena0003.atlassian.net/browse/KAN-874) | Medir costo y precisión con la IA real | Qué verificar al arrancar |
+
+KAN-774 y KAN-775 se cerraron como descartados.
