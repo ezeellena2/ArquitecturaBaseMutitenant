@@ -8,6 +8,8 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrow
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -15,6 +17,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -172,6 +175,18 @@ public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassF
                 Assert.Equal(HttpStatusCode.NotFound, probe.StatusCode);
             Assert.False(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Application.Configuration.Messaging.OutboxOptions>>().Value.DrainInBackground);
             Assert.NotNull(app.Services.GetRequiredService<Application.Interfaces.Integrations.Messaging.IOutboxDrain>());
+
+            // orgProcess conserva el ingreso manual. Los adjuntos, el audio y la respuesta sí necesitan consumidores.
+            var listeners = app.Services.GetRequiredService<QueuedMessageCatalog>().Listeners;
+            bool Listens(string queue) => listeners.Single(item => item.QueueName == queue).IsEnabled?.Invoke(app.Services) != false;
+            Assert.False(Listens(WhatsAppModule.InboundQueueName));
+            Assert.True(Listens("whatsapp"));
+            Assert.True(Listens(WhatsAppModule.AssistantQueueName));
+            Assert.True(Listens(WhatsAppModule.TranscriptionQueueName));
+
+            var switches = app.Services.GetServices<QueuedMessageCopySwitch>().ToArray();
+            Assert.False(Assert.Single(switches, item => item.MessageType == typeof(CheckWhatsAppWaitingNotices)).ConsumesHere);
+            Assert.True(Assert.Single(switches, item => item.MessageType == typeof(ResendLostFlowReply)).ConsumesHere);
             var ready = Path.Combine(directory, "mt-e2e-test.ready");
             var bridge = new WhatsAppFileBridge(app.Services, ready, isolated: true);
             var begin = new WhatsAppBrowserRequest("begin", "walkthrough-signup", "+5491134567850");
