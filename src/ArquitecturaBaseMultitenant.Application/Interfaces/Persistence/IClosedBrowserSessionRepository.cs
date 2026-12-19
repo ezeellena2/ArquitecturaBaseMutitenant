@@ -11,6 +11,10 @@ public interface IClosedBrowserSessionRepository
     /// <summary>Serializa, entre copias de la Api, el cierre y las autorizaciones de esa sesión hasta el fin de la transacción.</summary>
     Task LockAsync(string sessionIdHash, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Si la sesión está cerrada. Dentro de una transacción va después de <see cref="LockAsync"/>; la validación de la cookie
+    /// del navegador lo consulta sin transacción en cada pedido, antes de renovarla.
+    /// </summary>
     Task<bool> IsClosedAsync(string sessionIdHash, CancellationToken cancellationToken);
 
     void Add(ClosedBrowserSession session);

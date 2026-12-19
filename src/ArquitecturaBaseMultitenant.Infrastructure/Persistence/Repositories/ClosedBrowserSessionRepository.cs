@@ -14,9 +14,9 @@ internal sealed class ClosedBrowserSessionRepository(ApplicationDbContext contex
         return context.AcquireAdvisoryLocksAsync(["browser-session:" + sessionIdHash], cancellationToken);
     }
 
+    // Sin transacción propia: la validación de la cookie la consulta en cada pedido (ClosedBrowserSessionCookieGuard).
     public Task<bool> IsClosedAsync(string sessionIdHash, CancellationToken cancellationToken)
     {
-        context.RequireTransaction();
         return context.ClosedBrowserSessions.AsNoTracking()
             .AnyAsync(session => session.SessionIdHash == sessionIdHash, cancellationToken);
     }

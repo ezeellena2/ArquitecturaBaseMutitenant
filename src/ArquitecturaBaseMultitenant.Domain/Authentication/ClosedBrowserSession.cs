@@ -6,7 +6,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Authentication;
 /// KAN-739: la sesión de un navegador que cerró «Salir». Salir de una sola sesión conserva el sello de la cuenta (ADR 0044),
 /// así que la cookie vieja sigue siendo válida para el esquema; este registro es lo que impide que otra pestaña, o una copia
 /// de esa cookie, cree una autorización nueva con ella. Guarda solo el hash del identificador, hasta que vence la última
-/// cookie que pudo salir con él.
+/// cookie que pudo salir con él. Ese plazo fijo alcanza porque la validación de la cookie rechaza una sesión cerrada antes
+/// de la renovación deslizante: después de «Salir» ninguna copia se renueva, así que ninguna vive más que el registro.
 /// </summary>
 public sealed class ClosedBrowserSession : Entity
 {

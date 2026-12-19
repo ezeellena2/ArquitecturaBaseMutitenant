@@ -1,16 +1,23 @@
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -236,6 +243,70 @@ public sealed class BrowserSessionAuthorizationTests(ApiFactory factory)
             Assert.NotNull(authorization);
             Assert.Equal(Statuses.Revoked, await authorizations.GetStatusAsync(authorization, ct));
         }
+    }
+
+    /// <summary>
+    /// KAN-739: una copia de la cookie guardada antes de «Salir» no se renueva ni autentica por las rutas que leen la cookie
+    /// sin crear una autorización (como <c>prompt=login</c>). Si se renovara, seguiría viva cuando la poda borre el cierre.
+    /// </summary>
+    [Fact]
+    public Task A_copy_of_a_closed_public_session_cookie_is_rejected_before_it_is_renewed() =>
+        AssertClosedSessionCookieIsRejectedAsync(Access.Consumer);
+
+    /// <summary>KAN-739: lo mismo con la cookie de Plataforma, que es aparte (ADR 0044).</summary>
+    [Fact]
+    public Task A_copy_of_a_closed_platform_session_cookie_is_rejected_before_it_is_renewed() =>
+        AssertClosedSessionCookieIsRejectedAsync(Access.Platform);
+
+    private async Task AssertClosedSessionCookieIsRejectedAsync(Access access)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+        await factory.Services.SeedDatabaseAsync(ct);
+        var (userId, _) = await CreateUserAsync(factory.Services, ct);
+        var closedSession = "copied-" + Guid.NewGuid().ToString("N");
+        var scheme = BrowserSessionKeys.SchemeFor(access);
+        var cookie = await AgedCookieAsync(factory.Services, userId, scheme, closedSession, ct);
+        Assert.True((await LogoutAsync(factory.Services, userId, closedSession, ct)).IsSuccess);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            "/connect/authorize?client_id=web&response_type=code"
+            + "&redirect_uri=https%3A%2F%2Flocalhost%3A5174%2Fauth%2Fcallback&scope=openid%20profile%20email%20api"
+            + "&code_challenge=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&code_challenge_method=S256&prompt=login&access="
+            + access.ToString().ToLowerInvariant());
+        request.Headers.Add("Cookie", cookie);
+        using var response = await client.SendAsync(request, ct);
+
+        var cookieName = cookie.Split('=', 2)[0];
+        var written = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.Where(value => value.StartsWith(cookieName + "=", StringComparison.Ordinal)).ToArray() : [];
+        // Ninguna cookie renovada para esa sesión: solo, a lo sumo, la que la borra.
+        Assert.All(written, value => Assert.StartsWith(cookieName + "=;", value, StringComparison.Ordinal));
+        Assert.NotEmpty(written);
+    }
+
+    /// <summary>Una cookie firmada del esquema, emitida hace tres cuartos de su vida: el pedido siguiente la renovaría.</summary>
+    private static async Task<string> AgedCookieAsync(IServiceProvider provider, Guid userId, string scheme, string sessionId,
+        CancellationToken ct)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var user = await services.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId.ToString("D"));
+        Assert.NotNull(user);
+        var principal = await services.GetRequiredService<SignInManager<ApplicationUser>>().CreateUserPrincipalAsync(user);
+        var lifetime = TimeSpan.FromDays(services.GetRequiredService<IOptions<SessionLifetimeOptions>>().Value.BrowserCookieDays);
+        var issuedUtc = services.GetRequiredService<TimeProvider>().GetUtcNow() - lifetime * 0.75;
+        var properties = new AuthenticationProperties { IsPersistent = true, IssuedUtc = issuedUtc, ExpiresUtc = issuedUtc + lifetime };
+        properties.Items[BrowserSessionKeys.CookieSessionId] = sessionId;
+        properties.Items[BrowserSessionKeys.StartedAtUtc] = BrowserSessionKeys.FormatStartedAtUtc(issuedUtc.UtcDateTime);
+        var options = services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
+        ct.ThrowIfCancellationRequested();
+        return options.Cookie.Name + "=" + options.TicketDataFormat.Protect(new AuthenticationTicket(principal, properties, scheme));
     }
 
     private static async Task<(Guid UserId, string Stamp)> CreateUserAsync(IServiceProvider provider, CancellationToken ct)
