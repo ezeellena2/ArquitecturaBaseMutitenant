@@ -21,6 +21,7 @@ public sealed class FormDocumentHttpContractTests
     [InlineData("get", Forms + "/{id}/reading/examples", Permissions.Forms.Read, Permissions.Forms.RecordsRead)]
     [InlineData("post", Forms + "/catalogs/assistant-proposals", Permissions.Forms.CatalogsRead, Permissions.Forms.CatalogsManage)]
     [InlineData("post", Forms + "/catalogs/{id}/approval", Permissions.Forms.CatalogsManage)]
+    [InlineData("get", Forms + "/catalogs/{id}/deletion", Permissions.Forms.CatalogsManage)]
     [InlineData("delete", Forms + "/catalogs/{id}", Permissions.Forms.CatalogsManage)]
     public void Document_and_authoring_operations_declare_the_business_scope_and_permissions(string method, string path,
         string permission, string? additionalPermission = null, string feature = "feature:forms")

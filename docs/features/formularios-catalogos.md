@@ -1,6 +1,6 @@
 # Catálogos
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-18
 
 Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, importan y exportan, qué ve cada permiso en la vista previa, y los campos propios de un catálogo a mano. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
@@ -22,6 +22,24 @@ Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, im
 
 - **Propuestos:** un catálogo que propone el Asistente nace «Por aprobar», con autor, canal y momento; se edita e importa, pero no se usa en formularios. `POST catalogs/{id}/approval` lo activa con la versión y `DELETE catalogs/{id}?version=` descarta solo un pendiente.
 - **Lo usan** (`GET catalogs/{id}/used-by`): las referencias (`FormCatalogReferences`, `FormCatalogFieldReferences`) y los contadores los mantienen triggers de PostgreSQL, así también los escribe la versión anterior de la app ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
+
+### Comprobar el borrado (320)
+
+La [primera entrega de 320](../plans/formularios/ampliaciones-traspaso-22.md#catálogos) solo consulta. `GET catalogs/{id}/deletion` exige acceso de empresa en la organización activa, Formularios y `formcatalogs.manage`. Revalida el permiso antes de entregar la versión y el total de opciones propias, incluidas las de baja. No entrega datos de las dependencias. Es parte de la confirmación humana de una operación irreversible, sin acción del Asistente, informe ni herramienta MCP.
+
+`canDelete` siempre es falso. Una propuesta pendiente se descarta por la ruta anterior. La lectura combina las referencias actuales con `tenant.FormCatalogUses`, una marca por organización y catálogo sin datos de quien lo usó. La clave primaria cubre la consulta. Solo se puede insertar o consultar bajo RLS. La marca se traslada y recupera junto con Formularios. Es independiente de la vida de la referencia y de la versión del catálogo.
+
+`FormCatalogUseHistory` instala triggers para los identificadores directos de las preguntas del borrador, versiones y revisiones de reglas, las fuentes de los campos de catálogo, los datos de persona y las respuestas simples o en filas. La misma transacción conserva los usos antes y después de una edición, incluso con la API anterior. `FormCatalogUseBackfill` reconstruye por organización y por lotes, sin excluir formularios borrados, versiones retiradas ni campos o datos inactivos.
+
+La reconstrucción usa las mismas rutas que la captura. Incluye cruces de lectura de documentos, el mapa local al copiar una plantilla, condiciones de visibilidad, reglas y sugerencias con sus opciones selladas. Una opción manual se busca por organización e identificador en la clave primaria de `FormCatalogItems`. Se excluyen las preguntas con opciones propias aunque coincida un identificador. Las etiquetas y los valores libres se ignoran. La pregunta identifica el catálogo de un cálculo, presentación o filtro. El campo de otra lista y la definición de dato de persona identifican sus fuentes aunque estén de baja.
+
+Una propuesta del Asistente de Inicio o WhatsApp que llega a crear un formulario pasa por el mismo guardado de borrador. Una importación aplicada a un catálogo existente deja un recibo `CatalogImport`. El alta del propio catálogo, su atribución y una propuesta sin materializar quedan fuera del historial de uso. No se consultan conversaciones.
+
+`FormCatalogCapture` registra en `tenant.FormCatalogHistoryKeys` las altas posteriores a su instalación y el catálogo de cada opción que se retira. Conserva identificadores bajo RLS, sin etiquetas ni valores. El rol de la API solo puede leerlos. Una edición posterior no acredita el alta. Ambas tablas históricas deben viajar con la organización. Al trasladar o restaurar, hay que preservar las claves originales sin generar altas para los catálogos copiados. Para reponerlas, el dueño de la base activa `app.catalog_history_restore` solo dentro de la transacción de restauración: el alta copiada no se acredita ni se duplica, sin suspender triggers ni bloquear la tabla. La API no puede activarlo. La [prueba de restauración de K4](../plans/formularios/ampliaciones-traspaso-22.md#catálogos) lo cubre con opciones, formularios y sugerencias en un destino aislado. El traslado operativo de la organización sigue pendiente.
+
+La primera marca toma un bloqueo compartido sobre la clave del catálogo hasta el fin de la transacción. Si gana el escritor, la eliminación física espera y relee la marca antes de borrar. Si gana la eliminación, la escritura de la referencia falla, incluso al reintentar una sugerencia con una opción que desapareció en cascada. Se conserva el descarte de propuestas. Esta protección de base no activa el borrado en la API.
+
+La marca demuestra uso. Sin ella y sin otra evidencia el motivo sigue siendo `HistoryIncomplete`. Si una edición o la retención eliminó la única evidencia antes de la captura, la ausencia de marca sigue sin certificar el catálogo. `FormCatalogsMigrationTests` prueba reconstrucción, convivencia, reversión e inmutabilidad. `FormCatalogDeletionTests` comprueba formularios borrados, versiones reemplazadas, privacidad y aislamiento. `FormCatalogProposalLifecycleTests` cubre el descarte.
 
 ## Campos de un catálogo
 

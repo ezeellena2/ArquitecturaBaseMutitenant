@@ -101,8 +101,10 @@ tenant.FormActionRecipients | pendiente
 tenant.FormApprovalTasks | pendiente
 tenant.FormAuthoringOutcomes | pendiente
 tenant.FormCatalogFieldReferences | pendiente
+tenant.FormCatalogHistoryKeys | se conserva | Altas bajo captura y origen de opciones retiradas para proteger referencias concurrentes.
 tenant.FormCatalogItems | pendiente
 tenant.FormCatalogReferences | pendiente
+tenant.FormCatalogUses | se conserva | Una marca por catálogo usado de la organización impide perder el historial al retirar referencias.
 tenant.FormCatalogs | pendiente
 tenant.FormDashboardSettings | pendiente
 tenant.FormDefinitionStates | pendiente

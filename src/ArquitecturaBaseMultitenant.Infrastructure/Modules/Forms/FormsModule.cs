@@ -38,9 +38,7 @@ public static class FormsModule
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
         services.AddScoped<IModuleDataSeedContributor, FormBankEntitySeed>();
         services.AddScoped<IFormBankEntityReader, FormBankEntityReader>();
-        services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
-        services.AddScoped<IFormCatalogReader, FormCatalogReader>();
-        services.AddScoped<IFormCatalogProposalReader, FormCatalogProposalReader>();
+        AddCatalogs(services);
         services.AddScoped<IFormDocumentRepository, FormDocumentRepository>();
         services.AddScoped<IFormPublishedDocumentRereadReader, FormPublishedDocumentRereadReader>();
         services.AddScoped<IFormDocumentFileReader, FormDocumentFileReader>();
@@ -121,5 +119,13 @@ public static class FormsModule
         services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, FormActionSafetyNetParticipant>();
         services.AddOrganizationTurn<Application.Modules.Forms.Models.ExecuteFormAction>();
+    }
+
+    private static void AddCatalogs(IServiceCollection services)
+    {
+        services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
+        services.AddScoped<IFormCatalogReader, FormCatalogReader>();
+        services.AddScoped<IFormCatalogDeletionReader, FormCatalogDeletionReader>();
+        services.AddScoped<IFormCatalogProposalReader, FormCatalogProposalReader>();
     }
 }
