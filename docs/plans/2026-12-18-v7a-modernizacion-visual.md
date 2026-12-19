@@ -84,6 +84,6 @@ En V7B, una vez programada, recorrer en la copia del corte el flujo autorizado c
 
 Sin cambios al contrato HTTP ni de datos.
 
-## Para decidir
+## Adopción
 
-La decisión pendiente es cuándo autorizar el desarrollo de V7B. La recomendación técnica es validar primero el marco y las cuatro parejas de Usuarios. Las aprobaciones previas se mantienen. Una diferencia que modifique capacidad o acceso vuelve al dueño de producto con evidencia antes de implementarla.
+Se autorizó [V7B, piloto de Usuarios](2026-12-18-etapa-v7b-usuarios.md). El desarrollo comienza por el marco y las cuatro parejas de Usuarios. Las aprobaciones previas se mantienen. Una diferencia que modifique capacidad o acceso vuelve al dueño de producto con evidencia antes de implementarla.

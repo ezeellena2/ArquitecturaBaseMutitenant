@@ -12,6 +12,8 @@ El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, 
 
 ## Usuarios e invitaciones
 
+- En Usuarios, la lista y la ficha exponen reenvío y revocación de invitaciones pendientes o vencidas con identificador bajo `users.invite`. Los cambios de acceso y las bajas de miembros dependen de `users.manage`. La autoridad final sigue en el servidor. Volver desde la ficha conserva la consulta de la misma cuenta y organización. Ver [manual](../manual/organizacion/usuarios.mdx).
+
 | Ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/users/paged` · `GET /api/users/filter-counts` | `users.read` | listado y conteos por estado y empresa (`companyAll`, `withoutCompany`, `companies`) |

@@ -8,6 +8,13 @@
 
 Contrato primero. Aplicar [el plan de adopción](2026-12-18-v7a-modernizacion-visual.md) a la navegación de Plataforma y las dos rutas de Usuarios. Una entrega reversible, sin habilitar el resto de la modernización.
 
+| Trabajo | Estado |
+| --- | --- |
+| K0, K1 y B1 | Registro y contraste del contrato hechos. Sin cambios en la API. |
+| F1–F3 | Implementados. La lista y la ficha comparten las variantes optativas. El resumen usa los conteos globales del servidor. No se infiere un total de entregas inciertas a partir de una página. |
+| Código listo | Pendiente de la revisión y las suites completas del conductor. |
+| Verificada | Pendiente de la puerta sobre el corte. Los controles dirigidos no acreditan el cierre. |
+
 ## Contrato
 
 ### K0 · Referencias y registro
@@ -49,6 +56,8 @@ Revisar doble envío, acceso perdido, datos de otra organización, foco y retorn
 ## Verificación de la etapa v7b-usuarios
 
 Comparar lista y detalle V2A y V6A en Genérico, Nexobyte, Tower Travel y Del Sud. Probar 1440, 768, 390 y 320, U01–U29, U30, ida y vuelta, conflicto y consulta de solo lectura. Galería con datos ficticios y recorrido del piloto. Separar la verificación con servidor y teléfono físico de la galería.
+
+Desde el front, `node scripts/estudio-diseno/prueba-usuarios.mjs` contrasta las cuatro vistas de referencia, la navegación, las muestras reparadas y cuatro situaciones en inglés. `node scripts/recorrido-usuario.mjs --etapa=v7b-usuarios` crea sesiones aisladas por ancho para los estados de entrega, la confirmación de reenvío, la apertura de la ficha y el regreso a la consulta. Completar la matriz de situaciones de V7A y los controles físicos antes de extender la adopción.
 
 ## Relación con otras etapas
 

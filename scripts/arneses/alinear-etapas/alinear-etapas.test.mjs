@@ -76,6 +76,17 @@ test('cada plan requiere su propia spec y la presencia de cada parte declarada',
   assert.ok(tipos(await contrastar(contexto({archivos}),etapas)).includes('falta-plan'));
 });
 
+test('V7B exige la sección Pantallas en su propia spec aunque V7A y E7 estén completos', async () => {
+  const ctx = contexto({ cerradas: [7], archivos: {
+    'docs/plans/formularios/v7a-modernizacion-visual.md': '## Pantallas',
+    'docs/plans/formularios/v7b-usuarios.md': '## Qué leer\n## Contrato\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
+  } });
+  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['V7B']);
+  const faltas = await secciones.detectar(ctx);
+  assert.deepEqual(faltas.map(f => f.clave), ['V7B']);
+  assert.match(faltas[0].real, /Pantallas/);
+});
+
 test('el cierre de E12 no oculta N12 y los anexos de soporte solo completan su propia spec',async()=>{
   const ctx=contexto({cerradas:[12],archivos:{
     ...spec(12,''),
