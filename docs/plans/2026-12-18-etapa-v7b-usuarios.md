@@ -1,5 +1,7 @@
 # V7B · Usuarios de Organización
 
+**Diseño actualizado el 18/12/2026.** Para F3 y la comparación visual usar la [decisión de lista compacta](formularios/v7b-usuarios.md#referencia-visual-aprobada-el-18122026). Comparar consulta rápida y edición por separado. V2A y V6A conservan las situaciones adicionales. El piloto previo sirve de contraste. La aprobación visual deja pendiente la adaptación de la aplicación.
+
 **Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
 
 **Spec:** [v7b-usuarios.md](formularios/v7b-usuarios.md)

@@ -10,6 +10,14 @@
 
 En los dos tamaños, V2A-Usuarios y V6A-A02 corresponden al listado. V2A-Usuario y V6A-A03 completan la ficha. La regresión V2F-Consultas cubre la barra inferior de Plataforma. El control U30 es transversal. No crear otra ruta.
 
+### Referencia visual aprobada el 18/12/2026
+
+Decisión 325. En el Estudio del front prevalecen `Usuarios-Compacta` y `M-Usuarios-Compacta` para la presentación de la lista, el menú y la consulta rápida. Ambos recorridos «Usuarios · Lista compacta» tienen siete pasos. Genérico, Nexobyte, Tower Travel y Del Sud. Las fuentes V2A y V6A conservan los estados complementarios, la edición y el regreso. La nueva referencia de diseño queda pendiente de implementación.
+
+- Nombre o iniciales abren la lectura del registro en contexto. Se omite el ojo. En escritorio se ve también empresa. En celular se priorizan identidad, punto de activo o excepción textual y ⋮. En la consulta se recuperan todos los datos autorizados, incluidas empresas, roles, entrega y vencimiento cuando correspondan.
+- El menú ofrece Ver detalle. Para miembros con gestión agrega Editar acceso, Administrar roles, Administrar empresas y las acciones de estado y quita. Reactivar reemplaza a Dar de baja en inactivos. En borrado pendiente solo consulta y eventual quita. En invitaciones, roles y empresas dependen de gestión, reenvío y revocación de permiso e identificador vigentes. Con lectura sola alcanza el nombre.
+- Las opciones de administración llevan a los controles existentes. El gesto de consulta nunca modifica datos. Mantener el flujo de confirmación, protección del último dueño y de la propia cuenta, restricciones de asignación, versión y separación de permisos por operación. No trasladar estos menús a operadores de Plataforma.
+
 ## Contrato
 
 Conservar íntegra la [matriz vigente](v7a-modernizacion-visual.md#contrato). Acceso Business con users.read para lista, conteos y ficha. users.invite para emitir, reenviar o revocar. users.manage para cambios de rol, estado y quita de miembro. companies.read para filtrar por empresa. No mezclar roles de empresa con permisos de Organización. Identidad del recurso y autorización vigentes al ejecutar. El backend decide los rechazos y la versión.
