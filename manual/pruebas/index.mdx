@@ -1,0 +1,42 @@
+---
+title: "Recorridos de QA"
+sidebarTitle: "Casos por función"
+description: "Elegí el área que cambió, prepará los perfiles y compará el resultado con lo esperado."
+ordenArea: 7
+orden: 0
+icon: "list-checks"
+iconoArea: "flask-conical"
+---
+
+Estos recorridos describen **lo que debería pasar** y **lo que no tiene que pasar**: que una organización no vea datos de otra, que nadie haga más de lo que le permiten sus roles y que lo interno no llegue a quien no corresponde. Cada caso lleva a la tarea del manual que lo explica. Para verificar un cambio puntual, abrí el área y corré los casos del límite que pueda afectar.
+
+## Prepará el escenario
+
+- **Organización de prueba A** (por ejemplo, Taller Sur) con las empresas Centro y Norte. Usá una cuenta Dueña, una de carga limitada a Centro y otra de aprobación.
+- **Organización de prueba B** con nombres o datos fáciles de distinguir, y una cuenta que sea miembro de las dos.
+- **Una cuenta operadora** de Plataforma, aparte de las demás.
+- **Sesiones separadas** (otra ventana o una ventana privada) para comparar accesos.
+- **Datos de prueba** que puedas reconocer al volver a abrir el caso. Anotá organización, perfil, fecha, hora y número del registro. Si el caso no usa un canal externo, dejalo fuera de la prueba.
+
+Cada página suma lo que su área necesita además de esto.
+
+<Warning>
+Usá destinos de prueba y archivos ficticios. Si falta autorización para enviar mensajes, usar IA o conectar un proveedor, utilizá datos preparados o detené la prueba antes de confirmar. Indicá qué parte quedó sin verificar.
+</Warning>
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Identidad e ingreso" icon="key-round" color="#475569" href="/manual/pruebas/identidad">El ingreso con código, el registro, Mi cuenta, las invitaciones y el cambio entre persona y empresa.</Card>
+  <Card title="Organización y empresas" icon="building-2" color="#475569" href="/manual/pruebas/organizacion">Usuarios, roles, empresas, página pública, auditoría e integraciones, con sus límites entre organizaciones.</Card>
+  <Card title="Formularios" icon="clipboard-list" color="#475569" href="/manual/pruebas/formularios">Un pedido de punta a punta, la publicación, las respuestas, la aprobación, los catálogos y los documentos.</Card>
+  <Card title="WhatsApp" icon="message-circle" color="#475569" href="/manual/pruebas/whatsapp">Las bandejas, el bot, los equipos, los contactos, las difusiones y Mensajes.</Card>
+  <Card title="Asistente" icon="sparkles" color="#475569" href="/manual/pruebas/asistente">Lo que lee con tus permisos, las propuestas, los reportes, las conversaciones y los topes.</Card>
+  <Card title="Plataforma" icon="shield" color="#475569" href="/manual/pruebas/plataforma">Los operadores, el segundo factor, las organizaciones, los módulos, las cuentas y las recuperaciones.</Card>
+  <Card title="Recorrido automático" icon="bot" color="#475569" href="/manual/pruebas/recorrido-automatico">Cómo se corre el recorrido con Playwright en un entorno aislado y cómo se lee su resultado.</Card>
+  <Card title="Simulador de auditoría" icon="chart-no-axes-combined" color="#475569" href="/manual/pruebas/auditoria-tecnica">Probá cómo cambia el porcentaje de cada área al verificar un control.</Card>
+</Columns>
+
+## Si algo difiere
+
+Registrá el **paso exacto**, lo esperado, lo observado y si persiste al actualizar. Agregá la hora con zona horaria, perfil, organización de prueba, versión y número del registro. Si hubo un envío, distinguí entre pendiente, confirmado y fallido antes de repetirlo. Ocultá códigos, credenciales, contactos y datos personales en las capturas.

@@ -1,0 +1,101 @@
+---
+title: "Configurar la clave, el modelo y los topes del Asistente"
+sidebarTitle: "Configurar"
+description: "Elegí qué clave paga las consultas de tu organización, el modelo y los topes; y, en Plataforma, los valores para todas."
+orden: 6
+icon: "settings"
+---
+
+## Dónde está
+
+- **En la organización:** **Asistente → Configuración**, con el permiso **Configurar el asistente** (lo tiene el Dueño).
+- **En Plataforma:** **Asistente → Configuración**, con **Configurar el asistente de Plataforma**. Tiene dos pestañas: **General** y **Catálogo de modelos**.
+- **Si una organización puede usar su propia clave** lo decide Plataforma en la ficha de esa organización, sección **Asistente**.
+
+<Frame caption="La configuración del Asistente parte del mismo inicio del chat.">
+  <img src="/manual/asistente/img/configurar.jpg" alt="El Asistente, cuya configuración se abre desde Asistente y Configuración." />
+</Frame>
+
+## Antes de empezar
+
+- Para usar la clave de tu organización, Plataforma tiene que haberlo permitido y algún Dueño tiene que tener un correo verificado: a él le llegan los avisos del tope.
+- Tené a mano la clave de Anthropic. Se pega una vez y después solo se ven sus últimos 4 caracteres.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí qué clave usa">
+    En **Clave y modelo**, en **Qué clave usa**, elegí **La de la plataforma** o **La nuestra**.
+  </Step>
+  <Step title="Cargá la clave si es la propia">
+    Pegá la **Clave de Anthropic**. Para cambiarla después, tocá **Reemplazar clave**.
+  </Step>
+  <Step title="Elegí el modelo y el esfuerzo">
+    En **Modelo** aparecen los que habilitó la plataforma, con su precio de entrada y de salida por millón de tokens. Elegí también el **Esfuerzo**.
+  </Step>
+  <Step title="Ajustá los topes">
+    Con la clave propia, en **Topes** fijá **Consultas por persona por día** y **Tope del mes**. Con la de la plataforma dicen «Los fija la plataforma.»
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar cambios**. Vas a ver «Se guardó la configuración.»
+  </Step>
+</Steps>
+
+## En Plataforma
+
+<Steps>
+  <Step title="General">
+    Cargá la **Clave de la plataforma**, el **Modelo por defecto** y los **Modelos que pueden elegir las organizaciones**. En **Topes**: **Consultas por persona por día**, **Tope del mes por organización** y **Tope del mes de todas las personas**.
+  </Step>
+  <Step title="Personas y conversaciones">
+    Marcá **Las personas pueden usar el asistente** para prenderlo en el espacio personal, y fijá **Días sin actividad para borrar una conversación**.
+  </Step>
+  <Step title="Consultas a la vez">
+    **Por organización** y **Con la clave de Plataforma, entre todas**: las que pasan el tope esperan su turno.
+  </Step>
+  <Step title="Catálogo de modelos">
+    **Agregar modelo** o **Editar modelo** con su nombre, su ID, los precios por millón y los **Datos técnicos**. Un modelo no se borra: se pone **De baja**.
+  </Step>
+  <Step title="Clave propia de una organización">
+    En la ficha de la organización, sección **Asistente**, tocá **Permitir su propia clave** o **Solo con la clave de la plataforma** y confirmá.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Las consultas nuevas usan la clave, el modelo y los topes guardados. Las que ya estaban en curso terminan con lo que tenían al empezar, y cambiar un precio del catálogo no recalcula lo que ya se gastó.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Problemas con el proveedor">
+    Si el proveedor rechaza la clave o el modelo, la configuración lo muestra arriba, por ejemplo «El proveedor rechazó la clave. Reemplazala.» El aviso se va cuando el proveedor vuelve a responder o cuando guardás.
+  </Accordion>
+  <Accordion title="Con la clave de la plataforma no ves el detalle">
+    Si la falla es de la clave de la plataforma, la organización ve «El asistente no está disponible por ahora. Lo está resolviendo la plataforma.» y lo arregla un operador.
+  </Accordion>
+  <Accordion title="Si Plataforma te quita la clave propia">
+    La organización deja de poder usarla y tiene que elegir **La de la plataforma** para volver a consultar.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Para usar la clave de *Organización*, algún Dueño tiene que tener un correo verificado.» | Tocá **Agregar un correo** y verificalo en Mi cuenta. |
+| «La plataforma no habilitó una clave propia para *Organización*.» | Pedile a Plataforma que lo permita, o usá **La de la plataforma**. |
+| «Anthropic rechazó la clave.» | Revisá que la clave esté completa y vigente. |
+| «Elegí un modelo activo permitido.» | El modelo elegido ya no está habilitado: elegí otro. |
+| «No pudimos leer la clave guardada: reemplazala.» | Tocá **Reemplazar clave** y pegala de nuevo. |
+
+## Para probar
+
+En una organización de prueba con la clave propia permitida, elegí **La nuestra**, pegá una clave inválida y guardá: tiene que aparecer «Anthropic rechazó la clave.» y la configuración anterior queda como estaba. Después elegí **La de la plataforma** y guardá: los topes tienen que decir «Los fija la plataforma.»
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Topes y uso" href="/manual/asistente/topes-y-uso">Ver el gasto del mes.</Card>
+  <Card title="Hacer una consulta" href="/manual/asistente/preguntar">Probar el Asistente.</Card>
+</CardGroup>

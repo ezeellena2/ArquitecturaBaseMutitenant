@@ -1,0 +1,93 @@
+---
+title: "Reglas, aprobaciones y PDF"
+sidebarTitle: "Reglas y aprobaciones"
+description: "Que una respuesta pida aprobación, arme un PDF o avise a alguien, y cómo se aprueba o rechaza."
+orden: 4
+icon: "badge-check"
+---
+
+Las reglas dicen qué pasa con cada respuesta: **Al recibirla**, **Al aprobarla** o **Al rechazarla**, y si se cumple una condición, la regla hace sus acciones. Se guardan aparte del diseño y se aplican sin volver a publicar el formulario.
+
+## Dónde está
+
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| armar las reglas | el formulario, pestaña **Reglas** | **Reglas** |
+| diseñar el PDF | en **Reglas**, **Diseño del PDF** | **Diseño del PDF** |
+| decidir lo pendiente | en Inicio, **Respuestas por aprobar › Revisar**; o en el formulario, **Respuestas › Por aprobar** | la respuesta, con **Aprobar** y **Rechazar** |
+
+<Frame caption="Revisá el detalle de la respuesta antes de decidir.">
+  <img src="/manual/formularios/img/aprobar.jpg" alt="Revisá el detalle de la respuesta antes de decidir." />
+</Frame>
+
+En **Diseño del PDF**, el color inicial es **Verde**. Podés elegir **Petróleo** para que el documento combine con la aplicación. La elección se guarda con el diseño del PDF.
+
+## Antes de empezar
+
+1. Para armar reglas y el PDF necesitás **Administrar reglas y PDF**.
+2. Para decidir necesitás **Aprobar o rechazar respuestas** y tener el rol que eligió la regla.
+3. Para una prueba usá dos cuentas: una carga y la otra decide.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Armá la regla">
+    En **Reglas**, tocá **Agregar regla**. En **Cuándo** elegí **Al recibirla**; en **Si**, con **Agregar condición**, por ejemplo «Cantidad es mayor o igual a 10».
+  </Step>
+  <Step title="Elegí qué hacer">
+    En **Qué hacer**, elegí **Pedir aprobación** y el **Rol** que decide. Revisá **Puede decidir quien cargó** (apagada por defecto) y **Exigir motivo al rechazar** (prendida). Otras acciones: **Armar el PDF**, **Avisar a quien la cargó**, **Avisar a un rol**, **Avisar a una persona**, **Mandar por correo** y **Mandar el PDF a un cliente**.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar reglas**. Cada guardado queda en **Historial**.
+  </Step>
+  <Step title="Decidí">
+    Con la otra cuenta, abrí la respuesta desde **Por aprobar**, revisala y tocá **Aprobar** o **Rechazar**. Al rechazar, escribí el **Motivo**.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+La decisión queda en la pestaña **Actividad** de la respuesta, con quién decidió y cuándo. Si la regla tiene acciones **Al aprobarla** o **Al rechazarla**, corren en ese momento. Quien cargó ve la decisión y el motivo en sus respuestas, sin el nombre de quien decidió.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Quién no puede decidir">
+    Con **Puede decidir quien cargó** apagada, quien cargó, corrigió o pasó desde un documento la respuesta no puede aprobarla ni rechazarla.
+  </Accordion>
+  <Accordion title="«Pedir aprobación» va última">
+    Va al recibirla y como última acción de su regla. El PDF que muestra la aprobación se arma recién al aprobarla.
+  </Accordion>
+  <Accordion title="Una acción que no salió">
+    Si un aviso no llegó, la acción queda **No se pudo** o **En duda** y la respuesta aparece en **Por resolver**. **Reintentar** lo manda otra vez solo a esa persona.
+  </Accordion>
+  <Accordion title="Armar la regla desde un texto">
+    Con el asistente prendido, **Armar desde un texto** convierte lo que escribís en una regla normal, que revisás antes de guardar.
+  </Accordion>
+  <Accordion title="El PDF es una copia fija">
+    **Diseño del PDF** define estilo, secciones y firmas; **Vista previa** muestra el resultado. Cada PDF que se arma queda fijo: si cambiás el diseño, los ya armados no cambian. Se abre con **Ver PDF** en la actividad.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No hay respuestas por aprobar» | Revisá que tengas el rol de la regla y que la respuesta cumpla la condición. |
+| «La aprobación cambió. Volvé a revisar el estado antes de decidir.» | Otra persona decidió primero: abrí de nuevo la respuesta. |
+| «Escribí el motivo.» | La regla exige motivo al rechazar. |
+| «La acción cambió. Revisá su estado antes de reintentar.» | Actualizá la actividad: puede que ya se haya reintentado. |
+| ««Pedir aprobación» va al recibirla, como última acción.» | Mové la acción al final de una regla **Al recibirla**. |
+
+## Para probar
+
+- Abrí un diseño sin color personalizado. Compará la muestra Verde con la vista previa y el PDF generado. Cambiá a Petróleo, guardá y volvé a abrir. Revisá que se mantenga el color elegido en ambos y que el menú y el logo de la organización sigan iguales.
+
+Abrí la misma respuesta por aprobar en dos ventanas con permiso. Aprobá en una y rechazá en la otra: la segunda muestra «La aprobación cambió…» y queda una sola decisión.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Corregir y anular" href="/manual/formularios/corregir-y-anular">Una corrección puede pedir aprobación otra vez.</Card>
+  <Card title="Respuestas y Excel" href="/manual/formularios/respuestas">Ver el estado de cada respuesta.</Card>
+</CardGroup>

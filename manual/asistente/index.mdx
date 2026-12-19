@@ -1,0 +1,91 @@
+---
+title: "Asistente y reportes"
+sidebarTitle: "Qué puede hacer"
+description: "Cómo funciona el Asistente: qué lee, qué puede preparar, qué reportes arma y qué topes tiene."
+ordenArea: 5
+orden: 0
+icon: "compass"
+iconoArea: "sparkles"
+---
+
+El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el acceso desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: si algo se tiene que cambiar, lo confirmás vos en la pantalla de siempre.
+
+<Frame caption="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación.">
+  <img src="/manual/asistente/img/index.jpg" alt="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación." />
+</Frame>
+
+## El circuito
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FDF4FF','primaryBorderColor':'#C026D3','primaryTextColor':'#701A75','lineColor':'#C026D3','fontSize':'15px'}}}%%
+flowchart TD
+  A["Preguntá"] --> B["Lee con tus permisos"]
+  B --> C["Responde en el chat"]
+  B --> D["Prepara una propuesta que confirmás vos"]
+  B --> E["Arma un reporte para descargar"]
+```
+
+<Steps>
+  <Step title="Preguntá">
+    Escribí en **Tu consulta** o tocá una consulta rápida. La primera vez aceptás el aviso. [Hacer una consulta](/manual/asistente/preguntar).
+  </Step>
+  <Step title="El Asistente lee con tus permisos">
+    Consulta los datos de tu organización que vos podés ver y te responde en la conversación.
+  </Step>
+  <Step title="Revisá lo que preparó">
+    Si pediste un cambio, te deja una propuesta que confirmás en la pantalla de siempre: [revisar una propuesta](/manual/asistente/acciones). Si pediste contar o agrupar datos, te arma un reporte que podés descargar: [pedir un reporte](/manual/asistente/reportes).
+  </Step>
+  <Step title="Volvé cuando quieras">
+    Las conversaciones quedan en **Conversaciones**: podés guardarlas, renombrarlas, exportarlas o borrarlas. [Tus conversaciones](/manual/asistente/conversaciones).
+  </Step>
+</Steps>
+
+## Qué podés pedir
+
+| Pedido de ejemplo | Qué hace | Dónde se sigue |
+|---|---|---|
+| «Mostrame las invitaciones pendientes» | Lee y responde en el chat. | [Hacer una consulta](/manual/asistente/preguntar) |
+| «Prepará una invitación para esta persona» | Prepara una propuesta que confirmás vos. | [Revisar una propuesta](/manual/asistente/acciones) |
+| «Contá los miembros por estado» | Arma un reporte con descarga en Excel o CSV. | [Pedir un reporte](/manual/asistente/reportes) |
+
+Las propuestas y los reportes están disponibles **como empresa**, dentro de una organización.
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Propuestas y cambios" icon="wand" color="#C026D3" href="/manual/asistente/acciones">Comprobá el destino de una acción y verificá el efecto en la pantalla de origen.</Card>
+  <Card title="Reportes y descargas" icon="chart-column" color="#C026D3" href="/manual/asistente/reportes">Verificá agrupaciones, filtros y permisos antes de interpretar los totales.</Card>
+  <Card title="Hacer una consulta" icon="message-square" color="#C026D3" href="/manual/asistente/preguntar">Escribí una consulta, adjuntá archivos, detené una respuesta y entendé la espera.</Card>
+  <Card title="Tus conversaciones" icon="history" color="#C026D3" href="/manual/asistente/conversaciones">Encontrá una conversación, guardala para que no venza, exportala en Markdown o PDF, o borrala.</Card>
+  <Card title="Topes y uso" icon="gauge" color="#C026D3" href="/manual/asistente/topes-y-uso">Cuántas consultas te quedan, qué pasa al llegar al tope y cómo ver el gasto de la organización.</Card>
+  <Card title="Configurar" icon="settings" color="#C026D3" href="/manual/asistente/configurar">Elegí qué clave paga las consultas de tu organización, el modelo y los topes; y, en Plataforma, los valores para todas.</Card>
+</Columns>
+
+## Topes y configuración
+
+Cada persona tiene un cupo de consultas por día y la organización tiene un tope de gasto por mes. Ver [Topes y uso](/manual/asistente/topes-y-uso). Quien configura elige la clave, el modelo y los topes: [Configurar el Asistente](/manual/asistente/configurar).
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="¿El Asistente puede cambiar datos solo?">
+    No. Prepara la propuesta y vos la confirmás en la pantalla de siempre, con las mismas reglas que si lo hicieras a mano.
+  </Accordion>
+  <Accordion title="¿Dos personas ven lo mismo?">
+    No necesariamente. Cada una ve lo que le permiten sus roles. La misma pregunta puede dar datos distintos a dos cuentas.
+  </Accordion>
+  <Accordion title="¿Qué pasa con mis datos?">
+    Tus consultas las procesa un proveedor de IA. No subas datos sensibles. Las conversaciones sin guardar se borran solas después de un tiempo sin actividad.
+  </Accordion>
+</AccordionGroup>
+
+## Para probar
+
+Usá una cuenta de consulta y otra con permisos de gestión en la misma organización de prueba. Hacé el mismo pedido desde las dos. Cada una tiene que recibir solo los datos que ve en sus pantallas, aunque el texto de la respuesta cambie.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Hacer una consulta" href="/manual/asistente/preguntar">El chat, los adjuntos y la espera.</Card>
+  <Card title="Conectar un sistema externo" href="/manual/organizacion/integraciones">Para que otro sistema use los mismos datos por MCP.</Card>
+</CardGroup>

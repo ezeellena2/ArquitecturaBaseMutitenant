@@ -1,0 +1,93 @@
+---
+title: "Armar los equipos y el bot"
+sidebarTitle: "Bot y equipos"
+description: "Decidí quién atiende cada chat y qué responde el bot cuando alguien escribe."
+orden: 4
+icon: "bot"
+---
+
+## Dónde está
+
+| Pantalla | Para qué |
+|---|---|
+| **Administración › WhatsApp › Equipos** | quién atiende cada bandeja y el aviso por correo |
+| **Administración › WhatsApp › Bot** | la bienvenida, el horario y el menú de cada número |
+
+<Frame caption="Decidí quién atiende cada chat y qué responde el bot cuando alguien escribe.">
+  <img src="/manual/whatsapp/img/bot-y-equipos.jpg" alt="Decidí quién atiende cada chat y qué responde el bot cuando alguien escribe." />
+</Frame>
+
+Las dos piden **Administrar WhatsApp**.
+
+## Antes de empezar
+
+Conectá al menos un número ([Conectar un número](/manual/whatsapp/conectar-un-numero)). Creá los equipos primero: el menú del bot los nombra.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Creá un equipo">
+    En **Equipos**, **Crear equipo**: escribí el **Nombre**, elegí la **Bandeja** (**Clientes** o **Internos**), las **Personas** y el **Aviso por correo si nadie lo toma** (a los N minutos, o **No avisar**).
+  </Step>
+  <Step title="Elegí el número del bot">
+    En **Bot**, elegí el **Número**. Cada número tiene su propio bot.
+  </Step>
+  <Step title="Ajustá las respuestas automáticas">
+    Editá **Bienvenida** (la primera vez que alguien escribe) y **Fuera de horario**, con la **Zona horaria** y los **Días y horarios de atención**.
+  </Step>
+  <Step title="Armá el menú">
+    **Agregar opción**: escribí el **Texto de la opción** y en **Qué hace** elegí **Pasa a un equipo** o **Contesta un texto**.
+  </Step>
+  <Step title="Elegí los extras">
+    En **Además**: **Preguntar por promociones**, **Ofrecer vincular su cuenta** y el equipo de **Mensajes de empleados**. Tocá **Guardar cambios**.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+El **Recorrido** del bot muestra qué pasa cuando llega un mensaje:
+
+- Si el número es de un empleado (está verificado en una cuenta de la organización), el chat pasa directo a su equipo de **Internos**, sin menú.
+- Si no, recibe la **Bienvenida** o **Fuera de horario** con el menú. Al elegir una opción, el chat pasa a ese equipo sin tomar, o recibe el texto de la opción.
+
+Cuando el chat más viejo sin tomar de un equipo pasa el tiempo del aviso, cada integrante recibe un correo «Tenés N chats esperando en *Equipo*». No se repite hasta que la bandeja del equipo se vacía.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="El bot no se apaga">
+    Con un número conectado, el bot siempre responde. La bienvenida y **Fuera de horario** se editan, pero no se apagan.
+  </Accordion>
+  <Accordion title="Hasta 10 opciones">
+    WhatsApp muestra hasta 10 opciones en una lista. Para sumar otra, quitá una o juntá dos.
+  </Accordion>
+  <Accordion title="Promociones, una sola vez">
+    **Preguntar por promociones** pregunta al terminar la primera conversación de cada contacto, con botones Sí y No. La respuesta queda en su ficha como **Por el bot**.
+  </Accordion>
+  <Accordion title="Ofrecer vincular su cuenta">
+    Si el número es de una persona registrada, el bot le ofrece vincular la conversación a su cuenta, una sola vez. Así la ve en **Mensajes** ([Mensajes](/manual/whatsapp/mensajes)).
+  </Accordion>
+  <Accordion title="Borrar un equipo">
+    Lo saca del menú del bot y deja sus chats sin equipo.
+  </Accordion>
+  <Accordion title="Fuera de las 24 horas">
+    El bot nunca responde pasadas 24 horas del último mensaje de la persona, ni desde un número desconectado.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ya hay un equipo con ese nombre.» | Elegí otro nombre; no distingue mayúsculas. |
+| «Elegí al menos una persona.» | Un equipo necesita integrantes. |
+| «Todavía no hay equipos» | Creá un equipo antes de agregar una opción que pase a uno. |
+| «La hora de cierre tiene que ser después de la de apertura.» | Revisá el horario del día. |
+
+## Para probar
+
+Creá el equipo «Ventas» en **Clientes** y una opción del menú que **Pasa a un equipo** «Ventas». Desde un celular que no es de ningún empleado, escribile al número y elegí esa opción: el chat aparece en **Chats › Clientes** sin tomar, filtrado por **Equipo** «Ventas».
+
+## Seguí con
+
+[Atender un chat](/manual/whatsapp/chats) · [Contactos](/manual/whatsapp/contactos)

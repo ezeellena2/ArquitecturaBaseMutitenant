@@ -1,0 +1,114 @@
+---
+title: "Armar y publicar la biblioteca de formularios"
+sidebarTitle: "Biblioteca de formularios"
+description: "Prepará plantillas de formularios con sus catálogos, reglas de ejemplo y PDF, publicalas para todas las organizaciones y ordenalas en categorías."
+orden: 11
+icon: "library-big"
+---
+
+La biblioteca son los formularios listos que Plataforma ofrece a todas las organizaciones con Formularios. Acá se arman y se publican; cómo los usa una organización está en [Empezar desde una plantilla](/manual/formularios/biblioteca).
+
+## Dónde está
+
+| Pantalla | Para qué |
+|---|---|
+| **Administración › Formularios › Biblioteca** | la **Biblioteca de formularios**: cada plantilla con su **Categoría**, su **Estado**, cuántas organizaciones **La usaron** y la **Última publicación** |
+| la plantilla | su ficha, con las pestañas **Plantilla**, **Catálogos** y **Publicación** |
+| **Administración › Formularios › Categorías** | las categorías y su orden |
+| **Administración › Configuración de Formularios** | el máximo de los archivos y de los documentos recibidos para todo el servicio |
+
+<Frame caption="Prepará plantillas de formularios con sus catálogos, reglas de ejemplo y PDF, publicalas para todas las organizaciones y ordenalas en categorías.">
+  <img src="/manual/plataforma/img/biblioteca-de-formularios.jpg" alt="Prepará plantillas de formularios con sus catálogos, reglas de ejemplo y PDF, publicalas para todas las organizaciones y ordenalas en categorías." />
+</Frame>
+
+## Antes de empezar
+
+1. Para la biblioteca y las categorías necesitás **Administrar la biblioteca de formularios**.
+2. Para **Configuración de Formularios**, **Administrar configuración de plataforma**.
+3. Creá al menos una categoría: cada plantilla lleva una.
+4. Usá una computadora: en el celular la biblioteca se puede ver, pero no crear ni editar.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Creá la plantilla">
+    En **Biblioteca**, **Nueva plantilla**: escribí el **Nombre**, elegí la **Categoría** y tocá **Crear plantilla**. Se abre su ficha en **Borrador**.
+  </Step>
+  <Step title="Completá los datos y las preguntas">
+    En **Plantilla**, completá el **Prefijo sugerido**, **Para quién es**, el **Texto del botón final** y la **Descripción**. Debajo armá las **Preguntas**, como en un formulario de organización.
+  </Step>
+  <Step title="Sumá los catálogos">
+    En **Catálogos**, **Agregar catálogo**: completá su **Código**, sus opciones con **Agregar opción** y, si hace falta, sus campos con **Agregar campo**.
+  </Step>
+  <Step title="Dejá reglas de ejemplo">
+    En **Cuando llega una respuesta**, **Agregar regla**: elegí **Cuándo** y la acción. Donde va un destinatario, elegí un **Rol sugerido**; cada organización elige el suyo al usarla.
+  </Step>
+  <Step title="Diseñá el PDF">
+    Tocá **Ver el diseño** para armar el **Diseño del PDF**: el **Estilo**, el encabezado, las preguntas que aparecen y el pie. Volvé con **Volver a la plantilla**.
+  </Step>
+  <Step title="Guardá el borrador">
+    Tocá **Guardar borrador**. Ves «Se guardó el borrador.». Nada llega todavía a las organizaciones.
+  </Step>
+  <Step title="Publicala">
+    Tocá **Publicar**. La app revisa la plantilla y muestra **Problemas**, si hay, y **Qué se publica**: lo **Agregada**, **Cambiada** o **Quitada**. Escribí el **Motivo** y tocá **Publicar versión N**. Ves «Se publicó la plantilla.».
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Una plantilla **Publicada** aparece en la biblioteca de cada organización con Formularios. La pestaña **Publicación** guarda cada **Versión**, con su **Fecha de publicación**, el **Operador** y el **Motivo**.
+
+**Cambiar una publicada.** Editala, tocá **Guardar borrador** y después **Publicar**: sale una versión nueva. Hasta entonces, las organizaciones siguen viendo la anterior.
+
+**Retirarla.** En **Más acciones**, **Retirar**, con su **Motivo**. La plantilla pasa a **Retirada**: deja de estar en la biblioteca de las organizaciones, y los formularios que ya crearon con ella siguen iguales. Para ofrecerla de nuevo, tocá **Volver a publicar**.
+
+**Categorías.** En **Categorías**, **Nueva categoría** pide el **Nombre** y el **Motivo**. Cada fila se sube, se baja, se edita o se borra; cada cambio pide su motivo.
+
+**Configuración de Formularios.** Fija el **Tamaño máximo de un archivo** de las respuestas y los máximos de **Documentos recibidos**. Si bajás un valor, en cada organización vale el menor, sin cambiar lo que guardó; ver [Configuración de Formularios](/manual/formularios/configuracion) del lado de la organización.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Puede pedirte confirmar que sos vos">
+    Publicar o retirar una plantilla es un cambio de gestión: si pasó un rato desde que entraste, aparece **Confirmá que sos vos**. Ver [Entrar a Plataforma](/manual/plataforma/entrar).
+  </Accordion>
+  <Accordion title="Una versión publicada no se toca">
+    Lo publicado queda fijo. Los cambios viven en el borrador hasta la próxima publicación; sin cambios no hay nada para publicar.
+  </Accordion>
+  <Accordion title="Lo que elige cada organización">
+    Lo que depende de cada organización, como el **Color** del PDF, aparece bloqueado con «Lo elige cada organización».
+  </Accordion>
+  <Accordion title="Las reglas de ejemplo no se aplican solas">
+    En la organización, las reglas llegan como sugerencia: se aplican cuando alguien elige sus roles y las guarda.
+  </Accordion>
+  <Accordion title="«La usaron» cuenta organizaciones">
+    Cada organización cuenta una sola vez, aunque cree varias copias o borre la que hizo.
+  </Accordion>
+  <Accordion title="Una categoría con plantillas no se borra">
+    El botón de borrar aparece apagado con «La categoría tiene plantillas y no se puede borrar.». Pasá antes sus plantillas a otra categoría.
+  </Accordion>
+  <Accordion title="WhatsApp se revisa al publicar">
+    La publicación comprueba que las preguntas se puedan contestar por WhatsApp. Si no, la frena con «WhatsApp no admite algunas preguntas como están.».
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Completá este dato para publicar.» | Completá el dato que nombra **Problemas**. |
+| «Este dato no cumple las reglas de la plantilla.» | Corregí el dato que nombra **Problemas**. |
+| «La comprobación tiene que quedar sin problemas.» | Resolvé los **Problemas** antes de publicar. |
+| «No hay cambios para publicar.» | Guardá un cambio antes de volver a publicar. |
+| «Escribí el motivo.» | Completá el **Motivo**. |
+| «Guardá o descartá los cambios antes de retirarla.» | Tocá **Guardar borrador** o **Descartar** y volvé a **Retirar**. |
+| «Completá los filtros por otra respuesta antes de guardar.» | Terminá los filtros de las preguntas de catálogo. |
+| «La categoría tiene plantillas y no se puede borrar.» | Mové sus plantillas a otra categoría. |
+
+## Para probar
+
+Publicá una plantilla y, con una cuenta de una organización con Formularios, abrí **Gestión de formularios › Biblioteca**: tiene que aparecer. Usala, volvé a Plataforma y retirala: en la organización ya no está en la biblioteca, pero el formulario creado sigue igual, y en Plataforma **La usaron** marca 1.
+
+## Seguí con
+
+[Empezar desde una plantilla](/manual/formularios/biblioteca) · [Módulos](/manual/plataforma/modulos) · [Auditoría](/manual/plataforma/auditoria)

@@ -1,0 +1,98 @@
+---
+title: "Crear un rol y comprobar sus permisos"
+sidebarTitle: "Roles y permisos"
+description: "Elegí dónde vale un rol, qué permisos da y verificá el resultado con otra cuenta."
+orden: 2
+icon: "shield-check"
+---
+
+Un **rol** es un conjunto de permisos con un nombre, por ejemplo «Consulta Centro». A cada persona le das uno o más roles, en la organización o en una empresa, y tiene la suma de sus permisos.
+
+## Dónde está
+
+**Administración** → **Gestión de usuarios** → **Roles y permisos**. Desde la ficha de una empresa, la pestaña **Roles** muestra los que se pueden dar ahí.
+
+<Frame caption="En Vale en podés distinguir los roles de organización y de empresa.">
+  <img src="/manual/organizacion/img/roles.jpg" alt="En Vale en podés distinguir los roles de organización y de empresa." />
+</Frame>
+
+En la compu, la marca clara sobre el fondo petróleo indica qué panel abriste. En el panel blanco, la barra petróleo señala **Roles y permisos**. Con los tres chevrones junto a **Inicio** podés dejar solo los íconos sin cerrar el panel.
+
+## Antes de empezar
+
+- Para ver roles necesitás **Ver roles**; para crearlos, editarlos o darlos de baja, **Administrar roles**.
+- Solo podés poner en un rol permisos que vos tenés.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Crealo">
+    Tocá **Crear rol**. En **Datos del rol** escribí el **Nombre** y, si querés, la **Descripción**.
+  </Step>
+  <Step title="Elegí dónde vale">
+    En **Vale en** elegí **Toda la organización** (permisos sobre usuarios, roles, empresas y configuración) o una empresa por su nombre (el rol se aplica solo ahí).
+  </Step>
+  <Step title="Marcá los permisos">
+    En **Permisos**, marcá uno por uno o **Todos los permisos de** un área. Tocá **Guardar cambios**: aparece **Creamos el rol …**
+  </Step>
+  <Step title="Asignalo">
+    Desde la [ficha de la persona](/manual/organizacion/usuarios) o desde los [miembros de la empresa](/manual/organizacion/empresas). Entrá con su cuenta y probá una consulta y una edición.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+- Crear un rol lo deja disponible para asignar; asignarlo da los permisos.
+- Editar los permisos de un rol cambia lo que pueden hacer todos los que lo tienen, enseguida.
+- **Dar de baja** un rol lo borra: deja de aparecer para asignar. Solo se puede si nadie lo tiene.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Un permiso incluye otro">
+    Los permisos que modifican algo incluyen el de ver esa misma área. Al marcarlos, el de ver queda marcado con **Lo incluye …**, y no se puede desmarcar mientras el otro siga.
+  </Accordion>
+  <Accordion title="Permisos apagados">
+    Un permiso que vos no tenés aparece con **No tenés este permiso.** y no lo podés marcar ni quitar. Al asignar, un rol así aparece con **Tiene permisos que no tenés.**
+  </Accordion>
+  <Accordion title="Los roles se suman">
+    Quitar un rol puede dejar el mismo permiso activo por otro rol que la persona tiene.
+  </Accordion>
+  <Accordion title="Dónde vale no se cambia con personas asignadas">
+    Si alguien tiene el rol, podés cambiar el nombre, la descripción y los permisos, pero no **Vale en**. Primero quitáselo a todos.
+  </Accordion>
+  <Accordion title="Roles de sistema">
+    **De sistema** marca a **Dueño** (todos los permisos de la organización) y **Administrador** (todo en cada empresa). No se cambian ni se dan de baja; con **Ver permisos** ves qué incluyen.
+  </Accordion>
+  <Accordion title="«Asignar roles» no alcanza para asignar">
+    El permiso **Asignar roles** hoy solo deja ver los roles. Para dar o quitar roles a una persona hace falta **Administrar usuarios** (o **Invitar usuarios**, al invitar), y en una empresa, **Administrar miembros**.
+  </Accordion>
+  <Accordion title="Un módulo apagado">
+    Si la plataforma apaga un módulo, los roles conservan sus permisos. Si lo vuelve a prender, vuelven a valer: revisá los roles.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Escribí el nombre del rol.» | Completá el **Nombre**. |
+| «Elegí al menos un permiso.» | Marcá algún permiso. |
+| «Ya existe un rol con ese nombre.» | Usá otro nombre. Se puede repetir solo entre empresas distintas. |
+| «Lo tiene 1 usuario. Quitáselo primero.» | Revisá la columna **Usuarios** y quitale el rol antes de darlo de baja. |
+| «El rol tiene usuarios asignados. Reasignalos antes de cambiar dónde vale.» | Quitáselo a todos y volvé a intentar. |
+| «El rol todavía está asignado en un módulo. Quitá esas asignaciones antes de borrarlo o cambiar dónde vale.» | Lo usa una [integración](/manual/organizacion/integraciones): sacáselo o dala de baja. |
+| «No podés dar ni quitar permisos que no tenés.» | Pedile el cambio a alguien que tenga esos permisos. |
+
+## Para probar
+
+- Con Administración abierta, contraé y expandí el menú. Probá también con Tab y Enter. Revisá que los separadores se desvanezcan antes de llegar al borde, que el foco se distinga de la selección y que la búsqueda y el orden sigan iguales.
+
+Usá dos empresas con datos distintos. Creá un rol que valga en Centro con solo **Ver miembros** y asignáselo a una cuenta de prueba. Con esa cuenta, la ficha de Centro abre y la de Norte no; y en Centro no puede **Agregar miembro**. Quitale el rol y volvé a entrar: ya no ve Centro.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Asignar roles en la organización.</Card>
+  <Card title="Empresas y sus miembros" href="/manual/organizacion/empresas">Asignar roles en una empresa.</Card>
+</CardGroup>

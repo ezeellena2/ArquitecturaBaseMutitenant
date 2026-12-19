@@ -1,0 +1,79 @@
+---
+title: "Configuración de Formularios"
+sidebarTitle: "Configuración"
+description: "El tamaño máximo de los archivos de las respuestas y los límites de la lectura de documentos."
+orden: 12
+icon: "settings"
+---
+
+La configuración fija, para toda la organización, cuánto puede pesar cada foto o documento de una respuesta y cómo se manejan los documentos recibidos. Cada valor tiene un máximo que pone la plataforma: si la plataforma lo baja, vale el menor, sin cambiar lo que guardaste.
+
+## Dónde está
+
+**Administración › Configuración de Formularios**.
+
+<Frame caption="El tamaño máximo de los archivos de las respuestas y los límites de la lectura de documentos.">
+  <img src="/manual/formularios/img/configuracion.jpg" alt="El tamaño máximo de los archivos de las respuestas y los límites de la lectura de documentos." />
+</Frame>
+
+## Antes de empezar
+
+1. Para verla alcanza con **Ver formularios**; para cambiarla necesitás **Diseñar formularios**. Sin ese permiso aparece «No tenés permiso para cambiar la configuración.».
+
+## Paso a paso
+
+<Steps>
+  <Step title="Archivos de las respuestas">
+    En **Tamaño máximo de un archivo**, escribí los MB. Debajo ves el **Máximo de la plataforma**.
+  </Step>
+  <Step title="Documentos recibidos">
+    Ajustá **Formularios por planilla**, **Páginas de un PDF**, **Relecturas por persona y día**, **Parecidos para sugerir un formulario**, **Vencer los propuestos sin revisar** y **Borrar los descartados**. Cada campo dice su rango.
+  </Step>
+  <Step title="Guardá">
+    Tocá **Guardar cambios**. Ves «Guardaste la configuración de Formularios.».
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Los formularios que publiques desde ahora usan el tope nuevo por archivo. Los plazos de los documentos rigen para los que lleguen y para los que estén esperando revisión.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Lo ya publicado conserva su tope">
+    Cada versión publicada guarda el tope por archivo que valía al publicarla. Para que un formulario use el nuevo, publicalo de nuevo.
+  </Accordion>
+  <Accordion title="Los plazos van en la política de privacidad">
+    **Vencer los propuestos sin revisar** y **Borrar los descartados** deciden cuánto se guardan los documentos: indicá los mismos plazos en la política de privacidad de la organización.
+  </Accordion>
+  <Accordion title="Si la plataforma baja el máximo">
+    Aparece «Hoy vale N MB, el máximo de la plataforma. Si la plataforma lo sube, vuelve a valer lo que guardaste.».
+  </Accordion>
+  <Accordion title="Una lectura se interrumpió">
+    Si ya se guardó el resultado de la lectura, Formularios puede recuperarlo para el mismo documento sin volver a pedirlo al Asistente. No hace falta aumentar el límite de relecturas para que termine ese trabajo.
+  </Accordion>
+  <Accordion title="Con el asistente">
+    El asistente puede preparar el cambio de estos valores; vos lo revisás y lo guardás.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Elegí un tamaño entre 1 y N MB.» | Escribí un valor dentro del rango que se muestra. |
+| «Otra persona cambió la configuración de Formularios mientras la editabas.» | Tocá **Volver a leer** y cargá de nuevo tu cambio. |
+
+## Para probar
+
+Bajá **Tamaño máximo de un archivo** y publicá de nuevo un formulario con una pregunta de foto. En la carga web, un archivo más pesado que el tope nuevo da «Cada archivo debe tener contenido y pesar hasta …».
+
+En un entorno de prueba, interrumpí la lectura de un PDF después de guardar el resultado del Asistente y antes de mostrar la propuesta. Al reanudarla, verificá que aparezca una sola propuesta con los datos originales y que no se haya solicitado otra lectura.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Cargar una respuesta" href="/manual/formularios/cargar">Los archivos en la carga.</Card>
+  <Card title="Documentos recibidos" href="/manual/formularios/documentos">Lo que regulan los límites de documentos.</Card>
+</CardGroup>

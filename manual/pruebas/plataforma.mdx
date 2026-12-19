@@ -1,0 +1,159 @@
+---
+title: "Probar Plataforma"
+sidebarTitle: "Plataforma"
+description: "Casos de QA de los operadores, el segundo factor, las organizaciones, los módulos, las cuentas, las recuperaciones, los documentos legales y la configuración."
+orden: 6
+icon: "shield"
+---
+
+Estos casos prueban que un operador hace solo lo que le dan sus permisos, que cada cambio de gestión pide motivo y una prueba reciente, y que Plataforma no mezcla su acceso con el de personas y empresas.
+
+## Escenario
+
+- Un **operador administrador**, con todos los permisos de Plataforma y su app de autenticación.
+- Un **operador de consulta**, solo con **Ver organizaciones**.
+- **Dos organizaciones de prueba** (A y B), cada una con su Dueña.
+- **Cuentas de prueba descartables**, para suspender, borrar y recuperar.
+- Una pestaña aparte con la sesión de la cuenta de prueba, para ver el efecto de cada acción.
+
+Cada acción de gestión pide un motivo. Escribí uno que diga que es una prueba.
+
+## Operadores y acceso
+
+### Operador de consulta y operador administrador
+
+[Operar Plataforma](/manual/plataforma/index)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Abrí **Organizaciones** con cada operador. En otra pestaña, entrá con la Dueña de A y buscá Plataforma. | Los dos ven el listado y la ficha. El administrador ve los botones para cambiar el estado. | El operador de consulta no ve esos botones. La Dueña no entra a Plataforma por ser Dueña. |
+
+### Prueba reciente y código de recuperación
+
+[Entrar a Plataforma](/manual/plataforma/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Entrá, dejá pasar más de 10 minutos e intentá suspender una cuenta de prueba. Otro día, entrá con un código de recuperación y probalo dos veces. | Aparece **Confirmá que sos vos** y la acción sigue al escribir el código. El segundo uso del código de recuperación muestra «Ese código no es válido o ya lo usaste.». | La suspensión no sale sin la prueba reciente. Un código de recuperación no sirve dos veces. |
+
+### Invitar un operador
+
+[Operadores](/manual/plataforma/operadores)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Invitá a un correo de prueba solo con **Ver organizaciones** y entrá con esa invitación en otra ventana, completando los dos pasos. | Ve **Organizaciones** sin los botones para cambiarlas. En **Cuentas**, el estado pasa de **Invitación pendiente** a activa. | El operador nuevo no recibe permisos que no le dieron. |
+
+### Nadie da lo que no tiene
+
+[Operadores](/manual/plataforma/operadores)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un operador que tenga **Administrar operadores** pero no **Administrar cuentas**, dale **Administrar cuentas** a otro operador. Después intentá cambiarle los permisos al operador administrador. | Aparece un aviso: no podés dar permisos que no tenés, y ese operador tiene permisos que vos no tenés. | No cambia ningún permiso ni el estado de ningún operador. |
+
+### Sobre la propia cuenta y el último administrador
+
+[Operadores](/manual/plataforma/operadores)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Intentá cambiar tus propios permisos. Después intentá quitarle **Administrar operadores** al único operador que lo tiene. | Se rechaza el cambio sobre tu propia cuenta. Aparece el aviso del último operador. | No queda Plataforma sin un operador activo que administre operadores. |
+
+### El operador no entra como persona
+
+[Entrar](/manual/identidad/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un operador, entrá por **Ingresá** de la portada. | Dice «Esta cuenta es de un operador: solo entra a Plataforma.». | No entra a un espacio personal ni a una organización. |
+
+## Organizaciones y módulos
+
+### Aprobar, suspender y reactivar
+
+[Organizaciones](/manual/plataforma/organizaciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con el alta en **Requiere aprobación**, registrá una organización. Aprobala, suspendela y reactivala, mirando en otra pestaña con su Dueña. | Aparece en **Espera aprobación**. Aprobada, su Dueña entra como empresa. Suspendida, la Dueña sigue entrando a su espacio personal. Reactivada, vuelve con los mismos roles. | Suspendida, la Dueña no entra a la organización. Una organización activa no se cierra sin suspenderla antes. |
+
+### Un módulo en una sola organización
+
+[Módulos](/manual/plataforma/modulos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Prendé un módulo en A. Comprobá con dos miembros de A, uno con el permiso del módulo y otro sin él. Apagalo y volvé a prenderlo. | Solo el miembro con el permiso lo usa. Al volver a prenderlo, los datos siguen ahí. | B no tiene el módulo. Prenderlo no le da el permiso a quien no lo tenía. |
+
+### Despublicar una página
+
+[Moderación y dominios](/manual/plataforma/moderacion-y-dominios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con A publicada, despublicá su página. Con la Dueña de A, intentá publicarla. Después tocá **Permitir publicar**. | El subdominio deja de mostrarla y, en la organización, figura **Despublicada por la plataforma**. Con el permiso de nuevo, la Dueña puede publicarla. | Mientras siga el bloqueo, la Dueña no puede volver a publicarla. |
+
+### Lo que ve la organización
+
+[Auditoría de la organización](/manual/organizacion/auditoria)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Después de prender un módulo en A, abrí su **Auditoría** con la Dueña. | El cambio figura como «Plataforma». | La entrada no muestra el nombre del operador ni el motivo. |
+
+## Cuentas y recuperaciones
+
+### Suspender, reactivar y borrar
+
+[Cuentas](/manual/plataforma/cuentas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la cuenta de prueba abierta en otra pestaña, suspendela. Reactivala. Después pedí borrarla. | La otra pestaña pierde la sesión y, al ingresar, ve «Tu cuenta está suspendida.». Reactivada, entra con los mismos roles. La baja figura **Por borrar** con su fecha. | La cuenta suspendida no vuelve a entrar hasta que la reactiven. |
+
+### Pedido sin cuenta y pedido resuelto
+
+[Recuperaciones](/manual/plataforma/recuperaciones)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Abrí un pedido sin cuenta coincidente. Aprobá otro pedido de prueba con cuenta y entrá en otra pestaña con el método nuevo. Volvé a abrir el pedido resuelto. | En el primero, **Aprobar** está apagado y se puede rechazar. Con el método nuevo se entra a esa cuenta. | El pedido resuelto no se decide otra vez. Aprobar no abre una sesión por sí solo. |
+
+## Legales, configuración, auditoría y biblioteca
+
+### Términos nuevos y programados
+
+[Documentos legales](/manual/plataforma/documentos-legales)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Publicá una versión de prueba de los Términos con fecha de hoy y entrá con una cuenta de prueba. Publicá otra con fecha de mañana. | Con la de hoy aparece **Actualizamos los términos**. La de mañana figura **Programada**. | Con la versión programada, la cuenta no tiene que aceptar nada nuevo todavía. |
+
+### Registro de personas cerrado
+
+[Configuración](/manual/plataforma/configuracion)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Pasá **Registro de personas** a **Cerrado** y, sin sesión, intentá crear una cuenta. Volvé a **Abierto**. En **Auditoría**, filtrá **Configuración**. | Con el registro abierto de nuevo, se puede crear la cuenta. La auditoría muestra los dos cambios con su motivo. | Con el registro cerrado no se crea ninguna cuenta personal. |
+
+### Auditoría de cuentas
+
+[Auditoría](/manual/plataforma/auditoria)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Suspendé y reactivá una cuenta de prueba con motivos distintos. Filtrá **Cuentas** y **Hoy** y buscá una palabra del motivo. | Aparecen las dos filas, con tu nombre en **Quién** y cada motivo. La búsqueda filtra. | Ninguna acción de gestión queda sin su fila. |
+
+### Biblioteca de formularios
+
+[Biblioteca de formularios](/manual/plataforma/biblioteca-de-formularios)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Publicá una plantilla. Con una organización con Formularios, usala desde **Gestión de formularios › Biblioteca**. Volvé a Plataforma y retirala. | La plantilla aparece en la organización. Retirada, ya no está en la biblioteca, y **La usaron** marca 1. | Retirar la plantilla no cambia el formulario que ya se creó con ella. |
+
+## Para probar
+
+Si tenés poco tiempo, corré **Operador de consulta y operador administrador**, **Prueba reciente y código de recuperación** y **Aprobar, suspender y reactivar**. Prueban los permisos individuales, la prueba de identidad antes de un cambio y que suspender una organización no toca el espacio personal.

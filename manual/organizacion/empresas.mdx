@@ -1,0 +1,87 @@
+---
+title: "Crear una empresa y administrar sus miembros"
+sidebarTitle: "Empresas y sus miembros"
+description: "Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles."
+orden: 5
+icon: "briefcase"
+---
+
+Una organización puede tener varias **empresas**, por ejemplo una por sucursal o por razón social. Cada empresa tiene sus **miembros**, con roles que valen solo ahí.
+
+## Dónde está
+
+**Administración** → **Empresas**. Tocá **Ver ficha** en una empresa para ver sus pestañas **Miembros** y **Roles**. Si administrás solo algunas empresas, entrás desde **Tus empresas** en el inicio.
+
+<Frame caption="Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles.">
+  <img src="/manual/organizacion/img/empresas.jpg" alt="Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles." />
+</Frame>
+
+## Antes de empezar
+
+- Para crear, editar o dar de baja empresas necesitás **Administrar empresas**.
+- Para sumar o cambiar miembros de una empresa, **Administrar miembros** en esa empresa. Para verlos, **Ver miembros**.
+- La persona que vas a sumar tiene que estar activa en la organización. Si no está, [invitala](/manual/organizacion/usuarios) primero.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Creá la empresa">
+    Tocá **Crear empresa**. Completá el **Nombre**, la identificación fiscal (en Argentina, el CUIT) si la tiene, y la **Zona de negocio** (**La de la organización** si no elegís otra). Tocá **Crear empresa**: aparece **Creamos … Quedaste con el rol Administrador.**
+  </Step>
+  <Step title="Sumá un miembro">
+    En la ficha, pestaña **Miembros**, tocá **Agregar miembro**. Elegí el **Usuario** (**Elegí un usuario de la organización**) y los **Roles en la empresa**.
+  </Step>
+  <Step title="Ajustá sus roles">
+    En la fila del miembro, **Cambiar roles**, elegí los **Roles en la empresa** y tocá **Guardar cambios**.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+- El miembro entra a esa empresa con esos roles. No cambia su acceso a la organización ni a las otras empresas.
+- **Dar de baja** a un miembro: deja de entrar a la empresa y pierde sus roles ahí. **Reactivar** lo vuelve a sumar sin roles: **Dale los roles de nuevo.**
+- **Dar de baja** una empresa: nadie entra mientras esté de baja, y sus datos y miembros se conservan. **Reactivar** la vuelve a abrir.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Siempre queda un Administrador">
+    No podés dar de baja al último Administrador de una empresa ni quitarle el rol. Dáselo antes a otra persona.
+  </Accordion>
+  <Accordion title="Invitaciones de la empresa">
+    Las invitaciones que incluyen a la empresa aparecen entre los miembros. Desde el ⋮ podés **Reenviar invitación** o **Revocar invitación**. Si administrás solo la empresa, ves esas opciones solo en las invitaciones que son únicamente de tu empresa; las demás las resuelve quien administra los usuarios.
+  </Accordion>
+  <Accordion title="Una invitación vencida sigue como invitada">
+    En la empresa, una invitación vencida no cambia de estado; para verlas, filtrá **Estado** por **Vencidas**.
+  </Accordion>
+  <Accordion title="Correo tapado al agregar">
+    Al elegir a quién sumar, ves el nombre y el correo tapado. La búsqueda es solo por nombre.
+  </Accordion>
+  <Accordion title="Roles que se pueden dar acá">
+    La pestaña **Roles** muestra los roles de esta empresa y los que valen en cada empresa. Para uno nuevo, tocá **Crear rol**. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Escribí el nombre de la empresa.» | Completá el **Nombre**. |
+| «Ingresá una identificación fiscal válida.» | Revisá el número. |
+| «Ya hay una empresa con esa identificación fiscal.» | Esa empresa ya existe en la organización: buscala por su CUIT. |
+| «Esta persona ya pertenece a la empresa.» | Si está de baja, usá **Reactivar** en su fila. |
+| «Solo podés agregar a una persona con acceso activo a la organización.» | Reactivala o invitala desde [Usuarios](/manual/organizacion/usuarios). |
+| «Tiene que quedar al menos un administrador en la empresa.» | Dale el rol Administrador a otra persona primero. |
+| «Reactivá la empresa antes de administrar sus miembros.» | Reactivá la empresa desde **Empresas**. |
+| «No podés dar ni quitar un rol de la empresa con permisos que no tenés en ella.» | Elegí otro rol, o pedíselo a quien tenga esos permisos. |
+
+## Para probar
+
+Creá la empresa Norte y sumá a una persona activa con un rol de solo consulta. Entrá con su cuenta: ve Norte en **Tus empresas**. Dala de baja en Norte y volvé a entrar: Norte ya no aparece, y sigue en la organización.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Armar los roles de cada empresa.</Card>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitar a alguien nuevo.</Card>
+</CardGroup>

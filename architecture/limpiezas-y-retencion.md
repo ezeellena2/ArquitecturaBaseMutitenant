@@ -1,0 +1,69 @@
+---
+title: "Limpiezas y retención de datos"
+---
+
+**Un vencimiento y un borrado pueden ocurrir en momentos distintos.** Una invitación vencida ya no permite entrar, aunque todavía figure en la base. La aplicación conserva el registro durante un plazo para poder consultar qué pasó. Después, una limpieza lo elimina por lotes.
+
+Las tablas muestran los **valores iniciales** con los módulos instalados. Para investigar un caso, consultá los [plazos configurados en pantalla](/despliegue/en-pantalla), la configuración efectiva de la instalación y el [calendario de trabajos](/architecture/trabajos-de-fondo#3-trabajos-por-reloj). Todas las horas de esta guía son UTC. El plazo indica desde cuándo se puede procesar el dato. El momento efectivo depende de la siguiente pasada y del atraso que haya.
+
+## 1. Cuentas, acceso y avisos
+
+| Qué se conserva y por qué | Cuándo se procesa | Qué pasa si se demora |
+|---|---|---|
+| **Baja de cuenta.** La persona tiene inicialmente 30 días para cancelarla. Las copias que deben conservarse tienen su propia fecha de retención. | Cada hora al minuto 05, `identity.account-deletion` procesa hasta 100 bajas, organización por organización, y revisa hasta 100 retenciones vencidas. | Se posterga completar la baja o reemplazar las copias retenidas. Una cuenta con varios accesos puede requerir más de un paso. |
+| **Códigos de ingreso e historial de accesos.** Se conservan para investigar incidentes. Los plazos iniciales son 30 días desde la creación del código y 12 meses desde el ingreso. | A diario a las 03:10, `identity.retention` elimina por lotes de 500. | Crecen el historial y los datos personales guardados. Un código vencido sigue vencido. |
+| **Tokens y autorizaciones.** Se conservan registros para revocar sesiones y detectar la reutilización de credenciales. | En esa misma pasada, la poda toma como corte la fecha de creación anterior a 14 días más la duración del token de renovación. Con 30 días de renovación, el corte es de 44 días. Avanza por tramos de un día y OpenIddict determina qué puede eliminar. | Un token de acceso de 15 minutos puede ocupar espacio durante semanas. La duración del acceso se controla por separado. |
+| **Invitaciones.** Se conserva el resultado de las aceptadas, revocadas o vencidas. | Cada hora al minuto 15, `invitations.expiry` registra vencimientos de a 100. A las 03:20, `invitations.retention` elimina invitaciones cerradas hace más de 30 días, de a 500. | Puede faltar el registro del vencimiento o quedar historial viejo. Probá por separado si el enlace vencido permite entrar. |
+| **Campana.** Las marcas de lectura evitan volver a presentar avisos como nuevos. | Cada hora al minuto 25, `notifications.read-cleanup` elimina marcas de más de 90 días, hasta 20 lotes de 1.000. | Quedan marcas antiguas. Esta tarea actúa sobre la lectura, no elimina el hecho que originó el aviso. |
+
+## 2. Contadores, envíos e integraciones
+
+| Qué se limpia y por qué | Frecuencia y alcance | Qué pasa si falla |
+|---|---|---|
+| Contadores de cuotas que ya salieron de su ventana de uso | Al minuto 35 de cada hora, `rate-limit.counter-cleanup` elimina vencidos en PostgreSQL. Hasta 50 lotes de 1.000 globales y otro tanto por organización afectada. A las 03:10, la limpieza de identidad elimina también contadores horarios de mensajes anteriores a 25 horas, de a 500. | Crecen las tablas de contadores, sobre todo si se está usando la base como respaldo de Redis. |
+| Claves que impiden repetir una operación al reenviar un pedido | Al minuto 40 de cada hora, `idempotency.cleanup` revisa las claves comunes, con 24 horas de validez inicial, y los vínculos durables, con 30 días de retención. Hasta 100 lotes de 5.000 por ámbito. | Se acumulan claves viejas. Acortar la ventana sin revisar los reintentos puede permitir efectos repetidos. |
+| Historial de correos y WhatsApp de la cola de salida | A las 03:30, `messaging.outbox-retention` toma de a 100 envíos terminados hace más de 30 días según fecha de envío o creación. Excluye reservas activas, reintentos pendientes y referencias de invitaciones protegidas. Antes de borrar consolida el resultado en el área correspondiente. | Si falla la consolidación, conserva las filas afectadas. Un resultado incierto requiere comprobar la entrega antes de reenviar. |
+| Avisos de vencimiento y devoluciones de integraciones | A las 03:30, `integrations.expiry` busca credenciales dentro de la ventana de aviso de 7 días, de a 100. Además purga devoluciones antiguas, con 90 días iniciales, de a 1.000. | Puede llegar tarde el aviso y quedar historial viejo. Renovar la credencial es una operación aparte. |
+
+## 3. WhatsApp, Formularios y Asistente
+
+| Datos | Regla y frecuencia | Efecto de un atraso |
+|---|---|---|
+| **WhatsApp · ofertas y ubicaciones de Flow** | Cada hora al minuto 50, `whatsapp.flow-session-cleanup` limpia contenido protegido de a 100. Respeta las sesiones en recepción. Si siguen pendientes y hay una respuesta asociada, espera un día adicional desde el vencimiento. | Queda contenido sensible más tiempo. La fila de sesión puede seguir existiendo después de la limpieza. |
+| **WhatsApp · entradas, chats y archivos** | A las 03:45, `whatsapp.message-retention` procesa en lotes de 100 mensajes y textos globales a los 90 días. Para eliminar entradas exige que no haya reserva ni próximo intento. Elimina las IP de cuotas de días anteriores. Los chats de Plataforma y de cada organización tienen plazo propio, inicialmente 90 días. Incluye adjuntos, vistas previas y contenido relacionado. | Crecen mensajes y archivos. Si no se puede consolidar un resultado, puede quedar pendiente para la próxima pasada. |
+| **Formularios · documentos recibidos** | A los minutos 11, 26, 41 y 56, `forms.document-retention` vence propuestas y elimina descartados o sin clasificar sin respuesta vinculada cuando llega su fecha de borrado. Son dos plazos configurables, inicialmente de 90 días cada uno. Procesa de a 100 y comparte 10 minutos entre organizaciones. | Si una organización consume el tiempo disponible, las siguientes esperan otra pasada. El documento puede vencer primero y liberar el archivo más adelante. Esta tarea no purga las respuestas aceptadas. |
+| **Asistente · conversaciones y adjuntos** | A los minutos 02, 17, 32 y 47, `assistant.retention` elimina conversaciones sin guardar tras 30 días de inactividad por defecto. Revisa adjuntos y audios sin vincular tras 24 horas. Procesa páginas de 100. Para los archivos liberados avanza por fecha e identificador mientras quede tiempo, incluso si fallan todos los borrados de una página. | Los fallidos siguen ocupando espacio y se reintentan en la próxima ejecución. Las conversaciones guardadas quedan fuera de esta regla. Si hay archivos sin confirmar puede comprobar referencias en todas las organizaciones antes de borrar. |
+| **Asistente · vistas guardadas de operaciones** | A los minutos 07, 22, 37 y 52, `assistant.snapshot-retention` busca vistas con 24 horas desde su creación, de a 100, y elimina su contenido en el ámbito correspondiente. | Se conserva más tiempo la vista de una operación. Su plazo es independiente del de la conversación. |
+
+## 4. Cuándo desaparece un archivo
+
+Supongamos que se elimina un documento de un formulario. Para saber por qué todavía ocupa espacio, seguí el recorrido del [archivo compartido](/rules/archivos).
+
+1. El módulo libera su referencia. Mientras el archivo conserve un uso válido, hay que preservarlo.
+2. Cuando queda liberado, se pide su eliminación en la cola `files` de [RabbitMQ](/architecture/rabbitmq). El consumidor verifica qué archivos del lote siguen liberados, borra cada original y su miniatura si existe, y después elimina los registros que completó. Si falla un archivo, los demás pueden terminar.
+3. Si falla el almacén, el transporte reintenta el mensaje. Aparte, cada hora al minuto 08, `files.safety-net` vuelve a encolar archivos liberados hace más de una hora cuyo próximo intento ya venció. Revisa hasta 20 páginas de 100 por ámbito. El décimo y último rescate de un archivo genera una advertencia. Si sigue sin borrarse, requiere revisión manual.
+4. El mismo trabajo revisa el diario de archivos escritos hace más de 24 horas cuya confirmación faltó. Comprueba referencias en el ámbito dueño. Si el archivo sigue en uso, confirma el registro del diario. Si quedó huérfano, lo borra.
+
+Por ejemplo, un archivo liberado a las 10:20 puede borrarse enseguida. Si se pierde el pedido, a las 11:08 todavía no cumple una hora. La primera revisión horaria que puede rescatarlo es la de las 12:08.
+
+## 5. Historial técnico y copias de seguridad
+
+El historial del trabajo tiene su propio vencimiento. Que una ejecución desaparezca del tablero no demuestra que se haya eliminado un dato de la aplicación.
+
+| Registro | Conservación y limpieza | Si se demora |
+|---|---|---|
+| Hangfire | Las ejecuciones finalizadas normalmente se conservan un día por defecto. Las fallidas, 14 días por configuración inicial. El mantenimiento horario elimina vencidos por lotes de 1.000. | Aumenta el historial técnico. Contrastá el contador de fallos con las ejecuciones que todavía tienen detalle. |
+| Mensajes de [RabbitMQ](/architecture/rabbitmq) | El consumidor confirma la entrega tras registrar el resultado o confirmar el aviso diferido. Los rechazos se derivan a `failed.<cola>` en la configuración local. | La aplicación no programa una purga de esas colas. Revisá los rechazos y el resultado registrado antes de repetir un envío. |
+| Historial de transporte en PostgreSQL | `dispatch.dispatch_events`, `dispatch.dispatch_effects` y el historial de archivos permiten identificar entregas repetidas, reservas y revisiones. El calendario actual no incluye una limpieza de ese historial. | El historial crece con el volumen. Medí el tamaño y la antigüedad de los registros. La limpieza de `OutboxMessages` solo alcanza envíos de negocio. |
+| Copias de seguridad | Cada instalación aplica su política de respaldo y restauración. El borrado en la base activa no modifica una copia anterior. Consultá el [plan de restauración de Azure](/despliegue/azure#la-restauración). | Tras restaurar, revisá las bajas pendientes y los efectos externos antes de habilitar los envíos. |
+
+Estas tareas tampoco establecen un plazo general para la auditoría, los eventos de seguridad o los registros financieros. Verificá la política del dato concreto antes de prometer una fecha de eliminación.
+
+## 6. Cómo investigar una limpieza atrasada
+
+1. Identificá el dato, la organización o Plataforma, la fecha que inicia el plazo y el valor efectivo. Calculá la primera pasada UTC que podía procesarlo.
+2. Abrí el [tablero de Hangfire](/architecture/hangfire#2-leer-el-tablero) con permiso de auditoría de Plataforma. Compará la última ejecución, la duración de la anterior, los trabajos en espera y los fallidos.
+3. Revisá cuántas filas elegibles quedan y la edad de la más antigua. Una pasada puede terminar bien después de alcanzar un tope o registrar un error parcial. Si la cantidad baja, está recuperando atraso. Si la fila más antigua sigue siendo la misma, buscá una reserva, una referencia vigente o un error repetido.
+4. Si falta un borrado físico o un aviso, seguí también la [cola de RabbitMQ](/architecture/rabbitmq) y [la salud del servicio](/despliegue/salud-y-ops). Conservá el identificador de seguimiento y la hora, sin copiar datos personales ni contenido de archivos.
+
+La próxima fecha del calendario vuelve a buscar lo que siga pendiente. Evitá borrar filas a mano o reenviar mensajes para destrabar la cola. Podrías perder el vínculo con el archivo o repetir un envío.

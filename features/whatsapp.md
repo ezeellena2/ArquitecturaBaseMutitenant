@@ -1,0 +1,115 @@
+---
+title: "WhatsApp"
+sidebarTitle: "Resumen"
+---
+
+<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/whatsapp/index) · [Recorridos de QA](/manual/pruebas/index)</Tip>
+
+**Revisado:** 2026-12-16
+
+**Referencia visual.** [Tandas aprobadas en Genérico](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Abrir una conversación mantiene el contexto del hilo. Las acciones del equipo dependen de la asignación y del acceso vigente. La adaptación de estas listas está pendiente.
+
+Módulo quitable que conecta los números de WhatsApp de Plataforma y de cada organización con la API Cloud de Meta. Lo usan quienes atienden chats y difusiones en una organización, los operadores de Plataforma con sus consultas y las personas en «Mensajes»; el núcleo lo usa además como canal de códigos, invitaciones y avisos.
+
+Se instala con `AddWhatsAppModule` en cada capa y el núcleo nunca lo referencia ([módulos](/rules/modulos), [quitar WhatsApp](/guides/quitar-whatsapp)). Cómo se usa: [manual de WhatsApp](/manual/whatsapp/index). Cómo se configura Meta, la app y los secretos: [WhatsApp y Meta](/despliegue/whatsapp-y-meta). La decisión de producto es la [ADR 0038](/decisions/0038-whatsapp-de-atencion).
+
+La ficha está repartida en una página por parte; esta reúne lo transversal: las rutas y sus permisos y los puertos del núcleo.
+
+| Parte | Página | Qué cubre |
+|---|---|---|
+| Números | [Números](/features/whatsapp-numeros) | Números y su salud, Número de Plataforma, Países habilitados, Cuota de códigos |
+| Atención | [Atención](/features/whatsapp-atencion) | Bot, Equipos y atención, Modo de atención y asistentes, Archivos del chat |
+| Contactos | [Contactos](/features/whatsapp-contactos) | Contactos, Cargar teléfonos |
+| Plantillas y difusiones | [Plantillas y difusiones](/features/whatsapp-plantillas-y-difusiones) | Plantillas, Difusiones |
+| Formularios y Flows | [Formularios y Flows](/features/whatsapp-flows) | Formularios por WhatsApp, Lo que exige Meta en un Flow |
+| Entrada y entrega | [Entrada y entrega](/features/whatsapp-entrega) | Webhook y entrada durable, Operación y entrega, Trabajos de fondo |
+| Privacidad | [Privacidad](/features/whatsapp-privacidad) | Vínculos y privacidad |
+
+## Rutas y permisos
+
+Todas las rutas de organización llevan `[Access(Business)]` y `[FeatureGate("whatsapp")]`; las de Plataforma, `[Access(Platform)]` y la ruta instalada del módulo; las personales, `[Access(Consumer)]` y la feature. El contrato completo está en el [OpenAPI](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/contracts/openapi.json).
+
+| Ruta (después de /api/) | Permiso | Además |
+|---|---|---|
+| `organization/whatsapp/customers/conversations*`, `contacts*` | `whatsapp.customers` | |
+| `organization/whatsapp/internal/conversations*` | `whatsapp.internal` | |
+| `organization/whatsapp/broadcasts*` | `whatsapp.broadcasts` | |
+| `organization/whatsapp/numbers*` (y `…/{id}/bot`), `teams*`, `templates*` | `whatsapp.manage` | `teams/{id}/assistant` pide la feature `assistant` |
+| `organization/whatsapp/assistant/agents*`, `attention`, `unanswered-topics*` | `whatsapp.manage` | features `whatsapp` y `assistant` |
+| `organization/whatsapp/{bandeja}/conversations/{id}/assistant-mode` | `whatsapp.manage` y el de la bandeja | feature `assistant` |
+| `organization/whatsapp/untaken` | ninguno propio | cuenta solo las bandejas que la persona puede ver |
+| `organization/whatsapp/phone-imports*` («Cargar teléfonos») | `users.invite` | |
+| `organization/whatsapp/settings` | `settings.read` (GET), `settings.manage` (PUT) | |
+| `platform/whatsapp/number*`, `bot`, `teams*`, `templates*` | `platform.whatsapp.manage` | |
+| `platform/whatsapp/conversations*`, `untaken` | `platform.whatsapp.attend` | |
+| `platform/whatsapp/settings` | `platform.settings.manage` | |
+| `me/whatsapp/conversations*` («Mensajes»), `chats*` (vincular desde Mi cuenta) | acceso personal | |
+| `GET/POST /webhooks/whatsapp` | anónima | sin feature de organización; 404 común sin los dos secretos del webhook |
+
+- Solo el Dueño recibe de entrada los cuatro permisos de organización; son de organización, no de empresa. Los dos de Plataforma se suman a quien tiene `platform.operators.manage` ([permisos](/rules/permisos)).
+- Las bandejas, «Mensajes» y «Sin tomar» se actualizan con los avisos en vivo del tema `whatsapp` ([ADR 0078](/decisions/0078-avisos-en-vivo-por-sse)), sin sondeo.
+- Los errores salen como ProblemDetails con `code` y `traceId`; los textos es/en los aporta el módulo por `IErrorTextSource` (`WhatsAppTexts.resx`).
+- Cada pantalla con permiso tiene su artículo de ayuda es/en en `Infrastructure/Modules/Assistant/Help/Articles/whatsapp/`, con el permiso y el módulo de su pantalla.
+
+## Plantillas
+
+Ver [Plantillas y difusiones](/features/whatsapp-plantillas-y-difusiones#plantillas).
+
+## Lo que exige Meta en un Flow
+
+Ver [Formularios y Flows](/features/whatsapp-flows#lo-que-exige-meta-en-un-flow).
+
+## Operación y entrega
+
+Ver [Entrada y entrega](/features/whatsapp-entrega#operación-y-entrega).
+
+## Vínculos y privacidad
+
+Ver [Privacidad](/features/whatsapp-privacidad#vínculos-y-privacidad).
+
+## Puertos del núcleo
+
+| Puerto | Para qué lo usa WhatsApp |
+|---|---|
+| `ILoginCodeChannel`, `ILoginCodeAdmission` | mandar códigos de ingreso y publicar sus países |
+| `IInvitationChannel`, `IInvitationAdmission`, `IAccountNoticeChannel`, `IChannelSender` | invitaciones y avisos de la cuenta por el número de Plataforma |
+| `IOutboxDeliveryObserver`, `IOutboxAcceptanceContinuation`, `IOutboxRetentionParticipant` | anotar entrega y pasar el estado final antes de borrar |
+| `IPhoneLinkObserver`, `IActiveMemberPhoneReader` | vincular por teléfono verificado y reconocer a los empleados |
+| `IMemberAccessObserver`, `IPlatformOperatorAccessObserver`, `IAccountSuspensionObserver`, `IAccountDeletionParticipant` | soltar chats y borrar datos ante cambios de la cuenta |
+| `IConsumerInteractionSource`, `INotificationSource`, `IPendingItemSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver» y avisos en vivo |
+| `IStructured*` | Formularios ([Formularios y Flows](/features/whatsapp-flows#formularios-por-whatsapp)) |
+| `ISpeechTranscriber`, `IAssistantActionSource`, `IConversationTopicActionReader` | Asistente en los chats |
+| `IFeatureDefinitionContributor`, `IPersistenceModelContributor`, `IQueuedMessageContributor`, `IBackgroundSafetyNetParticipant`, `IFileUseContributor`, `IContentSecurityPolicySource`, `IErrorTextSource`, `IAuditTextSource` | enchufar la feature, el modelo EF, las colas, la red de seguridad, los archivos, la CSP y los textos |
+
+Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofrece solo correo y Google.
+
+## Carpetas
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `src/ArquitecturaBaseMultitenant.Domain/WhatsApp` | entidades, estados, límites y errores del módulo |
+| `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp` | servicios, puertos propios, modelos, validación y textos |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp` | clientes de Meta, webhook, entrada, trabajos de fondo y persistencia |
+| `src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp` | controllers, contratos, filtros y cuotas |
+| `ArquitecturaBaseMutitenantFront/src/modules/whatsapp` | pantallas de WhatsApp |
+| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/WhatsApp` | reglas puras |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp` | casos de uso |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp` | HTTP, entrada real y aislamiento |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp` | guardas del módulo |
+
+## Lo verifica
+
+- `WhatsAppOrganizationInboundTests` comprueba que, al reactivar, las [entradas aplazadas](/features/whatsapp-entrega#webhook-y-entrada-durable) se retoman en sus vencimientos y el drenaje termina. `WhatsAppBroadcastPacingTests` cubre el ritmo de salida de las [difusiones](/features/whatsapp-plantillas-y-difusiones#difusiones). `DispatchInteractiveTrafficTests` comprueba que el tráfico interactivo avanza durante una difusión.
+
+- **Contrato y accesos:** `AccessDeclarationTests`, `ModuleControllersTests` y `LoginMethodsCapabilitiesTests` frenan una ruta sin acceso declarado, un controller del módulo fuera de lugar o un canal publicado sin estar disponible.
+- **Webhook y entrada:** `WhatsAppWebhookTests` (firma, tamaño, commit, deduplicación y propietario original), `WhatsAppWebhookReaderTests` (campos que se leen y se ignoran) y `WhatsAppInboundProcessorTests` (cola, leases, orden y backoff en PostgreSQL real).
+- **Texto y bot:** `WhatsAppSafeTextPolicyTests` frena un código guardado en claro; `WhatsAppBotTests`, una respuesta con token o una apropiación de historia ajena.
+- **Números:** `WhatsAppChannelTests` y `WhatsAppNumbersTests` cubren estados, reconexión y dueña única de la cuenta.
+- **Configuración y países:** `WhatsAppSettingsServiceTests` cubre plazos, países sin tarifa y el 409 de versión.
+- **Difusiones e invitaciones:** `WhatsAppBroadcastTests`, `WhatsAppOptOutPolicyTests` y `WhatsAppPhoneImportQuotaGuardTests`.
+- **Salida:** `WhatsAppCloudClientTests` y `WhatsAppOutboxTests` frenan un reply vencido o un reintento de lo que quedó sin confirmar.
+- **Privacidad:** `WhatsAppPhoneLinkObserverTests`, `WhatsAppAccountLifecycleTests`, `WhatsAppRetentionTests`, `WhatsAppChatContentIsolationTests` (purga sin cruce entre organizaciones) y `WhatsAppChatContentTests` (contenido nunca consultado en SQL).
+- **Avisos:** `WhatsAppWaitingEmailRendererTests` y `WhatsAppWaitingNoticeTests`.
+- **Cuota de códigos:** `WhatsAppCodeQuotaTests`, `WhatsAppQuotaEnqueueTests` y `WhatsAppCodeQuotaPersistenceTests`.
+- **Formularios y asistente:** `WhatsAppFlowBuilderTests`, `WhatsAppFlowPrefillTests`, `WhatsAppAuthoringButtonPolicyTests`, `FormDocumentRecordTests` y `ConversationActionCatalogTests`.
+- **Ayuda:** `WhatsAppHelpArticleTests` frena una pantalla nueva sin su artículo.

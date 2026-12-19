@@ -1,0 +1,112 @@
+---
+title: "Organización y empresas"
+sidebarTitle: "Entender el inicio"
+description: "Qué es una organización, cómo se arma y dónde está cada tarea de administración."
+ordenArea: 2
+orden: 0
+icon: "compass"
+iconoArea: "building-2"
+---
+
+Una **organización** reúne a las personas que trabajan juntas y puede tener varias **empresas**. Por ejemplo, en la organización Taller Sur podés administrar la empresa Centro y solo consultar Norte. Lo que hacés como empresa no se mezcla con tu espacio personal.
+
+Quien registra la organización queda como **Dueño**, con todos los permisos, y como **Administrador** de la primera empresa. Lo demás se reparte con roles.
+
+<Frame caption="Las tarjetas llevan a cada área y Para resolver reúne tus pendientes.">
+  <img src="/manual/organizacion/img/index.jpg" alt="Las tarjetas llevan a cada área y Para resolver reúne tus pendientes." />
+</Frame>
+
+## Dónde está
+
+[Entrá como empresa](/manual/identidad/persona-o-empresa). Todo lo de esta sección está en el menú **Administración**: **Usuarios** y **Roles y permisos** (dentro de **Gestión de usuarios**), **Empresas**, **Configuración**, **Página pública** y **Auditoría**. Cada persona ve solo las que le permiten sus roles.
+
+## Cómo se arma una organización
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#EFF6FF','primaryBorderColor':'#2563EB','primaryTextColor':'#1E3A8A','lineColor':'#2563EB','fontSize':'15px'}}}%%
+flowchart TD
+  A["Configurá la organización"] --> B["Sumá las empresas"]
+  B --> C["Armá los roles"]
+  C --> D["Invitá a tu equipo"]
+  D --> E["Publicá tu página"]
+  A -.-> F["La auditoría registra cada cambio"]
+  D -.-> F
+```
+
+<Steps>
+  <Step title="Configurala">
+    Nombre, idioma, zona horaria y moneda, y el dominio de correo si tu equipo usa uno propio. Ver [Configuración y dominio de correo](/manual/organizacion/configuracion).
+  </Step>
+  <Step title="Sumá las empresas">
+    Creá las otras empresas del grupo. Ver [Empresas y sus miembros](/manual/organizacion/empresas).
+  </Step>
+  <Step title="Armá los roles">
+    Decidí qué puede hacer cada tipo de persona y dónde. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Step>
+  <Step title="Invitá a tu equipo">
+    Cada persona entra con su cuenta y los roles que le des. Ver [Usuarios](/manual/organizacion/usuarios).
+  </Step>
+  <Step title="Publicá tu página">
+    Si querés que te encuentren desde afuera. Ver [Página pública](/manual/organizacion/pagina-publica).
+  </Step>
+  <Step title="Revisá la auditoría">
+    Quién hizo qué y cuándo. Ver [Auditoría](/manual/organizacion/auditoria).
+  </Step>
+</Steps>
+
+## El inicio
+
+- Si administrás la organización, ves tarjetas con las áreas a las que tenés acceso. Si solo tenés permisos en algunas empresas, ves **Tus empresas**.
+- **Para resolver** reúne los pendientes que podés atender: **Invitaciones vencidas**, **Cuentas por borrar**, **Dominios por verificar**, **Páginas en borrador** y **Páginas despublicadas por la plataforma**. **Ver todos** abre la lista con ese filtro.
+- **Nada para resolver** significa que no hay pendientes para vos. Otra persona puede tener los suyos.
+
+## Elegí una tarea
+
+| Necesito… | Dónde empezar |
+|---|---|
+| Incorporar a alguien, cambiarle los roles o darlo de baja | [Usuarios](/manual/organizacion/usuarios) |
+| Decidir qué puede hacer cada persona | [Roles y permisos](/manual/organizacion/roles) |
+| Crear una empresa o sumarle miembros | [Empresas y sus miembros](/manual/organizacion/empresas) |
+| Cambiar el nombre, el idioma o el dominio de correo | [Configuración y dominio de correo](/manual/organizacion/configuracion) |
+| Compartir la página con visitantes | [Página pública](/manual/organizacion/pagina-publica) |
+| Saber quién hizo un cambio | [Auditoría](/manual/organizacion/auditoria) |
+| Conectar un sistema externo | [Integraciones](/manual/organizacion/integraciones) |
+| Configurar el cliente MCP de una integración | [Conectar un cliente MCP](/manual/organizacion/conectar-un-cliente-mcp) |
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Usuarios" icon="users" color="#2563EB" href="/manual/organizacion/usuarios">Invitá a una persona, seguí su invitación y cambiale los roles, las empresas o el estado.</Card>
+  <Card title="Roles y permisos" icon="shield-check" color="#2563EB" href="/manual/organizacion/roles">Elegí dónde vale un rol, qué permisos da y verificá el resultado con otra cuenta.</Card>
+  <Card title="Página pública" icon="globe" color="#2563EB" href="/manual/organizacion/pagina-publica">Armá la página de tu organización, publicala en su dirección y comprobá qué ve alguien de afuera.</Card>
+  <Card title="Integraciones" icon="plug" color="#2563EB" href="/manual/organizacion/integraciones">Creá un acceso limitado, controlá su vencimiento y reemplazá el secreto cuando corresponda.</Card>
+  <Card title="Conectar un cliente MCP" icon="terminal" color="#2563EB" href="/manual/organizacion/conectar-un-cliente-mcp">Configurá Claude Code, Claude Desktop u otro cliente MCP con la dirección y el encabezado de tu integración.</Card>
+  <Card title="Empresas y sus miembros" icon="briefcase" color="#2563EB" href="/manual/organizacion/empresas">Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles.</Card>
+  <Card title="Configuración" icon="settings" color="#2563EB" href="/manual/organizacion/configuracion">Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo.</Card>
+  <Card title="Auditoría" icon="history" color="#2563EB" href="/manual/organizacion/auditoria">Buscá un cambio por fecha, tema o persona y mirá qué datos cambiaron.</Card>
+</Columns>
+
+## Lo que conviene saber
+
+<AccordionGroup>
+  <Accordion title="Dueño y Administrador">
+    **Dueño** es el rol con todos los permisos de la organización, y siempre tiene que quedar al menos uno activo. **Administrador** es el rol que maneja una empresa, y cada empresa necesita al menos uno. Los dos son **De sistema**: no se cambian.
+  </Accordion>
+  <Accordion title="Nadie da lo que no tiene">
+    Solo podés dar un rol con permisos que vos tenés, y solo podés cambiarle los roles, dar de baja o quitar a alguien si tenés todos sus permisos. Si no, aparece **No podés dar ni quitar un rol con permisos que no tenés.** o **Esta persona tiene permisos que vos no tenés: no podés cambiarle los roles, darla de baja, reactivarla ni quitarla.**
+  </Accordion>
+  <Accordion title="Si alguien se va">
+    Darlo de baja o quitarlo de la organización le corta el acceso a la organización y a sus empresas. Su cuenta y su espacio personal siguen funcionando.
+  </Accordion>
+</AccordionGroup>
+
+## Para probar
+
+Entrá con dos miembros de la misma organización: uno con permisos de administración y otro que solo trabaja en Centro. El primero ve las tarjetas de las áreas; el segundo ve **Tus empresas** con Centro y no ve Norte. Cambiá de organización y verificá que desaparezcan los datos de Taller Sur.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitá a tu equipo.</Card>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Decidí qué puede hacer cada uno.</Card>
+</CardGroup>

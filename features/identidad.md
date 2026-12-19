@@ -1,0 +1,181 @@
+---
+title: "Identidad e ingreso"
+---
+
+<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/identidad/index) · [Recorridos de QA](/manual/pruebas/index)</Tip>
+
+**Revisado:** 2026-12-16
+
+Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](/manual/identidad/index). El modelo de accesos está en [multitenancy.md §2–§3](/architecture/multitenancy#2-quiénes-entran).
+
+La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5A-Ingreso/README.md), la [aprobación visual de invitación, términos y cambio de perfil](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5B-Accesos/README.md) y el [alcance de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/plans/2026-12-16-modernizacion-visual.md#v5-por-tarea-y-acceso) documentan el diseño. Las [vistas de perfil y cuenta personal de V5C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5C-Personal/README.md) se aprobaron el 18/12/2026. Los ejemplos de exportación se mantienen como diseño previsto. Consultá la [revisión de las transiciones de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md) al comparar códigos, métodos, consentimiento y baja. El 18/12/2026 se aprobaron los ajustes visuales H01–H05 y H09. La verificación incompleta queda en su paso, el consentimiento conserva el canal y el aviso se resuelve al verificar el respaldo. Se mantiene la fecha del ejemplo al retomar la baja y se recupera el foco al cerrar el alta de método. Las transiciones simuladas no sustituyen el contrato de esta ficha. Esta ficha mantiene el comportamiento vigente.
+
+## Ingreso
+
+- **Formas de entrar:** código de un solo uso al correo, código por un canal de teléfono disponible (lo aporta el módulo WhatsApp por `ILoginCodeChannel`) o Google. `GET /api/auth/methods` dice qué canales hay; un canal apagado no se ofrece ni sirve para entrar.
+- **El código** (`POST /api/auth/login-code` y `/verify`): largo, vigencia, intentos, espera para reenviar y pedidos por destino salen de `LoginCodeOptions`; además hay un límite por IP. Cada propósito (`LoginCodePurpose`: ingreso, alta personal, alta de empresa, verificar un método) tiene sus códigos, que no se intercambian. Un código de un teléfono queda ligado a la cuenta que lo pidió (`RequestedByUserId`): si el número cambia de dueño, no prueba la otra cuenta.
+- **Las pantallas dicen si hay cuenta** ([ADR 0043](/decisions/0043-las-pantallas-dicen-si-hay-cuenta)): un correo o teléfono sin cuenta responde 400 `Auth.LoginCode.AccountNotFound` / `PhoneAccountNotFound` en su campo, sin emitir código ni avisar a nadie. Un operador recibe el mismo trato que cualquiera hasta probar su identidad.
+- **Google** (`ExternalLoginService`, `GoogleAccountResolver`): entra por el subject ya vinculado o, si no lo hay, a la cuenta que tiene ese correo verificado como método Email, y le suma el método Google. Nunca se asocia a un correo sin verificar (`Auth.ExternalLogin.EmailNotVerified`). Desde Ingreso, sin cuenta, responde `Auth.Google.AccountNotFound`; solo Registro crea cuentas con Google. Importa nombre y apellido (`GoogleProfileWriter`) solo en las partes vacías.
+- **Estados de la cuenta:** bloqueada, 429 `Identity.Account.LockedOut` (solo frena los códigos); suspendida, 403 `Identity.Account.Suspended`; con la baja pedida, 403 `Identity.Account.PendingDeletion` con la fecha y la prueba para cancelar ([Baja](#baja-de-la-cuenta)).
+- **El bloqueo no se usa contra otro:** el bloqueo de Identity (`LoginCodeOptions.LockoutMaxFailedAttempts` y `LockoutMinutes`) suma solo un código equivocado contra un código activo del destino (`LoginCodeAttemptVerifier`). Con la cuenta bloqueada, un código correcto responde lo mismo sin gastarse. Google no mira el bloqueo y lo pone en cero (`GoogleAccountGuard`). Queda el riesgo de que alguien gaste códigos ajenos; cada pedido le llega al dueño, y Google es su salida.
+- **Con una invitación pendiente** ([ADR 0047](/decisions/0047-el-ingreso-acepta-la-invitacion)): un destino sin cuenta pero con una invitación vigente puede pedir el código por las dos puertas; al verificarlo se crea la cuenta si falta y se aceptan todas sus invitaciones vigentes en la misma transacción ([Invitaciones](#invitaciones)).
+- **Qué organización se abre:** como empresa se exige una membresía activa en una organización activa. Se elige la última usada (`LastBusinessTenantId`), si no la de alta más antigua y, ante empate, por nombre (`AccessSwitchPolicy`). Sin membresía activa: `Tenancy.Access.NotMember` o el estado de la membresía o de la organización. El tenant sale solo del claim `tenant_id`, nunca del host.
+- **Operadores:** una cuenta que no es operadora y pide `access=platform` recibe 403 `Tenancy.Access.Wrong`. Un operador que entra por una puerta pública recibe `Tenancy.Access.PlatformOnly`, sin cookie pública. El operador entra a Plataforma con un segundo factor: ver [Plataforma](/features/plataforma).
+- **Retorno fijo después del código:** `POST /api/auth/login-code/verify` acepta `access` solo con dos retornos literales, `/` con `consumer` y `/org` con `business`; cualquier otra combinación da 400 antes de gastar el código. Sirve para «Registro con número ocupado → Ingresar», sin guardar el teléfono en el navegador. Los dos campos se leen sin normalizar (`RawText`).
+- **Auditoría del ingreso:** `LoginAudit` guarda método, instante, la cuenta si se conoce y el código estable del error; nunca el código, la dirección, la IP ni el user agent. Los cambios de métodos y la baja dejan además un `SecurityEvent`.
+
+## Sesiones
+
+- **Dos cookies** ([ADR 0044](/decisions/0044-sesion-de-plataforma-aparte)): `Identity.Application` para persona y empresa, `Identity.Platform` para Plataforma. Las dos son HttpOnly, Secure, SameSite Lax, con duración de `SessionLifetimeOptions` y renovación deslizante, y validan el security stamp. Permiten usar Plataforma con una cuenta y persona o empresa con otra en el mismo navegador. `/connect/authorize` lee solo la del acceso pedido.
+- **Cambiar de perfil** reutiliza la cookie pública: el servidor emite tokens nuevos para el acceso elegido, sin pedir otro código.
+- **Personal nace al elegirlo:** recuperar la sesión en silencio (`prompt=none&access=consumer`) no crea el espacio Personal y devuelve `login_required`; elegir Personal a mano sí lo crea (`PersonalSpaceProvisioner`).
+- **Subdominios:** desde una página pública el cliente `web` vuelve al callback y a la renovación silenciosa de ese subdominio. `SubdomainApplicationManager` valida los retornos dinámicos contra una organización activa con página publicada; el issuer queda fijo.
+- **Salir** cierra la sesión del lado del token de salida y avisa a las otras pestañas de ese lado del navegador por `BroadcastChannel` (`auth/signOutChannel.ts` del front). Cerrar sesiones desde Plataforma y la baja revocan las dos cookies y todos los tokens de la cuenta objetivo, sin tocar otra cuenta abierta en el navegador.
+
+## Registro
+
+- **Persona** (`POST /api/auth/signup` y `/verify`, `AccountService`): crea en una sola transacción la cuenta, un método verificado, el espacio Personal, su membresía y la aceptación legal. Pide solo el destino y `acceptedTerms: true` (sin eso, 400 `Validation.Failed` en `acceptedTerms`); nombre y apellido se cargan después. `PlatformSettings.ConsumerSignup = Closed` responde `Auth.Signup.Closed`.
+- **Destino ocupado:** un correo o teléfono verificado de otra cuenta responde 400 `Auth.Signup.EmailTaken` / `PhoneTaken` sin emitir código.
+- **Google desde Registro:** el front pide un token en `GET /api/auth/external/google/antiforgery` y envía un formulario `POST /api/auth/external/google` con `acceptedTerms: true`; un enlace armado por otro sitio no puede registrar la aceptación.
+- **Empresa** (`POST /api/auth/business-signup`, `/code` y `/verify`, `BusinessSignupService`): sirve para una cuenta nueva o existente, también con el alta personal cerrada. Exige la casilla legal, un slug disponible y el nombre de la primera empresa (CUIT opcional). Respeta `BusinessSignup` y `MaxOwnedOrganizations` de `PlatformSettings` y puede dejar la organización pendiente de aprobación. `TenantProvisioner` la crea de forma idempotente, con el creador como Dueño y Administrador de la primera empresa, y sin espacio Personal. Una persona nunca crea empresas desde su acceso (`Tenancy.Access.ConsumerCannotCreateBusiness`).
+- **Preferencias:** cultura, zona y moneda de la organización salen de los catálogos de referencia; el registro puede mandar la cultura y la zona del navegador como datos ocultos (`UserCultureResolver`).
+
+## Métodos de ingreso
+
+- **Una sola fuente:** `identity.LoginMethods` (`Type` Email, Phone o Google; `Value`; `IsPrimary`; `VerifiedAtUtc`; `ManagedByTenantId`; `InvitationOriginTenantId`). Un método verificado es único en todo el sistema por (`Type`, `Value`); uno pendiente, solo dentro de su cuenta. En Google, `Value` es el subject y `ContactEmail` el correo para mostrar y avisar. `AspNetUsers.Email` y `PhoneNumber` son copias del principal, sin unicidad ni uso para buscar. Ciclo de vida: [ADR 0033](/decisions/0033-metodos-de-ingreso).
+- **Método propio:** el que no es administrado por una organización y no nació de una invitación (`LoginMethod.IsPersonalBackup`). Una cuenta sin un método propio disponible ve el aviso «Agregá un correo personal o tu WhatsApp…» en la [campana](/features/notificaciones) y al aceptar una invitación (`needsPersonalLoginMethod`).
+- **Correos administrados:** cuando una organización verifica su dominio por TXT, los métodos Email y Google con correo de ese dominio quedan con `ManagedByTenantId`; no crea membresías.
+
+| Situación | Qué pasa |
+|---|---|
+| membresía activa en esa organización | el método sirve para entrar |
+| membresía terminada | no abre la cuenta por código, Google ni las altas (`Auth.ExternalLogin.Failed`, `Auth.LoginCode.Invalid`); se avisa por los otros métodos |
+| invitación vigente de esa misma organización | lo rehabilita al activar de nuevo la membresía |
+| dominio retirado | no se asocian métodos nuevos; los actuales siguen administrados |
+| cuenta de un operador | sus métodos no quedan administrados mientras sea operador ([ADR 0042](/decisions/0042-operadores-de-plataforma)) |
+
+- **Disponibilidad:** `LoginMethodAvailabilityPolicy` decide qué método sirve para entrar o de respaldo: verificado, con canal prendido y, si es administrado, con la membresía activa.
+
+## Mi cuenta
+
+- **Sin código de confirmación** ([ADR 0045](/decisions/0045-mi-cuenta-sin-codigo-de-confirmacion)): con la sesión iniciada se suma un correo o un teléfono, se vincula Google, se elige el principal, se quita un método y se pide la baja. Cada método nuevo se activa solo con su propio código; Google, con OAuth.
+
+| Operación | Ruta |
+|---|---|
+| Perfil y su versión | `GET/PUT /api/me` |
+| Listar y agregar correo o teléfono | `GET/POST /api/me/login-methods` |
+| Enviar y verificar el código del método | `POST /api/me/login-methods/{id}/code`, `POST /api/me/login-methods/{id}/verify` |
+| Elegir principal y quitar | `PUT /api/me/login-methods/{id}/primary`, `DELETE /api/me/login-methods/{id}` |
+| Vincular Google | `POST /api/me/external/google` (antiforgery; vuelve a `/cuenta`) |
+| Pedir la baja | `POST /api/me/deletion` |
+
+- **Errores de métodos** (`LoginMethodErrors`): un destino verificado de otra cuenta, 400 `Identity.LoginMethod.AlreadyUsed` / `PhoneAlreadyUsed`, sin pendiente, código ni aviso al dueño; uno propio ya verificado, `AlreadyVerified`; quitar el último disponible, 409 `LastMethod`; quitar el último propio cuando quedan solo administrados, 409 `LastPersonalMethod`; un Google ajeno, 409 `Identity.Google.AlreadyUsed`.
+- **Pendientes ajenos:** pedir un código no saca la reserva pendiente de otra cuenta. Al probar la posesión se retiran todos los pendientes ajenos del mismo tipo y valor, en la misma transacción.
+- **Avisos:** agregar, quitar o cambiar el principal avisa a los otros destinos disponibles, sin repetir (`LoginMethodNotifier`, `AccountNoticeIssuer`, por el outbox).
+- **Perfil:** nombre y apellido opcionales y separados (`TextLimits.FirstName`, `LastName`); `ApplicationUser` deriva `DisplayName` en un solo lugar ([ADR 0046](/decisions/0046-nombre-y-apellido)). `PUT /api/me` recibe nombre, apellido, cultura, zona y `version`.
+- **Versión del perfil:** el perfil lleva su propia columna `ProfileVersion`, porque la fila de la cuenta cambia por otras escrituras y su `xmin` daría un 409 falso. La sube cada guardado del perfil y Google cuando completa una parte vacía. Una versión vieja da 409 ([concurrencia](/rules/concurrencia)).
+- **Lo que trae `/api/me`:** el `email` del perfil activo (en una organización, su correo administrado y si no el principal), `maskedPrimaryPhone` (solo el teléfono principal verificado, tapado con `PersonalDataMask.Phone`), los accesos, los documentos legales pendientes y `effectivePermissions` con `organization`, `companies` y `platform` (este último solo con `access=platform`). Lo arma `ProfileSnapshotBuilder`, con los permisos en `ProfileEffectivePermissionsBuilder`. Leerlo no crea Personal.
+- **Chats de WhatsApp:** en el acceso personal, Mi cuenta permite vincular un chat existente de WhatsApp; ver [WhatsApp](/features/whatsapp).
+- **Exportar mis datos:** previsto, sin ruta todavía.
+
+## Invitaciones
+
+- **Reserva:** `InvitationIssuer` emite dentro de la transacción de quien invita, reserva un `Member(Invited)` sin cuenta (`UserId` vacío hasta vincular) y encola el envío por `IInvitationChannel`. El destino (`InvitationIdentity`) es un correo o, desde «Cargar teléfonos», un teléfono. La vigencia sale de `InvitationOptions`. Emitir, reenviar y revocar desde Usuarios: [Organizaciones](/features/organizaciones).
+- **El enlace** lleva un token en el fragmento de `/invitacion`; la fila guarda solo su hash. `POST /api/invitations/preview` muestra quién invita, la organización, las empresas y los roles sin consumirla; `POST /api/invitations/accept` la acepta una vez. El token viaja solo en el cuerpo, nunca en la URL ni en los logs.
+- **Aceptar sin cuenta** crea la cuenta sin espacio Personal; el botón «Aceptar» es la aceptación legal (`acceptedTerms: true`). Con cuenta, «Ingresá para aceptar» abre `/login?returnUrl=%2Finvitacion` y vuelve a la invitación; `/invitacion` es el único retorno admitido.
+- **Aceptar con el código del ingreso** ([ADR 0047](/decisions/0047-el-ingreso-acepta-la-invitacion)): `LoginInvitationResolver` resuelve las reservas antes de la transacción; después de probar el código, `LoginInvitationRepository` es la única excepción nominal al filtro Tenant: carga solo esas invitaciones y miembros exactos bajo RLS forzado, sin cambiar `tenant_id`. Una invitación a un correo no se acepta probando un teléfono, y una a un teléfono solo con ese teléfono verificado.
+- **Proyecciones globales:** `identity.LoginInvitations` guarda solo destino, claves y fechas de las reservas pendientes, mantenida por triggers (el runtime solo la lee). `identity.MemberAccessRoles` guarda el rol de sistema de cada miembro reservado y lo copia a `UserTenantAccesses` al vincular la cuenta; el runtime no la lee.
+
+## Recuperar la cuenta
+
+- `/recuperar` es pública. `POST /api/account-recovery/preview` busca la cuenta por el correo o teléfono anterior (400 `Platform.AccountRecovery.AccountNotFound` / `PhoneAccountNotFound`); `/code` y `/verify` prueban el destino nuevo (ocupado: `MethodInUse` / `PhoneMethodInUse`); `POST /api/account-recovery` registra el pedido sin dar sesión.
+- El aviso a la cuenta encontrada sale por la cola en la misma transacción (`AccountRecoveryNoticeService`); si quedó pendiente, lo recupera la red de seguridad de los trabajos de fondo.
+- Un operador aprueba o rechaza el pedido; al aprobarlo, el destino nuevo se suma como principal sin quitar los otros: [Plataforma](/features/plataforma).
+
+## Términos y privacidad
+
+- `platform.LegalDocuments` (`Terms` o `Privacy`, versión y vigencia) con el texto por idioma en `platform.LegalDocumentContents`. Los publica Plataforma y nunca se editan. Se leen sin sesión en `GET /api/legal/terms` y `/privacy`.
+- `identity.LegalAcceptances` guarda documento, versión, instante, IP y user agent; la baja borra solo la IP y el user agent.
+- Toda identidad nace con su aceptación: registro personal, registro de empresa y aceptar una invitación sin cuenta. Una cuenta creada por el código de una invitación no la registra: acepta en la pantalla de términos.
+- `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` en las rutas de `/api` con sesión hasta aceptar las versiones pendientes, salvo `GET /api/me`, `GET /api/legal/terms`, `GET /api/legal/privacy` y `POST /api/legal/accept`. Una publicación mientras se acepta da `Legal.Document.VersionChanged`.
+
+## Baja de la cuenta
+
+- **Pedirla** (`POST /api/me/deletion`, `AccountDeletionService`): con la sesión iniciada y un motivo, sin otro código. `AccountDeletionPolicy` frena a un operador (`Legal.AccountDeletion.PlatformOperator`), una baja ya pedida (`AlreadyPending`) y lo que informe un módulo (`Blocked`).
+- **La única Dueña** de una organización no cerrada, incluidas las suspendidas, no puede pedirla: 409 `Legal.AccountDeletion.LastAdmin` (`LastTenantAdminGuard`, la misma regla que la baja de Plataforma; ver [Roles](/features/roles)). `GET /api/me/login-methods` trae `soleOwnerOrganizations` para mostrar el motivo antes.
+- **Al pedirla** la cuenta pasa a `PendingDeletion` con fecha según `PlatformSettings.AccountDeletionGraceDays` (fija en `PlatformSettings.DeletionGraceDays`), se revocan todas las sesiones y se avisa a sus métodos. Plataforma también puede iniciarla, con los mismos plazos ([Plataforma](/features/plataforma)); una cuenta suspendida sigue `Suspended` y no puede cancelar.
+- **Cancelarla:** durante la gracia, probar un método responde `Identity.Account.PendingDeletion` con una prueba de un solo uso (`AccountDeletionCancelTicket`: solo su hash, la cuenta y el retorno, cinco minutos). Google la lleva en una cookie protegida, nunca en la URL. `POST /api/auth/deletion/cancel` la consume, restaura la cuenta y recién ahí emite la sesión. Vencida la gracia: `Legal.AccountDeletion.GraceExpired`.
+- **Ejecutarla:** `AccountDeletionJob` (`identity.account-deletion`, a los cinco minutos de cada hora, una vez entre copias) reclama cada cuenta vencida con un lease, y usa un scope y una transacción para el reclamo, otro por organización y otro para el cierre; si algo falla, el lease vence y la corrida siguiente retoma. La cuenta termina `Deleted` y anonimizada, con su Guid, sus aceptaciones y la auditoría.
+- **Participantes:** cada módulo que guarda datos de una persona registra un `IAccountDeletionParticipant` (núcleo: Personal, membresías, aceptaciones, outbox, recuperaciones y leídos de la campana; también Formularios, WhatsApp y el Asistente). En las organizaciones la membresía queda `Removed`, con una entrada «Quitó a …». La copia compartida con empresas y su retención: [Personal](/features/personal).
+
+## Mensajes y topes
+
+- Los correos se encolan en el outbox dentro de la transacción del caso de uso, cifrados; lo que no se sabe si salió no se repite ([ADR 0066](/decisions/0066-lo-que-no-se-sabe-si-salio), [trabajos de fondo](/rules/trabajos-de-fondo)).
+- **Topes de correo** ([ADR 0063](/decisions/0063-topes-de-correo-de-la-plataforma)): uno global con reserva para invitaciones, uno de códigos por dirección, uno por cuenta para Mi cuenta y uno de invitaciones por persona y por organización, en 24 horas móviles (`EmailQuotaOptions`, `identity.MessageQuotaBuckets`). El rechazo es 429 `Messaging.Email.DailyLimit` con `retryAfter`. Valores: [Correo](/despliegue/correo#los-topes-diarios). El cupo de códigos por WhatsApp: [WhatsApp](/features/whatsapp).
+- **Retención** ([ADR 0062](/decisions/0062-retencion-de-los-datos-del-ingreso)): `IdentityRetentionJob` (`identity.retention`, una vez por día) borra códigos e ingresos viejos con los plazos de `PlatformSettings` (`IdentityRetentionPeriods`), salvo el último ingreso exitoso de cada cuenta, y poda los tokens de OpenIddict. Detalle en [datos personales](/rules/datos-personales).
+
+## La campana
+
+La campana y los avisos en vivo tienen su ficha: [Notificaciones](/features/notificaciones).
+
+## Sin enlaces de ingreso
+
+Ningún mensaje lleva un enlace que abra una sesión. El bot de WhatsApp contesta con «Entrar a mi cuenta», que lleva a `/login`; un mensaje entrante nunca abre una sesión.
+
+## Integraciones
+
+Una credencial de [Integraciones MCP](/features/mcp) entra como un actor de empresa sin cuenta humana.
+
+## Lecturas globales autorizadas
+
+Los únicos lectores de la cuenta global fuera de RLS, fijados por `IdentityAccessTests` e `IdentityStorageAccessTests`:
+
+| Lector | Qué devuelve | Quién lo usa |
+|---|---|---|
+| `UserTenantAccessReader` (`identity.UserTenantAccesses`) | los perfiles de una cuenta con nombre y estado de cada organización | `ConnectService`, `AccessStatusCache` y `ProfileSnapshotBuilder` |
+| `LoginMethodMembershipReader` | si la membresía de esa cuenta en esa organización está activa | `LoginMethodAvailabilityPolicy` |
+| `AccountDeletionTenantReader` | las organizaciones de una cuenta, para planificar la baja | `AccountDeletionProcessingService` |
+| `AccountCultureReader` | el idioma de una cuenta activa, por cuenta o teléfono verificado | los mensajes y PDF de Formularios |
+| `LegalReader` | los documentos vigentes y la aceptación de quien pregunta | `LegalService` y `LegalAcceptanceGuard` |
+
+## Reglas de implementación
+
+- Seguí [datos-personales](/rules/datos-personales), [multitenancy](/rules/multitenancy), [guardado](/rules/guardado), [result-y-errores](/rules/result-y-errores), [emails](/rules/emails), [telefonos](/rules/telefonos) y [api-http](/rules/api-http).
+- Los escritores toman primero el lock de la identidad externa (correo, subject o teléfono), después el de la cuenta y por último el del destino del código, y releen la propiedad bajo esos locks.
+- `ApplicationUser` vive en `Infrastructure/Identity`; las reglas puras, en `Domain/Users` (`AccountLifecycle`) y `Domain/Authentication`. Las piezas compartidas del alta son `AccountRegistrar`, `LoginMethodLinker`, `LegalConsentRecorder` y `LoginCodeAttemptVerifier`.
+
+## Carpetas
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `src/ArquitecturaBaseMultitenant.Domain/Users` | la cuenta y su ciclo de vida |
+| `src/ArquitecturaBaseMultitenant.Domain/Authentication` | métodos de ingreso, códigos y segundo factor |
+| `src/ArquitecturaBaseMultitenant.Domain/Invitations` | invitaciones |
+| `src/ArquitecturaBaseMultitenant.Domain/Legal` | documentos legales, aceptación y baja |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Auth` | ingreso, registro, sesión y recuperación |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Identity` | alta de cuentas, métodos de ingreso y Google |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Invitations` | emitir y aceptar invitaciones |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Profile` | `/api/me` y el perfil |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Legal` | aceptación legal y baja de la cuenta |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/Auth` | validación del ingreso y del registro |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Identity` | la cuenta técnica, OpenIddict, la sesión y la baja |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Identity` | esquema global de la cuenta |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs` | la baja programada y la retención del ingreso |
+| `src/ArquitecturaBaseMultitenant.Api/Controllers/Auth` | rutas de ingreso, registro, invitaciones y recuperación |
+| `src/ArquitecturaBaseMultitenant.Api/Controllers/Account` | rutas de la cuenta con sesión |
+| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authentication` | reglas puras del ingreso |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Auth` | casos de uso del ingreso |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth` | HTTP y recorridos reales de ingreso |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity` | cuenta, métodos y persistencia |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Legal` | términos y baja |
+
+## Lo verifica
+
+- `IdentityRetentionTests` comprueba que conservar el último ingreso de cada cuenta no frena el lote de ingresos que se pueden borrar. `CleanupDrainTests` cubre el reparto del tiempo entre tareas y la continuidad si falla una de ellas. `ScheduledJobRetentionDiscoveryTests` verifica qué organizaciones reciben trabajo.
+
+- Domain: `LoginCodeTests`, `LoginMethodTests` y `LoginAuditTests` (código, método y auditoría sin datos personales); `AccountLifecycleTests` (estados y fechas de la cuenta); `InvitationTests` e `InvitationIdentityTests`; `AccountDeletionCancelTicketTests` (la prueba de cancelar vence y se usa una vez).
+- Application: `LoginCodeFlowTests`, `LoginCodeAttemptVerifierTests` y `GoogleAccountGuardTests` (el bloqueo solo frena a quien prueba códigos); `AccessSwitchPolicyTests` y `ConnectServiceTests` (qué organización se abre y qué acceso se permite); `ReturnUrlsTests` y `LoginCodeValidationTests` (los retornos fijos); `AccountRegistrarTests`, `LoginMethodLinkerTests`, `InvitationServiceTests`, `ProfileServiceTests` y `AccountDeletionPolicyTests`.
+- API (Docker/Testcontainers), ingreso y registro: `AuthEndpointsTests`, `IngressJourneyTests`, `LoginCodeTests`, `LoginCodeEnumerationTests` y `EmailAccountStatesTests` (las pantallas dicen si hay cuenta sin emitir); `GoogleLoginTests`, `GoogleSignupConsentTests` y `GoogleNamesTests` (Google por subject o por correo, alta con términos, nombres); `SignupTests` y `BusinessSignupTests`; `PlatformSessionTests` y `LogoutTests` (las dos cookies y la salida por lado); `LoginCodeFixedReturnTests`.
+- API, cuenta, invitaciones, recuperación y términos: `InvitedLoginCodeTests` (el código acepta invitaciones de varias organizaciones con RLS acotado); `LoginMethodsTests`, `AccountMethodsHttpTests` y `EmailPendingMethodPossessionTests` (métodos, propios y pendientes ajenos); `AccountProfileNamesTests`, `MeTests` y `MePrimaryPhoneTests`; `AccountRecoveryTests`; `LegalAcceptanceTests`.
+- API, baja, retención, subdominios y contrato: `AccountDeletionTests`, `AccountDeletionLoginTests`, `AccountDeletionParticipantsTests` y `AccountDeletionProcessingTests` (pedir, cancelar y ejecutar la baja); `IdentityRetentionTests`; `SubdomainTests` (retorno y recuperación silenciosa desde un subdominio); `Base12ContractTests` (no queda un canje de enlace de ingreso).
+- Arquitectura: `IdentityAccessTests` e `IdentityStorageAccessTests`, la lista cerrada de quién lee la cuenta global.

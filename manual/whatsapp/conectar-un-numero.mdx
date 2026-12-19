@@ -1,0 +1,126 @@
+---
+title: "Conectar un número y mantenerlo en marcha"
+sidebarTitle: "Conectar un número"
+description: "Conectá el número de WhatsApp de tu organización con Meta, entendé su estado y resolvé lo que lo frena."
+orden: 3
+icon: "smartphone"
+---
+
+## Dónde está
+
+**Administración › WhatsApp › Números**, con el permiso **Administrar WhatsApp**.
+
+<Frame caption="Conectá el número de WhatsApp de tu organización con Meta, entendé su estado y resolvé lo que lo frena.">
+  <img src="/manual/whatsapp/img/conectar-un-numero.jpg" alt="Conectá el número de WhatsApp de tu organización con Meta, entendé su estado y resolvé lo que lo frena." />
+</Frame>
+
+## Antes de empezar
+
+- Una cuenta de Meta que administre el número (WhatsApp Business). Una misma cuenta de Meta se conecta a una sola organización.
+- Para mandar plantillas y difusiones, un medio de pago cargado en esa cuenta de Meta.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Empezá la conexión">
+    Tocá **Conectar número** y elegí en **Atiende a** si atiende a **Toda la organización** o a una empresa. Tocá **Seguir en Meta**.
+  </Step>
+  <Step title="Completá la ventana de Meta">
+    Entrá con la cuenta que administra el número y aceptá los permisos. Mientras tanto la app muestra **Ventana de Meta abierta**.
+  </Step>
+  <Step title="Elegí el número, si hay varios">
+    Si la cuenta tiene más de un número, aparece **Elegí qué número conectar**: elegí uno y tocá **Conectar**. Tenés 10 minutos.
+  </Step>
+  <Step title="Listo">
+    Ves **Número conectado** y el número aparece en la lista como **Conectado**.
+  </Step>
+</Steps>
+
+
+## Dentro de la ventana de Meta
+
+La ventana es de Meta, no de la app: sus pantallas y textos los pone Meta, en el idioma de tu cuenta de Facebook. Si la cuenta ya conectó un número antes, la primera pantalla ofrece **Continuar como …** con las opciones anteriores o **Editar configuración** para elegir otras.
+
+<Frame caption="La primera pantalla, cuando tu cuenta de Facebook ya usó esta conexión.">
+  <img src="/manual/whatsapp/img/ventana-de-meta.jpg" alt="Ventana de Meta: Ya has vinculado Plantilla Multitenant a Facebook, con Editar configuración y Continuar como." />
+</Frame>
+
+Después, según la [guía del alta embebida de Meta](https://developers.facebook.com/docs/whatsapp/embedded-signup/default-flow), siguen estas pantallas:
+
+| Pantalla de Meta | Qué completás |
+|---|---|
+| Inicio de sesión y permisos | Entrás con Facebook y aceptás los datos a los que accede la app |
+| Número de teléfono | Escribís un número nuevo o elegís uno que ya tenés en Meta |
+| Verificación | Elegís recibir el código por SMS o por llamada y lo escribís |
+| Portafolio y cuenta de WhatsApp | Elegís tu portafolio comercial y tu cuenta de WhatsApp, o creás nuevos |
+| Datos de lo nuevo | Si creás algo, completás sus datos, como el nombre visible que ven tus clientes en lugar del número |
+| Revisión de permisos | Confirmás lo que le das a la app |
+| Listo | Meta confirma la conexión y la ventana se cierra sola |
+
+**Si el número ya está en la app WhatsApp Business** (coexistencia), Meta toma otro camino:
+- muestra el perfil del negocio;
+- te pide escanear un código QR desde la app;
+- te pide confirmar la zona horaria y aceptar los términos.
+
+El número sigue andando en la app del celular y además en la plataforma. Meta sincroniza los chats individuales, pero no los grupos.
+
+<Frame caption="Lo que muestra Meta cuando la plataforma no puede sumar números en ese momento.">
+  <img src="/manual/whatsapp/img/ventana-de-meta-bloqueada.jpg" alt="Ventana de Meta: Servicios Ya no puede incorporar clientes en este momento." />
+</Frame>
+
+## Qué cambia
+
+El número empieza a recibir mensajes en **Chats** y el bot responde con sus valores iniciales. La columna **Este mes** muestra **«N de 1.000 gratis este mes»** y, si Meta cobra alguno, cuántos.
+
+| Estado | Qué ves | Qué hacer |
+|---|---|---|
+| **Conectado** | — | — |
+| **Falta medio de pago** | Responde hasta 1.000 mensajes por mes; no manda plantillas ni difusiones | Cargá el medio de pago en Meta y tocá **Comprobar** |
+| **Para reconectar** | Los mensajes siguen llegando, pero no se puede responder ni mandar difusiones | Tocá **Reconectar** y entrá en Meta con la cuenta del número |
+| **Restringido por Meta** | No manda plantillas ni difusiones hasta la fecha que dice; se puede responder | Mirá el motivo en WhatsApp Manager; después reanudá las difusiones pausadas |
+| **Desconectado** | Sus chats quedan para leer, sin responder | Conectalo de nuevo |
+
+Los números para reconectar, restringidos o sin medio de pago aparecen también en **Para resolver** del inicio.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Reconectar no pierde nada">
+    Reconectar el mismo número conserva su bot, sus chats y el contador del mes. Si en la ventana de Meta elegís otro número, ves **No se pudo reconectar**: volvé a tocar **Reconectar** y elegí el correcto.
+  </Accordion>
+  <Accordion title="Verificación en dos pasos">
+    Si el número tiene un PIN de verificación en dos pasos que la app no conoce, Meta rechaza el registro. Desactivá la verificación en dos pasos en WhatsApp Manager y volvé a intentar.
+  </Accordion>
+  <Accordion title="La calidad">
+    La columna **Calidad** (Alta, Media, Baja) la informa Meta. Baja significa que muchas personas bloquearon o reportaron sus mensajes en los últimos 7 días: mandá difusiones solo a quienes aceptan promociones y menos seguido.
+  </Accordion>
+  <Accordion title="Cambiar a quién atiende">
+    **Cambiar a quién atiende** cambia la empresa sin volver a conectar el número.
+  </Accordion>
+  <Accordion title="El agente de IA de Meta">
+    Si en WhatsApp Manager prendés el agente de IA de Meta como primer respondedor, los mensajes no llegan a la app. Tiene que estar apagado.
+  </Accordion>
+  <Accordion title="Meta dice que «no puede incorporar clientes en este momento»">
+    El freno es de la cuenta de Meta de la plataforma, no de tu número: la app todavía no tiene el acceso avanzado aprobado, o venció el acceso de la configuración del alta. No compartas tus datos en esa pantalla: tocá **Cerrar** y avisale a la plataforma. Cuando lo resuelva, volvé a tocar **Conectar número**.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Esa cuenta de WhatsApp de Meta ya está conectada.» | La cuenta de Meta ya es de otra organización: usá otra cuenta. |
+| «Ese número ya está conectado.» | Ya está en la app; si es tuyo, usá **Reconectar**. |
+| «El alta de Meta venció. Conectá el número de nuevo.» | Volvé a tocar **Conectar número**. |
+| «El tiempo para elegir el número venció. Conectalo de nuevo.» | Pasaron más de 10 minutos: empezá de nuevo. |
+| «Ese número tiene la verificación en dos pasos activa y el PIN no coincide. Revisá o sacá el PIN en WhatsApp Business y probá de nuevo.» | Desactivá la verificación en dos pasos en Meta. |
+| «Meta no aceptó la conexión. Probá de nuevo; si se repite, escribí a soporte.» | Probá de nuevo más tarde. |
+| «Todavía falta el medio de pago» | Meta todavía no ve el medio de pago: revisá la cuenta y volvé a tocar **Comprobar**. |
+
+## Para probar
+
+Con una cuenta de prueba de Meta sin medio de pago, conectá un número: tiene que quedar **Falta medio de pago** y aparecer en **Para resolver**. Cargá el medio de pago y tocá **Comprobar**: ves «El número ya tiene medio de pago» y el estado pasa a **Conectado**.
+
+## Seguí con
+
+[Bot y equipos](/manual/whatsapp/bot-y-equipos) · [Plantillas](/manual/whatsapp/plantillas)

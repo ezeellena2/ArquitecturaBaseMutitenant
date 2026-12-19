@@ -1,0 +1,38 @@
+---
+title: "Una etapa con back y front en paralelo"
+---
+
+Esta guía dice **cómo se reparte una etapa** entre los dos repos (el contrato primero, después back y front a la vez) y **qué trae su plan ejecutable**. Cómo corre todo eso el workflow, con sus fases, su revisión, su cierre y su verificación, está en [conducir una etapa](/guides/conducir-una-etapa); acá no se repite.
+
+Los dos repos son separados, así que los dos agentes no se pisan. Lo único que comparten es **el contrato**.
+
+## Las partes
+
+| Parte | Quién | Qué hace | Termina cuando |
+|---|---|---|---|
+| **1. Contrato** | Un solo agente, en el back | Escribe las rutas nuevas de la etapa en `docs/contracts/openapi.json`: ruta, permiso, lo que recibe, lo que devuelve y cada código de error con su texto. Pueden ir sin implementación, devolviendo `501` con `General.Contract.NotImplemented`: el barrido de `RouteIsolationMatrixTests` no lo cuenta como caída, y sí cualquier otro 5xx. En el front, `npm run contracts`. | El contrato está commiteado en los dos repos y el plan de la etapa lo nombra. |
+| **2a. Back** | Agente del back | Programa las rutas del contrato: dominio, servicios, persistencia, aislamiento y permisos, con sus tests. **No cambia el contrato.** | El build y el test dirigido de cada tarea en verde, y `openapi.json` igual al de la parte 1. Ningún `501` queda al cerrar: lo frena `ClosedStageNo501ContractTests`. |
+| **2b. Front** | Agente del front | Programa las pantallas contra el contrato, copiando su tablero, con las respuestas de la API simuladas en los tests. **No cambia el contrato.** | `tsc -b`, el lint de los archivos cambiados, los tests focales del área y `contracts:check` en verde. La suite entera (`npm run test`) se reserva para la revisión. |
+| **3. Revisión, cierre y verificación** | El conductor y `verificar-etapa.js` | Ver [conducir una etapa](/guides/conducir-una-etapa). | La etapa tiene el código listo y, después, queda verificada. |
+
+Las partes 2a y 2b corren al mismo tiempo.
+
+## Reglas
+
+- **El contrato manda.** Si en la parte 2 hace falta cambiarlo, lo decide quien programa y lo anota en «Cambios al contrato» del plan, y el cambio se hace en los dos repos. Al usuario se le pregunta solo si cambia lo que una persona ve o puede hacer.
+- **Cada agente toca solo su repo.** El del front no edita el back, y al revés. Commits con `git commit -m "…" -- <rutas>`, en `main`.
+- **Las pantallas salen del tablero vigente.** Si a un tablero le falta un estado, se le pide a Diseño y se sigue con el resto. Una pantalla nueva entera necesita su tablero aprobado antes de programarse.
+- **Los textos van en es y en,** en cada repo: los errores en los resources del back y las pantallas en los `locales` del front.
+- **Nada se da por terminado** hasta que el conductor deja la etapa con el código listo.
+
+## Cómo se arma el plan de una etapa
+
+El plan parte de la spec de la etapa, con el formato de [`docs/plans/formularios/plantilla.md`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/plans/formularios/plantilla.md): toma su contrato, sus datos y sus pasos, los contrasta con el código real y anota solo lo que cambió. Antes de planificar, `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no puede dar hallazgos de esa etapa. Si la etapa anterior todavía no está programada, lo que deja va a la tarea K0 del contrato, que lo confirma al arrancar. Lo arma la skill [`/plan-etapa`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/.agents/skills/plan-etapa/SKILL.md).
+
+El plan ejecutable trae cuatro secciones:
+- «Contrato», con la tabla de rutas;
+- «Back» y «Front», con sus tareas, sus archivos, el archivo real que copian y sus tests, y las que llevan revisión adversarial marcadas con (R);
+- «Revisión y cierre», con los riesgos que suma a la lista de control y la documentación que escribe el cierre;
+- «Verificación de la etapa», con los casos del E2E, los pasos del recorrido y los tableros de la galería que va a recorrer su verificación.
+
+Además trae el texto con que se abre cada chat y la sección «Cambios al contrato», vacía al empezar. Tiene unas 4.000 palabras como mucho y no lleva historial: el estado es una tabla de tareas.

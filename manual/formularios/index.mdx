@@ -1,0 +1,89 @@
+---
+title: "Formularios y respuestas"
+sidebarTitle: "Del diseño a la respuesta"
+description: "Cómo una organización arma catálogos y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y las revisa."
+ordenArea: 3
+orden: 0
+icon: "compass"
+iconoArea: "clipboard-list"
+---
+
+Con **Formularios** tu organización junta datos ordenados: un pedido de repuestos, una visita, un comprobante de pago. Quien diseña arma el formulario y sus listas de opciones, los empleados lo completan en la app o por WhatsApp, los clientes lo responden por WhatsApp, y cada respuesta llega con un número propio a una planilla. Si hace falta, una regla pide aprobación, arma un PDF o avisa a alguien.
+
+Todo está en el panel **Gestión de formularios**: **Formularios**, **Documentos recibidos**, **Catálogos**, **Biblioteca** y **Formularios que faltan**. En **Administración** están **Configuración de Formularios** y **Datos de las personas**. Cada persona ve solo lo que le permiten sus permisos.
+
+<Frame caption="Desde el listado podés abrir un formulario y consultar sus respuestas.">
+  <img src="/manual/formularios/img/index.jpg" alt="Desde el listado podés abrir un formulario y consultar sus respuestas." />
+</Frame>
+
+## Circuito recomendado
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#ECFDF5','primaryBorderColor':'#059669','primaryTextColor':'#064E3B','lineColor':'#059669','fontSize':'15px'}}}%%
+flowchart TD
+  A["Catálogos y datos de las personas"] --> B["Diseñá y publicá el formulario"]
+  B --> C["Se responde en la app o por WhatsApp"]
+  C --> D["Cada respuesta llega con su número"]
+  D --> E{"¿Tiene una regla?"}
+  E -->|Sí| F["Aprobación, PDF o aviso"]
+  E -->|No| G["Planilla y Excel"]
+  F --> G
+```
+
+<Steps>
+  <Step title="Prepará las listas de opciones">
+    Armá un catálogo, por ejemplo «Repuestos», con sus opciones y sus campos. [Catálogos y opciones](/manual/formularios/catalogos).
+  </Step>
+  <Step title="Si las opciones dependen de la persona, cargá sus datos">
+    Por ejemplo, la «Zona» de cada empleado, para que cada uno vea solo los repuestos de su zona. [Datos de las personas](/manual/formularios/datos-de-las-personas).
+  </Step>
+  <Step title="Diseñá y publicá el formulario">
+    Desde cero o [desde una plantilla](/manual/formularios/biblioteca). [Crear y publicar](/manual/formularios/publicar).
+  </Step>
+  <Step title="Recibí las respuestas">
+    Los empleados [cargan en la app](/manual/formularios/cargar) o responden por WhatsApp; también podés [pasar un documento recibido](/manual/formularios/documentos) al formulario.
+  </Step>
+  <Step title="Revisá, aprobá y exportá">
+    [Reglas y aprobaciones](/manual/formularios/aprobar), [Respuestas y Excel](/manual/formularios/respuestas) y [Corregir y anular](/manual/formularios/corregir-y-anular).
+  </Step>
+</Steps>
+
+## Para quién es cada tarea
+
+| Si querés… | Necesitás el permiso | Página |
+|---|---|---|
+| armar catálogos | **Administrar catálogos** | [Catálogos y opciones](/manual/formularios/catalogos) |
+| diseñar formularios | **Diseñar formularios** | [Crear y publicar](/manual/formularios/publicar) |
+| publicarlos, darlos de baja o reactivarlos | **Publicar formularios** | [Dar de baja, reactivar, borrar y copiar](/manual/formularios/dar-de-baja-y-copiar) |
+| completarlos y ver tus respuestas | **Responder formularios** | [Cargar una respuesta](/manual/formularios/cargar) |
+| ver todas las respuestas | **Ver respuestas** | [Respuestas y Excel](/manual/formularios/respuestas) |
+| armar reglas y el PDF | **Administrar reglas y PDF** | [Reglas y aprobaciones](/manual/formularios/aprobar) |
+| aprobar o rechazar | **Aprobar o rechazar respuestas** | [Reglas y aprobaciones](/manual/formularios/aprobar) |
+| corregir o anular cualquier respuesta | **Corregir y anular respuestas** | [Corregir y anular](/manual/formularios/corregir-y-anular) |
+| definir los datos de las personas | **Administrar los datos de las personas** | [Datos de las personas](/manual/formularios/datos-de-las-personas) |
+| elegir qué formulario sugerir después | **Administrar sugerencias entre formularios** | [Sugerencias](/manual/formularios/sugerencias) |
+
+El Dueño tiene todos. Los demás permisos se asignan por rol: ver [Roles](/manual/organizacion/roles).
+
+## Todas las tareas
+
+<Columns cols={3}>
+  <Card title="Catálogos y opciones" icon="list" color="#059669" href="/manual/formularios/catalogos">Listas de opciones, como «Repuestos», para varios formularios.</Card>
+  <Card title="Crear y publicar" icon="send" color="#059669" href="/manual/formularios/publicar">Las preguntas, para quién es y dónde se responde.</Card>
+  <Card title="Condiciones y cálculos" icon="calculator" color="#059669" href="/manual/formularios/condiciones-y-calculos">Preguntas que aparecen según otra, importes, totales e ítems.</Card>
+  <Card title="Cargar una respuesta" icon="pencil-line" color="#059669" href="/manual/formularios/cargar">Completar un formulario en la app, con archivos.</Card>
+  <Card title="Responder por WhatsApp" icon="message-circle" color="#059669" href="/manual/formularios/por-whatsapp">Cómo le llega a una persona y cómo vuelve su respuesta.</Card>
+  <Card title="Reglas y aprobaciones" icon="badge-check" color="#059669" href="/manual/formularios/aprobar">Pedir aprobación, armar un PDF o avisar a alguien.</Card>
+  <Card title="Respuestas y Excel" icon="table" color="#059669" href="/manual/formularios/respuestas">La planilla, cada respuesta, Excel y el tablero.</Card>
+  <Card title="Documentos recibidos" icon="scan-text" color="#059669" href="/manual/formularios/documentos">Pasar una foto o un PDF a una respuesta.</Card>
+  <Card title="Datos de las personas" icon="id-card" color="#059669" href="/manual/formularios/datos-de-las-personas">Que cada persona vea solo sus opciones.</Card>
+  <Card title="Baja, borrado y copia" icon="archive" color="#059669" href="/manual/formularios/dar-de-baja-y-copiar">Qué se conserva al dar de baja y cómo copiar.</Card>
+  <Card title="Biblioteca" icon="book-open" color="#059669" href="/manual/formularios/biblioteca">Empezar desde un formulario armado.</Card>
+  <Card title="Corregir y anular" icon="eraser" color="#059669" href="/manual/formularios/corregir-y-anular">Cambiar una respuesta sin perder su historia.</Card>
+  <Card title="Sugerencias" icon="lightbulb" color="#059669" href="/manual/formularios/sugerencias">Qué formulario ofrecer después de una respuesta.</Card>
+  <Card title="Configuración" icon="settings" color="#059669" href="/manual/formularios/configuracion">El tamaño de los archivos y la lectura de documentos.</Card>
+</Columns>
+
+## Para probar
+
+Con datos ficticios y dos cuentas: publicá un formulario solo en la app, cargá una respuesta desde la otra cuenta y anotá su número. En la pestaña **Respuestas** del formulario tiene que aparecer una sola fila con ese número y la versión publicada.

@@ -1,0 +1,121 @@
+---
+title: "Invitar a alguien y administrar su acceso"
+sidebarTitle: "Usuarios"
+description: "Invitá a una persona, seguí su invitación y cambiale los roles, las empresas o el estado."
+orden: 1
+icon: "users"
+---
+
+**Usuarios** lista a todas las personas de la organización y a las invitadas. Desde ahí invitás, cambiás roles y empresas, das de baja o quitás a alguien.
+
+## Dónde está
+
+**Administración** → **Gestión de usuarios** → **Usuarios**. Buscá por nombre o correo y elegí el estado. Si tenés acceso a empresas, también podés elegir una o buscar personas sin empresa. **Total** cuenta a toda la organización, incluso cuando filtrás.
+
+En el celular, **Invitar usuario** está arriba. Tocá el nombre o la tarjeta para abrir la ficha. El menú de tres puntos ofrece las acciones disponibles para esa persona. Con **Volver a Usuarios** recuperás la consulta y el foco vuelve a la persona si sigue en la lista.
+
+<Frame caption="Compará el estado de cada miembro con la entrega de su invitación.">
+  <img src="/manual/organizacion/img/usuarios.jpg" alt="Compará el estado de cada miembro con la entrega de su invitación." />
+</Frame>
+
+## Antes de empezar
+
+- Para invitar, reenviar o revocar necesitás el permiso **Invitar usuarios**. Para cambiar roles, empresas o el estado, o quitar a alguien, **Administrar usuarios**.
+- Fijate que existan la [empresa](/manual/organizacion/empresas) y el [rol](/manual/organizacion/roles) que le vas a dar.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Invitá">
+    Tocá **Invitar usuario**, escribí el **Correo** y elegí los **Roles de la organización**, la **Empresa** y los **Roles en la empresa**. Tocá **Invitar**. Aparece **Invitamos a … La invitación vence el …**
+  </Step>
+  <Step title="Seguí la invitación">
+    En la lista, la persona figura como **Invitación pendiente**, con la fecha en **Vence** y el estado de la entrega: **Pendiente**, **Enviada**, **Sin confirmar** o **No se pudo enviar**.
+  </Step>
+  <Step title="Esperá que acepte">
+    La persona [acepta la invitación](/manual/identidad/aceptar-una-invitacion) desde el enlace o entrando con un código al correo invitado. Pasa a **Activo**.
+  </Step>
+  <Step title="Ajustá su acceso">
+    En su ficha, abrí **Acceso** si hay pestañas. En **Acceso a la organización**, cambiá el **Estado** o los **Roles de la organización**. Confirmá con **Guardar cambios** al pie. En **Empresas**, **Agregar empresa** y **Cambiar roles** se guardan en su propio diálogo. **Quitar de la empresa** se aplica en el momento y conserva la pertenencia a la organización.
+  </Step>
+</Steps>
+
+## Cuando la entrega figura sin confirmar
+
+Abrí la ficha y consultá la ayuda junto a **Sin confirmar**. El estado de entrega indica qué se sabe del envío. La persona puede haber recibido la invitación y seguir sin aceptarla. Consultale antes de reenviar. Si tenés permiso para invitar, podés elegir **Reenviar invitación** y revisar el aviso antes de confirmar.
+
+<Frame caption="En el celular, el aviso aparece junto al destino y al vencimiento.">
+  <img src="/manual/organizacion/img/usuarios-entrega-movil.jpg" alt="Invitación pendiente con entrega sin confirmar y aviso previo al reenvío." />
+</Frame>
+
+## Qué cambia
+
+| Estado | Qué significa |
+|---|---|
+| **Invitación pendiente** | La invitación está vigente y todavía no la aceptó. |
+| **Invitación vencida** | Pasó la fecha de **Vence**. Usá **Reenviar invitación**. |
+| **Activo** | Entra a la organización y a sus empresas. |
+| **Por borrar** | Pidió borrar su cuenta: la ficha dice **Pidió borrar su cuenta. Se borra el …** |
+| **De baja** | No entra. Conserva sus roles por si lo reactivás. |
+
+- **Dar de baja** (o elegir **De baja** en **Estado**) le corta el acceso sin perder sus roles; **Reactivar** se lo devuelve.
+- **Quitar de la organización** lo saca y le quita los roles. Su cuenta y su perfil personal siguen funcionando.
+- **Revocar invitación** hace que el enlace deje de funcionar. Podés volver a invitar cuando quieras.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="«Sin confirmar» no es «no llegó»">
+    El servidor de correo no confirmó el envío. Antes de reenviar, preguntale a la persona si le llegó, así no recibe dos.
+  </Accordion>
+  <Accordion title="Los roles de un invitado valen recién cuando acepta">
+    Hasta que acepta, la persona no tiene ningún permiso, aunque la lista muestre sus roles.
+  </Accordion>
+  <Accordion title="Correos de tu dominio">
+    Si la organización verificó su dominio de correo, al quitar a alguien sus correos de ese dominio dejan de servirle para entrar. Se lo avisamos por sus otros métodos de ingreso.
+  </Accordion>
+  <Accordion title="Hay un tope de invitaciones por correo">
+    Hay un límite diario por persona que invita y por organización. Al llegar, no se manda ni se guarda nada.
+  </Accordion>
+  <Accordion title="Las invitaciones por WhatsApp">
+    Con el módulo WhatsApp prendido, también se invita por teléfono. Ver [WhatsApp](/manual/whatsapp/index).
+  </Accordion>
+</AccordionGroup>
+
+## Si alguien modifica la ficha mientras la tenés abierta
+
+Si al confirmar una quita aparece **Otra persona cambió esto mientras lo editabas**, el cambio quedó sin aplicar. Elegí **Ver lo nuevo** y revisá la ficha actual antes de decidir si corresponde volver a intentarlo. En una cuenta **Por borrar**, la ayuda junto al estado muestra la fecha prevista.
+
+<Frame caption="La advertencia de edición aparece arriba de la ficha.">
+  <img src="/manual/organizacion/img/usuarios-conflicto-movil.jpg" alt="Conflicto al quitar a una persona con borrado pendiente, con las opciones Seguir editando y Ver lo nuevo." />
+</Frame>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ya hay una invitación pendiente para este correo.» | Reenviá la que existe, o revocala y volvé a invitar. |
+| «Por ahora no se pueden mandar más correos, y no se guardó nada. Probá de nuevo más tarde.» | Esperá y volvé a intentar. |
+| «Tiene que quedar al menos un Dueño. Dale el rol a otra persona antes de quitártelo.» | Dale el rol Dueño a otra persona primero. |
+| «Tiene que quedar al menos un Dueño activo.» | La persona es la única Dueña: dale el rol a otra antes. |
+| «No podés darte de baja a vos misma.» | Pedíselo a otra persona que administre usuarios. |
+| «No podés dar ni quitar un rol con permisos que no tenés.» | Elegí otro rol, o pedíselo a quien tenga esos permisos. |
+| «Esta persona tiene permisos que vos no tenés: no podés cambiarle los roles, darla de baja, reactivarla ni quitarla.» | Pedíselo a alguien con más permisos. |
+| «Ningún usuario coincide con los filtros» | Tocá **Limpiar filtros**. |
+
+## Para probar
+
+En un entorno de prueba, abrí la confirmación para quitar a un miembro. Desde otra sesión autorizada, cambiale un rol y guardá. Confirmá la quita en la primera sesión. Debe aparecer el aviso de cambio simultáneo. Al elegir **Ver lo nuevo**, el miembro tiene que seguir en la organización con el rol actualizado. En una ficha **Por borrar**, comprobá que se distinga el ícono de ayuda sobre el fondo de cada marca.
+
+En escritorio y celular, filtrá por estado, buscá una persona y abrí su ficha. Elegí **Volver a Usuarios**. Comprobá que se conserven la búsqueda y el estado, y que el foco vuelva a esa persona si sigue en la lista.
+
+Con permiso para invitar y una entrega sin confirmar, cancelá el reenvío en el diálogo. La invitación sigue igual y no sale otro mensaje. Con solo **Ver usuarios**, verificá que puedas consultar la entrega sin acciones para reenviar, revocar o guardar cambios.
+
+Con dos correos de prueba, invitá a los dos y revocá la segunda invitación antes de usarla. Aceptá la primera: esa persona pasa a **Activo**. Abrí el enlace revocado en otra sesión: no da acceso.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Qué puede hacer cada miembro.</Card>
+  <Card title="Empresas y sus miembros" href="/manual/organizacion/empresas">Sumar personas desde una empresa.</Card>
+</CardGroup>

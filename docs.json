@@ -1,0 +1,550 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "ArquitecturaBaseMultitenant",
+  "colors": {
+    "primary": "#2563EB",
+    "light": "#60A5FA",
+    "dark": "#1D4ED8"
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Cómo funciona",
+        "groups": [
+          {
+            "group": "Inicio",
+            "pages": [
+              "index"
+            ]
+          },
+          {
+            "group": "Identidad e ingreso",
+            "icon": "key-round",
+            "pages": [
+              "manual/identidad/index",
+              "manual/identidad/crear-tu-cuenta",
+              "manual/identidad/entrar",
+              "manual/identidad/persona-o-empresa",
+              "manual/identidad/registrar-tu-empresa",
+              "manual/identidad/aceptar-una-invitacion",
+              "manual/identidad/mi-cuenta",
+              "manual/identidad/recuperar-tu-cuenta",
+              "manual/identidad/borrar-tu-cuenta",
+              "manual/identidad/inicio",
+              "manual/identidad/avisos"
+            ]
+          },
+          {
+            "group": "Organización y empresas",
+            "icon": "building-2",
+            "pages": [
+              "manual/organizacion/index",
+              "manual/organizacion/usuarios",
+              "manual/organizacion/roles",
+              "manual/organizacion/pagina-publica",
+              "manual/organizacion/integraciones",
+              "manual/organizacion/empresas",
+              "manual/organizacion/configuracion",
+              "manual/organizacion/auditoria",
+              "manual/organizacion/conectar-un-cliente-mcp"
+            ]
+          },
+          {
+            "group": "Formularios y respuestas",
+            "icon": "clipboard-list",
+            "pages": [
+              "manual/formularios/index",
+              "manual/formularios/catalogos",
+              "manual/formularios/publicar",
+              "manual/formularios/cargar",
+              "manual/formularios/aprobar",
+              "manual/formularios/respuestas",
+              "manual/formularios/documentos",
+              "manual/formularios/datos-de-las-personas",
+              "manual/formularios/dar-de-baja-y-copiar",
+              "manual/formularios/biblioteca",
+              "manual/formularios/corregir-y-anular",
+              "manual/formularios/sugerencias",
+              "manual/formularios/configuracion",
+              "manual/formularios/condiciones-y-calculos",
+              "manual/formularios/por-whatsapp"
+            ]
+          },
+          {
+            "group": "Atención por WhatsApp",
+            "icon": "message-circle",
+            "pages": [
+              "manual/whatsapp/index",
+              "manual/whatsapp/chats",
+              "manual/whatsapp/difusiones",
+              "manual/whatsapp/conectar-un-numero",
+              "manual/whatsapp/bot-y-equipos",
+              "manual/whatsapp/contactos",
+              "manual/whatsapp/plantillas",
+              "manual/whatsapp/cargar-telefonos",
+              "manual/whatsapp/mensajes",
+              "manual/whatsapp/configuracion",
+              "manual/whatsapp/whatsapp-de-la-plataforma",
+              "manual/whatsapp/asistentes",
+              "manual/whatsapp/preguntas-sin-respuesta"
+            ]
+          },
+          {
+            "group": "Asistente y reportes",
+            "icon": "sparkles",
+            "pages": [
+              "manual/asistente/index",
+              "manual/asistente/acciones",
+              "manual/asistente/reportes",
+              "manual/asistente/preguntar",
+              "manual/asistente/conversaciones",
+              "manual/asistente/topes-y-uso",
+              "manual/asistente/configurar"
+            ]
+          },
+          {
+            "group": "Operación de Plataforma",
+            "icon": "shield",
+            "pages": [
+              "manual/plataforma/index",
+              "manual/plataforma/organizaciones",
+              "manual/plataforma/recuperaciones",
+              "manual/plataforma/entrar",
+              "manual/plataforma/operadores",
+              "manual/plataforma/cuentas",
+              "manual/plataforma/modulos",
+              "manual/plataforma/moderacion-y-dominios",
+              "manual/plataforma/documentos-legales",
+              "manual/plataforma/auditoria",
+              "manual/plataforma/configuracion",
+              "manual/plataforma/biblioteca-de-formularios"
+            ]
+          },
+          {
+            "group": "Recorridos de QA",
+            "icon": "flask-conical",
+            "pages": [
+              "manual/pruebas/index",
+              "manual/pruebas/identidad",
+              "manual/pruebas/organizacion",
+              "manual/pruebas/formularios",
+              "manual/pruebas/whatsapp",
+              "manual/pruebas/asistente",
+              "manual/pruebas/plataforma",
+              "manual/pruebas/recorrido-automatico",
+              "manual/pruebas/auditoria-tecnica"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Desarrollo",
+        "groups": [
+          {
+            "group": "Desarrollo",
+            "pages": [
+              "architecture/index"
+            ]
+          },
+          {
+            "group": "Arquitectura",
+            "pages": [
+              {
+                "group": "Backend",
+                "icon": "server",
+                "pages": [
+                  "architecture/backend",
+                  "architecture/backend-stack",
+                  "architecture/backend-capas",
+                  "architecture/backend-peticion",
+                  "architecture/backend-datos",
+                  "architecture/backend-seguridad",
+                  "architecture/backend-operacion",
+                  "architecture/backend-hosting"
+                ]
+              },
+              "architecture/multitenancy",
+              {
+                "group": "Datos de referencia",
+                "icon": "globe",
+                "pages": [
+                  "architecture/datos-de-referencia",
+                  "architecture/datos-de-referencia-monedas",
+                  "architecture/datos-de-referencia-paises",
+                  "architecture/datos-de-referencia-zonas-horarias",
+                  "architecture/datos-de-referencia-culturas",
+                  "architecture/datos-de-referencia-identificacion-fiscal"
+                ]
+              },
+              "architecture/estandares",
+              "architecture/arbol"
+            ]
+          },
+          {
+            "group": "Procesamiento en segundo plano",
+            "pages": [
+              "architecture/trabajos-de-fondo",
+              "architecture/workers-y-consumo",
+              "architecture/limpiezas-y-retencion",
+              "architecture/hangfire",
+              "architecture/rabbitmq"
+            ]
+          },
+          {
+            "group": "Cuentas y accesos",
+            "pages": [
+              "features/identidad",
+              "features/personal",
+              "features/inicio",
+              {
+                "group": "Notificaciones",
+                "icon": "bell",
+                "pages": [
+                  "features/notificaciones",
+                  "features/notificaciones-comunicaciones",
+                  "features/notificaciones-integracion",
+                  "features/notificaciones-entrega"
+                ]
+              },
+              "features/organizaciones",
+              "features/roles",
+              "features/sitio-publico",
+              {
+                "group": "Plataforma",
+                "icon": "shield",
+                "pages": [
+                  "features/plataforma",
+                  "features/plataforma-operadores",
+                  "features/plataforma-segundo-factor",
+                  "features/plataforma-organizaciones",
+                  "features/plataforma-cuentas",
+                  "features/plataforma-recuperaciones",
+                  "features/plataforma-legales-y-auditoria",
+                  "features/plataforma-configuracion"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Módulos y contratos",
+            "pages": [
+              {
+                "group": "Módulos y suscripciones",
+                "icon": "boxes",
+                "pages": [
+                  "features/modulos-y-suscripciones",
+                  "features/modulos-operacion"
+                ]
+              },
+              {
+                "group": "Formularios",
+                "icon": "clipboard-list",
+                "pages": [
+                  "features/formularios",
+                  "features/formularios-catalogos",
+                  "features/formularios-personas",
+                  "features/formularios-diseno",
+                  "features/formularios-respuestas",
+                  "features/formularios-reglas",
+                  "features/formularios-documentos",
+                  "features/formularios-integracion"
+                ]
+              },
+              {
+                "group": "WhatsApp",
+                "icon": "message-circle",
+                "pages": [
+                  "features/whatsapp",
+                  "features/whatsapp-numeros",
+                  "features/whatsapp-atencion",
+                  "features/whatsapp-contactos",
+                  "features/whatsapp-plantillas-y-difusiones",
+                  "features/whatsapp-flows",
+                  "features/whatsapp-entrega",
+                  "features/whatsapp-privacidad"
+                ]
+              },
+              {
+                "group": "Asistente",
+                "icon": "sparkles",
+                "pages": [
+                  "features/asistente",
+                  "features/asistente-configuracion",
+                  "features/asistente-turnos",
+                  "features/asistente-conversaciones",
+                  "features/asistente-acciones",
+                  "features/asistente-whatsapp"
+                ]
+              },
+              "features/reportes",
+              "features/mcp",
+              "features/contrato-http"
+            ]
+          },
+          {
+            "group": "Auditoría técnica",
+            "pages": [
+              "features/auditoria-tecnica",
+              "guides/auditoria-tecnica"
+            ]
+          },
+          {
+            "group": "Recetas",
+            "pages": [
+              "guides/leer-backend",
+              "guides/agregar-un-area",
+              "guides/permiso-nuevo",
+              "guides/prefijo-de-backend",
+              "guides/migracion",
+              "guides/agregar-una-accion-al-asistente",
+              "guides/agregar-una-herramienta-al-asistente",
+              "guides/e2e-whatsapp",
+              "guides/quitar-whatsapp",
+              "guides/quitar-formularios",
+              "guides/quitar-asistente",
+              "guides/quitar-integraciones"
+            ]
+          },
+          {
+            "group": "Operación",
+            "pages": [
+              "operations/auditoria-tecnica",
+              "operations/jira",
+              "operations/meta-y-whatsapp",
+              "operations/whatsapp-plantillas"
+            ]
+          },
+          {
+            "group": "Cómo trabajamos",
+            "pages": [
+              "guides/nuevo-desarrollo",
+              "guides/conducir-una-etapa",
+              "guides/etapa-en-paralelo",
+              "guides/revisar-arquitectura",
+              "guides/bot-de-desarrollo",
+              "architecture/arnes",
+              "guides/reglas-del-cambio",
+              "guides/agregar-un-arnes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Despliegue",
+        "groups": [
+          {
+            "group": "Despliegue",
+            "pages": [
+              "despliegue/index",
+              "despliegue/levantar-en-local",
+              "despliegue/secretos",
+              "despliegue/referencia",
+              "despliegue/arranque",
+              "despliegue/en-pantalla",
+              "despliegue/base-de-datos",
+              "despliegue/redis-y-cache",
+              "despliegue/identidad-y-certificados",
+              "despliegue/correo",
+              "despliegue/whatsapp-y-meta",
+              "despliegue/ia",
+              "despliegue/dominios-y-proxies",
+              "despliegue/salud-y-ops",
+              "despliegue/archivos",
+              "despliegue/front",
+              "despliegue/azure"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reglas",
+        "groups": [
+          {
+            "group": "Reglas",
+            "pages": [
+              "rules/index"
+            ]
+          },
+          {
+            "group": "Arquitectura y código",
+            "pages": [
+              "rules/capas-y-flujo",
+              "rules/duplicacion",
+              "rules/logs",
+              "rules/tests",
+              "rules/documentacion"
+            ]
+          },
+          {
+            "group": "Guardar y leer datos",
+            "pages": [
+              "rules/guardado",
+              "rules/persistencia-ef",
+              "rules/concurrencia",
+              "rules/paginado-y-busqueda",
+              "rules/rendimiento",
+              "rules/cache"
+            ]
+          },
+          {
+            "group": "Formatos y datos de entrada",
+            "pages": [
+              "rules/validacion",
+              "rules/result-y-errores",
+              "rules/textos-libres",
+              "rules/textos-y-traducciones",
+              "rules/emails",
+              "rules/telefonos",
+              "rules/identificacion-fiscal",
+              "rules/fechas-y-zonas",
+              "rules/numeros-y-moneda",
+              "rules/datos-de-referencia"
+            ]
+          },
+          {
+            "group": "Seguridad y aislamiento",
+            "pages": [
+              "rules/multitenancy",
+              "rules/permisos",
+              "rules/auditoria",
+              "rules/datos-personales",
+              "rules/cuotas"
+            ]
+          },
+          {
+            "group": "API HTTP",
+            "pages": [
+              "rules/api-http",
+              "rules/idempotencia"
+            ]
+          },
+          {
+            "group": "Trabajos de fondo y archivos",
+            "pages": [
+              "rules/trabajos-de-fondo",
+              "rules/archivos"
+            ]
+          },
+          {
+            "group": "Módulos",
+            "pages": [
+              "rules/modulos",
+              "rules/modulos-habilitados"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Decisiones",
+        "groups": [
+          {
+            "group": "Decisiones",
+            "pages": [
+              "decisions/index"
+            ]
+          },
+          {
+            "group": "Identidad y cuentas",
+            "pages": [
+              "decisions/0033-metodos-de-ingreso",
+              "decisions/0035-baja-de-cuenta",
+              "decisions/0043-las-pantallas-dicen-si-hay-cuenta",
+              "decisions/0045-mi-cuenta-sin-codigo-de-confirmacion",
+              "decisions/0046-nombre-y-apellido",
+              "decisions/0047-el-ingreso-acepta-la-invitacion",
+              "decisions/0062-retencion-de-los-datos-del-ingreso",
+              "decisions/0041-no-revelar-cuentas"
+            ]
+          },
+          {
+            "group": "Permisos y Plataforma",
+            "pages": [
+              "decisions/0042-operadores-de-plataforma",
+              "decisions/0044-sesion-de-plataforma-aparte",
+              "decisions/0050-auditoria-global-de-modulos",
+              "decisions/0061-nadie-da-lo-que-no-tiene"
+            ]
+          },
+          {
+            "group": "Datos y persistencia",
+            "pages": [
+              "decisions/0060-dos-versiones-conviven",
+              "decisions/0075-archivos-en-el-nucleo",
+              "decisions/0081-almacenamiento-hibrido"
+            ]
+          },
+          {
+            "group": "Mensajería, colas y trabajos",
+            "pages": [
+              "decisions/0063-topes-de-correo-de-la-plataforma",
+              "decisions/0066-lo-que-no-se-sabe-si-salio",
+              "decisions/0076-mensajeria-y-trabajos-programados",
+              "decisions/0083-transporte-rabbitmq",
+              "decisions/0077-patrones-transversales-pre-e18",
+              "decisions/0080-turno-por-organizacion-en-las-colas"
+            ]
+          },
+          {
+            "group": "Caché, resiliencia y avisos en vivo",
+            "pages": [
+              "decisions/0052-cache-compartida-redis",
+              "decisions/0058-sin-redis-la-copia-sigue-en-el-trafico",
+              "decisions/0078-avisos-en-vivo-por-sse"
+            ]
+          },
+          {
+            "group": "Módulos y WhatsApp",
+            "pages": [
+              "decisions/0038-whatsapp-de-atencion",
+              "decisions/0040-para-resolver",
+              "decisions/0049-precisiones-whatsapp-y-asistente",
+              "decisions/0065-contenido-del-chat-cifrado",
+              "decisions/0069-modulos-y-suscripciones",
+              "decisions/0070-motor-que-contesta-whatsapp",
+              "decisions/0082-decisiones-tecnicas-de-formularios"
+            ]
+          },
+          {
+            "group": "IA, asistente y MCP",
+            "pages": [
+              "decisions/0048-asistente",
+              "decisions/0051-precision-tecnica-de-costos-ia",
+              "decisions/0054-respuestas-redactadas-por-el-asistente",
+              "decisions/0055-transcripcion-de-audios",
+              "decisions/0056-lectura-de-documentos-con-ia",
+              "decisions/0057-la-ia-propone-y-una-persona-crea",
+              "decisions/0064-reglas-de-toda-la-ia",
+              "decisions/0068-acciones-del-asistente",
+              "decisions/0074-ia-integral-reportes-y-mcp",
+              "decisions/0079-conexiones-mcp-salientes-del-asistente"
+            ]
+          },
+          {
+            "group": "Cómo trabajamos",
+            "pages": [
+              "decisions/0037-arneses-ejecutables",
+              "decisions/0039-tope-de-dependencias-de-negocio",
+              "decisions/0059-revision-de-arquitectura",
+              "decisions/0067-un-conductor-por-etapa",
+              "decisions/0071-conductor-en-carriles",
+              "decisions/0072-detector-de-copias",
+              "decisions/0073-bot-de-desarrollo-en-github-actions"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "search": {
+    "prompt": "Buscar en la documentación…"
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/ezeellena2/ArquitecturaBaseMutitenant"
+    }
+  }
+}

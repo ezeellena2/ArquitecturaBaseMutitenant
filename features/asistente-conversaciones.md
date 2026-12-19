@@ -1,0 +1,33 @@
+---
+title: "Conversaciones"
+---
+
+<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/asistente/conversaciones) · [Recorridos de QA](/manual/pruebas/index)</Tip>
+
+**Revisado:** 2026-12-13
+
+Los adjuntos y la exportación, la retención y las bajas de conversaciones y cuentas, y la privacidad del contexto histórico. Lo común del módulo (accesos, rutas y errores) está en el [resumen](/features/asistente).
+
+## Adjuntos y exportación
+
+- **Subir** verifica la firma (PNG, JPEG, WebP, PDF; en Empresa, además DOCX, XLSX y CSV para armar) y el tamaño real, hasta `MaxAttachmentBytes` y `MaxAttachments` por mensaje (`AssistantTechnicalLimits`). El archivo va al almacén del núcleo ([archivos](/rules/archivos)), privado y sin URL pública.
+- **El lugar de subida** (`[AssistantUploadSlot]`, `AssistantUploadOptions`) no gasta la cuota de conversación: un lugar por persona y una cola corta por copia en la que una organización ocupa pocos lugares, con plazo para el cuerpo. Da `Assistant.Attachment.UploadBusy`, `UploadQueueFull` o `UploadTimedOut`.
+- **Pendientes:** una conversación acepta hasta `MaxUnboundAttachmentsPerConversation` adjuntos sin mensaje subidos en la ventana `UnboundAttachmentWindow` (`Assistant.Attachment.TooManyPending`); los que quedan sin mensaje pasado `UnboundAttachmentLifetime` los borra la retención.
+- **El contexto** (`AssistantTurnContextGuard`) mide el pedido entero antes de cada llamada que se cobra: las imágenes por sus dimensiones reales y los PDF por páginas y flujos, leídos de sus bytes sin abrirlos con una librería; un PDF cifrado o con filtros que no se pueden medir no entra. Si no entra: `Assistant.Provider.ContextTooLarge`, sin llamar al proveedor.
+- **Exportar** arma Markdown UTF-8 o un PDF A4 con el generador común, solo con los mensajes de la persona y del asistente: sin herramientas, claves ni bytes de adjuntos. Corre local, fuera de la cuota del modelo.
+
+## Conversaciones, retención y bajas
+
+- **La retención** (`AssistantRetentionJob`) borra las conversaciones sin actividad pasado el plazo global, también con el módulo apagado, salvo las guardadas. Toma el lock de la conversación y relee si se guardó; leer no renueva la actividad. La limpieza física de archivos va después del commit, con reintentos.
+- **Borrar** una conversación cancela su turno y purga en la misma operación mensajes, adjuntos, audios y lecturas.
+- **El título automático y la actividad** van en una fila aparte, así completar un turno no le da un 409 a quien está renombrando.
+- **La repetición de un pedido** (idempotencia) guarda el original 24 horas desde su creación (`AssistantSnapshotRetentionJob`); después queda solo el vínculo técnico, sin contenido, para que la misma clave no repita el efecto.
+- **Una cuenta borrada** citada en una conversación (`AssistantConversationPolicy.InspectDeletedSubjectsAsync`): sin guardar, la conversación desaparece y responde 404 `Assistant.Conversation.NotFound`; guardada, queda legible y exportable con `hasDeletedAccount`, de solo lectura, y la exportación reemplaza su nombre por «[Cuenta borrada]».
+- **Los enlaces** de un mensaje (`AssistantLink`) son de una lista cerrada de pantallas; el historial descarta, al leer, los que la persona ya no puede abrir, sin dejar de mostrar la conversación.
+- **La baja de la cuenta** borra también las guardadas y conserva solo la contabilidad agregada, desvinculada de la persona.
+
+## Privacidad del contexto histórico
+
+- Cada mensaje del asistente guarda, en una tabla privada, las cuentas que citan sus lecturas (`SubjectUserIds`) y si se conocen (`PrivacySubjectsKnown`). Las registra la consulta rápida, el turno, la propuesta o el reporte; nunca se deducen buscando nombres en el texto.
+- Antes de reservar y al tomar el turno se revalidan esas cuentas sobre los mensajes admitidos (`ContextMessageIds`). Una cuenta con la baja empezada, ausente o sin origen verificable rechaza el envío con `Assistant.Conversation.NotFound`, sin llamar al proveedor ni cobrar.
+- Un mensaje viejo sin sujetos conocidos no puede alimentar al modelo.

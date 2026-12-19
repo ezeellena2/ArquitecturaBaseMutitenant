@@ -1,0 +1,84 @@
+---
+title: "Consultar y exportar las respuestas"
+sidebarTitle: "Respuestas y Excel"
+description: "Buscá en la planilla, abrí una respuesta, bajala a Excel y mirá el tablero."
+orden: 5
+icon: "table"
+---
+
+Cada formulario tiene su planilla: una fila por respuesta y una columna por pregunta, de todas las versiones publicadas. Llegan juntas las que se cargaron en la app y las que llegaron por WhatsApp.
+
+## Dónde está
+
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| ver la planilla | el formulario, pestaña **Respuestas** | **Respuestas · versión N publicada** |
+| ver los números | pestaña **Tablero** | el tablero |
+| abrir una respuesta | su fila; **Abrir en pantalla completa** para verla entera | **Respuesta N** |
+
+<Frame caption="La planilla permite ubicar una respuesta y comparar los valores de las preguntas.">
+  <img src="/manual/formularios/img/respuestas.jpg" alt="La planilla permite ubicar una respuesta y comparar los valores de las preguntas." />
+</Frame>
+
+## Antes de empezar
+
+1. Con **Ver respuestas** ves todas. Con **Responder formularios** solo, ves únicamente las tuyas.
+2. Para bajar el Excel necesitás **Exportar respuestas**.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Filtrá">
+    Usá **Buscar en textos largos**, la **Empresa**, la **Versión del formulario**, la fecha de recepción (**Hoy**, **Últimos 7 días**, **Este mes** o un rango) y los filtros de cada pregunta.
+  </Step>
+  <Step title="Abrí una respuesta">
+    Tocá la fila. Ves quién la mandó, por qué canal y cuándo, sus **Datos**, sus **Fotos y documentos** y la **Actividad**. Con las flechas pasás a la **Respuesta anterior** o la **Respuesta siguiente** dentro del filtro.
+  </Step>
+  <Step title="Bajá el Excel">
+    Tocá **Exportar a Excel**. Elegí **Todas las preguntas** o **Solo las visibles** y, si hay un bloque, **Una por respuesta** o **Una por ítem**. El archivo sale con los filtros y el orden de la planilla.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Nada: consultar y exportar no modifican las respuestas. El Excel lleva de las fotos y los documentos la cantidad y los nombres, sin los archivos.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Respuesta vacía, «—» y «No se mostró»">
+    Una pregunta sin respuesta queda vacía; una que no existía en la versión con la que se cargó, con «—»; y una que se ocultó por una condición, con «No se mostró». Los filtros distinguen **Con respuesta**, **Sin respuesta**, **No se preguntó** y **No se mostró**.
+  </Accordion>
+  <Accordion title="El enlace que compartís no lleva los filtros">
+    Si copiás la dirección, lleva el orden, las versiones, las columnas y la respuesta abierta. Los filtros quedan solo en tu pantalla.
+  </Accordion>
+  <Accordion title="Las anuladas no salen por defecto">
+    Marcá **Incluir las anuladas** para verlas. No salen en el Excel. Ver [Corregir y anular](/manual/formularios/corregir-y-anular).
+  </Accordion>
+  <Accordion title="El tablero es tuyo">
+    **Agrupar por** cambia entre **Día**, **Semana** y **Mes**, en tu zona horaria. Lo que ocultás con **Quitar del tablero** o cambiás en cada gráfico queda guardado solo para vos; **Volver al automático** lo restablece.
+  </Accordion>
+  <Accordion title="La conversación de origen">
+    En una respuesta que llegó por WhatsApp, **Abrir conversación** aparece si podés atender esa bandeja.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No pudimos actualizar las respuestas. Siguen las de antes.» | Actualizá antes de sacar conclusiones sobre una carga reciente. |
+| «El máximo es 10.000 respuestas. Acotá los filtros de la planilla.» | Filtrá por fecha o por versión y exportá en partes. |
+| «El Excel tendría más de 100.000 filas, una por ítem. Acotá los filtros o sacá el bloque de las columnas.» | Elegí **Una por respuesta** o filtrá. |
+| «Ninguna respuesta coincide con los filtros.» | Sacá algún filtro. |
+
+## Para probar
+
+Dos personas cargan una respuesta cada una. La que tiene solo **Responder formularios** abre **Respuestas** y ve únicamente la suya, también al navegar y al abrir sus archivos. Con **Ver respuestas**, se ven las dos.
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Corregir y anular" href="/manual/formularios/corregir-y-anular">Cambiar una respuesta sin perder su historia.</Card>
+  <Card title="Documentos recibidos" href="/manual/formularios/documentos">Respuestas que nacen de una foto o un PDF.</Card>
+</CardGroup>

@@ -1,0 +1,136 @@
+---
+title: "Inventario de trabajos y colas"
+---
+
+| Si querés entender… | Leé |
+|---|---|
+| cuánto trabajo queda en reposo y qué puede aumentar la factura | [Workers y consumo de recursos](/architecture/workers-y-consumo) |
+| qué datos se eliminan, cuándo y cómo detectar un atraso | [Limpiezas y retención de datos](/architecture/limpiezas-y-retencion) |
+| qué pasa cuando llega la hora, se superponen dos corridas o falla una | [Hangfire y el tablero de trabajos](/architecture/hangfire) |
+| qué pasa después de guardar, qué se reintenta y dónde buscar un mensaje | [RabbitMQ y las colas](/architecture/rabbitmq) |
+| qué se ejecuta al iniciar una copia de la aplicación | [Procesos de la Api](#4-procesos-de-la-api) |
+
+La API procesa mensajes de [RabbitMQ](/architecture/rabbitmq), ejecuta los trabajos de [Hangfire](/architecture/hangfire) y prepara algunos servicios al arrancar. Las reglas están en [trabajos de fondo](/rules/trabajos-de-fondo) y la elección del transporte en la [ADR 0083](/decisions/0083-transporte-rabbitmq). Cada mensaje se declara en un `*QueuedMessageContributor` y cada trabajo por reloj en un `IScheduledJob` con su `Id` y su `Cron`.
+
+## 1. Dónde corre cada cosa
+
+En Aspire, la API prepara las rutas de las familias instaladas. Si hay rutas pausadas, mensajes históricos sin resolver o archivos liberados todavía recuperables sin historial en RabbitMQ, el corte local se detiene. Revisá las rutas y, si hay trabajo del transporte anterior, drenalo con la versión indicada en el error antes de volver a iniciar. Ninguna copia actual lo consume.
+
+```mermaid
+flowchart LR
+  Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
+  Pendiente --> Turno[Turno de descarga en RabbitMQ]
+  Inicio[Arranque de la API] --> Buscar{¿Falta un turno?}
+  Buscar -->|Sí| Turno
+  Buscar -->|No| Fin[Fin de la revisión]
+  Turno --> Guardado[Archivo disponible en el chat]
+  Turno --> Reintento[Próximo intento del archivo]
+  Reintento --> Turno
+```
+
+Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp, los dos avisos de WhatsApp en `work` y la ejecución programada de «Chats esperando». `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
+
+En `work` también llega la recuperación de cuenta. Si la copia atiende esa cola y tiene WhatsApp apagado, deriva cada aviso de WhatsApp a una cola del contrato en RabbitMQ antes de consultar PostgreSQL. Confirma el original después de que el broker acepta la misma referencia. Solo las copias habilitadas escuchan esas colas adicionales, en la misma conexión y con el mismo límite de ejecución de `work`. Si todas están apagadas, los avisos esperan allí. Una reentrega conserva la identidad del efecto. La espera de `Queues:KeyRingRetrySeconds` sigue aplicando cuando faltan claves en una copia habilitada.
+
+| Lugar | Lugares por copia | Qué atiende | Plazo si el mensaje no declara otro |
+|---|---|---|---|
+| Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s |
+| Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
+| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `whatsapp` | 2 | adjuntos del chat, avisos de formularios, difusiones, sincronización de plantillas y retiro de Flows | 60 s |
+| Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
+| Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
+| Cola `whatsapptranscription` | 2 | los audios del chat de WhatsApp, con turno por organización (`KAN-706`) | 60 s |
+| Cola `formpublications` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga) | las publicaciones de Formularios (`KAN-699`) | 60 s |
+| Cola `forms` | 2 (`Forms:ActionWorkerEnabled` la apaga) | acciones y documentos de Formularios | 60 s |
+| Cola `assistant` | 25 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente, con lugares por organización y por clave de Plataforma (`KAN-708`) | 60 s |
+| Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
+
+- **Si la última fila está bloqueada**, el turno puede terminar sin tomar ningún ítem. Si al cerrar sigue viendo trabajo que ya vencía al intentar tomarlo, aborta el relevo. El transporte reintenta el mismo aviso con su límite de intentos. Para los turnos por organización se admite una última recuperación. Si tampoco puede concluir, el efecto queda en revisión. Así se evita crear un turno nuevo en cada vuelta. Si hubo avance o el próximo vencimiento es posterior, se mantiene el relevo habitual. Esto se aplica a descargas, transcripciones, ráfagas y copias de avisos de WhatsApp, y a acciones de Formularios.
+- **El reparto depende del mensaje.** Las descargas de archivos del chat ya se agrupan por turno de organización. El envío de correos y WhatsApp tiene su propio reparto dentro del drenaje. No supongas que todas las colas reparten igual ni que dos trabajos terminan en orden de llegada.
+- **Los turnos del Asistente tienen lugares (`KAN-708`):** hasta 10 consultas a la vez por organización y hasta 50 entre todas las que usan la clave de Plataforma, configurables en Plataforma › IA. El turno sin lugar queda pendiente y en espera (`QueuedAtUtc`), sin lease y sin ocupar un lugar de la cola; lo despierta la consulta que termina, o la que empieza con lugar de sobra, y el stream le manda `queue` con cuántas tiene antes. Por eso la cola tiene 25 lugares por copia: un turno casi solo espera al proveedor ([ADR 0076](/decisions/0076-mensajeria-y-trabajos-programados) §6). Los turnos del chat de WhatsApp no cuentan para estos lugares.
+- **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
+- **El cron es UTC.**
+
+## 2. Mensajes
+
+| Mensaje | Cola | Plazo | Lo dispara |
+|---|---|---|---|
+| `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
+| `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
+| `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
+| `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | webhook de Meta, reactivación del módulo y reintento confirmado |
+| `whatsapp.sync-templates` | `whatsapp` | 3 min | cambios de plantillas |
+| `whatsapp.copy-form-action-notice` | `whatsapp` | 60 s | sobre individual anterior al turno de avisos |
+| `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | sobre anterior al turno por organización |
+| `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | sobre anterior al turno de transcripción |
+| `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | inicio, reanudación, continuación y cierre de una difusión |
+| `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
+| `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
+| `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |
+| `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
+| `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
+| `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
+| `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
+| `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
+| `forms.resume-activation` | `forms` | 60 s | siguiente página al reactivar Formularios |
+| `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
+| `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
+| `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |
+| `forms.notify-stalled-action` | `forms` | 60 s | solo el sobre de la versión anterior: el aviso de trabada va en el turno |
+| `forms.read-document` | `forms` | 2 min | un documento para leer con IA |
+| `forms.extract-document` | `forms` | 2 min | extraer los datos de un documento leído |
+| `forms.auto-load-document` | `forms` | 60 s | la propuesta de la lectura inicial de un documento |
+| `forms.prepare-published-document-rereads` | `forms` | 60 s | publicar una versión que cambia la lectura de documentos |
+| `assistant.execute-turn` | `assistant` | `TurnTimeout` más dos cierres (3 min 30 s por defecto) | cada mensaje al Asistente |
+| `assistant.transcribe-audio` | `assistant` | el mismo del turno | cada audio que recibe el Asistente |
+
+## 3. Trabajos por reloj
+
+| Trabajo | Cron (UTC) | Qué hace | Clase |
+|---|---|---|---|
+| `messaging.outbox-retention` | `30 3 * * *` | borra los envíos viejos del outbox | `OutboxRetentionJob` |
+| `identity.account-deletion` | `5 * * * *` | borra las cuentas cuya baja venció | `AccountDeletionJob` |
+| `identity.retention` | `10 3 * * *` | borra códigos, ingresos y tokens vencidos | `IdentityRetentionJob` |
+| `invitations.expiry` | `15 * * * *` | vence las invitaciones | `InvitationExpiryJob` |
+| `invitations.retention` | `20 3 * * *` | borra las invitaciones viejas | `InvitationRetentionJob` |
+| `notifications.read-cleanup` | `25 * * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
+| `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
+| `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
+| `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a encolar el borrado de los archivos liberados | `StoredFileSafetyNetJob` |
+| `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
+| `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
+| `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos y avanza por tandas | `WhatsAppBroadcastJob` |
+| `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
+| `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
+| `whatsapp.flow-session-cleanup` | `50 * * * *` | limpia ofertas y ubicaciones protegidas de sesiones de Flow cuando corresponde | `WhatsAppFlowSessionCleanupJob` |
+| `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
+| `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
+| `assistant.budget-alerts` | `*/10 * * * *` | reintenta los avisos de presupuesto que no salieron | `AssistantBudgetAlertJob` |
+| `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
+| `assistant.snapshot-retention` | `7,22,37,52 * * * *` | borra las vistas guardadas vencidas | `AssistantSnapshotRetentionJob` |
+
+## 4. Procesos de la Api
+
+| Proceso | Cuándo | Qué hace |
+|---|---|---|
+| `DispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los avisos de cuenta, los turnos del Asistente y las publicaciones y acciones de Formularios. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
+| `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
+| `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
+| `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |
+
+Los avisos en vivo (SSE) no son trabajos de fondo: son pedidos largos ([ADR 0078](/decisions/0078-avisos-en-vivo-por-sse)).
+
+## Carpetas
+
+- `src/ArquitecturaBaseMultitenant.Application/**/*QueuedMessageContributor.cs`: la declaración de cada mensaje.
+- `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/`, `Files/` y `Modules/*/`: los trabajos por reloj.
+- `src/ArquitecturaBaseMultitenant.Infrastructure/Queues/` y `Scheduling/`: las colas, el ejecutor y Hangfire.
+
+## Lo verifica
+
+- `BackgroundCatalogTests` y `QueuedMessageContractTests`: el catálogo de mensajes y trabajos.
+- `QueueDurationMixTests`: un mensaje de más de 5 min no comparte cola con los cortos (`KAN-699`).
+- `ExternalWaitQueueTests`: nada espera a un proveedor desde `work`; su línea base quedó vacía (`KAN-694` a `KAN-698`).
+- `ScheduledJobDiscoveryArchitectureTests` y `ScheduledJobFrequencyArchitectureTests`: la consulta previa y la frecuencia de los trabajos por reloj.

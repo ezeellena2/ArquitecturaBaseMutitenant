@@ -1,0 +1,65 @@
+/* Colores y detalles del manual «Cómo funciona». Cada área tiene su color: el menú, los pasos, los
+   enlaces y las tarjetas lo toman según la página abierta (html[data-current-path]). */
+html[data-current-path^="/manual/identidad"] {
+  --primary: 124 58 237 !important; --primary-light: 167 139 250 !important; --primary-dark: 109 40 217 !important;
+  --color-primary: #7C3AED !important; --color-primary-light: #A78BFA !important; --color-primary-dark: #6D28D9 !important;
+  --area-fondo: #F5F3FF; --area-fondo-oscuro: rgb(124 58 237 / 0.14);
+}
+html[data-current-path^="/manual/formularios"] {
+  --primary: 5 150 105 !important; --primary-light: 52 211 153 !important; --primary-dark: 4 120 87 !important;
+  --color-primary: #059669 !important; --color-primary-light: #34D399 !important; --color-primary-dark: #047857 !important;
+  --area-fondo: #ECFDF5; --area-fondo-oscuro: rgb(5 150 105 / 0.14);
+}
+html[data-current-path^="/manual/organizacion"] {
+  --primary: 37 99 235 !important; --primary-light: 96 165 250 !important; --primary-dark: 29 78 216 !important;
+  --color-primary: #2563EB !important; --color-primary-light: #60A5FA !important; --color-primary-dark: #1D4ED8 !important;
+  --area-fondo: #EFF6FF; --area-fondo-oscuro: rgb(37 99 235 / 0.14);
+}
+html[data-current-path^="/manual/plataforma"] {
+  --primary: 217 119 6 !important; --primary-light: 251 191 36 !important; --primary-dark: 180 83 9 !important;
+  --color-primary: #D97706 !important; --color-primary-light: #FBBF24 !important; --color-primary-dark: #B45309 !important;
+  --area-fondo: #FFFBEB; --area-fondo-oscuro: rgb(217 119 6 / 0.14);
+}
+html[data-current-path^="/manual/whatsapp"] {
+  --primary: 13 148 136 !important; --primary-light: 45 212 191 !important; --primary-dark: 15 118 110 !important;
+  --color-primary: #0D9488 !important; --color-primary-light: #2DD4BF !important; --color-primary-dark: #0F766E !important;
+  --area-fondo: #F0FDFA; --area-fondo-oscuro: rgb(13 148 136 / 0.14);
+}
+html[data-current-path^="/manual/asistente"] {
+  --primary: 192 38 211 !important; --primary-light: 232 121 249 !important; --primary-dark: 162 28 175 !important;
+  --color-primary: #C026D3 !important; --color-primary-light: #E879F9 !important; --color-primary-dark: #A21CAF !important;
+  --area-fondo: #FDF4FF; --area-fondo-oscuro: rgb(192 38 211 / 0.14);
+}
+html[data-current-path^="/manual/pruebas"] {
+  --primary: 71 85 105 !important; --primary-light: 148 163 184 !important; --primary-dark: 51 65 85 !important;
+  --color-primary: #475569 !important; --color-primary-light: #94A3B8 !important; --color-primary-dark: #334155 !important;
+  --area-fondo: #F8FAFC; --area-fondo-oscuro: rgb(71 85 105 / 0.14);
+}
+
+/* Títulos de sección con una barra del color del área. */
+html[data-current-path^="/manual/"] #content h2:not(.card h2) {
+  border-left: 4px solid rgb(var(--primary));
+  padding-left: 0.65rem;
+}
+html.dark[data-current-path^="/manual/"] #content h2:not(.card h2) { border-left-color: rgb(var(--primary-light)); }
+
+/* Capturas con borde redondeado y sombra suave. */
+html[data-current-path^="/manual/"] #content img {
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 24px rgb(15 23 42 / 0.12);
+}
+
+/* Tarjetas: fondo tenue del área y un leve levante al pasar el mouse. */
+html[data-current-path^="/manual/"] .card {
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+html[data-current-path^="/manual/"] a.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgb(15 23 42 / 0.10);
+}
+html[data-current-path^="/manual/"] .card { background-color: var(--area-fondo); }
+html.dark[data-current-path^="/manual/"] .card { background-color: var(--area-fondo-oscuro); }
+
+/* El grupo del menú donde estás, marcado con el color del área. */
+.sidebar-group:has(> li[data-active]) { border-left: 2px solid rgb(var(--primary)); }
+html.dark .sidebar-group:has(> li[data-active]) { border-left-color: rgb(var(--primary-light)); }
