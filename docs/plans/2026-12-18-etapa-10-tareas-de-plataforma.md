@@ -1,6 +1,6 @@
 # E10 · Administración de tareas programadas desde Plataforma
 
-**Estado:** pendiente · Decisión 319. Inventario estático revisado. Falta acordar las operaciones de cada tarea. Sin autorización de implementación ni despliegue. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [Plan de E10](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319).
+**Estado:** pendiente · Decisión 319. Inventario estático revisado. JP1 decidido por el dueño el 19/12/2026. Sin autorización de implementación ni despliegue. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [Plan de E10](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319).
 
 **Spec:** [Traspaso 22, decisión 319](formularios/ampliaciones-traspaso-22.md) · [Contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) · [Calendario verificado](2026-12-15-etapa-10-mensajeria.md).
 
@@ -24,6 +24,8 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 ## Qué verificar al arrancar
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
+
+**Decisión JP1 (dueño, 19/12/2026).** En la primera versión, Configuración de Plataforma deja manejar una sola tarea: el aviso de credenciales por vencer, separado antes de la purga de devoluciones de `IntegrationCredentialExpiryJob`. El operador puede verla, pausarla, cambiarle el horario y correrla a mano, siempre con confirmación. La misma pantalla lista en solo lectura las demás tareas protegidas, cada una con el motivo por el que no se puede tocar (seguridad, retención, conciliación o recuperación). JP2 corrige además estas diferencias: el tablero aprobado muestra tareas que no existen, ninguna tarea está marcada como configurable en el código, el aviso y la purga hoy son una sola tarea y la limpieza del historial de RabbitMQ todavía no existe. La propuesta siguiente queda como antecedente.
 
 **Propuesta para JP1.** Mantener solo las tareas configurables en Configuración. El tablero técnico sigue sujeto a sus propios controles. Las obligaciones de seguridad, retención, conciliación y recuperación continúan aunque cambie la política. Separar primero el aviso de credenciales por vencer de la purga de devoluciones en `IntegrationCredentialExpiryJob`. Confirmar con Producto si ese aviso será configurable, qué frecuencias ofrecer y qué puede ejecutarse a demanda. La separación no habilita cambios en otras tareas. No presentar las tareas ficticias del lienzo como tareas instaladas.
 
