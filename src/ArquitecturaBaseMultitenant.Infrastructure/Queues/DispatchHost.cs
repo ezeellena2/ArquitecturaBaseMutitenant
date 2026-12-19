@@ -23,6 +23,9 @@ internal sealed partial class DispatchHost(
     IServiceProvider services, ILogger<DispatchHost> logger) : IHostedService, IDisposable
 {
     private readonly CancellationTokenSource _stop = new();
+    // El host se libera solo si el transporte se cae, y quien lo aloja puede volver a detenerlo.
+    private readonly Lock _gate = new();
+    private bool _disposed;
     private Task _running = Task.CompletedTask;
 
     internal static Task PrepareLocalAsync(IServiceProvider provider, LocalQueueCutover cutover, CancellationToken ct)
@@ -104,7 +107,7 @@ internal sealed partial class DispatchHost(
         {
             TransportStopped(logger);
             lifetime.StopApplication();
-            await _stop.CancelAsync();
+            Cancel();
         }
         try { await Task.WhenAll(tasks); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -113,14 +116,27 @@ internal sealed partial class DispatchHost(
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _stop.CancelAsync();
+        Cancel();
         await _running.WaitAsync(cancellationToken);
     }
 
     public void Dispose()
     {
-        _stop.Cancel();
-        _stop.Dispose();
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _stop.Cancel();
+            _stop.Dispose();
+        }
+    }
+
+    private void Cancel()
+    {
+        lock (_gate)
+        {
+            if (!_disposed) _stop.Cancel();
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Message dispatch stopped unexpectedly. Stopping host.")]
