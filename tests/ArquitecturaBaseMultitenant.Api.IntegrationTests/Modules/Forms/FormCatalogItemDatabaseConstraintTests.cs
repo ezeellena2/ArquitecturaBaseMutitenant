@@ -150,6 +150,7 @@ public sealed class FormCatalogItemDatabaseConstraintTests(ApiFactory factory)
         Assert.True(targetIndex > 0, $"Migration {CurrentMigration} was not found in applied migrations.");
         var previousMigration = applied[targetIndex - 1];
 
+        await CatalogHistoryRollback.ForgetAsync(isolated.AdminConnectionString, Ct);
         await migrator.MigrateAsync(previousMigration, Ct);
 
         await using (var oldSchemaSql = await RuntimeRoleConnection.OpenAsync(isolated.RuntimeConnectionString, tenantId, Ct))

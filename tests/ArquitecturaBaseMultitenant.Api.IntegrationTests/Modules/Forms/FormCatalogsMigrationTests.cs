@@ -21,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// cualquier DDL y con la RLS forzada; sin catálogos vuelve atrás, aunque haya una barrera de archivos, que vence sola, y vuelve a
 /// subir con sus restricciones diferidas, su RLS y sus índices. La guarda corre como la migración: el dueño, sin organización.
 /// </summary>
-public sealed class FormCatalogsMigrationTests
+public sealed partial class FormCatalogsMigrationTests
 {
     private const string Before = "20261127120737_SystemRoleFormCatalogPermissions";
     private const string Catalogs = "20261127123346_FormCatalogs";
@@ -156,7 +156,8 @@ public sealed class FormCatalogsMigrationTests
             SELECT @tenant, "DefinitionId", "Id", 0 FROM version RETURNING 1;
             """, catalogId, ct);
 
-        await migrator.MigrateAsync(cancellationToken: ct);
+        // Este viaje de ida y vuelta prueba las proyecciones anteriores al historial irreversible de la 320.
+        await migrator.MigrateAsync(BeforeHistory, ct);
         const string references = """SELECT count(*) FROM tenant."FormCatalogReferences" WHERE "CatalogId" = @id""";
         const string fieldReferences = """SELECT count(*) FROM tenant."FormCatalogFieldReferences" WHERE "CatalogId" = @id AND "CatalogFieldId" = @id""";
         Assert.True(await RlsForcedAsync(isolated, "FormCatalogReferences", ct));
@@ -222,12 +223,14 @@ public sealed class FormCatalogsMigrationTests
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
         var tenantId = await OrganizationJourney.StageAsync(isolated, owner, "Migración de catálogos " + Guid.NewGuid().ToString("N")[..8], ct);
-        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: false, ct);
-        await InTenantAsync(isolated, tenantId, """INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Kind", "ExpiresAtUtc") VALUES (gen_random_uuid(), @tenant, @id, 'Export', now()) RETURNING 1""", owner.UserId, ct);
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
+        // La reversión de E12/E13 se prueba antes de instalar la captura irreversible de altas.
+        await migrator.MigrateAsync(BeforeHistory, ct);
+        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: false, ct);
+        await InTenantAsync(isolated, tenantId, """INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Kind", "ExpiresAtUtc") VALUES (gen_random_uuid(), @tenant, @id, 'Export', now()) RETURNING 1""", owner.UserId, ct);
 
         // Con un catálogo guardado, el Down se niega: las tablas, el catálogo y su opción quedan, con la RLS forzada.
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Before, ct));
@@ -270,11 +273,13 @@ public sealed class FormCatalogsMigrationTests
         using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
         var tenantId = await OrganizationJourney.StageAsync(isolated, owner, "Migración de campos " + Guid.NewGuid().ToString("N")[..8], ct);
-        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: true, ct);
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
+        // La reversión de E12/E13 se prueba antes de instalar la captura irreversible de altas.
+        await migrator.MigrateAsync(BeforeHistory, ct);
+        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: true, ct);
 
         // Después de cada negativa queda una sola de las tres cosas: los valores, una presentación propia y los campos.
         string[] onlyOneLeft =

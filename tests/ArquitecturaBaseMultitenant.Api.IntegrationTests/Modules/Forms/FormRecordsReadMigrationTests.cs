@@ -131,6 +131,8 @@ public sealed class FormRecordsReadMigrationTests
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
 
+        await CatalogHistoryRollback.ForgetAsync(isolated.AdminConnectionString, Ct);
+
         // 1. Con ajustes guardados en FormDashboardSettings, el Down se niega y deja RLS forzada intacta.
         await ExecuteInTenantAsync(
             isolated,

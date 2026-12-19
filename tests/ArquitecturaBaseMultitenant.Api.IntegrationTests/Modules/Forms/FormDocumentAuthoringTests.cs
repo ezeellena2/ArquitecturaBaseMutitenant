@@ -129,6 +129,43 @@ public sealed partial class FormDocumentAuthoringTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Only_materializing_a_home_proposal_records_the_original_catalog_after_replacing_the_draft()
+    {
+        var lookup = new HomeProposalLookup();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.RemoveAll<IAssistantProposalLookup>().AddSingleton<IAssistantProposalLookup>(lookup)));
+        var (browser, tenant, owner) = await FormsTestData.BusinessAsync(factory, host, "Referencia desde Inicio");
+        using var client = browser;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenant, "Sedes", ("A", "Centro"));
+        var proposal = lookup.Add(owner, StructuredAuthoringKind.Form, $$"""
+            {"name":"Visitas","prefix":"VIS","audience":"Employees","submitLabel":"Registrar",
+             "questions":[{"type":"Choice","label":"Sede","required":true,"catalogId":"{{catalog.Id}}"}],"titles":[]}
+            """);
+        var check = $"{FormsTestData.Catalogs}/{catalog.Id}/deletion";
+        var before = await client.GetFromJsonAsync<JsonElement>(check, Ct);
+        Assert.Equal("HistoryIncomplete", before.GetProperty("reason").GetString());
+        using var created = await FormsTestData.PostIdempotentAsync(client, FormsTestData.Forms + "/assistant-proposals",
+            new { proposal.TurnId, ProposalId = proposal.Id });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var form = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var path = $"{FormsTestData.Forms}/{form.GetProperty("id").GetGuid()}/draft";
+        using var changed = await client.PutAsJsonAsync(path, new
+        {
+            name = "Visitas",
+            prefix = "VIS",
+            audience = "Employees",
+            submitLabel = "Registrar",
+            questions = new[] { new { type = "ShortText", label = "Comentario", required = false } },
+            titles = Array.Empty<object>(),
+            version = form.GetProperty("version").GetUInt32(),
+        }, Ct);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var after = await client.GetFromJsonAsync<JsonElement>(check, Ct);
+        Assert.Equal("Used", after.GetProperty("reason").GetString());
+        Assert.False(after.GetProperty("canDelete").GetBoolean());
+    }
+
     private async Task EnableAssistantAsync(Guid tenantId)
     {
         using var scope = factory.Services.CreateScope();

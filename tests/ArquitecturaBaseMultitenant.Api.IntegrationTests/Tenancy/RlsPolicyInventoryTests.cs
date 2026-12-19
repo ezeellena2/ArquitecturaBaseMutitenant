@@ -291,6 +291,15 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal(AuditCounterpartInsertCheck, withCheck);
                 break;
 
+            case ("tenant.FormCatalogHistoryKeys", "catalog_history_trigger_only"):
+                // Solo los triggers de captura escriben el historial de catálogos; la API nunca lo inserta a mano.
+                Assert.Equal("RESTRICTIVE", policy.Permissive);
+                Assert.Equal("INSERT", policy.Command);
+                Assert.Equal(["mt_app"], policy.Roles);
+                Assert.Null(qual);
+                Assert.Equal("false", withCheck);
+                break;
+
             case ("tenant.Members", "account_deletion_personal"):
                 Assert.Equal("RESTRICTIVE", policy.Permissive);
                 Assert.Equal("DELETE", policy.Command);

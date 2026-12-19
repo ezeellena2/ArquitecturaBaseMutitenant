@@ -33,6 +33,34 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Deletion_preview_reads_one_indexed_projection_for_ten_and_ten_thousand_options()
+    {
+        var capture = new ItemCommandCapture(includeHistory: true);
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        var (browser, tenant, _) = await FormsTestData.BusinessAsync(factory, host, "Lectura del historial");
+        using var owner = browser;
+        foreach (var size in new[] { 10, Options })
+        {
+            var catalog = await FormsTestData.CreateManualAsync(factory, tenant, $"Opciones {size}",
+                [.. Enumerable.Range(1, size).Select(index => ($"C{index:D5}", $"Opción {index:D5}"))]);
+            capture.Clear();
+            var result = await ReadAsync(owner, $"{Catalogs}/{catalog.Id}/deletion");
+            Assert.Equal(size, result.GetProperty("ownOptionCount").GetInt32());
+            Assert.False(result.GetProperty("canDelete").GetBoolean());
+            Assert.Equal("HistoryIncomplete", result.GetProperty("reason").GetString());
+            var query = Assert.Single(capture.Reads());
+            Assert.DoesNotContain("FormCatalogItems", query.Sql, StringComparison.Ordinal);
+            var plan = Assert.Single(await PlansAsync(tenant, [query], "ANALYZE, BUFFERS", runtime: true));
+            Assert.Equal(1d, plan.GetProperty("Actual Rows").GetDouble());
+            Assert.Contains(Nodes(plan), node => node.TryGetProperty("Index Name", out var name)
+                && name.GetString() == "PK_FormCatalogUses");
+            Assert.DoesNotContain(Nodes(plan), node => node.GetProperty("Node Type").GetString() == "Seq Scan");
+            TestContext.Current.TestOutputHelper!.WriteLine($"Opciones {size}, ms {plan.GetProperty("Actual Total Time")}, bloques en memoria {plan.GetProperty("Shared Hit Blocks")}");
+        }
+    }
+
+    [Fact]
     public async Task Listing_searching_saving_one_option_and_exporting_ten_thousand_never_read_them_all()
     {
         var capture = new ItemCommandCapture();
@@ -579,9 +607,9 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
     }
 
     /// <summary>El plan de cada lectura, con el recorrido secuencial apagado y la organización en el alcance, como el de los topes.</summary>
-    private async Task<IReadOnlyList<JsonElement>> PlansAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string options)
+    private async Task<IReadOnlyList<JsonElement>> PlansAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string options, bool runtime = false)
     {
-        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await using var connection = new NpgsqlConnection(runtime ? factory.RuntimeConnectionString : factory.AdminConnectionString);
         await connection.OpenAsync(Ct);
         await using (var setup = new NpgsqlCommand("SET enable_seqscan = off; SELECT set_config('app.tenant_id', @tenant, false)", connection))
         {
@@ -662,7 +690,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
     private sealed record CapturedCommand(string Sql, (string Name, object Value)[] Parameters);
 
     /// <summary>Guarda los comandos que tocan las opciones: las lecturas para su plan y las escrituras para contarlas.</summary>
-    private sealed class ItemCommandCapture : DbCommandInterceptor
+    private sealed class ItemCommandCapture(bool includeHistory = false) : DbCommandInterceptor
     {
         private readonly List<CapturedCommand> _commands = [];
 
@@ -709,7 +737,8 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
 
         private void Capture(DbCommand command)
         {
-            if (!command.CommandText.Contains("\"FormCatalogItems\"", StringComparison.Ordinal)) return;
+            if (!command.CommandText.Contains("\"FormCatalogItems\"", StringComparison.Ordinal)
+                && !(includeHistory && command.CommandText.Contains("\"FormCatalogUses\"", StringComparison.Ordinal))) return;
             lock (_commands)
                 _commands.Add(new(command.CommandText, [.. command.Parameters.Cast<DbParameter>()
                     .Select(parameter => (parameter.ParameterName, parameter.Value ?? DBNull.Value))]));

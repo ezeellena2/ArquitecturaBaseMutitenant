@@ -32,6 +32,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [FeatureGate("forms")]
 public sealed class BusinessFormCatalogsController(
     IFormCatalogService catalogs,
+    IFormCatalogDeletionService deletion,
     IFormCatalogImportService imports,
     IFormCatalogSourceService sources) : ControllerBase
 {
@@ -95,6 +96,16 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(500)]
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await catalogs.GetAsync(id, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/deletion")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ProducesResponseType<FormCatalogDeletionResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> GetDeletion([FromRoute] Guid id, CancellationToken ct) =>
+        (await deletion.GetAsync(id, ct)).ToActionResult(this);
 
     [HttpPut("{id:guid}")]
     [ResponseVersion("Version")]

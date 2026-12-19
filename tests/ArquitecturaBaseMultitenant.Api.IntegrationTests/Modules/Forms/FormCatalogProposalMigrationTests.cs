@@ -30,6 +30,7 @@ public sealed class FormCatalogProposalMigrationTests
         var before = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = db.GetService<IMigrator>();
 
+        await CatalogHistoryRollback.ForgetAsync(factory.AdminConnectionString, ct);
         await migrator.MigrateAsync(before, ct);
         Assert.DoesNotContain(current, await db.Database.GetAppliedMigrationsAsync(ct));
         await migrator.MigrateAsync(cancellationToken: ct);

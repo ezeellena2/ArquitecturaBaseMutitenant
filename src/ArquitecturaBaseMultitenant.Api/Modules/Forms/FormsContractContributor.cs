@@ -222,6 +222,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         path.EndsWith("/used-by", StringComparison.Ordinal) ? FormsPermissions.Read
         : method == HttpMethod.Put || method == HttpMethod.Post && !path.EndsWith("/catalogs/previews", StringComparison.Ordinal)
             && !IsOfferPath(path)
+            || path.EndsWith("/deletion", StringComparison.Ordinal)
             || path.Contains("/sources/", StringComparison.Ordinal)
             ? FormsPermissions.CatalogsManage : FormsPermissions.CatalogsRead;
 
@@ -335,6 +336,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
             : "Alta con Location: sin tipo, Text; Members con condiciones exige sampleMemberId. Uno a mano puede traer fields, que nacen sin valores, y presentation (E13). Devuelve el detalle y el mapa de ids de las opciones nuevas.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all, active}: lo que dice el resumen del listado (262).";
         if (path.EndsWith("/items", StringComparison.Ordinal)) return "Opciones por posición, paginadas, con search y status (active, inactive o all), y ids repetido (hasta 100 y sin vacíos) para nombrar las opciones de una fuente. Cada opción trae fields (el valor canónico de cada campo por su id: número como texto, fecha yyyy-MM-dd, sí/no booleano y una fuente con el id de su opción) y presentationIssue (E13).";
+        if (path.EndsWith("/deletion", StringComparison.Ordinal))
+            return "Comprueba el bloqueo del borrado sin exponer las dependencias. Devuelve la versión y el total de opciones propias, incluidas las inactivas. Sin historial completo, canDelete siempre es false.";
         if (path.EndsWith("/used-by", StringComparison.Ordinal)) return "Formularios que usan el catálogo (E14, §5), paginados, con search y sort por name (con - delante el otro sentido). Pide forms.read, porque devuelve nombres de formularios.";
         if (path.EndsWith("/imports/previews", StringComparison.Ordinal)) return "Revisa el archivo o lo pegado (mode append al pegar, replace con un archivo) sin escribir: versión leída, SHA-256 y las cuatro listas paginadas con el page y el pageSize del pedido. Una columna por campo activo, por su nombre o su clave, con sus errores por fila y columna (Forms.Catalog.FieldValueInvalid, FieldValueRequired y FieldValueDuplicate, E13). De a una por persona (Busy) y con lugar en la organización y la instalación (429 TooManyAtOnce, con Retry-After).";
         if (path.EndsWith("/imports", StringComparison.Ordinal)) return "Aplica lo revisado en una UoW: el mismo archivo (409 FileChanged si el SHA-256 difiere), la versión de la revisión, skipErrorRows y confirmedDeactivations con la cantidad exacta. Más del 25 % de bajas o del 10 % de filas con error sin confirmar es 400 ConfirmationRequired.";

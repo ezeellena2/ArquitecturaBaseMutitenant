@@ -35,8 +35,7 @@ public static class FormsModule
         AddFormActivation(services);
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddSingleton<IAuditTextSource, FormsAuditTextSource>();
-        services.AddScoped<IFormCatalogService, FormCatalogService>();
-        services.AddScoped<FormCatalogCreator>();
+        AddCatalogs(services);
         services.AddScoped<FormAuthoringGuard>();
         services.AddScoped<FormAuthoringBuilder>();
         services.AddScoped<FormAuthoringExampleBuilder>();
@@ -56,19 +55,6 @@ public static class FormsModule
         services.AddScoped<FormTemplateAuditWriter>();
         services.AddScoped<FormTemplateDraftBuilder>();
         services.AddScoped<FormTemplatePublicationPolicy>();
-        services.AddScoped<FormCatalogItemEditor>();
-        services.AddScoped<FormCatalogFieldEditor>();
-        services.AddScoped<FormCatalogPositionGuard>();
-        services.AddScoped<FormCatalogPositionEditor>();
-        services.AddScoped<IFormCatalogSourceService, FormCatalogSourceService>();
-        services.AddScoped<FormCatalogFiltersPolicy>();
-        services.AddScoped<FormCatalogFieldValuePolicy>();
-        services.AddScoped<FormCatalogFieldOptionPolicy>();
-        services.AddScoped<FormCatalogFieldChangePolicy>();
-        services.AddScoped<FormCatalogPreviewBuilder>();
-        services.AddScoped<FormCatalogPresentationBuilder>();
-        services.AddScoped<FormCatalogResponseBuilder>();
-        services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
         services.AddScoped<IFormPersonDataService, FormPersonDataService>();
         services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormPersonDataValueEditor>();
@@ -240,5 +226,25 @@ public static class FormsModule
         services.AddScoped<FormActivationWriter>();
         services.AddScoped<IFormActivationService, FormActivationService>();
         services.AddScoped<IQueuedMessageConsumer<ResumeFormActivation>>(provider => provider.GetRequiredService<IFormActivationService>());
+    }
+
+    private static void AddCatalogs(IServiceCollection services)
+    {
+        services.AddScoped<IFormCatalogService, FormCatalogService>();
+        services.AddScoped<IFormCatalogDeletionService, FormCatalogDeletionService>();
+        services.AddScoped<FormCatalogCreator>();
+        services.AddScoped<FormCatalogItemEditor>();
+        services.AddScoped<FormCatalogFieldEditor>();
+        services.AddScoped<FormCatalogPositionGuard>();
+        services.AddScoped<FormCatalogPositionEditor>();
+        services.AddScoped<IFormCatalogSourceService, FormCatalogSourceService>();
+        services.AddScoped<FormCatalogFiltersPolicy>();
+        services.AddScoped<FormCatalogFieldValuePolicy>();
+        services.AddScoped<FormCatalogFieldOptionPolicy>();
+        services.AddScoped<FormCatalogFieldChangePolicy>();
+        services.AddScoped<FormCatalogPreviewBuilder>();
+        services.AddScoped<FormCatalogPresentationBuilder>();
+        services.AddScoped<FormCatalogResponseBuilder>();
+        services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
     }
 }

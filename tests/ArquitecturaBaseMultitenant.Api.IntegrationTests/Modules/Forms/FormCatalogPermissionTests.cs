@@ -41,6 +41,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         ("PUT", "/{id:guid}", Manage),
         ("GET", "/{id:guid}/items", Read),
         ("GET", "/{id:guid}/used-by", FormsRead),
+        ("GET", "/{id:guid}/deletion", Manage),
         ("POST", "/{id:guid}/imports/previews", Manage),
         ("POST", "/{id:guid}/imports", Manage),
         ("GET", "/{id:guid}/export", Read),

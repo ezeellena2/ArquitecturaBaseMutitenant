@@ -111,6 +111,7 @@ public sealed partial class RouteIsolationMatrixTests
 
         static string OwnForm(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}";
         cases[$"GET {FormsRoot}/{{id:guid}}/used-by"] = Foreign(w => As(ForeignPath(w) + "/used-by"));
+        cases[$"GET {FormsRoot}/{{id:guid}}/deletion"] = Foreign(w => As(ForeignPath(w) + "/deletion"));
         cases[$"GET {DefinitionsRoot}/{{id:guid}}"] = Foreign(w => As(Form(w)));
         cases[$"PUT {DefinitionsRoot}/{{id:guid}}/draft"] = Foreign(w => As(Form(w) + "/draft", new
         {
