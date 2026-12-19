@@ -8,6 +8,8 @@ Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](p
 
 La [spec complementaria del traspaso 22](ampliaciones-traspaso-22.md) distribuye las decisiones 317–324 entre las áreas y planes existentes según la [secuencia aprobada](ampliaciones-traspaso-22.md#secuencia-de-implementación). La [matriz de diseño aprobada](ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) vincula los 17 pares T22R con sus recorridos en las cuatro marcas. Los cuatro pares de SQL quedan sujetos a K0 de KAN-477. Las verificaciones de E12–E25 siguen referidas al alcance original.
 
+**Documentos · lectura genérica con IA.** [Spec aprobada, pendiente de programar](documentos-lectura-generica.md): la IA lee la planilla entera y el servidor solo verifica contra el original. Reemplaza KAN-774, KAN-775 y los totales en código de KAN-773.
+
 **Soporte · clave `soporte`.** Una etapa independiente después de N0–N12, antes de ARCA. [Spec y 36 tableros aprobados](soporte.md) · [H1–H9 y X1–X5](soporte-parte-contratos-y-pruebas.md) · [Matriz y auditoría](soporte-parte-matriz-y-auditoria.md) · [Plan S1–S7](../2026-12-16-etapa-soporte.md). El [programa de entregas](../../../scripts/arneses/README.md#programa-de-entregas) comprueba la dependencia de N12 y reconoce la spec y sus dos partes. En K0 verificar los siete recorridos funcionales y las 28 guías de Diseño.
 
 **Cómo se sabe qué falta.** `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no gasta tokens y dice qué etapa no está lista: secciones que le faltan, tableros que no coinciden con el lienzo, y permisos, decisiones, enlaces y estados que no cierran. No reemplaza leer las specs de punta a punta: una contradicción de sentido no la ve ningún script.
