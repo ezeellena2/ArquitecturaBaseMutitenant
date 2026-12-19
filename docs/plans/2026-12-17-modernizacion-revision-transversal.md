@@ -102,3 +102,7 @@ La prueba de diseño comprueba fuentes y ejemplos simulados. La publicación de 
 | Dos de canal externo y A21 | Contrastar el intercambio de WhatsApp y los trece ejemplos de listas. Evitar crear rutas ficticias. |
 
 **Primera intervención recomendada cuando se autorice programar.** Alinear los datos de galería, resolver el recorte de Más en Consultas de Plataforma a 320 px y pilotear Usuarios, ficha y regreso combinando V2A y V6A. Conservar lectura homogénea en DetailGrid y probar la tarjeta resumida desde la pieza compartida. Repetir en los cuatro anchos y marcas, con permisos restringidos. Las demás áreas conservan su comportamiento hasta revisar la variante.
+
+## V7A · Preparación de la implementación progresiva
+
+[Plan de adopción y reversión](2026-12-18-v7a-modernizacion-visual.md) · [Especificación y contrato vigente](formularios/v7a-modernizacion-visual.md). El mapa del front reúne 118 archivos compartidos, 18 familias y 72 casos para automatizar. El piloto enlaza 29 estados y la prueba de permisos U30. Mantener separadas la aprobación del diseño, la implementación y la verificación.

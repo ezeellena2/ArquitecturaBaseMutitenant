@@ -1,0 +1,110 @@
+# V7A · Especificación de la modernización progresiva
+
+**Estado:** insumo · se retira cuando la última superficie tenga un dueño y las reglas, variantes y pruebas adoptadas queden en las fichas y el arnés correspondientes. [Plan de adopción](../2026-12-18-v7a-modernizacion-visual.md) · [Mapa del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/README.md).
+
+## Qué leer
+
+1. [Corte de diseño](../2026-12-16-modernizacion-visual.md), [revisión transversal](../2026-12-17-modernizacion-revision-transversal.md), [contraste con el front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/revision-integral.md) y [variantes](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/variantes.md). La UI aprobada resuelve la composición. La ficha y la autorización de cada operación determinan qué se puede hacer.
+2. [Organizaciones](../../features/organizaciones.md), [Roles](../../features/roles.md), [Identidad](../../features/identidad.md), [permisos](../../rules/permisos.md), [multitenancy](../../rules/multitenancy.md), [concurrencia](../../rules/concurrencia.md), [idempotencia](../../rules/idempotencia.md) y [paginado](../../rules/paginado-y-busqueda.md). Conservar la separación de accesos y empresas.
+3. [ADR 0061](../../decisions/0061-nadie-da-lo-que-no-tiene.md) para delegación, [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) para entregas inciertas, [0068](../../decisions/0068-acciones-del-asistente.md) y [0074](../../decisions/0074-ia-integral-reportes-y-mcp.md) para acciones y lecturas.
+4. [Controlador](../../../src/ArquitecturaBaseMultitenant.Api/Controllers/Organization/OrganizationUsersController.cs), [permisos declarados](../../../src/ArquitecturaBaseMultitenant.Domain/Authorization/Permissions.cs), [piloto y fuentes del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/piloto.md) y [matriz de pruebas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/pruebas.md). El caso de referencia es Usuarios de Organización.
+
+## Qué se construye
+
+V7A fija la correspondencia entre las 491 parejas aprobadas y las piezas actuales. El artefacto es documental. Se distinguen 344 parejas con anfitrión, 36 parciales, 108 de desarrollo diferenciado, dos de intercambio externo y un comparador. Esas cifras orientan la planificación. No miden porcentaje implementado. Los enlaces de [tareas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/tareas.md) recuperan la fuente aprobada y los de [componentes](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/componentes.md) muestran dónde verificar el comportamiento.
+
+El objetivo del piloto posterior es mantener la tarea al cambiar de ancho o marca, distinguir entrega de membresía y facilitar lectura y acciones sin ampliar facultades. La corrección identificada de revocación alinea el front con el permiso vigente del servidor. Se separa del cambio de disposición para poder probarla y revertir la presentación de forma independiente.
+
+## Pantallas
+
+| Acceso y referencia | Estados y recorridos | Contrato al adaptar |
+| --- | --- | --- |
+| Organización · V2A-Usuarios y M-V2A-Usuarios | U01–U07. Usuarios, invitación, entrega incierta, carga, vacío, búsqueda y cuota | Mantener filtros, resumen global, orden y entrada por identificador |
+| Organización · V2A-Usuario y M-V2A-Usuario | U08–U15. Acceso, empresa, rol, último dueño, acceso perdido, consulta y quitas | Mantener el alcance de cada rol y las operaciones distintas de empresa y organización |
+| Organización · V6A-A02 y M-V6A-A02 | U16–U21. Pasos 13–18 de V6A | Completar la lista vigente con entrega, explicación y reenvío |
+| Organización · V6A-A03 y M-V6A-A03 | U22–U29. Pasos 19–26 de V6A | Completar la ficha con canales, entrega, delegación y reenvío |
+| Plataforma · V2F-Consultas y M-V2F-Consultas | Control transversal T01 en las cuatro marcas | Comprobar el acceso a Más a 320 px en el marco existente. El flujo de consultas conserva su dueño |
+| Sistema · V6A-A21 y M-V6A-A21 | Trece ejemplos de listas | Comparar patrones por recurso y acceso. Sin URL de producto propia |
+
+Los [estados exactos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/piloto.md) se leen por selector desde uno. La matriz de [marcas y anchos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/marcas.md) preserva cuatro diseños. El control adicional U30 cruza permisos en ambas vistas y no agrega lienzos.
+
+## Contrato
+
+Sin rutas, cuerpos, códigos ni permisos nuevos. Para el piloto, conservar las nueve operaciones de `/api/users` con acceso Business y organización del contexto autenticado. El usuario de una empresa no obtiene administración de toda la organización por pertenecer a ella. Ninguna ruta recibe el identificador de organización como selector de acceso. El origen de datos sigue siendo la API vigente a través de los clientes tipados del front.
+
+| ID | Operación bajo /api/users | Permiso | Entrada y respuesta vigente | Riesgo y control |
+| --- | --- | --- | --- | --- |
+| O1 | GET /paged | users.read | Página, búsqueda, orden, estado y empresa o sin empresa. Página de OrganizationUserHttpResponse | Mantener consulta al volver y descartar respuestas anteriores. Sin lecturas por fila |
+| O2 | GET /filter-counts | users.read | Admite filtros de la consulta. El resumen de la lista se solicita sin filtros y devuelve conteos | Distinguir alcance global. No anunciarlo como resultado de la búsqueda |
+| O3 | GET /{memberId} | users.read | GUID del miembro. Ficha con roles, empresas, estado y versión | Revalidar al abrir y al volver. No mezclar la clave del miembro con la de la invitación |
+| O4 | POST /invitations | users.invite | InviteOrganizationUserRequest y clave idempotente. Respuesta de invitación emitida | Una intención por clave. Cambio de destinatario exige revisar el nuevo intento |
+| O5 | POST /invitations/{invitationId}/resend | users.invite | GUID de invitación y clave idempotente. Resultado del cliente actual | Mostrar incertidumbre, confirmar y evitar una nueva emisión por refresco |
+| O6 | DELETE /invitations/{invitationId} | users.invite | GUID de invitación. 204 sin cuerpo | Confirmar contacto y alcance. Si cambió su vigencia, reconciliar. Corregir la visibilidad en U30 |
+| O7 | PUT /{memberId} | users.manage | UpdateOrganizationUserRequest con versión. Devuelve nueva versión | Guardar las asignaciones y el estado juntos, conservando empresas inactivas y límites de delegación |
+| O8 | PUT /{memberId}/status | users.manage | ChangeOrganizationUserStatusRequest con versión. Devuelve nueva versión | No desactivar al propio usuario ni dejar sin último dueño activo |
+| O9 | DELETE /{memberId} | users.manage | GUID y versión en query. Sin cuerpo en éxito | Quitar membresía no elimina la cuenta global. Mantener la diferencia frente a O6 y a quitar solo una empresa |
+
+**Otros datos.** El filtro de empresa actual consulta opciones al abrirse con companies.read. La edición conserva las guardas actuales para opciones y roles. No cambiar los contratos de datos de referencia, pestañas, propuestas de módulos ni las invitaciones desde empresa. No introducir un permiso genérico de administración para simplificar la tabla.
+
+**Errores y reintentos.** Manejar ProblemDetails por código y por la respuesta declarada en cada operación. No inferir éxito del texto ni del color. Validación local sin escritura y error de servidor asociado al campo cuando corresponda. Ante autenticación perdida, volver por el mecanismo vigente. Ante 403 retirar la acción que dejó de estar autorizada. Recurso de otra organización o inexistente queda inaccesible sin confirmar datos. Ante 409 por versión preservar los cambios y volver a leer antes de decidir. Los rechazos de negocio requieren su tratamiento propio.
+
+| Caso del servidor | Comportamiento exigible |
+| --- | --- |
+| 403 Tenancy.Member.CannotDisableSelf | Explicar la restricción sin cambiar el estado de la fila |
+| 403 Tenancy.Member.RolesNotHeld o Tenancy.Member.HasMorePermissions | Rechazar el cambio no delegable, mantener lo vigente y revisar el alcance |
+| 409 Tenancy.Member.LastTenantAdmin | Conservar un dueño activo. Volver a la ficha sin simular la baja |
+| 409 Invitations.Invitation.AlreadyPending | Identificar la invitación pendiente antes de ofrecer otra operación autorizada |
+| 429 Messaging.Email.DailyLimit | Respetar retryAfter, sin guardar ni repetir automáticamente. Separar de una cuota HTTP genérica |
+| Resultado incierto tras enviar | Consultar la proyección y la operación vigente. Conservar identidad del intento donde corresponda. No emitir otro mensaje al recuperar la vista |
+
+**Hallazgo de permisos.** La operación O6 usa Permissions.Users.Invite en el controlador. En el front, el menú de UsersPage controla Revocar con canManage y el de UserDetailPage agrupa ese ítem bajo canManage. Ambos permisos incluyen lectura por separado. Probar las cuatro combinaciones sin añadir permisos al rol. Volver a cargar si la invitación ya no está vigente. La comprobación estática no acredita el resultado de un E2E.
+
+## Datos
+
+Sin tablas nuevas, migración, índices, almacenamiento remoto, cookies adicionales ni cambios en RLS. El estado de membresía, la vigencia y la entrega son independientes. Pending, Sent, Uncertain y Failed proceden de la proyección actual de la cola. Un valor nulo no es una falla. El estado local de consulta no decide si la cuenta pertenece a la organización.
+
+La versión confirmada y la autorización del servidor prevalecen sobre la UI y la caché. Ante cambio de organización o acceso limpiar las consultas privadas, invalidar la pantalla de detalle y rechazar respuestas tardías. Mantener datos de presentación por pestaña según Tema. No guardar contenido privado en almacenamiento persistente para implementar el regreso.
+
+Sin nuevos workers, familias RabbitMQ, tareas periódicas, reservas de cupo, caché distribuida ni claves Redis. La UI no incorpora coordinación entre réplicas. Las operaciones actuales conservan sus garantías de servidor. Probar dos sesiones con la misma versión y la misma intención idempotente donde aplique. Cero consultas periódicas de pendientes nuevas y cero solicitudes por cambio exclusivo de marca. Con mil resultados, el cliente consulta la página y las opciones necesarias, sin recorrer el conjunto del servidor. Si una variante necesitara nuevos datos se detiene esa operación y se planifica el contrato con sus controles de aislamiento y escala.
+
+## Pasos
+
+| Paso | Responsable y referencia | Resultado |
+| --- | --- | --- |
+| A1 | Diseño · inventario y revisión integral | Matriz por tarea, superficie vigente y etapas independientes |
+| A2 | Front · shared/ui, áreas y registros de módulos | 118 referencias, 18 familias y decisión de coexistencia |
+| A3 | Contrato · controlador y permisos vigentes | Matriz O1–O9 y U30, sin ajustar el servidor ni mover autoridad |
+| A4 | Calidad · pruebas actuales y galería | Casos T01–T72, U01–U29 y alcance de U30. Separar evidencia de hoy y expectativas futuras |
+| A5 | Planificación · plan asociado | Dependencias, tramos, reversión y verificación antes de extender |
+
+## Acciones del asistente
+
+| Operación | Actor y autoridad | Asistente y confirmación | Lectura, reporte y MCP | Prueba |
+| --- | --- | --- | --- | --- |
+| Elegir presentación, tema, ancho y foco | Usuario local y tarea autorizada | Excluido. Son decisiones locales de presentación | Sin registro operativo nuevo, reporte, lectura semántica ni herramienta | T01–T04 |
+| O1–O3 | Organización y users.read | Consultas actuales en el alcance vigente | Conservar OrganizationUserReadSource, org_users, org_find_person y org_invitations. Respetar la política de org_pending y de cada herramienta. Sin exponer nuevas rutas por inferencia | T21–T24 y T47 |
+| O4 | Organización y users.invite | users.invite@1 abre la propuesta vigente y la persona confirma | Sin canal adicional de escritura o reporte derivado del rediseño | U02, U19 y T52 |
+| O5 y O6 | Organización y users.invite | Mantener acciones humanas de la interfaz. Sin crear propuestas de reenvío o revocación | Sin ampliar MCP, reportes ni acceso desde un enlace | U18, U25 y U30 |
+| O7 | Organización y users.manage | users.edit@1 y confirmación en la ficha, sujetas a delegación | Conservar política de datos y herramientas existentes | U09–U11 y T50 |
+| O8 | Organización y users.manage | No crear una acción autónoma de estado. Mantener los límites de la edición actual | Sin herramienta de cambio de estado por el diseño | T49 y U30 |
+| O9 | Organización y users.manage | users.remove@1 con destino, revisión y confirmación humana | Sin habilitar exposición remota nueva | U14 y T52 |
+
+## Qué verificar al arrancar
+
+Confirmar el corte del front y los módulos instalados, cotejar las referencias con ambos repositorios y comprobar que el comportamiento de revocación siga siendo el observado. Identificar si otro cambio ya corrigió I01 o I08. Comprobar los recorridos de las cuatro parejas, datos ficticios y vigencia de los textos de ambos idiomas. Revisar el registro de etapa antes de pedir ejecución al conductor.
+
+## Decisiones tomadas
+
+Conservar rutas y semántica. Adoptar por pantalla y variante compartida. Los cuatro diseños cambian la presentación en el mismo árbol. La propuesta comercial, proveedores, asistencias delegadas y edición móvil de biblioteca se mantienen en sus entregas específicas.
+
+## Fuera de esta etapa
+
+Implementación del front o back, cambios en reglas ejecutables, habilitación de módulos, pagos, llamadas reales, publicación del manual, modificación de aprobaciones o ejecución de otra etapa. El alcance de este documento es de preparación.
+
+## Cómo se cierra
+
+Verificar identificación y paridad de las 491 parejas, relación de cada tarea con pruebas y variante, existencia de fuentes, matriz de nueve operaciones, separación del permiso de revocación y la condición de salida por tanda. En desarrollo posterior, contrastar [la ficha](../../features/organizaciones.md) y el [manual de Usuarios](../../manual/organizacion/usuarios.mdx) al actualizar la UI. Renovar imágenes con datos ficticios y verificar Mintlify en la entrega funcional. La revisión de esta documentación no otorga los hitos Código listo ni Verificada.
+
+## Requisitos previos
+
+Diseño V1–V6 incorporado, permisos actuales consultados y mapa de componentes disponible. Para implementar, usar el plan, acreditar cobertura del arnés correspondiente y contar con la autorización de desarrollo.

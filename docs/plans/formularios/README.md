@@ -1,5 +1,7 @@
 # Formularios por WhatsApp: specs por etapa
 
+**Modernización visual.** [V7A](v7a-modernizacion-visual.md) y su [plan de adopción](../2026-12-18-v7a-modernizacion-visual.md) son referencias de diseño y contratos previos al desarrollo. El piloto de Usuarios conserva las nueve operaciones vigentes.
+
 **IA, atención y MCP.** El [plan maestro](../2026-12-18-ia-plan-maestro.md) distribuye el trabajo en ocho planes y ocho specs pendientes, de P0 a P7. Conserva el [diseño y la matriz originales](ia-empresas.md), los [ensayos](../2026-12-17-ia-empresas.md) y las dependencias del traspaso 22. No habilita la ejecución.
 
 Cada etapa del bloque tiene acá su spec, y todas van hacia el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
