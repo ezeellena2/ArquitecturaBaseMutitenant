@@ -82,7 +82,22 @@ Decisión 333 del 19/12/2026. Aprobadas 146 parejas en Genérico para escritorio
 | F090–F124 | V3A | Mantener F112–F113 en Personal y F114–F116 en Organización. La resolución humana de pendientes depende de la decisión 323. Reactivación sigue en Módulos y suscripciones |
 | F125–F146 | V6A, V6C y V6D | Respetar la vigencia de la asistencia en F141, los permisos en F143–F144 y la consulta de proveedores y modelos en F145–F146. P2, P5 y MCP saliente conservan sus dependencias |
 
-Las otras marcas y las verificaciones de producto siguen pendientes. V7G continúa en revisión visual.
+Las otras marcas y las verificaciones de producto siguen pendientes.
+
+
+### Cierre visual de V7G
+
+Decisión 334 del 19/12/2026. Aprobadas en Genérico las 97 parejas de Formularios y sus 1.702 situaciones por dispositivo. El [índice de tareas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/V7A/README.md#cierre-visual-de-v7g) identifica fuentes, acceso y variantes de escritorio y celular. Rigen las operaciones de [Formularios](../../features/formularios.md).
+
+| Tramo | Tareas | Condiciones de implementación |
+| --- | --- | --- |
+| V4A | G001–G023 | Mantener carga, navegación y destino autorizado. Carpetas G002–G007 esperan E26. G016 se contrasta con T22R |
+| V4B | G024–G044 | Diferenciar propuesta, borrador y publicación. G035 conserva WhatsApp externo. G041 espera T22R |
+| V4C | G045–G068 | G046 selecciona por nombre y consulta desde el menú. G051–G053 esperan T22R. G056 separa participante y operador |
+| V4D | G069–G087 | G069 conserva las columnas de escritorio y dos líneas en teléfono. Menú y consulta del mismo pedido. Selección compartida con exportación y tablero. G083 espera T22R |
+| V4E | G088–G097 | La gestión móvil G090–G096 y su entrada G089 requieren permiso individual, identidad y motivo según operación |
+
+De las 97 parejas, 76 tienen anfitrión, 19 son parciales y dos contrastan el canal externo. La adopción y las verificaciones de producto quedan pendientes. V7H sigue en revisión visual.
 
 
 ## Contrato
