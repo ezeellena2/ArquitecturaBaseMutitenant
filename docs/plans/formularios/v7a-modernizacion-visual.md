@@ -39,7 +39,22 @@ Decisión 330 del 19/12/2026. Aprobadas en Genérico para escritorio y celular l
 | C15–C21 | V2B Organizaciones, alta, Historial, Dueños, Módulos, Dominio y Página pública | Mantener el acceso de Plataforma. Coordinar Integraciones con V7F |
 | C22–C25 | V6A A01, A04, A05 y A06 | Separar entrega, aceptación y permisos efectivos. Una entrega incierta exige comprobar antes de repetir |
 
-La revisión visual de V7D es independiente. Quedan pendientes la adopción de producto, la verificación de permisos y el contraste de las otras marcas.
+La aprobación de V7C se limita a esas 25 parejas. Quedan pendientes la adopción de producto, la verificación de permisos y el contraste de las otras marcas.
+
+### Cierre visual de V7D
+
+Decisión 331 del 19/12/2026. Se aprueban 72 parejas en Genérico, escritorio y celular. Consultar en el front `docs/design/estudio/V7A/README.md`, sección «Cierre visual de V7D», para los identificadores de las fuentes y sus pares M-. Las 451 situaciones incluyen los antecedentes funcionales. El inventario general conserva 491 parejas.
+
+| Recorrido | Fuentes | Comprobar al implementar |
+| --- | --- | --- |
+| D01–D16 | V2C | Separar dominio, publicación y auditorías. D12 oculta los datos internos que ve Plataforma en D15 |
+| D17–D40 | V2D | Conservar alcance, motivo y confirmación de identidad. Bloquear aprobación sin cuenta. Distinguir publicación de aceptación |
+| D41–D56 | V2E 01–16 | Un saludo en Inicio y un regreso en Más. Mantener los permisos y la recuperación independiente de altas y solicitudes |
+| D57–D64 | V2E 17–24 | Diseño previsto de tareas, condicionado al contrato de agenda. Consultar la ejecución incierta antes de repetir |
+| D65–D68 | V2G 37–40 | Avisos existentes por acceso y destino. N0–N12 continúa por separado |
+| D69–D72 | V6A A07, A11, A17 y A19 | Conservar privacidad, límites del servicio, zona de Organización y versión legal programada |
+
+La aprobación no cambia permisos ni autoriza desarrollo. V7E sigue en revisión visual. Quedan pendientes adopción, pruebas de producto y contraste de las demás marcas.
 
 ## Contrato
 
