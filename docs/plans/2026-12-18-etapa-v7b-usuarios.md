@@ -1,12 +1,14 @@
 # V7B · Usuarios de Organización
 
+**Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
+
+**F1 · Marco aprobado el 19/12/2026.** [Decisión 328](formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Usar los casos 10 a 14 y 24 al comparar U01 a U30. Mantener I01 e I08 para la barra de Plataforma. Es un control del piloto y conserva el orden de V7C a V7H.
+
 **Diseño actualizado el 18/12/2026.** Para F3 y la comparación visual usar la [decisión de lista compacta](formularios/v7b-usuarios.md#referencia-visual-aprobada-el-18122026). Comparar consulta rápida y edición por separado. V2A y V6A conservan las situaciones adicionales. El piloto previo sirve de contraste. La aprobación visual deja pendiente la adaptación de la aplicación.
 
 **Referencias vecinas.** [Siete listas aprobadas](formularios/v7b-usuarios.md#siete-listas-de-accesos) para comprobar continuidad de navegación. Su adopción queda fuera del piloto de Usuarios.
 
 **Control transversal de diseño.** [Decisión 327](formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Usar la pareja de consulta correspondiente y sus antecedentes al contrastar la navegación. Incluir lateral expandido y contraído con el submenú activo, cierre independiente y regreso por Más en teléfono. La aprobación de las 91 parejas no agrega programación al piloto.
-
-**Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
 
 **Spec:** [v7b-usuarios.md](formularios/v7b-usuarios.md)
 

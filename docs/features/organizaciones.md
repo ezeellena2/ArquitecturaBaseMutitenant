@@ -2,6 +2,8 @@
 
 **Revisado:** 2026-12-13
 
+**Diseño V7B.** [Marco aprobado en Genérico](../plans/formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Usuarios se revisa con Administración y Gestión de usuarios visibles en escritorio. En celular se entra desde Más. Mantener el contexto de la lista al volver de la consulta o la edición. La adopción en aplicación queda pendiente.
+
 **Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). En Miembros y Cuentas se distingue una entrega sin confirmar de la aceptación de la invitación. El rol de empresa y los permisos de operador conservan sus límites. La adaptación de estas listas está pendiente.
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).

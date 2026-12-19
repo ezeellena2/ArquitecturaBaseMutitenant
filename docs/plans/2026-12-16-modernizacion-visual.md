@@ -4,6 +4,8 @@
 
 **Listas y detalle · 19/12/2026.** Las decisiones 325 a 327 completan la revisión de densidad de las 491 parejas. La [referencia visual de las tandas 02 a 04](formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04) precisa 91 de las 98 variantes, aprobadas en Genérico para escritorio y celular. En el front consultar `docs/design/estudio/revision-compacta.md`. Mantener el menú principal y el submenú contextual del marco vigente. La adopción de estas listas en la aplicación sigue pendiente.
 
+**Marco de los tres accesos.** [Decisión 328](formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Aprobado en Genérico para escritorio y celular. Cada familia se revisa en su ruta con el espacio real de navegación. Las composiciones de listas simplificadas siguen vigentes para el contenido.
+
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.

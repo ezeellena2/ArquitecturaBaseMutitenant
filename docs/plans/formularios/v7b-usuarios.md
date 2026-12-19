@@ -10,6 +10,22 @@
 
 En los dos tamaños, V2A-Usuarios y V6A-A02 corresponden al listado. V2A-Usuario y V6A-A03 completan la ficha. La regresión V2F-Consultas cubre la barra inferior de Plataforma. El control U30 es transversal. No crear otra ruta.
 
+### Marco de navegación aprobado
+
+Decisión 328 del 19/12/2026. En Genérico se aprueba el recorrido de 37 situaciones en escritorio y celular. En el front rigen `docs/architecture/tema.md` y la matriz MN de `docs/design/estudio/V1E-Sistema/pruebas.md`. El recorrido se identifica por su posición en la revisión. Los números no son rutas ni nuevas parejas.
+
+| Casos del marco | Alcance aprobado |
+| --- | --- |
+| 01 a 08 · Personal | Inicio, Mensajes, vuelta del hilo, Mi cuenta, perfiles, avisos, Asistente y ausencia de módulos |
+| 09 a 16 · Organización | Inicio, Usuarios, lateral contraído, submenú cerrado con búsqueda, acciones, consulta, Roles y Empresas |
+| 17 a 25 · Organización | Chats, hilo, administración de WhatsApp, formularios, exploración de otro panel, auditoría, perfiles, solo lectura y ausencia de módulos |
+| 26 a 30 · Plataforma | Inicio, Gestión de organizaciones, Cuentas, Recuperaciones y Consultas |
+| 31 a 37 · Plataforma | Administración, número, uso del Asistente, cuenta del operador, sin módulos, solo lectura de cuentas y avisos |
+
+Para F1 y F3 superponer los casos 10 a 14 sobre Usuarios-Compacta y M-Usuarios-Compacta. Comparar con 24 para lectura sola. Al entrar a la edición mantener Administración y Gestión de usuarios. Desde una ficha abierta directamente volver al listado del acceso vigente. Contrastar 30, 35 y 36 para la barra inferior. El selector de escenarios de revisión queda fuera del producto.
+
+La decisión fija la composición del marco. La lista y las operaciones siguen 325 y U30. Los 29 estados de V2A y V6A y sus variantes de permisos se revisan juntos. La aprobación del marco deja pendientes la decisión sobre esa composición final y las pruebas de la aplicación con todas las marcas.
+
 ### Referencia visual aprobada el 18/12/2026
 
 Decisión 325. En el Estudio del front prevalecen `Usuarios-Compacta` y `M-Usuarios-Compacta` para la presentación de la lista, el menú y la consulta rápida. Ambos recorridos «Usuarios · Lista compacta» tienen siete pasos. Genérico, Nexobyte, Tower Travel y Del Sud. Las fuentes V2A y V6A conservan los estados complementarios, la edición y el regreso. La nueva referencia de diseño queda pendiente de implementación.

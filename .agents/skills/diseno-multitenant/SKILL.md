@@ -54,6 +54,14 @@ Tomá los nombres de `src/shared/lib/brand.ts`, los textos de `src/locales/es/co
 
 Compará el mismo caso con `marca=generico`, `marca=nexobyte`, `marca=tower-travel` y `marca=del-sud`. Conservá dato, control, permiso y orden entre variantes. Comprobá cada tamaño en el marco correspondiente. Mantené independientes la marca privada, el sitio público, las plantillas de los canales y los PDF.
 
+## Marco completo de navegación
+
+Aplicá la [decisión 328](../../../docs/plans/formularios/v7b-usuarios.md#marco-de-navegación-aprobado) a cada nueva comparación. Leé [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md#menú-lateral-y-panel-de-administración). Identificá acceso, ruta, panel, grupo, permiso, módulo y origen para volver. Dibujá el marco correspondiente alrededor del contenido aprobado. Las láminas que aíslan una lista sirven para estudiar su densidad.
+
+- En escritorio mostrá la ruta con el panel abierto y el grupo correcto. Compará lateral contraído y panel cerrado por separado. Revisá una ruta directa y otra con panel. Al explorar otro panel se conserva la tarea hasta elegir destino.
+- En celular usá la barra efectiva y Más. Probá ida y vuelta, ausencia de módulos y permisos parciales. La cuenta de Plataforma es exclusiva. Mantené los controles del visor fuera del producto.
+- Aplicá [MN01 a MN08](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#marco-de-navegación). En Usuarios combiná la consulta compacta con U01 a U30. Separá aprobación del marco, contenido e implementación. Si se pide solo Genérico, entregá esa marca en ambos tamaños y registrá cuáles faltan contrastar en producto.
+
 ## Listas compactas y detalle a demanda
 
 Decisión 325. Usá [Usuarios de Organización](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/Usuarios-Compacta/README.md) como referencia aprobada para las cuatro marcas. Abrí ambos recorridos «Usuarios · Lista compacta». Revisá el [mapa por pareja](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/revision-compacta.md) antes de adaptar otra familia.
@@ -61,7 +69,7 @@ Decisión 325. Usá [Usuarios de Organización](../../../../ArquitecturaBaseMuti
 1. Identificá la acción principal. Para reconocer y abrir, elegí un nombre, asunto o referencia y, si discrimina, un segundo dato horizontal. Justificá qué queda y qué pasa a la ficha. En homónimos conservá un diferenciador autorizado. Permití que un nombre largo se ajuste. Evitá tarjetas repetidas, metadatos debajo, ojo y otros accesos redundantes.
 2. Mantené el estado habitual como punto junto al nombre con estado legible para lector y en detalle. Las excepciones llevan texto breve. Conservá urgencia, importe con moneda, plazo o riesgo que cambie la decisión. Para comparar valores mantené columnas, para elegir conservá el selector y para conversar abrí el hilo.
 3. El nombre y el avatar forman un único acceso a la consulta. Ficha centrada en escritorio y hoja desde abajo en celular, con cierre visible. El ⋮ independiente lista todas las acciones autorizadas del registro según estado. Ocultalo si solo queda la consulta. Separá las peligrosas al final. Simulá consulta, permisos parciales, pérdida de permiso y regreso al origen sin efectos. Mantené las operaciones de cada módulo en su contexto.
-4. Revisá los [casos LC01–LC09](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#listas-compactas). En la entrega mostrale al usuario lista, menú y detalle del mismo objeto, en las cuatro marcas y ambos tamaños. Distinguí la revisión de un lienzo de su aprobación, y esta de la implementación. No reemplaces otras familias por extensión.
+4. Revisá los [casos LC01–LC09](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#listas-compactas). En la entrega mostrale al usuario lista, menú y detalle del mismo objeto, en ambos tamaños y las marcas pedidas, por defecto las cuatro. Distinguí la revisión de un lienzo de su aprobación, y esta de la implementación. No reemplaces otras familias por extensión.
 
 ## Modernizar sin perder la tarea
 
