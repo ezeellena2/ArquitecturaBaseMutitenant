@@ -24,6 +24,13 @@ test('el cierre suma solo métodos de las fuentes cambiadas y respeta la clase q
   assert.equal(plan.flatMap(p => p.cmd).filter(arg => arg.includes('EmailTests.')).length,0);
 });
 
+test('el contrato del back se compara desde el front, donde vive check-contracts', () => {
+  const roots = { back:raizBackPorDefecto(), front:'' };
+  const plan = comandos(roots,[],['back/docs/contracts/openapi.json'],{controles:[]});
+  const contrato = plan.filter(p => p.cmd.includes('scripts/check-contracts.mjs'));
+  assert.deepEqual(contrato.map(p => p.repo),['front']);
+});
+
 test('en un ticket mixto solo el código productivo del back elige controles de arquitectura', async t => {
   const { ejecutar, poner, roots } = await entorno(t);
   const reservada = 'back/scripts/demo.test.mjs';

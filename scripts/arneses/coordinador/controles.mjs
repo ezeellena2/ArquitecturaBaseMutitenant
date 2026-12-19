@@ -159,7 +159,7 @@ export function comandos(roots, rutas, cambios, riesgos) {
       .filter(r=>existsSync(join(roots.front,r)));
     if (fuentes.length) agregar('front',cli('oxlint/bin/oxlint',...fuentes));
   }
-  if (hay(/^back\/docs\/contracts\//)) agregar('back',[process.execPath,'scripts/check-contracts.mjs']);
+  if (hay(/^back\/docs\/contracts\//)) agregar('front',[process.execPath,'scripts/check-contracts.mjs']);
   if (hay(/^back\/docs\/manual\//)) agregar('back',[process.execPath,'--test','--test-reporter=tap','scripts/docs-site/build.test.mjs'],'node');
   if (cambios.every(r=>r.endsWith('.md'))) {
     for (const repo of ['back','front']) {
