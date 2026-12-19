@@ -66,15 +66,35 @@ public static class RecorridoWhatsAppModule
             services.AddSingleton<RecorridoWhatsAppMediaClient>();
             services.AddSingleton<IWhatsAppMediaClient>(provider => provider.GetRequiredService<RecorridoWhatsAppMediaClient>());
 
-            // orgProcess drena el webhook; el consumidor de RabbitMQ descarga adjuntos y procesa los turnos simulados.
-            foreach (var queue in new[] { "whatsapp", WhatsAppModule.AssistantQueueName })
+            // orgProcess drena el webhook. RabbitMQ descarga adjuntos, transcribe y procesa los turnos simulados.
+            foreach (var queue in new[] { "whatsapp", WhatsAppModule.TranscriptionQueueName, WhatsAppModule.AssistantQueueName })
             {
                 var listenerDescriptor = services.Single(service =>
                     service.ImplementationInstance is QueuedMessageListenerRegistration registration && registration.QueueName == queue);
                 var listener = (QueuedMessageListenerRegistration)listenerDescriptor.ImplementationInstance!;
                 services[services.IndexOf(listenerDescriptor)] = ServiceDescriptor.Singleton(listener with { IsEnabled = null });
             }
+            EnableLostFlowResend(services);
         });
+
+    private static void EnableLostFlowResend(IServiceCollection services)
+    {
+        // En la cola compartida work todos los interruptores del mensaje deben permitir el consumo.
+        // Se mantiene el valor original para los avisos de espera y los demás trabajos.
+        for (var index = 0; index < services.Count; index++)
+        {
+            var descriptor = services[index];
+            if (descriptor.ServiceType != typeof(QueuedMessageCopySwitch) || descriptor.IsKeyedService
+                || descriptor.ImplementationFactory is not { } create)
+                continue;
+
+            services[index] = ServiceDescriptor.Describe(descriptor.ServiceType, provider =>
+            {
+                var entry = (QueuedMessageCopySwitch)create(provider);
+                return entry.MessageType == typeof(ResendLostFlowReply) ? entry with { ConsumesHere = true } : entry;
+            }, descriptor.Lifetime);
+        }
+    }
 }
 
 /// <summary>
