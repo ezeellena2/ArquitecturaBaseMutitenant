@@ -28,6 +28,19 @@ El objetivo del piloto posterior es mantener la tarea al cambiar de ancho o marc
 
 Los [estados exactos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/piloto.md) se leen por selector desde uno. La matriz de [marcas y anchos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/marcas.md) preserva cuatro diseños. El control adicional U30 cruza permisos en ambas vistas y no agrega lienzos.
 
+### Cierre visual de V7C
+
+Decisión 330 del 19/12/2026. Aprobadas en Genérico para escritorio y celular las 25 parejas y 188 situaciones por dispositivo de `docs/design/estudio/V7A/README.md` del front. Aplicar la navegación de la decisión 328. En las doce listas compactas abrir el detalle por nombre y reunir las acciones autorizadas en el menú independiente. En Historial y Dueños conservar solo la consulta por fila. Las fuentes V2A, V2B y V6A conservan los demás estados. El inventario sigue en 491 parejas.
+
+| Recorrido | Referencias de escritorio y móvil con prefijo M- | Comprobar al implementar |
+| --- | --- | --- |
+| C01–C06 | V2A Roles, Editar rol, Cuentas, Operadores, Ficha y Permisos | Distinguir roles homónimos por ámbito, permisos individuales y protección de la propia cuenta |
+| C07–C14 | V2B Empresas, Miembros y Roles de empresa con altas y edición | Conservar empresa activa y pestaña. Separar quita local de baja en la organización |
+| C15–C21 | V2B Organizaciones, alta, Historial, Dueños, Módulos, Dominio y Página pública | Mantener el acceso de Plataforma. Coordinar Integraciones con V7F |
+| C22–C25 | V6A A01, A04, A05 y A06 | Separar entrega, aceptación y permisos efectivos. Una entrega incierta exige comprobar antes de repetir |
+
+La revisión visual de V7D es independiente. Quedan pendientes la adopción de producto, la verificación de permisos y el contraste de las otras marcas.
+
 ## Contrato
 
 Sin rutas, cuerpos, códigos ni permisos nuevos. Para el piloto, conservar las nueve operaciones de `/api/users` con acceso Business y organización del contexto autenticado. El usuario de una empresa no obtiene administración de toda la organización por pertenecer a ella. Ninguna ruta recibe el identificador de organización como selector de acceso. El origen de datos sigue siendo la API vigente a través de los clientes tipados del front.

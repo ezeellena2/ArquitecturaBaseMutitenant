@@ -6,7 +6,7 @@
 
 **Marco de los tres accesos.** [Decisión 328](formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Aprobado en Genérico para escritorio y celular. Cada familia se revisa en su ruta con el espacio real de navegación. Las composiciones de listas simplificadas siguen vigentes para el contenido.
 
-**Usuarios de Organización.** [Cierre visual V7B](formularios/v7b-usuarios.md#cierre-visual-de-usuarios) aprobado en Genérico. V7C sigue en diseño con sus 25 parejas. El inventario conserva 491 parejas y las verificaciones de producto siguen pendientes.
+**Usuarios de Organización.** [Cierre visual V7B](formularios/v7b-usuarios.md#cierre-visual-de-usuarios) aprobado en Genérico. [Cierre visual V7C](formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7c) aprobado en Genérico para las 25 parejas de escritorio y celular. Continúa la revisión de las 72 parejas de V7D. El inventario conserva 491 parejas y las verificaciones de producto siguen pendientes.
 
 ## Alcance y orden
 
