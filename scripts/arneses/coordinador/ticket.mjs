@@ -14,6 +14,7 @@ import { lectorDeCodigos } from '../reglas/listados.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
 import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
+import { conTurno } from '../fila.mjs';
 import { reservas, rutaReserva, incompatibles, ajenas, planificar } from './reservas.mjs';
 import { claves, ordenar } from './cola.mjs';
 import { avisoPausa, pausa } from './programa.mjs';
@@ -464,8 +465,14 @@ async function operar(roots, args, runner) {
       if (accion==='verificar') await registrar(dir,key,accion,{ok,ms:Date.now()-inicio});
     }
   };
-  if (ejecutar && reserva.rutas.some(r=>/\.(cs|csproj|tsx?|resx|slnx|props|targets)$/.test(r)))
-    return conCandado(roots.back,'pesada',()=>trabajo(true),{esperaMaxima:600000});
+  if (ejecutar) {
+    // conCopia aísla las pruebas de cada ticket. Volver a leer la base al recibir el turno.
+    const opciones = { copia:key, esperaMaxima:600000 };
+    const verificar = () => trabajo(true);
+    if (reserva.rutas.some(r=>/^back\/.*\.(cs|csproj|resx|slnx|props|targets)$/.test(r)))
+      return conCandado(roots.back,'pesada',verificar,opciones);
+    return conTurno(roots.back,'rapida',verificar,opciones);
+  }
   return trabajo();
 }
 

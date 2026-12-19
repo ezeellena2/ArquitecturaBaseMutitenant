@@ -118,7 +118,7 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `preparar KAN-90001 --devolucion=1` e `iniciar KAN-90001 --devolucion=1` | Retoman solo la vuelta local indicada. Comprueban el contenido exacto, las rutas en Git y la mención revisada, si había una. Al retomar, la aprobación se comprueba en la historia de ambos repos aunque haya salido de los últimos 200 commits. No admiten rutas adicionales. La consulta no reserva. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
 
-**Trabajo en paralelo.** Un ticket por chat. Los grupos son estimaciones por nombres de archivo, carpetas y áreas de QA. Revisá el código, las dependencias funcionales y las sesiones ajenas al coordinador. Incluí las rutas de pruebas y manual en `preparar` e `iniciar`. En devoluciones usá solo el número de vuelta y después `ampliar`. Una reserva activa bloquea la misma clave, archivos comunes, dependencias entre tickets y cambios compartidos de contratos, migraciones o compilación. El coordinador compara y reserva en una sola operación. Solo excluye cambios nuevos de vecinos activos o de entregas intactas, además de las rutas independientes de `alcance.mjs`. `rojo` y `verificar` ejecutan los comandos en copias temporales de ambos repos con los commits del inicio de la corrida y solo los cambios reservados. La fila pesada sigue compartida. Si otra sesión modifica una ruta reservada, coordiná con su dueño antes de continuar.
+**Trabajo en paralelo.** Un ticket por chat. Los grupos son estimaciones por nombres de archivo, carpetas y áreas de QA. Revisá el código, las dependencias funcionales y las sesiones ajenas al coordinador. Incluí las rutas de pruebas y manual en `preparar` e `iniciar`. En devoluciones usá solo el número de vuelta y después `ampliar`. Una reserva activa bloquea la misma clave, archivos comunes, dependencias entre tickets y cambios compartidos de contratos, migraciones o compilación. El coordinador compara y reserva en una sola operación. Solo excluye cambios nuevos de vecinos activos o de entregas intactas, además de las rutas independientes de `alcance.mjs`. `rojo` y `verificar` ejecutan los comandos en copias temporales de ambos repos con los commits del inicio de la corrida y solo los cambios reservados. El coordinador pide un [turno](#turnos-de-pruebas) por ticket. Usa la fila pesada cuando la reserva incluye código .NET y la de pruebas dirigidas para el resto. Si otra sesión modifica una ruta reservada, coordiná con su dueño antes de continuar.
 
 En una devolución, `rojo` ejecuta solo los archivos de prueba nuevos o modificados en esta vuelta sobre la implementación devuelta completa. Si hubo rojo en la entrega anterior, hace falta otro en esta vuelta. El rojo conserva el commit donde falló la prueba. Un cambio posterior de C# o TypeScript en otra carpeta fuera de las rutas reservadas, contratos y migraciones permite verificar la corrección en la base nueva sin repetir el rojo. La entrega exige la misma prueba y el verde vigente. La verificación nueva incluye todo el cambio. Nunca reapliques el parche encima del trabajo local ni restaures un comprobante anterior. Si el contenido ya cambió desde la revisión, coordiná antes de editar.
 
@@ -131,6 +131,31 @@ El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar 
 ```bash
 node --test "scripts/arneses/coordinador/*.test.mjs"
 ```
+
+## Turnos de pruebas
+
+Ejecutá desde el back principal con Node 24 del proyecto. Pasá un paso por llamada. El carril reconoce el comando y comparte los turnos entre chats mediante SQLite local de Node en `.local/copias/`. No guarda los argumentos del comando.
+
+```powershell
+node scripts/arneses/carril.mjs estado-fila
+node scripts/arneses/carril.mjs fila --dir <copia> "dotnet build ArquitecturaBaseMultitenant.slnx"
+node scripts/arneses/carril.mjs fila --dir <copia-front> "node scripts/recorrido-usuario.mjs --no-build --width=390"
+node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- PhotoViewer.test.tsx"
+```
+
+| Turno | Simultáneos | Uso |
+|---|---:|---|
+| Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET. |
+| Recorrido | 1 | `recorrido-usuario.mjs --no-build` con su propio entorno. Pedí un turno por ancho para conservar la sesión y liberar el entorno entre pasadas. |
+| Visual | 1 | Galerías aisladas (`capturar-etapa.mjs`, `capturas-manual-funciones.mjs`, `visor.mjs`). Usá un puerto distinto de Aspire. |
+| Rápida | 2 | Archivos de prueba explícitos de Node o Vitest, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |
+| Exclusiva | 1 | E2E real, comandos encadenados o sin clasificar. Ocupan pesada y recorrido juntos. |
+
+Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas. El back y front hermanos de la misma aplicación cuentan como una sola copia. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar.
+
+El orden es el de llegada para cada recurso. Usá `fila --prioridad alta` para un bloqueo puntual. A los dos minutos, un turno normal obtiene la misma prioridad y conserva su orden original. `--espera-ms 600000` permite limitar la espera a diez minutos. Por defecto son tres horas para la consola y diez minutos para un ticket. El vencimiento solo retira al que espera. Si un proceso termina, el próximo solicitante recupera su lugar una vez que también terminó el hijo registrado.
+
+`estado-fila` informa PID, tipo, segundos de espera o ejecución y copia. Durante una actualización también figura el dueño del candado anterior. Los lanzadores que ya estaban esperando con la versión anterior conservan su lógica hasta terminar. No borres candados ni dupliques una corrida activa.
 
 ## Cómo reproducir el piloto de Excel
 
@@ -167,7 +192,7 @@ node scripts/arneses/arnes.mjs --instalar                       # copia las skil
 | `--fusionar` | si todo verificó, trae el commit de la copia a la rama actual con `git fetch` y `git merge --ff-only FETCH_HEAD`, sin crear una rama; si la rama avanzó desde el corte, no fusiona y lo dice |
 | `--sin-aislar` | no evita la config del usuario (para medir cuántos tokens cuesta cargarla) |
 
-Los tests (`node --test "scripts/arneses/**/*.test.mjs"`) usan solo `realinear-docs/fixtures/`, repos de git temporales y ejecutables falsos de `claude` y `codex`: no leen el repo real ni llaman a un modelo. Ahí corre también `conductor.test.mjs`, que prueba el [conductor de etapas](../../docs/guides/conducir-una-etapa.md) con agentes falsos. Al lado del conductor viven dos herramientas suyas ([ADR 0071](../../docs/decisions/0071-conductor-en-carriles.md)): `carril.mjs` crea las copias de los carriles del back, entrega sus commits encima de main y ordena la fila pesada, y `verificar.mjs` corre el build y los tests del back mostrando solo lo que falla.
+Los tests (`node --test "scripts/arneses/**/*.test.mjs"`) usan solo `realinear-docs/fixtures/`, repos de git temporales y ejecutables falsos de `claude` y `codex`: no leen el repo real ni llaman a un modelo. Ahí corre también `conductor.test.mjs`, que prueba el [conductor de etapas](../../docs/guides/conducir-una-etapa.md) con agentes falsos. Al lado del conductor viven dos herramientas suyas ([ADR 0071](../../docs/decisions/0071-conductor-en-carriles.md)): `carril.mjs` crea las copias de los carriles del back, entrega sus commits encima de main y asigna turnos a los procesos, y `verificar.mjs` corre el build y los tests del back mostrando solo lo que falla.
 
 ### Una corrida
 

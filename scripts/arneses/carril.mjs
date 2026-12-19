@@ -6,9 +6,8 @@
  *   node scripts/arneses/carril.mjs preparar <copia>     clona main en la copia, o la pone al día si ya existe
  *   node scripts/arneses/carril.mjs actualizar <copia>   trae a la copia lo último de main (solo avanza)
  *   node scripts/arneses/carril.mjs entregar <copia>     pone los commits de la copia encima de main, de a un carril por vez
- *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] "<comando>"
- *                                                       corre el comando cuando la fila pesada está libre, en <carpeta>
- *                                                       si se pasa (una copia de la verificación de una etapa, por ejemplo)
+ *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] "<comando>"
+ *   node scripts/arneses/carril.mjs estado-fila         muestra turnos activos y pendientes
  *   node scripts/arneses/carril.mjs limpiar <prefijo>    borra las copias que empiezan así y ya entregaron todo
  *
  * Las rutas de las copias son relativas a la raíz de main. Sale 0 si anduvo; 2 si la copia no está lista (cambios
@@ -19,6 +18,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { conTurno, copiaDe, estadoFila, tipoDeComando, vivo } from './fila.mjs';
 
 const DISCO_MINIMO = 15 * 1024 ** 3;
 const CONFIG_QUE_SE_COPIA = /^(user\.name|user\.email|core\.autocrlf|core\.eol|core\.safecrlf|core\.longpaths|core\.hookspath)=/i;
@@ -92,22 +92,19 @@ export function actualizar(copia) {
   return `Copia al día con main: ${git(copia, ['log', '-1', '--format=%h %s']).salida}.`;
 }
 
-function vivo(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-}
-
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Un candado entre procesos: una carpeta en .local/copias/ que se crea de forma atómica. Si su dueño murió o pasó
- * el vencimiento, se toma igual.
- */
-export async function conCandado(main, nombre, fn, { esperaMaxima = 3 * 3600_000, vence = 3 * 3600_000, cadaCuanto = 3000, avisar = () => {} } = {}) {
+// Conservar el candado físico de las pesadas para convivir con procesos del carril anterior.
+// Las reservas de tickets y las entregas siguen siendo independientes de las pruebas.
+export function conCandado(main, nombre, fn, opciones = {}) {
+  if (nombre !== 'pesada') return candadoLocal(main, nombre, fn, opciones);
+  const inicio = Date.now();
+  return conTurno(main, opciones.tipo ?? 'pesada', registrar => candadoLocal(main, nombre, () => fn(registrar), {
+    ...opciones, vence: Infinity, esperaMaxima: (opciones.esperaMaxima ?? 3 * 3600_000) - (Date.now() - inicio),
+  }), opciones);
+}
+
+async function candadoLocal(main, nombre, fn, { esperaMaxima = 3 * 3600_000, vence = 3 * 3600_000, cadaCuanto = 3000, avisar = () => {} } = {}) {
   const base = join(main, '.local', 'copias');
   mkdirSync(base, { recursive: true });
   const dir = join(base, `.candado-${nombre}`);
@@ -180,12 +177,18 @@ export async function entregar(copia, { verificar = VERIFICAR, avisar = () => {}
   }, { esperaMaxima: 30 * 60_000, vence: 30 * 60_000, avisar });
 }
 
-/** Corre un comando pesado (los tests de integración) cuando nadie más lo está haciendo. */
-export function enFila(main, comando, { avisar = () => {}, cwd = process.cwd() } = {}) {
-  return conCandado(main, 'pesada', () => new Promise((res) => {
+export function enFila(main, comando, { cwd = process.cwd(), ...opciones } = {}) {
+  const tipo = tipoDeComando(comando);
+  const turno = { ...opciones, copia: copiaDe(cwd), tipo };
+  const correr = registrar => new Promise((res, rechazar) => {
     const p = spawn(comando, { cwd, shell: true, stdio: 'inherit', windowsHide: true });
-    p.on('exit', (codigo) => res(codigo ?? 1));
-  }), { avisar });
+    p.once('error', rechazar);
+    p.once('close', (codigo) => res(codigo ?? 1));
+    if (p.pid) registrar(p.pid);
+  });
+  return tipo === 'pesada' || tipo === 'exclusiva'
+    ? conCandado(main, 'pesada', correr, turno)
+    : conTurno(main, tipo, correr, turno);
 }
 
 /** Borra las copias de un prefijo. Una copia con commits sin entregar o cambios sin commitear no se borra, salvo forzar. */
@@ -228,24 +231,38 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
       const i = resto.indexOf('--verificar');
       const r = await entregar(rutaDeCopia(main, resto[0]), { verificar: i >= 0 ? resto[i + 1] : VERIFICAR, avisar: escribir });
       escribir(r.mensaje);
+    } else if (orden === 'estado-fila') {
+      const filas = estadoFila(main);
+      if (!filas.length) escribir('Sin turnos.');
+      for (const f of filas) {
+        const estado = f.inicio ? 'ejecutando' : 'esperando';
+        const segundos = Math.floor((Date.now() - (f.inicio ?? f.desde)) / 1000);
+        escribir(`#${f.id} PID ${f.pid} · ${f.tipo}${f.alta ? ' alta' : ''} · ${estado} ${segundos} s · ${f.copia}`);
+      }
     } else if (orden === 'fila' && resto.length) {
       // El candado es el de main (el de los carriles) aunque el comando corra en otra carpeta, como las copias de la
       // verificación de una etapa, que son de otro repo. Un -- adelante se ignora.
-      const partes = resto.filter((x, i) => !(x === '--' && i === 0));
-      let dir = cwd;
-      if (partes[0] === '--dir') {
-        dir = resolve(cwd, partes[1] || '');
-        if (!partes[1] || !existsSync(dir)) throw new ErrorDeCarril(1, `No existe la carpeta de --dir: ${partes[1] || '(falta)'}`);
-        partes.splice(0, partes[2] === '--' ? 3 : 2);
+      const partes = [...resto];
+      const opciones = { cwd, avisar: escribir };
+      while (partes[0]?.startsWith('--')) {
+        const opcion = partes.shift();
+        if (opcion === '--') break;
+        const valor = partes.shift();
+        if (opcion === '--dir') {
+          if (!valor || !existsSync(resolve(cwd, valor))) throw new ErrorDeCarril(1, 'No existe la carpeta de --dir: '+(valor || '(falta)'));
+          opciones.cwd = resolve(cwd, valor);
+        } else if (opcion === '--prioridad' && ['alta', 'normal'].includes(valor)) opciones.alta = valor === 'alta';
+        else if (opcion === '--espera-ms' && /^[1-9]\d*$/.test(valor) && Number.isSafeInteger(Number(valor))) opciones.esperaMaxima = Number(valor);
+        else throw new ErrorDeCarril(1, 'Opción de fila inválida: '+opcion);
       }
       if (!partes.length) throw new ErrorDeCarril(1, 'Falta el comando de la fila.');
-      return await enFila(main, partes.join(' '), { avisar: escribir, cwd: dir });
+      return await enFila(main, partes.join(' '), opciones);
     } else if (orden === 'limpiar' && resto[0]) {
       const r = limpiar(main, resto[0], { forzar: resto.includes('--forzar') });
       escribir(`Borradas: ${r.borradas.join(', ') || 'ninguna'}.${r.quedan.length ? `\nQuedan:\n${r.quedan.join('\n')}` : ''}`);
       return r.quedan.length ? 2 : 0;
     } else {
-      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] "<comando>" · limpiar <prefijo> [--forzar]');
+      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] "<comando>" · estado-fila · limpiar <prefijo> [--forzar]');
       return 1;
     }
     return 0;

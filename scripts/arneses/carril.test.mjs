@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { actualizar, conCandado, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
+import { conTurno, copiaDe } from './fila.mjs';
 
 // Repos de git temporales: nada toca el repo real.
 function git(cwd, ...args) {
@@ -161,6 +162,25 @@ test('carril: limpiar borra solo lo entregado, y el CLI devuelve sus códigos', 
   } finally {
     r.borrar();
   }
+});
+
+test('carril: muestra una espera con prioridad sin exponer el comando y respeta el plazo', async t => {
+  const r = repoMain();
+  t.after(r.borrar);
+  const mensajes = [];
+  const cli = (...args) => ejecutar(args,{cwd:r.main, escribir: mensaje => mensajes.push(mensaje)});
+  await conTurno(r.main,'visual',async () => {
+    const turno = cli('fila','--prioridad','alta','--espera-ms','200','node visor.mjs dato-privado');
+    await cli('estado-fila');
+    assert.match(mensajes.join('\n'),/visual alta · esperando/);
+    assert.doesNotMatch(mensajes.join('\n'),/dato-privado/);
+    assert.equal(await turno,1);
+    assert.match(mensajes.at(-1),/agotó la espera/);
+  },{copia:copiaDe(r.main)});
+  assert.equal(await cli('estado-fila'),0);
+  assert.equal(mensajes.at(-1),'Sin turnos.');
+  for(const opt of [['--prioridad','otra'],['--espera-ms','-1'],['--espera-ms','0']])
+    assert.equal(await cli('fila',...opt,OK),1);
 });
 
 test('carril: la fila corre el comando en --dir con el candado de main, e ignora un -- adelante', async () => {

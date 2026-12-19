@@ -9,6 +9,7 @@ import { raizBackPorDefecto } from '../comun/repos.mjs';
 import { preparar } from './cola.mjs';
 import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
+import { estadoFila } from '../fila.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
 import { consumo, resumir } from './metricas.mjs';
@@ -619,8 +620,26 @@ test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar'
   await assert.rejects(ejecutar(['iniciar',key,service]),/sincroniz/i);
 });
 
+test('un ticket de front verifica en su copia con cupo de prueba dirigida', async t => {
+  const { ejecutar, poner, roots } = await entorno(t);
+  const guia = 'back/docs/manual/organizacion/roles.mdx';
+  const imagen = 'back/docs/manual/organizacion/img/roles.jpg';
+  await ejecutar(['iniciar',key,ui,uiTest,guia,imagen]);
+  await poner(ui,'export const a = 3;');
+  await poner(uiTest,'test("a",()=>{});');
+  await poner(guia,'## Paso a paso\nGuardá el nuevo rol.\n<img src="/manual/organizacion/img/roles.jpg" alt="Roles" />\n## Para probar\nComprobá los permisos del rol.');
+  await poner(imagen,Buffer.from([255,216,255,1,255,217]));
+  const tipos = new Set();
+  await ejecutar(['verificar',key],async () => {
+    tipos.add(estadoFila(roots.back)[0]?.tipo);
+    return {codigo:0, stdout:'Tests  2 passed (2)\n# pass 1'};
+  });
+  assert.deepEqual([...tipos],['rapida']);
+  assert.deepEqual(estadoFila(roots.back),[]);
+});
+
 test('verifica los dos repos, exige pruebas y corta si una falla o no ejecuta casos', async t => {
-  const {ejecutar, poner} = await entorno(t);
+  const {ejecutar, poner, roots} = await entorno(t);
   const guia = 'back/docs/manual/organizacion/roles.mdx';
   const forms = 'back/docs/manual/formularios/respuestas.mdx';
   const imagen = 'back/docs/manual/organizacion/img/roles.jpg';
@@ -638,6 +657,7 @@ test('verifica los dos repos, exige pruebas y corta si una falla o no ejecuta ca
   await assert.rejects(ejecutar(['verificar',key], async()=>({codigo:1,stdout:'fallo'})),/fall/i);
   const corridas = [];
   const salida = await ejecutar(['verificar',key],async (cmd) => {
+    assert.equal(estadoFila(roots.back)[0]?.tipo,'pesada');
     corridas.push(cmd.join(' '));
     return {codigo:0, stdout:'total: 2\nfailed: 0\nsucceeded: 2\nskipped: 0\nTests  2 passed (2)\n# pass 1'};
   });

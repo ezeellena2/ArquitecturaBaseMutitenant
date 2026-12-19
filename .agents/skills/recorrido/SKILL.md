@@ -9,7 +9,7 @@ El recorrido hace lo que haría una persona, en el mismo navegador y sin borrar 
 
 ## Qué hacer
 
-1. **Corrélo en el front.** En `../ArquitecturaBaseMutitenantFront`, o en la copia del front de la verificación o de la prueba integral, corré en segundo plano `node scripts/recorrido-usuario.mjs` y esperá a que termine. En una copia, va por la fila pesada, un ancho por llamada: `node scripts/arneses/carril.mjs fila --dir <copia del front> "node scripts/recorrido-usuario.mjs --no-build --width=1440"`, y después `--width=390`, desde el back de siempre.
+1. **Corrélo en el front.** En `../ArquitecturaBaseMutitenantFront`, o en la copia del front de la verificación o de la prueba integral, corré en segundo plano `node scripts/recorrido-usuario.mjs` y esperá a que termine. En una copia, usá el turno de recorrido del back principal, un ancho por llamada para liberar el entorno entre ambos. Conservá la sesión dentro de cada ancho. Ejecutá `node scripts/arneses/carril.mjs fila --dir <copia del front> "node scripts/recorrido-usuario.mjs --no-build --width=1440"`, y después `--width=390`, desde el back de siempre.
    - Si el build del back ya está hecho, agregá `--no-build`.
    - En la verificación de una etapa, agregá `--etapa=<clave>`, la de sus commits (por ejemplo `--etapa=13-campos`): prepara la Dueña con su organización y el operador en Plataforma sin contarlos como pasos, y corre solo los de la etapa. La etapa tiene que estar en `stageJourneys` de `scripts/recorrido-usuario.mjs`; si no está, el script lo dice y no arranca.
    - El script levanta su propio entorno y lo apaga al final.

@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import * as fila from './fila.mjs';
+
+function entorno(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'turnos-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const pausa = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test('reconoce los comandos reales y conserva exclusión para comandos compuestos o desconocidos', () => {
+  for (const [cmd, tipo] of [
+    ['node visor.mjs despues', 'visual'],
+    ['node scripts/capturar-etapa.mjs --casos etapa.json', 'visual'],
+    ['npm test -- CatalogEditorUsedBy.test.tsx -t FieldInUse', 'rapida'],
+    ['node --test scripts/arneses/carril.test.mjs', 'rapida'],
+    ['node --test "scripts/arneses/**/*.test.mjs"', 'pesada'],
+    ['npm test', 'pesada'],
+    ['dotnet build ArquitecturaBaseMultitenant.slnx', 'pesada'],
+    ['dotnet test --project Api.IntegrationTests.csproj --no-build', 'pesada'],
+    ['node scripts/recorrido-usuario.mjs --no-build --width=390', 'recorrido'],
+    ['node scripts/recorrido-usuario.mjs --width=390', 'exclusiva'],
+    ['npm run test:e2e:real', 'exclusiva'],
+    ['node visor.mjs && dotnet build', 'exclusiva'],
+    ['node visor.mjs | npm test', 'exclusiva'],
+    ['npm test -- --coverage', 'pesada'],
+    ['desconocido', 'exclusiva'],
+  ]) assert.equal(fila.tipoDeComando(cmd), tipo, cmd);
+});
+
+test('coexisten una pesada, un recorrido, una visual y dos dirigidas en copias distintas', async t => {
+  const main = entorno(t);
+  let abrir;
+  const puerta = new Promise(resolve => { abrir = resolve; });
+  const entradas = [];
+  const trabajos = ['pesada','recorrido','visual','rapida','rapida','rapida','visual','pesada','recorrido']
+    .map((tipo,i) => fila.conTurno(main, tipo, async () => {
+      entradas.push(i);
+      await puerta;
+    }, { copia: String(i), cadaCuanto: 5 }));
+  try {
+    await pausa(30);
+    assert.deepEqual(entradas, [0,1,2,3,4]);
+    assert.equal(fila.estadoFila(main).filter(f => !f.inicio).length, 4);
+  } finally { abrir(); await Promise.all(trabajos); }
+  assert.equal(entradas.length, 9);
+  assert.deepEqual(fila.estadoFila(main), []);
+});
+
+test('mismo turno de llegada aunque el último consulte más seguido, y exclusión por copia', async t => {
+  const main = entorno(t);
+  const orden = [];
+  const ejecutar = (tipo, copia, cadaCuanto, n) => fila.conTurno(main, tipo,
+    async () => { orden.push(n); await pausa(25); }, { copia, cadaCuanto });
+  await Promise.all([ejecutar('pesada','A',2,1), ejecutar('visual','A',50,2),
+    ejecutar('visual','B',2,3), ejecutar('rapida','C',2,4)]);
+  assert.deepEqual(orden,[1,4,2,3]);
+});
+
+test('prioridad acotada y FIFO al envejecer, sin adelantar una barrera de E2E', () => {
+  const turno = (id,tipo,alta=0) => ({ id, tipo, alta, desde: 10*id, copia:String(id), inicio:null });
+  const a=turno(1,'pesada'), b=turno(2,'pesada',1);
+  assert.equal(fila.puedeEntrar([a,b],b.id,100),true);
+  assert.equal(fila.puedeEntrar([a,b],b.id,180000),false);
+  assert.equal(fila.puedeEntrar([a,turno(3,'exclusiva'),turno(4,'recorrido')],4,100),false);
+});
+
+test('el vencimiento retira al solicitante y jamás al proceso en ejecución', async t => {
+  const main=entorno(t);
+  await fila.conTurno(main,'pesada',async () => {
+    await assert.rejects(fila.conTurno(main,'pesada',assert.fail,{ esperaMaxima:30,cadaCuanto:5 }),/espera/i);
+    assert.equal(fila.estadoFila(main).length,1);
+  });
+  await assert.rejects(fila.conTurno(main,'visual',async () => { throw Error('fallo propio'); }),/fallo propio/);
+  assert.deepEqual(fila.estadoFila(main),[]);
+});
+
+test('un candado anterior vivo bloquea otra pesada aunque sea antiguo, pero permite capturas', async t => {
+  const main=entorno(t);
+  const dir=join(main,'.local','copias','.candado-pesada');
+  mkdirSync(dir,{recursive:true});
+  writeFileSync(join(dir,'dueno.json'),JSON.stringify({pid:process.pid,desde:new Date(0).toISOString()}));
+  const { conCandado } = await import('./carril.mjs');
+  assert.equal(fila.estadoFila(main)[0].pid,process.pid);
+  await assert.rejects(fila.conTurno(main,'recorrido',assert.fail,{esperaMaxima:30,cadaCuanto:5}),/espera/i);
+  await assert.rejects(conCandado(main,'pesada',async () => 1,{esperaMaxima:30,cadaCuanto:5}),/espera/i);
+  assert.equal(await fila.conTurno(main,'visual',async () => 42),42);
+});
+
+test('la copia del front y la del back se protegen como un solo entorno', t => {
+  const main=entorno(t);
+  const rutas=['ArquitecturaBaseMutitenant','ArquitecturaBaseMutitenantFront','otra'];
+  const [back, front, otra] = rutas.map(ruta => {
+    const dir=join(main,ruta);
+    mkdirSync(dir);
+    return fila.copiaDe(dir);
+  });
+  assert.equal(back,front);
+  assert.notEqual(front,otra);
+});
+
+test('procesos independientes: dos cupos, orden de llegada, salida abrupta y limpieza', async t => {
+  const main = entorno(t);
+  const modulo = new URL('./fila.mjs', import.meta.url).href;
+  const script = [
+    'import {conTurno} from '+JSON.stringify(modulo)+';',
+    'await conTurno(process.argv[1], "rapida", async () => {',
+    '  process.send("dentro");',
+    '  await new Promise(r => process.once("message", r));',
+    '  if (process.argv[2] === "abortar") process.exit(17);',
+    '}, { cadaCuanto: 10, esperaMaxima: 8000 });',
+  ].join('\n');
+  function lanzar(modo) {
+    const p=spawn(process.execPath,['--input-type=module','-e',script,main,modo],
+      {stdio:['ignore','ignore','inherit','ipc'],windowsHide:true,timeout:12000});
+    const fin=once(p,'exit');
+    t.after(async () => { if (p.exitCode===null && !p.signalCode) p.kill(); await fin; });
+    return {p, fin, listo:once(p,'message',{ signal:AbortSignal.timeout(9000) })};
+  }
+  const uno=lanzar('abortar');
+  await uno.listo;
+  const dos=lanzar('normal');
+  await dos.listo;
+  const tres=lanzar('normal');
+  for(let i=0;i<200 && fila.estadoFila(main).length<3;i++) await pausa(15);
+  const filas=fila.estadoFila(main);
+  assert.deepEqual(filas.map(f=>!!f.inicio),[true,true,false]);
+  uno.p.send('salir');
+  assert.equal((await uno.fin)[0],17);
+  await tres.listo;
+  assert.deepEqual(fila.estadoFila(main).map(f=>f.pid),[dos.p.pid,tres.p.pid]);
+  for(const hijo of [dos,tres]) {
+    hijo.p.send('salir');
+    assert.equal((await hijo.fin)[0],0);
+  }
+  assert.deepEqual(fila.estadoFila(main),[]);
+});

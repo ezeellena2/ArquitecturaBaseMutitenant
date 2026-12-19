@@ -1,0 +1,134 @@
+// Turnos entre procesos del mismo checkout. SQLite de Node solo arbitra la admisión
+// y la salida. No hay transacciones abiertas durante las pruebas ni se guardan comandos.
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { setTimeout as pausa } from 'node:timers/promises';
+
+const capacidad = { pesada: 1, recorrido: 1, visual: 1, rapida: 2 };
+const recursos = tipo => tipo === 'exclusiva' ? ['pesada', 'recorrido'] : [tipo];
+const promocion = 120_000;
+
+export function tipoDeComando(comando) {
+  const cmd = comando.trim().replaceAll('\\', '/');
+  if (/[&|;<>\r\n]/.test(cmd)) return 'exclusiva';
+  if (/^node (?:\.\/)?scripts\/recorrido-usuario\.mjs(?: |$)/.test(cmd))
+    return /(?:^| )--no-build(?: |$)/.test(cmd) ? 'recorrido' : 'exclusiva';
+  if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|scripts\/capturas-manual-funciones|visor)\.mjs(?: |$)/.test(cmd))
+    return 'visual';
+  if (/^(?:npm (?:run )?test|npx vitest run|node --test)(?: |$)/.test(cmd)) {
+    const dirigida = /(?:^| )["']?[^ ]+\.(?:test|spec)\.[cm]?[jt]sx?["']?(?: |$)/.test(cmd);
+    return dirigida && !/[?*]/.test(cmd) ? 'rapida' : 'pesada';
+  }
+  if (/^dotnet test /.test(cmd) && /UnitTests\.csproj/.test(cmd) && / --no-build /.test(cmd)
+      && / --filter-(?:class|method) [^\s*]+/.test(cmd)) return 'rapida';
+  if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|lint|contracts:check)))(?: |$)/.test(cmd))
+    return 'pesada';
+  return 'exclusiva';
+}
+
+export function copiaDe(dir) {
+  const real = realpathSync.native(dir);
+  // Ambos repos de un entorno E2E comparten AppHost, archivos de build y puertos.
+  const ruta = /^(?:ArquitecturaBaseMul?titenant(?:Front)?|back|front)$/i.test(basename(real)) ? dirname(real) : real;
+  return process.platform === 'win32' ? ruta.toLowerCase() : ruta;
+}
+
+function prioridad(t, ahora) {
+  return t.alta || ahora - t.desde >= promocion ? 0 : 1;
+}
+
+// Un turno reserva su lugar en cada recurso que necesita. Los trabajos de
+// copias y recursos independientes pueden entrar aunque el primero siga esperando.
+export function puedeEntrar(turnos, id, ahora) {
+  const turno = turnos.find(t => t.id === id);
+  const antes = turnos.filter(t => t.id !== id && (t.inicio !== null ||
+    prioridad(t, ahora) < prioridad(turno, ahora) ||
+    (prioridad(t, ahora) === prioridad(turno, ahora) && t.id < id)));
+  if (turno.copia && antes.some(t => t.copia === turno.copia)) return false;
+  return recursos(turno.tipo).every(r =>
+    antes.filter(t => recursos(t.tipo).includes(r)).length < capacidad[r]);
+}
+
+export function vivo(pid) {
+  try { process.kill(pid, 0); return true; }
+  catch (e) { return e.code === 'EPERM'; }
+}
+
+// Durante una actualización todavía puede haber un proceso del carril viejo.
+// Si hay un dueño antiguo, no sabemos si está usando Aspire o compilando.
+function anterior(main, filas) {
+  try {
+    const { pid, desde } = JSON.parse(readFileSync(join(main,'.local','copias','.candado-pesada','dueno.json'),'utf8'));
+    if (filas.some(t => t.pid === pid && t.inicio && recursos(t.tipo).includes('pesada')) || !vivo(pid)) return [];
+    return [{ id:0, pid, desde:Date.parse(desde), inicio:Date.parse(desde), tipo:'exclusiva', copia:'carril anterior' }];
+  } catch (e) {
+    if (e.code === 'ENOENT' || e instanceof SyntaxError) return [];
+    throw e;
+  }
+}
+
+function abrir(main) {
+  const dir = join(main, '.local', 'copias');
+  mkdirSync(dir, { recursive: true });
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const db = new DatabaseSync(join(dir, '.turnos.sqlite'), { timeout: 5000 });
+  try {
+    db.exec('CREATE TABLE IF NOT EXISTS turnos (id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER, hijo INTEGER, tipo TEXT, copia TEXT, alta INTEGER, desde INTEGER, inicio INTEGER)');
+    return db;
+  } catch (err) { db.close(); throw err; }
+}
+
+function transaccion(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const filas = db.prepare('SELECT * FROM turnos ORDER BY id').all();
+    const vigentes = filas.filter(t => {
+      if (vivo(t.pid) || (t.hijo && vivo(t.hijo))) return true;
+      db.prepare('DELETE FROM turnos WHERE id=?').run(t.id);
+      return false;
+    });
+    const resultado = fn(vigentes);
+    db.exec('COMMIT');
+    return resultado;
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+}
+
+export function estadoFila(main) {
+  const db = abrir(main);
+  try { return transaccion(db, filas => [...anterior(main,filas), ...filas]); }
+  finally { db.close(); }
+}
+
+export async function conTurno(main, tipo, trabajo, {
+  copia = '', alta = false, esperaMaxima = 3 * 3600_000, cadaCuanto = 350, avisar = () => {},
+} = {}) {
+  if (!['exclusiva', ...Object.keys(capacidad)].includes(tipo)) throw Error('Tipo de fila desconocido');
+  const db = abrir(main);
+  const desde = Date.now();
+  let id;
+  try {
+    id = db.prepare('INSERT INTO turnos(pid,tipo,copia,alta,desde) VALUES(?,?,?,?,?)')
+      .run(process.pid, tipo, copia, Number(alta), desde).lastInsertRowid;
+    let aviso = 0;
+    for (;;) {
+      const entra = transaccion(db, filas => {
+        const ahora = Date.now();
+        if (ahora - desde >= esperaMaxima) throw Error('Se agotó la espera del turno '+id+' ('+tipo+').');
+        if (!puedeEntrar([...anterior(main,filas), ...filas], id, ahora)) return false;
+        db.prepare('UPDATE turnos SET inicio=? WHERE id=?').run(ahora, id);
+        return true;
+      });
+      if (entra) break;
+      if (Date.now() - aviso >= 60_000) {
+        aviso = Date.now();
+        avisar('Esperando turno '+id+' ('+tipo+'), '+Math.floor((aviso-desde)/1000)+' s. Consultá carril.mjs estado-fila.');
+      }
+      await pausa(Math.min(cadaCuanto, Math.max(1, desde + esperaMaxima - Date.now())));
+    }
+    if (aviso) avisar('Turno '+id+' ('+tipo+') después de '+Math.floor((Date.now()-desde)/1000)+' s.');
+    return await trabajo(pid => db.prepare('UPDATE turnos SET hijo=? WHERE id=?').run(pid,id));
+  } finally {
+    try { if (id) db.prepare('DELETE FROM turnos WHERE id=?').run(id); }
+    finally { db.close(); }
+  }
+}

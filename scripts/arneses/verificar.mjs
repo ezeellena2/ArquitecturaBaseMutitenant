@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { conCandado, raizDe } from './carril.mjs';
+import { copiaDe } from './fila.mjs';
 
 const SOLUCION = 'ArquitecturaBaseMultitenant.slnx';
 export const RAPIDOS = ['Domain.UnitTests', 'Application.UnitTests', 'ArchitectureTests'];
@@ -146,7 +147,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
     }
     return codigoFinal;
   };
-  return o.integracion ? conCandado(raizDeLaFila(raiz), 'pesada', todo, { avisar: escribir }) : todo();
+  return o.integracion ? conCandado(raizDeLaFila(raiz), 'pesada', todo, { copia: copiaDe(raiz), avisar: escribir }) : todo();
 }
 
 function correrDotnet(args, cwd) {
