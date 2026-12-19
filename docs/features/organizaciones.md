@@ -2,6 +2,8 @@
 
 **Revisado:** 2026-12-13
 
+**Cierre visual de Usuarios · Decisión 329.** [U15 y M18](../plans/formularios/v7b-usuarios.md#cierre-visual-de-usuarios) requieren confirmar la quita de una empresa y conservar los demás vínculos. La versión actual de la ficha guarda al seleccionar la acción. Adaptación prevista en F3.
+
 **Diseño V7B.** [Marco aprobado en Genérico](../plans/formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Usuarios se revisa con Administración y Gestión de usuarios visibles en escritorio. En celular se entra desde Más. Mantener el contexto de la lista al volver de la consulta o la edición. La adopción en aplicación queda pendiente.
 
 **Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). En Miembros y Cuentas se distingue una entrega sin confirmar de la aceptación de la invitación. El rol de empresa y los permisos de operador conservan sus límites. La adaptación de estas listas está pendiente.

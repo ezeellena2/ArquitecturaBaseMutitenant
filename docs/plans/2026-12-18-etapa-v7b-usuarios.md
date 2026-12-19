@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
 
+**Cierre visual aprobado · 19/12/2026.** [Decisión 329](formularios/v7b-usuarios.md#cierre-visual-de-usuarios). La aprobación de diseño de Usuarios en Genérico habilita el recorrido visual V7C. F3 debe adaptar la aplicación a las referencias 325, 328 y 329 antes de considerar el piloto listo.
+
 **F1 · Marco aprobado el 19/12/2026.** [Decisión 328](formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Usar los casos 10 a 14 y 24 al comparar U01 a U30. Mantener I01 e I08 para la barra de Plataforma. Es un control del piloto y conserva el orden de V7C a V7H.
 
 **Diseño actualizado el 18/12/2026.** Para F3 y la comparación visual usar la [decisión de lista compacta](formularios/v7b-usuarios.md#referencia-visual-aprobada-el-18122026). Comparar consulta rápida y edición por separado. V2A y V6A conservan las situaciones adicionales. El piloto previo sirve de contraste. La aprobación visual deja pendiente la adaptación de la aplicación.
@@ -50,6 +52,9 @@ Aplicar I01 e I08 en BottomNav y las muestras de galería. Probar cinco destinos
 Ampliar UsersPage y UserDetailPage con U30. Cotejar las dos acciones de invitación con users.invite. Dar de baja y editar siguen bajo users.manage. Probar las cuatro combinaciones y estados de la invitación.
 
 ### F3 · Lista y ficha (R)
+
+En `UserDetailPage.tsx` la quita de una empresa aún guarda al seleccionar. Para U15 y M18 probar primero en `UserDetailPage.test.tsx` apertura y cancelación sin escritura, confirmación por identidad y versión con un solo guardado, preservación de otras asignaciones, rechazo concurrente, vuelta del foco y resultado visible sobre el pie. Mantener U14 separado.
+
 
 Aplicar los patrones de [V7A](formularios/v7a-modernizacion-visual.md) a UsersPage, columns y UserDetailPage. Conservar la tarjeta anterior para otros consumidores. Verificar con los tests homónimos, app.test.tsx y lists.test.tsx.
 

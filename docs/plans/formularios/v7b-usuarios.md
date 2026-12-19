@@ -24,7 +24,15 @@ Decisión 328 del 19/12/2026. En Genérico se aprueba el recorrido de 37 situaci
 
 Para F1 y F3 superponer los casos 10 a 14 sobre Usuarios-Compacta y M-Usuarios-Compacta. Comparar con 24 para lectura sola. Al entrar a la edición mantener Administración y Gestión de usuarios. Desde una ficha abierta directamente volver al listado del acceso vigente. Contrastar 30, 35 y 36 para la barra inferior. El selector de escenarios de revisión queda fuera del producto.
 
-La decisión fija la composición del marco. La lista y las operaciones siguen 325 y U30. Los 29 estados de V2A y V6A y sus variantes de permisos se revisan juntos. La aprobación del marco deja pendientes la decisión sobre esa composición final y las pruebas de la aplicación con todas las marcas.
+La decisión fija la composición del marco. La lista y las operaciones siguen 325 y U30.
+
+### Cierre visual de Usuarios
+
+Decisión 329 del 19/12/2026. Se aprueban 53 situaciones en Genérico, escritorio y celular. El índice de referencia es `docs/design/estudio/V7A/piloto.md` del front. U01 a U29 combinan las cuatro parejas de origen con el marco y la consulta compacta. U30A a U30D separan lectura, invitación, gestión y ambas facultades. M1 a M20 cubren consulta, acciones, filtros, regreso, revocación de acceso, conflicto, propuesta del Asistente y aportes de WhatsApp y Formularios.
+
+**Quita de empresa, U15 y M18.** En la ficha de Usuarios, elegir la acción abre una confirmación con persona, empresa y efecto. Conservar las otras asignaciones, también las inactivas, y la pertenencia a la organización. Cancelar, cerrar o pulsar Escape conserva la ficha y el foco sin enviar. Al confirmar revalidar autorización, versión y vínculo, impedir doble envío y usar el guardado existente. Tras el éxito mostrar la ficha actualizada y el aviso por encima de las acciones. Ante conflicto o pérdida del permiso, evitar éxito local y reintento automático. Separar de U14, que afecta la organización. La decisión se limita a esta ficha.
+
+El alta del piloto usa correo. U27 muestra una invitación existente por teléfono. M19 requiere el aporte de WhatsApp y permiso para invitar. M20 corresponde a la pestaña Datos de Formularios con acceso de gestión. No se agregan operaciones, rutas ni canales. La aplicación sigue pendiente de adaptación y pruebas en las cuatro marcas.
 
 ### Referencia visual aprobada el 18/12/2026
 

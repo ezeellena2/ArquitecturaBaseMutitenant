@@ -6,6 +6,8 @@
 
 **Marco de los tres accesos.** [Decisión 328](formularios/v7b-usuarios.md#marco-de-navegación-aprobado). Aprobado en Genérico para escritorio y celular. Cada familia se revisa en su ruta con el espacio real de navegación. Las composiciones de listas simplificadas siguen vigentes para el contenido.
 
+**Usuarios de Organización.** [Cierre visual V7B](formularios/v7b-usuarios.md#cierre-visual-de-usuarios) aprobado en Genérico. V7C sigue en diseño con sus 25 parejas. El inventario conserva 491 parejas y las verificaciones de producto siguen pendientes.
+
 ## Alcance y orden
 
 El objetivo es que una persona pueda reconocer qué está revisando, qué cambia y qué puede hacer en el acceso actual, desde el teléfono y desde escritorio. El modelo inicial es [Suscribirme](2026-12-16-modulos-diseno.md#suscribirme-combinado). La tarjeta responde al precio, los iconos a los beneficios y el calendario a las fechas. Usar cada recurso solo cuando la tarea tenga esa necesidad.
