@@ -1,3 +1,4 @@
+import hashlib
 import os
 from pathlib import Path
 import tempfile
@@ -9,6 +10,29 @@ import limpiar_local as cleaner
 
 
 class QueueTests(unittest.TestCase):
+    @patch("limpiar_local.psutil.process_iter")
+    def test_front_dev_server_protects_implicit_vite_caches(self, processes):
+        process = unittest.mock.Mock(pid=-1, info={"cwd": str(cleaner.FRONT.parent),
+                                                   "cmdline": ["node", "scripts/capturas-manual-funciones.mjs"]})
+        processes.return_value = [process]
+        self.assertTrue(cleaner.in_use(cleaner.FRONT, cleaner.FRONT / "vite-manual", cleaner.process_paths()))
+
+    @patch("limpiar_local.subprocess.run")
+    def test_front_uses_backend_queue_and_keeps_front_reservations(self, run):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ArquitecturaBaseMutitenantFront/.local"
+            root.mkdir(parents=True)
+            self.enterContext(patch.object(cleaner, "FRONT", root))
+            self.enterContext(patch.object(cleaner, "ROOT", Path(tmp) / "back/.local"))
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"Sin turnos."
+            self.assertFalse(cleaner.busy(root))
+            self.assertEqual(run.call_args.kwargs["cwd"], cleaner.ROOT.parent)
+            db = root / "copias/.turnos.sqlite"
+            db.parent.mkdir()
+            db.write_bytes(b"invalida")
+            self.assertTrue(cleaner.busy(root))
+
     @patch("limpiar_local.subprocess.run")
     def test_waiting_turn_protects_its_copy_and_query_failure_protects_everything(self, run):
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,6 +140,65 @@ class CleanupTests(unittest.TestCase):
         self.clean()
         self.assertTrue(log.exists())
         self.assertTrue(self.modules.exists())
+
+    def test_front_removes_only_known_caches_and_skips_visual_reviews(self):
+        self.enterContext(patch.object(cleaner, "FRONT", self.root))
+        cache = self.root / "vite-manual/deps"
+        cache.mkdir(parents=True)
+        (cache / "_metadata.json").touch()
+        (cache / "bundle.js").touch()
+        (self.modules / ".package-lock.json").unlink()
+        vitest = self.modules / ".vitest-cache"
+        vitest.mkdir()
+        (vitest / "result").touch()
+        (self.modules / "manual.js").touch()
+        preserved = self.root / "ms-tour-review/v1/node_modules/.vite"
+        preserved.mkdir(parents=True)
+        (preserved / "keep").touch()
+        self.clean()
+        self.assertFalse(cache.exists())
+        self.assertFalse(vitest.exists())
+        self.assertTrue((self.modules / "manual.js").exists())
+        self.assertTrue((preserved / "keep").exists())
+
+    def test_deletes_only_reproducible_stage_archives(self):
+        archive = self.root / "e23-front.tar"
+        archive.write_bytes(b"52 comment=" + b"a" * 40 + b"\n")
+        other = self.root / "respaldo.tar"
+        other.write_bytes(archive.read_bytes())
+        with patch.object(cleaner, "archive_hash", return_value=b"otro"):
+            self.clean()
+        self.assertTrue(archive.exists())
+        with patch.object(cleaner, "archive_hash", return_value=hashlib.sha256(archive.read_bytes()).digest()):
+            self.clean()
+        self.assertFalse(archive.exists())
+        self.assertTrue(other.exists())
+
+    def test_only_removes_complete_design_duplicates_in_old_unversioned_stage_copies(self):
+        self.enterContext(patch.object(cleaner, "FRONT", self.root))
+        copy = self.root / "e25-prueba"
+        design = copy / "docs/design"
+        design.mkdir(parents=True)
+        (copy / "package-lock.json").touch()
+        (copy / "src").mkdir()
+        (copy / "src/local.ts").write_text("edición pendiente")
+        image = design / "foto.png"
+        image.write_bytes(b"original")
+        with patch.object(cleaner, "design_hashes", return_value={"foto.png": hashlib.sha256(b"original").digest()}):
+            cleaner.clean(self.root, time.time() + 3 * 86400, True)
+            self.assertTrue(image.exists())
+            (copy / ".git").mkdir()
+            self.clean()
+            self.assertTrue(image.exists())
+            (copy / ".git").rmdir()
+            new = design / "nueva.png"
+            new.write_bytes(b"cambio local")
+            self.clean()
+            self.assertTrue(image.exists())
+            new.unlink()
+            self.clean()
+            self.assertFalse(design.exists())
+            self.assertTrue((copy / "src/local.ts").exists())
 
     def test_skips_protected_areas_and_links(self):
         external = self.root.parent / "externo"

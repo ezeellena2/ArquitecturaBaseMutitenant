@@ -28,9 +28,12 @@ Activa los hooks en el back y en el front si está al lado. Con `pwsh scripts/ho
 
 La tarea independiente `ArquitecturaBase · limpiar .local` corre a las 04:10 con la sesión de Windows abierta. Si la PC está apagada, se ejecuta cuando vuelve a estar disponible. Usa Python 3.12 o superior para Windows con `psutil` y el Node del proyecto. No se instala con los hooks.
 
-Desde el back, `python -B scripts/hooks/limpiar_local.py` muestra qué se puede quitar. Con `--aplicar` elimina las salidas de .NET 10 y las dependencias npm del front en copias sin cambios durante 48 horas. También limpia logs sueltos de etapas, bloques y verificaciones después de siete días.
+Desde el back, `python -B scripts/hooks/limpiar_local.py` muestra qué se puede quitar en las dos carpetas `.local`. Usá `--repo front` o `--repo back` para revisar una sola. Con `--aplicar` ejecuta la limpieza.
 
-La limpieza consulta la fila, las reservas y los procesos. Omite las copias con enlaces, las áreas de coordinación y las entregas. Para proteger una copia entre sesiones, creá un archivo vacío `.conservar` en su raíz. No elimina repositorios, parches ni respaldos. Las pruebas usan carpetas temporales y se corren con `python -B scripts/hooks/test_limpiar_local.py`.
+- Tras 48 horas sin cambios, limpia salidas de .NET 10, dependencias npm de las copias y cachés de Vite y Vitest.
+- Tras siete días, limpia logs sueltos y archivos de etapa `.tar` que Git puede reproducir byte por byte. En copias de etapa del front sin `.git` también compara `docs/design` con el historial. Solo quita ese duplicado si coinciden todos los nombres y contenidos. Se conserva el original del repositorio y se excluyen las capturas de revisión de `ms-tour-review`.
+
+La limpieza consulta la fila compartida del back, la fila local del front, las reservas y los procesos. Omite las copias con enlaces, las áreas de coordinación y las entregas. Para proteger una copia entre sesiones, creá un archivo vacío `.conservar` en su raíz. No elimina repositorios, parches ni respaldos. Las pruebas usan carpetas temporales y se corren con `python -B scripts/hooks/test_limpiar_local.py`.
 
 ## Lo que no cubre
 
