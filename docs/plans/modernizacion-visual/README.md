@@ -1,0 +1,18 @@
+# Modernización visual
+
+Diseños transversales, navegación y adopción por pantalla.
+
+| Trabajo | Tareas | Especificación |
+|---|---|---|
+| V7A · Plan progresivo de modernización del front | [Plan](etapas/v7a-modernizacion-visual/plan.md) | [Spec](etapas/v7a-modernizacion-visual/spec.md) |
+| V7B · Usuarios de Organización | [Plan](etapas/v7b-usuarios/plan.md) | [Spec](etapas/v7b-usuarios/spec.md) |
+
+- [Modernización progresiva de pantallas](plan-maestro.md)
+- [Administración global de Plataforma · Diseño V2D](diseno/administracion-global.md)
+- [Asistente y Campana · Diseño V2G](diseno/asistente-campana.md)
+- [Inicio, navegación y tareas de Plataforma · Diseño V2E](diseno/inicio-navegacion-tareas.md)
+- [WhatsApp de Organización, Mensajes y Asistente · Diseño V3A](diseno/whatsapp-organizacion-mensajes.md)
+- [WhatsApp de Plataforma · Diseño V2F](diseno/whatsapp-plataforma.md)
+- [Modernización visual · Revisión transversal V0 a V4 y preparación de V5 y V6](revision-transversal.md)
+
+[Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)

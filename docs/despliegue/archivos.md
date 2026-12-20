@@ -31,7 +31,7 @@ Por eso el despliegue en la nube espera al adaptador planeado (abajo). Si tenés
 
 ## Lo planeado
 
-Todo esto es **plan** (tarea B3 de la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md)), no existe en el código:
+Todo esto es **plan** (tarea B3 de la [Etapa 10](../plans/despliegue/10-despliegue/plan.md)), no existe en el código:
 
 - **Azure Blob Storage**, nivel Hot LRS, en un contenedor privado, con TLS, cifrado en reposo y la identidad del host con los permisos mínimos. Sin URL públicas ni accesos firmados: las descargas pasan por la Api.
 - **Un solo contenedor sin prefijo por organización.** Las claves siguen opacas; el aislamiento lo da la metadata de cada módulo, con RLS.

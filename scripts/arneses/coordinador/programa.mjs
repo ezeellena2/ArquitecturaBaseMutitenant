@@ -1,4 +1,5 @@
-import { win32, resolve } from 'node:path';
+import { carpeta, claveDeRuta, enRepo, esPlan, esSpec, referencias } from '../comun/planes.mjs';
+import { posix, win32, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { programa } from './etapas.mjs';
@@ -43,6 +44,8 @@ export const avisoPausa = (faltan=pausa) => faltan.length
   ? 'Nuevas reservas en pausa · faltan '+faltan.join(', ')+'. Solo análisis de candidatos.' : '';
 const porTicket = new Map(etapas.flatMap(f=>f.tickets.map(k=>[k,f])));
 export function porSpec(ruta) {
+  const archivo = enRepo(ruta);
+  if (esSpec(archivo)) return etapas.find(f=>f.spec && carpeta(f.spec)===posix.dirname(archivo));
   if (!ruta.startsWith('docs/plans/formularios/') || !ruta.endsWith('.md')) return undefined;
   const nombre = win32.basename(ruta,'.md');
   return etapas.find(f=>f.spec && (nombre===f.spec || nombre.startsWith(f.spec+'-parte-')));
@@ -52,12 +55,21 @@ export function faltanParaTicket(key) {
 }
 
 export function porPlan(ruta) {
-  const archivo = win32.basename(ruta).replace(/\.md$/i,'');
-  const clave = archivo.replace(/^\d{4}-\d\d-\d\d-etapa-/,'');
-  return etapas.find(f=>f.plan===clave);
+  const clave = claveDeRuta(ruta);
+  const archivo = enRepo(ruta);
+  return etapas.find(f=>f.plan===clave && (!esPlan(archivo) || archivo===carpeta(clave)+'/plan.md'));
 }
 
-export function declaraciones(texto, spec) {
+export function declaraciones(texto, spec, plan) {
+  if (plan && esPlan(enRepo(plan))) {
+    const dir = carpeta(spec);
+    // Una línea Spec también puede enlazar revisiones y contratos de referencia.
+    const rutas = referencias(texto,plan).filter(a=>esSpec(a) || /^docs\/plans\/formularios\/[^/]+\.md$/.test(a));
+    const propias = Boolean(dir) && rutas.includes(dir+'/spec.md') &&
+      rutas.every(a=>esSpec(a) && a.startsWith(dir+'/spec'));
+    const nombres = rutas.map(a=>posix.basename(a,'.md').replace(/^spec/,spec));
+    return { propias, nombres };
+  }
   const linea = texto.split(/\r?\n/).find(l=>/\bSpec:/.test(l)) ?? '';
   const nombres = [...linea.matchAll(/\(formularios\/([\w-]+)\.md\)/g)].map(m=>m[1]);
   const propias = nombres.includes(spec) && nombres.every(s=>s===spec || s.startsWith(spec+'-parte-'));
@@ -78,12 +90,12 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   else if (accion==='--plan' && ruta) {
     try {
       const clave = comprobarPlan(ruta);
-      const plan = resolve('docs/plans',win32.basename(ruta));
+      const plan = resolve(carpeta(porPlan(ruta).plan), 'plan.md');
       if (resolve(ruta)!==plan || !existsSync(plan)) throw new Error('Falta el plan registrado en docs/plans');
       const {spec} = porPlan(plan);
       if (spec) {
-        const {propias,nombres} = declaraciones(readFileSync(plan,'utf8'),spec);
-        if (!propias || nombres.some(s=>!existsSync(resolve('docs/plans/formularios',s+'.md'))))
+        const {propias,nombres} = declaraciones(readFileSync(plan,'utf8'),spec,plan);
+        if (!propias || nombres.some(s=>!existsSync(resolve(carpeta(spec),'spec'+s.slice(spec.length)+'.md'))))
           throw new Error('Comprobar la spec de '+clave+' y sus partes');
       }
       console.log('Habilitado '+clave);

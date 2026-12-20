@@ -118,7 +118,7 @@ Antes de decidir pidió investigar, para no tener que rehacer la 12 a la 25 desp
 
 ### 2026-12-16 · Contratación, continuidad y consulta
 
-D1–D7 aprobadas por el usuario. Rigen sobre las formulaciones anteriores. El [contrato de continuidad](../plans/formularios/modulos-y-suscripciones-parte-invariantes.md) define las transiciones y las pruebas.
+D1–D7 aprobadas por el usuario. Rigen sobre las formulaciones anteriores. El [contrato de continuidad](../plans/modulos-y-suscripciones/spec-parte-invariantes.md) define las transiciones y las pruebas.
 
 | Decisión | Conducta aprobada | Motivo |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ El precio se versiona localmente. El adaptador debe demostrar que respeta la pri
 
 ### 2026-12-16 · Suscribirme y checkout alojado
 
-El usuario aprobó [la pantalla combinada](../plans/2026-12-16-modulos-diseno.md#suscribirme-combinado) en las cuatro marcas y ambos tamaños. La organización revisa precio, topes, calendario y condiciones antes de salir. El alta O06 se dirige al checkout individual alojado de Mercado Pago. Se evita capturar la tarjeta en la aplicación y se conserva el consentimiento humano ligado a la cotización. La vuelta del navegador nunca acredita el alta ni un cargo. O07 sigue separado.
+El usuario aprobó [la pantalla combinada](../plans/modulos-y-suscripciones/diseno.md#suscribirme-combinado) en las cuatro marcas y ambos tamaños. La organización revisa precio, topes, calendario y condiciones antes de salir. El alta O06 se dirige al checkout individual alojado de Mercado Pago. Se evita capturar la tarjeta en la aplicación y se conserva el consentimiento humano ligado a la cotización. La vuelta del navegador nunca acredita el alta ni un cargo. O07 sigue separado.
 
 La decisión fija el recorrido deseado. KAN-789 debe demostrar fechas individuales, medios admitidos, recuperación, aviso de precio, abandono y cambio de medio. Si falla una condición, la contratación afectada queda bloqueada. Volver a la captura integrada para el alta requiere revisar el diseño y una nueva decisión. Se conservan D1–D7 y las restricciones de Real.
 

@@ -1,3 +1,4 @@
+import { esSpec } from '../comun/planes.mjs';
 import { posix } from 'node:path';
 import { git } from '../comun/git.mjs';
 import { anclas, enlaces, filasDeTabla, secciones } from '../comun/markdown.mjs';
@@ -66,7 +67,7 @@ function tieneMatriz(texto) {
 
 function revisarEntregables(archivo,antes,despues,salida) {
   const ficha = /^docs\/features\/(?!README\.md$)[^/]+\.md$/.test(archivo);
-  const spec = /^docs\/plans\/formularios\/(?!README\.md$|plantilla\.md$)[^/]+\.md$/.test(archivo);
+  const spec = esSpec(archivo) || /^docs\/plans\/formularios\/(?!hoja-de-ruta\.md$|README\.md$|plantilla\.md$)[^/]+\.md$/.test(archivo);
   if (!ficha && !spec) return;
   const titulos = texto=>secciones(texto ?? '').map(s=>s.titulo);
   const previos = titulos(antes), actuales = titulos(despues);
@@ -99,6 +100,8 @@ function revisarEntregables(archivo,antes,despues,salida) {
 export function revisarDocumento(archivo,antes,despues) {
   const anteriores = antes == null ? new Map() : formato(archivo,antes);
   const salida = [];
+  if (antes == null && /^docs\/plans\/(?!README\.md$|plantilla\.md$|plan-de-desarrollo\.md$)[^/]+\.md$/.test(archivo))
+    salida.push({archivo,linea:1,tipo:'documentacion',aviso:false,real:'Ubicá el documento en docs/plans/<área>/ y enlazalo desde su índice.'});
   for (const [clave,h] of formato(archivo,despues)) {
     if (anteriores.has(clave)) continue;
     if (h.linea === 1) h.linea = primeraDiferencia(antes,despues);

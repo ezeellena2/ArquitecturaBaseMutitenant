@@ -133,15 +133,15 @@ test('el formato distingue fichas, índices, planes, documentos vivos y tareas d
   const {dir,escribir} = await entorno(t);
   await escribir(regla,ficha+'\ntexto'.repeat(54));
   await escribir('docs/rules/README.md','# Índice');
-  await escribir('docs/plans/a.md','# Plan');
-  await escribir('docs/plans/b.md','# Material\n**Estado:** insumo · se retira cuando se apruebe');
+  await escribir('docs/plans/area/a.md','# Plan');
+  await escribir('docs/plans/area/b.md','# Material\n**Estado:** insumo · se retira cuando se apruebe');
   await escribir('docs/manual/a/index.mdx','# Área');
   await escribir('docs/manual/a/tarea.mdx','## Para probar\n\n## Seguí con\nVer la lista.');
   await escribir('docs/manual/a/otra.mdx','## Para probar\nVerificá el resultado.');
   await escribir(guia,'# Guía\n**Estado:** en curso');
   const avisos = await controlar(dir);
   assert.deepEqual(avisos.map(h=>[h.archivo,h.aviso]),[[guia,true],['docs/manual/a/tarea.mdx',false],
-    ['docs/plans/a.md',false],[regla,false]]);
+    ['docs/plans/area/a.md',false],[regla,false]]);
   assert.match(avisos.at(-1).real,/60/);
 });
 
@@ -161,4 +161,12 @@ test('los enlaces nuevos se resuelven en el índice o commit, con anclas, espaci
   await commit();
   await run('add',destino);
   assert.deepEqual(await controlar(dir,['HEAD^','HEAD']),salida);
+});
+
+test('los planes nuevos tienen área y las tres entradas generales siguen disponibles', async () => {
+  const {revisarDocumento} = await import('./documentacion.mjs');
+  const revisar = ruta=>revisarDocumento('docs/plans/'+ruta,null,'# Plan\n\n**Estado:** pendiente').salida;
+  assert.ok(revisar('2026-12-20-etapa-otra.md').some(h=>!h.aviso && h.real.includes('área')));
+  for (const ruta of ['README.md','plantilla.md','plan-de-desarrollo.md','soporte/plan.md'])
+    assert.deepEqual(revisar(ruta),[]);
 });

@@ -1,6 +1,6 @@
 # Despliegue en Azure (plan)
 
-> **Toda esta página es plan.** Hoy no hay imagen de contenedor, Dockerfile, infraestructura como código, scripts de despliegue ni workflow que publique: los únicos workflows son el CI, los bots y la web de la documentación. Lo que sigue es lo decidido y lo planeado en la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md) y sus dos partes, [Arranque, varias copias y nube portable](../plans/2026-10-16-etapa-10-arranque-y-copias.md) y [Borde y bots](../plans/2026-10-16-etapa-10-borde-y-bots.md). Cada paso nombra su tarea.
+> **Toda esta página es plan.** Hoy no hay imagen de contenedor, Dockerfile, infraestructura como código, scripts de despliegue ni workflow que publique: los únicos workflows son el CI, los bots y la web de la documentación. Lo que sigue es lo decidido y lo planeado en la [Etapa 10](../plans/despliegue/10-despliegue/plan.md) y sus dos partes, [Arranque, varias copias y nube portable](../plans/despliegue/10-arranque-y-copias/plan.md) y [Borde y bots](../plans/despliegue/10-borde-y-bots/plan.md). Cada paso nombra su tarea.
 
 El objetivo es una sola imagen con la Api y el front en Azure Container Apps, con Cloudflare delante. El código no usa nada propio de Azure: mudarse a otra nube es escribir otros scripts y un adaptador de archivos.
 
@@ -34,7 +34,7 @@ Costo estimado: unos 45 a 110 USD por mes, a confirmar con la cotización.
 
 ## El borde: Cloudflare
 
-Plan de las tareas B8 a B10 ([borde y bots](../plans/2026-10-16-etapa-10-borde-y-bots.md)), en el plan gratis:
+Plan de las tareas B8 a B10 ([borde y bots](../plans/despliegue/10-borde-y-bots/plan.md)), en el plan gratis:
 
 - **DNS:** el dominio y `*` con el proxy prendido. Universal SSL cubre el dominio y el primer nivel de subdominios, donde viven las organizaciones.
 - **TLS:** modo Full (strict) y «Always Use HTTPS». En el origen, un certificado de Cloudflare Origin CA subido a Container Apps: dura hasta 15 años, y el certificado administrado de Container Apps no cubre `*.dominio`.
@@ -56,7 +56,7 @@ Plan de la decisión P8: la app de Meta de desarrollo queda para desarrollo, y p
 
 ## La restauración
 
-El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y los consumidores de RabbitMQ para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. La recuperación de una sola organización y los traslados son del plan de [almacenamiento híbrido](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
+El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y los consumidores de RabbitMQ para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. La recuperación de una sola organización y los traslados son del plan de [almacenamiento híbrido](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
 
 ## Al lanzar un producto
 
@@ -88,6 +88,6 @@ Aunque se armara la imagen a mano, hoy:
 
 ## Dónde está en el código
 
-- El plan y sus tareas: [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md).
+- El plan y sus tareas: [Etapa 10](../plans/despliegue/10-despliegue/plan.md).
 - Lo que ya existe y sirve al despliegue: [`Program.cs`](../../src/ArquitecturaBaseMultitenant.Api/Program.cs) (validación de roles al arrancar, salud, SPA), [`RuntimeRoleValidator.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/RuntimeRoleValidator.cs), [`QueuesRegistration.cs`](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuesRegistration.cs) y el CI en [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 - Dos versiones conviven en cada despliegue: [ADR 0060](../decisions/0060-dos-versiones-conviven.md).

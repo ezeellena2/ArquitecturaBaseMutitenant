@@ -2,7 +2,7 @@
 
 **Revisado:** 2026-12-16
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Abrir una conversación mantiene el contexto del hilo. Las acciones del equipo dependen de la asignación y del acceso vigente. La adaptación de estas listas está pendiente.
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). Abrir una conversación mantiene el contexto del hilo. Las acciones del equipo dependen de la asignación y del acceso vigente. La adaptación de estas listas está pendiente.
 
 Módulo quitable que conecta los números de WhatsApp de Plataforma y de cada organización con la API Cloud de Meta. Lo usan quienes atienden chats y difusiones en una organización, los operadores de Plataforma con sus consultas y las personas en «Mensajes»; el núcleo lo usa además como canal de códigos, invitaciones y avisos.
 

@@ -1,8 +1,8 @@
 # Módulos y suscripciones
 
-**Diseño aprobado de producto · implementación comercial pendiente.** Hoy Plataforma puede habilitar módulos por organización y administrar el vencimiento de sus concesiones. El sistema combina las distintas fuentes de acceso. La contratación, los cobros y las nuevas consultas que se describen a continuación corresponden a la [etapa MS](../plans/2026-12-16-etapa-ms-modulos-y-suscripciones.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
+**Diseño aprobado de producto · implementación comercial pendiente.** Hoy Plataforma puede habilitar módulos por organización y administrar el vencimiento de sus concesiones. El sistema combina las distintas fuentes de acceso. La contratación, los cobros y las nuevas consultas que se describen a continuación corresponden a la [etapa MS](../plans/modulos-y-suscripciones/plan.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago. La adaptación de estas listas está pendiente.
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago. La adaptación de estas listas está pendiente.
 
 ## Qué ve cada persona
 
@@ -17,7 +17,7 @@ Lucía administra Grupo Delta. Puede tener acceso Personal y trabajar también e
 | Asistente | Consultar con los permisos vigentes y preparar un pedido. La persona confirma una vez en el diálogo de Módulos. |
 | Cliente MCP | Consultas de estado, vigencia y límites autorizadas por la organización, con credencial y alcance de lectura. |
 
-La [matriz de operaciones](../plans/2026-12-16-modulos-matriz-de-operaciones.md) identifica las 31 rutas, la confirmación y la exclusión de cada dato reservado.
+La [matriz de operaciones](../plans/modulos-y-suscripciones/matriz-de-operaciones.md) identifica las 31 rutas, la confirmación y la exclusión de cada dato reservado.
 
 ## Recorrido de una organización
 
@@ -126,8 +126,8 @@ La lectura segura excluye referencias financieras, medios de pago, motivos inter
 
 - El comportamiento vigente de acceso está en [Módulos habilitados](../rules/modulos-habilitados.md), `Domain/Features`, `Application/Services/Features`, `Application/Services/Platform` y `Infrastructure/Features`.
 - La etapa prevé las áreas `Billing` del núcleo, las pantallas de organización y Plataforma y sus contribuciones por interfaces. [Decisiones D1–D7](../decisions/0069-modulos-y-suscripciones.md).
-- [Guía visual y recorrido](../plans/2026-12-16-modulos-diseno.md) y [contrato de integración](../plans/formularios/modulos-y-suscripciones-parte-invariantes.md).
+- [Guía visual y recorrido](../plans/modulos-y-suscripciones/diseno.md) y [contrato de integración](../plans/modulos-y-suscripciones/spec-parte-invariantes.md).
 
 ## Lo verifica
 
-Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. B1–B13 y F1–F9 incorporan las pruebas comerciales de la [matriz](../plans/2026-12-16-modulos-matriz-de-operaciones.md). La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.
+Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. B1–B13 y F1–F9 incorporan las pruebas comerciales de la [matriz](../plans/modulos-y-suscripciones/matriz-de-operaciones.md). La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.

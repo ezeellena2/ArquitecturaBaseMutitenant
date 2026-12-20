@@ -2,7 +2,7 @@
 
 **Estado:** vigente · **Programada:** parcial (E10) · **Aceptada:** 2026-12-15
 
-Implementación por etapas en [E10](../plans/2026-12-15-etapa-10-mensajeria.md). Enmienda [0076](0076-mensajeria-y-trabajos-programados.md) solo para las familias transferidas. Las diez familias usan RabbitMQ desde R3. Los trabajos por calendario siguen con Hangfire.
+Implementación por etapas en [E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md). Enmienda [0076](0076-mensajeria-y-trabajos-programados.md) solo para las familias transferidas. Las diez familias usan RabbitMQ desde R3. Los trabajos por calendario siguen con Hangfire.
 
 ## Enmienda R3 · 17/12/2026
 

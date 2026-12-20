@@ -96,7 +96,7 @@ Las observaciones de su prueba integral, del 19 al 23/11 (traspaso 16, `05-prueb
 - **E14, el Flow:** la ayuda de un número pide la coma en español, con el patrón que nombra primero la coma (`[,.]`) y sin una coma antes de `]` o `}` en ningún texto fijo (O29, 207); un número ambiguo vuelve con su pregunta marcada y nombrada en el mensaje (O30); «1.500,5», con separador de miles, lo frena Meta con su propio mensaje en inglés, coherente con la ayuda «sin separador de miles» (O42); una respuesta de Flow que se pierde no la ve nadie (la persona ve «Respuesta enviada» y la sesión queda pendiente), así que del webhook se guarda lo necesario para diagnosticarla (O49).
 - **Las listas dependientes en el Flow** (94, después del bloque): el tope de 200 de Meta es por valor del campo y para la lista de valores, nunca para el total del catálogo (O31).
 - **E16 y E20, las listas según otra respuesta:** guardar un filtro sin elegir la respuesta se frena en la pantalla y marca solo el combo que falta (O16).
-- **E18 · O21 · KAN-664.** Decisión 324 y [par T22R-Visor](plans/formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22) aprobados. En Respuestas y Mis respuestas identificar la fecha de respuesta. En Chats empresariales indicar la del mensaje si es el único dato fiable. Sin ampliar archivos de Personal. Probar fotos de distinta procedencia y sin metadatos. No atribuir una fecha de captura inferida. [Visor y aceptación](plans/formularios/ampliaciones-traspaso-22.md#visor-de-respuestas).
+- **E18 · O21 · KAN-664.** Decisión 324 y [par T22R-Visor](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) aprobados. En Respuestas y Mis respuestas identificar la fecha de respuesta. En Chats empresariales indicar la del mensaje si es el único dato fiable. Sin ampliar archivos de Personal. Probar fotos de distinta procedencia y sin metadatos. No atribuir una fecha de captura inferida. [Visor y aceptación](plans/traspasos/22/spec.md#visor-de-respuestas).
 - **E20:** el cálculo en vivo lee los números con `parseDecimal` y la cultura de la cuenta, y no muestra resultado mientras la validación marque uno como ambiguo; «Enviada» usa la misma lectura (O19). A 1024 px, «Solo en la app» entra en su tarjeta (O18).
 - **E21:** «Enviada» dice el estado que quedó después de las reglas, también «Por resolver» (O23).
 - **E23:** una sugerencia hacia un formulario que publicó otra versión lo nombra y dice qué hacer (O20); una sugerencia armada antes de tomar la conversación y mandada después la rechaza el servidor con un 409 claro, que la pantalla no muestra como un resultado incierto (O32); un audio que el proveedor devuelve vacío no deja a la persona sin respuesta (allá queda sin derivar); y ante un pedido que junta un formulario y otra pregunta, el motor propone solo el formulario (154).
@@ -173,7 +173,7 @@ Las observaciones de su prueba integral, del 19 al 23/11 (traspaso 16, `05-prueb
 
 ## Verificación de la etapa 12-catalogos
 
-Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). La conducta está en la ficha [Formularios](features/formularios.md#catálogos). **Se recorre en la prueba integral del cierre de la E12 a la E25, no antes** (decisión 313 de la [hoja de ruta de formularios](plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), del 2026-12-07, por el cupo de la semana); de la segunda pasada del 2026-11-28 faltan 3 casos de la galería, un paso del recorrido a 390 y 24 de las 64 diferencias con el tablero.
+Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). La conducta está en la ficha [Formularios](features/formularios.md#catálogos). **Se recorre en la prueba integral del cierre de la E12 a la E25, no antes** (decisión 313 de la [hoja de ruta de formularios](plans/formularios/hoja-de-ruta.md), del 2026-12-07, por el cupo de la semana); de la segunda pasada del 2026-11-28 faltan 3 casos de la galería, un paso del recorrido a 390 y 24 de las 64 diferencias con el tablero.
 
 - **E2E real** (`F/scripts/test-e2e-real-forms.mjs`, nuevo, con sus casos en `test-e2e-real.test.mjs`): los cinco casos, habilitando antes `forms` en la organización:
   1. **a mano:** «Proveedores» pegando desde una planilla, y «Recargo por zona», decimal, con el valor en su columna;
@@ -220,7 +220,7 @@ Vienen de la sección «Para después» del plan, que se retiró con el código 
 
 ## Verificación de la etapa arreglos-revision
 
-Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene del plan, que era también su spec y se retiró con el código listo del 2026-11-28; lo que trajo está en las fichas de [Identidad](features/identidad.md), [WhatsApp](features/whatsapp.md), [Organizaciones](features/organizaciones.md) y [Asistente](features/asistente.md). **Se recorre en la prueba integral del cierre de la E12 a la E25, no antes** (decisión 313 de la [hoja de ruta de formularios](plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), del 2026-12-07).
+Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene del plan, que era también su spec y se retiró con el código listo del 2026-11-28; lo que trajo está en las fichas de [Identidad](features/identidad.md), [WhatsApp](features/whatsapp.md), [Organizaciones](features/organizaciones.md) y [Asistente](features/asistente.md). **Se recorre en la prueba integral del cierre de la E12 a la E25, no antes** (decisión 313 de la [hoja de ruta de formularios](plans/formularios/hoja-de-ruta.md), del 2026-12-07).
 
 **El código listo** (2026-11-28):
 
@@ -244,7 +244,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
   - la respuesta a una plantilla de un operador;
   - suspender a alguien con chats tomados.
 - **A mano:** un eco real desde la app del celular, cuando haya un número en coexistencia (la I1 de la 10). El ingreso con Google lo cubren los tests de integración.
-- **Para la I1 de la 10:** el eco real de la B10; los ajustes de despliegue están en la B7 de su [plan](plans/2026-10-16-etapa-10-despliegue.md).
+- **Para la I1 de la 10:** el eco real de la B10; los ajustes de despliegue están en la B7 de su [plan](plans/despliegue/10-despliegue/plan.md).
 
 ## Para después de la etapa 13-campos
 
@@ -258,7 +258,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## De los traspasos 19 y 20 (tanda 1)
 
-Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ruta de formularios](plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md)) y lo técnico que trajeron los traspasos. Va antes de la E14 o con ella, como tareas sueltas; lo que cambia una pantalla espera su tablero.
+Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ruta de formularios](plans/formularios/hoja-de-ruta.md)) y lo técnico que trajeron los traspasos. Va antes de la E14 o con ella, como tareas sueltas; lo que cambia una pantalla espera su tablero.
 
 - **La tarjeta de las fuentes del asistente (TC4-A, decisión 291) pide back:** hoy un mensaje del asistente guarda solo los enlaces de sus fuentes, y para mostrar sus datos y «Consultado …» en el pie tiene que guardar también las filas de cada fuente y cuándo se consultó.
 - **Dos toques en «Crear» desde una propuesta del asistente:** en ArquitecturaBase el segundo toque encontraba el nombre del borrador que acababa de guardar el primero y respondía 400 `NameTaken`. Allá, con el nombre en uso, se vuelve a buscar lo que creó la propuesta y se rechaza solo si no hay nada. Revisar si pasa acá con las acciones que crean (`roles` y las de la E12).
@@ -379,7 +379,7 @@ Corre sobre una copia del corte, mientras se programa la E18 (`verificar-etapa.j
 - Parte 2 · Outbox, vigencia y despertadores. **Verificada el 2026-12-09**.
 - [Parte 3 · Rendimiento y avisos SSE](features/inicio.md). **Verificada el 2026-12-09**.
 
-Quedan `KAN-460` y `KAN-469` en la E18, `KAN-461` antes de la E23, el resto de `KAN-462` en la B6 de la E10, y en paralelo con Diseño / post-`KAN-341`: `KAN-476` (`MCP-Cliente`, [ADR 0079](decisions/0079-conexiones-mcp-salientes-del-asistente.md)) y `KAN-477` (Spike `K0` de [Bases externas por túnel](plans/2026-12-07-bases-externas-por-tunel.md)).
+Quedan `KAN-460` y `KAN-469` en la E18, `KAN-461` antes de la E23, el resto de `KAN-462` en la B6 de la E10, y en paralelo con Diseño / post-`KAN-341`: `KAN-476` (`MCP-Cliente`, [ADR 0079](decisions/0079-conexiones-mcp-salientes-del-asistente.md)) y `KAN-477` (Spike `K0` de [Bases externas por túnel](plans/integraciones/bases-externas-por-tunel/plan.md)).
 
 - **`KAN-461` · Unificar criterios y tablas de cuotas/contadores por ventana y hashers HMAC (para antes de sumar contadores en E23/E25):**
    - Hoy conviven 6 mecanismos/tablas de contadores (`platform.RateLimitCounters`, `WhatsAppBroadcastPacer`, `identity.MessageQuotaBuckets`, `identity.WhatsAppCodeQuotas`/`WhatsAppCodeQuotaIps`, `platform.FormMetaCallCounters` y `Assistant*DailyQuota`) más 3 hashers HMAC de IP casi idénticos (`RateLimitIpHasher`, `MessageQuotaKeyHasher`, `WhatsAppQuotaIpHasher`). Unificar en 1 o 2 piezas/tablas del núcleo (ventanas fijas en Redis + respaldo PostgreSQL y contadores diarios/horarios por sujeto y zona + un único `IPrivacyKeyHasher` con separación de propósito) para no seguir creando tablas por módulo como `WhatsAppAssistantCounters` (E23) y `FormDocumentCounters` (E25).
@@ -456,7 +456,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 ## Después de E20
 
-- **Confirmación del envío de un formulario tras un corte.** Adelantar KAN-667 al cierre del bloque y resolverlo antes de ampliar el envío por plantilla de la [decisión 321](plans/formularios/ampliaciones-traspaso-22.md#secuencia-de-implementación). En un chat atendido por dos operadores, la relectura puede confundir la tarjeta del segundo envío con la confirmación del primero. Queda por correlacionar el recibo y mantener la clave cuando el resultado sigue ambiguo. [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667).
+- **Confirmación del envío de un formulario tras un corte.** Adelantar KAN-667 al cierre del bloque y resolverlo antes de ampliar el envío por plantilla de la [decisión 321](plans/traspasos/22/spec.md#secuencia-de-implementación). En un chat atendido por dos operadores, la relectura puede confundir la tarjeta del segundo envío con la confirmación del primero. Queda por correlacionar el recibo y mantener la clave cuando el resultado sigue ambiguo. [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667).
 
 ## Para después de la etapa 20-cargar-desde-la-web
 
@@ -511,7 +511,7 @@ La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 | Galería | 106 escenas comparadas a 1440, 390 y 320 px. Las dos pantallas de Meta en el celular se prueban en I1. |
 | I1 de E10 | Calificar los perfiles de leer y armar con IA real y confirmar el Flow r14 con Meta en el celular, incluida la respuesta que omite el original (O38). Probar almacenamiento en la nube y antivirus. |
 
-Después de esta verificación quedan la [revisión de arquitectura de Formularios](guides/revisar-arquitectura.md) y la prueba integral del bloque E12–E25 que incluye Acciones, Costuras y los pendientes de la decisión 313. [En paralelo](plans/2026-09-27-plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) pueden avanzar KAN-664, KAN-667, el trámite de KAN-858, los controles del borrado de catálogos y K0 de KAN-477. Las ampliaciones tienen sus pruebas en cada entrega.
+Después de esta verificación quedan la [revisión de arquitectura de Formularios](guides/revisar-arquitectura.md) y la prueba integral del bloque E12–E25 que incluye Acciones, Costuras y los pendientes de la decisión 313. [En paralelo](plans/plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) pueden avanzar KAN-664, KAN-667, el trámite de KAN-858, los controles del borrado de catálogos y K0 de KAN-477. Las ampliaciones tienen sus pruebas en cada entrega.
 
 ## De la revisión de seguridad del borde (2026-12-12)
 
@@ -520,7 +520,7 @@ Después de esta verificación quedan la [revisión de arquitectura de Formulari
 
 ## De la revisión del plan de la Etapa 10 contra el código (2026-12-12)
 
-- **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisar mensajes comunes vigentes, vencer los demás con motivo y registrar una sola vez los Flows aceptados con derecho vigente que sigan siendo válidos. Sin respuesta automática retroactiva. [Criterios en Módulos](plans/formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) · [Pares aprobados de la decisión 323](plans/formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22).
+- **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisar mensajes comunes vigentes, vencer los demás con motivo y registrar una sola vez los Flows aceptados con derecho vigente que sigan siendo válidos. Sin respuesta automática retroactiva. [Criterios en Módulos](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) · [Pares aprobados de la decisión 323](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22).
 - **Las alertas de presupuesto del Asistente no miran si el módulo sigue prendido.** Un reintento podría avisar a una organización que ya lo apagó; es menor, porque el gasto ya ocurrió. Dónde: `AssistantBudgetNotifier.cs` y `AssistantBudgetAlertService.cs`.
 - **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
 
@@ -529,7 +529,7 @@ Después de esta verificación quedan la [revisión de arquitectura de Formulari
 Para la prueba con Meta real del despliegue (I1 de la E10), con el número de una organización de prueba y abriendo cada variante en un celular. La referencia está en [Lo que exige Meta en un Flow](features/whatsapp.md#lo-que-exige-meta-en-un-flow).
 
 - **Formularios por WhatsApp:**
-  - Al habilitar las [ampliaciones 317 y 321](plans/formularios/ampliaciones-traspaso-22.md) con sus [recorridos aprobados](plans/formularios/ampliaciones-traspaso-22.md#diseño-aprobado-del-traspaso-22), comprobar modo por versión, corrección y confirmación única, plantilla aprobada para el Flow exacto fuera de ventana y reanudación solo tras entrada válida. Usar el piloto autorizado de I1 o la habilitación posterior del canal.
+  - Al habilitar las [ampliaciones 317 y 321](plans/traspasos/22/spec.md) con sus [recorridos aprobados](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22), comprobar modo por versión, corrección y confirmación única, plantilla aprobada para el Flow exacto fuera de ventana y reanudación solo tras entrada válida. Usar el piloto autorizado de I1 o la habilitación posterior del canal.
   1. un formulario con los siete tipos, «elegir varias» de 1 a 3 y un título de sección (`TextSubheading`): Meta confirma `PUBLISHED`, un solo Flow, llamado como «Visita a cliente · v1 · ab63a1f9» en el administrador de WhatsApp;
   2. mandarlo a una cuenta en inglés: el formulario llega como se escribió, y el mensaje sin texto del operador, el botón, la ayuda de los números y «Elegí hasta N», en inglés; abrirlo en Android y en iPhone;
   3. completar dejando vacía una opcional, con `12.50` en el número y dos opciones marcadas: el número de la respuesta aparece tras recargar y las opciones quedan en su orden;

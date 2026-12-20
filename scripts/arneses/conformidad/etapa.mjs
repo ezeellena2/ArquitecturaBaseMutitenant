@@ -1,10 +1,11 @@
+import { claveDeRuta, esPlan, esSpec, referencias, enRepo } from '../comun/planes.mjs';
 /**
  * Lo que comparten los detectores de conformidad: la clave del plan, los commits de la etapa con lo que agregaron y la
  * spec contra la que se comparan. Solo lee: el plan y la spec del working tree, y la historia de cada repo con git.
  */
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
-import { isAbsolute, join, relative, win32 } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { git } from '../comun/git.mjs';
 import { porPlan, declaraciones } from '../coordinador/programa.mjs';
 
@@ -17,12 +18,11 @@ export const palabra = (nombre) => new RegExp(`(?<![A-Za-z0-9_])${escapar(nombre
 
 /**
  * La clave que el conductor pone en «Tarea: <clave>/<id>» (`claveDe` de `.agents/workflows/etapa.js`):
- * `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`, sin la fecha ni `etapa-`; un plan sin `etapa-`, como
- * `2026-12-07-base-wolverine-hangfire.md`, conserva la fecha. `win32.basename` corta en `/` y en `\` en cualquier sistema:
- * la ruta puede venir de Windows aunque corra en el CI de Linux.
+ * `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`, sin la fecha ni `etapa-`.
+ * Los planes por área toman la clave de la carpeta. Se conservan las claves históricas al consultar Git.
  */
 export function claveDelPlan(ruta) {
-  return win32.basename(ruta).replace(/\.md$/i, '').replace(/^\d{4}-\d\d-\d\d-etapa-/, '');
+  return claveDeRuta(ruta);
 }
 
 /** Un `git show --unified=0`: por archivo, si es nuevo, las líneas agregadas con su número y las quitadas. */
@@ -89,6 +89,23 @@ async function cambiosDelCommit(raiz, sha) {
 /** El juego de la spec: el plan, las specs que nombra su línea «Spec:» y las de su número, con sus partes (`NN-parte-*` o `<spec>-parte-*`). */
 export async function leerSpec(raizBack, rutaPlan, clave) {
   const textoPlan = await readFile(rutaPlan, 'utf8');
+  const plan = enRepo(relative(raizBack,rutaPlan));
+  if (esPlan(plan)) {
+    const principal = porPlan(plan)?.spec;
+    if (principal && !declaraciones(textoPlan,principal,plan).propias)
+      throw new Error('La línea Spec debe corresponder a '+principal);
+    const docs = [{archivo:plan,texto:textoPlan}];
+    const rutas = new Set(referencias(textoPlan,plan).filter(esSpec));
+    for (const ruta of [...rutas]) {
+      if (!ruta.endsWith('/spec.md')) continue;
+      const dir = ruta.slice(0,-7);
+      for (const nombre of await readdir(join(raizBack,dir))) {
+        if (nombre.startsWith('spec-parte-') && esSpec(dir+nombre)) rutas.add(dir+nombre);
+      }
+    }
+    for (const archivo of rutas) docs.push({archivo,texto:await readFile(join(raizBack,archivo),'utf8')});
+    return indexarSpec(docs);
+  }
   const carpeta = join(raizBack, CARPETA_SPECS);
   const disponibles = existsSync(carpeta) ? (await readdir(carpeta)).filter((a) => a.endsWith('.md')) : [];
   const cabecera = textoPlan.split(/\r?\n/).find((l) => /\bSpec:/.test(l)) ?? '';
@@ -234,7 +251,7 @@ async function cargar(ctx) {
   const avisar = ctx.avisar ?? (() => {});
   if (ctx.repo === 'back') {
     avisar(`spec: ${spec.archivos.join(', ')}`);
-    if (spec.archivos.length === 1) avisar('el plan no nombra ninguna spec de docs/plans/formularios/: se compara solo contra el plan');
+    if (spec.archivos.length === 1) avisar('el plan no nombra ninguna spec de su área: se compara solo contra el plan');
     const front = ctx.raices?.front;
     if (!ctx.opciones.repo && front && !existsSync(front)) avisar(`no está el repo del front en ${front}: se omite`);
   }

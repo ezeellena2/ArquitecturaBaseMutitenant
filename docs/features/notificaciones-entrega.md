@@ -1,6 +1,6 @@
 # Entrega, escala y recuperación
 
-Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/2026-12-15-notificaciones.md). Depende de la resolución de almacenamiento y transporte de E10.
+Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/notificaciones/plan-maestro.md). Depende de la resolución de almacenamiento y transporte de E10.
 
 ## Tres registros distintos
 
@@ -14,7 +14,7 @@ La señal SSE solo invita a volver a leer. La confirmación del broker significa
 
 ## RabbitMQ y operaciones directas
 
-Esta es la arquitectura prevista para el programa. La API guarda los eventos en PostgreSQL y publica sus referencias en RabbitMQ. El [plan de mensajería E10](../plans/2026-12-15-etapa-10-mensajeria.md) describe las condiciones del despliegue. La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) define el corte y la vuelta atrás. Antes de operar, comprobar el productor activo de la familia. Una instalación del broker o una prueba local no acreditan el traspaso.
+Esta es la arquitectura prevista para el programa. La API guarda los eventos en PostgreSQL y publica sus referencias en RabbitMQ. El [plan de mensajería E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md) describe las condiciones del despliegue. La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) define el corte y la vuelta atrás. Antes de operar, comprobar el productor activo de la familia. Una instalación del broker o una prueba local no acreditan el traspaso.
 
 | Operación | Qué confirma la respuesta | Qué queda a cargo de otro proceso |
 |---|---|---|
@@ -134,7 +134,7 @@ El panel previsto distingue atraso de programación, espera de transporte, esper
 
 Ante un pico de fallos, detener nuevas admisiones del canal afectado, conservar las obligaciones, confirmar el estado del proveedor, reparar el contrato o credencial y reabrir por lotes bajo cuota. Ante una baja, revocar de inmediato, invalidar suscripciones y completar la limpieza por destino. Purgar también en organizaciones suspendidas o cerradas. La evidencia mínima de deduplicación debe durar el horizonte de reproducción. Una obligación abierta no se borra para vaciar una cola.
 
-Ver [matriz de pruebas y operación](../plans/2026-12-15-notificaciones-verificacion.md).
+Ver [matriz de pruebas y operación](../plans/notificaciones/verificacion.md).
 
 ## Cómo interviene cada control antes de salir (N3–N12)
 
@@ -205,7 +205,7 @@ El panel distingue población seleccionada, elegibles, exclusiones, admisiones, 
 
 ## Pruebas de entrega y recuperación (N3, N11 y N12)
 
-Para AV-12A usá la [matriz de cobertura por familia y contrato](../plans/2026-12-17-notificaciones-revision-transversal.md#transporte-y-recuperación-por-familia). Contrastar el registro de la versión desplegada antes de elegir el procedimiento. La existencia de una cola no certifica la recuperación de cualquier efecto.
+Para AV-12A usá la [matriz de cobertura por familia y contrato](../plans/notificaciones/revision-transversal.md#transporte-y-recuperación-por-familia). Contrastar el registro de la versión desplegada antes de elegir el procedimiento. La existencia de una cola no certifica la recuperación de cualquier efecto.
 
 ### Una obligación y sus intentos (AV-03A y AV-03B)
 

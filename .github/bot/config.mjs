@@ -1,5 +1,5 @@
 // Lo fijo del bot de desarrollo: el proyecto de Jira, los repos, los estados, las etiquetas y los topes.
-// Las decisiones están en docs/plans/2026-11-29-bot-de-desarrollo.md (A1 a A12) y en el ADR 0073.
+// Las decisiones están en docs/plans/herramientas/bot-de-desarrollo.md (A1 a A12) y en el ADR 0073.
 
 export const PROJECT = 'KAN';
 export const OWNER = 'ezeellena2';

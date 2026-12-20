@@ -25,7 +25,7 @@ Las partes 2a y 2b corren al mismo tiempo.
 
 ## Cómo se arma el plan de una etapa
 
-El plan parte de la spec de la etapa, con el formato de [`docs/plans/formularios/plantilla.md`](../plans/formularios/plantilla.md): toma su contrato, sus datos y sus pasos, los contrasta con el código real y anota solo lo que cambió. Antes de planificar, `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no puede dar hallazgos de esa etapa. Si la etapa anterior todavía no está programada, lo que deja va a la tarea K0 del contrato, que lo confirma al arrancar. Lo arma la skill [`/plan-etapa`](../../.agents/skills/plan-etapa/SKILL.md).
+El plan parte de la spec de la etapa, con el formato de [`docs/plans/plantilla.md`](../plans/plantilla.md): toma su contrato, sus datos y sus pasos, los contrasta con el código real y anota solo lo que cambió. Antes de planificar, `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no puede dar hallazgos de esa etapa. Si la etapa anterior todavía no está programada, lo que deja va a la tarea K0 del contrato, que lo confirma al arrancar. Lo arma la skill [`/plan-etapa`](../../.agents/skills/plan-etapa/SKILL.md).
 
 El plan ejecutable trae cuatro secciones:
 - «Contrato», con la tabla de rutas;

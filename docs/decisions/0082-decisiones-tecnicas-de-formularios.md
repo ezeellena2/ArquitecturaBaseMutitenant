@@ -4,7 +4,7 @@
 
 ## Contexto
 
-Los catálogos (E12) y los formularios por WhatsApp (E14) tomaron decisiones técnicas que el código cita por número: `(C4)`, `(C11)`, `(T7)`, `T14`. Las de producto están en la §5 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md); lo que hace hoy el módulo, en la ficha [Formularios](../features/formularios.md). Esta ADR conserva la numeración para que esas citas tengan destino.
+Los catálogos (E12) y los formularios por WhatsApp (E14) tomaron decisiones técnicas que el código cita por número: `(C4)`, `(C11)`, `(T7)`, `T14`. Las de producto están en la §5 de la [hoja de ruta de formularios](../plans/formularios/hoja-de-ruta.md); lo que hace hoy el módulo, en la ficha [Formularios](../features/formularios.md). Esta ADR conserva la numeración para que esas citas tengan destino.
 
 ## Decisión
 

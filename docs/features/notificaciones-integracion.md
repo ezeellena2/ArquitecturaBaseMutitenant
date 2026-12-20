@@ -1,8 +1,8 @@
 # Orígenes e integraciones
 
-Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N0–N12](../plans/2026-12-15-notificaciones.md).
+Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N0–N12](../plans/notificaciones/plan-maestro.md).
 
-Para contrastar el diseño aprobado con cada autoridad, consultá los [siete circuitos de integración](../plans/2026-12-17-notificaciones-revision-transversal.md). Las propuestas de IA por empresa y las pantallas de Notificaciones tienen aprobaciones independientes.
+Para contrastar el diseño aprobado con cada autoridad, consultá los [siete circuitos de integración](../plans/notificaciones/revision-transversal.md). Las propuestas de IA por empresa y las pantallas de Notificaciones tienen aprobaciones independientes.
 
 ## Qué reutilizar hoy
 
@@ -89,7 +89,7 @@ Usar los objetos de valor y validadores compartidos del proyecto. Un servicio de
 | Asistente por WhatsApp | Mostrar un resumen autorizado, orientar y ofrecer «Revisar en la app» | Cuenta vinculada, contexto vigente, sin aprobar campañas desde el texto del chat. |
 | Nuestro servidor MCP | Exponer lecturas organizacionales, simulación segura, reportes y escritores de borradores o disparos aprobados | Credencial Business vigente, roles efectivos, empresa, módulo, cuota y auditoría. Sin suplantar un usuario, aprobar ni administrar preferencias humanas. |
 | Servidor MCP externo | Aportar una observación mediante una herramienta de lectura aprobada | [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) y KAN-476 pendientes. El uso autónomo programado necesita su propio mandato de lectura y ampliación explícita del alcance del conector. |
-| Base externa | Aportar filas de una consulta declarada, revisada y parametrizada | [KAN-477 y su K0](../plans/2026-12-07-bases-externas-por-tunel.md) pendientes. Solo lectura por túnel, sin SQL generado por IA. |
+| Base externa | Aportar filas de una consulta declarada, revisada y parametrizada | [KAN-477 y su K0](../plans/integraciones/bases-externas-por-tunel/plan.md) pendientes. Solo lectura por túnel, sin SQL generado por IA. |
 | Sistema de un cliente | Informar un hecho propio o recibir una salida mediante un conector habilitado | Identidad, finalidad y contrato versionados. Una referencia externa se relaciona con un registro autorizado local antes de resolver el destinatario. |
 
 ### Ejemplo de consulta desde un sistema externo
@@ -102,7 +102,7 @@ Una lectura sellada devuelve contrato externo, revisión, fecha de vencimiento y
 
 Los conectores externos se ejecutan fuera de la transacción local y de `CapabilityReadOnlyScope`. Tienen tiempo y concurrencia acotados, credenciales protegidas y diagnóstico sin datos crudos. El modelo no recibe el conjunto de filas ni mezcla herramientas externas con lecturas internas sensibles. Una respuesta remota nunca cambia permisos, plantillas, instrucciones ni públicos.
 
-Ver [comunicaciones](notificaciones-comunicaciones.md), [entrega y operación](notificaciones-entrega.md) y el [contrato de extensión](../plans/2026-12-15-notificaciones-contratos.md).
+Ver [comunicaciones](notificaciones-comunicaciones.md), [entrega y operación](notificaciones-entrega.md) y el [contrato de extensión](../plans/notificaciones/contratos.md).
 
 ## Qué aporta cada desarrollo nuevo (N0–N12)
 

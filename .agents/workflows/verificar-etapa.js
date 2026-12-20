@@ -18,12 +18,23 @@ export const meta = {
 // scripts/arneses/verificar-etapa.test.mjs (con agentes falsos).
 
 function claveDe(plan) {
-  return plan.split('/').pop().replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-etapa-/, '')
+  const partes = plan.replace(/\\/g, '/').split('/')
+  if (partes.at(-1) === 'plan.md') {
+    const tema = partes.at(-2)
+    if (tema === 'modulos-y-suscripciones') return 'ms-' + tema
+    if (tema === 'bases-externas-por-tunel') return '2026-12-07-' + tema
+    return tema.replace(/^n0(\d)-/, 'n$1-')
+  }
+  return partes.pop().replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-etapa-/, '')
 }
 
 const A = typeof args === 'string' ? (/\.md$/.test(args) ? { plan: args } : { clave: args }) : (args || {})
 const PLAN = A.plan ? String(A.plan).replace(/\\/g, '/') : ''
 const CLAVE = A.clave ? String(A.clave) : (PLAN ? claveDe(PLAN) : '')
+const carpetaClave = CLAVE === 'ms-modulos-y-suscripciones' ? 'modulos-y-suscripciones'
+  : CLAVE === '2026-12-07-bases-externas-por-tunel' ? 'bases-externas-por-tunel'
+  : CLAVE.replace(/^n(\d)-/, 'n0$1-')
+const rutaTema = PLAN || 'docs/plans/**/' + carpetaClave + '/plan.md'
 if (!CLAVE) throw new Error('Falta args.plan (la ruta del plan, aunque ya esté retirado) o args.clave, por ejemplo { clave: "12-catalogos" }')
 if (!/^[a-z0-9][a-z0-9-]*$/.test(CLAVE)) throw new Error(`La clave «${CLAVE}» va como en los commits: minúsculas, números y guiones`)
 if (A.plan && A.clave && claveDe(PLAN) !== CLAVE) throw new Error(`El plan ${PLAN} es de la clave ${claveDe(PLAN)}, no de ${CLAVE}`)
@@ -250,11 +261,11 @@ function pLeer() {
   return `Sos el primer paso de la verificación de la etapa con clave «${CLAVE}»${PLAN ? ` (plan ${PLAN})` : ''}: el segundo hito, después de «Código listo». Solo leés y corrés comandos de lectura (git log, git show, git rev-parse, grep, ls, docker info, df, listar procesos): no cambiás nada.
 
 Devolvé:
-1. etapa: su nombre, como lo dice el título de su plan o su fila en la hoja de ruta (docs/plans/2026-09-27-plan-de-desarrollo.md); numero: su número si tiene (por ejemplo «12»), o cadena vacía; plan: la ruta de su plan (${PLAN || `docs/plans/<fecha>-etapa-${CLAVE}.md`}), siga o no en el árbol; spec: la spec que nombra.
+1. etapa: su nombre, como lo dice el título de su plan o su fila en la hoja de ruta (docs/plans/plan-de-desarrollo.md); numero: su número si tiene (por ejemplo «12»), o cadena vacía; plan: la ruta de su plan (${rutaTema}), siga o no en el árbol; spec: la spec que nombra.
 2. La sección de verificación de la etapa. Buscala en este orden y quedate con la primera que aparezca:
    a. En el plan, si sigue en el árbol: «## Verificación de la etapa» (hasta el 2026-11-27 se llamaba «## Al cierre del bloque E12–E25»). origen: plan.
    b. En docs/backlog.md: «## Verificación de la etapa ${CLAVE}», donde la deja el cierre de etapa.js, o «## Para después de la etapa ${CLAVE}», donde la dejaba el cierre de antes de los dos hitos (así la deja la E12). En esa segunda, la sección es solo lo de la verificación (el E2E real, el recorrido, la galería, lo que pida un teléfono o un proveedor real y quitar el módulo); lo demás es para después y no cuenta. origen: backlog.
-   c. En el plan que retiró git: git log --diff-filter=D --format=%H -- "docs/plans/*etapa-${CLAVE}.md" y git show <commit>^:<ruta>, la misma sección que en a. origen: plan-retirado.
+   c. En el plan que retiró git: git log --diff-filter=D --format=%H -- "${rutaTema}" "docs/plans/*etapa-${CLAVE}.md" y git show <commit>^:<ruta>, la misma sección que en a. origen: plan-retirado.
    Si no está en ninguno, origen: ninguno. En donde, el archivo y el título de la sección (o el commit y la ruta, si es del plan retirado); en seccion, su texto literal.
 3. corte: ${corte}.
 4. estadoEnHojaDeRuta: la celda de estado de la fila de la etapa en la hoja de ruta, literal.
@@ -418,7 +429,7 @@ ${compartidos}`
 
 La tabla de la verificación: ${tabla}.
 
-- En la hoja de ruta (docs/plans/2026-09-27-plan-de-desarrollo.md), la fila de la etapa sigue en «Código listo el …» (o «Cerrada el …», si la dejó así el cierre de antes de los dos hitos) y suma «; la verificación del <fecha> quedó con fallos:» y lo que falta, en pocas palabras.
+- En la hoja de ruta (docs/plans/plan-de-desarrollo.md), la fila de la etapa sigue en «Código listo el …» (o «Cerrada el …», si la dejó así el cierre de antes de los dos hitos) y suma «; la verificación del <fecha> quedó con fallos:» y lo que falta, en pocas palabras.
 - La sección de verificación (${c.donde}) no se toca: es lo que falta verificar.
 ${comun}
 Commiteá en el back con git commit -m "docs(planes): ${c.etapa}, la verificación quedó con fallos" -m "${LINEA}" -- <rutas>. Devolvé los commits, verificada false, galeria, copiasBorradas y motivo.`
@@ -427,7 +438,7 @@ Commiteá en el back con git commit -m "docs(planes): ${c.etapa}, la verificaci�
 
 La tabla de la verificación: ${tabla}.
 
-- En la hoja de ruta (docs/plans/2026-09-27-plan-de-desarrollo.md), la fila de la etapa pasa de «Código listo el …; falta la verificación» (o de «Cerrada el …», como la dejaba el cierre de antes de los dos hitos) a «Verificada el <fecha>», y conserva lo que trajo.
+- En la hoja de ruta (docs/plans/plan-de-desarrollo.md), la fila de la etapa pasa de «Código listo el …; falta la verificación» (o de «Cerrada el …», como la dejaba el cierre de antes de los dos hitos) a «Verificada el <fecha>», y conserva lo que trajo.
 - La tabla corta de resultados (paso, resultado y número) va en la spec de la etapa (${c.spec || 'la que nombra su plan'}), en su sección del cierre, al lado de la de los tests enteros.
 - La sección de verificación sale de ${c.donde}${c.origen === 'backlog' ? ': si es «## Para después de la etapa …», salen solo sus líneas de la verificación y las demás se quedan' : (c.origen === 'plan' ? ': el plan sigue en el árbol, así que solo se saca la sección' : ': el plan ya está retirado y la sección no está en el árbol, así que no hay nada que sacar')}.
 ${comun}

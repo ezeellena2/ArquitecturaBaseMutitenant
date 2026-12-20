@@ -17,9 +17,9 @@ import { leerEtapas } from './etapas.mjs';
 import { contrastar } from './detectores/programa.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const HOJA = 'docs/plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md';
-const INDICE = 'docs/plans/formularios/README.md';
-const PLAN = 'docs/plans/2026-09-27-plan-de-desarrollo.md';
+const HOJA = 'docs/plans/formularios/hoja-de-ruta.md';
+const INDICE = 'docs/plans/README.md';
+const PLAN = 'docs/plans/plan-de-desarrollo.md';
 
 const hoja = [
   '## 2. Cómo encaja',
@@ -329,13 +329,13 @@ test('backlog: lo que va antes de una etapa cerrada ya no se controla', async ()
   assert.equal((await backlog.detectar(contexto({ archivos }))).length, 1);
 });
 
-const maestro = 'docs/plans/2026-12-18-ia-plan-maestro.md';
-const planIA = 'docs/plans/2026-12-18-ia-p1-demo.md';
-const specIA = 'docs/plans/formularios/ia-p1-demo.md';
+const maestro = 'docs/plans/inteligencia-artificial/plan-maestro.md';
+const planIA = 'docs/plans/inteligencia-artificial/etapas/ia-p1-demo/plan.md';
+const specIA = 'docs/plans/inteligencia-artificial/etapas/ia-p1-demo/spec.md';
 function propuesta() {
   return {
-    [maestro]: '| [P1 · Demo](2026-12-18-ia-p1-demo.md) | [Spec P1](formularios/ia-p1-demo.md) | Base | A1 | Demo |\n| prueba | P1 | 1 | 2 | Demo |',
-    [planIA]: '**Spec:** [Demo](formularios/ia-p1-demo.md)\n## Tareas\n| Leer | Equipo | Prueba | Pendiente |',
+    [maestro]: '| [P1 · Demo](etapas/ia-p1-demo/plan.md) | [Spec P1](etapas/ia-p1-demo/spec.md) | Base | A1 | Demo |\n| prueba | P1 | 1 | 2 | Demo |',
+    [planIA]: '**Spec:** [Demo](spec.md)\n## Tareas\n| Leer | Equipo | Prueba | Pendiente |',
     [specIA]: '## Acciones del asistente ✓\n| Operación y ruta | Acceso | Acción | Reporte | MCP | Prueba y tarea |\n| Lectura | Actor | Voz | Datos | Denegar | Leer · acceso ajeno |'
   };
 }
@@ -385,7 +385,7 @@ test('propuestas de IA: acepta el programa completo y señala una familia omitid
     archivos[ajustar(planIA)] = ajustar(archivos[planIA]);
     archivos[ajustar(specIA)] = archivos[specIA];
   }
-  for (const documento of Object.keys(archivos).filter(a=>a.includes('/formularios/')))
+  for (const documento of Object.keys(archivos).filter(a=>a.endsWith('/spec.md')))
     archivos[documento]+='\n## Qué leer\n## Pantallas\n## Contrato\n## Datos\n## Pasos\n## Qué verificar\n## Cómo se cierra';
   const ctx = contexto({archivos});
   ctx.hermano = {existe:()=>true,archivos:['docs/design/recorridos/ia-prueba-telefono.json']};

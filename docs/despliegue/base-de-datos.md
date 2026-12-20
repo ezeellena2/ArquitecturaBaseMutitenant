@@ -119,7 +119,7 @@ Al terminar, detener las altas, conciliar y ejecutar `aspire stop --apphost src/
 
 **Corte manual.** Con `FileDispatch__LocalCutover=false`, configurá las [rutas adicionales](#rutas-adicionales-en-laboratorio) y verificá que el conjunto de copias cubra todas las familias instaladas. Mantené el ingreso cerrado hasta completar el corte. Un consumidor también puede necesitar publicar un relevo en otra familia. Una pausa afecta la selección de rutas nuevas y deja intactos los encargos anteriores, incluso los rescates de archivos con historial.
 
-**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes. El [plan de E10](../plans/2026-12-15-etapa-10-mensajeria.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
+**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes. El [plan de E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
 
 **Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Limitá los roles mediante políticas al origen autorizado. El publicador necesita `SELECT (family, origin, rabbit)` sobre `dispatch.routes` para comprobar la activación. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 
@@ -326,7 +326,7 @@ Para crear una migración nueva, seguí la [guía de migración](../guides/migra
 
 ## El migrador planeado (B11)
 
-Todavía no existe. El plan ([arranque y copias §2](../plans/2026-10-16-etapa-10-arranque-y-copias.md)) define:
+Todavía no existe. El plan ([arranque y copias §2](../plans/despliegue/10-arranque-y-copias/plan.md)) define:
 
 - Un comando de la misma imagen, `dotnet ArquitecturaBaseMultitenant.Api.dll migrate`, que no levanta el servidor ni los trabajos. Corre como `mt_owner`, una vez por ambiente y serializado con un advisory lock: primero las migraciones de EF y después `HangfireSchemaInstaller`.
 - La cadena de `mt_owner` le llega solo a ese paso, por `Migrations__ConnectionString`; nunca a la Api.

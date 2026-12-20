@@ -1,6 +1,6 @@
 # Despliegue y configuración
 
-Esta sección junta todo lo que hace falta para configurar, levantar y desplegar el proyecto. Hoy el sistema corre completo **en local**, orquestado por Aspire, y tiene **integración continua** en GitHub Actions. El despliegue a producción está **planeado** y todavía no existe: no hay imagen, ni infraestructura como código, ni un flujo que publique. Cada página separa lo que ya está en el código de lo que es plan, y nombra la tarea del plan que lo trae ([Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md)).
+Esta sección junta todo lo que hace falta para configurar, levantar y desplegar el proyecto. Hoy el sistema corre completo **en local**, orquestado por Aspire, y tiene **integración continua** en GitHub Actions. El despliegue a producción está **planeado** y todavía no existe: no hay imagen, ni infraestructura como código, ni un flujo que publique. Cada página separa lo que ya está en el código de lo que es plan, y nombra la tarea del plan que lo trae ([Etapa 10](../plans/despliegue/10-despliegue/plan.md)).
 
 ## Qué hay hoy y qué falta
 
@@ -14,12 +14,12 @@ Esta sección junta todo lo que hace falta para configurar, levantar y desplegar
 | La Api sirve el front desde `wwwroot` con fallback | existe el código; nadie llena `wwwroot` | [`SpaExtensions.cs`](../../src/ArquitecturaBaseMultitenant.Api/Hosting/SpaExtensions.cs) |
 | CI del back y del front (formato, build, contratos, tests, integración) | existe | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Imagen con `PublishContainer`, `deploy.yml`, `scripts/deploy` | planeado (B4) | no hay ningún archivo en el repo |
-| Comando migrador y `Migrations:ConnectionString` | planeado (B11) | [arranque y copias §2.1](../plans/2026-10-16-etapa-10-arranque-y-copias.md) |
+| Comando migrador y `Migrations:ConnectionString` | planeado (B11) | [arranque y copias §2.1](../plans/despliegue/10-arranque-y-copias/plan.md) |
 | Entrega de mensajes | requiere broker y rutas activas | [RabbitMQ](../architecture/rabbitmq.md) |
 | Archivos en Azure Blob | planeado (B3) | hoy solo `LocalFileStore` |
 | Guarda que exige proxies conocidos fuera de Development | planeado (B6) | [`ForwardedHeadersExtensions.cs`](../../src/ArquitecturaBaseMultitenant.Api/Hosting/ForwardedHeadersExtensions.cs) no la tiene |
 | Rotación de certificados con listas `Previous` | planeado (B4) | el código lee un solo certificado por uso |
-| Cloudflare delante de la Api y Turnstile | planeado (B8, B9) | [borde y bots](../plans/2026-10-16-etapa-10-borde-y-bots.md) |
+| Cloudflare delante de la Api y Turnstile | planeado (B8, B9) | [borde y bots](../plans/despliegue/10-borde-y-bots/plan.md) |
 | Infraestructura en Azure | decidida, sin crear | [Despliegue en Azure](azure.md) |
 
 ## Lo que frena producción hoy

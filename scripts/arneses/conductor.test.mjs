@@ -751,3 +751,11 @@ test('conductor: las fases de meta son exactamente las que usa el script', () =>
   assert.deepEqual([...usadas].sort(), [...meta].sort());
   assert.deepEqual(meta, ['Programar', 'Revisión', 'Arreglos', 'Última revisión', 'Cierre']);
 });
+
+test('el conductor conserva dos claves históricas al encadenar planes con el mismo nombre', async () => {
+  const claves = ['n0-cimientos','n1-bandeja'];
+  const resp = respondedorDePlanes(Object.fromEntries(claves.map(c=>[c,respondedor(lectura([tarea('B1','back')]))])));
+  const planes = claves.map(c=>'docs/plans/notificaciones/etapas/'+c.replace(/^n/,'n0')+'/plan.md');
+  const { resultado } = await correr(resp,{planes});
+  assert.deepEqual(resultado.planes.map(p=>p.clave),claves);
+});

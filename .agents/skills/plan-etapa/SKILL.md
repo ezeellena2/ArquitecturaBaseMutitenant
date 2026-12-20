@@ -11,12 +11,12 @@ El plan tiene que poder ejecutarse sin adivinar. Las decisiones de producto las 
 
 Antes de fijar el contrato aplicá [evaluar-alternativas](../evaluar-alternativas/SKILL.md). En K0 anotá la evidencia y en K1 la decisión o prueba pendiente, con el tramo que condiciona. Conservá las decisiones vigentes si no cambiaron sus premisas.
 
-1. **Prepará la spec.** Si falta, creala con [la plantilla](../../../docs/plans/formularios/plantilla.md) y enlazala. Aplicá los [controles de nuevo desarrollo](../../../docs/guides/nuevo-desarrollo.md) y completá la matriz por operación. Corré `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Comprobá que el detector incluye la clave, la spec y sus partes. Si las omite, registrá la brecha y asigná la corrección con su prueba antes de acreditar la etapa. Resolvé los hallazgos propios.
+1. **Prepará la spec.** Si falta, creala como `spec.md` junto al plan con [la plantilla](../../../docs/plans/plantilla.md) y enlazala. Aplicá los [controles de nuevo desarrollo](../../../docs/guides/nuevo-desarrollo.md) y completá la matriz por operación. Corré `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Comprobá que el detector incluye la clave, la spec y sus partes. Si las omite, registrá la brecha y asigná la corrección con su prueba antes de acreditar la etapa. Resolvé los hallazgos propios.
 2. **Leé las fuentes:**
-   - la spec de la etapa en `docs/plans/formularios/`, empezando por su sección «Qué leer»;
+   - la spec de la etapa ubicada desde `docs/plans/README.md`, empezando por su sección «Qué leer»;
    - las decisiones de la §5 de la hoja de ruta de formularios que aplican;
    - las fichas de `docs/rules/` que aplican, con la tabla de `AGENTS.md`;
-   - la sección de la etapa en `docs/plans/2026-09-27-plan-de-desarrollo.md`;
+   - la sección de la etapa en `docs/plans/plan-de-desarrollo.md`;
    - las ADR de `docs/decisions/`, con su índice;
    - el lienzo vigente (`docs/design/lienzo/` del front) y sus recorridos guiados (`docs/design/recorridos/`);
    - la guía `docs/guides/etapa-en-paralelo.md`;
@@ -24,7 +24,7 @@ Antes de fijar el contrato aplicá [evaluar-alternativas](../evaluar-alternativa
 3. **Si falta un tablero, pedilo antes de escribir el plan.** Lo dibuja «Multitenant · Diseño», la única que toca el lienzo. Si no le podés escribir, dale el texto al usuario.
 4. **Contrastá la spec con el código real.** Revisá cada fila de «Qué verificar al arrancar». Si la spec ya trae contrato, datos y pasos, el plan no los reescribe: los toma como están y anota solo lo que cambió.
    **Los planes del bloque de formularios se escriben todos antes de programar** (pedido del usuario, 2026-11-08). Lo que deja una etapa anterior todavía no existe: sale de su spec y de su plan, y va a la tarea **K0 · Lo que dejó la etapa anterior**, una lista cerrada que el chat del contrato confirma al arrancar. Lo que difiera se anota en «Cambios al contrato» antes de programar.
-5. **Escribí el plan en `docs/plans/<fecha>-etapa-<n>-<tema>.md`, corto (unas 4.000 palabras como mucho, sin historial; `AGENTS.md`, «Velocidad y cierre liviano») y con estas secciones:**
+5. **Escribí el plan en `docs/plans/<área>/etapas/<clave>/plan.md`, corto (unas 4.000 palabras como mucho, sin historial; `AGENTS.md`, «Velocidad y cierre liviano») y con estas secciones:**
    - **Forma de trabajo:** modo rápido, con las cinco fases del conductor ([conducir una etapa](../../../docs/guides/conducir-una-etapa.md)): programar (el contrato y después back y front a la vez, cada tarea con su test dirigido y el build); la revisión en paralelo, con los tests enteros y los detectores; los arreglos; la última revisión de código, y el cierre, que deja el código listo. Después, la verificación de la etapa, mientras se programa la siguiente. No hay puerta por etapa ni tareas de integración (I1, I2, I3).
    - **Contrato:** rutas, cuerpos, códigos de error y permisos. Va primero y completo.
    - **Back** y **Front:** tareas con sus archivos, el archivo real del que se copia y sus tests. Cada parte lleva el texto listo para pegar en su chat. Marcá las tareas que llevan revisión adversarial: las que tocan datos, permisos, efectos fuera del sistema o el aislamiento entre organizaciones (`AGENTS.md`, «Forma de trabajo»). Una tarea la siguen hasta seis agentes de unos 80 pasos cada uno (ADR 0071); la que no entra en seis se parte en dos.

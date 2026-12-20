@@ -44,7 +44,7 @@ Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` despu�
 
 ## Programa de entregas
 
-El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../../docs/plans/2026-09-27-plan-de-desarrollo.md). El operador necesita distinguir una entrega verificada de un diseño aprobado y un bloqueo de etapa de una reserva de archivos.
+El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../../docs/plans/plan-de-desarrollo.md). El operador necesita distinguir una entrega verificada de un diseño aprobado y un bloqueo de etapa de una reserva de archivos.
 
 | Acción | Alcance y referencia | Si falla | Prueba |
 |---|---|---|---|
@@ -54,7 +54,7 @@ El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../.
 
 El programa no asigna tickets, no cambia permisos del producto y no hace llamadas a proveedores. La comprobación de disponibilidad técnica no implica autorización para iniciar trabajo.
 
-Desde la raíz del back, `node scripts/arneses/coordinador/programa.mjs` lista las etapas. Con `--json` devuelve el estado, los requisitos directos, los que faltan y los tickets asociados. Con `--plan docs/plans/2026-12-16-etapa-soporte.md` devuelve código 1 mientras falte N12. El lector de cada plan informa el resultado al conductor, que frena ante un bloqueo o una lectura incompleta.
+Desde la raíz del back, `node scripts/arneses/coordinador/programa.mjs` lista las etapas. Con `--json` devuelve el estado, los requisitos directos, los que faltan y los tickets asociados. Con `--plan docs/plans/soporte/plan.md` devuelve código 1 mientras falte N12. El lector de cada plan informa el resultado al conductor, que frena ante un bloqueo o una lectura incompleta.
 
 Actualizá [el programa](coordinador/etapas.mjs) al aprobar una dependencia o verificar una entrega. Las filas representan condiciones de entrada. En planes de varias fases la clave indica la primera fase, y el contrato y las tareas internas conservan el orden del plan. `verificada` satisface una dependencia. Un diseño aprobado, una entrega externa por confirmar o el código listo por sí solos no la satisfacen. Validá el cambio con `node --test scripts/arneses/coordinador/programa.test.mjs` y `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. N11 puede avanzar desde N4, N6 y N8. N12 requiere también la rama de N10. El cobro real espera facturación de Plataforma, y el modo de prueba tiene su propio recorrido.
 
@@ -175,7 +175,7 @@ Ambos arneses son de solo detección. Salen con 0 sin hallazgos, 2 si hay casos 
 ```bash
 node scripts/arneses/arnes.mjs                                  # lista los arneses
 node scripts/arneses/arnes.mjs realinear-docs --detectar        # 0 tokens: una línea por hallazgo, la cuenta y el informe (sale 0 si no hay nada, 2 si hay, 1 si falló)
-node scripts/arneses/arnes.mjs conformidad --detectar --plan docs/plans/2026-11-08-etapa-12-catalogos.md
+node scripts/arneses/arnes.mjs conformidad --detectar --plan docs/plans/notificaciones/etapas/n01-bandeja/plan.md
 node scripts/arneses/arnes.mjs realinear-docs                   # corrida completa con el motor del manifiesto
 node scripts/arneses/arnes.mjs realinear-docs --motor codex     # con Codex
 node scripts/arneses/arnes.mjs realinear-docs --repo front --sin-modelo

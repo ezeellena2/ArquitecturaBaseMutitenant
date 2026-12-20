@@ -2,7 +2,7 @@
 
 **Estado:** vigente · **Programada:** no (E10-H) · **Aceptada:** 2026-12-12
 
-Amplía la topología de la 0008. Implementación pendiente en [E10-H](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md).
+Amplía la topología de la 0008. Implementación pendiente en [E10-H](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
 
 ## Contexto
 

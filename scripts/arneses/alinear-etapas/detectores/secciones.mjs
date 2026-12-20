@@ -2,7 +2,7 @@ import { enPalabras, esParte, leerEtapas } from '../etapas.mjs';
 
 export const nombre = 'secciones';
 
-// El formato de docs/plans/formularios/plantilla.md. Las specs detalladas llaman distinto a dos de sus partes.
+// El formato de docs/plans/plantilla.md. Las specs detalladas llaman distinto a dos de sus partes.
 const FORMATO = [
   ['Qué leer', /^Qué leer/],
   ['Pantallas', /^Pantallas/],
