@@ -173,6 +173,10 @@ Retirar el barrido de `whatsapp.waiting-notice` cada 15 minutos. Resolver los av
 
 Retirar el barrido de `whatsapp.broadcast` siguiendo [J12.1–J12.6](2026-12-15-etapa-10-mensajeria.md#job-12--difusiones-de-whatsapp). Mantenerlo protegido hasta demostrar recuperación por RabbitMQ sin perder destinatarios ni repetir envíos. Después del corte quitarlo del catálogo de Hangfire. La programación, el vencimiento y la reprogramación de cada campaña siguen en Difusiones.
 
+### JP4 · Job 13 · Retiro de formularios en WhatsApp
+
+Retirar el barrido de `whatsapp.flow-deprecation` según [J13.1–J13.5](2026-12-15-etapa-10-mensajeria.md#job-13--retiro-de-formularios-en-whatsapp). Mantenerlo protegido hasta probar la recuperación por RabbitMQ. Antes del corte verificar que ni el retiro en Meta ni la limpieza de sesiones (`whatsapp.flow-session-cleanup`) perjudiquen respuestas recibidas a tiempo. La limpieza conserva su calendario independiente.
+
 ### JP4 · Retención del transporte
 
 La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por separado en B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`, preservando también las entregas pendientes del job 2. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
