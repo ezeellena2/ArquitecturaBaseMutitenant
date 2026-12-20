@@ -14,7 +14,7 @@ JP0–JP7 desglosan la misma entrega de E10. La implementación local espera H01
 | JP1 · Producto | JP0 | Matriz aprobada por ID, modos, horarios y efectos. Confirmar diferencias con los tableros. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
 | JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
 | JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
 | JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
@@ -107,6 +107,15 @@ Al pedir la baja se programa una entrega por solicitud en una cola compartida. `
 - Con dos réplicas, probar ambos orígenes, cancelación y nueva solicitud, duplicados, caída entre organizaciones y antes del cierre, reserva vencida y retenciones con distintas fechas y bloqueos concurrentes.
 - Verificar la entrega diferida en RabbitMQ durante los 30 días de gracia y los plazos propios de retención. Probar reinicio, desconexión antes de confirmar y pérdida del broker con entregas ya confirmadas. En este último caso, inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
 - Comparar efectos y pendientes con el job horario y medir en reposo con el job deshabilitado en la prueba. Exigir cero consultas periódicas para descubrir bajas o retenciones. Solo entonces retirar el cron y actualizar el catálogo.
+
+### JP4 · Job 4 · Auditoría de invitaciones vencidas
+
+**Decisión de producto.** Conservar «Venció la invitación» en la [auditoría de la organización](../features/organizaciones.md#auditoría). Sustituir el barrido horario de `invitations.expiry` por entrega diferida solo si se puede reutilizar el transporte actual sin perder registros ni introducir otro calendario. La validez del enlace se sigue comprobando con `Invitation.CheckPending` al usarlo, aunque el aviso llegue tarde.
+
+1. **Emisión.** Registrar el contrato y su ruta en `work`. Al emitir o reenviar en `InvitationIssuer`, guardar en la misma transacción el aviso para `ExpiresAtUtc` con organización, ID de la invitación y fecha, sin destinatario ni secreto. Reutilizar RabbitMQ 4.4 y el publicador de JP4. Un reenvío genera una invitación distinta.
+2. **Recepción.** Releer la invitación en su organización bajo el bloqueo compartido con el job anterior. Revalidar la fecha y aplicar `RecordExpiry`. Si venció pendiente, incluso si la revocaron o reenviaron después, guardar la entrada del Sistema con la fecha real y la marca `ExpiryRecordedAtUtc` en una sola transacción. Omitir aceptadas, revocadas antes de vencer y duplicados. Recuperar lo pendiente al reactivar una organización suspendida. Mantener las restricciones de las cerradas.
+3. **Relación con el job 5.** Mantener independiente la limpieza diaria `invitations.retention`. Una revocada al vencer o después queda protegida hasta registrar su vencimiento. La marca por sí sola nunca autoriza borrar. Respetar plazo, estado cerrado y existencia de una invitación posterior para el mismo miembro y destino. Una fila protegida no bloquea las demás.
+4. **Prueba y corte.** Ampliar `OrganizationAuditTests`, `ScheduledJobRetentionDiscoveryTests` e `InvitationRetentionTests`. Probar dos versiones y réplicas, límite de fecha, reenvío antes y después, reactivación, pérdida del broker y reversión. Verificar una sola entrada antes y después de purgar y su consulta por el Asistente mediante `org_audit` con `audit.read` y aislamiento entre organizaciones. Incluir invitaciones previas al corte. Comparar el costo con muchas aceptaciones y vencimientos simultáneos. Retirar el cron solo tras demostrar equivalencia y cero sondeos de vencimientos en reposo.
 
 ### JP4 · Retención del transporte
 
