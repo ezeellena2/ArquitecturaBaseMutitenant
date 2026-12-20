@@ -17,6 +17,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,8 +44,9 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     public async Task Warm_common_entries_need_no_SQL_and_a_commit_evicts_the_other_replica()
     {
         var reads = new CacheReads();
-        await using var writer = Host();
-        await using var reader = Host(counter: reads);
+        var environment = $"warm-{Guid.NewGuid():N}";
+        await using var writer = Host(environment: environment);
+        await using var reader = Host(environment: environment, counter: reads);
         var (tenantId, _) = await NewOrganizationAsync(writer.Services);
         await using var scope = reader.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -56,6 +58,7 @@ public sealed class DistributedCacheTests(ApiFactory factory)
         Assert.NotNull(before);
         await branding.FindBrandingAsync(Ct);
         await cultures.ListAsync(Ct);
+        await WaitForCommonEntriesAsync(writer.Services, tenantId);
         var warm = reads.Count;
         Assert.Equal(before, await settings.FindCurrentAsync(Ct));
         await branding.FindBrandingAsync(Ct);
@@ -502,6 +505,23 @@ public sealed class DistributedCacheTests(ApiFactory factory)
             return tracked.Suspend();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(result.IsSuccess);
+    }
+
+    // HybridCache puede devolver el valor antes de terminar la escritura en Redis. Comprobamos
+    // las dos claves desde la otra réplica sin volver a cargar los datos ni tocar el contador.
+    private static async Task WaitForCommonEntriesAsync(IServiceProvider writer, Guid tenantId)
+    {
+        var identity = CacheKeyFormat.Generations([await GenerationAsync(writer, CacheTags.Database) ?? 0]);
+        var settings = SharedCache.Key(CacheKeys.Tenant(tenantId, "settings"), identity);
+        var branding = SharedCache.Key(CacheKeys.Platform("branding"), identity);
+        var cache = writer.GetRequiredService<IDistributedCache>();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Wait);
+        while (await cache.GetAsync(settings, timeout.Token) is null ||
+               await cache.GetAsync(branding, timeout.Token) is null)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
     }
 
     private static async Task<long?> GenerationAsync(IServiceProvider root, string tag)
