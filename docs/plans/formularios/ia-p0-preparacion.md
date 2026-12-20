@@ -125,6 +125,14 @@ Evaluar las opciones **audio**, **texto** y **mismo formato**. En la última, re
 
 Aplicar primero permisos, privacidad, política de voz y presupuesto. Entre formatos permitidos priorizar el pedido puntual, luego la preferencia personal y finalmente el valor de la organización. «Esta vez por escrito» solo afecta ese turno. Si falta configuración o la voz está bloqueada, evaluar texto solo si está autorizado. Revalidar también la elección antes de generar y enviar. Descartar salidas obsoletas sin duplicar cargos. Una revocación de acceso bloquea toda respuesta privada.
 
+### Cambio por WhatsApp
+
+Simular en Internos el cambio o restablecimiento de la misma preferencia de Mi cuenta, sin abrir el portal. Mantener los controles de identidad, privacidad y audio. Solo el pedido explícito del titular por texto o voz puede iniciar una propuesta. Aclarar ambigüedades sin guardar.
+
+Mostrar organización, valor actual y nuevo con botones Confirmar y Cancelar. Vincular la propuesta de uso único y vigencia breve a cuenta, organización, vínculo, chat, operación, valor y versión. Un audio o un «sí» aislado no confirman. El modelo solo propone. Al confirmar, simular el mismo servicio que en Mi cuenta. Revalidar titular, vínculo, membresía, permisos, política y versión. Guardar con idempotencia y auditoría sin contenido. Reautorizar antes de entregar el recibo.
+
+Evaluar exclusivamente esta excepción en laboratorio. Hasta aprobarla y enmendar la [ADR 0068](../../decisions/0068-acciones-del-asistente.md), la confirmación sigue en el portal.
+
 ### Respuestas por nota de voz a pedido
 
 En el laboratorio de WhatsApp Internos aplicar los mismos controles de salida al audio solicitado para un turno y al elegido por preferencia. Exigir voz habilitada en ambos casos.
@@ -143,6 +151,7 @@ En el laboratorio de WhatsApp Internos aplicar los mismos controles de salida al
 | Cruzar Formularios con reservas y ventas simuladas | Empresa y persona autorizadas para el cruce y cada fuente | Solo consulta en laboratorio | Proyección mínima y control independiente | Dos MCP simulados sin transferencia entre fuentes | Cruce de fuentes · retirar una fuente en vuelo y distinguir ausencia de datos incompletos |
 | Consultar por texto o audio en WhatsApp Internos | Empleado vinculado, empresa inequívoca y permisos vigentes por fuente y canal | Solo lectura simulada, datos sensibles en portal | Comparar alcance con Inicio por empleado | MCP simulados sin exposición al canal real | WhatsApp Internos · revocar durante la transcripción y antes del envío |
 | Elegir formato en Mi cuenta | Titular y membresía activa por organización | Confirmar cambio en el portal simulado | Solo preferencia propia | Sin publicación | Preferencia de respuesta · impedir cambios cruzados |
+| Cambiar o restablecer formato por texto o audio | Titular vinculado en Internos y organización verificada | Confirmación simulada en el chat | Solo preferencia propia, sin reporte | Sin publicación | Cambio por WhatsApp · revocar antes de confirmar y repetir el evento |
 | Responder por audio al empleado | Internos y voz habilitados, empleado vinculado | Formato permitido para el turno | Solo texto autorizado | Sin nuevas llamadas MCP | Voz a pedido · revocar entre síntesis y envío |
 | Revisar diseños y cobertura | Diseño y responsables técnicos | Sin acción | Solo artefactos versionados | Sin exposición | Mapa · detectar omisión |
 | Inventariar pantallas y capacidades | Diseño y equipo técnico por acceso | Sin efectos | Material ficticio y manual aprobado | Auditar listas permitidas | Mapa de contexto · Ausencia de par o fuente |
