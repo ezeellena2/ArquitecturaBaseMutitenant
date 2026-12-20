@@ -144,6 +144,30 @@ public sealed class IdentityRetentionTests(ApiFactory factory)
         Assert.Equal([counting], left);
     }
 
+    /// <summary>
+    /// KAN-739: los cierres de «Salir» se borran cuando ya venció la última cookie que pudo salir con ellos. La poda bloquea el
+    /// lote con <c>FOR UPDATE SKIP LOCKED</c>, que en PostgreSQL exige el permiso UPDATE del rol de la Api.
+    /// </summary>
+    [Fact]
+    public async Task Closed_browser_sessions_are_removed_once_their_last_cookie_expired()
+    {
+        using var client = factory.CreateClient();
+        var nowUtc = Now();
+        var old = ClosedBrowserSession.Close("RET" + Guid.NewGuid().ToString("N"), nowUtc.AddDays(-40), TimeSpan.FromDays(30));
+        var recent = ClosedBrowserSession.Close("RET" + Guid.NewGuid().ToString("N"), nowUtc.AddDays(-20), TimeSpan.FromDays(30));
+        await WriteAsync(services =>
+        {
+            var repository = services.GetRequiredService<IClosedBrowserSessionRepository>();
+            repository.Add(old);
+            repository.Add(recent);
+        });
+
+        await RunAsync();
+
+        Assert.False(await ExistsAsync<ClosedBrowserSession>(old.Id));
+        Assert.True(await ExistsAsync<ClosedBrowserSession>(recent.Id));
+    }
+
     private async Task RunAsync() =>
         await ActivatorUtilities.CreateInstance<IdentityRetentionJob>(factory.Services).RunAsync(Ct);
 

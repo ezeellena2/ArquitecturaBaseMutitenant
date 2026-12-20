@@ -85,6 +85,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<PlatformRecoveryCode> PlatformRecoveryCodes => Set<PlatformRecoveryCode>();
     public DbSet<PlatformFactorChallenge> PlatformFactorChallenges => Set<PlatformFactorChallenge>();
     public DbSet<PlatformSession> PlatformSessions => Set<PlatformSession>();
+    public DbSet<ClosedBrowserSession> ClosedBrowserSessions => Set<ClosedBrowserSession>();
     public DbSet<PlatformFactorOperation> PlatformFactorOperations => Set<PlatformFactorOperation>();
     public DbSet<DurableIdempotencyBinding> DurableIdempotencyBindings => Set<DurableIdempotencyBinding>();
     public DbSet<PlatformDurableIdempotencyBinding> PlatformDurableIdempotencyBindings => Set<PlatformDurableIdempotencyBinding>();
