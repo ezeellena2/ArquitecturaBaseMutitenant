@@ -133,6 +133,10 @@ Mostrar organización, valor actual y nuevo con botones Confirmar y Cancelar. Vi
 
 Evaluar exclusivamente esta excepción en laboratorio. Hasta aprobarla y enmendar la [ADR 0068](../../decisions/0068-acciones-del-asistente.md), la confirmación sigue en el portal.
 
+### Elección de voz
+
+Simular una elección compartida por Mi cuenta y WhatsApp Internos, independiente del formato de respuesta. El titular puede escuchar muestras, elegir una voz habilitada o volver a la predeterminada de su organización. Aplicar los controles de [cambio por WhatsApp](#cambio-por-whatsapp), incluida la confirmación vinculada a la voz y versión del catálogo. Revalidar permisos, voz, proveedor y destino al listar, reproducir, guardar, sintetizar, subir y enviar.
+
 ### Respuestas por nota de voz a pedido
 
 En el laboratorio de WhatsApp Internos aplicar los mismos controles de salida al audio solicitado para un turno y al elegido por preferencia. Exigir voz habilitada en ambos casos.
@@ -152,6 +156,7 @@ En el laboratorio de WhatsApp Internos aplicar los mismos controles de salida al
 | Consultar por texto o audio en WhatsApp Internos | Empleado vinculado, empresa inequívoca y permisos vigentes por fuente y canal | Solo lectura simulada, datos sensibles en portal | Comparar alcance con Inicio por empleado | MCP simulados sin exposición al canal real | WhatsApp Internos · revocar durante la transcripción y antes del envío |
 | Elegir formato en Mi cuenta | Titular y membresía activa por organización | Confirmar cambio en el portal simulado | Solo preferencia propia | Sin publicación | Preferencia de respuesta · impedir cambios cruzados |
 | Cambiar o restablecer formato por texto o audio | Titular vinculado en Internos y organización verificada | Confirmación simulada en el chat | Solo preferencia propia, sin reporte | Sin publicación | Cambio por WhatsApp · revocar antes de confirmar y repetir el evento |
+| Probar, elegir o restablecer voz | Titular por organización | Mi cuenta o confirmación simulada en Internos | Catálogo autorizado y elección propia | Sin publicación | Elección de voz · retirar voz en cola y aislar organizaciones |
 | Responder por audio al empleado | Internos y voz habilitados, empleado vinculado | Formato permitido para el turno | Solo texto autorizado | Sin nuevas llamadas MCP | Voz a pedido · revocar entre síntesis y envío |
 | Revisar diseños y cobertura | Diseño y responsables técnicos | Sin acción | Solo artefactos versionados | Sin exposición | Mapa · detectar omisión |
 | Inventariar pantallas y capacidades | Diseño y equipo técnico por acceso | Sin efectos | Material ficticio y manual aprobado | Auditar listas permitidas | Mapa de contexto · Ausencia de par o fuente |
