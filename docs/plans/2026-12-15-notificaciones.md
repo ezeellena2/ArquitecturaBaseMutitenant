@@ -91,6 +91,7 @@ Las decisiones son locales a este programa. No se cambia la política de confirm
 | Módulos y suscripciones | Catálogo, topes efectivos, baja, período de prueba y reactivación. | Mantener las funciones gratuitas separadas desde el primer diseño. |
 | Formularios, WhatsApp y catálogos | El área ya declara la transición y la visibilidad. Acordar el único dueño de cada efecto existente. | Dibujar con un caso de aprobación conocido y datos ficticios. |
 | Integraciones | KAN-341 para el borde propio. KAN-476 y [KAN-477](2026-12-07-bases-externas-por-tunel.md) para sus respectivos conectores. | Validar con dobles. La espera por un conector no habilita un atajo por SQL o HTTP ni bloquea las entregas internas. |
+| [Vencimiento de credenciales del job 10](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-10--integraciones) | Integraciones aporta el vencimiento al crear o rotar. El Centro programa por RabbitMQ según la anticipación definida en Plataforma y reemplaza el aviso diario sin duplicar la campana. La limpieza de comentarios sigue en E10. | Verificar credenciales existentes, cambio de plazo, revocación y reentrega con la misma identidad del aviso. |
 
 El orden de la tabla es una propuesta de ejecución. N11 puede trabajar con los contratos aprobados de N4, N6 y N8 mientras espera una certificación externa de N10. N12 muestra explícitamente la cobertura pendiente. Ninguna familia sin prueba se da por verificada.
 

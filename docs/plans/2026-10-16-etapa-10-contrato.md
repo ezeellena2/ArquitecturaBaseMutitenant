@@ -44,6 +44,8 @@ Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Applica
 
 **Limpiezas configurables.** Declarar políticas independientes para [contadores vencidos](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-7--limpieza-de-contadores-vencidos) (`rate-limit.counter-cleanup`), [claves de idempotencia](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-8--limpieza-de-claves-de-idempotencia) (`idempotency.cleanup`) y [cargas sin confirmar](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-9--archivos) (`files.safety-net`). Habilitar la edición de esta última solo cuando todas las copias hayan separado la recuperación de borrados. Admitir los modos automático diario con hora y zona editables, manual y desactivado sin fecha de reactivación. Con permiso de administración se puede apagar o reactivar cada tarea. En modo desactivado devolver próxima ejecución nula y rechazar el disparo manual. La aplicación de límites, la protección contra duplicados y los borrados por RabbitMQ siguen activos.
 
+**[Comentarios de integraciones](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-10--integraciones).** Dar a la limpieza diaria un ID estable propio y los mismos modos y permisos de las otras limpiezas. Exponerla solo tras separarla del aviso de vencimiento. Conservar el plazo de retención en Configuración de Plataforma. El Centro gestionará la anticipación del aviso como una política independiente editable desde Plataforma.
+
 Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de operador y permisos individuales separados para consultar, administrar y ejecutar. Declararlos en catálogo, traducciones y contrato. No usar roles de organización.
 
 | Operación | Efecto y aceptación |

@@ -29,7 +29,8 @@ El [inventario de trabajos](../architecture/trabajos-de-fondo.md#3-trabajos-por-
 | `identity.account-deletion` · cada hora | Procesa bajas por organización y consulta aparte las retenciones vencidas. La [migración aprobada a RabbitMQ](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq) exige demostrar equivalencia y reversión para ambos recorridos antes de retirar el job. |
 | `invitations.expiry` · cada hora | Registra el vencimiento en auditoría. Probar la [entrega diferida y su relación con el job 5](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-4--auditoría-de-invitaciones-vencidas) antes de retirar el barrido. Conservar la validación inmediata del enlace y la limpieza diaria independiente. |
 | `files.safety-net` · cada hora | Aplicar el [plan del job 9](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-9--archivos). Verificar la recuperación individual mediante RabbitMQ antes de retirar el barrido. Dejar en Hangfire la conciliación diaria configurable del diario de cargas. |
-| `integrations.expiry` y `whatsapp.template-sync` | Separar la purga de devoluciones de los avisos de credencial y la conciliación con Meta de la ejecución opcional. Una pausa no puede dejar una obligación sin ejecutar. |
+| `integrations.expiry` · diario | Separar la [limpieza configurable de comentarios](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-10--integraciones). El Centro de avisos migrará el aviso de credencial a RabbitMQ y retirará su consulta diaria tras verificar la transición. |
+| `whatsapp.template-sync` | Separar la conciliación con Meta de la ejecución opcional. Una pausa no puede dejar una obligación sin ejecutar. |
 
 ## Forma de trabajo y contrato
 
