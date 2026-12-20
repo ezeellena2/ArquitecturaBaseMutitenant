@@ -30,6 +30,7 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 | SQL | Back · K0-SQL | KAN-477 y KAN-784 en laboratorio descartable. Ejecutar pasos 1–3 y comparar con consulta de control. Emitir ADR para 322 solo con aislamiento, exactitud, costo y latencia aceptados. Si falla, bloquear solo la variante afectada. | Pendiente |
 | OAuth | Back y front · K0-OAuth-MCP | Ensayar paso 4 con entorno de identidad separado. Confirmar matriz cliente × método × acceso, consentimiento y revocación. Un fallo conserva la vía técnica admitida. | Pendiente |
 | Code Mode | Back · arquitectura y seguridad | Evaluar en [laboratorio de solo lectura](formularios/ia-p0-preparacion.md#code-mode-en-el-asistente) qué preguntas nuevas resuelve el Asistente al combinar herramientas mediante código generado. Comparar con selección bajo demanda y operaciones tipadas. Exigir aislamiento, revocación en curso y apagado seguro. Entregar a K1 una recomendación con evidencia, costo y límites. | Pendiente |
+| Cruce de fuentes | Back · arquitectura y seguridad | Evaluar [datos internos y MCP externos por empresa](formularios/ia-p0-preparacion.md#cruce-de-datos-internos-y-mcp-externos-por-empresa) con dobles. Comparar un cruce tipado con Code Mode aislado. Comprobar permisos por fuente, exactitud y ausencia de transferencias entre orígenes. Entregar a K1 un dictamen independiente y las decisiones que exigiría ampliar KAN-476. | Pendiente |
 | Salida | Contrato y diseño | Consolidar resultados en ADR, contrato y diferencias de los tableros afectados. Verificar que cada decisión libera únicamente las tareas correspondientes. | Pendiente |
 | Mapa de contexto | Diseño y arquitectura | Clasificar pantallas por acceso y módulo, con fuente aprobada, permiso, operación, referencia, manual y retorno. Conservar cada guía anterior. Revisar las ocho parejas de contexto, los 41 estados y las cuatro marcas. | Pendiente |
 | Base de identidad | Arquitectura y diseño | Cruzar las nueve parejas Id, sus 46 estados y las reglas de identidad con las fichas y contratos de ambos repos. En K0-OAuth-MCP probar cliente personal, retorno, renovación, revocación y audiencia sin reutilizar al cliente web. | Pendiente |
@@ -56,6 +57,8 @@ Sumar CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos y C
 Reproducir fallo de aislamiento, cliente delegado incompatible y referencia móvil rota. El control detiene la entrega afectada y conserva disponibles las demás.
 
 En Code Mode contrastar la respuesta con el cálculo independiente, retirar el permiso entre dos lecturas y antes de entregar, y agotar el presupuesto de una organización mientras otra consulta. Desactivar el ejecutor y comprobar que siguen disponibles las consultas habituales.
+
+En Cruce de fuentes inspeccionar qué recibió cada MCP simulado y el modelo. Repetir con identificadores iguales en dos empresas, una fuente incompleta y un permiso revocado en otra réplica. Verificar que el Asistente distingue «sin reserva» de «no se pudo comprobar» sin revelar datos ajenos.
 
 Validar manifiestos y guías existentes. No corresponde E2E de aplicación para el laboratorio.
 
