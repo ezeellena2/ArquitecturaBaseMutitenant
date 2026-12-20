@@ -18,7 +18,7 @@
 
 ## Qué queda en el calendario
 
-Queda pendiente para [B13 y F8](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319) separar las operaciones configurables de las obligatorias y mostrar fallos parciales. La verificación de J1–J3 se limita al cambio de transporte, los tres rescates retirados, el mantenimiento de J2 y la agenda local. Sigue pendiente [contar los 30 días del Outbox desde el resultado terminal](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-1--retención-del-outbox). La tabla recoge las condiciones para evaluar cada retiro.
+Queda pendiente para [B13 y F8](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319) separar las operaciones configurables de las obligatorias y mostrar fallos parciales. La verificación de J1–J3 se limita al cambio de transporte, los tres rescates retirados, el mantenimiento de J2 y la agenda local. Implementar el [plazo configurable del Outbox desde el resultado terminal](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-1--retención-del-outbox) y conservar la limpieza diaria. Aplicar el [criterio de elección entre RabbitMQ y Hangfire](2026-12-18-etapa-10-tareas-de-plataforma.md#criterio-para-revisar-los-demás-jobs) al revisar cada trabajo de la tabla.
 
 El [inventario de trabajos](../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj) distingue cron de entrega. Las siguientes comprobaciones pueden consultar la base aun sin usuarios. El [costo fijo de Hangfire](../architecture/workers-y-consumo.md) se mide aparte. No agregar sondeos para elegir publicador o buscar eventos pendientes en las colas de RabbitMQ.
 
@@ -26,7 +26,7 @@ El [inventario de trabajos](../architecture/trabajos-de-fondo.md#3-trabajos-por-
 |---|---|
 | `whatsapp.broadcast` · cada 5 min | Busca organizaciones con campañas pendientes, pausa las vencidas y procesa cierres. Probar último destinatario, pérdida de aviso de cierre, reanudación y vencimiento con dos versiones y sin esta pasada. Los avisos de RabbitMQ por sí solos no prueban esos casos. |
 | `assistant.budget-alerts`, `whatsapp.waiting-notice` y `whatsapp.flow-deprecation` | Reintentan alertas, revisan esperas y concilian retiros. Antes de sustituirlos probar, respectivamente, reintento después del último cambio, cancelación al atender el chat y conciliación de un retiro incierto en Meta. |
-| `identity.account-deletion` · cada hora | Procesa bajas por organización y consulta aparte las retenciones vencidas. La [migración pendiente a RabbitMQ](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq) exige demostrar equivalencia y reversión para ambos recorridos antes de retirar el job. |
+| `identity.account-deletion` · cada hora | Procesa bajas por organización y consulta aparte las retenciones vencidas. La [migración aprobada a RabbitMQ](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq) exige demostrar equivalencia y reversión para ambos recorridos antes de retirar el job. |
 | `files.safety-net`, `integrations.expiry` y `whatsapp.template-sync` | Separar la reparación de archivos del borrado individual, la purga de devoluciones de los avisos de credencial y la conciliación con Meta de la ejecución opcional. Una pausa no puede dejar una obligación sin ejecutar. |
 
 ## Forma de trabajo y contrato

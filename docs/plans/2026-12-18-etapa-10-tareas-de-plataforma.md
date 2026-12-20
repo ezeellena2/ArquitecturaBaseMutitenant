@@ -1,12 +1,12 @@
 # E10 · Administración de tareas programadas desde Plataforma
 
-**Estado:** pendiente · Decisión 319. Inventario estático revisado. JP1 decidido por el dueño el 19/12/2026. Sin autorización de implementación ni despliegue. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [Plan de E10](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319).
+**Estado:** pendiente · Decisión 319. Inventario estático revisado. El dueño aprobó el alcance de JP1, la retención configurable del Outbox y la migración de bajas a RabbitMQ. Sin autorización de implementación ni despliegue. [Hoja de ruta](2026-09-27-plan-de-desarrollo.md) · [Plan de E10](2026-10-16-etapa-10-despliegue.md#b13--gestionar-tareas-de-plataforma-319).
 
 **Spec:** [Traspaso 22, decisión 319](formularios/ampliaciones-traspaso-22.md) · [Contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) · [Calendario verificado](2026-12-15-etapa-10-mensajeria.md).
 
 ## Forma de trabajo
 
-JP0–JP7 desglosan la misma entrega de E10. Se puede resolver JP1 durante el cierre de E12–E25. La implementación local espera H01 → K1 y las decisiones de JP1. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
+JP0–JP7 desglosan la misma entrega de E10. La implementación local espera H01 → K1 y el cotejo de JP1 con los tableros. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
 
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
@@ -25,11 +25,23 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1 (dueño, 19/12/2026).** En la primera versión, Configuración de Plataforma deja manejar una sola tarea: el aviso de credenciales por vencer, separado antes de la purga de devoluciones de `IntegrationCredentialExpiryJob`. El operador puede verla, pausarla, cambiarle el horario y correrla a mano, siempre con confirmación. La misma pantalla lista en solo lectura las demás tareas protegidas, cada una con el motivo por el que no se puede tocar (seguridad, retención, conciliación o recuperación). JP2 corrige además estas diferencias: el tablero aprobado muestra tareas que no existen, ninguna tarea está marcada como configurable en el código, el aviso y la purga hoy son una sola tarea y la limpieza del historial de RabbitMQ todavía no existe. La propuesta siguiente queda como antecedente.
+**Decisión JP1.** El único trabajo que el operador puede pausar, reprogramar o ejecutar a mano con confirmación es el aviso de credenciales por vencer. Separarlo primero de la purga de devoluciones de `IntegrationCredentialExpiryJob`. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
 
-**Propuesta para JP1.** Mantener solo las tareas configurables en Configuración. El tablero técnico sigue sujeto a sus propios controles. Las obligaciones de seguridad, retención, conciliación y recuperación continúan aunque cambie la política. Separar primero el aviso de credenciales por vencer de la purga de devoluciones en `IntegrationCredentialExpiryJob`. Confirmar con Producto si ese aviso será configurable, qué frecuencias ofrecer y qué puede ejecutarse a demanda. La separación no habilita cambios en otras tareas. No presentar las tareas ficticias del lienzo como tareas instaladas.
+**Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
-| Grupo que debe resolver JP1 | Criterio propuesto antes de autorizar una acción |
+### Criterio para revisar los demás jobs
+
+Revisar cada responsabilidad por separado según [trabajos de fondo](../rules/trabajos-de-fondo.md). Registrar qué la origina, cuándo debe ocurrir, qué la invalida y cómo se recupera. Aplicar el criterio al analizar cada job, sin autorizar retiros en bloque.
+
+| Cuándo hay trabajo | Mecanismo | Ejemplo |
+|---|---|---|
+| Un cambio exige actuar ahora | Encolar en la transacción y entregar por RabbitMQ al confirmar. | Despertar el envío de los mensajes del Outbox. |
+| Un evento fija un vencimiento individual o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir. | Ejecutar una baja al terminar su gracia. |
+| El calendario exige mantenimiento por lotes o una conciliación periódica indispensable | Mantener Hangfire con exclusión entre réplicas y justificar la frecuencia. | Limpiar diariamente los envíos terminados según la retención vigente. |
+
+Si un job mezcla responsabilidades, separar las que pueden dispararse por evento. Una entrega diferida programa una ocurrencia. Encadenar mensajes para recrear un calendario obliga a resolver la próxima ejecución, las omisiones y la recuperación. Conservar el calendario común. Antes de sustituir un barrido, demostrar equivalencia, reentrega sin efectos duplicados, reversión y ausencia de consultas periódicas para descubrir pendientes.
+
+| Grupo | Condiciones de operación |
 |---|---|
 | Bajas, retenciones, cuotas, idempotencia, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
@@ -58,18 +70,22 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 
 ### JP4 · Job 1 · Retención del Outbox
 
-**Pendiente de corrección.** Mantener `messaging.outbox-retention` diario a las 03:30 UTC, protegido y de solo lectura. Los 30 días de `OutboxRetentionPolicy` deben contar desde el resultado terminal. Hoy `COALESCE(SentAtUtc, CreatedAtUtc)` permite borrar en la próxima corrida un envío creado hace 40 días que recién ayer quedó `Uncertain`.
+**Decisión aprobada.** Plataforma puede reducir o ampliar el plazo de conservación de los envíos terminados. Los 30 días actuales de `OutboxRetentionPolicy` pasan a ser el valor inicial. Mantener `messaging.outbox-retention` diario a las 03:30 UTC, protegido y de solo lectura. Guardar el plazo no dispara una purga. La limpieza por lotes permite reevaluar la política y las protecciones de cada fila sin programar un borrado por envío.
+
+**JP2 y B13.** Incorporar `outboxRetentionDays` al [contrato de E10](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma) y a `platform.PlatformSettings`. Mantener separadas la vigencia para intentar un envío, la retención tras su cierre, la gracia de baja y la limpieza del transporte. Validar en servidor días enteros positivos. Acordar en JP2 los límites y el efecto sobre filas existentes. Se propone aplicar el plazo vigente en la próxima limpieza también a envíos ya cerrados y advertir al reducirlo que podrían quedar elegibles antes.
+
+**Corrección pendiente.** Hoy `COALESCE(SentAtUtc, CreatedAtUtc)` permite borrar en la próxima corrida un envío creado hace 40 días que recién ayer quedó `Uncertain`.
 
 1. **Fecha de cierre.** Registrar en `OutboxMessage` el instante UTC de la transición a `Sent`, `Cancelled`, `Uncertain` o `Failed` sin próximo intento, incluidos vencimientos e interrupciones. Cubrir también escrituras directas en SQL. Un reintento pendiente no cierra el envío. Mantener `Uncertain` sin reenvío automático.
-2. **Históricos y dos versiones.** Agregar la fecha mediante una migración compatible. Recuperar `SentAtUtc` u otra evidencia fiable del cierre. Si se desconoce, garantizar 30 días completos desde que se observó el estado terminal y distinguir esa referencia conservadora de la fecha real al consolidar. Proteger también las filas que cierre la versión anterior. Excluir de la purga toda fila sin referencia segura, incluso cuando invoque la función un binario anterior.
-3. **Elegibilidad.** Usar el mismo corte estricto (más de 30 días) al seleccionar y ordenar candidatos, al bloquear por ID en `OutboxRetentionRepository` y al revalidar en `platform.purge_outbox_messages`. Revisar índice y proyección `SentOrCreatedAtUtc`. Conservar lotes acotados y `SKIP LOCKED`. Excluir filas con reserva, referencias de `LoginInvitations` o invitaciones de operador aún protegidas. Consolidar primero en los módulos por organización y en Plataforma. Si falla una organización, retener sus filas y continuar con las demás.
-4. **JP6 y B6.** Ampliar `OutboxRetentionTests` y `WhatsAppOutboxRetentionTests` con reloj controlado, cierre tardío de cada estado, antes, justo al cumplir y después de 30 días, históricos y escrituras de ambas versiones. Comparar candidatos y borrado directo por la función SQL. Probar invitaciones, reserva, fallo de consolidación y dos réplicas sin reenvío.
-
-**Decisión de Producto pendiente.** Evaluar si Plataforma podrá consultar o modificar el plazo. JP1 no aprobó ese control. La corrección conserva los 30 días y la frecuencia diaria.
+2. **Históricos y dos versiones.** Agregar la fecha y el ajuste con migración aditiva. Recuperar `SentAtUtc` u otra evidencia fiable del cierre. Si se desconoce, contar el plazo completo desde la primera observación del estado terminal y distinguir esa referencia de la fecha real al consolidar. Proteger también las filas que cierre la versión anterior. Excluir toda fila sin referencia segura. Habilitar la edición cuando todas las versiones que puedan purgar respeten el ajuste.
+3. **Elegibilidad.** En `OutboxRetentionService` sustituir el plazo fijo por el configurado. Exigir antigüedad estrictamente mayor al plazo desde el cierre. Aplicar el mismo corte al seleccionar, ordenar y bloquear por ID en `OutboxRetentionRepository` y al revalidar en `platform.purge_outbox_messages`. Si cambia la política durante el lote, recalcular antes de borrar. Sin política fiable, conservar las filas. Revisar índice y proyección `SentOrCreatedAtUtc`. Conservar lotes acotados y `SKIP LOCKED`. Excluir filas con reserva, referencias de `LoginInvitations` o invitaciones de operador aún protegidas. Consolidar primero en los módulos por organización y en Plataforma. Si falla una organización, retener sus filas y continuar con las demás.
+4. **JP6 y B6.** Ampliar `PlatformSettingsTests`, `OutboxRetentionTests` y `WhatsAppOutboxRetentionTests`. Probar valor inicial, reducción, ampliación durante un lote, límites, históricos y dos versiones. Con reloj controlado comprobar cierres tardíos antes, justo al cumplir y después del plazo. Comparar candidatos y borrado por la función SQL. Probar invitaciones, reserva, fallo de consolidación y dos réplicas sin reenvío.
 
 ### JP4 · Job 2 · Bajas y retenciones por RabbitMQ
 
-**Migración pendiente.** `identity.account-deletion` corre cada hora al minuto 5 UTC. `AccountDeletionJob` busca cuentas vencidas con `ClaimNextAsync` y después llama a `ListExpiredRetentionsAsync`, aun sin bajas. Sustituir ambas búsquedas por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia para los dos recorridos.
+**Migración aprobada, pendiente de implementación.** `identity.account-deletion` corre cada hora al minuto 5 UTC. `AccountDeletionJob` busca cuentas vencidas con `ClaimNextAsync` y después llama a `ListExpiredRetentionsAsync`, aun sin bajas. Sustituir ambas búsquedas por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia para los dos recorridos.
+
+Al pedir la baja se programa una entrega por solicitud en una cola compartida. `DispatchWire` envía la fecha UTC en `x-opt-delivery-time` de [RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). La cola de tipo quorum conserva el mensaje y lo ofrece al consumidor suscrito a partir del vencimiento. La aplicación puede procesarlo después si hubo una caída. Sin crear colas por persona ni consultar periódicamente la base. La gracia de baja sigue fija en 30 días aunque Plataforma cambie la retención del Outbox.
 
 **JP2 · Contratos internos.** Registrar dos mensajes con sus consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y [trabajos de fondo](../rules/trabajos-de-fondo.md). Usar `IMessageQueue.SendAsync` con demora en la misma unidad de trabajo que origina cada vencimiento. El outbox transaccional de `DispatchMessageQueue`, la señal al confirmar y la entrega diferida de RabbitMQ ya existen. Una reversión de la transacción descarta cambio y evento juntos. PostgreSQL conserva la autoridad sobre el estado y las fechas.
 
@@ -89,7 +105,7 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 **Aceptación (JP6, B6 e I1).** Ampliar `AccountDeletionProcessingTests`, `PlatformAccountDeletionTests` y `AccountDeletionSharedTests`.
 
 - Con dos réplicas, probar ambos orígenes, cancelación y nueva solicitud, duplicados, caída entre organizaciones y antes del cierre, reserva vencida y retenciones con distintas fechas y bloqueos concurrentes.
-- Verificar la entrega diferida en RabbitMQ durante la gracia de 30 días por defecto y los plazos propios de retención. Probar reinicio, desconexión antes de confirmar y pérdida del broker con entregas ya confirmadas. En este último caso, inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
+- Verificar la entrega diferida en RabbitMQ durante los 30 días de gracia y los plazos propios de retención. Probar reinicio, desconexión antes de confirmar y pérdida del broker con entregas ya confirmadas. En este último caso, inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
 - Comparar efectos y pendientes con el job horario y medir en reposo con el job deshabilitado en la prueba. Exigir cero consultas periódicas para descubrir bajas o retenciones. Solo entonces retirar el cron y actualizar el catálogo.
 
 ### JP4 · Retención del transporte
@@ -106,6 +122,8 @@ La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por
 > Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13, incluida la retención del transporte. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
 
 ## Front · F8
+
+**JP5 · Plazo del Outbox.** En [Configuración de Plataforma](../features/plataforma-configuracion.md), sección «Privacidad y retención» de `PlatformSettingsPage.tsx`, ampliar `retentionFields` con los días de conservación desde el resultado terminal. Mostrar el valor guardado y el impacto del cambio en español e inglés. Probar lectura sin permiso de edición, guardado con motivo, validación, conflicto 409, servidor anterior y ausencia de controles de pausa o ejecución en la tarea protegida.
 
 **JP5.** En `src/areas/platform/settings` seguir `pages/PlatformSettingsPage.tsx` y `PlatformSettingsRateLimits.test.tsx`. Agregar lista, detalle, edición y confirmación, cliente, traducciones, dobles MSW y pruebas de interacción. Reusar los estados de `T22R-Tareas`, `T22R-Horario` y sus pares móviles. Explicar impacto antes de ejecutar, bloquear la ejecución mientras se guarda y conservar borradores. Refrescar al abrir, al confirmar o por acción explícita. Sin consultas constantes. Validar lista vacía, solo lectura, solo ejecución, revisión vencida, corte de red, resultado parcial y coincidencia de horario. Si se amplía el listado con obligaciones bloqueadas o se agrega una pantalla, validar el cambio visual antes de implementarlo.
 
