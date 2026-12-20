@@ -10,6 +10,20 @@ import limpiar_local as cleaner
 
 
 class QueueTests(unittest.TestCase):
+    @patch("limpiar_local.subprocess.run")
+    def test_tracked_files_or_git_failure_protect_the_whole_local_folder(self, run):
+        for status, output in ((0, b".local/trabajo.patch\0"), (1, b"")):
+            run.return_value.returncode = status
+            run.return_value.stdout = output
+            self.assertTrue(cleaner.has_tracked_files(cleaner.ROOT))
+
+    @patch("limpiar_local.snapshot_hashes")
+    @patch("limpiar_local.subprocess.run")
+    def test_unmerged_commit_is_not_a_reference_for_deletion(self, run, hashes):
+        run.side_effect = [unittest.mock.Mock(returncode=0, stdout=b"1" * 40), unittest.mock.Mock(returncode=1)]
+        self.assertEqual(cleaner.copy_hashes(Path("13e29eeda"), cleaner.ROOT.parent), {})
+        hashes.assert_not_called()
+
     @patch("limpiar_local.psutil.process_iter")
     def test_front_dev_server_protects_implicit_vite_caches(self, processes):
         process = unittest.mock.Mock(pid=-1, info={"cwd": str(cleaner.FRONT.parent),
@@ -69,6 +83,9 @@ class CleanupTests(unittest.TestCase):
         (self.modules.parent / "package.json").write_text('{"name":"arquitecturabase-multitenant-front"}')
         self.now = time.time() + 10 * 86400
         self.active = []
+        self.enterContext(patch.object(cleaner, "has_tracked_files", return_value=False))
+        self.enterContext(patch.object(cleaner, "copy_hashes", return_value={}))
+        self.enterContext(patch.object(cleaner, "design_hashes", return_value={}))
         for name, value in (("process_paths", self.active), ("busy", False)):
             mock = patch.object(cleaner, name, return_value=value)
             mock.start()
@@ -199,6 +216,114 @@ class CleanupTests(unittest.TestCase):
             self.clean()
             self.assertFalse(design.exists())
             self.assertTrue((copy / "src/local.ts").exists())
+
+    def test_old_nested_logs_require_known_test_output_and_a_safe_location(self):
+        text = "Test run for ArquitecturaBaseMultitenant.Api.IntegrationTests.dll\nPassed!  Total: 10"
+        for name in ("parte3/front/back-test.log", "b2/integracion.txt", "copias/17-ci-tests-test.log",
+                     "evidencia-kan-1/back-test.log", "parte3/entregas/test.log", "copias/pin/test.log",
+                     "repo/back-test.log", "parte3/front/nota.txt"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        (self.root / "repo/.git").touch()
+        (self.root / "copias/pin/.conservar").touch()
+        note = self.root / "parte3/test.log"
+        note.write_text("Cambios que faltan integrar")
+        (self.root / "parte3/test-notas.txt").write_text("Para revisar\n" + text)
+        (self.root / "parte3/test-diff.log").write_text(text + "\ndiff --git a/app b/app\n")
+        (self.root / "parte3/test-respaldo.log").write_text(text)
+        cleaner.clean(self.root, time.time() + 6 * 86400, True)
+        self.assertTrue((self.root / "b2/integracion.txt").exists())
+        self.clean()
+        for name in ("parte3/front/back-test.log", "b2/integracion.txt", "copias/17-ci-tests-test.log"):
+            self.assertFalse((self.root / name).exists(), name)
+        for name in ("evidencia-kan-1/back-test.log", "parte3/entregas/test.log", "copias/pin/test.log",
+                     "repo/back-test.log", "parte3/front/nota.txt", "parte3/test.log",
+                     "parte3/test-notas.txt", "parte3/test-diff.log", "parte3/test-respaldo.log"):
+            self.assertTrue((self.root / name).exists(), name)
+
+    def test_nested_front_design_in_backend_preserves_source_and_versioned_copies(self):
+        for area in ("m210/d3-front", "v7b-1912/front", "auditoria/knip-12345678", "repo/front"):
+            project = self.root / area
+            (project / "src").mkdir(parents=True)
+            (project / "src/edicion.ts").touch()
+            (project / "package-lock.json").touch()
+            (project / "docs/design").mkdir(parents=True)
+            (project / "docs/design/a.png").write_bytes(b"imagen")
+        (self.root / "repo/.git").mkdir()
+        with patch.object(cleaner, "design_hashes", return_value={"a.png": hashlib.sha256(b"imagen").digest()}):
+            self.clean()
+        self.assertTrue((self.root / "repo/front/docs/design/a.png").exists())
+        for area in ("m210/d3-front", "v7b-1912/front", "auditoria/knip-12345678"):
+            self.assertFalse((self.root / area / "docs/design").exists())
+            self.assertTrue((self.root / area / "src/edicion.ts").exists())
+
+    def snapshot(self):
+        copy = self.root / "m42/13e29eeda"
+        (copy / "src").mkdir(parents=True)
+        (copy / "src/App.cs").write_bytes(b"original")
+        (copy / "ArquitecturaBaseMultitenant.slnx").touch()
+        expected = {"src/App.cs": hashlib.sha256(b"original").digest(),
+                    "ArquitecturaBaseMultitenant.slnx": hashlib.sha256(b"").digest()}
+        self.enterContext(patch.object(cleaner, "copy_hashes", return_value=expected))
+        return copy
+
+    def test_exact_copy_only_after_a_week_without_changes_or_extra_files(self):
+        copy = self.snapshot()
+        cleaner.clean(self.root, time.time() + 6 * 86400, True)
+        self.assertTrue(copy.exists())
+        for name in (".git", "trabajo.patch", ".conservar", "nota.txt", ".env"):
+            (copy / name).touch()
+            self.clean()
+            self.assertTrue((copy / "src/App.cs").exists())
+            (copy / name).unlink()
+        (copy / "src/App.cs").write_bytes(b"pendiente")
+        self.clean()
+        self.assertTrue((copy / "ArquitecturaBaseMultitenant.slnx").exists())
+        (copy / "src/App.cs").write_bytes(b"original")
+        self.clean(False)
+        self.assertTrue(copy.exists())
+        self.clean()
+        self.assertFalse(copy.exists())
+        self.assertTrue(copy.parent.exists())
+
+    def test_late_activity_or_edit_cancels_the_whole_copy(self):
+        copy = self.snapshot()
+        self.active.append(str(copy).lower())
+        self.clean()
+        self.assertTrue(copy.exists())
+        self.active.clear()
+        def edit(root, path=None):
+            if path == copy.parent:
+                (copy / "nuevo.patch").touch()
+            return False
+        with patch.object(cleaner, "busy", side_effect=edit):
+            self.clean()
+        self.assertTrue((copy / "nuevo.patch").exists())
+        self.assertTrue((copy / "src/App.cs").exists())
+
+    def test_missing_member_hardlink_and_same_size_edits_are_preserved(self):
+        copy = self.snapshot()
+        source = copy / "src/App.cs"
+        source.unlink()
+        self.clean()
+        self.assertTrue(copy.exists())
+        source.write_bytes(b"original")
+        external = self.root.parent / "externo"
+        external.hardlink_to(source)
+        self.clean()
+        self.assertTrue(source.exists())
+        external.unlink()
+        def edit(root, path=None):
+            if path == copy.parent:
+                before = source.stat()
+                source.write_bytes(b"distinto")
+                os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+            return False
+        with patch.object(cleaner, "busy", side_effect=edit):
+            self.clean()
+        self.assertEqual(source.read_bytes(), b"distinto")
+        self.assertTrue((copy / "ArquitecturaBaseMultitenant.slnx").is_file())
 
     def test_skips_protected_areas_and_links(self):
         external = self.root.parent / "externo"

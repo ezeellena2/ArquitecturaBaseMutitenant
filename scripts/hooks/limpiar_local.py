@@ -1,5 +1,6 @@
 """Mantenimiento de copias de prueba en Windows. Sin --aplicar solo informa."""
 import argparse
+import codecs
 import hashlib
 import json
 import os
@@ -19,7 +20,8 @@ import psutil
 ROOT = Path(__file__).resolve().parents[2] / ".local"
 FRONT = ROOT.parent.with_name("ArquitecturaBaseMutitenantFront") / ".local"
 PROTECTED = re.compile(r"^(\.|arneses|antigravity|coordinacion|entregas|evidencia|respaldo|"
-                       r"hooks|puerta|conductor|mantenimiento|pa-|ms-tour-review|capturas|galeria)", re.I)
+                       r"hooks|puerta|conductor|mantenimiento|pa-|ms-tour-review|capturas|galeria|"
+                       r"backup|entrega|verificacion|verificar|protegido)", re.I)
 LOG = re.compile(r"[ebvf]\d+[-_].+\.log", re.I)
 ARCHIVE = re.compile(r"e\d+[-_].+\.tar", re.I)
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -124,105 +126,257 @@ def reproducible(path):
     return digest == archive_hash(path.parent.parent, match[1].decode())
 
 
-@lru_cache(maxsize=2)
-def design_hashes(timestamp):
-    # La fecha solo propone una versión. Se exige igualdad de todos los nombres y contenidos.
-    result = subprocess.run(["git", "rev-list", "-1", f"--before=@{timestamp}", "HEAD"],
-                            cwd=FRONT.parent, capture_output=True, creationflags=HIDDEN)
-    ref = result.stdout.strip().decode()
-    if result.returncode or not re.fullmatch("[0-9a-f]{40}", ref):
+def git_value(repo, *args):
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, timeout=60, creationflags=HIDDEN)
+    return result.stdout if result.returncode == 0 else b""
+
+
+def has_tracked_files(root):
+    result = subprocess.run(["git", "ls-files", "-z", "--with-tree=HEAD", "--", ".local"],
+                            cwd=root.parent, capture_output=True, timeout=20, creationflags=HIDDEN)
+    return result.returncode != 0 or bool(result.stdout)
+
+
+def version_at(repo, timestamp):
+    return git_value(repo, "rev-list", "-1", f"--before=@{int(timestamp)}", "HEAD").strip().decode()
+
+
+@lru_cache(maxsize=3)
+def snapshot_hashes(repo, ref, prefix=""):
+    if not re.fullmatch("[0-9a-f]{40}", ref):
         return {}
-    with subprocess.Popen(["git", "archive", ref, "docs/design"], cwd=FRONT.parent,
-                          stdout=subprocess.PIPE, creationflags=HIDDEN) as process:
+    command = ["git", "archive", ref]
+    if prefix:
+        command.extend(["--", prefix])
+    with subprocess.Popen(command, cwd=repo, stdout=subprocess.PIPE, creationflags=HIDDEN) as process:
         hashes = {}
         with tarfile.open(fileobj=process.stdout, mode="r|", bufsize=1024 * 1024) as archive:
             for member in archive:
-                if member.isfile():
-                    name = member.name.removeprefix("docs/design/")
-                    hashes[name] = hashlib.sha256(archive.extractfile(member).read()).digest()
+                if member.isdir():
+                    continue
+                if not member.isfile():
+                    return {}
+                name = member.name.removeprefix(prefix)
+                hashes[name] = hashlib.file_digest(archive.extractfile(member), "sha256").digest()
         return hashes if process.wait() == 0 else {}
 
 
-def same_design(design, files):
-    expected = design_hashes(int(design.stat().st_mtime))
-    if not expected or len(files) != len(expected):
-        return False
-    # Algunas extracciones anteriores de tar en Windows interpretaron los nombres UTF-8 como CP850.
-    names = {p.relative_to(design).as_posix(): p for p, _ in files}
-    if names.keys() != expected.keys():
+def design_hashes(timestamp):
+    return snapshot_hashes(FRONT.parent, version_at(FRONT.parent, timestamp), "docs/design/")
+
+
+def copy_hashes(project, repo):
+    # Una copia puede llamarse como el commit corto. La fecha solo propone otro corte posible.
+    if re.fullmatch(r"[0-9a-f]{7,40}", project.name):
+        ref = git_value(repo, "rev-parse", "--verify", project.name + "^{commit}").strip().decode()
+        if not ref or subprocess.run(["git", "merge-base", "--is-ancestor", ref, "HEAD"], cwd=repo,
+                                     capture_output=True, creationflags=HIDDEN).returncode:
+            return {}
+    elif (project / "docs").is_dir():
+        ref = version_at(repo, (project / "docs").stat().st_mtime)
+    else:
+        return {}
+    hashes = snapshot_hashes(repo, ref)
+    if not hashes:
+        return {}
+    # Los tests regeneran estos dos contratos con los finales de línea del blob original.
+    result = hashes.copy()
+    for name in ("docs/contracts/assistant-actions.json", "docs/contracts/openapi.json"):
+        if name in result:
+            blob = git_value(repo, "cat-file", "blob", f"{ref}:{name}")
+            if blob:
+                result[name] = (hashes[name], hashlib.sha256(blob).digest())
+    return result
+
+
+def digest(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").digest()
+
+
+def matching_tree(folder, expected):
+    """Compara todas las rutas antes de leer los contenidos. Nunca sigue enlaces."""
+    if not expected or not plain_directory(folder):
+        return None
+    files, dirs, hashes = [], [folder], {}
+    for directory in dirs:
+        for path in directory.iterdir():
+            info = path.lstat()
+            if linked(info) or path.name.lower() in (".git", ".conservar"):
+                return None
+            if stat.S_ISDIR(info.st_mode):
+                dirs.append(path)
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                files.append((path, info))
+            else:
+                return None
+    names = {p.relative_to(folder).as_posix() for p, _ in files}
+    if names != expected.keys():
+        # Extracciones antiguas de tar en Windows interpretaron los nombres UTF-8 como CP850.
         expected = {k.encode().decode("cp850"): v for k, v in expected.items()}
-    if names.keys() != expected.keys():
+    if names != expected.keys():
+        return None
+    parents = {parent for path, _ in files for parent in path.parents if parent.is_relative_to(folder)}
+    if parents != set(dirs):  # También se conserva un directorio vacío agregado a mano.
+        return None
+    for path, _ in files:
+        value = digest(path)
+        wanted = expected[path.relative_to(folder).as_posix()]
+        if value not in (wanted if isinstance(wanted, tuple) else (wanted,)):
+            return None
+        hashes[path] = value
+    return files, dirs, hashes
+
+
+def plain_directory(path):
+    info = path.lstat()
+    return stat.S_ISDIR(info.st_mode) and not linked(info) and path.resolve(strict=True) == path
+
+
+TEST_FILE = re.compile(r"(?:^|[-_.])(?:tests?\d*|ci\d*|build|integraci[oó]n|integration|area|examples|"
+                       r"review|it\d+|rojo|verde|red|green|run\d*|job|\d{10,})(?:[-_.]|$)", re.I)
+TEST_OUTPUT = re.compile(r"Test run for .+\.dll|Ejecutando pruebas desde .+\.dll|Resumen de la serie de pruebas|"
+                         r"Test summary:|Determinando los proyectos que se van a restaurar|"
+                         r"Determining projects to restore|RUN\s+v\d+\.|TAP version \d+|"
+                         r"ArquitecturaBaseMultitenant\.[\w.]*Tests\.dll|Microsoft\.Testing\.Platform|"
+                         r"\[xUnit\.net |Test Files\s+\d+|total tests:\s*\d+|"
+                         r"Compilación (correcta|con errores)|Build (succeeded|FAILED)|"
+                         r"##\[group\]Run (?:dotnet|npm|node|npx) ", re.I)
+PRIVATE_NAME = re.compile(r"(?:^|[-_.])(nota[s]?|backup|respaldo|entrega|evidencia|patch|diff|pendiente[s]?)(?:[-_.]|$)", re.I)
+PATCH_LINE = re.compile(r"^(diff --git |@@ -\d+|--- a/|\+\+\+ b/|\*\*\* Begin Patch)", re.M)
+
+
+def test_log(path):
+    if (path.suffix.lower() not in (".txt", ".log") or PRIVATE_NAME.search(path.name)
+            or not (TEST_FILE.search(path.name) or LOG.fullmatch(path.name))):
         return False
-    for name, path in names.items():
-        with path.open("rb") as source:
-            if hashlib.file_digest(source, "sha256").digest() != expected[name]:
+    with path.open("rb") as source:
+        sample = source.read(65536)
+        if not sample:
+            return bool(LOG.fullmatch(path.name))
+        encoding = "utf-16" if sample.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+        decode = codecs.getincrementaldecoder(encoding)(errors="replace").decode
+        text = decode(sample)
+        # El encabezado debe ser del ejecutor. Una nota que cite un resultado no alcanza.
+        first = text.lstrip().split("\n", 1)[0]
+        ci = re.search(r"\d{4}-\d\d-\d\dT[\d:.]+Z\s+", first)
+        if not TEST_OUTPUT.match(first) and not (ci and TEST_OUTPUT.search(text)):
+            return False
+        while True:
+            if PATCH_LINE.search(text):
                 return False
-    return True
+            chunk = source.read(65536)
+            if not chunk:
+                return True
+            text = text[-64:] + decode(chunk)
 
 
 def inventory(copy, cutoff, week):
-    # Una escritura reciente en cualquier parte de la copia protege también al proyecto hermano.
-    pending = [(copy, False)]
-    files, dirs = [], []
-    design = copy / "docs/design"
-    check_design = (copy.is_relative_to(FRONT) and re.fullmatch(r"e\d+-.+", copy.name, re.I)
-                    and not (copy / ".git").exists() and (copy / "src").is_dir()
-                    and (copy / "package-lock.json").is_file() and design.is_dir())
-    design_files, design_dirs = [], []
+    # Solo los artefactos regenerables se consideran dentro de un checkout Git.
+    pending = [(copy, False, True)]
+    files, dirs, projects, logs = [], [], [], []
     latest = max(copy.stat().st_mtime, copy.stat().st_birthtime)
     while pending:
-        folder, output = pending.pop()
+        folder, output, eligible = pending.pop()
+        eligible = eligible and not (folder / ".git").exists()
+        if eligible and (folder / "src").is_dir():
+            if (folder / "ArquitecturaBaseMultitenant.slnx").is_file():
+                projects.append((folder, ROOT.parent))
+                eligible = False
+            elif (folder / "package-lock.json").is_file():
+                projects.append((folder, FRONT.parent))
+                eligible = False
         with os.scandir(folder) as entries:
             for entry in entries:
                 info = entry.stat(follow_symlinks=False)
-                if linked(info) or entry.name == ".conservar":
-                    return [], []
+                if linked(info) or entry.name.lower() == ".conservar":
+                    return [], [], {}
                 latest = max(latest, info.st_mtime, info.st_birthtime)
                 if latest >= cutoff:
-                    return [], []
-                if check_design and Path(entry.path).is_relative_to(design):
-                    if entry.is_dir(follow_symlinks=False):
-                        design_dirs.append(Path(entry.path))
-                        pending.append((Path(entry.path), False))
-                    else:
-                        design_files.append((Path(entry.path), info))
-                    continue
+                    return [], [], {}
                 if entry.is_dir(follow_symlinks=False):
-                    if entry.name == ".git":
+                    if entry.name.lower() == ".git":
                         if output:
-                            return [], []
+                            return [], [], {}
                         continue
                     sub = Path(entry.path)
                     child_output = output or generated(sub)
                     if child_output:
                         dirs.append(sub)
-                    pending.append((sub, child_output))
+                    safe = (eligible and not child_output and not PROTECTED.match(entry.name)
+                            and entry.name.lower() not in ("src", "docs", "scripts", "node_modules", "tests"))
+                    pending.append((sub, child_output, safe))
                 elif output:
                     if entry.name.lower().endswith((".patch", ".diff", ".sqlite", ".db", ".pfx", ".key", ".env")):
-                        return [], []
+                        return [], [], {}
                     files.append((Path(entry.path), info))
-    if check_design and latest < week and same_design(design, design_files):
-        files.extend(design_files)
-        dirs.extend(design_dirs)
-    return files, dirs
+                elif eligible and latest < week and test_log(Path(entry.path)):
+                    # En Windows DirEntry.stat no informa la cantidad de enlaces.
+                    path = Path(entry.path)
+                    current = path.lstat()
+                    if current.st_nlink == 1 and max(current.st_mtime, current.st_birthtime) < week:
+                        logs.append((path, current))
+
+    verified = {}
+    if latest < week:
+        files.extend(logs)
+        for project, repo in projects:
+            if not plain_directory(project):
+                continue
+            tree = None
+            if not any(p.is_relative_to(project) for p in dirs):
+                tree = matching_tree(project, copy_hashes(project, repo))
+            design = project / "docs/design"
+            if not tree and repo == FRONT.parent and design.is_dir():
+                tree = matching_tree(design, design_hashes(int(design.stat().st_mtime)))
+            if tree:
+                members, folders, hashes = tree
+                files.extend(members)
+                dirs.extend(folders)
+                verified[folders[0]] = hashes
+    return files, dirs, verified
 
 
-def remove(root, copy, files, dirs):
-    # Nunca se borra un árbol por nombre. Los archivos agregados después del inventario quedan.
-    check = time.monotonic() + 30
+def available(root, copy):
+    return (not busy(root, copy) and not in_use(root, copy, process_paths())
+            and not (root / ".conservar").exists() and not (copy / ".conservar").exists()
+            and not (copy.parent / ".conservar").exists())
+
+
+def unchanged(root, path, before):
+    current = path.lstat()
+    return (path.is_relative_to(root) and path.resolve(strict=True) == path and not linked(current)
+            and (not before.st_nlink or current.st_nlink == before.st_nlink)
+            and (current.st_size, current.st_mtime_ns, current.st_birthtime_ns)
+            == (before.st_size, before.st_mtime_ns, before.st_birthtime_ns))
+
+
+def remove(root, copy, files, dirs, verified=None):
+    # Revalidar primero el conjunto completo, incluso archivos nuevos y cambios de igual tamaño.
+    hashes = {}
+    for folder, expected in (verified or {}).items():
+        for parent in (folder, *folder.parents):
+            if parent == root:
+                break
+            if not plain_directory(parent) or (parent / ".git").exists() or (parent / ".conservar").exists():
+                raise OSError(f"Se protege {parent}")
+        relative = {p.relative_to(folder).as_posix(): h for p, h in expected.items()}
+        if not matching_tree(folder, relative):
+            raise OSError(f"Cambió {folder}")
+        hashes.update(expected)
+    if hashes and (not available(root, copy) or has_tracked_files(root)):
+        raise OSError("La copia volvió a usarse")
+    check = time.monotonic() + 10
     for path, before in files:
         if time.monotonic() >= check:
-            if busy(root, copy) or in_use(root, copy, process_paths()) or (copy / ".conservar").exists():
+            if not available(root, copy):
                 raise OSError("La copia volvió a usarse")
-            check = time.monotonic() + 30
-        current = path.lstat()
-        if (not path.is_relative_to(root) or path.resolve(strict=True) != path or linked(current)
-                or (current.st_size, current.st_mtime_ns, current.st_birthtime_ns)
-                != (before.st_size, before.st_mtime_ns, before.st_birthtime_ns)):
+            check = time.monotonic() + 10
+        if not unchanged(root, path, before) or (path in hashes and digest(path) != hashes[path]):
             raise OSError(f"Cambió {path}")
         path.unlink()
     for folder in reversed(dirs):
-        if folder.is_relative_to(root) and folder.resolve(strict=True) == folder and not linked(folder.lstat()):
+        if folder.is_relative_to(root) and plain_directory(folder):
             folder.rmdir()
 
 
@@ -231,18 +385,22 @@ def groups(root):
         if PROTECTED.match(path.name) or linked(path.lstat()):
             continue
         if path.name == "copias" and path.is_dir():
+            if (path / ".conservar").exists() or (path / ".git").exists():
+                continue
             for child in path.iterdir():
-                if not PROTECTED.match(child.name) and not linked(child.lstat()) and child.is_dir():
+                if PROTECTED.match(child.name) or linked(child.lstat()):
+                    continue
+                if child.is_dir() or child.suffix.lower() in (".txt", ".log"):
                     yield child
-        elif path.is_dir() or (path.is_file() and (LOG.fullmatch(path.name) or ARCHIVE.fullmatch(path.name))):
+        elif path.is_dir() or path.suffix.lower() in (".txt", ".log") or ARCHIVE.fullmatch(path.name):
             yield path
 
 
 def clean(root, now, apply, hours=48):
     if linked(root.lstat()) or root.resolve(strict=True) != root or root.name != ".local":
         raise ValueError("Raíz insegura")
-    if (root / ".conservar").exists() or busy(root):
-        print("Se posterga la limpieza por reserva, protección o falta de estado de la fila.")
+    if (root / ".conservar").exists() or busy(root) or has_tracked_files(root):
+        print("Se posterga la limpieza por reserva, protección o falta de confirmación de Git o de la fila.")
         return
     paths = process_paths()
     total = count = 0
@@ -254,19 +412,27 @@ def clean(root, now, apply, hours=48):
             cutoff = now - (hours if path.is_dir() else 168) * 3600
             if max(info.st_mtime, info.st_birthtime) >= cutoff:
                 continue
-            archive = path.is_file() and ARCHIVE.fullmatch(path.name)
-            if archive and not reproducible(path):
+            if path.is_dir():
+                files, dirs, verified = inventory(path, cutoff, now - 168 * 3600)
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                if ARCHIVE.fullmatch(path.name):
+                    if not reproducible(path):
+                        continue
+                elif not test_log(path):
+                    continue
+                files, dirs, verified = [(path, info)], [], {}
+            else:
                 continue
-            files, dirs = inventory(path, cutoff, now - 168 * 3600) if path.is_dir() else ([(path, info)], [])
             if not files:
                 continue
-            if (dirs or archive) and (busy(root, path) or in_use(root, path, process_paths())):
+            if not available(root, path):
                 continue
             if apply:
-                remove(root, path, files, dirs)
+                remove(root, path, files, dirs, verified)
             size = sum(s.st_size for _, s in files)
-            if dirs or archive:
-                print(path.relative_to(root), len(files), size, flush=True)
+            print(path.relative_to(root), len(files), size, flush=True)
+            for folder in verified:
+                print("  Duplicado de Git", folder.relative_to(root))
             total += size
             count += len(files)
         except (OSError, ValueError, tarfile.TarError) as error:

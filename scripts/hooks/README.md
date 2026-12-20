@@ -31,9 +31,11 @@ La tarea independiente `ArquitecturaBase · limpiar .local` corre a las 04:10 co
 Desde el back, `python -B scripts/hooks/limpiar_local.py` muestra qué se puede quitar en las dos carpetas `.local`. Usá `--repo front` o `--repo back` para revisar una sola. Con `--aplicar` ejecuta la limpieza.
 
 - Tras 48 horas sin cambios, limpia salidas de .NET 10, dependencias npm de las copias y cachés de Vite y Vitest.
-- Tras siete días, limpia logs sueltos y archivos de etapa `.tar` que Git puede reproducir byte por byte. En copias de etapa del front sin `.git` también compara `docs/design` con el historial. Solo quita ese duplicado si coinciden todos los nombres y contenidos. Se conserva el original del repositorio y se excluyen las capturas de revisión de `ms-tour-review`.
+- Tras siete días sin actividad, limpia salidas de pruebas y compilación en `.log` y `.txt` también en subcarpetas. Exige un nombre y un encabezado reconocibles, descarta textos con parches y respeta las carpetas de evidencia. También retira archivos de etapa `.tar` que Git puede reproducir byte por byte.
+- Con el mismo plazo, reconoce copias de prueba sin `.git` en ambos repositorios, incluso dentro de otra carpeta. Compara la copia completa con Git. Usa el identificador del commit si es el nombre de la carpeta o busca una versión por la fecha de `docs`. Solo borra la copia si coinciden todas las rutas y contenidos. Para los dos contratos JSON que se regeneran con distintos finales de línea admite también los bytes originales de Git.
+- En un proyecto del front con cambios propios puede retirar únicamente el duplicado exacto de `docs/design`, aunque el proyecto esté dentro de la `.local` del back. Preserva el código y las capturas de revisión de `ms-tour-review`. Si hay diferencias en el diseño, lo conserva entero.
 
-La limpieza consulta la fila compartida del back, la fila local del front, las reservas y los procesos. Omite las copias con enlaces, las áreas de coordinación y las entregas. Para proteger una copia entre sesiones, creá un archivo vacío `.conservar` en su raíz. No elimina repositorios, parches ni respaldos. Las pruebas usan carpetas temporales y se corren con `python -B scripts/hooks/test_limpiar_local.py`.
+La limpieza consulta la fila compartida del back, la fila local del front, las reservas y los procesos. Vuelve a comprobar los duplicados antes de borrarlos. Omite enlaces, áreas de coordinación y entregas. No elimina repositorios Git ni sus ramas. Para proteger una copia entre sesiones, creá un archivo vacío `.conservar` en su raíz. Las pruebas usan carpetas temporales y se corren con `python -B scripts/hooks/test_limpiar_local.py`.
 
 ## Lo que no cubre
 
