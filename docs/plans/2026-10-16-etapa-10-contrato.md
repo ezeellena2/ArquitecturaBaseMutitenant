@@ -42,10 +42,6 @@ Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Applica
 
 **Plazo del Outbox.** Incorporar `outboxRetentionDays` a `GET` y `PUT /api/platform/settings` con los permisos existentes `platform.settings.read` y `platform.settings.manage`, respectivamente. Valor inicial de 30 días desde el resultado terminal, editable en «Privacidad y retención». Conservar lo guardado si un cliente anterior omite el campo. Reutilizar prueba reciente, motivo, versión, auditoría, validación de límites y conflicto 409 de [Configuración](../features/plataforma-configuracion.md). El [job de limpieza](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-1--retención-del-outbox) sigue protegido. Guardar el plazo no cambia el horario ni ejecuta la tarea.
 
-**Bajas nuevas · JP2.** Exponer en los mismos `GET /api/platform/settings` y `PUT /api/platform/settings` los días de gracia (`accountDeletionGraceDays`, entero positivo, inicialmente 30) y la política de avisos del [job 2](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq). Aplicar los permisos y controles de Configuración, incluido el guardado parcial compatible con clientes anteriores. Definir en JP2 los límites, las opciones de aviso, las anticipaciones válidas y los canales habilitados. Conservar los avisos obligatorios de seguridad. Separar la entrega de avisos del evento que ejecuta la baja.
-
-**Vigencia y pruebas.** Tanto la persona como el operador deben conocer el plazo efectivo antes de confirmar sin requerir acceso a la configuración global. Si cambió respecto del mostrado, refrescar y pedir nueva confirmación antes de aceptar. Al aceptar, fijar la fecha UTC y la revisión de avisos de la solicitud. Una edición posterior rige solo para bajas nuevas. Mantener fechas ya comunicadas, avisos vigentes y retenciones por módulo, incluso al migrar. Verificar reducción y ampliación, dos ediciones concurrentes, cancelación y nueva solicitud, avisos tardíos o repetidos y coincidencia entre pantalla, comunicación y ejecución. Al implementar, enmendar la gracia fija de [ADR 0035](../decisions/0035-baja-de-cuenta.md) y [ADR 0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y actualizar las fichas y el manual.
-
 Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de operador y permisos individuales separados para consultar, administrar y ejecutar. Declararlos en catálogo, traducciones y contrato. No usar roles de organización.
 
 | Operación | Efecto y aceptación |
@@ -59,6 +55,32 @@ Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de o
 **Integración.** Reutilizar el calendario de [mensajería](2026-12-15-etapa-10-mensajeria.md). Publicar el cambio por outbox y señal. No crear un planificador paralelo ni agregar consultas de descubrimiento. Separar la aceptación en Plataforma de la reserva del efecto en cada destino. Probar restauración, versión anterior, traslado y resultado incierto sin repetir efectos.
 
 **Prueba contractual.** Un operador de lectura no edita ni ejecuta. Una cuenta B2B o B2C no entra. No exponer tareas de módulos retirados. Probar cambio horario, disparo doble, actualización durante ejecución, revocación, fallo y relevo según [mensajería](2026-12-15-etapa-10-mensajeria.md#escala-revisión-y-verificación). No anunciar éxito de negocio al aceptar una ejecución. Incluir el trabajo desconocido de B6 durante dos revisiones. Verificar que la copia anterior lo difiera sin perder la ocurrencia y que el relevo no repita el efecto.
+
+### Bajas de cuenta y simulador
+
+**Decisiones aprobadas · JP2, B13 y F8.** En Plataforma → Configuración → Privacidad y retención → Baja de cuentas, usar `GET` y `PUT /api/platform/settings` con los permisos y controles de [Configuración](../features/plataforma-configuracion.md). Preservar campos omitidos por clientes anteriores. Aplicar al [job 2](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq) las mismas reglas para solicitudes de la persona y de Plataforma.
+
+| Ajuste | Valor inicial | Validación en servidor y pantalla |
+|---|---|---|
+| Gracia (`accountDeletionGraceDays`) | 30 días | Entero de 7 a 90 inclusive. |
+| Recordatorios | Activos, 7 y 1 días antes | De 0 a 5. Cada anticipación es un entero desde 1 hasta la gracia menos un día. Separación mínima de un día civil. Desactivar equivale a cero. |
+| Hora local | 10:00 | En la zona de la persona, sobre la fecha civil del vencimiento menos la anticipación. Resolver cambios de hora como en el calendario de E10. |
+| Canales | Correo y WhatsApp | Habilitables por separado. Con recordatorios activos exigir una estrategia compatible con los canales seleccionados. |
+| Estrategia | Método principal con alternativa | También todos los disponibles, solo correo o solo WhatsApp. |
+
+Si reducir la gracia invalida recordatorios, señalar cuáles y bloquear el guardado hasta corregirlos. Por ejemplo, con 7 días de gracia ya no se admite avisar 7 días antes. La hora de aviso nunca modifica el vencimiento.
+
+**Comunicaciones.** Mostrar los avisos de seguridad bloqueados. Al solicitar la baja, distinguir quién la inició y comunicar inmediatamente la fecha y cómo cancelarla cuando corresponda. Una cuenta suspendida no puede cancelar mientras siga suspendida. Avisar también al cancelar. En ambos casos usar todos los métodos verificados disponibles sin duplicar destinos. Al completar la eliminación, confirmar al principal. La política opcional de recordatorios no modifica estos envíos.
+
+Para recordatorios, exigir destinos verificados y habilitados. WhatsApp requiere módulo activo y plantilla disponible. Usar la alternativa solo ante indisponibilidad del principal, nunca tras aceptación o resultado incierto. Con todos los canales, procesar cada destino una vez. Registrar omisiones sin depender de la campana tras revocar sesiones.
+
+El [Centro de avisos](2026-12-15-notificaciones.md) gestiona plantillas, textos, variables, traducciones es/en, historial, estado de entrega y la alerta interna opcional configurable ante errores de eliminación. Reutilizar la política y programación de E10. Mantener fuera de la pantalla las reservas y reintentos técnicos, el adelanto de bajas aceptadas y la desactivación de garantías.
+
+**Simulador antes de guardar.** «Ver simulación» usa el borrador, fecha y hora ficticias, zona, origen, estado y métodos ficticios. Compartir con producción el cálculo y la selección de destinos. Mostrar una cronología con fecha local, evento, canal y motivo de omisión. Distinguir vencimiento de confirmación tras el cierre. Sin cuentas reales, escrituras, encolado ni envíos. Advertir que solo afecta solicitudes nuevas.
+
+**Aceptación.** Simular el 1/12 a las 15:00 con los valores iniciales y correo principal. Esperar aviso inmediato, recordatorios el 24 y 30/12 a las 10:00, vencimiento el 31/12 a las 15:00 en zona sin cambio horario y confirmación al completar. Comparar con el procesamiento bajo reloj controlado. Probar límites y valores inválidos, las cuatro estrategias, WhatsApp ausente, cambio horario, suspensión, cancelación, reentregas y dos ediciones concurrentes.
+
+Antes de confirmar, mostrar la gracia efectiva sin exigir acceso a Configuración. Si cambió, refrescar y volver a confirmar. Al aceptar, fijar fecha UTC y revisión de avisos. Preservar ambas al editar o migrar, junto con las retenciones de cada módulo. Al implementar, enmendar la gracia fija de [ADR 0035](../decisions/0035-baja-de-cuenta.md) y [ADR 0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y actualizar fichas y manual.
 
 ### Rendimiento y costos
 

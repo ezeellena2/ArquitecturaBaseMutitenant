@@ -83,15 +83,13 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 
 ### JP4 · Job 2 · Bajas y retenciones por RabbitMQ
 
-**Migración aprobada, pendiente de implementación.** `identity.account-deletion` corre cada hora al minuto 5 UTC. `AccountDeletionJob` busca cuentas vencidas con `ClaimNextAsync` y después llama a `ListExpiredRetentionsAsync`, aun sin bajas. Sustituir ambas búsquedas por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia para los dos recorridos.
+**Migración aprobada, pendiente.** Sustituir ambas consultas horarias de `identity.account-deletion` (`ClaimNextAsync` y `ListExpiredRetentionsAsync`) por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia.
 
-**Decisión de Producto.** Configurar desde Plataforma los días de gracia y los avisos de bajas nuevas, independientemente de la retención del Outbox. Partir de los 30 días actuales y reutilizar `PlatformSettings.AccountDeletionGraceDays` para ambos orígenes. Conservar las fechas comunicadas y la política de avisos de las solicitudes ya aceptadas. Tras cancelar, una nueva solicitud toma la configuración vigente. Cada módulo conserva sus propias retenciones. Ver [contrato y pruebas de JP2](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma).
+**Producto aprobado.** Configurar desde Plataforma la gracia de 7 a 90 días (30 iniciales) y hasta cinco recordatorios para bajas nuevas. Aplicar el [contrato de avisos, canales, simulador y pruebas](2026-10-16-etapa-10-contrato.md#bajas-de-cuenta-y-simulador). Conservar fechas y avisos ya acordados y retenciones de cada módulo. Tras cancelar, una nueva solicitud toma la política vigente.
 
-Al confirmar la baja, guardar el vencimiento y el evento juntos en PostgreSQL. `DispatchWire` publica una referencia por solicitud en una cola quorum compartida con [entrega diferida de RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). El contenido queda en PostgreSQL. El consumidor suscrito recibe el trabajo a partir de la fecha UTC de `x-opt-delivery-time`, incluso más tarde ante una caída. Sin cola por persona ni sondeo.
+**JP2 · Contratos internos.** Registrar consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md). Al aceptar, programar cierre y recordatorios por separado con `IMessageQueue.SendAsync` en la misma transacción. Una reversión descarta todo. Al confirmar, `DispatchMessageQueue` deja el contenido en PostgreSQL y `DispatchWire` publica referencias con `x-opt-delivery-time` en colas quorum compartidas de [RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). Entrega por suscripción desde la fecha UTC, sin sondeo.
 
-**JP2 · Contratos internos.** Registrar dos mensajes con sus consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y [trabajos de fondo](../rules/trabajos-de-fondo.md). Usar `IMessageQueue.SendAsync` con demora dentro de la unidad de trabajo de cada vencimiento. Reutilizar el outbox de `DispatchMessageQueue` y la señal al confirmar. Una reversión descarta cambio y evento juntos.
-
-**Avisos.** Reutilizar `AccountDeletionNotifier`. Vincular cada aviso diferido a la solicitud, la revisión aceptada y su fecha. Revalidar estado, canal y destinatario al entregar. Invalidar recordatorios al cancelar o completar. Una reentrega no duplica avisos y un fallo de notificación no adelanta ni repite el cierre. Coordinar con el [Centro de avisos](2026-12-15-notificaciones.md) sin depender de una etapa posterior.
+**Avisos.** Reutilizar `AccountDeletionNotifier` y `AccountNoticeIssuer`. Al entregar, revalidar solicitud, revisión, fecha, estado, canal y destinatario. Descartar recordatorios de bajas canceladas, sustituidas, vencidas o completadas. Deduplicar por solicitud, aviso y destino. Independizar el cierre de la entrega. Coordinar con el [Centro de avisos](2026-12-15-notificaciones.md) sin depender de etapas posteriores.
 
 | Origen | Qué programar | Qué validar al recibir |
 |---|---|---|
@@ -102,7 +100,7 @@ Al confirmar la baja, guardar el vencimiento y el evento juntos en PostgreSQL. `
 
 **Retenciones en disputa.** Hoy `ConsumerDataRetentionRepository` usa `SKIP LOCKED` y el servicio devuelve éxito si no obtuvo fila. Distinguir una fila ocupada de una ya procesada. Si la transacción que tiene el bloqueo revierte, otra entrega debe completar el reemplazo sin depender del barrido.
 
-**Lotes durante la transición.** `AccountDeletionOptions.BatchSize` admite de 1 a 10.000 (100 por defecto). El servicio pasa ese valor a `ConsumerDataRetentionReader`, que lanza una excepción por encima de 100. Paginar las retenciones por vencimiento e ID en bloques de hasta 100 dentro del presupuesto configurado. Probar 100, 101 y 10.000 sin omisiones, también al revertir.
+**Lotes.** `AccountDeletionOptions.BatchSize` admite 1–10.000 (100 iniciales), pero `ConsumerDataRetentionReader` rechaza más de 100. Paginar por vencimiento e ID en bloques de hasta 100 respetando el presupuesto. Probar 100, 101 y 10.000 sin omisiones incluso al revertir.
 
 **Corte y reversión (B6).** Habilitar primero lectores compatibles y comprobar rutas. Migrar por lotes reanudables las solicitudes y retenciones abiertas, futuras y vencidas, respetando reservas y deduplicando por identidad. Conciliar las altas de copias antiguas antes del corte. Probar el relevo con un único responsable por efecto. Para revertir, pausar consumidores, conciliar entregas en curso y restablecer el barrido compatible desde el estado persistido. Conservar contratos y pendientes para reanudar.
 
@@ -142,7 +140,7 @@ La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por
 
 ## Front · F8
 
-**JP5 · Bajas.** Editar gracia y avisos en Configuración de Plataforma. En Mi cuenta y Cuentas de Plataforma mostrar el plazo efectivo y luego la fecha confirmada. Sustituir los 30 días literales de `platformAccounts.json` en español e inglés. Probar cambios con el diálogo abierto, cuentas suspendidas y solicitudes previas.
+**JP5 · Bajas.** En Configuración editar gracia y recordatorios, mostrar avisos protegidos y simular el borrador sin efectos. En Mi cuenta y Cuentas de Plataforma mostrar plazo y fecha confirmada. Sustituir los 30 días literales de `platformAccounts.json` en es/en. Probar cambios con el diálogo abierto y bajas previas.
 
 **JP5 · Plazo del Outbox.** En [Configuración de Plataforma](../features/plataforma-configuracion.md), sección «Privacidad y retención» de `PlatformSettingsPage.tsx`, ampliar `retentionFields` con los días de conservación desde el resultado terminal. Mostrar el valor guardado y el impacto del cambio en español e inglés. Probar lectura sin permiso de edición, guardado con motivo, validación, conflicto 409, servidor anterior y ausencia de controles de pausa o ejecución en la tarea protegida.
 
