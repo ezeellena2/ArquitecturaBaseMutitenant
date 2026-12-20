@@ -29,6 +29,12 @@ Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la f
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
+### Horarios desde Plataforma
+
+En cada tarea programada mostrar la última ejecución con su resultado, el horario vigente, la zona horaria y la próxima ejecución en esa zona. Si es de solo lectura, explicar el motivo. En cada tarea configurable permitir editar por separado frecuencia, días, hora y zona. La frecuencia diaria de las limpiezas es el valor inicial. Ofrecer ejecución diaria o semanal en uno o varios días elegidos y los intervalos adicionales habilitados para la tarea. Por ejemplo, programar una limpieza los lunes y jueves a las 03:00 de Buenos Aires.
+
+Antes de guardar, mostrar cuándo correría con el cambio. Al confirmar, mostrar la próxima ejecución calculada por el servidor. En modo manual o apagado indicar que no hay próxima ejecución automática. «Ejecutar ahora» requiere permiso y confirmación aparte y conserva el horario. En los avisos por evento, indicar qué los dispara y dónde se modifica el plazo cuando corresponda. Un evento de RabbitMQ no tiene una frecuencia de Hangfire.
+
 ### Criterio para revisar los demás jobs
 
 Revisar cada responsabilidad por separado según [trabajos de fondo](../rules/trabajos-de-fondo.md). Registrar qué la origina, cuándo debe ocurrir, qué la invalida y cómo se recupera. Aplicar el criterio al analizar cada job, sin autorizar retiros en bloque.
@@ -55,9 +61,9 @@ Completar los cuatro endpoints de [K1](2026-10-16-etapa-10-contrato.md#tareas-co
 
 | Operación | Permiso individual de Plataforma | Entrada y resultado previstos | Prueba |
 |---|---|---|---|
-| GET listado | Consultar | Devolver ID estable, nombre, módulo, alcance, modos y acciones admitidas, frecuencia efectiva, zona, última y próxima ejecución UTC. Catálogo acotado por instalación. | Sin datos de clientes, sin módulo retirado ni consultas por fila. |
+| GET listado | Consultar | Devolver ID estable, nombre, módulo, alcance, modos y acciones admitidas, frecuencias permitidas, horario efectivo, zona, última ejecución con resultado y próxima ejecución UTC si existe. Catálogo acotado por instalación. | Sin datos de clientes, sin módulo retirado ni consultas por fila. |
 | GET detalle | Consultar | Sumar descripción, impacto, revisión, horario y página de ejecuciones con identificador, origen, solicitante autorizado, fechas, estado y resultado seguro. Cursor por fecha e ID, límite validado y filtro opcional por ejecución. | Dos resultados en el mismo instante, recuperación por ID sin barrer páginas. |
-| PUT política | Administrar | Modo, frecuencia admitida, hora civil, zona, revisión y motivo. Devolver política efectiva y nueva revisión. | Guardar no ejecuta. Ante 409 conservar borrador y releer. |
+| PUT política | Administrar | Modo, frecuencia, días de semana o intervalo según corresponda, hora civil, zona, revisión y motivo. Devolver política efectiva, próxima ejecución UTC si existe y nueva revisión. | Guardar no ejecuta. Rechazar una semana sin días y valores incompatibles. Ante 409 conservar borrador y releer. |
 | POST ejecución | Ejecutar | Confirmación, revisión, motivo e `Idempotency-Key`. Devolver 202 con ID y estado de la solicitud aceptada o recuperar la existente. | Reintento, vencimiento coincidente y doble clic dejan un efecto. Una tarea desactivada rechaza el pedido. |
 
 Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la política y la autorización en el servidor. Prever 400 por entrada inválida, 401/403 por acceso, 404 por ID no disponible y 409 por estado o revisión incompatibles. Usar ProblemDetails y códigos de área como `Platform.ScheduledJob.RevisionConflict`. Recursos es/en y mensajes de conflicto, ejecución pendiente, parcial e incierta. Probar con cuentas B2B, B2C, sin permiso y permiso revocado.

@@ -161,7 +161,7 @@ Tras H01 y K1, implementar la [política y sus pruebas](2026-10-16-etapa-10-cont
 
 ### F8 · Configurar y ejecutar tareas (319)
 
-Desde el contrato de tareas de K1 (JP2), en paralelo con B13, lista, detalle, edición, historial y confirmación según `T22R-Tareas` y `T22R-Horario`. Probar rótulos móviles, coincidencia de horario, permisos, conflicto y recuperación en MSW. F4 verifica el recorrido.
+Desde el contrato de tareas de K1 (JP2), en paralelo con B13, lista, detalle, edición, historial y confirmación según `T22R-Tareas` y `T22R-Horario`. Integrar los [horarios editables](2026-12-18-etapa-10-tareas-de-plataforma.md#horarios-desde-plataforma) en escritorio y teléfono. Probar en MSW cambio de diario a varios días por semana, vista previa y próxima fecha confirmada, zona horaria, modos sin programación, permisos, conflicto y recuperación. Verificar que ejecutar ahora conserva el calendario y no duplica un vencimiento coincidente. F4 verifica el recorrido.
 
 ### F6 · Explicar qué pasó cuando falla el servicio
 
