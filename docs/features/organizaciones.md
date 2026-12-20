@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-20
 
 **Cierre visual de Usuarios · Decisión 329.** [U15 y M18](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#cierre-visual-de-usuarios) requieren confirmar la quita de una empresa y conservar los demás vínculos. La versión actual de la ficha guarda al seleccionar la acción. Adaptación prevista en F3.
 
@@ -13,6 +13,10 @@ El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, 
 **Diseño de Usuarios pendiente de adopción.** La [referencia compacta](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#referencia-visual-aprobada-el-18122026) separa la consulta rápida de la edición y concentra las acciones permitidas en el menú de la fila. Los permisos, el contrato y el comportamiento vigente se mantienen.
 
 **Diseño de accesos.** La [decisión 326](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#siete-listas-de-accesos) define la consulta breve de Empresas, Miembros y Roles de empresa. La implementación sigue pendiente. La pertenencia se modifica dentro de la empresa elegida.
+
+## Consulta y acciones en pantalla
+
+El nombre de la empresa abre una consulta breve. El menú de la fila separa Miembros, Roles y las operaciones de administración. En Miembros se distingue la invitación de la pertenencia activa. La consulta relee la página autorizada y comprueba el identificador. Ir a la ficha del usuario requiere acceso a Usuarios. Cambiar la pertenencia a una empresa no modifica el acceso a otra. Al regresar se recuperan la pestaña, la búsqueda y la posición de la lista cuando siguen disponibles.
 
 ## Alta de una organización
 

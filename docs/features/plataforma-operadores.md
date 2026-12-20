@@ -1,8 +1,12 @@
 # Operadores
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-20
 
 Los operadores exclusivos de Plataforma: el catálogo de permisos, su asignación, la delegación, el último administrador, quitar un operador y su invitación. El panorama del área está en el [resumen](plataforma.md).
+
+## Consulta y acciones en pantalla
+
+En Cuentas, el filtro Operadores permite revisar la identidad y abrir la ficha de permisos individuales. Para cambiar permisos, quitar un operador o restablecer el autenticador se conserva la versión consultada al iniciar la acción. Una actualización en otra sesión exige resolver la concurrencia. Siguen vigentes la protección de la cuenta propia, la del último administrador y el límite de permisos delegables.
 
 ## Operadores y permisos
 

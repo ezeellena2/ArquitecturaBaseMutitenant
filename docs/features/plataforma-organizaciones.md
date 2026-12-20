@@ -1,8 +1,12 @@
 # Organizaciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-20
 
 La administración de organizaciones: listado y ficha, estados y rutas, acceso a datos privados, módulos por organización, moderación de la página pública y dominios de correo. El panorama del área está en el [resumen](plataforma.md).
+
+## Consulta y acciones en pantalla
+
+El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y Dueños se consulta cada registro por su identidad, sin acciones de fila. Módulos distingue el origen y la vigencia de la habilitación. Las contribuciones de cada módulo conservan sus permisos. Abrir una consulta no modifica una habilitación, verifica un dominio ni publica la página. Al volver se conserva el filtro de la lista dentro de Plataforma.
 
 ## Organizaciones
 
