@@ -121,6 +121,12 @@ Al confirmar la baja, guardar el vencimiento y el evento juntos en PostgreSQL. `
 3. **Relación con el job 5.** Mantener independiente la limpieza diaria `invitations.retention`. Una revocada al vencer o después queda protegida hasta registrar su vencimiento. La marca por sí sola nunca autoriza borrar. Respetar plazo, estado cerrado y existencia de una invitación posterior para el mismo miembro y destino. Una fila protegida no bloquea las demás.
 4. **Prueba y corte.** Ampliar `OrganizationAuditTests`, `ScheduledJobRetentionDiscoveryTests` e `InvitationRetentionTests`. Probar dos versiones y réplicas, límite de fecha, reenvío antes y después, reactivación, pérdida del broker y reversión. Verificar una sola entrada antes y después de purgar y su consulta por el Asistente mediante `org_audit` con `audit.read` y aislamiento entre organizaciones. Incluir invitaciones previas al corte. Comparar el costo con muchas aceptaciones y vencimientos simultáneos. Retirar el cron solo tras demostrar equivalencia y cero sondeos de vencimientos en reposo.
 
+### JP4 · Job 6 · Lecturas de la campana
+
+Pasar `notifications.read-cleanup` de cada hora a **una vez al día** en Hangfire. Mantener la ejecución protegida y la exclusión entre réplicas. La [campana actual](../features/notificaciones.md) ya guarda qué aviso abrió cada cuenta. Limpiar solo las marcas de más de 90 días desde la lectura. El hecho de origen queda intacto. Si sigue visible, el aviso puede volver a figurar como pendiente de lectura.
+
+Verificar el calendario en `BackgroundCatalogTests` y la retención por cuenta en `NotificationsTests`. Comprobar que los 20 lotes de 1.000 alcanzan para el volumen diario y medir cómo se recupera una ejecución omitida. Con capacidad suficiente, una marca que cumple el plazo justo después de la limpieza espera hasta el día siguiente.
+
 ### JP4 · Retención del transporte
 
 La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por separado en B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`, preservando también las entregas pendientes del job 2. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
