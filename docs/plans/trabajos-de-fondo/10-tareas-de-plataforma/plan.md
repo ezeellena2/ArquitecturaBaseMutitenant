@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** pendiente · Decisión 319. Inventario estático revisado. El dueño aprobó el alcance de JP1, la retención configurable del Outbox y la migración de bajas a RabbitMQ. Sin autorización de implementación ni despliegue. [Hoja de ruta](../../plan-de-desarrollo.md) · [Plan de E10](../../despliegue/10-despliegue/plan.md#b13--gestionar-tareas-de-plataforma-319).
+**Estado:** pendiente · Decisión 319. **Planificación de los 20 jobs cerrada el 2026-12-20.** Inventario y decisiones de producto aprobados. Quedan pendientes la implementación, las pruebas de aceptación y la verificación en destino. Este cierre no autoriza implementar ni desplegar. [Hoja de ruta](../../plan-de-desarrollo.md) · [Plan de E10](../../despliegue/10-despliegue/plan.md#b13--gestionar-tareas-de-plataforma-319).
 
 **Spec:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) · [Calendario verificado](../10-mensajeria/plan.md).
 
@@ -13,7 +13,7 @@ JP0–JP7 desglosan la misma entrega de E10. La implementación local espera H01
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo actual](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). Cotejar altas y bajas al comenzar. | Revisión estática |
-| JP1 · Producto | JP0 | Matriz aprobada por ID, modos, horarios y efectos. Confirmar diferencias con los tableros. | ½–1 día |
+| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 jobs. Cotejar la matriz con los tableros al iniciar JP2. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
 | JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
@@ -27,7 +27,7 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de los jobs 7 a 10 y 14. Separar los avisos de credenciales por vencer de la limpieza de comentarios del job 10. La programación de los avisos pasará al Centro de avisos y comunicaciones. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza. Los modos de cada ID, incluidos los aprobados después para los jobs 15, 16, 17, 19 y 20 y los que siguen pendientes, están en la [matriz por tarea del contrato](../../despliegue/10-contrato/plan.md#matriz-por-tarea), que JP2 implementa.
+**Decisión JP1.** La [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) fija los controles aprobados por ID. Listar las tareas protegidas instaladas en solo lectura con su motivo. Separar el horario del plazo de conservación y de los eventos que siguen funcionando aunque se apague el lote. El Centro de avisos programará los avisos de credenciales del job 10 por separado de la limpieza de comentarios.
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
@@ -35,7 +35,7 @@ Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la f
 
 En cada tarea programada mostrar la última ejecución con su resultado, el horario vigente, la zona horaria y la próxima ejecución en esa zona. Si es de solo lectura, explicar el motivo. En cada tarea configurable permitir editar por separado frecuencia, días, hora y zona según su política. Las limpiezas empiezan con frecuencia diaria salvo la de [copias temporales del Asistente](job-20-copias-temporales-del-asistente.md), que empieza cada hora. Ofrecer ejecución diaria o semanal en uno o varios días elegidos y los intervalos adicionales habilitados para la tarea. Por ejemplo, programar una limpieza los lunes y jueves a las 03:00 de Buenos Aires.
 
-Antes de guardar, mostrar cuándo correría con el cambio. Al confirmar, mostrar la próxima ejecución calculada por el servidor. En modo manual o apagado indicar que no hay próxima ejecución automática. «Ejecutar ahora» requiere permiso y confirmación aparte y conserva el horario. En los avisos por evento, indicar qué los dispara y dónde se modifica el plazo cuando corresponda. Un evento de RabbitMQ no tiene una frecuencia de Hangfire.
+Antes de guardar, mostrar cuándo correría con el cambio. Al confirmar, mostrar la próxima ejecución calculada por el servidor. En modo manual o apagado indicar que no hay próxima ejecución automática. En modo apagado rechazar también la ejecución manual. Para programar solo a demanda, elegir el modo manual cuando esté habilitado. «Ejecutar ahora» requiere permiso y confirmación aparte y conserva el horario. En los avisos por evento, indicar qué los dispara y dónde se modifica el plazo cuando corresponda. Un evento de RabbitMQ no tiene una frecuencia de Hangfire.
 
 ### Criterio para revisar los demás jobs
 
@@ -53,9 +53,9 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 |---|---|
 | Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
 | Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Tras separar las responsabilidades, permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
-| Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
+| Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Fuera de los 20 jobs actuales. Medir y aprobar su política antes de purgar. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | Sincronización de plantillas de WhatsApp (job 15) | Permitir configurar la conciliación diaria solo tras independizar los reintentos de altas y bajas. |
-| Retenciones con horario editable: mensajes de WhatsApp (job 16), documentos de Formularios (job 17), conversaciones del Asistente (job 19) y copias temporales (job 20) | Cambiar el horario según la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea). Nunca desactivar sin plazo el 16; su pausa con fecha se reactiva sola. Los demás modos del 17, 19 y 20 esperan decisión. La retención obligatoria sigue vigente al leer aunque se atrase el borrado. |
+| Retenciones con horario editable (16, 17, 19 y 20) | El 16 admite pausa de hasta siete días con reactivación automática. El 17, 19 y 20 admiten desactivación con advertencia, reactivación y ejecución manual confirmada. El intervalo del 20 es de 1 a 24 horas. La vigencia al leer se controla aun con la limpieza detenida. |
 | Barridos de coordinación por retirar (jobs 13 y 18) | Solo lectura mientras sigan protegidos. Tras el corte salen del calendario y se siguen por su evento. |
 | Otras tareas de WhatsApp y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
@@ -79,7 +79,7 @@ Completar los cuatro endpoints de [K1](../../despliegue/10-contrato/plan.md#tare
 |---|---|---|---|
 | GET listado | Consultar | Devolver ID estable, nombre, módulo, alcance, modos y acciones admitidas, frecuencias permitidas, horario efectivo, zona, última ejecución con resultado y próxima ejecución UTC si existe. Catálogo acotado por instalación. | Sin datos de clientes, sin módulo retirado ni consultas por fila. |
 | GET detalle | Consultar | Sumar descripción, impacto, revisión, horario y página de ejecuciones con identificador, origen, solicitante autorizado, fechas, estado y resultado seguro. Cursor por fecha e ID, límite validado y filtro opcional por ejecución. | Dos resultados en el mismo instante, recuperación por ID sin barrer páginas. |
-| PUT política | Administrar | Modo, frecuencia, días de semana o intervalo según corresponda, hora civil, zona, revisión y motivo. Devolver política efectiva, próxima ejecución UTC si existe y nueva revisión. | Guardar no ejecuta. Rechazar una semana sin días y valores incompatibles. Ante 409 conservar borrador y releer. |
+| PUT política | Administrar | Modo, frecuencia, días de semana o intervalo según corresponda, hora civil, zona, revisión y motivo. Para el 16 incluir `pausedUntilUtc` según la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea) y devolverlo en listado, detalle y respuesta. Devolver política efectiva, próxima ejecución UTC si existe y nueva revisión. | Guardar no ejecuta. Rechazar una semana sin días y valores incompatibles. Ante 409 conservar borrador y releer. |
 | POST ejecución | Ejecutar | Confirmación, revisión, motivo e `Idempotency-Key`. Devolver 202 con ID y estado de la solicitud aceptada o recuperar la existente. | Reintento, vencimiento coincidente y doble clic dejan un efecto. Una tarea desactivada rechaza el pedido. |
 
 Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la política y la autorización en el servidor. Prever 400 por entrada inválida, 401/403 por acceso, 404 por ID no disponible y 409 por estado o revisión incompatibles. Usar ProblemDetails y códigos de área como `Platform.ScheduledJob.RevisionConflict`. Recursos es/en y mensajes de conflicto, ejecución pendiente, parcial e incierta. Probar con cuentas B2B, B2C, sin permiso y permiso revocado.
@@ -94,7 +94,7 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 
 ### Jobs
 
-Cada job tiene su archivo con decisión, defectos actuales, pasos, pruebas y criterio de retiro. Lo común de JP3 y JP4 queda arriba.
+El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza depende de la auditoría de vencimiento. Cada ficha recoge la decisión, los defectos actuales, los pasos y las pruebas. JP3 y JP4 concentran las reglas comunes.
 
 | Job | Tema | Plan |
 |---|---|---|
@@ -102,6 +102,7 @@ Cada job tiene su archivo con decisión, defectos actuales, pasos, pruebas y cri
 | Job 2 | Bajas y retenciones por RabbitMQ | [job-02-bajas-y-retenciones-por-rabbitmq.md](job-02-bajas-y-retenciones-por-rabbitmq.md) |
 | Job 3 | Retención de identidad | [job-03-retencion-de-identidad.md](job-03-retencion-de-identidad.md) |
 | Job 4 | Auditoría de invitaciones vencidas | [job-04-auditoria-de-invitaciones-vencidas.md](job-04-auditoria-de-invitaciones-vencidas.md) |
+| Job 5 | Retención diaria de invitaciones | [Limpieza y auditoría de vencimiento](job-04-auditoria-de-invitaciones-vencidas.md) |
 | Job 6 | Lecturas de la campana | [job-06-lecturas-de-la-campana.md](job-06-lecturas-de-la-campana.md) |
 | Job 7 | Limpieza de contadores vencidos | [job-07-limpieza-de-contadores-vencidos.md](job-07-limpieza-de-contadores-vencidos.md) |
 | Job 8 | Limpieza de claves de idempotencia | [job-08-limpieza-de-claves-de-idempotencia.md](job-08-limpieza-de-claves-de-idempotencia.md) |
@@ -140,6 +141,8 @@ Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajar�
 > Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13, incluida la retención del transporte. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
 
 ## Front · F8
+
+**JP5 · Retenciones.** Mostrar la reactivación del 16 en hora local y su próxima ejecución. Al desactivar 17, 19 o 20 advertir qué datos permanecerán almacenados y qué protecciones siguen activas. Probar edición, confirmación, desactivación y ejecución manual en es/en según la matriz. La bandeja auditada de agotados del 16 y la revisión manual de plantillas del 15 respetan el ámbito y los permisos del módulo. Cotejar sus recorridos y estados con los tableros antes de implementar.
 
 **JP5 · Bajas.** En Configuración editar gracia y recordatorios, mostrar avisos protegidos y simular el borrador sin efectos. En Mi cuenta y Cuentas de Plataforma mostrar plazo y fecha confirmada. Sustituir los 30 días literales de `platformAccounts.json` en es/en. Probar cambios con el diálogo abierto y bajas previas.
 

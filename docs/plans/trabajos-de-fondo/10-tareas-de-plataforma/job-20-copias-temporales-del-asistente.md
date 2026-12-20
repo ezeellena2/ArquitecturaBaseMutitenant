@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-20_
 
 **Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-**Decisión aprobada, pendiente de implementación.** Mantener `assistant.snapshot-retention` en Hangfire para limpiar por lotes. Pasar de los minutos 07, 22, 37 y 52 a una ejecución por hora, [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Sin mensajes por copia ni consultas adicionales de recuperación.
+**Decisión aprobada, pendiente de implementación.** Mantener `assistant.snapshot-retention` en Hangfire para limpiar por lotes. Pasar de los minutos 07, 22, 37 y 52 a una ejecución por hora, [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Sin mensajes por copia ni consultas adicionales de recuperación. Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
 
 ## Orden de implementación
 
@@ -18,7 +18,13 @@ _Fecha de origen · 2026-12-20_
 3. **J20.3 · Recuperación.** Una fila ocupada conserva su índice. Acotar la espera de documentos bloqueados. Ante un fallo revertir solo el grupo afectado, seguir con las demás organizaciones y registrar el resultado parcial. Hoy un candidato de Plataforma corre sin captura en `AssistantSnapshotRetentionJob` y su excepción corta la pasada: aislarlo como el de cada organización. Avanzar por el último candidato leído. En la próxima pasada retomar los pendientes desde el inicio. Comprobar progreso con bloqueos prolongados y atrasos sin reintentos en bucle. Conservar la exclusión entre réplicas.
 4. **J20.4 · Calendario.** Aplicar JP3 antes de activar el horario nuevo. Probar que otra versión no lo sobrescribe al arrancar o detenerse. Ejecutar la limpieza mientras el módulo esté instalado, aunque esté deshabilitado. A las 24 horas impedir la lectura de la copia incluso si sigue almacenada. Es un defecto actual en un camino: `AssistantTurnStore.ReadStreamAsync` filtra solo copias presentes, sin la edad, y `AssistantTurnBuilder.ReadAsync` arma con ellas la respuesta final de un turno terminado. Los demás caminos (repetición, conversación, adjuntos y resultados de documentos) ya controlan las 24 horas con `HasContent` o el vencimiento. Corregirlo como arreglo inmediato. Prueba: a las 23:59:59 el titular autorizado recupera la copia por el stream, y a las 24:00:00 ya no, con la copia todavía sin purgar. Mover el horario cambia solo la demora del borrado físico, nunca la vigencia lógica. Con la frecuencia inicial, el borrado físico puede demorar casi otra hora y más ante fallos. Mantener independientes las [conversaciones y los archivos del job 19](job-19-retencion-del-asistente.md).
 
+## Evidencia contra repeticiones
+
+Conservar sin vencimiento automático el vínculo técnico mínimo que impide repetir una operación o un cobro de IA. La limpieza descarta el contenido privado al vencer, sin eliminar la identidad de la operación ni restablecer su clave. El job 8 tampoco la elimina. Respetar las bajas previstas. Cualquier purga futura de esos vínculos exige una política específica aprobada y una prueba de que reutilizar una clave antigua no vuelve a ejecutar ni cobrar.
+
 ## Pruebas y criterio de cierre
+
+Probar intervalos de 1, 5 y 24 horas, rechazar 0, 25 y fracciones. Cruzar medianoche y reiniciar sin alterar la cadencia. Con el job desactivado probar la lectura antes y al cumplirse las 24 horas. Pasar a manual y ejecutar con confirmación. Repetir el pedido tras la purga y tras el job 8 sin efectos ni cargos adicionales.
 
 Ampliar `AssistantSnapshotRetentionTests`, `AssistantSnapshotReplayRetentionTests`, `AssistantSnapshotConcurrentDeletionTests` y `ScheduledJobClusterTests`. Probar el instante exacto del vencimiento, copias vigentes, bajas simultáneas, Personal, dos organizaciones, Plataforma, dos réplicas, índices inconsistentes y reversión a una versión compatible. Bloquear un documento y comprobar que otra organización termina, que se informa el fallo y que la siguiente pasada recupera el grupo sin duplicar efectos. Comparar simulación y ejecución al mismo corte. Probar cambios de horario, permisos y conflicto de revisión.
 
