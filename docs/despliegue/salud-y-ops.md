@@ -74,7 +74,7 @@ El host espera hasta 30 segundos al apagarse (`HostOptions:ShutdownTimeout`); si
 
 ## Lo planeado
 
-En la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md) son **plan**: el despliegue que corta si faltan las tres pruebas del orquestador (tarea B4), las métricas y alertas de seguridad (tarea B10), y cotizar el destino de las trazas con la infraestructura.
+En la [Etapa 10](../plans/despliegue/10-despliegue/plan.md) son **plan**: el despliegue que corta si faltan las tres pruebas del orquestador (tarea B4), las métricas y alertas de seguridad (tarea B10), y cotizar el destino de las trazas con la infraestructura.
 
 ## Dónde está en el código
 

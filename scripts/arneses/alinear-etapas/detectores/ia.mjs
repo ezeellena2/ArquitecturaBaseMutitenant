@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CARPETA } from '../etapas.mjs';
+import { posix } from 'node:path';
+import { carpeta } from '../../comun/planes.mjs';
 import { contrastar } from './programa.mjs';
 import { revisarEnlaces } from './enlaces.mjs';
 import { revisarSecciones } from './secciones.mjs';
 
 export const nombre = 'ia';
-const patron = /^docs\/plans\/\d{4}-\d\d-\d\d-(ia-p([0-7])-[\w-]+)\.md$/;
+const patron = /^docs\/plans\/inteligencia-artificial\/etapas\/(ia-p([0-7])-[\w-]+)\/plan\.md$/;
 const estudio = 'docs/design/estudio/IA-Empresas/';
 
 function tabla(ctx, texto, titulo) {
@@ -19,7 +20,7 @@ function tabla(ctx, texto, titulo) {
 // Las propuestas tienen matriz y pruebas antes de recibir una clave ejecutable del coordinador.
 export async function detectar(ctx, leerFront = ruta=>readFile(join(ctx.hermano.raiz,ruta),'utf8')) {
   const archivos = ctx.archivos.archivos;
-  const maestro = archivos.find(a=>/^docs\/plans\/\d{4}-\d\d-\d\d-ia-plan-maestro\.md$/.test(a));
+  const maestro = archivos.find(a=>a==='docs/plans/inteligencia-artificial/plan-maestro.md');
   const planes = archivos.filter(a=>patron.test(a));
   if (!maestro && !planes.length) return [];
   const errores = [];
@@ -40,16 +41,17 @@ export async function detectar(ctx, leerFront = ruta=>readFile(join(ctx.hermano.
     const id = 'P'+i;
     const candidatas = filas.filter(f=>f.celdas[0].startsWith('['+id+' '));
     const fila = candidatas[0];
-    const ruta = 'docs/plans/'+(fila?.celdas[0].match(/\(([^)]+)\)/)?.[1] ?? '');
+    const resolver = celda => posix.join(posix.dirname(maestro),celda?.match(/\(([^)]+)\)/)?.[1] ?? '');
+    const ruta = resolver(fila?.celdas[0]);
     const spec = ruta.match(patron)?.[1];
-    if (candidatas.length!==1 || !spec?.startsWith('ia-p'+i+'-') || !fila.celdas[1]?.includes('(formularios/'+spec+'.md)')) {
+    if (candidatas.length!==1 || !spec?.startsWith('ia-p'+i+'-') || resolver(fila.celdas[1])!==carpeta(spec)+'/spec.md') {
       avisar(maestro,fila?.linea ?? 1,'ia-indice',id,'Revisar el par de plan y spec de '+id);
       continue;
     }
     sinFila.delete(ruta);
     errores.push(...await contrastar(ctx,[{id,plan:spec,spec}],'',maestro));
-    const principal = CARPETA+'/'+spec+'.md';
-    for (const archivo of archivos.filter(a=>a===principal || (a.startsWith(CARPETA+'/'+spec+'-parte-') && a.endsWith('.md')))) {
+    const principal = carpeta(spec)+'/spec.md';
+    for (const archivo of archivos.filter(a=>a===principal || (a.startsWith(carpeta(spec)+'/spec-parte-') && a.endsWith('.md')))) {
       docs.add(archivo);
       etapas.push({id,archivo,texto:await ctx.leer(archivo)});
     }

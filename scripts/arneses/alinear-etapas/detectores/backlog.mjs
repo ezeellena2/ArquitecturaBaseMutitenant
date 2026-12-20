@@ -1,8 +1,9 @@
+import { esPlan, esSpec } from '../../comun/planes.mjs';
 export const nombre = 'backlog';
 
 const BACKLOG = 'docs/backlog.md';
 // Lo que toma una tarea: un plan ejecutable de etapa o una spec. La hoja de ruta y el plan de desarrollo solo la nombran.
-const QUIEN_TOMA = /^docs\/plans\/(?:\d{4}-\d{2}-\d{2}-etapa-[^/]+|formularios\/[^/]+)\.md$/;
+const QUIEN_TOMA = /^docs\/plans\/(?:\d{4}-\d{2}-\d{2}-etapa-[^/]+|formularios\/(?!hoja-de-ruta\.md$|README\.md$|plantilla\.md$)[^/]+)\.md$/;
 const VA_ANTES = /segunda parte de la base|antes de la E(1[2-9]|2[0-6])\b/i;
 
 /** El primer párrafo de una sección, si es texto y no una lista ni una tabla. */
@@ -27,7 +28,7 @@ export async function detectar(ctx) {
   if (!ctx.archivos.existe(BACKLOG)) return [];
   const tomadores = [];
   for (const archivo of ctx.archivos.archivos) {
-    if (QUIEN_TOMA.test(archivo)) tomadores.push(await ctx.leer(archivo));
+    if (QUIEN_TOMA.test(archivo) || esPlan(archivo) || esSpec(archivo)) tomadores.push(await ctx.leer(archivo));
   }
 
   const hallazgos = [];

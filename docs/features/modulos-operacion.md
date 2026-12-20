@@ -1,6 +1,6 @@
 # Módulos · operación e integración
 
-**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/formularios/modulos-y-suscripciones.md) y la [matriz](../plans/2026-12-16-modulos-matriz-de-operaciones.md) definen contrato y acceso.
+**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/modulos-y-suscripciones/spec.md) y la [matriz](../plans/modulos-y-suscripciones/matriz-de-operaciones.md) definen contrato y acceso.
 
 ## Añadir un módulo
 
@@ -79,7 +79,7 @@ Aplicar los [límites de auditoría](../operations/auditoria-tecnica.md#límites
 
 ## Carpetas
 
-Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Features` y `Api/Features`. Los componentes de facturación y las contribuciones nuevas se detallan en [Pasos](../plans/formularios/modulos-y-suscripciones-parte-pasos-y-verificar.md). La recuperación se cruza con el inventario de despliegue y el [plan de mensajería](../plans/2026-12-15-etapa-10-mensajeria.md).
+Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Features` y `Api/Features`. Los componentes de facturación y las contribuciones nuevas se detallan en [Pasos](../plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md). La recuperación se cruza con el inventario de despliegue y el [plan de mensajería](../plans/trabajos-de-fondo/10-mensajeria/plan.md).
 
 ## Lo verifica
 

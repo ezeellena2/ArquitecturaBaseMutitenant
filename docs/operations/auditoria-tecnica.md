@@ -1,6 +1,6 @@
 # Fuentes y gráficos de la auditoría técnica
 
-Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-tecnica.md). El [simulador](../manual/pruebas/auditoria-tecnica.mdx) permite ensayar la lectura de un área. El [plan de integración](../plans/2026-12-16-auditoria-tecnica.md) detalla los conectores pendientes. Esta página no publica resultados del sistema.
+Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-tecnica.md). El [simulador](../manual/pruebas/auditoria-tecnica.mdx) permite ensayar la lectura de un área. El [plan de integración](../plans/auditoria/plan.md) detalla los conectores pendientes. Esta página no publica resultados del sistema.
 
 ## Límites aprobados
 
@@ -106,7 +106,7 @@ Esta tabla especifica el objetivo de cada integración. El tablero local usa Apa
 | A09–A11 y A15 | [k6 y su informe HTML](https://grafana.com/docs/k6/latest/results-output/web-dashboard/), `pg_stat_statements` y `auto_explain` en base aislada | Series de carga, latencia, esperas y consultas por tiempo total y lecturas. Usar diferencias del intervalo observado y estadísticas sin texto sensible |
 | A12 | Playwright, axe-core, Lighthouse y mediciones de navegador | Barras por ruta y ancho, distribución de tiempos y memoria por repetición. Distinguir laboratorio de experiencia real. Verificar foco y teclado a mano |
 | A09, A10, A14–A16 | OpenTelemetry, Prometheus y Grafana locales. Métricas de API, trabajos, Redis, colas, proveedores simulados y restauración | Curvas alineadas por hora UTC y escenario. Marcar eventos de interrupción y recuperación. Acotar etiquetas y excluir identidades |
-| Todas | Apache ECharts empaquetado en el informe local, sin CDN. Entradas del contrato de [mediciones](../plans/formularios/auditoria-tecnica.md#contrato) | Barras de revisión, avance y cumplimiento, evolución por corte, matriz de arquitectura y lista priorizada. Cada gráfico tiene una tabla equivalente |
+| Todas | Apache ECharts empaquetado en el informe local, sin CDN. Entradas del contrato de [mediciones](../plans/auditoria/spec.md#contrato) | Barras de revisión, avance y cumplimiento, evolución por corte, matriz de arquitectura y lista priorizada. Cada gráfico tiene una tabla equivalente |
 
 ## Leer el resultado de una fase
 

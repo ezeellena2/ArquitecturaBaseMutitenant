@@ -19,7 +19,7 @@ Comprobá cupo, sincronización con GitHub, CI, trabajo compartido y procesos se
 
 Leé la ficha del área, decisiones vigentes, spec y plan si existen, los punteros de las carpetas y el código real que resuelve un caso parecido. Si te dieron un chat o un traspaso, recuperá lo decidido y contrastalo con ambos lados de la implementación. Distinguí lo vigente de lo propuesto. No vuelvas a consultar decisiones tomadas. Resolvé lo técnico y consultá solo cambios de producto o contradicciones con reglas escritas.
 
-Para un desarrollo nuevo, **creá o actualizá la spec antes del código** con la [plantilla](../../../docs/plans/formularios/plantilla.md). Enlazala desde la hoja de ruta o el índice correspondiente. Si ampliás un área, integrá el cambio en su spec vigente. Para una etapa prepará el plan ejecutable con [plan-etapa](../plan-etapa/SKILL.md) cuando estén resueltas sus dependencias y el diseño. Una revisión de solo lectura queda en el chat. Un arreglo puntual sigue su flujo.
+Para un desarrollo nuevo, **creá o actualizá la spec antes del código** con la [plantilla](../../../docs/plans/plantilla.md). Enlazala desde la hoja de ruta o el índice correspondiente. Si ampliás un área, integrá el cambio en su spec vigente. Para una etapa prepará el plan ejecutable con [plan-etapa](../plan-etapa/SKILL.md) cuando estén resueltas sus dependencias y el diseño. Una revisión de solo lectura queda en el chat. Un arreglo puntual sigue su flujo.
 
 En la spec indicá qué cambia, para quién, qué queda fuera y qué puede fallar. Agrupá flujos que compartan controles.
 

@@ -127,7 +127,7 @@ test('verificar: la sección se busca en el plan, después en el backlog con sus
   assert.match(leer, /«## Verificación de la etapa» \(hasta el 2026-11-27 se llamaba «## Al cierre del bloque E12–E25»\)/);
   assert.match(leer, /«## Verificación de la etapa prueba», donde la deja el cierre de etapa\.js, o «## Para después de la etapa prueba», donde la dejaba el cierre de antes de los dos hitos \(así la deja la E12\)/);
   assert.match(leer, /lo demás es para después y no cuenta/);
-  assert.match(leer, /git log --diff-filter=D --format=%H -- "docs\/plans\/\*etapa-prueba\.md" y git show <commit>\^:<ruta>/);
+  assert.match(leer, /git log --diff-filter=D --format=%H -- "docs\/plans\/\*\*\/prueba\/plan\.md" "docs\/plans\/\*etapa-prueba\.md" y git show <commit>\^:<ruta>/);
   assert.match(leer, /git rev-parse HEAD en el back .* y en el front/, 'sin corte, el HEAD del momento');
   assert.match(leer, /Que en main se esté programando la etapa siguiente.* no es un bloqueo/);
   const casosPrompt = promptDe(llamadas, 'escribir los casos');
@@ -331,4 +331,12 @@ test('verificar: las fases de meta son exactamente las que usa el script', () =>
   const usadas = new Set([...fuente.matchAll(/phase(?:\(|: )'([^']+)'/g)].map((m) => m[1]));
   assert.deepEqual([...usadas].sort(), [...meta].sort());
   assert.deepEqual(meta, ['Preparar', 'Correr', 'Arreglos', 'Repetir', 'Cierre']);
+});
+
+test('verificación de la etapa trasladada por ruta Windows o clave histórica', async () => {
+  const plan = 'docs\\plans\\notificaciones\\etapas\\n01-bandeja\\plan.md';
+  const actual = await correr(respondedor(),{plan});
+  assert.equal(actual.resultado.clave,'n1-bandeja');
+  const retirado = await correr(respondedor(),{clave:'n1-bandeja'});
+  assert.ok(retirado.llamadas.some(l=>l.prompt.includes('n01-bandeja/plan.md') && l.prompt.includes('etapa-n1-bandeja.md')));
 });

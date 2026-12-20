@@ -1,7 +1,7 @@
 export const meta = {
   name: 'etapa',
   description: 'Programa una etapa, o varias juntas, desde su plan ejecutable, en cinco fases: 1) programar: el contrato y después los carriles del back (cada uno en su copia) y el front a la vez, cada tarea con su test dirigido, el build y su commit; 2) revisar en paralelo: un revisor de reglas por repo tocado, con las fichas de docs/rules/ que tocan sus archivos, que busca solo lo que tiene efecto; tres cazadores de bugs por tema (lo que se rompe al usarlo, entradas hostiles e ingreso, y volumen y escala); los transversales de arquitectura y de lo que no está en la spec; uno adversarial por cada tema de riesgo tocado; y los tests enteros con los detectores de documentación; 3) arreglar lo encontrado, sin repetidos, un agente por repo; 4) una última revisión del diff entero; 5) el cierre con el código listo: el plan retirado, su sección de verificación al backlog y el commit. La verificación (contrato, E2E, galería y recorrido) va aparte, con verificar-etapa.js. Con varias etapas, la 1 corre para cada una y de la 2 a la 5, una sola vez',
-  whenToUse: 'Cuando el usuario pide programar, retomar o cerrar una etapa con plan ejecutable (docs/plans/AAAA-MM-DD-etapa-*.md), o varias juntas. args: { plan | planes: [rutas], modo?: todo|programar|cerrar|planificar, solo?: [ids], usuarioListo?: true, carrilesBack?: 2, modelos?: { front, back, revisa }, topeCupo?: 85 }. Guía: docs/guides/conducir-una-etapa.md',
+  whenToUse: 'Cuando el usuario pide programar, retomar o cerrar una etapa con plan ejecutable (docs/plans/<área>/etapas/<clave>/plan.md), o varias juntas. args: { plan | planes: [rutas], modo?: todo|programar|cerrar|planificar, solo?: [ids], usuarioListo?: true, carrilesBack?: 2, modelos?: { front, back, revisa }, topeCupo?: 85 }. Guía: docs/guides/conducir-una-etapa.md',
   phases: [
     { title: 'Programar', detail: 'leer el plan, el contrato y después los carriles del back (cada uno en su copia) y el front, a la vez' },
     { title: 'Revisión', detail: 'en paralelo: un revisor de reglas por repo, tres cazadores de bugs, los dos transversales, uno adversarial por tema de riesgo y los tests enteros con los detectores' },
@@ -17,7 +17,7 @@ export const meta = {
 const A = typeof args === 'string' ? { plan: args } : (Array.isArray(args) ? { planes: args } : (args || {}))
 const CADENA = Array.isArray(A.planes) && A.planes.length > 0
 const PLANES = (CADENA ? A.planes : (A.plan ? [A.plan] : [])).map((p) => String(p).replace(/\\/g, '/'))
-if (!PLANES.length) throw new Error('Falta args.plan: la ruta del plan ejecutable, por ejemplo docs/plans/2026-11-08-etapa-12-catalogos.md (o args.planes, con varias rutas en orden)')
+if (!PLANES.length) throw new Error('Falta args.plan: la ruta del plan ejecutable, por ejemplo docs/plans/notificaciones/etapas/n01-bandeja/plan.md (o args.planes, con varias rutas en orden)')
 if (CADENA && A.plan) throw new Error('Pasá plan o planes, no los dos.')
 if (new Set(PLANES).size !== PLANES.length) throw new Error('Un plan está repetido en planes.')
 const MODO = A.modo || 'todo'
@@ -47,7 +47,14 @@ const CODIGO_LISTO = 'código listo'
 const MINIMO_DE_PRESUPUESTO = 250000
 
 function claveDe(plan) {
-  return plan.split('/').pop().replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-etapa-/, '')
+  const partes = plan.replace(/\\/g, '/').split('/')
+  if (partes.at(-1) === 'plan.md') {
+    const tema = partes.at(-2)
+    if (tema === 'modulos-y-suscripciones') return 'ms-' + tema
+    if (tema === 'bases-externas-por-tunel') return '2026-12-07-' + tema
+    return tema.replace(/^n0(\d)-/, 'n$1-')
+  }
+  return partes.pop().replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-etapa-/, '')
 }
 
 // ---------- Textos que reciben todos los agentes ----------
@@ -517,7 +524,7 @@ Ejecutá desde el back node scripts/arneses/coordinador/programa.mjs --plan "${c
 Devolvé:
 1. etapa: el nombre de la etapa, como lo dice el título del plan.
 2. bloqueos: lo que impide empezar a programar hoy, uno por línea, o la lista vacía:
-   - el plan dice que va después de otra etapa, y esa no tiene el código listo según la hoja de ruta (docs/plans/2026-09-27-plan-de-desarrollo.md) o su propio plan: su fila dice «Código listo», «Verificada» o «Cerrada». Que todavía corra su verificación no es un bloqueo: va a la vez que esta etapa.${sigue}
+   - el plan dice que va después de otra etapa, y esa no tiene el código listo según la hoja de ruta (docs/plans/plan-de-desarrollo.md) o su propio plan: su fila dice «Código listo», «Verificada» o «Cerrada». Que todavía corra su verificación no es un bloqueo: va a la vez que esta etapa.${sigue}
    - una decisión que el plan deja abierta en «Para decidir» y nadie tomó;
    - la app levantada desde main: un proceso de Aspire (aspire o dcp) o de Vite (node con vite en su línea de comando) que corre desde las carpetas de los dos repos. Uno que corre desde una copia fuera de main (su línea de comando o su carpeta está en C:/e2e-* o en .local/, como la verificación de otra etapa, que va a la par por diseño, o el entorno aislado de un ticket) no bloquea, porque no mira el src de main: va en notas;
    - cambios sin commitear de otra sesión en los archivos que la etapa va a tocar (git status de los dos repos). Los de otra área no bloquean: van en notas. Tampoco bloquean los de una tarea de este mismo plan que dejó una corrida anterior frenada (tocan los archivos de esa tarea, o están en una copia .local/copias/${ctx.CLAVE}-back-*): van en notas, con la tarea y la copia, y esa tarea los continúa.
@@ -803,7 +810,7 @@ Plan ${E.ctx.PLAN} («${E.ctx.ETAPA}»), con estas tareas:
 ${estadoDeLasTareas(E)}
 - La spec que nombra pasa a «**Estado:** cerrado · se cerró el <fecha> …», y su sección del cierre dice, en una tabla corta, los tests enteros y la revisión. Lo que la etapa deja a otras queda dicho ahí, y los cambios al contrato de esta corrida también: ${cambios(E)}.
 - git rm del plan. Lo que apuntaba a él (la hoja de ruta, otras specs, el índice de formularios, el backlog, las fichas de docs/features/) pasa a apuntar a la spec.
-- En la hoja de ruta (docs/plans/2026-09-27-plan-de-desarrollo.md), la fila de la etapa dice «Código listo el <fecha>; falta la verificación», con lo que trajo en una o dos líneas, y cuál es la siguiente.
+- En la hoja de ruta (docs/plans/plan-de-desarrollo.md), la fila de la etapa dice «Código listo el <fecha>; falta la verificación», con lo que trajo en una o dos líneas, y cuál es la siguiente.
 - Si la etapa tiene número (E12, E13…), se suma a ClosedStages en los dos repos (tests/ArquitecturaBaseMultitenant.ArchitectureTests/HarnessStage.cs y, en el front, src/test/HarnessStage.ts), como dice docs/rules/documentacion.md.
 - La documentación que nombra la sección «Revisión y cierre» del plan la escribís vos, en su lugar.${seccionDelBacklog(E, true)}`).join('\n')}
 

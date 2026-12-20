@@ -42,7 +42,7 @@ En el multitenant pesa más que en ArquitecturaBase:
 ## Consecuencias
 
 - La regla vale para el núcleo y para cada módulo, desde el primer despliegue (E10).
-- Lo que pide código va como tareas del [plan del E10](../plans/2026-10-16-etapa-10-despliegue.md):
+- Lo que pide código va como tareas del [plan del E10](../plans/despliegue/10-despliegue/plan.md):
   - `MigrationCoexistenceTests`, que revisa las migraciones posteriores a la última aplicada;
   - la lista de enums guardados como texto;
   - el conversor que lee un nombre desconocido como el valor neutro;

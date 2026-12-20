@@ -8,7 +8,7 @@
   ArquitecturaBase armó ese bot el 2026-11-29 y todavía no lo probó; el usuario eligió no esperar sus pilotos.
 - Acá todo se programa por etapas con chats y el conductor, en `main`. Los tickets sueltos de KAN ya tienen su excepción
   con rama y PR ([`/ticket`](../../.agents/skills/ticket/SKILL.md)).
-- Los dos repos son públicos ([decisión 298](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md)): lo que se
+- Los dos repos son públicos ([decisión 298](../plans/formularios/hoja-de-ruta.md)): lo que se
   escribe en GitHub, también los registros de Actions, lo ve cualquiera. Hasta la E10 no hay dev en Azure.
 
 ## Decisión

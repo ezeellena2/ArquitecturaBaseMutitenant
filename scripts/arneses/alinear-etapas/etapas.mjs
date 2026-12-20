@@ -2,9 +2,9 @@
 import { porSpec } from '../coordinador/programa.mjs';
 
 export const CARPETA = 'docs/plans/formularios';
-export const INDICE = `${CARPETA}/README.md`;
-export const HOJA = 'docs/plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md';
-export const PLAN = 'docs/plans/2026-09-27-plan-de-desarrollo.md';
+export const INDICE = 'docs/plans/README.md';
+export const HOJA = 'docs/plans/formularios/hoja-de-ruta.md';
+export const PLAN = 'docs/plans/plan-de-desarrollo.md';
 export const LIENZO = 'docs/design/lienzo';
 
 // Lo único que puede nombrar una etapa posterior (decisión 78): lo que dice qué queda afuera o qué se revisa después.
@@ -12,8 +12,8 @@ const MIRA_ADELANTE = /Fuera de esta etapa|No entra|Requisitos|Puntos de contact
 const ESPEC = new RegExp(`^${CARPETA}/(\\d\\d)-(?!texto-diseno)[^/]+\\.md$`);
 const ETIQUETAS = /(Aprobados|A revisar|Se redibujan|Por dibujar):/g;
 
-/** Una spec que no entra en 4.000 palabras sigue en `NN-parte-<tema>.md`: es la misma etapa y se controla igual. */
-export const esParte = (archivo) => archivo.startsWith(CARPETA+'/') && archivo.includes('-parte-');
+/** Una spec que no entra en 4.000 palabras sigue en `spec-parte-<tema>.md`: es la misma etapa y se controla igual. */
+export const esParte = (archivo) => archivo.startsWith('docs/plans/') && archivo.includes('-parte-');
 export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA)-[A-Za-z0-9-]+$/.test(nombre);
 export const esCodigoDeAlla = (nombre) => /^[A-Z]{2,3}\d+(?:-[A-Z])?$/.test(nombre);
 
@@ -27,7 +27,8 @@ export function enPalabras(lista) {
 export async function leerEtapas(ctx) {
   const etapas = [];
   for (const archivo of ctx.archivos.archivos) {
-    const m = archivo.match(ESPEC);
+    const m = archivo.match(ESPEC) ??
+      archivo.match(/^docs\/plans\/formularios\/etapas\/(\d\d)-[\w-]+\/spec(?:-parte-[\w-]+)?\.md$/);
     const numero = m ? Number(m[1]) : null;
     const fase = !m && porSpec(archivo);
     if (m ? ctx.etapasCerradas.includes(numero) : !fase || fase.estado==='verificada') continue;

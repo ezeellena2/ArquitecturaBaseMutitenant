@@ -57,7 +57,7 @@ npm run build
 
 ## Lo planeado
 
-No existe hoy el paso que compila el front con el emisor de producción y lo copia a `wwwroot`. Es **plan** de la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md): la tubería de despliegue compila el front con los dos repositorios en commits fijos y lo mete en la imagen de la Api (tareas B4 y F3), con la compresión y la caché de un año para `/assets` (tarea B4). Ver [Despliegue en Azure](azure.md).
+No existe hoy el paso que compila el front con el emisor de producción y lo copia a `wwwroot`. Es **plan** de la [Etapa 10](../plans/despliegue/10-despliegue/plan.md): la tubería de despliegue compila el front con los dos repositorios en commits fijos y lo mete en la imagen de la Api (tareas B4 y F3), con la compresión y la caché de un año para `/assets` (tarea B4). Ver [Despliegue en Azure](azure.md).
 
 ## Dónde está en el código
 

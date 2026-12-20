@@ -7,7 +7,7 @@ import * as formato from './detectores/formato.mjs';
 import * as futuro from './detectores/futuro.mjs';
 import * as huerfanos from './detectores/huerfanos.mjs';
 
-const PLAN = 'docs/plans/2026-09-27-plan-de-desarrollo.md';
+const PLAN = 'docs/plans/plan-de-desarrollo.md';
 const planDeEtapas = ['| Etapa | Estado |', '|---|---|', '| 8 · WhatsApp | Cerrada |', '| 9 · Endurecimiento | Cerrada |', '| 10 · Operación | Pendiente |'].join('\n');
 
 /** Un repo en memoria: `archivos` es { ruta: texto }, y `commits`, lo que devolvería git por carpeta. */

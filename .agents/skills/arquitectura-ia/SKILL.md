@@ -19,7 +19,7 @@ Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) p
 
 1. **Leer el marco vigente:**
    - [`docs/decisions/0068-acciones-del-asistente.md`](../../../docs/decisions/0068-acciones-del-asistente.md) y [`docs/decisions/0074-ia-integral-reportes-y-mcp.md`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md);
-   - [`docs/plans/2026-09-27-plan-de-desarrollo.md`](../../../docs/plans/2026-09-27-plan-de-desarrollo.md) (estado real de las etapas y filas de IA/reportes/MCP).
+   - [`docs/plans/plan-de-desarrollo.md`](../../../docs/plans/plan-de-desarrollo.md) (estado real de las etapas y filas de IA/reportes/MCP).
 
 2. **Cruzar la [matriz por operación](../../../docs/guides/nuevo-desarrollo.md#matriz-por-operación) de cada módulo con el código real.** Al planificar, señalá las filas sin tarea, prueba o exclusión fundada. Al cerrar, compará en ambos sentidos rutas, pantallas, acciones, lecturas, datasets y herramientas publicadas con la ficha funcional. Incluí descubrimiento y ejecución tras revocar permisos o apagar el módulo. Un «terminado» se comprueba contra el código.
    - **Pilar 1 · ABMs en el Asistente (`IAssistantActionSource`):**
@@ -34,7 +34,7 @@ Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) p
 
 3. **Cruzar documentación viva y trazabilidad (anti-olvido):**
    - Cada área tocada debe tener actualizada su ficha en `docs/features/<área>.md` (secciones `Carpetas` y `Lo verifica`), sin enlaces rotos ni documentos huérfanos.
-   - Toda ADR nueva en `docs/decisions/` debe tener su fila en `docs/decisions/README.md`, su referencia en la hoja de ruta (`docs/plans/2026-09-27-plan-de-desarrollo.md`) si deja trabajo por hacer, y su ticket en Jira (`KAN-4` o `KAN-7`, respetando `.agents/skills/ticket/estandar.md`). Los tickets troncales vigentes de la `ADR 0074` son `KAN-334` (ABMs E5–E13), `KAN-335` (motor de reportes semánticos) y `KAN-341` (servidor MCP, credenciales por organización y `CapabilityCoverageTests`).
+   - Toda ADR nueva en `docs/decisions/` debe tener su fila en `docs/decisions/README.md`, su referencia en la hoja de ruta (`docs/plans/plan-de-desarrollo.md`) si deja trabajo por hacer, y su ticket en Jira (`KAN-4` o `KAN-7`, respetando `.agents/skills/ticket/estandar.md`). Los tickets troncales vigentes de la `ADR 0074` son `KAN-334` (ABMs E5–E13), `KAN-335` (motor de reportes semánticos) y `KAN-341` (servidor MCP, credenciales por organización y `CapabilityCoverageTests`).
 
 4. **Devolver una tabla corta y accionable en español llano:**
    - **Cubierto hoy en código** (con archivo real comprobado).

@@ -1,0 +1,25 @@
+# Inteligencia artificial
+
+Asistente, atención, gestiones y MCP. Las propuestas de P0 a P7 conservan su estado.
+
+Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cada canal y qué hay que validar antes de implementar.
+
+| Trabajo | Tareas | Especificación |
+|---|---|---|
+| P0 · Preparación, diseño y pruebas técnicas | [Plan](etapas/ia-p0-preparacion/plan.md) | [Spec](etapas/ia-p0-preparacion/spec.md) |
+| P1 · Conversación y catálogo común | [Plan](etapas/ia-p1-capacidades/plan.md) | [Spec](etapas/ia-p1-capacidades/spec.md) |
+| P2 · Proveedores, privacidad y consumo | [Plan](etapas/ia-p2-proveedores/plan.md) | [Spec](etapas/ia-p2-proveedores/spec.md) |
+| P3 · Asistentes y atención humana | [Plan](etapas/ia-p3-atencion/plan.md) | [Spec](etapas/ia-p3-atencion/spec.md) |
+| P4 · Identidad y gestiones guiadas | [Plan](etapas/ia-p4-gestiones/plan.md) | [Spec](etapas/ia-p4-gestiones/spec.md) |
+| P5 · MCP propio, externo y local | [Plan](etapas/ia-p5-mcp/plan.md) | [Spec](etapas/ia-p5-mcp/spec.md) |
+| P6 · Conectores, consultas y MCP personalizados | [Plan](etapas/ia-p6-datos/plan.md) | [Spec](etapas/ia-p6-datos/spec.md) |
+| P7 · Verificación integral y salida | [Plan](etapas/ia-p7-integracion/plan.md) | [Spec](etapas/ia-p7-integracion/spec.md) |
+| Atención conversacional, asistentes y MCP para Plataforma y organizaciones | [Plan](ia-empresas/plan.md) | [Spec](ia-empresas/spec.md) |
+
+- [Plan maestro de IA, atención y MCP](plan-maestro.md)
+- [P1 · Identidad y permisos por canal](etapas/ia-p1-capacidades/spec-parte-identidad.md)
+- [Atención conversacional en WhatsApp e Inicio](ia-empresas/spec-parte-atencion.md)
+- [Un asistente con herramientas internas, remotas y locales](ia-empresas/spec-parte-ejecucion.md)
+- [MCP · Sistema, conexiones externas y constructor](ia-empresas/spec-parte-mcp.md)
+
+[Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)

@@ -18,7 +18,7 @@ Se lanza directo con `modo: 'todo'`. El modo `planificar` sirve para mirar antes
 ## Cómo se lanza
 
 ```js
-Workflow({ scriptPath: '.agents/workflows/etapa.js', args: { plan: 'docs/plans/AAAA-MM-DD-etapa-<n>-<tema>.md' } })
+Workflow({ scriptPath: '.agents/workflows/etapa.js', args: { plan: 'docs/plans/<área>/etapas/<clave>/plan.md' } })
 ```
 
 | Argumento | Qué hace |

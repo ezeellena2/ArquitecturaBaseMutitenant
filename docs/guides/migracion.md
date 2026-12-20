@@ -2,7 +2,7 @@
 
 Las migraciones productivas viven solo en `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/`. Cada cambio de modelo se entrega con su migración y con el SQL revisado. Los datos globales de referencia van en `platform`; las tablas de negocio se clasifican antes de crearlas según [multitenancy](../architecture/multitenancy.md#4-tres-clases-de-datos).
 
-Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persistencia-ef.md). El [migrador por destino (E10)](../plans/2026-12-12-etapa-10-almacenamiento-hibrido.md) está pendiente.
+Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persistencia-ef.md). El [migrador por destino (E10)](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md) está pendiente.
 
 ## Crear una migración
 

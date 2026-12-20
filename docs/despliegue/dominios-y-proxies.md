@@ -48,7 +48,7 @@ Fuera de desarrollo la Api agrega HSTS y redirige a HTTPS.
 
 ## Lo planeado
 
-Todo esto es **plan** de la [Etapa 10](../plans/2026-10-16-etapa-10-despliegue.md), no existe en el código:
+Todo esto es **plan** de la [Etapa 10](../plans/despliegue/10-despliegue/plan.md), no existe en el código:
 
 - **Cloudflare delante de la Api** (tarea B8), con el origen cerrado a sus IP, un certificado de origen comodín y una clave nueva, `ForwardedHeaders:EdgeNetworks`, para leer la IP real del navegador detrás de Cloudflare y del ingreso de Azure.
 - **Turnstile** (tareas B9 y F7), el control contra bots en los pedidos de código, con `Security:Turnstile:SiteKey` y su clave secreta.

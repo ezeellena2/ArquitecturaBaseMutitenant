@@ -98,13 +98,13 @@ test('319 permite planificar ahora, programar en paralelo tras K1 y probar en de
 });
 
 test('el plan de jobs usa la spec compartida de T22 y no adelanta la implementación',()=>{
-  const ruta='2026-12-18-etapa-10-tareas-de-plataforma.md';
+  const ruta='docs/plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md';
   assert.equal(porPlan(ruta)?.id,'JP2');
   const spec=programa.find(f=>f.id==='T22').spec;
-  const leer=nombre=>readFileSync(new URL('../../../docs/plans/'+nombre,import.meta.url),'utf8');
+  const leer=nombre=>readFileSync(new URL('../../../'+nombre,import.meta.url),'utf8');
   const plan=leer(ruta);
-  assert.ok(declaraciones(plan,spec).propias);
-  assert.match(leer('formularios/'+spec+'.md'),/319 · E10/);
+  assert.ok(declaraciones(plan,spec,ruta).propias);
+  assert.match(leer('docs/plans/traspasos/22/spec.md'),/319 · E10/);
   for(const id of programa.filter(f=>/^JP\d+$/.test(f.id)).map(f=>f.id)) assert.ok(plan.includes(id),id);
   assert.throws(()=>comprobarPlan(ruta),/JP2 espera JP1, K1/);
 });
@@ -124,13 +124,13 @@ test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no 
 });
 
 test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de código', () => {
-  const plan = 'docs/plans/2026-12-18-etapa-v7b-usuarios.md';
-  const spec = 'docs/plans/formularios/v7b-usuarios.md';
+  const plan = 'docs/plans/modernizacion-visual/etapas/v7b-usuarios/plan.md';
+  const spec = 'docs/plans/modernizacion-visual/etapas/v7b-usuarios/spec.md';
   const fase = porPlan(plan);
   assert.equal(fase?.id, 'V7B');
   assert.equal(porSpec(spec)?.id, fase.id);
   assert.deepEqual(fase.requiere, ['BASE12', 'V7A']);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec).propias, true);
+  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
   assert.equal(comprobarPlan(plan), 'V7B');
-  assert.equal(porSpec('docs/plans/formularios/v7a-modernizacion-visual.md'), undefined);
+  assert.equal(porSpec('docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md'), undefined);
 });

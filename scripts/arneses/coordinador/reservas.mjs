@@ -5,7 +5,7 @@ import { leer } from './entrega.mjs';
 import { sumarContenido } from './devolucion.mjs';
 import { areas } from '../../docs-site/impacto.mjs';
 
-const normal = p => p.normalize('NFC').toLowerCase();
+const normal = p => p.replaceAll('\\','/').normalize('NFC').toLowerCase();
 const identificador = /^KAN-[1-9]\d*$/;
 export const rutaReserva = (dir,key) => join(dir,key+'.activo.json');
 
@@ -28,6 +28,13 @@ export async function reservas(dir) {
 const transversal = r => /^(back|front)\/(src|docs)\/(.*\/)?(migrations|contracts)\//i.test(r) ||
   /\/(appsettings[^/]*\.json|package(-lock)?\.json|tsconfig[^/]*\.json|global\.json|nuget\.config|\.gitattributes|[^/]+\.(slnx?|props|targets|csproj))$/i.test(r);
 
+// Una etapa puede compartir nombres genéricos con otra. La ruta exacta sigue reservada.
+// Una mención explícita sin ruta sigue siendo ambigua y requiere revisión.
+function porNombre(ruta) {
+  const r = normal(ruta);
+  return !/^back\/docs\/plans\/.+\/(?:plan|spec(?:-parte-[\w-]+)?|readme)\.md$/.test(r);
+}
+
 export function cruce(a,b) {
   const ocupadas = new Set(b.rutas.map(normal));
   const comun = a.rutas.find(r=>ocupadas.has(normal(r)));
@@ -35,8 +42,11 @@ export function cruce(a,b) {
   if (a.bloqueos.includes(b.key) || b.bloqueos.includes(a.key)) return 'dependencia de Jira';
   const compartida = [...a.rutas,...b.rutas].find(transversal);
   if (compartida) return 'cambio compartido en '+compartida;
-  const menciones = new Set([...b.archivos,...b.rutas.map(r=>normal(basename(r)))]);
-  const nombre = [...a.archivos,...a.rutas.map(r=>normal(basename(r)))].find(n=>menciones.has(n));
+  const nombres = rutas => rutas.map(r=>basename(normal(r)));
+  const todas = new Set([...b.archivos,...nombres(b.rutas)]);
+  const menciones = new Set([...b.archivos,...nombres(b.rutas.filter(porNombre))]);
+  const nombre = a.archivos.find(n=>todas.has(n)) ??
+    nombres(a.rutas.filter(porNombre)).find(n=>todas.has(n)) ?? nombres(a.rutas).find(n=>menciones.has(n));
   if (nombre) return 'archivo mencionado en común '+nombre;
 }
 

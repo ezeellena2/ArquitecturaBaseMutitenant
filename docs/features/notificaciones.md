@@ -2,20 +2,20 @@
 
 **Revisado:** 2026-12-16
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/formularios/v7b-usuarios.md#listas-de-las-tandas-02-a-04). La apertura de un aviso conserva el destino y los permisos vigentes. Separar lectura, resolución y acción sobre el recurso. La adaptación de estas listas está pendiente.
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). La apertura de un aviso conserva el destino y los permisos vigentes. Separar lectura, resolución y acción sobre el recurso. La adaptación de estas listas está pendiente.
 
 La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
 ## Qué está disponible y qué se está diseñando
 
-El manual describe la campana que funciona hoy. El [programa N0–N12](../plans/2026-12-15-notificaciones.md) amplía ese circuito. Las páginas de diseño distinguen las piezas existentes de las previstas. Cada entrega incorpora su tarea al manual cuando se verifica en la aplicación.
+El manual describe la campana que funciona hoy. El [programa N0–N12](../plans/notificaciones/plan-maestro.md) amplía ese circuito. Las páginas de diseño distinguen las piezas existentes de las previstas. Cada entrega incorpora su tarea al manual cuando se verifica en la aplicación.
 
 | Para entender… | Consultá |
 |---|---|
 | Quién comunica, quién recibe, quién aprueba y cómo se administra | [Comunicaciones y pantallas](notificaciones-comunicaciones.md) |
 | Cómo integrar un área nueva, el Asistente, catálogos y sistemas externos | [Orígenes e integraciones](notificaciones-integracion.md) |
 | Qué se confirma, cómo se recupera un envío y cómo crece el sistema | [Entrega y operación](notificaciones-entrega.md) |
-| Qué se aprobó en las cuatro marcas y qué se recorre por acceso | [61 pantallas aprobadas](../plans/2026-12-15-notificaciones-diseno.md) |
+| Qué se aprobó en las cuatro marcas y qué se recorre por acceso | [61 pantallas aprobadas](../plans/notificaciones/diseno/general.md) |
 
 ### Cómo recorrer el diseño de Automatizaciones y campañas
 
@@ -23,21 +23,21 @@ El núcleo conserva la campana. El programa prevé sumar historial, recordatorio
 
 | Etapa | Resultado que se busca | Documentación |
 |---|---|---|
-| N0 · Preparación, identidad y contratos de extensión | Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión. | [Spec](../plans/formularios/n0-cimientos.md) · [Plan](../plans/2026-12-16-etapa-n0-cimientos.md) |
-| N1 · Bandeja e historial del núcleo | Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia. | [Spec](../plans/formularios/n1-bandeja.md) · [Plan](../plans/2026-12-15-etapa-n1-bandeja.md) |
-| N2 · Recordatorios y escalamientos | El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta. | [Spec](../plans/formularios/n2-escalamientos.md) · [Plan](../plans/2026-12-15-etapa-n2-escalamientos.md) |
-| N3 · Correo, resúmenes y diagnóstico | Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio. | [Spec](../plans/formularios/n3-correo.md) · [Plan](../plans/2026-12-15-etapa-n3-correo.md) |
-| N4 · Políticas, plantillas y aprobaciones | Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas. | [Spec](../plans/formularios/n4-politicas.md) · [Plan](../plans/2026-12-15-etapa-n4-politicas.md) |
-| N5 · Plataforma comunica a organizaciones | Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo. | [Spec](../plans/formularios/n5-plataforma.md) · [Plan](../plans/2026-12-15-etapa-n5-plataforma.md) |
-| N6 · Clientes, consentimientos y campañas | Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado. | [Spec](../plans/formularios/n6-clientes.md) · [Plan](../plans/2026-12-15-etapa-n6-clientes.md) |
-| N7 · WhatsApp y conversaciones | Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo. | [Spec](../plans/formularios/n7-whatsapp.md) · [Plan](../plans/2026-12-15-etapa-n7-whatsapp.md) |
-| N8 · Catálogo de eventos, empresas y secuencias | Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada. | [Spec](../plans/formularios/n8-secuencias.md) · [Plan](../plans/2026-12-15-etapa-n8-secuencias.md) |
-| N9 · Asistente y servidor MCP | Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa. | [Spec](../plans/formularios/n9-asistente-mcp.md) · [Plan](../plans/2026-12-15-etapa-n9-asistente-mcp.md) |
-| N10 · MCP saliente y bases externas | Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión. | [Spec](../plans/formularios/n10-fuentes-externas.md) · [Plan](../plans/2026-12-15-etapa-n10-fuentes-externas.md) |
-| N11 · Push, SMS, avisos internos, webhooks y chat | Seis familias adicionales certificables por separado. Configuración y salida diferenciadas por proveedor, canal, finalidad y contexto. | [Spec](../plans/formularios/n11-canales.md) · [Plan](../plans/2026-12-15-etapa-n11-canales.md) |
-| N12 · Resultados, operación y cierre integral | Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos. | [Spec](../plans/formularios/n12-operacion.md) · [Plan](../plans/2026-12-15-etapa-n12-operacion.md) |
+| N0 · Preparación, identidad y contratos de extensión | Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión. | [Spec](../plans/notificaciones/etapas/n00-cimientos/spec.md) · [Plan](../plans/notificaciones/etapas/n00-cimientos/plan.md) |
+| N1 · Bandeja e historial del núcleo | Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia. | [Spec](../plans/notificaciones/etapas/n01-bandeja/spec.md) · [Plan](../plans/notificaciones/etapas/n01-bandeja/plan.md) |
+| N2 · Recordatorios y escalamientos | El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta. | [Spec](../plans/notificaciones/etapas/n02-escalamientos/spec.md) · [Plan](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
+| N3 · Correo, resúmenes y diagnóstico | Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio. | [Spec](../plans/notificaciones/etapas/n03-correo/spec.md) · [Plan](../plans/notificaciones/etapas/n03-correo/plan.md) |
+| N4 · Políticas, plantillas y aprobaciones | Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas. | [Spec](../plans/notificaciones/etapas/n04-politicas/spec.md) · [Plan](../plans/notificaciones/etapas/n04-politicas/plan.md) |
+| N5 · Plataforma comunica a organizaciones | Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo. | [Spec](../plans/notificaciones/etapas/n05-plataforma/spec.md) · [Plan](../plans/notificaciones/etapas/n05-plataforma/plan.md) |
+| N6 · Clientes, consentimientos y campañas | Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado. | [Spec](../plans/notificaciones/etapas/n06-clientes/spec.md) · [Plan](../plans/notificaciones/etapas/n06-clientes/plan.md) |
+| N7 · WhatsApp y conversaciones | Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo. | [Spec](../plans/notificaciones/etapas/n07-whatsapp/spec.md) · [Plan](../plans/notificaciones/etapas/n07-whatsapp/plan.md) |
+| N8 · Catálogo de eventos, empresas y secuencias | Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada. | [Spec](../plans/notificaciones/etapas/n08-secuencias/spec.md) · [Plan](../plans/notificaciones/etapas/n08-secuencias/plan.md) |
+| N9 · Asistente y servidor MCP | Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa. | [Spec](../plans/notificaciones/etapas/n09-asistente-mcp/spec.md) · [Plan](../plans/notificaciones/etapas/n09-asistente-mcp/plan.md) |
+| N10 · MCP saliente y bases externas | Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión. | [Spec](../plans/notificaciones/etapas/n10-fuentes-externas/spec.md) · [Plan](../plans/notificaciones/etapas/n10-fuentes-externas/plan.md) |
+| N11 · Push, SMS, avisos internos, webhooks y chat | Seis familias adicionales certificables por separado. Configuración y salida diferenciadas por proveedor, canal, finalidad y contexto. | [Spec](../plans/notificaciones/etapas/n11-canales/spec.md) · [Plan](../plans/notificaciones/etapas/n11-canales/plan.md) |
+| N12 · Resultados, operación y cierre integral | Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos. | [Spec](../plans/notificaciones/etapas/n12-operacion/spec.md) · [Plan](../plans/notificaciones/etapas/n12-operacion/plan.md) |
 
-**Si administrás Plataforma**, empezá por [políticas y comunicaciones](notificaciones-comunicaciones.md) y seguí por [operación](notificaciones-entrega.md). **Si incorporás un área**, usá la [ficha para orígenes](notificaciones-integracion.md) y su caso de Soporte. **Si vas a dibujar**, el [pedido a Diseño](../plans/2026-12-15-notificaciones-diseno.md) enlaza cada escena con su spec.
+**Si administrás Plataforma**, empezá por [políticas y comunicaciones](notificaciones-comunicaciones.md) y seguí por [operación](notificaciones-entrega.md). **Si incorporás un área**, usá la [ficha para orígenes](notificaciones-integracion.md) y su caso de Soporte. **Si vas a dibujar**, el [pedido a Diseño](../plans/notificaciones/diseno/general.md) enlaza cada escena con su spec.
 
 ## Criterios de historial y acceso (N0 y N1)
 

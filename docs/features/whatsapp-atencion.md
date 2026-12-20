@@ -31,7 +31,7 @@ Cubre el bot, los equipos y la atención de las bandejas, el modo de atención c
 
 ## Modo de atención y asistentes
 
-**Referencia visual aprobada el 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) cubre toma manual, turno pendiente, sugerencias y audio en C13–C15. C16–C21 reúnen la configuración y el ensayo. En C20 las sugerencias acompañan la atención manual. C22–C24 distinguen autoría, selección de asistente y archivo autorizado. La aprobación visual conserva los permisos y la regla de retorno. La carga conversacional de [317](../plans/formularios/ampliaciones-traspaso-22.md) sigue planificada.
+**Referencia visual aprobada el 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) cubre toma manual, turno pendiente, sugerencias y audio en C13–C15. C16–C21 reúnen la configuración y el ensayo. En C20 las sugerencias acompañan la atención manual. C22–C24 distinguen autoría, selección de asistente y archivo autorizado. La aprobación visual conserva los permisos y la regla de retorno. La carga conversacional de [317](../plans/traspasos/22/spec.md) sigue planificada.
 
 Requiere el módulo Asistente; la configuración de los casos, los topes y los asistentes está en [Asistente](asistente.md).
 

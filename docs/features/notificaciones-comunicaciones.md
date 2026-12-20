@@ -1,6 +1,6 @@
 # Comunicaciones y pantallas
 
-Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. El diseño de las 61 pantallas está aprobado. Las operaciones siguientes están pendientes de implementación. El [plan de desarrollo](../plans/2026-12-15-notificaciones.md) identifica la entrega, sus requisitos y la verificación.
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. El diseño de las 61 pantallas está aprobado. Las operaciones siguientes están pendientes de implementación. El [plan de desarrollo](../plans/notificaciones/plan-maestro.md) identifica la entrega, sus requisitos y la verificación.
 
 ## Cómo revisar los prototipos
 
@@ -95,7 +95,7 @@ Para WhatsApp se usa el número de la organización y el circuito de [plantillas
 
 Si se exige otra persona y no hay ninguna habilitada, el editor explica el bloqueo. El Asistente y una credencial pueden preparar borradores y solicitar la ejecución de reglas aprobadas. No pueden aprobar, ampliar el público, cambiar el destinatario de un caso ni disminuir un mínimo de Plataforma.
 
-Ver [integración con áreas y sistemas externos](notificaciones-integracion.md), [entrega y operación](notificaciones-entrega.md) y [pantallas para Diseño](../plans/2026-12-15-notificaciones-diseno.md).
+Ver [integración con áreas y sistemas externos](notificaciones-integracion.md), [entrega y operación](notificaciones-entrega.md) y [pantallas para Diseño](../plans/notificaciones/diseno/general.md).
 
 ### Cómo se calcula la aprobación
 
@@ -208,8 +208,8 @@ Prepará una campaña de Delta con una cuenta vinculada y un contacto externo. U
 
 ## Carpetas
 
-`Api/Controllers/Account/` y `Application/Services/Notifications/` mantienen la campana actual. El front la presenta en `src/layouts/notifications/`. Las páginas nuevas de cada acceso se ubican según el [mapa de pantallas](../plans/2026-12-15-notificaciones-diseno.md).
+`Api/Controllers/Account/` y `Application/Services/Notifications/` mantienen la campana actual. El front la presenta en `src/layouts/notifications/`. Las páginas nuevas de cada acceso se ubican según el [mapa de pantallas](../plans/notificaciones/diseno/general.md).
 
 ## Lo verifica
 
-`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N0–N12, la [matriz de aceptación](../plans/2026-12-15-notificaciones-verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.
+`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N0–N12, la [matriz de aceptación](../plans/notificaciones/verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.
