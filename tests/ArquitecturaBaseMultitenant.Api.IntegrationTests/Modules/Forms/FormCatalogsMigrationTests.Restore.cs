@@ -71,21 +71,24 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(withSuggestion ? 1L : 0L, await InTenantAsync(source, tenant, suggestion, option, ct));
         Assert.Equal(1L, await InTenantAsync(source, tenant, HistoryCount, live, ct));
 
-        var image = await CatalogImageAsync(source, tenant, comparable: false, ct);
-        var expected = await CatalogImageAsync(source, tenant, comparable: true, ct);
-        var untouched = await CatalogImageAsync(destination, neighbor, comparable: true, ct);
-        var empty = await CatalogImageAsync(destination, tenant, comparable: true, ct);
+        Assert.Equal(1L, await InTenantAsync(source, tenant, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 2 AND "ActiveOptionCount" = 1
+                AND "FieldOptionCounts" = '{"color":2,"zona":1}'
+            """, live, ct));
+        var expected = await CatalogImageAsync(source, tenant, ct);
+        var untouched = await CatalogImageAsync(destination, neighbor, ct);
+        var empty = await CatalogImageAsync(destination, tenant, ct);
         var wrongScope = await Assert.ThrowsAsync<PostgresException>(() =>
-            RestoreImageAsync(destination, neighbor, image, interrupt: false, whileOpen: null, ct));
+            RestoreImageAsync(destination, neighbor, expected, interrupt: false, whileOpen: null, ct));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, wrongScope.SqlState);
-        await RestoreImageAsync(destination, tenant, image, interrupt: true, whileOpen: null, ct);
-        Assert.Equal(empty, await CatalogImageAsync(destination, tenant, comparable: true, ct));
+        await RestoreImageAsync(destination, tenant, expected, interrupt: true, whileOpen: null, ct);
+        Assert.Equal(empty, await CatalogImageAsync(destination, tenant, ct));
 
         // Mientras la restauración sigue abierta, otra organización crea catálogos sin esperar un bloqueo de tabla y
         // conserva su alta, aunque la API intente activar el modo de restauración.
         var concurrent = Guid.CreateVersion7();
         var hostile = Guid.CreateVersion7();
-        await RestoreImageAsync(destination, tenant, image, interrupt: false, async () =>
+        await RestoreImageAsync(destination, tenant, expected, interrupt: false, async () =>
         {
             Assert.Equal(1L, await RuntimeAsync(destination, bystander, RestoreCreate, concurrent, restoreMode: false, ct));
             Assert.Equal(1L, await RuntimeAsync(destination, bystander, RestoreCreate, hostile, restoreMode: true, ct));
@@ -93,8 +96,8 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(1L, await InTenantAsync(destination, bystander, RestoreBirths, concurrent, ct));
         Assert.Equal(1L, await InTenantAsync(destination, bystander, RestoreBirths, hostile, ct));
 
-        Assert.Equal(expected, await CatalogImageAsync(destination, tenant, comparable: true, ct));
-        Assert.Equal(untouched, await CatalogImageAsync(destination, neighbor, comparable: true, ct));
+        Assert.Equal(expected, await CatalogImageAsync(destination, tenant, ct));
+        Assert.Equal(untouched, await CatalogImageAsync(destination, neighbor, ct));
         Assert.Equal(withSuggestion ? 1L : 0L, await InTenantAsync(destination, tenant, suggestion, option, ct));
         Assert.Equal(0L, await InTenantAsync(destination, neighbor, suggestion, option, ct));
         Assert.Equal(0L, await InTenantAsync(destination, tenant, RestoreBirths, legacy, ct));
@@ -110,7 +113,7 @@ public sealed partial class FormCatalogsMigrationTests
         var fresh = Guid.CreateVersion7();
         await InTenantAsync(destination, tenant, RestoreCreate, fresh, ct);
         Assert.Equal(1L, await InTenantAsync(destination, tenant, RestoreBirths, fresh, ct));
-        Assert.Equal(expected, await CatalogImageAsync(source, tenant, comparable: true, ct));
+        Assert.Equal(expected, await CatalogImageAsync(source, tenant, ct));
     }
 
     // El modo de restauración solo omite el alta. Una opción retirada conserva su dueño aunque el modo esté activo.
@@ -159,8 +162,9 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(1L, await InTenantAsync(source, tenant, """
             INSERT INTO tenant."FormCatalogs" ("TenantId", "Id", "Name", "Source", "ValueType", "IsActive", "CreatedAtUtc")
             VALUES (@tenant, @id, 'Viva', 'Manual', 'Text', true, now());
-            INSERT INTO tenant."FormCatalogItems" ("TenantId", "Id", "CatalogId", "Position", "Code", "CodeNormalized", "Text", "IsActive", "ValueType", "CreatedAtUtc")
-            VALUES (@tenant, gen_random_uuid(), @id, 0, 'C', 'C', 'Centro', true, 'Text', now());
+            INSERT INTO tenant."FormCatalogItems" ("TenantId", "Id", "CatalogId", "Position", "Code", "CodeNormalized", "Text", "IsActive", "ValueType", "FieldValuesJson", "CreatedAtUtc")
+            VALUES (@tenant, gen_random_uuid(), @id, 0, 'C', 'C', 'Centro', true, 'Text', '{"color":"rojo","zona":""}', now()),
+                   (@tenant, gen_random_uuid(), @id, 1, 'S', 'S', 'Sur', false, 'Text', '{"color":"azul","zona":"sur"}', now());
             INSERT INTO tenant."FormDefinitions" ("TenantId", "Id", "CreatedAtUtc", "Name", "Prefix", "Audience", "Draft")
             VALUES (@tenant, gen_random_uuid(), now(), 'Origen', 'ORI', 'Both',
                 jsonb_build_object('questions', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid)))) RETURNING 1;
@@ -181,19 +185,17 @@ public sealed partial class FormCatalogsMigrationTests
         await InTenantAsync(source, tenant, LegacySuggestion.Replace("@option", "@id", StringComparison.Ordinal) + " RETURNING 1", option, ct);
     }
 
-    // Una sola instantánea bajo RLS. La comparable descarta los contadores que derivan las opciones al reponerlas,
-    // y compara las ausencias y los propietarios del historial, no solo los totales.
-    private static async Task<string> CatalogImageAsync(ApiFactory factory, Guid tenant, bool comparable, CancellationToken ct)
+    // Comparar la imagen completa bajo RLS, incluidos los contadores que se reconstruyen al reponer las opciones.
+    private static async Task<string> CatalogImageAsync(ApiFactory factory, Guid tenant, CancellationToken ct)
     {
         await using var connection = new NpgsqlConnection(factory.RuntimeConnectionString);
         await connection.OpenAsync(ct);
         await using var scope = new NpgsqlCommand("SELECT set_config('app.tenant_id', @org, false)", connection);
         scope.Parameters.AddWithValue("org", tenant.ToString());
         await scope.ExecuteNonQueryAsync(ct);
-        var catalog = comparable ? """to_jsonb(c) - 'OptionCount' - 'ActiveOptionCount' - 'FieldOptionCounts'""" : "to_jsonb(c)";
-        await using var read = new NpgsqlCommand($$"""
+        await using var read = new NpgsqlCommand("""
             SELECT jsonb_build_object(
-                'catalogs', (SELECT coalesce(jsonb_agg({{catalog}} ORDER BY "Id"), '[]'::jsonb) FROM tenant."FormCatalogs" c),
+                'catalogs', (SELECT coalesce(jsonb_agg(c ORDER BY "Id"), '[]'::jsonb) FROM tenant."FormCatalogs" c),
                 'items', (SELECT coalesce(jsonb_agg(i ORDER BY "Id"), '[]'::jsonb) FROM tenant."FormCatalogItems" i),
                 'keys', (SELECT coalesce(jsonb_agg(k ORDER BY "IsOption", "ReferenceId"), '[]'::jsonb) FROM tenant."FormCatalogHistoryKeys" k),
                 'uses', (SELECT coalesce(jsonb_agg(u ORDER BY "CatalogId"), '[]'::jsonb) FROM tenant."FormCatalogUses" u),
@@ -234,7 +236,12 @@ public sealed partial class FormCatalogsMigrationTests
             SET LOCAL lock_timeout = '5s';
             SELECT set_config('app.tenant_id', @org, true);
             SELECT set_config('app.catalog_history_restore', 'on', true);
-            INSERT INTO tenant."FormCatalogs" SELECT * FROM jsonb_populate_recordset(NULL::tenant."FormCatalogs", @image::jsonb -> 'catalogs');
+            -- Los triggers suman cada opción repuesta. Partir de los totales del origen las contaría dos veces.
+            INSERT INTO tenant."FormCatalogs"
+            SELECT restored.*
+            FROM jsonb_array_elements(@image::jsonb -> 'catalogs') AS snapshot(row_data)
+            CROSS JOIN LATERAL jsonb_populate_record(NULL::tenant."FormCatalogs",
+                row_data || '{"OptionCount":0,"ActiveOptionCount":0,"FieldOptionCounts":{}}'::jsonb) AS restored;
             INSERT INTO tenant."FormCatalogItems" SELECT * FROM jsonb_populate_recordset(NULL::tenant."FormCatalogItems", @image::jsonb -> 'items');
             """, connection, transaction);
         catalogs.Parameters.AddWithValue("org", tenant.ToString());
