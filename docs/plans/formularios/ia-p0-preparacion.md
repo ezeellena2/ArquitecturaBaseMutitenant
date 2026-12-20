@@ -117,6 +117,14 @@ Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar 
 3. **Limitar lectura y entrega.** Intersectar permisos vigentes del empleado por empresa, fuente, cruce, fila y campo con los del asistente, canal y destino. Revalidar antes de descubrir, en cada lectura, al reanudar y justo antes de enviar al destinatario verificado. En privacidad estricta derivar la consulta externa al portal autenticado. En conversacional entregar solo datos permitidos para toda la audiencia de la bandeja. Si el resultado es sensible o la audiencia es incierta, reservarlo al portal con nueva autorización, sin adelantar nombres ni conteos en el chat.
 4. **Probar cortes.** Comparar Inicio, texto y audio con un empleado limitado a sus registros y otro con acceso al equipo. Probar la misma petición desde Clientes, cambio de bandeja, baja en otra réplica, transcripción tardía, webhook duplicado y envío incierto. Invalidar pendientes y derivados al perder autorización. Conciliar sin repetir envíos ni cargos. Exigir cero ampliaciones de acceso y cero filtraciones. Medir aciertos, aclaraciones, latencia y costo por modalidad, incluida la transcripción. Separar resultados simulados de los que requieran prueba real autorizada.
 
+### Respuestas por nota de voz a pedido
+
+En el mismo laboratorio de WhatsApp Internos, aplicar los controles anteriores también a la salida. Evaluar una nota de voz por respuesta solo si la empresa lo habilita y el empleado la pide explícitamente por texto o audio. Ante ambigüedad, aclarar sin sintetizar.
+
+1. Revalidar vínculo, empresa, permisos sobre cada fuente y cruce, audiencia y destinatario antes de sintetizar, subir y enviar. Comprobar la [ventana de envío](../../features/whatsapp-entrega.md) y el presupuesto. Reservar datos sensibles al portal. Enviar al sintetizador autorizado por [P2](ia-p2-proveedores.md) solo el texto final permitido para voz, sin historial ni resultados intermedios.
+2. Cifrar copias temporales, limitar duración y retención, y purgar al vencer o revocar. Auditar sin contenido. Distinguir copias propias de las ya entregadas a terceros. Probar cancelación, síntesis fallida, ventana vencida y envío incierto. Conciliar sin duplicar síntesis, cargos ni mensajes. Ante fallo confirmado ofrecer texto solo si sigue autorizado.
+3. Comparar la nota con la respuesta aprobada, incluidos montos, fechas y negaciones. Medir comprensión, demora y costo por respuesta. Reservar la validación real de voz y entrega para una prueba autorizada.
+
 ## Acciones del asistente ✓
 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
@@ -126,6 +134,7 @@ Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar 
 | Combinar lecturas en Inicio simulado | Cuenta de prueba con permisos por empresa y canal | Solo análisis, sin guardado ni envío | Lecturas tipadas y cálculo independiente | Sin publicar el ejecutor | Code Mode · revocar entre lecturas y antes de entregar |
 | Cruzar Formularios con reservas y ventas simuladas | Empresa y persona autorizadas para el cruce y cada fuente | Solo consulta en laboratorio | Proyección mínima y control independiente | Dos MCP simulados sin transferencia entre fuentes | Cruce de fuentes · retirar una fuente en vuelo y distinguir ausencia de datos incompletos |
 | Consultar por texto o audio en WhatsApp Internos | Empleado vinculado, empresa inequívoca y permisos vigentes por fuente y canal | Solo lectura simulada, datos sensibles en portal | Comparar alcance con Inicio por empleado | MCP simulados sin exposición al canal real | WhatsApp Internos · revocar durante la transcripción y antes del envío |
+| Responder por audio al empleado | Internos y voz habilitados, empleado vinculado | Pedido explícito por respuesta | Solo texto autorizado | Sin nuevas llamadas MCP | Voz a pedido · revocar entre síntesis y envío |
 | Revisar diseños y cobertura | Diseño y responsables técnicos | Sin acción | Solo artefactos versionados | Sin exposición | Mapa · detectar omisión |
 | Inventariar pantallas y capacidades | Diseño y equipo técnico por acceso | Sin efectos | Material ficticio y manual aprobado | Auditar listas permitidas | Mapa de contexto · Ausencia de par o fuente |
 | Verificar cliente y actor | Solo laboratorio y cuentas de prueba | Consentimiento de ejemplo | Sin historial real | Recurso de prueba | Base de identidad · Otro emisor o audiencia |
