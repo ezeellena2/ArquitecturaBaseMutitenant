@@ -62,7 +62,7 @@ Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/
 
 ### B11 · Preparar PostgreSQL y RabbitMQ
 
-Aplicar las [condiciones de salida de mensajería](../../trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) en B11, B6 e I1–I2. Incluir la [retención de eventos y efectos](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--retención-del-transporte) en B13. El retiro de tablas históricas se evalúa aparte tras I2.
+Aplicar las [condiciones de salida de mensajería](../../trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) en B11, B6 e I1–I2. Incluir la [retención de eventos y efectos](../../trabajos-de-fondo/10-tareas-de-plataforma/retencion-del-transporte.md) en B13. El retiro de tablas históricas se evalúa aparte tras I2.
 
 **Arranque en producción** ([arranque §2](../10-arranque-y-copias/plan.md#2-sin-esto-la-api-no-arranca-en-producción-b11)): el comando migrador de la imagen (migraciones de EF y después `HangfireSchemaInstaller`, como `mt_owner`, serializado), `Migrations:ConnectionString` en `DesignTimeApplicationDbContextFactory` y validación de los roles, el origen, las rutas y las suscripciones de RabbitMQ antes de abrir el ingreso.
 

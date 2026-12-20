@@ -27,13 +27,13 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de los jobs 7 a 10 y 14. Separar los avisos de credenciales por vencer de la limpieza de comentarios del job 10. La programación de los avisos pasará al Centro de avisos y comunicaciones. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
+**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de los jobs 7 a 10 y 14. Separar los avisos de credenciales por vencer de la limpieza de comentarios del job 10. La programación de los avisos pasará al Centro de avisos y comunicaciones. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza. Los modos de cada ID, incluidos los aprobados después para los jobs 15, 16, 17, 19 y 20 y los que siguen pendientes, están en la [matriz por tarea del contrato](../../despliegue/10-contrato/plan.md#matriz-por-tarea), que JP2 implementa.
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
 ### Horarios desde Plataforma
 
-En cada tarea programada mostrar la última ejecución con su resultado, el horario vigente, la zona horaria y la próxima ejecución en esa zona. Si es de solo lectura, explicar el motivo. En cada tarea configurable permitir editar por separado frecuencia, días, hora y zona. La frecuencia diaria de las limpiezas es el valor inicial. Ofrecer ejecución diaria o semanal en uno o varios días elegidos y los intervalos adicionales habilitados para la tarea. Por ejemplo, programar una limpieza los lunes y jueves a las 03:00 de Buenos Aires.
+En cada tarea programada mostrar la última ejecución con su resultado, el horario vigente, la zona horaria y la próxima ejecución en esa zona. Si es de solo lectura, explicar el motivo. En cada tarea configurable permitir editar por separado frecuencia, días, hora y zona según su política. Las limpiezas empiezan con frecuencia diaria salvo la de [copias temporales del Asistente](job-20-copias-temporales-del-asistente.md), que empieza cada hora. Ofrecer ejecución diaria o semanal en uno o varios días elegidos y los intervalos adicionales habilitados para la tarea. Por ejemplo, programar una limpieza los lunes y jueves a las 03:00 de Buenos Aires.
 
 Antes de guardar, mostrar cuándo correría con el cambio. Al confirmar, mostrar la próxima ejecución calculada por el servidor. En modo manual o apagado indicar que no hay próxima ejecución automática. «Ejecutar ahora» requiere permiso y confirmación aparte y conserva el horario. En los avisos por evento, indicar qué los dispara y dónde se modifica el plazo cuando corresponda. Un evento de RabbitMQ no tiene una frecuencia de Hangfire.
 
@@ -54,8 +54,22 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 | Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
 | Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Tras separar las responsabilidades, permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
-| WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
+| Sincronización de plantillas de WhatsApp (job 15) | Permitir configurar la conciliación diaria solo tras independizar los reintentos de altas y bajas. |
+| Retenciones con horario editable: mensajes de WhatsApp (job 16), documentos de Formularios (job 17), conversaciones del Asistente (job 19) y copias temporales (job 20) | Cambiar el horario según la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea). Nunca desactivar sin plazo el 16; su pausa con fecha se reactiva sola. Los demás modos del 17, 19 y 20 esperan decisión. La retención obligatoria sigue vigente al leer aunque se atrase el borrado. |
+| Barridos de coordinación por retirar (jobs 13 y 18) | Solo lectura mientras sigan protegidos. Tras el corte salen del calendario y se siguen por su evento. |
+| Otras tareas de WhatsApp y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
+
+**Defectos actuales y retiros.** Varios defectos de los jobs 1 a 12 están hoy en el código y siguen pendientes de implementar aunque el plan ya los contemple. Corregirlos no requiere retirar el barrido. Ningún barrido se retira sin equivalencia, conciliación de pendientes históricos, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras el barrido siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el job deshabilitado.
+
+### Decisiones aprobadas de los jobs 4, 5 y 11
+
+Aprobadas por el dueño el 2026-12-20, pendientes de implementación.
+
+| Tema | Decisión |
+|---|---|
+| Invitaciones pendientes vencidas y revocadas sin vencimiento registrado, también en organizaciones cerradas (jobs 4 y 5) | Registrar primero la auditoría del vencimiento, también en organizaciones cerradas sin exigir que estén activas. Después purgarlas con el plazo del job 5 contado desde el vencimiento. |
+| Chats atendidos por el Asistente (job 11) | Avisar solo por chats que esperan a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva. |
 
 ## Contrato · JP2
 
@@ -75,126 +89,51 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 ## Back · B13
 
 - **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../../../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
+- **JP3 · Catálogo entre versiones (defecto actual).** Hoy `ScheduledJobCatalogSync` repite `AddOrUpdate` con el cron del código al arrancar y al apagar cada copia, y el catálogo propio pisa al de las demás. Durante un despliegue, una copia vieja vuelve a imponer su horario. Pasar el job 6 a diario sin esta corrección haría oscilar el cron. Publicar un despliegue antes la lectura de la política persistida: si existe, la copia la aplica y nunca escribe su cron ni reactiva una tarea apagada. El horario del código solo vale para tareas sin política. Prueba en `ScheduledJobClusterTests`: dos catálogos con crons distintos y una política apagada. El resultado no depende del orden de arranque o apagado de las copias.
 - **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
 
-### JP4 · Job 1 · Retención del Outbox
+### Jobs
 
-**Decisión aprobada.** Plataforma configura de 7 a 90 días enteros, inicialmente 30. Mantener `messaging.outbox-retention` diario a las 03:30 UTC, sin pausa, desactivación, cambio de horario ni purga manual. Guardar nunca ejecuta la limpieza.
+Cada job tiene su archivo con decisión, defectos actuales, pasos, pruebas y criterio de retiro. Lo común de JP3 y JP4 queda arriba.
 
-**JP2 y B13.** Guardar `outboxRetentionDays` en `platform.PlatformSettings`. En la próxima limpieza aplicar el plazo vigente a todos los envíos terminados, incluidos los existentes. Contar desde el cierre original. Reducir puede adelantar borrados y ampliar protege lo aún conservado, sin recuperar lo eliminado. Son independientes la vigencia de envío, la gracia de baja y el historial del transporte.
-
-1. **Cierre.** `COALESCE(SentAtUtc, CreatedAtUtc)` acorta el plazo de inciertos tardíos. Registrar en `OutboxMessage` y escrituras SQL la transición UTC a `Sent`, `Cancelled`, `Uncertain` o `Failed` definitivo, incluso por vencimiento o interrupción. Nunca reenviar automáticamente un incierto.
-2. **Históricos.** Migración aditiva. Recuperar `SentAtUtc` u otra evidencia fiable. En su ausencia contar desde la primera observación terminal, sin presentarla como fecha real. Cubrir escrituras anteriores y habilitar edición cuando ambas versiones respeten la política.
-3. **Elegibilidad.** Compartir entre simulación, selección, orden y bloqueo en `OutboxRetentionRepository` el corte estricto de `OutboxRetentionService` (cierre anterior al instante de evaluación UTC menos el plazo). Revisar índice y proyección `SentOrCreatedAtUtc`. Excluir pendientes, reintentos, reservas, referencias de `LoginInvitations` e invitaciones de operador protegidas. Exigir consolidación en módulos y Plataforma antes de borrar. Si queda pendiente o falla, conservar las filas afectadas y continuar con las demás.
-4. **Borrado.** Lotes acotados con `SKIP LOCKED`. Revalidar elegibilidad en `platform.purge_outbox_messages` y recalcular el corte si cambió la política antes del borrado. Ante fecha o política insegura conservar la fila.
-5. **JP6 y B6.** En `PlatformSettingsTests`, `OutboxRetentionTests` y `WhatsAppOutboxRetentionTests` comparar simulación y función SQL con reloj controlado. Cubrir límites, cierres tardíos, históricos, invitaciones, reservas, fallo de consolidación, ampliación concurrente y dos réplicas y versiones sin reenvíos.
-
-### JP4 · Job 2 · Bajas y retenciones por RabbitMQ
-
-**Migración aprobada, pendiente.** Sustituir ambas consultas horarias de `identity.account-deletion` (`ClaimNextAsync` y `ListExpiredRetentionsAsync`) por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia.
-
-**Producto aprobado.** Configurar desde Plataforma la gracia de 7 a 90 días (30 iniciales) y hasta cinco recordatorios para bajas nuevas. Aplicar el [contrato de avisos, canales, simulador y pruebas](../../despliegue/10-contrato/plan.md#bajas-de-cuenta-y-simulador). Conservar fechas y avisos ya acordados y retenciones de cada módulo. Tras cancelar, una nueva solicitud toma la política vigente.
-
-**JP2 · Contratos internos.** Registrar consumidores y rutas por destino según [ADR 0083](../../../decisions/0083-transporte-rabbitmq.md). Al aceptar, programar cierre y recordatorios por separado con `IMessageQueue.SendAsync` en la misma transacción. Una reversión descarta todo. Al confirmar, `DispatchMessageQueue` deja el contenido en PostgreSQL y `DispatchWire` publica referencias con `x-opt-delivery-time` en colas quorum compartidas de [RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). Entrega por suscripción desde la fecha UTC, sin sondeo.
-
-**Avisos.** Reutilizar `AccountDeletionNotifier` y `AccountNoticeIssuer`. Al entregar, revalidar solicitud, revisión, fecha, estado, canal y destinatario. Descartar recordatorios de bajas canceladas, sustituidas, vencidas o completadas. Deduplicar por solicitud, aviso y destino. Independizar el cierre de la entrega. Coordinar con el [Centro de avisos](../../notificaciones/plan-maestro.md) sin depender de etapas posteriores.
-
-| Origen | Qué programar | Qué validar al recibir |
+| Job | Tema | Plan |
 |---|---|---|
-| `AccountDeletionScheduler`, común a la persona y a Plataforma | Guardar una identidad única por solicitud y encolar la baja global para `DeletionScheduledForUtc`. Conservar autorización, bloqueos, gracia, revocaciones y avisos vigentes. La cancelación invalida esa identidad y una nueva solicitud recibe otra. | Reclamar bajo bloqueo solo esa cuenta y solicitud. Verificar identidad, fecha vigente ya alcanzada y estado `PendingDeletion` o `Suspended` con baja programada. Descartar entregas canceladas, sustituidas o ya completadas, incluso si coincide la fecha. Diferir de nuevo una entrega anticipada vigente. |
-| `EngagementDeletionParticipant`, al crear cada fila de `ConsumerDataRetentions` | Encolar por ID de retención y organización personal para su propio `RetainUntilUtc`. Respetar la fecha persistida aunque cambie la política o ya se haya cerrado la cuenta. | En el alcance personal, bloquear y verificar ID, organización, vencimiento y `CopyReplacedAtUtc` nulo. Mantener en una transacción el reemplazo de la copia y su marca. Ante una entrega anticipada conservar el vencimiento. |
+| Job 1 | Retención del Outbox | [job-01-retencion-del-outbox.md](job-01-retencion-del-outbox.md) |
+| Job 2 | Bajas y retenciones por RabbitMQ | [job-02-bajas-y-retenciones-por-rabbitmq.md](job-02-bajas-y-retenciones-por-rabbitmq.md) |
+| Job 3 | Retención de identidad | [job-03-retencion-de-identidad.md](job-03-retencion-de-identidad.md) |
+| Job 4 | Auditoría de invitaciones vencidas | [job-04-auditoria-de-invitaciones-vencidas.md](job-04-auditoria-de-invitaciones-vencidas.md) |
+| Job 6 | Lecturas de la campana | [job-06-lecturas-de-la-campana.md](job-06-lecturas-de-la-campana.md) |
+| Job 7 | Limpieza de contadores vencidos | [job-07-limpieza-de-contadores-vencidos.md](job-07-limpieza-de-contadores-vencidos.md) |
+| Job 8 | Limpieza de claves de idempotencia | [job-08-limpieza-de-claves-de-idempotencia.md](job-08-limpieza-de-claves-de-idempotencia.md) |
+| Job 9 | Archivos | [job-09-archivos.md](job-09-archivos.md) |
+| Job 10 | Integraciones | [job-10-integraciones.md](job-10-integraciones.md) |
+| Job 11 | Chats esperando | [job-11-chats-esperando.md](job-11-chats-esperando.md) |
+| Job 12 | Difusiones de WhatsApp | [job-12-difusiones-de-whatsapp.md](job-12-difusiones-de-whatsapp.md) |
+| Job 13 | Retiro de formularios en WhatsApp | [job-13-retiro-de-formularios-en-whatsapp.md](job-13-retiro-de-formularios-en-whatsapp.md) |
+| Job 14 | Limpieza de sesiones de formularios de WhatsApp | [job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md](job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md) |
+| Job 15 | Sincronización de plantillas de WhatsApp | [job-15-sincronizacion-de-plantillas-de-whatsapp.md](job-15-sincronizacion-de-plantillas-de-whatsapp.md) |
+| Job 16 | Retención de mensajes de WhatsApp | [job-16-retencion-de-mensajes-de-whatsapp.md](job-16-retencion-de-mensajes-de-whatsapp.md) |
+| Job 17 | Documentos de Formularios | [job-17-documentos-de-formularios.md](job-17-documentos-de-formularios.md) |
+| Job 18 | Avisos de presupuesto del Asistente | [job-18-avisos-de-presupuesto-del-asistente.md](job-18-avisos-de-presupuesto-del-asistente.md) |
+| Job 19 | Retención del Asistente | [job-19-retencion-del-asistente.md](job-19-retencion-del-asistente.md) |
+| Job 20 | Copias temporales del Asistente | [job-20-copias-temporales-del-asistente.md](job-20-copias-temporales-del-asistente.md) |
+| — | Retención del transporte | [retencion-del-transporte.md](retencion-del-transporte.md) |
 
-**Continuidad.** Mantener en `AccountDeletionProcessingService` el reclamo, una transacción por organización con `ITenantScope` y el cierre global separado tras completar todas. Revalidar solicitud, vencimiento y reserva en cada paso. Registrar el avance por solicitud y organización junto con sus efectos. Ante un corte, retomar lo pendiente sin repetir limpieza, retenciones, avisos ni cierre. Si hay contención o una reserva vigente, asegurar la reentrega antes de confirmar el mensaje. Al vencer la reserva, permitir un nuevo reclamo y rechazar al titular anterior. Acotar reintentos y dejar los agotados en revisión.
+**Orden de los jobs 13 a 20.**
+1. **Arreglos inmediatos con las frecuencias actuales.** No esperan JP3 ni JP4, y cada uno lleva su prueba de regresión:
+   - protección de respuestas del job 14;
+   - borrado de documentos y lectura a las 24 horas del job 20;
+   - altas, borrado con ID original, listado incompleto y nombres del sistema del job 15;
+   - vaciado protegido, copia de Plataforma, archivos pendientes y lectura vencida del job 16;
+   - vigencia y plazos reiniciados del job 17;
+   - meses cerrados del job 18;
+   - aislamiento de fallos de los jobs 19 y 20;
+   - señales faltantes y descarte incierto del job 13.
+2. **Capacidad y recuperación.** Reparto del job 17, resultado parcial del job 16, recuperación por RabbitMQ del 15 y medición del 20 con el job real.
+3. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
+4. **Retiro de barridos.** El 13 y el 18 se retiran solo con sus pruebas de corte con el barrido deshabilitado, tras conciliar los pendientes históricos.
 
-**Retenciones en disputa.** Hoy `ConsumerDataRetentionRepository` usa `SKIP LOCKED` y el servicio devuelve éxito si no obtuvo fila. Distinguir una fila ocupada de una ya procesada. Si la transacción que tiene el bloqueo revierte, otra entrega debe completar el reemplazo sin depender del barrido.
-
-**Lotes.** `AccountDeletionOptions.BatchSize` admite 1–10.000 (100 iniciales), pero `ConsumerDataRetentionReader` rechaza más de 100. Paginar por vencimiento e ID en bloques de hasta 100 respetando el presupuesto. Probar 100, 101 y 10.000 sin omisiones incluso al revertir.
-
-**Corte y reversión (B6).** Habilitar primero lectores compatibles y comprobar rutas. Migrar por lotes reanudables las solicitudes y retenciones abiertas, futuras y vencidas, respetando reservas y deduplicando por identidad. Conciliar las altas de copias antiguas antes del corte. Probar el relevo con un único responsable por efecto. Para revertir, pausar consumidores, conciliar entregas en curso y restablecer el barrido compatible desde el estado persistido. Conservar contratos y pendientes para reanudar.
-
-**Aceptación (JP6, B6 e I1).** Ampliar `AccountDeletionProcessingTests`, `PlatformAccountDeletionTests` y `AccountDeletionSharedTests`.
-
-- Con dos réplicas, probar ambos orígenes, cancelación y nueva solicitud, duplicados, caída entre organizaciones y antes del cierre, reserva vencida y retenciones con distintas fechas y bloqueos concurrentes.
-- Probar entrega diferida con 30 días, plazos configurados menores y mayores, cambio de configuración entre solicitudes y distintos vencimientos de retención. Simular reinicio, desconexión antes de confirmar y pérdida del broker con entregas confirmadas. Inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
-- Comparar efectos y pendientes con el job horario y medir en reposo con el job deshabilitado en la prueba. Exigir cero consultas periódicas para descubrir bajas o retenciones. Solo entonces retirar el cron y actualizar el catálogo.
-
-### JP4 · Job 4 · Auditoría de invitaciones vencidas
-
-**Decisión de producto.** Conservar «Venció la invitación» en la [auditoría de la organización](../../../features/organizaciones.md#auditoría). Sustituir el barrido horario de `invitations.expiry` por entrega diferida solo si se puede reutilizar el transporte actual sin perder registros ni introducir otro calendario. La validez del enlace se sigue comprobando con `Invitation.CheckPending` al usarlo, aunque el aviso llegue tarde.
-
-1. **Emisión.** Registrar el contrato y su ruta en `work`. Al emitir o reenviar en `InvitationIssuer`, guardar en la misma transacción el aviso para `ExpiresAtUtc` con organización, ID de la invitación y fecha, sin destinatario ni secreto. Reutilizar RabbitMQ 4.4 y el publicador de JP4. Un reenvío genera una invitación distinta.
-2. **Recepción.** Releer la invitación en su organización bajo el bloqueo compartido con el job anterior. Revalidar la fecha y aplicar `RecordExpiry`. Si venció pendiente, incluso si la revocaron o reenviaron después, guardar la entrada del Sistema con la fecha real y la marca `ExpiryRecordedAtUtc` en una sola transacción. Omitir aceptadas, revocadas antes de vencer y duplicados. Recuperar lo pendiente al reactivar una organización suspendida. Mantener las restricciones de las cerradas.
-3. **Relación con el job 5.** Mantener independiente la limpieza diaria `invitations.retention`. Una revocada al vencer o después queda protegida hasta registrar su vencimiento. La marca por sí sola nunca autoriza borrar. Respetar plazo, estado cerrado y existencia de una invitación posterior para el mismo miembro y destino. Una fila protegida no bloquea las demás.
-4. **Prueba y corte.** Ampliar `OrganizationAuditTests`, `ScheduledJobRetentionDiscoveryTests` e `InvitationRetentionTests`. Probar dos versiones y réplicas, límite de fecha, reenvío antes y después, reactivación, pérdida del broker y reversión. Verificar una sola entrada antes y después de purgar y su consulta por el Asistente mediante `org_audit` con `audit.read` y aislamiento entre organizaciones. Incluir invitaciones previas al corte. Comparar el costo con muchas aceptaciones y vencimientos simultáneos. Retirar el cron solo tras demostrar equivalencia y cero sondeos de vencimientos en reposo.
-
-### JP4 · Job 6 · Lecturas de la campana
-
-Pasar `notifications.read-cleanup` de cada hora a **una vez al día** en Hangfire. Mantener la ejecución protegida y la exclusión entre réplicas. La [campana actual](../../../features/notificaciones.md) ya guarda qué aviso abrió cada cuenta. Limpiar solo las marcas de más de 90 días desde la lectura. El hecho de origen queda intacto. Si sigue visible, el aviso puede volver a figurar como pendiente de lectura.
-
-Verificar el calendario en `BackgroundCatalogTests` y la retención por cuenta en `NotificationsTests`. Comprobar que los 20 lotes de 1.000 alcanzan para el volumen diario y medir cómo se recupera una ejecución omitida. Con capacidad suficiente, una marca que cumple el plazo justo después de la limpieza espera hasta el día siguiente.
-
-### JP4 · Job 7 · Limpieza de contadores vencidos
-
-Cambiar el horario base de `RateLimitCounterCleanupJob` de cada hora a **una vez al día** en Hangfire. Incluir `rate-limit.counter-cleanup` en el panel según el [contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Al desactivarlo, advertir que se acumularán contadores vencidos en PostgreSQL y permitir guardar. Mantener la decisión hasta que el operador la cambie, incluso tras reinicios y relevos. Las cuotas siguen vigentes y cada período nuevo usa su propio contador.
-
-Probar en JP5 y JP6 que, terminada cualquier ejecución ya aceptada, el modo desactivado evita tanto el borrado global como la consulta de organizaciones con vencidos. Al reactivar, respetar el próximo horario sin repetir turnos omitidos. Con `DistributedRateLimitTests` y `WindowQuotaCounterIntegrationTests`, verificar que se purgan solo períodos vencidos, incluso tras una caída de Redis. Medir si los 50 lotes de 1.000 globales y otros tantos por organización alcanzan para el volumen diario y el atraso tras una pausa.
-
-### JP4 · Job 8 · Limpieza de claves de idempotencia
-
-Pasar `IdempotencyCleanupJob` de cada hora a **una vez al día** en Hangfire. Permitir apagar y reactivar `idempotency.cleanup` desde Plataforma según el [contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Mantener la validez de las claves comunes y la retención de los vínculos durables, por defecto 24 horas y 30 días respectivamente. Antes de apagar, advertir que se acumulan respuestas y registros técnicos y que los vínculos durables pueden seguir reconociendo pedidos antiguos hasta la purga. Permitir guardar la decisión sin plazo.
-
-En JP5 y JP6 probar que apagar solo la limpieza conserva la protección ante reintentos y que la pausa persiste tras un reinicio. Una vez finalizado lo ya aceptado, verificar cero consultas de este job mientras esté apagado. Al reactivar, respetar el próximo horario y medir el atraso. Ampliar `IdempotencyCleanupTests` y `DurableIdempotencyTests` para comprobar que se eliminan solo registros vencidos, se omiten filas bloqueadas y se conservan los efectos originales de cada organización y de Plataforma.
-
-### JP4 · Job 9 · Archivos
-
-Separar la conciliación del almacenamiento de la recuperación de borrados. Hasta completar el corte, mantener el job mixto protegido. Reutilizar el transporte de [RabbitMQ](../../../architecture/rabbitmq.md) y el [contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma).
-
-1. **J9.1 · Reintentos.** Mantener la liberación y el evento en la misma transacción. Extender los reintentos de `DeleteStoredFiles` en `StoredFileQueuedMessageContributor` con esperas prolongadas. Reutilizar el mismo evento y la entrega diferida confirmada antes del acuse anterior. Comparar con las oportunidades actuales, incluidos los ciclos rápidos de cada rescate. Evitar un calendario propio y consultas periódicas para descubrir borrados.
-2. **J9.2 · Recuperación individual.** En `StoredFileCleanupService` verificar por dueño qué miembros del lote siguen liberados. Conservar el progreso de los demás si falla o se demora un original o su miniatura. Probar 100 archivos con fallos parciales, cancelación y caída antes de confirmar. Al agotar los intentos, identificar los pendientes en el historial y la cola de fallidos para revisión manual.
-3. **J9.3 · Transición.** Inventariar y resolver una sola vez los pendientes sin evento y las revisiones fallidas. Conservar intentos, fechas e historial. Ampliar `DispatchCutoverTests` y `StoredFileLifecycleTests` con dos organizaciones, dos réplicas, dos versiones, reentrega, relevo, pérdida del broker y reversión. Exigir cero archivos activos eliminados y ningún pendiente sin recuperación o revisión.
-4. **J9.4 · Limpieza diaria.** Tras verificar equivalencia, retirar `RequeueReleasedAsync` y sus consultas. Retirar columnas y funciones exclusivas cuando ya no las usen la ruta ni las versiones compatibles. Conservar el ID `files.safety-net` para la conciliación configurable en Hangfire **una vez al día**. Revisar el diario de cargas sin confirmar de más de 24 horas. Confirmar las referenciadas y borrar solo las huérfanas. Al apagarla desde Plataforma, advertir que pueden quedar archivos ocupando espacio. Probar que los borrados de RabbitMQ siguen funcionando con la tarea apagada y que, sin candidatos, el job no consulta PostgreSQL.
-
-### JP4 · Job 10 · Integraciones
-
-Separar las responsabilidades de `IntegrationCredentialExpiryJob`. Hasta que todas las copias distingan ambos trabajos, mantener protegido el job mixto. Evitar que dos versiones programen la misma limpieza o dupliquen el aviso.
-
-1. **E10 · Comentarios.** Mantener `IntegrationFeedbackRetentionService` en Hangfire **una vez al día**. Conservar el horario inicial de las 03:30 UTC y el plazo independiente `IntegrationFeedbackRetentionDays` de Plataforma (90 días iniciales). Permitir cambiar el horario, apagar sin plazo y reactivar desde el [panel de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Advertir que se conservarán comentarios antiguos. La pausa solo afecta la limpieza.
-2. **Centro de avisos · Credenciales.** Conservar el aviso actual hasta el relevo por el [Centro de avisos y comunicaciones](../../notificaciones/plan-maestro.md#preparación-y-dependencias-reales). Al crear o rotar una credencial, registrar en la misma transacción el aviso diferido por RabbitMQ. Calcular la fecha según la anticipación editable en Plataforma (7 días iniciales). Incluir las credenciales existentes al migrar y reprogramar por evento al cambiar el plazo. Si ya entró en la ventana y sigue vigente, evaluar el aviso de inmediato. Encolar solo referencias, sin secretos.
-3. **Entrega y corte.** Revalidar organización, módulo, vigencia, revocación, fecha actual de vencimiento, política y permisos de los destinatarios. Descartar entregas obsoletas y deduplicar por organización, credencial y vencimiento, incluida la marca de aviso previa. Preservar el control de acceso al usar la credencial y una única entrada en la campana. Retirar el barrido de avisos al comprobar el relevo, sin otro calendario intermedio.
-4. **JP6 y Centro.** Ampliar `IntegrationFeedbackTests` e `IntegrationCredentialExpiryJobTests`. Probar pausa y reactivación de la limpieza, conservación por organización, rotación, revocación, cambio de anticipación, reentrega, dos réplicas y reversión. Verificar que apagar la limpieza no impide avisar ni prolonga la validez de una credencial.
-
-### JP4 · Job 11 · Chats esperando
-
-Retirar el barrido de `whatsapp.waiting-notice` cada 15 minutos. Resolver los avisos y su recuperación con RabbitMQ en E10, sin esperar al Centro de avisos. Mantener el plazo o «No avisar» en cada equipo. Una vez retirado, excluir el job del panel de Hangfire.
-
-1. **Disparo y recuperación.** Reutilizar `WhatsAppWaitingNoticeTriggerIssuer` y `CheckWhatsAppWaitingNotices` al entrar o salir de la espera, cambiar de equipo o plazo y reactivar el módulo. Adaptar el contrato en `WhatsAppQueuedMessageContributor` para recuperar una ejecución interrumpida y reintentar por entrega diferida. Al agotar intentos, dejar el fallo visible para revisión. Evitar sondeos y cadenas de reintentos sin límite.
-2. **Un solo aviso.** En `WhatsAppWaitingNoticeService`, bajo el bloqueo del ámbito, revalidar módulo, equipo, plazo y chats sin tomar. Guardar la marca y los correos en el Outbox en la misma transacción. Garantizar un correo por integrante activo y período continuo de espera del equipo. Descartar avisos obsoletos y reconocer un período nuevo aunque la bandeja se vacíe y vuelva a llenarse antes de consumir la señal anterior. Conciliar una entrega de correo incierta antes de reenviar.
-3. **Prueba y corte.** Ampliar `WhatsAppWaitingNoticeTests` y `WhatsAppMinuteJobsDiscoveryTests`. Probar atención antes del plazo, cambio de equipo, desactivación y reactivación, eventos invertidos, dos organizaciones y Plataforma, dos réplicas, caída antes y después del commit, reentrega y agotamiento. Conciliar una vez las esperas y marcas previas. Con dos versiones compatibles, comprobar reversión, cero correos duplicados y cero consultas periódicas en reposo. Retirar registro, cron persistido, job, consulta de descubrimiento y función SQL en orden compatible. Conservar el consumidor y la deduplicación del correo.
-
-### JP4 · Job 12 · Difusiones de WhatsApp
-
-Retirar el barrido de `whatsapp.broadcast` siguiendo [J12.1–J12.6](../10-mensajeria/plan.md#job-12--difusiones-de-whatsapp). Mantenerlo protegido hasta demostrar recuperación por RabbitMQ sin perder destinatarios ni repetir envíos. Después del corte quitarlo del catálogo de Hangfire. La programación, el vencimiento y la reprogramación de cada campaña siguen en Difusiones.
-
-### JP4 · Job 13 · Retiro de formularios en WhatsApp
-
-Retirar el barrido de `whatsapp.flow-deprecation` según [J13.1–J13.5](../10-mensajeria/plan.md#job-13--retiro-de-formularios-en-whatsapp). Mantenerlo protegido hasta probar la recuperación por RabbitMQ. Antes del corte verificar que ni el retiro en Meta ni la limpieza de sesiones (`whatsapp.flow-session-cleanup`) perjudiquen respuestas recibidas a tiempo. La limpieza conserva su calendario independiente.
-
-### JP4 · Job 14 · Limpieza de sesiones de formularios de WhatsApp
-
-**Decisión aprobada, pendiente de implementación.** Mantener `whatsapp.flow-session-cleanup` en Hangfire. Pasar de cada hora a una vez al día por defecto. En Plataforma permitir cambiar frecuencia, días, hora y zona, previsualizar la próxima ejecución, ejecutar a mano con confirmación, desactivar y reactivar. Advertir que al espaciar o apagar la tarea se conservan datos sensibles por más tiempo. La pausa solo afecta al lote. Mantener la limpieza inmediata al cerrar cada respuesta y las obligaciones de privacidad.
-
-En `WhatsAppFlowSessionCleanupJob` conservar lotes de 100, exclusión entre réplicas y alcance por organización, incluidas las suspendidas o cerradas. Borrar solo las opciones y ubicaciones temporales cuando sea seguro. Conservar la sesión y el registro de Formularios. Aplicar la [protección de respuestas del job 13](#jp4--job-13--retiro-de-formularios-en-whatsapp) en la selección y antes de borrar bajo bloqueo. Ni la falta de vínculo con la sesión ni un día adicional bastan para descartar una respuesta a tiempo aún en cola, en captura, con archivos o reintentos. Resolver el ingreso simultáneo sin sondeos ni consultas por sesión.
-
-Probar en `BackgroundCatalogTests` y `WhatsAppFlowSessionRetentionTests` el calendario, pausa, ejecución manual, reactivación con acumulación y dos réplicas. Intercalar una limpieza entre recepción y captura, incluso tras 24 horas, con catálogo, ubicación y adjuntos. Exigir una única respuesta registrada y limpieza posterior sin afectar otras organizaciones. Medir capacidad diaria y demora hasta liberar datos.
-
-### JP4 · Retención del transporte
-
-La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por separado en B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`, preservando también las entregas pendientes del job 2. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
-
-1. **JP1–JP2.** Medir crecimiento por destino e índices. Aprobar plazo, lote y frecuencia antes de borrar. Contar desde el cierre del efecto y cubrir reentregas, fallidos, restauraciones, convivencia de versiones y deduplicación. Sin un límite seguro, conservar la clave y el historial necesario. Simular primero y contar candidatos y exclusiones por motivo.
-2. **Elegibilidad.** Exigir publicación confirmada, efecto `done` conciliado y ausencia de referencias vigentes para el origen, organización, clave y revisión. Excluir pendientes, diferidos, reservas, cuarentena, fallidos, revisión y resultados externos inciertos. Conservar las revisiones que impiden repetir un efecto. Verificar cada lote de archivos, sus miembros en `dispatch.file_members` y la vista `dispatch.file_history`. Conservar el historial de archivos aún liberados y de todo lote con un miembro pendiente.
-3. **Ejecución.** Usar Hangfire y la exclusión existente por tarea y destino. Dar permisos mínimos al mantenimiento. Recorrer por índice en lotes acotados y transacciones breves. Bloquear y revalidar cada conjunto antes de eliminar miembros elegibles, eventos y efectos sin referencias. Omitir filas ocupadas. Si falla, revertir el lote, registrar avance y causa sin contenido sensible y continuar en la próxima ejecución. Evitar sondeos de pendientes.
-4. **Aceptación de JP6 e I1.** Probar dos copias, dos organizaciones, un lote parcial de archivos, una reentrega tardía y una caída entre borrados. Verificar reversión, reanudación, idempotencia y restauración sin nuevos envíos ni cobros. Comparar filas, espacio, duración, bloqueos y plan SQL con volumen representativo. Ante inconsistencias suspender la purga y alertar.
+Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajarían de 554 a 29 por día. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
 
 **Texto para el chat de contrato y back**
 
@@ -218,7 +157,7 @@ Las cuatro operaciones son de operador de Plataforma. No exponerlas al Asistente
 
 ## Pruebas y cierre
 
-**JP6.** Ampliar `Hosting/ScheduledJobClusterTests.cs` y las pruebas de arquitectura de frecuencia y descubrimiento. Dos hosts, una misma ocurrencia, relevo, restauración con ejecución deshabilitada, revisión anterior, módulo retirado, reentrega, caída del broker y caída tras aceptar o tras generar el efecto. Exigir cero efectos duplicados y resultado recuperable. Medir a igual carga y ventana el calendario, el trabajo de negocio y la pantalla por separado. Comparar consultas, latencia, conexiones, filas y crecimiento con y sin opcionales. Sin búsquedas periódicas nuevas. B6 comprueba la versión anterior antes de habilitar edición. I1 agrega traslado real y recuperación entre réplicas en destino.
+**JP6.** Ampliar `Hosting/ScheduledJobClusterTests.cs` y las pruebas de arquitectura de frecuencia y descubrimiento. Dos hosts, una misma ocurrencia, relevo, restauración con ejecución deshabilitada, revisión anterior, módulo retirado, reentrega, caída del broker y caída tras aceptar o tras generar el efecto. Exigir cero efectos duplicados y resultado recuperable. Medir a igual carga y ventana el calendario, el trabajo de negocio y la pantalla por separado. Para cada job, informar en columnas separadas la actividad propia de Hangfire, las consultas globales de descubrimiento, el trabajo por organización y las llamadas externas. Atribuir cada ahorro a un solo cambio para no contarlo dos veces. Las cifras de pérdidas, duplicados, costos o volumen de los informes son hipótesis hasta medirlas. Medir también la demora larga de RabbitMQ 4.4 en colas quorum (memoria, orden y límite de entregas) y el piso de consultas de Hangfire en reposo. Panel: probar autorización por permiso, auditoría con motivo, revisión, próxima ejecución, resultado parcial y volver a la política anterior sin repetir efectos. Comparar consultas, latencia, conexiones, filas y crecimiento con y sin opcionales. Sin búsquedas periódicas nuevas. B6 comprueba la versión anterior antes de habilitar edición. I1 agrega traslado real y recuperación entre réplicas en destino.
 
 **JP7.** Actualizar [Plataforma](../../../features/plataforma-legales-y-auditoria.md), manual con capturas reales, QA y guía operativa B5. En F4 reutilizar los pasos 319 de `ajustes-traspaso22-escritorio.json` y `ajustes-traspaso22-telefono.json` en cuatro marcas. La revisión adversarial de datos, permisos, efectos y aislamiento, suites, arreglos y revisión final van una vez con E10 para «Código listo». Contrato, E2E autorizado, galería y recorrido van en «Verificada». Retirar este desglose al integrar su contenido vigente.
 

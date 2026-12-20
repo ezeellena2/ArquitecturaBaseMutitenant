@@ -42,11 +42,13 @@ Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Applica
 
 [Decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) · K1, B13, F8 e I1 de [E10](../10-despliegue/plan.md). [Diseño aprobado de la decisión 319](../../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) en `T22R-Tareas` y `T22R-Horario` con sus pares móviles. Conservar el panel técnico de solo lectura. En Configuración de Plataforma ofrecer únicamente los trabajos que el registro declare configurables, con operaciones y frecuencias permitidas por tarea. Sin invocación arbitraria por nombre, código o parámetros libres. Las obligaciones de seguridad, retención, recuperación y conciliación no se pueden anular. Los horarios propios de una organización siguen en su módulo.
 
-**Limpiezas configurables.** Declarar políticas independientes para [contadores vencidos](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-7--limpieza-de-contadores-vencidos) (`rate-limit.counter-cleanup`), [claves de idempotencia](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-8--limpieza-de-claves-de-idempotencia) (`idempotency.cleanup`) y [cargas sin confirmar](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-9--archivos) (`files.safety-net`). Habilitar la edición de esta última solo cuando todas las copias hayan separado la recuperación de borrados. Admitir los modos automático con [horario editable](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#horarios-desde-plataforma) y frecuencia diaria inicial, manual y desactivado sin fecha de reactivación. Con permiso de administración se puede apagar o reactivar cada tarea. En modo desactivado rechazar el disparo manual. La aplicación de límites, la protección contra duplicados y los borrados por RabbitMQ siguen activos.
+**Limpiezas configurables.** Declarar políticas independientes para [contadores vencidos](../../trabajos-de-fondo/10-tareas-de-plataforma/job-07-limpieza-de-contadores-vencidos.md) (`rate-limit.counter-cleanup`), [claves de idempotencia](../../trabajos-de-fondo/10-tareas-de-plataforma/job-08-limpieza-de-claves-de-idempotencia.md) (`idempotency.cleanup`) y [cargas sin confirmar](../../trabajos-de-fondo/10-tareas-de-plataforma/job-09-archivos.md) (`files.safety-net`). Habilitar la edición de esta última solo cuando todas las copias hayan separado la recuperación de borrados. Admitir los modos automático con [horario editable](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#horarios-desde-plataforma) y frecuencia diaria inicial, manual y desactivado sin fecha de reactivación. Con permiso de administración se puede apagar o reactivar cada tarea. En modo desactivado rechazar el disparo manual. La aplicación de límites, la protección contra duplicados y los borrados por RabbitMQ siguen activos.
 
-**[Comentarios de integraciones](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-10--integraciones).** Dar a la limpieza diaria un ID estable propio y los mismos modos y permisos de las otras limpiezas. Exponerla solo tras separarla del aviso de vencimiento. Conservar el plazo de retención en Configuración de Plataforma. El Centro gestionará la anticipación del aviso como una política independiente editable desde Plataforma.
+**[Comentarios de integraciones](../../trabajos-de-fondo/10-tareas-de-plataforma/job-10-integraciones.md).** Dar a la limpieza diaria un ID estable propio y los mismos modos y permisos de las otras limpiezas. Exponerla solo tras separarla del aviso de vencimiento. Conservar el plazo de retención en Configuración de Plataforma. El Centro gestionará la anticipación del aviso como una política independiente editable desde Plataforma.
 
-**[Sesiones de formularios de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-14--limpieza-de-sesiones-de-formularios-de-whatsapp).** Incluir `whatsapp.flow-session-cleanup` con los mismos modos y permisos de las limpiezas configurables y frecuencia diaria inicial. La programación afecta solo al mantenimiento por lotes. Conservar siempre el procesamiento de respuestas pendientes y la limpieza inmediata al cerrar la respuesta.
+**[Sesiones de formularios de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md).** Incluir `whatsapp.flow-session-cleanup` con los mismos modos y permisos de las limpiezas configurables y frecuencia diaria inicial. La programación afecta solo al mantenimiento por lotes. Conservar siempre el procesamiento de respuestas pendientes y la limpieza inmediata al cerrar la respuesta.
+
+**[Plantillas de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/job-15-sincronizacion-de-plantillas-de-whatsapp.md).** Habilitar los mismos modos, horarios y permisos para la conciliación diaria de `whatsapp.template-sync` cuando todas las copias recuperen altas y bajas por RabbitMQ incluso con la tarea desactivada.
 
 Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de operador y permisos individuales separados para consultar, administrar y ejecutar. Declararlos en catálogo, traducciones y contrato. No usar roles de organización.
 
@@ -58,13 +60,59 @@ Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de o
 
 **B13 y F8.** H01 asigna política e historial de control a `platform` en la base central y los recibos de efecto al destino correspondiente. La política versionada de Plataforma es la autoridad. Registrar horario civil, zona, revisión y próximo vencimiento UTC. Conservar por ejecución la tarea, el destino, la ocurrencia, el solicitante, el motivo y el estado. Serializar el disparo manual y el automático por tarea y destino. Usar la misma ocurrencia si coinciden. Con una hora local repetida ejecutar una sola vez y con una hora inexistente tomar el primer instante válido posterior. Un cambio de programación invalida avisos anteriores y respeta lo ya aceptado. Sin bloqueo largo durante el efecto. El historial se conserva durante el plazo de retención aplicable.
 
+**Compatibilidad.** Una copia anterior nunca escribe el horario ni el estado de una tarea con política guardada. Publicar la lectura de la política un despliegue antes de habilitar la edición, porque hoy cada copia reescribe su cron al arrancar y al apagarse. Una ejecución con fallos en algún destino se informa como parcial, no como exitosa. Volver a la política anterior es una nueva revisión auditada y no repite efectos ya aceptados.
+
 **Integración.** Reutilizar el calendario de [mensajería](../../trabajos-de-fondo/10-mensajeria/plan.md). Publicar el cambio por outbox y señal. No crear un planificador paralelo ni agregar consultas de descubrimiento. Separar la aceptación en Plataforma de la reserva del efecto en cada destino. Probar restauración, versión anterior, traslado y resultado incierto sin repetir efectos.
 
 **Prueba contractual.** Un operador de lectura no edita ni ejecuta. Una cuenta B2B o B2C no entra. No exponer tareas de módulos retirados. Probar cambio horario, disparo doble, actualización durante ejecución, revocación, fallo y relevo según [mensajería](../../trabajos-de-fondo/10-mensajeria/plan.md#escala-revisión-y-verificación). No anunciar éxito de negocio al aceptar una ejecución. Incluir el trabajo desconocido de B6 durante dos revisiones. Verificar que la copia anterior lo difiera sin perder la ocurrencia y que el relevo no repita el efecto.
 
+### Matriz por tarea
+
+Fuente única de los modos por ID para JP1, JP2, B13 y F8. Reúne los modos ya aprobados. Lo marcado «pendiente» espera la decisión del dueño y no se habilita hasta entonces. Las tareas que no figuran se listan en solo lectura con el motivo.
+
+| ID · job | Frecuencia inicial | Programación editable | Pausa y desactivación | Ejecutar ahora | Se habilita cuando |
+|---|---|---|---|---|---|
+| `rate-limit.counter-cleanup` (7), `idempotency.cleanup` (8), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9, cuando todas las copias separaron la recuperación de borrados. El 10, tras separarse del aviso. |
+| `whatsapp.flow-session-cleanup` (14) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación, con advertencia por datos sensibles acumulados | Sí | JP3 y el arreglo inmediato que protege respuestas recibidas a tiempo. |
+| `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», tras reemplazar el ciclo exclusivo de una hora por la reserva común. |
+| `whatsapp.message-retention` (16) | Diaria, 03:45 UTC | Hora y zona | Pausa hasta una fecha con reactivación automática. Sin desactivación indefinida. Tope de duración: pendiente. | Sí | JP3 y la pausa guardada en la política, evaluada por el despachador. |
+| `forms.document-retention` (17) | Diaria | Hora y zona | Pendiente | Pendiente | JP3 y el reparto por organización del job 17. |
+| `assistant.retention` (19) | Diaria | Hora y zona | Pendiente | Pendiente | JP3 y el borrado de archivos liberados por RabbitMQ en todas las copias. |
+| `assistant.snapshot-retention` (20) | Cada hora | Intervalo, minuto y zona. Mínimo y máximo del intervalo: pendientes. | Pendiente | Pendiente | JP3 y la corrección del borrado de documentos (J20.1). |
+| `whatsapp.flow-deprecation` (13) y `assistant.budget-alerts` (18) | Barrido actual | No | No | No | Solo lectura mientras el barrido siga protegido. Tras el corte salen del calendario. |
+
+**Para toda tarea configurable.**
+- Política versionada y persistida con modo, frecuencia, días, hora, minuto o intervalo según la fila, zona, pausa con su fecha y revisión. Guardar no ejecuta y devuelve la próxima ejecución.
+- La pausa y la reactivación sobreviven a reinicios y a una copia anterior.
+- Se muestran la última ejecución con resultado (éxito, parcial, fallo u omisión), la próxima ejecución en la zona del operador, el atraso y los fallos parciales.
+- Consultar, administrar el horario y ejecutar son permisos independientes del calendario. Los plazos de retención siguen en su pantalla y con su permiso: `platform.settings.manage` para el Outbox, WhatsApp y Formularios, y `PlatformPermissions.Assistant.Configure` para el Asistente.
+- Cada cambio se audita con operador, fecha UTC, valores anterior y nuevo y motivo.
+- Probar reinicio y cambio de versión con la política guardada, hora local repetida e inexistente, dos ediciones concurrentes con 409, y disparo manual coincidente con el automático en un solo efecto.
+
+**Tareas por evento (13 y 18).** Al retirar el barrido, el seguimiento pasa al evento. La pantalla muestra qué lo dispara y el resultado del trabajo concreto, sin frecuencia de Hangfire ni «Ejecutar ahora».
+
+**Forma común de los simuladores (jobs 1, 16, 17, 19 y 20).**
+- Consulta a demanda sin efectos: sin escrituras, reservas, purgas ni sondeos, y sin datos privados ni identificadores de personas.
+- Recibe los valores propuestos y la revisión vigente.
+- Devuelve:
+  - la fecha de corte de la próxima ejecución;
+  - totales agregados de candidatos, protegidos por motivo, candidatos adicionales y archivos compartidos;
+  - la versión de la política y la revisión del horario usadas;
+  - un comprobante de simulación.
+- Calcula con un predicado SQL por tipo de dato, compartido con la ejecución, y un conteo acotado que muestra «más de N». Nunca consulta registro por registro.
+- Confirmar una reducción exige el comprobante vigente. Cualquier cambio de valores, versión u horario lo invalida, y ante 409 se vuelve a simular.
+- Rutas propuestas para JP2, con nombre ajustable al implementar:
+
+  | Job | Ruta | Permiso |
+  |---|---|---|
+  | 16 | `POST /api/platform/whatsapp/settings/retention-preview` | `platform.settings.manage` |
+  | 17 | `POST /api/platform/forms/settings/document-retention-preview` | `platform.settings.manage` |
+  | 19 | `POST /api/platform/assistant/settings/retention-preview` | `PlatformPermissions.Assistant.Configure` |
+  | 20 | `POST /api/platform/scheduled-jobs/assistant.snapshot-retention/preview` | Administrar el calendario |
+
 ### Retención del Outbox y simulador de impacto
 
-**JP2 · [Job 1](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-1--retención-del-outbox).** En «Privacidad y retención», incorporar `outboxRetentionDays` a `GET` y `PUT /api/platform/settings` con `platform.settings.read` y `platform.settings.manage`, respectivamente. Inicialmente 30 días. Validar en pantalla y servidor enteros de 7 a 90 inclusive. Conservar el valor si un cliente anterior omite el campo.
+**JP2 · [Job 1](../../trabajos-de-fondo/10-tareas-de-plataforma/job-01-retencion-del-outbox.md).** En «Privacidad y retención», incorporar `outboxRetentionDays` a `GET` y `PUT /api/platform/settings` con `platform.settings.read` y `platform.settings.manage`, respectivamente. Inicialmente 30 días. Validar en pantalla y servidor enteros de 7 a 90 inclusive. Conservar el valor si un cliente anterior omite el campo.
 
 **Simular impacto.** Antes de confirmar, consultar a demanda con `platform.settings.manage`, sin sondeo, escrituras, reservas ni purgas. Comparar plazo vigente y propuesto sobre las filas actuales para la próxima limpieza. Mostrar hora del cálculo y próxima ejecución en la zona del operador, totales almacenados, conservados y candidatos estimados, distinguiendo candidatos adicionales. Excluir protegidos. Advertir que las comprobaciones al ejecutar pueden cambiar el resultado.
 
@@ -72,9 +120,33 @@ Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de o
 
 **Prueba al corte.** Al reducir de 30 a 7 días, conservar cierres de 7 días exactos y contar los de 10 como candidatos. Al ampliar a 60, proteger los de 31 aún presentes.
 
+### Retención de WhatsApp y simulador de impacto
+
+**[Job 16](../../trabajos-de-fondo/10-tareas-de-plataforma/job-16-retencion-de-mensajes-de-whatsapp.md).** En Configuración de Plataforma → WhatsApp, sumar `technicalMessageRetentionDays` a la lectura y edición de `/api/platform/whatsapp/settings` con el permiso de administración existente. Validar enteros de 30 a 90 días, inicialmente 90. Si un cliente anterior omite el campo, conservar el valor. Aplicar en la próxima limpieza a registros técnicos existentes y nuevos desde su recepción UTC. Conservar separados el plazo del chat de Plataforma, el máximo de organizaciones y el plazo efectivo de cada organización.
+
+Reutilizar las [garantías del simulador del Outbox](#retención-del-outbox-y-simulador-de-impacto) al reducir cualquiera de los tres valores de Plataforma. Calcular a demanda para la próxima ejecución, sin leer conversaciones ni mostrar datos privados. Comparar política vigente y propuesta por tipo de dato, protegidos por motivo, candidatos adicionales y organizaciones afectadas según sus plazos efectivos. Mostrar espacio estimado solo si es fiable, sin contar archivos que conservan otro vínculo. La programación, la pausa con fecha, la forma común del simulador y su ruta están en la [matriz por tarea](#matriz-por-tarea). Exigir simulación vigente, motivo, confirmación irreversible y auditoría del cambio. Invalidar al editar o ante conflicto de versión. Guardar no purga ni recupera contenido eliminado.
+
+### Documentos de Formularios y simulador de impacto
+
+**[Job 17](../../trabajos-de-fondo/10-tareas-de-plataforma/job-17-documentos-de-formularios.md).** Configurar la ejecución diaria en Tareas de Plataforma con los permisos del calendario. Mantener los dos topes en `/api/platform/forms/settings` con `platform.settings.manage`. Cada organización conserva sus plazos de vencimiento de propuestas y retención de descartados o sin clasificar, inicialmente 90 días cada uno, sujetos a los máximos efectivos. Reutilizar `FormDocumentLimits` y el cálculo del módulo.
+
+Simular a demanda para la próxima ejecución, con las [garantías del simulador del Outbox](#retención-del-outbox-y-simulador-de-impacto). Comparar topes vigentes y propuestos por organización en forma agregada, sin leer archivos ni exponer contenido. Separar propuestas que pasarían a descartadas, documentos eliminables, protegidos y candidatos adicionales. Un descarte nuevo inicia su propio plazo. Distinguir la liberación de un vínculo del borrado físico de un archivo compartido. Al reducir un tope, exigir simulación vigente, confirmación y auditoría. Invalidarla si cambian valores, versión u horario. Guardar no descarta ni elimina documentos. El comprobante incluye la versión de los topes y la revisión del horario, que se administran con permisos distintos. La [forma común y la ruta](#matriz-por-tarea) están en la matriz.
+
+### Retención del Asistente y simulador de impacto
+
+**[Job 19](../../trabajos-de-fondo/10-tareas-de-plataforma/job-19-retencion-del-asistente.md).** En Tareas de Plataforma permitir cambiar la hora y la zona de la limpieza diaria y mostrar la próxima ejecución. Conservar en `/api/platform/assistant/settings` el permiso `PlatformPermissions.Assistant.Configure` y el plazo global existente de 1 a 30 días de inactividad, inicialmente 30. El horario no modifica el umbral de 24 horas de los adjuntos y audios sin vincular ni posterga el borrado de archivos liberados por una baja o eliminación manual.
+
+Reutilizar las [garantías del simulador del Outbox](#retención-del-outbox-y-simulador-de-impacto) con el permiso de configuración del Asistente. Comparar a demanda el plazo vigente y el propuesto para la próxima limpieza. Mostrar por separado conversaciones eliminables, guardadas protegidas, adjuntos y audios sueltos, vínculos que se liberarían y candidatos adicionales, sin exponer contenido privado ni contar dos veces un archivo. No equiparar la liberación del vínculo con el borrado físico. Al reducir exigir simulación vigente, confirmación y auditoría. Invalidar al cambiar plazo, versión u horario. Guardar no purga ni recupera lo eliminado. El comprobante incluye la versión del plazo y la revisión del horario, que se administran con permisos distintos. La [forma común y la ruta](#matriz-por-tarea) están en la matriz.
+
+### Copias temporales del Asistente y simulador de impacto
+
+**[Job 20](../../trabajos-de-fondo/10-tareas-de-plataforma/job-20-copias-temporales-del-asistente.md).** En Tareas de Plataforma configurar el intervalo, el minuto de ejecución y la zona de `assistant.snapshot-retention` con los permisos del [calendario](#tareas-configurables-de-plataforma). Frecuencia inicial de una hora. Mostrar última ejecución, resultado parcial, retrasos y próxima ejecución local. La vigencia lógica de 24 horas desde la creación se mantiene aunque se retrase el borrado. Separar esta política de las conversaciones y archivos del job 19.
+
+En JP5 reutilizar el [simulador de impacto](#retención-del-outbox-y-simulador-de-impacto) a demanda. Comparar el horario vigente y el propuesto sobre las copias existentes a la hora de cada próxima pasada. Distinguir contenido de operaciones que se vaciaría, resultados de documentos que se borrarían, protegidos y candidatos adicionales. Mostrar totales sin contenido ni identificadores privados. Advertir la demora física estimada y confirmar el cambio con motivo, revisión y auditoría. Invalidar la simulación al editar o ante conflicto. Simular y guardar dejan los datos intactos. El horario cambia solo cuándo se borra físicamente: la vigencia lógica de 24 horas no se mueve. Para distinguir operaciones de documentos sin entrar en cada ámbito, evaluar al implementar una columna aditiva de tipo en el índice global, con un valor de reserva para las filas históricas. La [forma común y la ruta](#matriz-por-tarea) están en la matriz.
+
 ### Bajas de cuenta y simulador
 
-**Decisiones aprobadas · JP2, B13 y F8.** En Plataforma → Configuración → Privacidad y retención → Baja de cuentas, usar `GET` y `PUT /api/platform/settings` con los permisos y controles de [Configuración](../../../features/plataforma-configuracion.md). Preservar campos omitidos por clientes anteriores. Aplicar al [job 2](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jp4--job-2--bajas-y-retenciones-por-rabbitmq) las mismas reglas para solicitudes de la persona y de Plataforma.
+**Decisiones aprobadas · JP2, B13 y F8.** En Plataforma → Configuración → Privacidad y retención → Baja de cuentas, usar `GET` y `PUT /api/platform/settings` con los permisos y controles de [Configuración](../../../features/plataforma-configuracion.md). Preservar campos omitidos por clientes anteriores. Aplicar al [job 2](../../trabajos-de-fondo/10-tareas-de-plataforma/job-02-bajas-y-retenciones-por-rabbitmq.md) las mismas reglas para solicitudes de la persona y de Plataforma.
 
 | Ajuste | Valor inicial | Validación en servidor y pantalla |
 |---|---|---|
