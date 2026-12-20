@@ -14,7 +14,7 @@ JP0–JP7 desglosan la misma entrega de E10. Se puede resolver JP1 durante el ci
 | JP1 · Producto | JP0 | Matriz aprobada por ID, modos, horarios y efectos. Confirmar diferencias con los tableros. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable, auditoría y retención del transporte. | 2–4 días |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
 | JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
 | JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
 | JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
@@ -56,9 +56,45 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 - **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
 - **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
 
+### JP4 · Job 1 · Retención del Outbox
+
+**Pendiente de corrección.** Mantener `messaging.outbox-retention` diario a las 03:30 UTC, protegido y de solo lectura. Los 30 días de `OutboxRetentionPolicy` deben contar desde el resultado terminal. Hoy `COALESCE(SentAtUtc, CreatedAtUtc)` permite borrar en la próxima corrida un envío creado hace 40 días que recién ayer quedó `Uncertain`.
+
+1. **Fecha de cierre.** Registrar en `OutboxMessage` el instante UTC de la transición a `Sent`, `Cancelled`, `Uncertain` o `Failed` sin próximo intento, incluidos vencimientos e interrupciones. Cubrir también escrituras directas en SQL. Un reintento pendiente no cierra el envío. Mantener `Uncertain` sin reenvío automático.
+2. **Históricos y dos versiones.** Agregar la fecha mediante una migración compatible. Recuperar `SentAtUtc` u otra evidencia fiable del cierre. Si se desconoce, garantizar 30 días completos desde que se observó el estado terminal y distinguir esa referencia conservadora de la fecha real al consolidar. Proteger también las filas que cierre la versión anterior. Excluir de la purga toda fila sin referencia segura, incluso cuando invoque la función un binario anterior.
+3. **Elegibilidad.** Usar el mismo corte estricto (más de 30 días) al seleccionar y ordenar candidatos, al bloquear por ID en `OutboxRetentionRepository` y al revalidar en `platform.purge_outbox_messages`. Revisar índice y proyección `SentOrCreatedAtUtc`. Conservar lotes acotados y `SKIP LOCKED`. Excluir filas con reserva, referencias de `LoginInvitations` o invitaciones de operador aún protegidas. Consolidar primero en los módulos por organización y en Plataforma. Si falla una organización, retener sus filas y continuar con las demás.
+4. **JP6 y B6.** Ampliar `OutboxRetentionTests` y `WhatsAppOutboxRetentionTests` con reloj controlado, cierre tardío de cada estado, antes, justo al cumplir y después de 30 días, históricos y escrituras de ambas versiones. Comparar candidatos y borrado directo por la función SQL. Probar invitaciones, reserva, fallo de consolidación y dos réplicas sin reenvío.
+
+**Decisión de Producto pendiente.** Evaluar si Plataforma podrá consultar o modificar el plazo. JP1 no aprobó ese control. La corrección conserva los 30 días y la frecuencia diaria.
+
+### JP4 · Job 2 · Bajas y retenciones por RabbitMQ
+
+**Migración pendiente.** `identity.account-deletion` corre cada hora al minuto 5 UTC. `AccountDeletionJob` busca cuentas vencidas con `ClaimNextAsync` y después llama a `ListExpiredRetentionsAsync`, aun sin bajas. Sustituir ambas búsquedas por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia para los dos recorridos.
+
+**JP2 · Contratos internos.** Registrar dos mensajes con sus consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y [trabajos de fondo](../rules/trabajos-de-fondo.md). Usar `IMessageQueue.SendAsync` con demora en la misma unidad de trabajo que origina cada vencimiento. El outbox transaccional de `DispatchMessageQueue`, la señal al confirmar y la entrega diferida de RabbitMQ ya existen. Una reversión de la transacción descarta cambio y evento juntos. PostgreSQL conserva la autoridad sobre el estado y las fechas.
+
+| Origen | Qué programar | Qué validar al recibir |
+|---|---|---|
+| `AccountDeletionScheduler`, común a la persona y a Plataforma | Guardar una identidad única por solicitud y encolar la baja global para `DeletionScheduledForUtc`. Conservar autorización, bloqueos, gracia, revocaciones y avisos vigentes. La cancelación invalida esa identidad y una nueva solicitud recibe otra. | Reclamar bajo bloqueo solo esa cuenta y solicitud. Verificar identidad, fecha vigente ya alcanzada y estado `PendingDeletion` o `Suspended` con baja programada. Descartar entregas canceladas, sustituidas o ya completadas, incluso si coincide la fecha. Diferir de nuevo una entrega anticipada vigente. |
+| `EngagementDeletionParticipant`, al crear cada fila de `ConsumerDataRetentions` | Encolar por ID de retención y organización personal para su propio `RetainUntilUtc`. Respetar la fecha persistida aunque cambie la política o ya se haya cerrado la cuenta. | En el alcance personal, bloquear y verificar ID, organización, vencimiento y `CopyReplacedAtUtc` nulo. Mantener en una transacción el reemplazo de la copia y su marca. Ante una entrega anticipada conservar el vencimiento. |
+
+**Continuidad.** Mantener en `AccountDeletionProcessingService` el reclamo, una transacción por organización con `ITenantScope` y el cierre global separado tras completar todas. Revalidar solicitud, vencimiento y reserva en cada paso. Registrar el avance por solicitud y organización junto con sus efectos. Ante un corte, retomar lo pendiente sin repetir limpieza, retenciones, avisos ni cierre. Si hay contención o una reserva vigente, asegurar la reentrega antes de confirmar el mensaje. Al vencer la reserva, permitir un nuevo reclamo y rechazar al titular anterior. Acotar reintentos y dejar los agotados en revisión.
+
+**Retenciones en disputa.** Hoy `ConsumerDataRetentionRepository` usa `SKIP LOCKED` y el servicio devuelve éxito si no obtuvo fila. Distinguir una fila ocupada de una ya procesada. Si la transacción que tiene el bloqueo revierte, otra entrega debe completar el reemplazo sin depender del barrido.
+
+**Lotes durante la transición.** `AccountDeletionOptions.BatchSize` admite de 1 a 10.000 (100 por defecto). El servicio pasa ese valor a `ConsumerDataRetentionReader`, que lanza una excepción por encima de 100. Paginar las retenciones por vencimiento e ID en bloques de hasta 100 dentro del presupuesto configurado. Probar 100, 101 y 10.000 sin omisiones, también al revertir.
+
+**Corte y reversión (B6).** Habilitar primero lectores compatibles y comprobar rutas. Migrar por lotes reanudables las solicitudes y retenciones abiertas, futuras y vencidas, respetando reservas y deduplicando por identidad. Conciliar las altas de copias antiguas antes del corte. Probar el relevo con un único responsable por efecto. Para revertir, pausar consumidores, conciliar entregas en curso y restablecer el barrido compatible desde el estado persistido. Conservar contratos y pendientes para reanudar.
+
+**Aceptación (JP6, B6 e I1).** Ampliar `AccountDeletionProcessingTests`, `PlatformAccountDeletionTests` y `AccountDeletionSharedTests`.
+
+- Con dos réplicas, probar ambos orígenes, cancelación y nueva solicitud, duplicados, caída entre organizaciones y antes del cierre, reserva vencida y retenciones con distintas fechas y bloqueos concurrentes.
+- Verificar la entrega diferida en RabbitMQ durante la gracia de 30 días por defecto y los plazos propios de retención. Probar reinicio, desconexión antes de confirmar y pérdida del broker con entregas ya confirmadas. En este último caso, inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
+- Comparar efectos y pendientes con el job horario y medir en reposo con el job deshabilitado en la prueba. Exigir cero consultas periódicas para descubrir bajas o retenciones. Solo entonces retirar el cron y actualizar el catálogo.
+
 ### JP4 · Retención del transporte
 
-El outbox de negocio tiene su propia limpieza. Incorporar a B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
+La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por separado en B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`, preservando también las entregas pendientes del job 2. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
 
 1. **JP1–JP2.** Medir crecimiento por destino e índices. Aprobar plazo, lote y frecuencia antes de borrar. Contar desde el cierre del efecto y cubrir reentregas, fallidos, restauraciones, convivencia de versiones y deduplicación. Sin un límite seguro, conservar la clave y el historial necesario. Simular primero y contar candidatos y exclusiones por motivo.
 2. **Elegibilidad.** Exigir publicación confirmada, efecto `done` conciliado y ausencia de referencias vigentes para el origen, organización, clave y revisión. Excluir pendientes, diferidos, reservas, cuarentena, fallidos, revisión y resultados externos inciertos. Conservar las revisiones que impiden repetir un efecto. Verificar cada lote de archivos, sus miembros en `dispatch.file_members` y la vista `dispatch.file_history`. Conservar el historial de archivos aún liberados y de todo lote con un miembro pendiente.
