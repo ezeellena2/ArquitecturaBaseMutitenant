@@ -25,7 +25,7 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación la limpieza de contadores vencidos (job 7) y el aviso de credenciales por vencer. Separar este último de la purga de devoluciones de `IntegrationCredentialExpiryJob`. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
+**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de contadores (job 7) y de claves de idempotencia (job 8), además del aviso de credenciales por vencer. Separar este último de la purga de devoluciones de `IntegrationCredentialExpiryJob`. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
@@ -43,8 +43,8 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 
 | Grupo | Condiciones de operación |
 |---|---|
-| Bajas, retenciones obligatorias, aplicación de cuotas, idempotencia, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
-| Limpieza de contadores vencidos (job 7) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos. |
+| Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
+| Limpieza de contadores vencidos (job 7) y de claves de idempotencia vencidas (job 8) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
@@ -131,6 +131,12 @@ Verificar el calendario en `BackgroundCatalogTests` y la retención por cuenta e
 Cambiar el horario base de `RateLimitCounterCleanupJob` de cada hora a **una vez al día** en Hangfire. Incluir `rate-limit.counter-cleanup` en el panel según el [contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma). Al desactivarlo, advertir que se acumularán contadores vencidos en PostgreSQL y permitir guardar. Mantener la decisión hasta que el operador la cambie, incluso tras reinicios y relevos. Las cuotas siguen vigentes y cada período nuevo usa su propio contador.
 
 Probar en JP5 y JP6 que, terminada cualquier ejecución ya aceptada, el modo desactivado evita tanto el borrado global como la consulta de organizaciones con vencidos. Al reactivar, respetar el próximo horario sin repetir turnos omitidos. Con `DistributedRateLimitTests` y `WindowQuotaCounterIntegrationTests`, verificar que se purgan solo períodos vencidos, incluso tras una caída de Redis. Medir si los 50 lotes de 1.000 globales y otros tantos por organización alcanzan para el volumen diario y el atraso tras una pausa.
+
+### JP4 · Job 8 · Limpieza de claves de idempotencia
+
+Pasar `IdempotencyCleanupJob` de cada hora a **una vez al día** en Hangfire. Permitir apagar y reactivar `idempotency.cleanup` desde Plataforma según el [contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma). Mantener la validez de las claves comunes y la retención de los vínculos durables, por defecto 24 horas y 30 días respectivamente. Antes de apagar, advertir que se acumulan respuestas y registros técnicos y que los vínculos durables pueden seguir reconociendo pedidos antiguos hasta la purga. Permitir guardar la decisión sin plazo.
+
+En JP5 y JP6 probar que apagar solo la limpieza conserva la protección ante reintentos y que la pausa persiste tras un reinicio. Una vez finalizado lo ya aceptado, verificar cero consultas de este job mientras esté apagado. Al reactivar, respetar el próximo horario y medir el atraso. Ampliar `IdempotencyCleanupTests` y `DurableIdempotencyTests` para comprobar que se eliminan solo registros vencidos, se omiten filas bloqueadas y se conservan los efectos originales de cada organización y de Plataforma.
 
 ### JP4 · Retención del transporte
 
