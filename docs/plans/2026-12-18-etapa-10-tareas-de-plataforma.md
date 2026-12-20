@@ -25,7 +25,7 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de contadores (job 7) y de claves de idempotencia (job 8), además del aviso de credenciales por vencer. Separar este último de la purga de devoluciones de `IntegrationCredentialExpiryJob`. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
+**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de contadores, claves de idempotencia y cargas sin confirmar (jobs 7 a 9), además del aviso de credenciales por vencer. Separar este último de la purga de devoluciones de `IntegrationCredentialExpiryJob`. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
@@ -43,8 +43,8 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 
 | Grupo | Condiciones de operación |
 |---|---|
-| Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y archivos | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
-| Limpieza de contadores vencidos (job 7) y de claves de idempotencia vencidas (job 8) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
+| Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
+| Limpiezas de contadores (job 7), claves de idempotencia (job 8) y cargas sin confirmar (job 9 tras separar el rescate) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
@@ -137,6 +137,15 @@ Probar en JP5 y JP6 que, terminada cualquier ejecución ya aceptada, el modo des
 Pasar `IdempotencyCleanupJob` de cada hora a **una vez al día** en Hangfire. Permitir apagar y reactivar `idempotency.cleanup` desde Plataforma según el [contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma). Mantener la validez de las claves comunes y la retención de los vínculos durables, por defecto 24 horas y 30 días respectivamente. Antes de apagar, advertir que se acumulan respuestas y registros técnicos y que los vínculos durables pueden seguir reconociendo pedidos antiguos hasta la purga. Permitir guardar la decisión sin plazo.
 
 En JP5 y JP6 probar que apagar solo la limpieza conserva la protección ante reintentos y que la pausa persiste tras un reinicio. Una vez finalizado lo ya aceptado, verificar cero consultas de este job mientras esté apagado. Al reactivar, respetar el próximo horario y medir el atraso. Ampliar `IdempotencyCleanupTests` y `DurableIdempotencyTests` para comprobar que se eliminan solo registros vencidos, se omiten filas bloqueadas y se conservan los efectos originales de cada organización y de Plataforma.
+
+### JP4 · Job 9 · Archivos
+
+Separar la conciliación del almacenamiento de la recuperación de borrados. Hasta completar el corte, mantener el job mixto protegido. Reutilizar el transporte de [RabbitMQ](../architecture/rabbitmq.md) y el [contrato de tareas](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma).
+
+1. **J9.1 · Reintentos.** Mantener la liberación y el evento en la misma transacción. Extender los reintentos de `DeleteStoredFiles` en `StoredFileQueuedMessageContributor` con esperas prolongadas. Reutilizar el mismo evento y la entrega diferida confirmada antes del acuse anterior. Comparar con las oportunidades actuales, incluidos los ciclos rápidos de cada rescate. Evitar un calendario propio y consultas periódicas para descubrir borrados.
+2. **J9.2 · Recuperación individual.** En `StoredFileCleanupService` verificar por dueño qué miembros del lote siguen liberados. Conservar el progreso de los demás si falla o se demora un original o su miniatura. Probar 100 archivos con fallos parciales, cancelación y caída antes de confirmar. Al agotar los intentos, identificar los pendientes en el historial y la cola de fallidos para revisión manual.
+3. **J9.3 · Transición.** Inventariar y resolver una sola vez los pendientes sin evento y las revisiones fallidas. Conservar intentos, fechas e historial. Ampliar `DispatchCutoverTests` y `StoredFileLifecycleTests` con dos organizaciones, dos réplicas, dos versiones, reentrega, relevo, pérdida del broker y reversión. Exigir cero archivos activos eliminados y ningún pendiente sin recuperación o revisión.
+4. **J9.4 · Limpieza diaria.** Tras verificar equivalencia, retirar `RequeueReleasedAsync` y sus consultas. Retirar columnas y funciones exclusivas cuando ya no las usen la ruta ni las versiones compatibles. Conservar el ID `files.safety-net` para la conciliación configurable en Hangfire **una vez al día**. Revisar el diario de cargas sin confirmar de más de 24 horas. Confirmar las referenciadas y borrar solo las huérfanas. Al apagarla desde Plataforma, advertir que pueden quedar archivos ocupando espacio. Probar que los borrados de RabbitMQ siguen funcionando con la tarea apagada y que, sin candidatos, el job no consulta PostgreSQL.
 
 ### JP4 · Retención del transporte
 
