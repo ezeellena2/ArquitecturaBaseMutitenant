@@ -4,8 +4,10 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -157,37 +159,66 @@ public sealed partial class RouteIsolationMatrixTests
 
     private static void AddWorkflowPlaceholderCases(Dictionary<string, RouteCase> cases)
     {
-        foreach (var route in new[]
+        // E21 (D5 de KAN-274): las reglas, el diseño del PDF, las aprobaciones, la corrección y la anulación ya leen y escriben por
+        // sus servicios. El formulario ajeno responde 404 igual que uno inventado, y la respuesta ajena también bajo el formulario
+        // propio, sin tocar sus reglas, su diseño ni sus versiones (la foto de los datos ajenos de la matriz).
+        const string form = DefinitionsRoot + "/{id:guid}";
+        static Probe As(string path, object? body = null) => new(Caller.Business, path, body);
+        static string ForeignForm(World w) => $"{DefinitionsRoot}/{w.B("forms.definition")}";
+        static object Design() => new
         {
-            "GET /api/organization/forms/{id:guid}/rules",
-            "PUT /api/organization/forms/{id:guid}/rules",
-            "GET /api/organization/forms/{id:guid}/rules/revisions",
-            "GET /api/organization/forms/{id:guid}/rules/revisions/{revision:int}",
-            "GET /api/organization/forms/{id:guid}/rules/options/roles",
-            "GET /api/organization/forms/{id:guid}/rules/options/members",
-            "GET /api/organization/forms/{id:guid}/rules/options/templates",
-            "GET /api/organization/forms/{id:guid}/rules/questions/{fieldid:guid}/options",
-            "GET /api/organization/forms/{id:guid}/pdf-design",
-            "PUT /api/organization/forms/{id:guid}/pdf-design",
-            "POST /api/organization/forms/{id:guid}/pdf-design/preview",
-            "GET /api/organization/forms/{id:guid}/approvals",
-            "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}",
-            "GET /api/organization/forms/{id:guid}/approvals/{taskid:guid}/continuation",
-            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/decision",
-            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/correction",
-            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/correction/questions/{fieldid:guid}/options",
-            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/corrections",
-            "POST /api/organization/forms/{id:guid}/records/{recordid:guid}/void",
-            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/pdf",
-            "GET /api/organization/forms/{id:guid}/records/{recordid:guid}/history",
-            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/pdf",
-            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/history",
-            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/correction",
-            "GET /api/organization/forms/{id:guid}/own-records/{recordid:guid}/correction/questions/{fieldid:guid}/options",
-            "POST /api/organization/forms/{id:guid}/own-records/{recordid:guid}/corrections",
-            "POST /api/organization/forms/{id:guid}/own-records/{recordid:guid}/void",
-        })
-            cases[route] = Shared("E21 K1 publica un 501 sin leer identificadores. B15 prueba los datos ajenos al conectar los servicios.");
+            name = "Matriz",
+            style = "Classic",
+            color = (string?)null,
+            includeOrganizationHeader = true,
+            sections = new[] { new { title = (string?)null, fieldIds = Array.Empty<Guid>() } },
+            includePhotos = false,
+            includeApprover = false,
+            signatures = Array.Empty<string>(),
+            footer = (string?)null,
+        };
+        cases[$"GET {form}/rules"] = Foreign(w => As(ForeignForm(w) + "/rules"));
+        cases[$"PUT {form}/rules"] = Foreign(w => As(ForeignForm(w) + "/rules", new { revision = 0, rules = Array.Empty<object>() }));
+        cases[$"GET {form}/rules/revisions"] = Foreign(w => As(ForeignForm(w) + "/rules/revisions"));
+        cases[$"GET {form}/rules/revisions/{{revision:int}}"] = Foreign(w => As(ForeignForm(w) + "/rules/revisions/1"));
+        foreach (var option in new[] { "roles", "members", "templates" })
+            cases[$"GET {form}/rules/options/{option}"] = Foreign(w => As($"{ForeignForm(w)}/rules/options/{option}"));
+        cases[$"GET {form}/rules/questions/{{fieldid:guid}}/options"] = Foreign(
+            w => As($"{ForeignForm(w)}/rules/questions/{w.B("forms.choice")}/options"),
+            w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/rules/questions/{w.B("forms.choice")}/options"));
+        cases[$"GET {form}/pdf-design"] = Foreign(w => As(ForeignForm(w) + "/pdf-design"));
+        cases[$"PUT {form}/pdf-design"] = Foreign(w => As(ForeignForm(w) + "/pdf-design", new { revision = 0, design = Design() }));
+        cases[$"POST {form}/pdf-design/preview"] = Foreign(w => As(ForeignForm(w) + "/pdf-design/preview", new { design = Design() }));
+        cases[$"GET {form}/approvals"] = Foreign(w => As(ForeignForm(w) + "/approvals"));
+        foreach (var suffix in new[] { "", "/continuation" })
+            cases[$"GET {form}/approvals/{{taskid:guid}}{suffix}"] = Foreign(
+                w => As($"{ForeignForm(w)}/approvals/{w.B("forms.approval")}{suffix}"),
+                w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/approvals/{w.B("forms.approval")}{suffix}"));
+        cases[$"POST {form}/records/{{recordid:guid}}/decision"] = ForeignRecordCase("records", "/decision",
+            () => new { decision = "Approve", reason = (string?)null, version = 1 });
+        foreach (var scope in new[] { "records", "own-records" })
+        {
+            cases[$"GET {form}/{scope}/{{recordid:guid}}/correction"] = ForeignRecordCase(scope, "/correction");
+            cases[$"GET {form}/{scope}/{{recordid:guid}}/correction/questions/{{fieldid:guid}}/options"] = Foreign(
+                w => As($"{ForeignForm(w)}/{scope}/{w.B("forms.record")}/correction/questions/{w.B("forms.choice")}/options"),
+                w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/{scope}/{w.B("forms.record")}/correction/questions/{w.B("forms.choice")}/options"),
+                w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/{scope}/{w.A("forms.record")}/correction/questions/{w.B("forms.choice")}/options"));
+            cases[$"POST {form}/{scope}/{{recordid:guid}}/corrections"] = ForeignRecordCase(scope, "/corrections", () => new MultipartFormDataContent
+            {
+                { new StringContent(Guid.NewGuid().ToString("D")), "versionId" },
+                { new StringContent("1"), "version" },
+                { new StringContent("[]"), "answers" },
+                { new StringContent("Matriz"), "reason" },
+            });
+            cases[$"POST {form}/{scope}/{{recordid:guid}}/void"] = ForeignRecordCase(scope, "/void", () => new { reason = "Matriz", version = 1 });
+            cases[$"GET {form}/{scope}/{{recordid:guid}}/pdf"] = ForeignRecordCase(scope, "/pdf");
+            cases[$"GET {form}/{scope}/{{recordid:guid}}/history"] = ForeignRecordCase(scope, "/history");
+        }
+
+        // La respuesta ajena bajo su formulario y bajo el propio.
+        static RouteCase ForeignRecordCase(string scope, string suffix, Func<object>? body = null) => Foreign(
+            w => As($"{ForeignForm(w)}/{scope}/{w.B("forms.record")}{suffix}", body?.Invoke()),
+            w => As($"{DefinitionsRoot}/{w.A("forms.definition")}/{scope}/{w.B("forms.record")}{suffix}", body?.Invoke()));
 
         static string OwnRecord(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}/records/{w.A("forms.record")}";
         static string ForeignRecord(World w) => $"{DefinitionsRoot}/{w.B("forms.definition")}/records/{w.B("forms.record")}";
@@ -300,9 +331,9 @@ public sealed partial class RouteIsolationMatrixTests
 
         // Un formulario publicado con una respuesta en cada lado; los de B llevan la marca en el nombre y en el valor.
         var own = await FormsTestData.SeedPublishedFormAsync(world.Factory, world.OrganizationA, world.OwnerA.UserId, "Matriz propia",
-            "MAT", records: 1, FormsRecordsStartUtc);
+            "MAT", records: 1, FormsRecordsStartUtc, optionCatalogId: world.A("forms.catalog"));
         var foreign = await FormsTestData.SeedPublishedFormAsync(world.Factory, world.OrganizationB, world.OwnerB.UserId,
-            world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark);
+            world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark, optionCatalogId: world.B("forms.catalog"));
         (world.Own["forms.definition"], world.Own["forms.record"]) = (own.FormId, own.RecordIds[0]);
         (world.Foreign["forms.definition"], world.Foreign["forms.record"]) = (foreign.FormId, foreign.RecordIds[0]);
         (world.Own["forms.execution"], world.Own["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationA,
@@ -310,6 +341,7 @@ public sealed partial class RouteIsolationMatrixTests
         (world.Foreign["forms.execution"], world.Foreign["forms.recipient"]) = await SeedWorkflowAsync(world, world.OrganizationB,
             world.OwnerB.UserId, foreign.FormId, foreign.RecordIds[0]);
         world.Foreign["forms.entry-field"] = foreign.FieldId;
+        await SeedForeignApprovalAsync(world, foreign.FormId, foreign.RecordIds[0]);
         await SeedDocumentCasesAsync(world);
 
         var missing = new FormMissingTopic(world.OrganizationMark, "Un formulario que falta en la organización B", FormsRecordsStartUtc);
@@ -335,7 +367,7 @@ public sealed partial class RouteIsolationMatrixTests
         ]);
         world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions",
             "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues", "tenant.FormRecordFiles",
-            "tenant.FormRuleSets", "tenant.FormActionExecutions", "tenant.FormActionRecipients"]);
+            "tenant.FormRuleSets", "tenant.FormActionExecutions", "tenant.FormActionRecipients", "tenant.FormApprovalTasks"]);
 
         // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
         world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
@@ -347,6 +379,31 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{PersonDataRoot}/members/{world.A("member")}"),
         ]);
         world.SeededTables.AddRange(["tenant.FormPersonDataDefinitions", "tenant.FormPersonDataValues"]);
+    }
+
+    private static async Task SeedForeignApprovalAsync(World world, Guid formId, Guid recordId)
+    {
+        await using var scope = world.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var member = await db.Set<Member>().SingleAsync(row => row.UserId == world.OwnerB.UserId, ct);
+            var role = Role.Create("Aprobación de la matriz", null, RoleScope.Organization, null, [Permissions.Forms.ApprovalsDecide]).Value;
+            var record = await db.Set<FormRecord>().SingleAsync(row => row.Id == recordId, ct);
+            var version = await db.Set<FormVersion>().SingleAsync(row => row.DefinitionId == formId, ct);
+            world.Foreign["forms.choice"] = FormDraft.QuestionsFromJson(version.QuestionsJson).Single(q => q.Type == FormQuestionType.Choice).FieldId;
+            var task = FormApprovalTask.Create(formId, recordId, role.Id, FormsRecordsStartUtc, true, true);
+            record.RequestApproval();
+            db.AddRange(role, RoleAssignment.Assign(member.Id, role.Id, role.Scope, null, null).Value, task);
+            world.Foreign["forms.approval"] = task.Id;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        var path = $"{DefinitionsRoot}/{formId}/approvals/{world.B("forms.approval")}";
+        foreach (var suffix in new[] { "", "/continuation" })
+            Assert.Equal(System.Net.HttpStatusCode.OK, (await SendAsync(world.ForeignClients[Caller.Business], "GET", path + suffix, null)).Status);
     }
 
     private static async Task<(Guid Execution, Guid Recipient)> SeedWorkflowAsync(World world, Guid tenantId, Guid userId,

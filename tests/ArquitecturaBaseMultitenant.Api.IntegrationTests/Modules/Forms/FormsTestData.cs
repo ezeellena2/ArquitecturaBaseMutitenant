@@ -127,7 +127,7 @@ internal static class FormsTestData
     /// <paramref name="text"/> como valor, si lo lleva. Lo usan las pruebas de rutas y de volumen de las respuestas (E15).
     /// </summary>
     internal static async Task<(Guid FormId, Guid FieldId, Guid[] RecordIds)> SeedPublishedFormAsync(ApiFactory factory, Guid tenantId,
-        Guid respondentUserId, string name, string prefix, int records, DateTime startUtc, string? text = null)
+        Guid respondentUserId, string name, string prefix, int records, DateTime startUtc, string? text = null, Guid? optionCatalogId = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -137,9 +137,14 @@ internal static class FormsTestData
         Guid formId = Guid.Empty, fieldId = Guid.Empty;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            var definition = FormDefinition.Create(name, prefix, FormAudience.Both, "Enviar",
-                [new FormDraftQuestionInput(null, FormQuestionType.ShortText, "Nombre", Help: null, Required: false, 80, null, null, null,
-                    CatalogId: null, Presentation: null, [])], []).Value;
+            var questions = new List<FormDraftQuestionInput>
+            {
+                new(null, FormQuestionType.ShortText, "Nombre", Help: null, Required: false, 80, null, null, null,
+                    CatalogId: null, Presentation: null, []),
+            };
+            if (optionCatalogId is not null)
+                questions.Add(new(null, FormQuestionType.Choice, "Opción", null, false, null, null, null, null, optionCatalogId, null, []));
+            var definition = FormDefinition.Create(name, prefix, FormAudience.Both, "Enviar", questions, []).Value;
             var state = FormDefinitionState.Create(definition.Id);
             state.LockPrefix(startUtc);
             var version = FormVersion.Seal(definition, 1, respondentUserId, startUtc.AddHours(-1)).Value;
