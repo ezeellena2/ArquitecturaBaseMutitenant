@@ -200,6 +200,10 @@ visual('V7A','Mapa y contratos de adopción documentados','V6',verificada);
 const interfaz = pasos('Implementación del front');
 interfaz('V7B','Usuarios de Organización y navegación de Plataforma','BASE12 V7A',curso,[],'v7b-usuarios','v7b-usuarios');
 
+// V7C puede adoptar el piloto integrado. La prueba de lector en teléfono queda en V7B.
+interfaz('V7B-INTEGRADO','Integración del piloto de Usuarios y su manual','BASE12 V7A',verificada);
+interfaz('V7C','Accesos, empresas y organizaciones','V7B-INTEGRADO',curso,[],'v7c-accesos','v7c-accesos');
+
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);
 piloto('IA-DAB','Contrastar DAB y D3 en el laboratorio aislado de SQL-K0','IA-DISENO T22 MCP');

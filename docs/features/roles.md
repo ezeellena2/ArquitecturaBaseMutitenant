@@ -1,8 +1,12 @@
 # Roles y permisos
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-20
 
 Autorización dentro de una organización: el catálogo de permisos es global y estable; los roles y sus asignaciones son privados de cada organización, con RLS. La usan quienes administran una organización o una empresa, y es el área de referencia para copiar código. Manual: [Roles y permisos](../manual/organizacion/roles.mdx).
+
+## Consulta y acciones en pantalla
+
+En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar y borrar siguen sujetos a gestión, delegación y protección de roles de sistema. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
 
 ## Catálogo y roles de sistema
 

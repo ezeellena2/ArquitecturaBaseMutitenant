@@ -396,3 +396,14 @@ test('propuestas de IA: acepta el programa completo y señala una familia omitid
   ctx.hermano.archivos.push('docs/design/recorridos/ia-otra-escritorio.json');
   assert((await ia.detectar(ctx,leer)).some(h=>h.tipo==='ia-inventario'));
 });
+
+test('V7C exige contrato y pantallas propios aunque estén presentes en los antecedentes', async () => {
+  const ctx = contexto({ cerradas: [7], archivos: {
+    'docs/plans/formularios/v7a-modernizacion-visual.md': '## Pantallas',
+    'docs/plans/modernizacion-visual/etapas/v7c-accesos/spec.md': '## Qué leer\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
+  } });
+  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['V7C']);
+  const faltas = await secciones.detectar(ctx);
+  assert.deepEqual(faltas.map(f => f.clave), ['V7C']);
+  assert.match(faltas[0].real, /Pantallas.*Contrato/);
+});

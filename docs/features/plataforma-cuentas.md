@@ -1,8 +1,12 @@
 # Cuentas
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-20
 
 Las cuentas vistas desde Plataforma: listado, ficha, estados y las acciones de suspender, reactivar, cerrar sesiones y dar de baja. El panorama del área está en el [resumen](plataforma.md).
+
+## Consulta y acciones en pantalla
+
+Cuentas y el filtro de operadores comparten la misma lista. El nombre abre un detalle breve con una lectura individual. Desde el detalle se abre la ficha completa. Las acciones de la fila dependen de los permisos, el tipo de cuenta y su estado. La consulta conserva el enmascaramiento del servidor. Volver a Cuentas recupera la búsqueda y los filtros del mismo acceso.
 
 ## Cuentas
 
