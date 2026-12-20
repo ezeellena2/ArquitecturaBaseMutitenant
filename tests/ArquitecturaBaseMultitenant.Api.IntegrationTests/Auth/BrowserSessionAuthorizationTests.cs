@@ -1,14 +1,26 @@
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -161,6 +173,221 @@ public sealed class BrowserSessionAuthorizationTests(ApiFactory factory)
 
         async Task<string?> StatusAsync(string id) =>
             await authorizations.GetStatusAsync(await authorizations.FindByIdAsync(id, ct) ?? throw new InvalidOperationException(id), ct);
+    }
+
+    /// <summary>
+    /// KAN-739: otra pestaña o una copia de la cookie que llega después de «Salir» no vuelve a abrir esa sesión del navegador,
+    /// ni la pública ni la de Plataforma, y el otro dispositivo de la misma cuenta sigue conectado (sin cambiar el sello).
+    /// </summary>
+    [Fact]
+    public Task A_closed_personal_or_business_session_cannot_create_a_new_authorization() =>
+        AssertClosedSessionStaysClosedAsync(Access.Consumer);
+
+    /// <summary>KAN-739: lo mismo con la cookie de Plataforma, que es aparte (ADR 0044).</summary>
+    [Fact]
+    public Task A_closed_platform_session_cannot_create_a_new_authorization() =>
+        AssertClosedSessionStaysClosedAsync(Access.Platform);
+
+    [Fact]
+    public async Task Shortening_new_cookies_keeps_the_logout_for_the_longest_previously_issued_cookie()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var host = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Authentication:Lifetimes:BrowserCookieDays", "1"));
+        using var client = host.CreateClient();
+        await host.Services.SeedDatabaseAsync(ct);
+        var (userId, _) = await CreateUserAsync(host.Services, ct);
+        var session = "prior-cookie-" + Guid.NewGuid().ToString("N");
+        Assert.True((await LogoutAsync(host.Services, userId, session, ct)).IsSuccess);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        Assert.Equal(1, services.GetRequiredService<IOptions<SessionLifetimeOptions>>().Value.BrowserCookieDays);
+        var hash = services.GetRequiredService<ISecureTokenGenerator>().Hash(session);
+        var closure = await services.GetRequiredService<ApplicationDbContext>().ClosedBrowserSessions
+            .SingleAsync(x => x.SessionIdHash == hash, ct);
+        // Otra réplica pudo renovar la cookie por 90 días justo antes del cierre.
+        Assert.Equal(TimeSpan.FromDays(90) + ClosedBrowserSession.RenewalMargin, closure.KeepUntilUtc - closure.ClosedAtUtc);
+    }
+
+    private async Task AssertClosedSessionStaysClosedAsync(Access access)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        await factory.Services.SeedDatabaseAsync(ct);
+        var (userId, stamp) = await CreateUserAsync(factory.Services, ct);
+        var closedSession = "closed-" + Guid.NewGuid().ToString("N");
+        var otherDevice = "other-device-" + Guid.NewGuid().ToString("N");
+
+        var signedOut = await LogoutAsync(factory.Services, userId, closedSession, ct);
+        Assert.True(signedOut.IsSuccess);
+
+        var reopened = await CreateAuthorizationAsync(factory.Services, userId, access, closedSession, stamp, ct);
+        var other = await CreateAuthorizationAsync(factory.Services, userId, access, otherDevice, stamp, ct);
+
+        // La sesión cerrada no crea una autorización nueva: responde como una cookie que ya no vale.
+        Assert.Equal(UserErrors.NotFound.Code, reopened.IsFailure ? reopened.Error.Code : "authorization created");
+        Assert.True(other.IsSuccess, other.IsFailure ? other.Error.Code : null);
+    }
+
+    /// <summary>
+    /// KAN-739: la pestaña B ya validó la cookie y está creando su autorización cuando la pestaña A sale. El cierre espera a
+    /// que B termine y revoca también la autorización nueva, aunque corran en dos copias de la Api.
+    /// </summary>
+    [Fact]
+    public async Task Signing_out_while_another_tab_recovers_the_session_revokes_the_new_authorization()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new CreationGate();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var descriptor = Assert.Single(services, item => item.ServiceType == typeof(IConnectAuthorizationStore));
+            services.Remove(descriptor);
+            services.AddScoped<IConnectAuthorizationStore>(provider => new GatedAuthorizationStore(
+                (IConnectAuthorizationStore)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!), gate));
+        }));
+        using var client = host.CreateClient();
+        await host.Services.SeedDatabaseAsync(ct);
+        var (userId, stamp) = await CreateUserAsync(host.Services, ct);
+        var session = "racing-" + Guid.NewGuid().ToString("N");
+
+        var recovery = CreateAuthorizationAsync(host.Services, userId, Access.Consumer, session, stamp, ct);
+        await gate.Created.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+        var logout = LogoutAsync(host.Services, userId, session, ct);
+        // El cierre espera a la autorización en curso; si no la espera, termina antes y la deja afuera.
+        await Task.WhenAny(logout, Task.Delay(TimeSpan.FromSeconds(1), ct));
+        gate.Release.TrySetResult();
+
+        var created = await recovery;
+        Assert.True((await logout).IsSuccess);
+        if (created.IsSuccess)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var authorizations = scope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var authorization = await authorizations.FindByIdAsync(created.Value, ct);
+            Assert.NotNull(authorization);
+            Assert.Equal(Statuses.Revoked, await authorizations.GetStatusAsync(authorization, ct));
+        }
+    }
+
+    /// <summary>
+    /// KAN-739: una copia de la cookie guardada antes de «Salir» no se renueva ni autentica por las rutas que leen la cookie
+    /// sin crear una autorización (como <c>prompt=login</c>). Si se renovara, seguiría viva cuando la poda borre el cierre.
+    /// </summary>
+    [Fact]
+    public Task A_copy_of_a_closed_public_session_cookie_is_rejected_before_it_is_renewed() =>
+        AssertClosedSessionCookieIsRejectedAsync(Access.Consumer);
+
+    /// <summary>KAN-739: lo mismo con la cookie de Plataforma, que es aparte (ADR 0044).</summary>
+    [Fact]
+    public Task A_copy_of_a_closed_platform_session_cookie_is_rejected_before_it_is_renewed() =>
+        AssertClosedSessionCookieIsRejectedAsync(Access.Platform);
+
+    private async Task AssertClosedSessionCookieIsRejectedAsync(Access access)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+        await factory.Services.SeedDatabaseAsync(ct);
+        var (userId, _) = await CreateUserAsync(factory.Services, ct);
+        var closedSession = "copied-" + Guid.NewGuid().ToString("N");
+        var scheme = BrowserSessionKeys.SchemeFor(access);
+        var cookie = await AgedCookieAsync(factory.Services, userId, scheme, closedSession, ct);
+        Assert.True((await LogoutAsync(factory.Services, userId, closedSession, ct)).IsSuccess);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            "/connect/authorize?client_id=web&response_type=code"
+            + "&redirect_uri=https%3A%2F%2Flocalhost%3A5174%2Fauth%2Fcallback&scope=openid%20profile%20email%20api"
+            + "&code_challenge=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&code_challenge_method=S256&prompt=login&access="
+            + access.ToString().ToLowerInvariant());
+        request.Headers.Add("Cookie", cookie);
+        using var response = await client.SendAsync(request, ct);
+
+        var cookieName = cookie.Split('=', 2)[0];
+        var written = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.Where(value => value.StartsWith(cookieName + "=", StringComparison.Ordinal)).ToArray() : [];
+        // Ninguna cookie renovada para esa sesión: solo, a lo sumo, la que la borra.
+        Assert.All(written, value => Assert.StartsWith(cookieName + "=;", value, StringComparison.Ordinal));
+        Assert.NotEmpty(written);
+    }
+
+    /// <summary>Una cookie firmada del esquema, emitida hace tres cuartos de su vida: el pedido siguiente la renovaría.</summary>
+    private static async Task<string> AgedCookieAsync(IServiceProvider provider, Guid userId, string scheme, string sessionId,
+        CancellationToken ct)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var user = await services.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId.ToString("D"));
+        Assert.NotNull(user);
+        var principal = await services.GetRequiredService<SignInManager<ApplicationUser>>().CreateUserPrincipalAsync(user);
+        var lifetime = TimeSpan.FromDays(services.GetRequiredService<IOptions<SessionLifetimeOptions>>().Value.BrowserCookieDays);
+        var issuedUtc = services.GetRequiredService<TimeProvider>().GetUtcNow() - lifetime * 0.75;
+        var properties = new AuthenticationProperties { IsPersistent = true, IssuedUtc = issuedUtc, ExpiresUtc = issuedUtc + lifetime };
+        properties.Items[BrowserSessionKeys.CookieSessionId] = sessionId;
+        properties.Items[BrowserSessionKeys.StartedAtUtc] = BrowserSessionKeys.FormatStartedAtUtc(issuedUtc.UtcDateTime);
+        var options = services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
+        ct.ThrowIfCancellationRequested();
+        return options.Cookie.Name + "=" + options.TicketDataFormat.Protect(new AuthenticationTicket(principal, properties, scheme));
+    }
+
+    private static async Task<(Guid UserId, string Stamp)> CreateUserAsync(IServiceProvider provider, CancellationToken ct)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var userId = Guid.Empty;
+        var created = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async inner =>
+        {
+            userId = (await services.GetRequiredService<IUserRepository>()
+                .CreateAsync("Ana", "es-AR", "America/Argentina/Buenos_Aires", inner)).Id;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct);
+        Assert.True(created.IsSuccess);
+        return (userId, await services.GetRequiredService<ISignInService>().GetSecurityStampAsync(userId, ct));
+    }
+
+    private static async Task<Result> LogoutAsync(IServiceProvider provider, Guid userId, string sessionId, CancellationToken ct)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        // Salir limpia la continuación de una invitación en la respuesta: la petición es de mentira.
+        services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { RequestServices = services };
+        return await services.GetRequiredService<IConnectLogoutService>()
+            .RevokeAsync(userId, sessionId, authorizationId: null, preserveInvitationContinuation: false, ct);
+    }
+
+    private static async Task<Result<string>> CreateAuthorizationAsync(IServiceProvider provider, Guid userId, Access access,
+        string sessionId, string stamp, CancellationToken ct)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IConnectAuthorizationService>()
+            .CreateAsync(userId, access, null, sessionId, stamp, "web", [Scopes.OpenId], ct);
+    }
+
+    private sealed class CreationGate
+    {
+        public TaskCompletionSource Created { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>Frena la autorización ya creada, con su transacción abierta, hasta que el test la suelta.</summary>
+    private sealed class GatedAuthorizationStore(IConnectAuthorizationStore inner, CreationGate gate) : IConnectAuthorizationStore
+    {
+        public Task<ConnectAuthorizationValidation> LockActiveSessionAsync(Guid userId, Guid? tenantId, string securityStamp,
+            CancellationToken cancellationToken) =>
+            inner.LockActiveSessionAsync(userId, tenantId, securityStamp, cancellationToken);
+
+        public async Task<string> CreateAsync(Guid userId, Access access, Guid? tenantId, string sessionId, string clientId,
+            IReadOnlyCollection<string> scopes, CancellationToken cancellationToken)
+        {
+            var id = await inner.CreateAsync(userId, access, tenantId, sessionId, clientId, scopes, cancellationToken);
+            gate.Created.TrySetResult();
+            await gate.Release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            return id;
+        }
     }
 
     /// <summary>Guarda las lecturas de autorizaciones por organización para comprobar su plan.</summary>

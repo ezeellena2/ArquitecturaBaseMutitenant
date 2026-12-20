@@ -10,6 +10,9 @@ public sealed class SessionLifetimeOptions
 {
     public const string SectionName = "Authentication:Lifetimes";
 
+    /// <summary>También cubre las cookies que otra réplica pudo emitir antes de acortar el plazo.</summary>
+    public const int MaxBrowserCookieDays = 90;
+
     [Range(1, 10)]
     public int AuthorizationCodeMinutes { get; init; } = 5;
 
@@ -19,6 +22,6 @@ public sealed class SessionLifetimeOptions
     [Range(1, 90)]
     public int RefreshTokenDays { get; init; } = 30;
 
-    [Range(1, 90)]
+    [Range(1, MaxBrowserCookieDays)]
     public int BrowserCookieDays { get; init; } = 30;
 }
