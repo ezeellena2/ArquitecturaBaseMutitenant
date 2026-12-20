@@ -44,6 +44,8 @@ Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Applica
 
 **[Comentarios de integraciones](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-10--integraciones).** Dar a la limpieza diaria un ID estable propio y los mismos modos y permisos de las otras limpiezas. Exponerla solo tras separarla del aviso de vencimiento. Conservar el plazo de retención en Configuración de Plataforma. El Centro gestionará la anticipación del aviso como una política independiente editable desde Plataforma.
 
+**[Sesiones de formularios de WhatsApp](2026-12-18-etapa-10-tareas-de-plataforma.md#jp4--job-14--limpieza-de-sesiones-de-formularios-de-whatsapp).** Incluir `whatsapp.flow-session-cleanup` con los mismos modos y permisos de las limpiezas configurables y frecuencia diaria inicial. La programación afecta solo al mantenimiento por lotes. Conservar siempre el procesamiento de respuestas pendientes y la limpieza inmediata al cerrar la respuesta.
+
 Contrato previsto bajo `/api/platform/scheduled-jobs`, con acceso exclusivo de operador y permisos individuales separados para consultar, administrar y ejecutar. Declararlos en catálogo, traducciones y contrato. No usar roles de organización.
 
 | Operación | Efecto y aceptación |

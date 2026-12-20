@@ -25,7 +25,7 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de los jobs 7 a 10. Separar los avisos de credenciales por vencer de la limpieza de comentarios del job 10. La programación de los avisos pasará al Centro de avisos y comunicaciones. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
+**Decisión JP1.** El operador puede pausar, reprogramar o ejecutar a mano con confirmación las limpiezas de los jobs 7 a 10 y 14. Separar los avisos de credenciales por vencer de la limpieza de comentarios del job 10. La programación de los avisos pasará al Centro de avisos y comunicaciones. Listar las tareas protegidas instaladas en solo lectura con el motivo de la restricción. El plazo de conservación del Outbox se edita por separado en Configuración de Plataforma. Cambiarlo no otorga control sobre la ejecución de la limpieza.
 
 **Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
@@ -50,7 +50,7 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 | Grupo | Condiciones de operación |
 |---|---|
 | Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
-| Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9) y comentarios de integraciones (job 10) | Tras separar las responsabilidades, permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
+| Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Tras separar las responsabilidades, permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Definir plazo y frecuencia con JP1. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | WhatsApp, avisos de presupuesto y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
@@ -176,6 +176,14 @@ Retirar el barrido de `whatsapp.broadcast` siguiendo [J12.1–J12.6](2026-12-15-
 ### JP4 · Job 13 · Retiro de formularios en WhatsApp
 
 Retirar el barrido de `whatsapp.flow-deprecation` según [J13.1–J13.5](2026-12-15-etapa-10-mensajeria.md#job-13--retiro-de-formularios-en-whatsapp). Mantenerlo protegido hasta probar la recuperación por RabbitMQ. Antes del corte verificar que ni el retiro en Meta ni la limpieza de sesiones (`whatsapp.flow-session-cleanup`) perjudiquen respuestas recibidas a tiempo. La limpieza conserva su calendario independiente.
+
+### JP4 · Job 14 · Limpieza de sesiones de formularios de WhatsApp
+
+**Decisión aprobada, pendiente de implementación.** Mantener `whatsapp.flow-session-cleanup` en Hangfire. Pasar de cada hora a una vez al día por defecto. En Plataforma permitir cambiar frecuencia, días, hora y zona, previsualizar la próxima ejecución, ejecutar a mano con confirmación, desactivar y reactivar. Advertir que al espaciar o apagar la tarea se conservan datos sensibles por más tiempo. La pausa solo afecta al lote. Mantener la limpieza inmediata al cerrar cada respuesta y las obligaciones de privacidad.
+
+En `WhatsAppFlowSessionCleanupJob` conservar lotes de 100, exclusión entre réplicas y alcance por organización, incluidas las suspendidas o cerradas. Borrar solo las opciones y ubicaciones temporales cuando sea seguro. Conservar la sesión y el registro de Formularios. Aplicar la [protección de respuestas del job 13](#jp4--job-13--retiro-de-formularios-en-whatsapp) en la selección y antes de borrar bajo bloqueo. Ni la falta de vínculo con la sesión ni un día adicional bastan para descartar una respuesta a tiempo aún en cola, en captura, con archivos o reintentos. Resolver el ingreso simultáneo sin sondeos ni consultas por sesión.
+
+Probar en `BackgroundCatalogTests` y `WhatsAppFlowSessionRetentionTests` el calendario, pausa, ejecución manual, reactivación con acumulación y dos réplicas. Intercalar una limpieza entre recepción y captura, incluso tras 24 horas, con catálogo, ubicación y adjuntos. Exigir una única respuesta registrada y limpieza posterior sin afectar otras organizaciones. Medir capacidad diaria y demora hasta liberar datos.
 
 ### JP4 · Retención del transporte
 
