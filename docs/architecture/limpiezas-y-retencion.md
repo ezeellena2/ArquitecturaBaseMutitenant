@@ -21,7 +21,7 @@ Las tablas muestran los **valores iniciales** con los módulos instalados. Para 
 | Contadores de cuotas que ya salieron de su ventana de uso | Al minuto 35 de cada hora, `rate-limit.counter-cleanup` elimina vencidos en PostgreSQL. Hasta 50 lotes de 1.000 globales y otro tanto por organización afectada. A las 03:10, la limpieza de identidad elimina también contadores horarios de mensajes anteriores a 25 horas, de a 500. | Crecen las tablas de contadores, sobre todo si se está usando la base como respaldo de Redis. |
 | Claves que impiden repetir una operación al reenviar un pedido | Al minuto 40 de cada hora, `idempotency.cleanup` revisa las claves comunes, con 24 horas de validez inicial, y los vínculos durables, con 30 días de retención. Hasta 100 lotes de 5.000 por ámbito. | Se acumulan claves viejas. Acortar la ventana sin revisar los reintentos puede permitir efectos repetidos. |
 | Historial de correos y WhatsApp de la cola de salida | A las 03:30, `messaging.outbox-retention` toma de a 100 envíos terminados hace más de 30 días según fecha de envío o creación. Excluye reservas activas, reintentos pendientes y referencias de invitaciones protegidas. Antes de borrar consolida el resultado en el área correspondiente. | Si falla la consolidación, conserva las filas afectadas. Un resultado incierto requiere comprobar la entrega antes de reenviar. |
-| Avisos de vencimiento y devoluciones de integraciones | A las 03:30, `integrations.expiry` busca credenciales dentro de la ventana de aviso de 7 días, de a 100. Además purga devoluciones antiguas, con 90 días iniciales, de a 1.000. | Puede llegar tarde el aviso y quedar historial viejo. Renovar la credencial es una operación aparte. |
+| Avisos de vencimiento y devoluciones de integraciones | A las 03:30, `integrations.expiry` busca credenciales dentro de la ventana de aviso de 7 días, de a 100. Además purga devoluciones antiguas, con 90 días iniciales, de a 1.000. | Puede faltar el aviso en vivo y quedar historial viejo. La campana calcula el vencimiento al leer, así que lo muestra igual. Renovar la credencial es una operación aparte. |
 
 ## 3. WhatsApp, Formularios y Asistente
 
@@ -39,10 +39,10 @@ Supongamos que se elimina un documento de un formulario. Para saber por qué tod
 
 1. El módulo libera su referencia. Mientras el archivo conserve un uso válido, hay que preservarlo.
 2. Cuando queda liberado, se pide su eliminación en la cola `files` de [RabbitMQ](rabbitmq.md). El consumidor verifica qué archivos del lote siguen liberados, borra cada original y su miniatura si existe, y después elimina los registros que completó. Si falla un archivo, los demás pueden terminar.
-3. Si falla el almacén, el transporte reintenta el mensaje. Aparte, cada hora al minuto 08, `files.safety-net` vuelve a encolar archivos liberados hace más de una hora cuyo próximo intento ya venció. Revisa hasta 20 páginas de 100 por ámbito. El décimo y último rescate de un archivo genera una advertencia. Si sigue sin borrarse, requiere revisión manual.
+3. Si falla el almacén, el transporte reintenta el mensaje. Aparte, cada hora al minuto 08, `files.safety-net` vuelve a encolar archivos liberados hace más de una hora cuyo próximo intento ya venció, siempre que no tengan historial de borrado o que su último intento haya fallado. Un borrado reservado o en revisión no se rescata. Revisa hasta 20 páginas de 100 por ámbito. El décimo y último rescate de un archivo genera una advertencia. Si sigue sin borrarse, requiere revisión manual.
 4. El mismo trabajo revisa el diario de archivos escritos hace más de 24 horas cuya confirmación faltó. Comprueba referencias en el ámbito dueño. Si el archivo sigue en uso, confirma el registro del diario. Si quedó huérfano, lo borra.
 
-Por ejemplo, un archivo liberado a las 10:20 puede borrarse enseguida. Si se pierde el pedido, a las 11:08 todavía no cumple una hora. La primera revisión horaria que puede rescatarlo es la de las 12:08.
+Por ejemplo, un archivo liberado a las 10:20 puede borrarse enseguida. Si el pedido se pierde antes de registrar un intento, a las 11:08 todavía no cumple una hora. La primera revisión horaria que puede rescatarlo es la de las 12:08. Si quedó reservado o en revisión, requiere conciliación manual.
 
 ## 5. Historial técnico y copias de seguridad
 

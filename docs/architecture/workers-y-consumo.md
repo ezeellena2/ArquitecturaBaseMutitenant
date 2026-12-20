@@ -25,7 +25,7 @@ Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos 
 |---|---:|---:|
 | Horarios previstos entre todas las copias | 1.086 | 1.086 |
 | Pasadas de difusiones incluidas en esos horarios | 288 | 288 |
-| Pasadas de recuperación general incluidas en esos horarios | 96 | 96 |
+| Pasadas de recuperación general incluidas en esos horarios | 0 | 0 |
 | Pasadas programadas para rescatar turnos de WhatsApp o descargas de chat | 0 | 0 |
 | Búsquedas SQL periódicas del transporte en colas vacías | 0 | 0 |
 
