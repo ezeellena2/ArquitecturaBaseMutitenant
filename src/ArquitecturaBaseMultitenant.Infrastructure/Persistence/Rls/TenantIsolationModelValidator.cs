@@ -62,6 +62,9 @@ internal static class TenantIsolationModelValidator
         }
     }
 
+    // Las sesiones del navegador: la de Plataforma (E9) y los cierres de «Salir» (KAN-739), globales como la cuenta.
+    private static readonly HashSet<Type> BrowserSessionTypes = [typeof(PlatformSession), typeof(ClosedBrowserSession)];
+
     private static bool IsKnownGlobal(Type type) =>
         type == typeof(DataProtectionKey) ||
         type == typeof(ApplicationUser) ||
@@ -73,7 +76,7 @@ internal static class TenantIsolationModelValidator
         type == typeof(PlatformAuthenticator) ||
         type == typeof(PlatformRecoveryCode) ||
         type == typeof(PlatformFactorChallenge) ||
-        type == typeof(PlatformSession) ||
+        BrowserSessionTypes.Contains(type) ||
         type == typeof(PlatformFactorOperation) ||
         type == typeof(PlatformDurableIdempotencyBinding) ||
         type == typeof(PlatformStoredFile) ||

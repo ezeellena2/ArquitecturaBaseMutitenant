@@ -1,9 +1,14 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Identity.OpenIddict;
@@ -12,6 +17,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Identity.OpenIddict;
 internal sealed class TokenRevoker(
     IOpenIddictAuthorizationManager authorizations,
     IOpenIddictTokenManager tokens,
+    IClosedBrowserSessionRepository closedSessions,
+    ISecureTokenGenerator hashes,
+    IOptions<SessionLifetimeOptions> lifetimes,
+    TimeProvider timeProvider,
     ApplicationDbContext context) : ITokenRevoker
 {
     internal const string AccessProperty = "access";
@@ -38,11 +47,25 @@ internal sealed class TokenRevoker(
         await tokens.RevokeBySubjectAsync(subject, cancellationToken);
     }
 
-    public Task RevokeSessionAsync(Guid userId, string sessionId, CancellationToken cancellationToken)
+    /// <summary>
+    /// KAN-739: además de revocar, deja la sesión del navegador cerrada hasta que vence su última cookie. Toma el mismo lock
+    /// que la creación de una autorización (<c>ConnectAuthorizationService</c>), antes de buscar las de la sesión: una
+    /// autorización en curso termina primero y entra en la revocación, o espera y ve el cierre. El sello de la cuenta no
+    /// cambia, así que los demás dispositivos siguen conectados (ADR 0044).
+    /// </summary>
+    public async Task RevokeSessionAsync(Guid userId, string sessionId, CancellationToken cancellationToken)
     {
         context.RequireTransaction();
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        return RevokeMatchingAsync(authorizations.FindBySubjectAsync(userId.ToString("D"), cancellationToken),
+        var sessionIdHash = hashes.Hash(sessionId);
+        await closedSessions.LockAsync(sessionIdHash, cancellationToken);
+        if (!await closedSessions.IsClosedAsync(sessionIdHash, cancellationToken))
+        {
+            closedSessions.Add(ClosedBrowserSession.Close(sessionIdHash, timeProvider.GetUtcNow().UtcDateTime,
+                TimeSpan.FromDays(lifetimes.Value.BrowserCookieDays)));
+        }
+
+        await RevokeMatchingAsync(authorizations.FindBySubjectAsync(userId.ToString("D"), cancellationToken),
             properties => HasValue(properties, ConnectAuthorizationStore.SessionIdProperty, sessionId),
             cancellationToken);
     }

@@ -2,6 +2,7 @@
 # «pendiente» solo baja (docs/rules/persistencia-ef.md). Las tablas con datos personales ya están en PersonalDataPurgeTests.
 engagement.WhatsAppConversationLinks | pendiente
 engagement.WhatsAppLinkedMessages | pendiente
+identity.ClosedBrowserSessions | purga: IdentityRetentionJob | al vencer la última cookie de la sesión cerrada (KAN-739)
 identity.ConsumerDataRetentions | pendiente
 identity.IntegrationCredentialSecrets | pendiente
 identity.MemberAccessRoles | pendiente
