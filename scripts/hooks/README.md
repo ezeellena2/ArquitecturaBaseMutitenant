@@ -24,6 +24,14 @@ pwsh scripts/hooks/instalar.ps1
 Activa los hooks en el back y en el front si está al lado. Con `pwsh scripts/hooks/instalar.ps1 -SoloHooks` solo activa los hooks. Sin ese parámetro registra además la tarea programada
 «ArquitecturaBase · sincronizar main», que corre `sincronizar-main.sh` cada 15 minutos en el back y en el front.
 
+## Limpieza de las copias locales en Windows
+
+La tarea independiente `ArquitecturaBase · limpiar .local` corre a las 04:10 con la sesión de Windows abierta. Si la PC está apagada, se ejecuta cuando vuelve a estar disponible. Usa Python 3.12 o superior para Windows con `psutil` y el Node del proyecto. No se instala con los hooks.
+
+Desde el back, `python -B scripts/hooks/limpiar_local.py` muestra qué se puede quitar. Con `--aplicar` elimina las salidas de .NET 10 y las dependencias npm del front en copias sin cambios durante 48 horas. También limpia logs sueltos de etapas, bloques y verificaciones después de siete días.
+
+La limpieza consulta la fila, las reservas y los procesos. Omite las copias con enlaces, las áreas de coordinación y las entregas. Para proteger una copia entre sesiones, creá un archivo vacío `.conservar` en su raíz. No elimina repositorios, parches ni respaldos. Las pruebas usan carpetas temporales y se corren con `python -B scripts/hooks/test_limpiar_local.py`.
+
 ## Lo que no cubre
 
 - Un commit armado con un índice propio (`git commit-tree` y `git update-ref`) no pasa por los hooks: lo sube la tarea
