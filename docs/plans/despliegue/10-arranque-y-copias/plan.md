@@ -114,4 +114,4 @@ Además de las del plan y de [Borde §5](../10-borde-y-bots/plan.md#5-antes-del-
 
 ## 7. Costo estimado
 
-Central US, precios públicos de Azure consultados el 2026-12-12: PostgreSQL B1ms con 32 GB ≈ 18 USD; la Api en ACA (1 vCPU, 2 GiB, una copia siempre) ≈ 24 USD quieta y ≈ 79 USD siempre activa; Redis ≈ 6 a 20 USD; Blob, Log Analytics y el registro de imágenes, unos pocos dólares. **Total: unos 45 a 110 USD por mes.** B2s suma la diferencia de la base. En I1 medir si Hangfire, las comprobaciones de salud y el tráfico de conexión mantienen la copia «activa». Se confirma con la cotización de P1, antes de crear recursos.
+Usar el [presupuesto de inicio](../../../despliegue/azure.md#presupuesto-de-inicio-pendiente-de-aprobación) con la VM privada de RabbitMQ y las diez familias. La estimación previa de Central US omitía el broker. En I1 medir si Hangfire, las comprobaciones de salud, los envíos y el tráfico de conexión mantienen la copia activa. Probar el [reparto de capacidad](../../../despliegue/azure.md#propuesta-de-ensayo-para-b6-b7-e-i1) durante la convivencia. Confirmar la cotización de P1 antes de crear recursos.

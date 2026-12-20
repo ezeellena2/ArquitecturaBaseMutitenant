@@ -8,16 +8,46 @@ El objetivo es una sola imagen con la Api y el front en Azure Container Apps, co
 
 | Pieza | Decisión |
 |---|---|
-| Cómputo | Azure Container Apps, consumo, con una copia mínima siempre activa. La región (Brazil South por cercanía o East US 2 por precio) se confirma con la cotización y con que la región ofrezca PostgreSQL B1ms en la suscripción. |
-| Base | Azure Database for PostgreSQL Flexible Server 18, B1ms con 32 GB y backup automático. Antes, probar ICU `es-AR`. |
+| Cómputo | Azure Container Apps en consumo, con una copia mínima siempre activa. Priorizar East US 2 por costo. Confirmar latencia desde Argentina, residencia de datos, disponibilidad y cotización. |
+| Base | Azure Database for PostgreSQL Flexible Server 18 con respaldo automático. Revisar el perfil B1ms inicial frente a propósito general con carga real. Antes, probar ICU `es-AR`. |
+| RabbitMQ | Una VM privada de 2 vCPU dedicada al broker y las diez familias del [inventario](../architecture/trabajos-de-fondo.md#2-mensajes). Los consumidores arrancan en la API. |
 | Caché | Redis en una Container App interna del mismo entorno, sin puerto en Internet, con contraseña, `noeviction` y sin TLS. |
-| Archivos | Azure Blob Hot LRS, privado. |
+| Archivos | Azure Blob privado compartido, con claves opacas. Inventario, exportación, recuperación y borrado por organización y función según vínculos y permisos. Comparar Hot LRS con ZRS. |
 | Dominio | Propio, con DNS en Cloudflare y el proxy prendido; certificado comodín en el origen. |
-| Correo | El SMTP de Gmail, hasta lanzar un producto. |
+| Correo | Servicio transaccional con dominio verificado desde el primer cliente. |
 | WhatsApp | Prendido en producción, con una app de Meta y un número propios. |
 | Repos | Públicos: `main` protegida (PR aprobado y CI en verde) y producción pide aprobación en el environment de GitHub. |
 
-Costo estimado: unos 45 a 110 USD por mes, a confirmar con la cotización.
+## RabbitMQ y capacidad de salida
+
+**Elección para el primer despliegue (20/12/2026).** Producción con clientes desde el inicio, aceptando interrupciones ante fallas. Preparar RabbitMQ 4.4 en una VM sin IP pública, con AMQPS, disco de datos persistente y monitoreo de memoria, espacio libre, latencia de disco y antigüedad del trabajo vencido. Usar un espacio virtual por ambiente y origen operativo. Verificar rutas, permisos y consumidores reales antes de admitir tráfico. Con todos los módulos se esperan diez colas principales, diez de fallidos y dos auxiliares de `work`. No se multiplican por acceso ni por cliente.
+
+Un nodo puede quedar fuera de servicio. Las 2 vCPU son un punto de partida para carga baja, por debajo de los [cuatro núcleos recomendados](https://www.rabbitmq.com/docs/production-checklist). B11 e I1 deben comprobar el margen y la [recuperación de mensajes](base-de-datos.md#pérdida-de-las-colas-con-publicaciones-confirmadas) con pérdida total del broker, entregas diferidas y envíos sin confirmar. Si el nodo no alcanza, redimensionar. Si se necesita tolerar la caída de uno, evaluar tres nodos en zonas distintas y tres miembros por cola quorum.
+
+### Propuesta de ensayo para B6, B7 e I1
+
+Hoy `outbox` despierta el despacho de correo y WhatsApp. Cada copia espera una llamada antes de tomar la siguiente en [OutboxDrain](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/OutboxDrain.cs). La [rotación vigente](../decisions/0066-lo-que-no-se-sabe-si-salio.md) elige primero respuestas y después avisos. Una entrega lenta ya iniciada puede demorar a los demás.
+
+Probar reservas independientes **dentro de la misma familia**. Los valores ilustran una prueba con diez llamadas externas simultáneas entre todas las copias. No son topes aprobados ni corresponden a núcleos o conexiones del broker.
+
+| Clase | Ejemplos | Lugares | Máximo por grupo |
+|---|---|---:|---:|
+| Seguridad | Códigos, verificaciones, recuperación | 2 | 1 |
+| Atención | Respuesta del operador, bot y confirmación interactiva | 4 | 2 |
+| Avisos | Avisos operativos, invitaciones con cuota protegida y alertas | 2 | 1 |
+| Campañas | Difusiones y comunicaciones masivas | 2 | 1 |
+
+- Clasificar desde la operación autorizada antes de encolar. Mantener `Reply` y `Notice` y el orden por destino. La clase expresa qué capacidad puede usar cada entrega. Una respuesta elegible va primero cuando compite por el mismo recurso. Revisar la convivencia con lectores anteriores antes de activar la clasificación.
+- Rotar por organización entre grupos elegibles de cada clase. Todas las empresas, operadores y campañas de una organización comparten su tope. En el espacio personal repartir por cuenta y, antes del ingreso, por identificador opaco bajo las cuotas de identidad. Separar el trabajo general de Plataforma. La clave de reparto nunca concede acceso.
+- Reservar simultaneidad y ritmo por canal, remitente y cuota real del proveedor. En el primer ensayo las campañas no toman capacidad protegida aunque quede libre. Limitar la preparación por páginas y las reservas futuras de una campaña. Si el proveedor comparte un único cupo agotado, hacen falta cuotas o remitentes independientes para garantizar la separación.
+- Verificar la reserva global al reclamar el trabajo en una transacción breve. Despertar el despacho ante altas, liberaciones y vencimientos conocidos. Evitar sondeo y esperas de red con una conexión a PostgreSQL ocupada. Revalidar permisos, consentimiento, canal y vigencia antes de enviar. Si el proveedor pudo aceptar el envío, conciliar antes de repetirlo.
+- Comparar con y sin una difusión de 100.000 destinatarios, con proveedores simulados, dos revisiones, varias empresas de A, chat y campaña de B, código personal y alerta de Plataforma. Medir por separado espera interna y demora del proveedor. Ensayar un aumento máximo del 20 % del P95 de espera interna de seguridad y atención de terceros, además de sus plazos funcionales. Verificar progreso de cada grupo elegible, orden dentro del chat y cero cruces o efectos duplicados. Repetir el caso con cuotas agotadas, caída de Redis y reinicio tras aceptación incierta. Contrastar con `OutboxReservationTests`, `OutboxClaimVolumeTests` y `OutboxLeaseTests`.
+
+### Presupuesto de inicio pendiente de aprobación
+
+Estimación del 20/12/2026 con [tarifas públicas de Azure](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices) en East US 2. Una D2as v5 Linux a USD 0,086/h durante 730 horas y discos P4 y P6 suma **USD 76,86 al mes**. Revisar IOPS, respaldo y guardias antes del alta. Para el conjunto se evalúan USD 300–400 al mes. El máximo vigente de USD 150 y los [objetivos de recuperación y capacidad](../operations/auditoria-tecnica.md#límites-aprobados) requieren revisión antes de contratar.
+
+El modelo de referencia da **USD 372–411 al mes** según se facture activa la API del 30 al 100 % del tiempo. Incluye la VM, una API de 1 vCPU y 2 GiB, PostgreSQL GP Ddsv5 de 2 vCPU y 64 GB sin réplica de espera, Redis interno, 50 GB de Blob ZRS, análisis de 10 GB, 50 GB de salida, dos GB de logs, un millón de solicitudes, registro de imágenes y USD 70 de previsión sin cotizar para red, alertas, respaldos y picos. Excluye impuestos, guardias, ambientes adicionales, dominios, IA, correo y Meta. Medir el efecto del nuevo paralelismo sobre la facturación de la API.
 
 ## Los pasos planeados
 
