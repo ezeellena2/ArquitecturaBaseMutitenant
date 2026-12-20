@@ -23,7 +23,11 @@ Una campaña con WhatsApp abre el envío original y respeta el estado de ese nú
 
 ## Pantallas
 
-**Presentación vigente.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 36–38 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–3 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-WhatsApp`, `V3D-Estado`, `V3D-Conversacion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
+**Alcance visual del 20/12 · [AV-07B](#aceptación-de-contrato) · F1–F3.** 36–38. En el editor de aviso puntual ofrecer WhatsApp de la organización solo si es elegible. Mostrar plantilla e idioma, omisión por canal no disponible y resultado incierto. Abrir la conversación únicamente con autorización vigente. Separar el uso del canal para entregar del alta asistida de N9. [Criterio de Diseño](../../diseno/general.md#avisos-puntuales-internos).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-WhatsApp`, `NA-Entrega`. `avisos` con `NA-Crear`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. El envío por WhatsApp sigue siendo distinto del ingreso conversacional.
+
+**Presentación de base.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 36–38 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–3 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-WhatsApp`, `V3D-Estado`, `V3D-Conversacion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n07-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n07-telefono.json).
 
@@ -118,6 +122,8 @@ Relacionar emisor y efecto con la difusión o mensaje original. El módulo comer
 Extender D6 al número propio autorizado. Correlacionar esperas y difusiones con E10, incluido «No avisar». Mantener separado el contacto de seguridad de Identidad. No crear una segunda agenda o ruta de proveedor.
 
 **Prueba y resultado exigido.** Sin plantilla, sin vínculo o sin módulo, explicar la omisión. Cancelar una espera al atender y reentregar la referencia antigua. Comparar ambos accesos a la difusión, una sola entrega. Un resultado incierto impide sustitución.
+
+**Comprobación visual.** Retirar el número o la plantilla antes de la salida. Respetar «No avisar» en esperas de E10. Mostrar una sola entrega aun cuando exista evidencia en ambas vistas.
 
 ## Qué verificar al arrancar
 

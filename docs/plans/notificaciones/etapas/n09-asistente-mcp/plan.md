@@ -88,11 +88,13 @@ El catálogo de Integraciones permanece neutral. El módulo dueño aporta la acc
 
 ## Front
 
+**AV-09C · F1–F3.** Aplicar los [cambios de Diseño](../../diseno/general.md#creación-asistida) y la [prueba de la spec](spec.md#aceptación-de-contrato) en las tareas indicadas. Aplicar [NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) en los pares indicados en [Pantallas](spec.md#pantallas) y conservar la base en lo demás.
+
 Referencia real para estructura y estados en `src/shared/assistant-actions/AssistantProposalDialog.tsx`. El detalle funcional de cada fila está en [Pantallas](spec.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
 |---|---|---|---|
-| Pendiente · F1 (R) | K1 | `NT-Asistente` · `V3D-Asistente` → `src/modules/assistant/components/AutomationProposal.tsx` | `AutomationProposal.test.tsx` · En móvil regresar al chat tras cancelar. Una referencia ambigua exige elegir entre opciones autorizadas. No sustituir una autorización vencida con texto del modelo. |
+| Pendiente · F1 (R) | K1 | `NT-Asistente` · `V3D-Asistente` → `src/modules/assistant/components/AutomationProposal.tsx` | `AutomationProposal.test.tsx` · Reutilizar AssistantActionCard. Resolver ambigüedad, confirmar el alta y releer el borrador inactivo. En móvil volver al chat al cancelar. Distinguir alta directa en WhatsApp de prueba reforzada. Una identidad vencida bloquea el guardado. |
 | Pendiente · F2 (R) | F1 | `NT-Integraciones` · `V3D-Mandato` → `src/modules/automations/pages/ExecutionMandatesPage.tsx` | `ExecutionMandatesPage.test.tsx` · En móvil mostrar límites antes de confirmar. Una credencial revocada aparece inactiva. No mostrar claves ni permitir que una integración apruebe su mandato. |
 | Pendiente · F3 (R) | F2 | `NT-Ejecucion` · `V3D-Ejecucion` → `src/modules/automations/pages/ExecutionRequestsPage.tsx` | `ExecutionRequestsPage.test.tsx` · En teléfono repetir una solicitud perdida devuelve el mismo recibo. Sin mandato o revisión válida no se ofrecen destinatarios alternativos. |
 

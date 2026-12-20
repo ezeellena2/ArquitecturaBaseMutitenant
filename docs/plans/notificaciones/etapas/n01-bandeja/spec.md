@@ -23,7 +23,11 @@ Una persona que vuelve a la misma organización conserva su cuenta y comienza ot
 
 ## Pantallas
 
-**Presentación vigente.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 01–03 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Bandeja`, `V3B-Preferencias`, `V3B-Abrir` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
+**Alcance visual del 20/12 · [AV-01C](#aceptación-de-contrato) · F1–F3.** 01–03. Desde V2G y D65–68, separar lectura, guardado y retorno al origen. Conservar grupo y filtros al volver. Para Formularios usar G086 y los pares V4D-Campana y LC3-V4D-Campana. El dato retirado o ajeno desaparece sin revelar asunto ni convertir la lectura en decisión. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Campana`, `NA-Forms`, `NA-Baja`, `NA-Cuenta`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. E10 conserva la política de baja y la fecha de la cuenta.
+
+**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 01–03 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Bandeja`, `V3B-Preferencias`, `V3B-Abrir` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n01-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n01-telefono.json).
 
@@ -131,6 +135,8 @@ El vínculo opaco no contiene asunto, URL arbitraria ni autorización. Antes de 
 Proyectar solo hechos autorizados por E10. Separar lectura de una entrada, confirmación de recepción y cierre. El aviso de seguridad conserva sus destinos aun si se revocaron sesiones.
 
 **Prueba y resultado exigido.** Cruzar una solicitud iniciada por Plataforma, cancelación y nueva solicitud con igual fecha. La referencia anterior queda inválida. Revocar el período laboral oculta la proyección y sus contadores sin generar envíos.
+
+**Comprobación visual.** Abrir S-082 desde la campana, retirar el acceso y volver con foco seguro. Probar el historial protegido de baja sin sesión válida y sin exponer contactos. Los acuses de avisos puntuales se agregan en N4.
 
 ## Qué verificar al arrancar
 

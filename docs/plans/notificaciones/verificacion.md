@@ -124,10 +124,10 @@ Hay 40 casos con resultado exigido. Los 27 de fase 4 conservan sus identificador
 
 ### Cómo llevar cada caso a pruebas
 
-1. **K0.** Contrastar el contrato, los datos migrados y el estado del módulo con lo que realmente quedó en el corte anterior. Registrar desvíos técnicos en el plan. Las 280 operaciones son inventario propuesto. N0 comprueba las claves N y las parejas NT mediante ausencias y cruces deliberados, incluso si el detector reconoce el índice vigente.
+1. **K0.** Contrastar el contrato, los datos migrados y el estado del módulo con lo que realmente quedó en el corte anterior. Registrar desvíos técnicos en el plan. Las 280 operaciones son inventario propuesto. N0 comprueba las claves N y las parejas NT, V3 y NA mediante ausencias y cruces deliberados, incluso si el detector reconoce el índice vigente.
 2. **K1.** Cada caso aporta entrada válida y rechazo con el mismo recurso. Anotar precondición, actor y acceso, versión, reloj, política, dependencia ausente y estado observable después. Para HTTP incluir también el ejemplo 4xx o 503 autorizado con código y traceId. Para protocolo técnico comprobar el acuse seguro. Para N0 usar muestras positivas y defectuosas de los lectores.
 3. **Back.** Probar en la tarea dueña el cambio de estado y su ausencia cuando se rechaza. Consultar el origen y el destino con el rol de ejecución. Comparar efecto, aceptación, costo, auditoría segura y trabajo recuperable. Repetir con el mismo identificador en otra réplica. Para permisos incluir acceso ajeno, período anterior y revocación entre llamadas.
-4. **Front.** Cubrir éxito, ausencia, respuesta parcial, conflicto, navegación atrás y pérdida de acceso donde correspondan. Comprobar teclado, foco tras cierre, lector de pantalla, textos es/en, cuatro marcas y los dos tamaños aprobados. Verificar también quiebre a 768 y desborde a 320 sin cambiar la aprobación de diseño. En N0 se prueban lectores y selección de galería.
+4. **Front.** Cubrir éxito, ausencia, respuesta parcial, conflicto, navegación atrás y pérdida de acceso donde correspondan. Comprobar teclado, foco tras cierre, lector de pantalla, textos es/en, cuatro marcas y los dos tamaños aprobados. Verificar también el cambio de navegación entre 767 y 768 y el desborde a 320 sin cambiar la aprobación de diseño. En N0 se prueban lectores y selección de galería.
 5. **Salida.** Un control defectuoso que queda verde, un cruce de acceso, una entrega repetida o una baja ignorada impiden cerrar la tarea. Una integración sin certificación real conserva esa validación pendiente. Ejecutar las suites y la verificación de la etapa una sola vez en su hito correspondiente.
 
 ## Cómo correr cada etapa
@@ -145,3 +145,21 @@ Hay 40 casos con resultado exigido. Los 27 de fase 4 conservan sus identificador
 - En cada etapa aplicar los [casos de creación](creacion-asistida.md#casos-para-verificar), [entrega](entrega-programada.md#ejemplos-y-controles-de-salida) y [publicación](reglas-y-avisos.md#d7--qué-cambia-para-los-casos-abiertos) que le correspondan. Repetir con permiso revocado, empresa ajena, dos réplicas, dos versiones y módulo ausente. Comprobar que simular no escribe trabajo ni consume cupo de envío. Un canal sin certificación queda inhabilitado y se registra por separado.
 - Mantener como regresión la campana y SSE con `NotificationServiceTests`, `NotificationSourceTests`, `NotificationsTests`, `LiveNoticesMultiCopyTests`, `NotificationBell.test.tsx` y `NotificationsPage.test.tsx`. Revisar los riesgos existentes de telemetría (KAN-81), relectura (760/761), drenaje (764), equipo (531), presupuesto (826), reactivación (825), aprobación y demora (830/849) y carga de WhatsApp (860) en sus áreas, sin duplicar tareas.
 - Con cada función verificada actualizar la ficha, la matriz y el manual Mintlify desde `docs/manual/identidad/avisos.mdx`. Documentar por acceso cómo crear, simular, recibir, reconocer y diagnosticar, con permisos, estados y errores reales. Comprobar menú, enlaces, `docs-site.yml` y las páginas publicadas en el cierre correspondiente. No anunciar funciones pendientes.
+
+## Control de las vistas y variantes
+
+**Diseño aprobado el 20/12/2026.** Cotejar el [inventario NA-Revision](diseno/general.md#inventario-visual-aprobado) y sus ocho recorridos. El control de Diseño abarcó 820 renderizados, con las vistas iniciales en las cuatro marcas y los estados específicos en Genérico. Se probaron las acciones principales, teclado, foco y apertura de los recorridos con datos simulados. Quedan para la aplicación el dispositivo físico, lector de pantalla, zoom nativo, traducción integral y los casos funcionales de permisos, concurrencia y entregas.
+
+Aplicar los [tres recorridos](trazabilidad.md#recorridos-visuales-acordados) a cada pareja nueva y los controles siguientes a las vistas existentes. Distinguir la revisión de la maqueta de la verificación de la aplicación. Conservar los siete circuitos transversales y los diez casos integrales.
+
+| Etapa y caso | Comprobación por diferencia |
+|---|---|
+| N0 · AV-00E | Con referencias ficticias, denegar un par incompleto o un nombre de propuesta sin tablero aprobado. |
+| N1–N3 · AV-01C, AV-02C, AV-03C | Campana, G086, vuelta segura, regla institucional frente a personal, causas agrupadas y fecha conservada. |
+| N4–N6 · AV-04C, AV-05C, AV-06C | Distinguir aviso interno, boletín y campaña. Probar cambio de audiencia, baja protegida, pérdida de autorización y cancelación parcial. |
+| N7–N8 · AV-07B, AV-08C | Origen registrado, número propio, plantilla retirada, cambio de empresa, cobertura desconocida, hora repetida y silencio por canal. |
+| N9 · AV-09C | Comprobar creación y relectura por entrada. La derivación al portal no acredita un alta directa por WhatsApp. |
+| N10–N11 · AV-10C, AV-11C | Diferenciar lectura incompleta de ausencia. Descartar una banda sin alterar lectura ni acuse. |
+| N12 · AV-12C | Repetir el recorrido de incidencias en ambos accesos, con toma concurrente, revocación y cierre en origen. Probar guardia en Plataforma sin Automations del cliente. |
+
+Aplicar los [criterios de entrega de Diseño](diseno/general.md#entrega-de-diseño) a cada cambio. Al revisar cada pareja comprobar actor, alcance, fuente, alternativa móvil y retorno. Conservar las parejas aprobadas y revisar por separado cualquier diferencia posterior. Evitar recapturar pantallas intactas.

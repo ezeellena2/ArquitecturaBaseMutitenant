@@ -23,7 +23,11 @@ Un proveedor demora la respuesta mientras otro proceso intenta recuperar el trab
 
 ## Pantallas
 
-**Presentación vigente.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 10–14 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Resumen`, `V3B-Entregas`, `V3B-Diagnostico`, `V3B-Revision`, `V3B-Remitentes` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
+**Alcance visual del 20/12 · [AV-03C](#aceptación-de-contrato) · F1–F4.** 10–13. Distinguir resumen, entrega, diagnóstico y revisión manual. S-082 muestra tres causas autorizadas y una comunicación compatible por canal. La condición del supervisor conserva su escalamiento. Diferenciar aceptación, lectura, omisión, sustitución e incertidumbre sin mostrar el transporte interno. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Campana`, `NA-Entrega`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. La evidencia del grupo no reemplaza el diagnóstico del intento.
+
+**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 10–14 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Resumen`, `V3B-Entregas`, `V3B-Diagnostico`, `V3B-Revision`, `V3B-Remitentes` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n03-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n03-telefono.json).
 
@@ -144,6 +148,8 @@ El permiso automations.export se registra desde esta etapa. Exigir además lectu
 D5. Mantener trazas de coincidencia separadas del costo por efecto y de cada intento. Para el relevo de credenciales de E10 verificar alta, rotación, credenciales existentes y cambio de anticipación por evento. Reutilizar los resultados de baja de cuenta sin exigir sesión.
 
 **Prueba y resultado exigido.** Tres condiciones compatibles, dos copias y un correo incierto dejan tres causas, una admisión y ninguna alternativa ciega. No unir dos identidades que comparten destino. Retirar una causa antes de admitir, recalcular elegibilidad y comprobar el resumen.
+
+**Comprobación visual.** Retirar una causa y comprobar que se conservan las restantes. Si el envío es incierto no ofrecer un reenvío automático. En avisos protegidos de E10 ocultar métodos privados y limitar el diagnóstico al acceso autorizado.
 
 ## Qué verificar al arrancar
 

@@ -23,7 +23,11 @@ Un sistema externo observa un vencimiento. La regla se dispara después de confi
 
 ## Pantallas
 
-**Presentación vigente.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 48–51 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–4 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Conexion`, `V3E-Mapeo`, `V3E-Sincronizacion`, `V3E-Entrada` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 43 conserva la posición ante cambio de esquema.
+**Alcance visual del 20/12 · [AV-10C](#aceptación-de-contrato) · F2–F4.** 49–51. Relacionar la cobertura del origen con 39–42. En 50 un hueco, demora o cambio de esquema impide afirmar ausencia. Una lectura vacía válida sí permite evaluar la ventana. Mostrar último corte verificable y recuperación sin exponer datos de otras empresas. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Condiciones`, `NA-Entrega`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Cotejar la cobertura desconocida. La conexión y el mapeo conservan V3E.
+
+**Presentación de base.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 48–51 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–4 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Conexion`, `V3E-Mapeo`, `V3E-Sincronizacion`, `V3E-Entrada` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 43 conserva la posición ante cambio de esquema.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n10-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n10-telefono.json).
 
@@ -143,6 +147,8 @@ Separar consentimiento interactivo de mandato programado por conexión, herramie
 D3. Solo un origen registrado y completo puede afirmar una ausencia. El corte autorizado conserva contrato, posición y ámbito. La conexión de un cliente al MCP propio nunca concede observación autónoma.
 
 **Prueba y resultado exigido.** Interrumpir la lectura y cambiar el esquema o alcance. Queda desconocido sin disparo ni avance parcial indebido. Reanudar con posición conciliada sin inventar una baja.
+
+**Comprobación visual.** Contrastar página faltante con vacío legítimo. Al recuperar cobertura, recalcular con la revisión autorizada antes de reanudar y conservar el filtro de empresa.
 
 ## Qué verificar al arrancar
 

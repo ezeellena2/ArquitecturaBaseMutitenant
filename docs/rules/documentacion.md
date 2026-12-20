@@ -49,6 +49,7 @@ Con la implementación, creá o actualizá la ficha funcional con la matriz real
 - `docs/decisions/0046-nombre-y-apellido.md`, para una decisión.
 - `docs/plans/plantilla.md`, para una spec.
 ## Lo verifica
+- `alinear-etapas --detectar` avisa si un [caso de aceptación](../plans/plantilla.md#aceptación-de-contrato) pierde su prueba, resultado o vínculo con las tareas. `escenarios.test.mjs` (E11) cubre también matrices y contratos compartidos. El responsable contrasta el resultado con el código y la prueba ejecutada antes de actualizar la ficha y el manual.
 - `calidad.test.mjs` (E11) controla que los documentos nuevos tengan área. `planes.test.mjs` (E11) comprueba las claves, las parejas y las reservas de las etapas. Al revisar, comprobá que el área elegida sea la responsable.
 - El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa por matrices ausentes o retiradas y secciones perdidas del resumen funcional. Compará las operaciones reales con la spec y la ficha.
 - `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).

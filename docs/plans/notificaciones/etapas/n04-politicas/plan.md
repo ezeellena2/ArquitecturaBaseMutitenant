@@ -93,6 +93,8 @@ Separar políticas, plantillas y aprobaciones institucionales de las definicione
 
 ## Front
 
+**AV-04C · F6–F9.** Aplicar los [cambios de Diseño](../../diseno/general.md#avisos-puntuales-internos) y la [prueba de la spec](spec.md#aceptación-de-contrato) en las tareas indicadas. Aplicar [NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) en los pares indicados en [Pantallas](spec.md#pantallas) y conservar la base en lo demás.
+
 Referencia real para estructura y estados en `src/areas/platform/settings/pages/PlatformSettingsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](spec.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
@@ -105,7 +107,7 @@ Referencia real para estructura y estados en `src/areas/platform/settings/pages/
 | Pendiente · F6 (R) | F5 | `NT-Aprobaciones` · `V3C-Aprobaciones` → `src/modules/automations/pages/AutomationApprovalsPage.tsx` | `AutomationApprovalsPage.test.tsx` · Mostrar si se necesita prueba reciente, si es el mismo autor o si venció la revisión. En móvil fijar el resumen de costo antes de confirmar, sin ocultar diferencias. |
 | Pendiente · F7 (R) | F6 | `Plat-NT-Aprobaciones` · `V3C-Operadores` → `src/areas/platform/notifications/pages/PlatformBulletinApprovalsPage.tsx` | `PlatformBulletinApprovalsPage.test.tsx` · En móvil explicar el bloqueo de identidad. Si se retira el permiso antes de aceptar, cerrar el detalle y no modificar la aprobación. |
 | Pendiente · F8 (R) | F7 | `NT-Ensayo` · `V3C-Ensayo` → `src/modules/automations/pages/AutomationSandboxPage.tsx` | `AutomationSandboxPage.test.tsx` · En teléfono conservar la advertencia en cada paso. Un adaptador sin soporte de ensayo bloquea el escenario. Salir nunca convierte el ensayo en envío. |
-| Pendiente · F9 (R) | F8 | [Ampliación visual](../../diseno/general.md#ampliaciones-del-20-de-diciembre) → `src/modules/automations/pages/OneTimeNoticePage.tsx` | `OneTimeNoticePage.test.tsx` · Desde Centro y ficha, comparar alcance, costo y zona. Ver el acuse propio, una entrega incierta y cancelación parcial en ambos anchos. |
+| Pendiente · F9 (R) | F8 | [Avisos puntuales, Crear aviso y Seguimiento del aviso](../../diseno/general.md#avisos-puntuales-internos) → `src/modules/automations/pages/OneTimeNoticePage.tsx` | `OneTimeNoticePage.test.tsx` · Volver desde la ficha al listado filtrado. Probar revisión, exclusiones, costo y zona, acuse propio en 01, alta posterior en el rol, incertidumbre y cancelación parcial. Una copia nace sin audiencia ni despacho. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

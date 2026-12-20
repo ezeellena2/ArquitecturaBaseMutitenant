@@ -23,7 +23,11 @@ Cada escalamiento consulta al dueño del caso al abrir, al vencer y antes de mos
 
 ## Pantallas
 
-**Presentación vigente.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 04–09 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Recordatorios`, `V3B-Recordatorio`, `V3B-Reglas`, `V3B-Regla`, `V3B-Simulacion`, `V3B-Agenda` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). El paso 118 conserva la pausa corregida de la pantalla 06. Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
+**Alcance visual del 20/12 · [AV-02C](#aceptación-de-contrato) · F3–F6.** 06–09. Diferenciar titular, autor y autoridad de la regla. Al retirarse el autor, mostrar continuidad o pausa por falta de autoridad. Simular y comparar alcance, fecha local y UTC antes de publicar. Mantener la pausa corregida de 06 y la reanudación solo para hechos nuevos. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Condiciones`, `NA-Impacto`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Conservar la pausa de 06 y la opción inicial «Solo nuevos».
+
+**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 04–09 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Recordatorios`, `V3B-Recordatorio`, `V3B-Reglas`, `V3B-Regla`, `V3B-Simulacion`, `V3B-Agenda` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). El paso 118 conserva la pausa corregida de la pantalla 06. Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-telefono.json).
 
@@ -155,6 +159,8 @@ Forms entrega una referencia estable de la transición que abre la aprobación y
 D4 y D7. El propietario de la regla es la organización. La revisión de cada episodio se fija al admitirlo. Vincular cada paso con una identidad y fecha, independientemente de la última revisión publicada. D5 conserva la contribución de cada regla equivalente al mismo aviso.
 
 **Prueba y resultado exigido.** Retirar al autor con autoridad institucional válida y después revocar la autoridad indispensable. Continuar en el primer caso y pausar en el segundo. Ejecutar la prueba D7 de 48 a 24 horas, incluida resolución antes del plazo conservado y redelivery concurrente.
+
+**Comprobación visual.** En 08/09 probar «Solo nuevos» e inclusión compatible. Al bajar de 48 a 24 h, el caso de 30 h conserva su revisión y vence en 18 h. El de 10 h se mueve a 14 h. Sin envío al publicar. Mostrar el grupo protegido y exigir su confirmación aparte.
 
 ## Qué verificar al arrancar
 

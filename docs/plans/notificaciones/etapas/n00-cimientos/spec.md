@@ -23,6 +23,8 @@ Etapa técnica transversal
 
 ## Pantallas
 
+**Inventario de Diseño · [AV-00E](#aceptación-de-contrato) · F2–F3.** Sin interfaz de producto. El [inventario NA-Revision aprobado el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) comprende 25 parejas y ocho recorridos. Contrastar sus identificadores, el prefijo móvil y la pertenencia al recorrido. Para la negativa usar una propuesta ficticia. [Criterio de Diseño](../../diseno/general.md#ampliaciones-del-20-de-diciembre).
+
 Sin interfaz nueva. El manifiesto del lienzo alternativo y los recorridos se verifican con referencias de prueba. El primer tablero de producto pertenece a N1.
 
 ## Contrato
@@ -105,6 +107,8 @@ El descriptor declara tipo y versión, autoridad, ámbito, episodio, referencia 
 Inventariar por operación las decisiones D1–D7, dueño del hecho, clasificación H01, comprobante H07 y productor único. En N0 usar dobles sin emitir. Verificar avisos protegidos de E10 sin programarlos de nuevo.
 
 **Prueba y resultado exigido.** Retirar la prueba de denegación de un canal, duplicar un productor o quitar un origen certificado. El control detecta cada defecto. Un origen nuevo con otro esquema se incorpora por registro sin editar el motor.
+
+**Control de referencias.** Probar con referencias ficticias que una variante o un solo ancho no se reconoce como pareja aprobada. Conservar el caso sin interfaz de N0.
 
 ## Qué verificar al arrancar
 

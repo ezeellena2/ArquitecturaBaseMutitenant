@@ -2,7 +2,7 @@
   "nombre": "alinear-etapas",
   "descripcion": "Controla que las etapas que faltan programar estén completas y alineadas entre sí. Solo informa.",
   "repos": ["back"],
-  "detectores": ["backlog", "decisiones", "enlaces", "estados", "ia", "orden", "permisos", "programa", "secciones", "tableros"],
+  "detectores": ["backlog", "decisiones", "enlaces", "escenarios", "estados", "ia", "orden", "permisos", "programa", "secciones", "tableros"],
   "excluir": [],
   "permisos": {
     "puedeCrear": [],

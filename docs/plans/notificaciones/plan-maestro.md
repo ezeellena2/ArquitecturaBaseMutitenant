@@ -60,7 +60,7 @@ Las decisiones son locales a este programa. No se cambia la política de confirm
 
 ### Cierre de producto del 20 de diciembre
 
-Ezequiel aprobó la opción B para D1–D7, incluida la conducta de D7 al reducir un plazo. Se conservan NOT-001–054 y las 61 parejas visuales de referencia. Las [ampliaciones visuales](diseno/general.md#ampliaciones-del-20-de-diciembre) se revisan por diferencia. Los 13 casos adicionales llevan la [matriz](verificacion.md#aceptación-por-etapa) a 40.
+Ezequiel aprobó la opción B para D1–D7, incluida la conducta de D7 al reducir un plazo. Se conservan NOT-001–054 y las 61 parejas visuales de referencia. Las [ampliaciones visuales](diseno/general.md#ampliaciones-del-20-de-diciembre) quedaron aprobadas por diferencia el 20/12/2026. Los 13 casos adicionales llevan la [matriz](verificacion.md#aceptación-por-etapa) a 40.
 
 [Reglas, incidencias y avisos](reglas-y-avisos.md) · [Creación asistida y permisos](creacion-asistida.md) · [RabbitMQ 4.4 y bajas de E10](entrega-programada.md)
 
@@ -82,21 +82,23 @@ El alcance aprobado excluye un sistema completo de tickets, la publicación auto
 
 ## Entregas y estado
 
-| Etapa | Insumos directos | Especificación | Plan | Operaciones HTTP | Escenas base | Estado |
-|---|---|---|---|---:|---:|---|
-| N0 · Preparación, identidad y contratos de extensión | E10 y MS verificadas | [Spec](etapas/n00-cimientos/spec.md) | [Plan N0](etapas/n00-cimientos/plan.md) | 0 | 0 | Pendiente |
-| N1 · Bandeja e historial del núcleo | N0 | [Spec](etapas/n01-bandeja/spec.md) | [Plan N1](etapas/n01-bandeja/plan.md) | 12 | 3 | Pendiente |
-| N2 · Recordatorios y escalamientos | N1 | [Spec](etapas/n02-escalamientos/spec.md) | [Plan N2](etapas/n02-escalamientos/plan.md) | 20 | 6 | Pendiente |
-| N3 · Correo, resúmenes y diagnóstico | N2 | [Spec](etapas/n03-correo/spec.md) | [Plan N3](etapas/n03-correo/plan.md) | 16 | 5 | Pendiente |
-| N4 · Políticas, plantillas y aprobaciones | N3 | [Spec](etapas/n04-politicas/spec.md) | [Plan N4](etapas/n04-politicas/plan.md) | 46 | 8 | Pendiente |
-| N5 · Plataforma comunica a organizaciones | N4 | [Spec](etapas/n05-plataforma/spec.md) | [Plan N5](etapas/n05-plataforma/plan.md) | 22 | 5 | Pendiente |
-| N6 · Clientes, consentimientos y campañas | N5 | [Spec](etapas/n06-clientes/spec.md) | [Plan N6](etapas/n06-clientes/plan.md) | 37 | 8 | Pendiente |
-| N7 · WhatsApp y conversaciones | N6 | [Spec](etapas/n07-whatsapp/spec.md) | [Plan N7](etapas/n07-whatsapp/plan.md) | 6 | 3 | Pendiente |
-| N8 · Catálogo de eventos, empresas y secuencias | N7 | [Spec](etapas/n08-secuencias/spec.md) | [Plan N8](etapas/n08-secuencias/plan.md) | 33 | 6 | Pendiente |
-| N9 · Asistente y servidor MCP | N8 | [Spec](etapas/n09-asistente-mcp/spec.md) | [Plan N9](etapas/n09-asistente-mcp/plan.md) | 8 | 3 | Pendiente |
-| N10 · MCP saliente y bases externas | N9 | [Spec](etapas/n10-fuentes-externas/spec.md) | [Plan N10](etapas/n10-fuentes-externas/plan.md) | 19 | 4 | Pendiente |
-| N11 · Push, SMS, avisos internos, webhooks y chat | N4, N6, N8 | [Spec](etapas/n11-canales/spec.md) | [Plan N11](etapas/n11-canales/plan.md) | 28 | 6 | Pendiente |
-| N12 · Resultados, operación y cierre integral | N9, N10, N11 | [Spec](etapas/n12-operacion/spec.md) | [Plan N12](etapas/n12-operacion/plan.md) | 33 | 4 | Pendiente |
+**Aprobación visual del 20/12/2026.** Ezequiel aprobó las siete vistas nuevas y los ajustes de [NA-Revision](diseno/general.md#inventario-visual-aprobado). Las 61 vistas de base y las siete nuevas suman 68 vistas funcionales. N4 incorpora tres de avisos puntuales que N8 reutiliza por empresa. N12 incorpora dos de guardia y dos de incidencias. Al separar las incidencias por acceso se obtienen nueve parejas nuevas. Las otras dieciséis parejas del conjunto son variantes. La [trazabilidad](trazabilidad.md#recorridos-visuales-acordados) identifica las tareas y pruebas. El estado de las etapas sigue pendiente.
+
+| Etapa | Insumos directos | Especificación | Plan | Operaciones HTTP | Escenas base | Vistas nuevas | Estado |
+|---|---|---|---|---:|---:|---:|---|
+| N0 · Preparación, identidad y contratos de extensión | E10 y MS verificadas | [Spec](etapas/n00-cimientos/spec.md) | [Plan N0](etapas/n00-cimientos/plan.md) | 0 | 0 | 0 | Pendiente |
+| N1 · Bandeja e historial del núcleo | N0 | [Spec](etapas/n01-bandeja/spec.md) | [Plan N1](etapas/n01-bandeja/plan.md) | 12 | 3 | 0 | Pendiente |
+| N2 · Recordatorios y escalamientos | N1 | [Spec](etapas/n02-escalamientos/spec.md) | [Plan N2](etapas/n02-escalamientos/plan.md) | 20 | 6 | 0 | Pendiente |
+| N3 · Correo, resúmenes y diagnóstico | N2 | [Spec](etapas/n03-correo/spec.md) | [Plan N3](etapas/n03-correo/plan.md) | 16 | 5 | 0 | Pendiente |
+| N4 · Políticas, plantillas y aprobaciones | N3 | [Spec](etapas/n04-politicas/spec.md) | [Plan N4](etapas/n04-politicas/plan.md) | 46 | 8 | 3 | Pendiente |
+| N5 · Plataforma comunica a organizaciones | N4 | [Spec](etapas/n05-plataforma/spec.md) | [Plan N5](etapas/n05-plataforma/plan.md) | 22 | 5 | 0 | Pendiente |
+| N6 · Clientes, consentimientos y campañas | N5 | [Spec](etapas/n06-clientes/spec.md) | [Plan N6](etapas/n06-clientes/plan.md) | 37 | 8 | 0 | Pendiente |
+| N7 · WhatsApp y conversaciones | N6 | [Spec](etapas/n07-whatsapp/spec.md) | [Plan N7](etapas/n07-whatsapp/plan.md) | 6 | 3 | 0 | Pendiente |
+| N8 · Catálogo de eventos, empresas y secuencias | N7 | [Spec](etapas/n08-secuencias/spec.md) | [Plan N8](etapas/n08-secuencias/plan.md) | 33 | 6 | 0 | Pendiente |
+| N9 · Asistente y servidor MCP | N8 | [Spec](etapas/n09-asistente-mcp/spec.md) | [Plan N9](etapas/n09-asistente-mcp/plan.md) | 8 | 3 | 0 | Pendiente |
+| N10 · MCP saliente y bases externas | N9 | [Spec](etapas/n10-fuentes-externas/spec.md) | [Plan N10](etapas/n10-fuentes-externas/plan.md) | 19 | 4 | 0 | Pendiente |
+| N11 · Push, SMS, avisos internos, webhooks y chat | N4, N6, N8 | [Spec](etapas/n11-canales/spec.md) | [Plan N11](etapas/n11-canales/plan.md) | 28 | 6 | 0 | Pendiente |
+| N12 · Resultados, operación y cierre integral | N9, N10, N11 | [Spec](etapas/n12-operacion/spec.md) | [Plan N12](etapas/n12-operacion/plan.md) | 33 | 4 | 4 | Pendiente |
 
 **Preparación, N0.** Las trece parejas deben ser identificables por el lector de contrato. Comprobar claves N, cierre, validación de etapas, catálogo de orígenes y autoridad por dato. La lectura de una spec no prueba por sí sola que la etapa esté alineada con el código. Los ajustes de arneses, identidad y contratos internos se programan en sus etapas. El conteo incluye operaciones vigentes reutilizadas y distingue variantes por acceso. Una escena puede ser un diálogo o componente.
 
@@ -128,7 +130,7 @@ El orden de la tabla es una propuesta de ejecución. N11 puede trabajar con los 
 
 Con E10 y MS verificadas, N0 prepara los contratos sin emitir. N1 entrega el primer valor interno con historial y relectura. La primera salida N1–N3 incorpora recordatorios, escalamiento y correo. Avanzar por las dependencias de la tabla y validar cada familia antes de emitir. No ejecutar N0–N12 en bloque.
 
-1. **Fase 2 cerrada el 16/12/2026.** Las [61 pantallas](diseno/general.md#texto-para-diseño) están aprobadas con las correcciones de la 06 y la 41. Conservar las versiones de cada spec. Antes de programar, comprobar las dependencias y la [consolidación de fase 4](#consolidación-documental-de-fase-4).
+1. **Fase 2 cerrada el 16/12/2026.** Las [61 pantallas](diseno/general.md#texto-para-diseño) están aprobadas en su versión base. Conservar 06, 41 y 44. Para las diferencias del 20/12, usar los pares de NA-Revision indicados en cada spec. Antes de programar, comprobar las dependencias y la [consolidación de fase 4](#consolidación-documental-de-fase-4).
 2. Abrir el texto **Contrato** del [plan N0](etapas/n00-cimientos/plan.md). Confirmar K0 contra el código del momento y cerrar K1. Los desvíos de producto vuelven al usuario. Los técnicos se anotan en el plan.
 3. Con el contrato generado, usar los textos **Back** y **Front** de esa etapa en paralelo. El conductor reúne la revisión, los arreglos y el cierre. Verificar sobre el corte y repetir la secuencia para la siguiente.
 4. Al cerrar, pasar conducta y pruebas a la ficha y al manual. Retirar cada plan y reemplazar sus vínculos por las fuentes vigentes. Conservar los indicadores de Código listo y Verificada por separado. Al final del bloque, revisión de arquitectura y recorrido integral con el usuario.

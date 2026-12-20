@@ -23,7 +23,11 @@ Una organización habilita canales por finalidad y el destinatario elige entre o
 
 ## Pantallas
 
-**Presentación vigente.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 52–57 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 5–10 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Catalogo`, `V3E-Canales`, `V3E-SMS`, `V3E-Dispositivos`, `V3E-Preferencias`, `V3E-Aviso` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y 212 distinguen descarte de acuse.
+**Alcance visual del 20/12 · [AV-11C](#aceptación-de-contrato) · F5–F6.** 56–57. Mostrar preferencias por finalidad, abrir la copia personal del aviso puntual y pedir acuse solo cuando corresponda. Descartar la banda conserva el formulario en edición. No marca la campana como leída ni genera acuse. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Forms`, `NA-Sesion`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Verificar el retorno sin descartar el formulario.
+
+**Presentación de base.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 52–57 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 5–10 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Catalogo`, `V3E-Canales`, `V3E-SMS`, `V3E-Dispositivos`, `V3E-Preferencias`, `V3E-Aviso` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y 212 distinguen descarte de acuse.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-telefono.json).
 
@@ -161,6 +165,8 @@ Probar independientemente push web, push móvil, SMS, aviso en la aplicación, w
 Extender D6 a avisos en sesión. Revalidar canal, finalidad, acceso y período por dispositivo. Distinguir descarte de banda, lectura de campana y acuse solicitado.
 
 **Prueba y resultado exigido.** Abrir dos sesiones, descartar una banda y revocar el permiso. Comprobar que no se dio acuse, el mensaje no reaparece en la cuenta siguiente y no se ofrece otro canal sin autorización.
+
+**Comprobación visual.** Cerrar la banda, volver desde 01, acusar y repetir en otro dispositivo. Comprobar un único comprobante propio, sin datos del resto del público. Una obligación protegida permanece fuera de silencios opcionales.
 
 ## Qué verificar al arrancar
 

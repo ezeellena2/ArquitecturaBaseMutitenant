@@ -43,6 +43,30 @@ Back y front, por separado y en orden. Cada paso dice qué hace, sus archivos, e
 | # | Qué hace | Archivos | Copia de | Test |
 | --- | --- | --- | --- | --- |
 
+## Aceptación de contrato
+
+Para cada cambio de comportamiento, conservá un identificador estable dentro de la etapa. Si ya existe una matriz de casos, enlazala y mantenela en su lugar. Cada escenario nuevo explica qué cambia, cómo reproducirlo y qué se espera observar. Elegí `Agregado`, `Modificado` o `Retirado`. Al retirar una conducta, probá también qué pasa con el cliente anterior.
+
+```md
+### EJ-01A · Acceso revocado
+
+**Cambio.** Modificado
+
+**Prueba.** Con la lista abierta, retirar el permiso desde otra sesión y pedir el detalle.
+
+**Resultado exigido.** El detalle queda oculto y la respuesta no revela datos del recurso.
+```
+
+En el plan, vinculá el caso a las tareas que lo verifican. Usá el archivo que contiene el escenario, incluso si está en una parte de la spec. Sustituí el ejemplo por las claves reales.
+
+```md
+| Caso | Tareas responsables |
+|---|---|
+| [EJ-01A](spec.md#aceptación-de-contrato) | B1–B3, F1 |
+```
+
+Reutilizá el identificador en las pruebas dirigidas. El manual describe únicamente el comportamiento comprobado. No copies el plan en el manual ni mantengas otra versión de la spec en OpenSpec.
+
 ## Acciones del asistente ✓
 
 Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación) incluso si el módulo solo consulta. Identificá cada acción (`<área>.<verbo>@1`), pantalla, adaptador, permiso y ruta de guardado según la [receta](../guides/agregar-una-accion-al-asistente.md), [ADR 0068](../decisions/0068-acciones-del-asistente.md) y [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md). Cada exclusión lleva su motivo.

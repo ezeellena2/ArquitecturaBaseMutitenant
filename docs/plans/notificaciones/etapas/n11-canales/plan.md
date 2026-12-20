@@ -94,6 +94,8 @@ Las instalaciones y la baja residen en el núcleo. La selección de un proveedor
 
 ## Front
 
+**AV-11C · F5–F6.** Aplicar los [cambios de Diseño](../../diseno/general.md#variantes-compartidas) y la [prueba de la spec](spec.md#aceptación-de-contrato) en las tareas indicadas. Aplicar [NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) en los pares indicados en [Pantallas](spec.md#pantallas) y conservar la base en lo demás.
+
 Referencia real para estructura y estados en `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`. El detalle funcional de cada fila está en [Pantallas](spec.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
