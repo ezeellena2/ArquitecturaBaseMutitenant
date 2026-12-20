@@ -23,7 +23,11 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 
 ## Pantallas
 
-**Presentación vigente.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 28–35 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 14–21 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Publicos`, `V3C-Campana`, `V3C-Revision`, `V3C-Consentimientos`, `V3C-Importacion`, `V3C-Suscripciones`, `V3C-Baja`, `V3C-Remitente` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
+**Alcance visual del 20/12 · [AV-06C](#aceptación-de-contrato) · F1–F3.** 28–30. Mantener el público comercial y su consentimiento fuera de «Crear aviso». Las composiciones de campaña y su revisión no habilitan un envío interno. Conservar los retiros y preferencias de 31–35. [Criterio de Diseño](../../diseno/general.md#avisos-puntuales-internos).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `avisos` con `NA-Crear`. `variantes` con `NA-Aprobacion`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Estas referencias delimitan la diferencia con el aviso interno. Las campañas conservan V3C y su consentimiento.
+
+**Presentación de base.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 28–35 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 14–21 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Publicos`, `V3C-Campana`, `V3C-Revision`, `V3C-Consentimientos`, `V3C-Importacion`, `V3C-Suscripciones`, `V3C-Baja`, `V3C-Remitente` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-telefono.json).
 
@@ -175,6 +179,8 @@ El núcleo acepta la baja aun con el módulo suspendido. Verificar la prueba opa
 D5 y D6. No reutilizar autorizaciones de trabajo para promociones ni incluir datos de clientes en plantillas convertidas. Respetar los retiros incluso sin módulo o durante una restauración.
 
 **Prueba y resultado exigido.** La misma persona es miembro y cliente en dos organizaciones. Retirar una finalidad en una de ellas. Mantener las otras obligaciones independientes y evitar reconstruir datos cruzando estimaciones.
+
+**Comprobación visual.** Contrastar dos destinatarios del mismo recurso con finalidades diferentes. Al convertir contenido reutilizable, devolver al editor sin importar público, permiso de contacto ni aprobación.
 
 ## Qué verificar al arrancar
 

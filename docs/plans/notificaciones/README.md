@@ -2,7 +2,7 @@
 
 Para consultar la campana que ya funciona, abrí la [ficha de Notificaciones](../../features/notificaciones.md). El [plan maestro](plan-maestro.md) reúne las dependencias y los criterios de aceptación del Centro.
 
-**Producto cerrado el 20/12/2026.** Las [siete decisiones aprobadas](plan-maestro.md#cierre-de-producto-del-20-de-diciembre) complementan la base del 16 y la revisión del 17. Los tres contratos compartidos se aplican a las trece etapas. La [trazabilidad](trazabilidad.md#ampliación-del-20-de-diciembre) vincula cada cambio con su prueba. Desarrollo y verificación pendientes.
+**Producto cerrado el 20/12/2026.** Las [siete decisiones aprobadas](plan-maestro.md#cierre-de-producto-del-20-de-diciembre) complementan la base del 16 y la revisión del 17. Los tres contratos compartidos se aplican a las trece etapas. La [trazabilidad](trazabilidad.md#ampliación-del-20-de-diciembre) vincula cada cambio con su prueba. Ezequiel aprobó también las [siete pantallas y los ajustes de NA-Revision](diseno/general.md#inventario-visual-aprobado) el 20/12/2026. Desarrollo y verificación funcional pendientes.
 
 [Reglas, incidencias y avisos](reglas-y-avisos.md) · [Creación asistida y permisos](creacion-asistida.md) · [RabbitMQ 4.4 y bajas de E10](entrega-programada.md)
 
@@ -24,7 +24,8 @@ Para consultar la campana que ya funciona, abrí la [ficha de Notificaciones](..
 
 - [Centro de avisos y comunicaciones · programa de desarrollo](plan-maestro.md)
 - [Contrato común de notificaciones · N0–N12](contratos.md)
-- [Centro de avisos · revisión en Multitenant · Diseño](diseno/general.md)
+- [Diseño de base y navegación](diseno/general.md)
+- [Siete vistas nuevas y variantes aprobadas](diseno/general.md#ampliaciones-del-20-de-diciembre) · [Tareas y pruebas por recorrido](trazabilidad.md#recorridos-visuales-acordados)
 - [Notificaciones N1 a N3 · Modernización V3B](diseno/n1-n3.md)
 - [Notificaciones N4 a N6 · Modernización V3C](diseno/n4-n6.md)
 - [Notificaciones N7 a N9 · Modernización V3D](diseno/n7-n9.md)

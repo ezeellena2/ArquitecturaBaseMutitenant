@@ -91,6 +91,8 @@ Forms conserva cálculo y ACL de respuesta y catálogo. Calendario y secuencia v
 
 ## Front
 
+**AV-08C · F1–F5, F7.** Aplicar los [cambios de Diseño](../../diseno/general.md#avisos-puntuales-internos) y la [prueba de la spec](spec.md#aceptación-de-contrato) en las tareas indicadas. Aplicar [NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) en los pares indicados en [Pantallas](spec.md#pantallas) y conservar la base en lo demás. Ver también [constructor e impacto](../../diseno/general.md#variantes-compartidas).
+
 Referencia real para estructura y estados en `src/modules/forms/pages/CatalogsPage.tsx`. El detalle funcional de cada fila está en [Pantallas](spec.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |
@@ -101,7 +103,7 @@ Referencia real para estructura y estados en `src/modules/forms/pages/CatalogsPa
 | Pendiente · F4 (R) | F3 | `NT-Simulacion-Temporal` · `V3D-Simulacion` → `src/modules/automations/pages/TimelinePreviewPage.tsx` | `TimelinePreviewPage.test.tsx` · En teléfono lista vertical antes y después. Nunca enviar ni avanzar el cursor. Un cambio de permisos elimina la muestra. |
 | Pendiente · F5 (R) | F4 | `NT-Empresa` · `V3D-Empresa` → `src/modules/automations/pages/CompanyAutomationsPage.tsx` | `CompanyAutomationsPage.test.tsx` · En teléfono confirmar contexto al cambiar de empresa. Una asignación revocada limpia la lista. Sin autoridad empresarial no aparece la delegación. |
 | Pendiente · F6 (R) | F5 | `NT-Seguimiento` · `V3D-Seguimiento` → `src/shared/notifications/components/ObjectFollowing.tsx` | `ObjectFollowing.test.tsx` · En teléfono acción en menú del recurso. El silencio no bloquea comunicaciones obligatorias. Al retirar acceso desaparece la referencia y se cancela lo recuperable. En 44, silenciar el correo de S-082, recargar y comprobar campana, S-083, obligatorios y restablecimiento. |
-| Pendiente · F7 (R) | F6 | [Ampliación visual](../../diseno/general.md#ampliaciones-del-20-de-diciembre) → `src/modules/automations/pages/CompanyNoticePage.tsx` | `CompanyNoticePage.test.tsx` · Reutilizar el editor N4 en empresa. Mostrar exclusiones e impacto. El cambio de empresa invalida la vista previa. |
+| Pendiente · F7 (R) | F6 | [Variantes de las tres vistas de N4](../../diseno/general.md#avisos-puntuales-internos) → `src/modules/automations/pages/CompanyNoticePage.tsx` | `CompanyNoticePage.test.tsx` · Compartir lista, editor y seguimiento de N4. Cambiar de empresa durante la simulación, invalidar la muestra y no filtrar datos al volver. Probar retirada de acceso y acuse propio. |
 
 Al completar el primer componente de cada acceso, enlazar la ruta del dueño, consulta, permisos, retorno y caché. Las escenas compartidas se montan en los contenedores de `src/areas/personal/notifications/pages/` y `src/areas/business/notifications/pages/` según su acceso, con pruebas por separado. No cargar páginas de módulos desde layouts. El adaptador de acción se incorpora con su formulario, siguiendo `src/areas/business/roles/assistantActions.ts`.
 

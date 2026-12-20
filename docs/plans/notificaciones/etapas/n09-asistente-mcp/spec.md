@@ -23,7 +23,11 @@ La misma ejecución puede consultarse en la app y solicitarse desde un sistema e
 
 ## Pantallas
 
-**Presentación vigente.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 45–47 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 10–12 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
+**Alcance visual del 20/12 · [AV-09C](#aceptación-de-contrato) · F1–F3.** 45 y tarjeta de Inicio. Distinguir ayuda, propuesta editable, simulación, confirmación de creación, comprobante del borrador inactivo y relectura. Desde WhatsApp interno habilitado confirmar el alta sin recargar el formulario. Si hace falta prueba reforzada o todavía no está certificado, preservar la derivación a la app. En 46–47 separar las credenciales técnicas de la identidad personal, sin crear pantallas de Codex o Claude. [Criterio de Diseño](../../diseno/general.md#creación-asistida).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Asistente`. `avisos` con `NA-Crear`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. En 45, la situación histórica de revisión en la app sigue como alternativa. Los pasos 44–54 de variantes muestran el alta asistida y sus restricciones.
+
+**Presentación de base.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 45–47 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 10–12 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-telefono.json).
 
@@ -133,6 +137,8 @@ El 201 de mandato señala el detalle singular de mandato mediante Location. Exig
 Completar en cada entrada habilitada el recorrido de ayuda, sugerencia, ajuste, confirmación explícita, alta y relectura. Separar creación de borrador, aprobación y ejecución. La evidencia pertenece a la cuenta, acceso, canal, versión y propuesta de uso único.
 
 **Prueba y resultado exigido.** Desde Inicio, WhatsApp interno y cada cliente MCP personal autorizado crear una regla y un aviso puntual. Recuperar la misma referencia tras pérdida de respuesta. Probar audio ambiguo, instrucciones incrustadas en datos, replay, otra empresa, vínculo vencido y revocación al entregar. Cero efectos indebidos.
+
+**Comprobación visual.** Probar texto, voz ambigua, cancelación, respuesta perdida, confirmación repetida y revocación en cada entrada admitida. Acreditar por separado la relectura del mismo objeto en Asistente, WhatsApp interno, Codex y Claude. Crear no activa ni envía.
 
 ## Qué verificar al arrancar
 

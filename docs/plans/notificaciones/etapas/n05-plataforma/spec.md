@@ -23,7 +23,11 @@ Un incidente institucional mantiene su identidad al cambiar el texto y se resuel
 
 ## Pantallas
 
-**Presentación vigente.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 23–27 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 9–13 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Comunicados`, `V3C-Editor`, `V3C-Cobertura`, `V3C-Responsables`, `V3C-Acuse` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
+**Alcance visual del 20/12 · [AV-05C](#aceptación-de-contrato) · F1–F5.** 23–27. Conservar el circuito institucional. Una propuesta por incidencia, cuando N12 la habilite, solo abre un borrador separado en 24. Audiencia externa y aprobación se resuelven en N5. En 27 distinguir acuse institucional de lectura propia y del acuse operativo. [Criterio de Diseño](../../diseno/general.md#reglas-de-guardia-de-plataforma).
+
+**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Comunicado`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. El paso a comunicado sigue siendo un borrador independiente.
+
+**Presentación de base.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 23–27 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 9–13 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Comunicados`, `V3C-Editor`, `V3C-Cobertura`, `V3C-Responsables`, `V3C-Acuse` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
 
 [Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n05-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n05-telefono.json).
 
@@ -147,6 +151,8 @@ El desafío pertenece al ámbito, tema, canal y candidato exactos. Su consulta m
 Toda comunicación de Plataforma a organizaciones usa el circuito de boletines. Mantener destinatarios institucionales y revisión N5 separados de avisos internos, diagnóstico de guardia y campañas.
 
 **Prueba y resultado exigido.** Intentar informar a clientes mediante un aviso interno o una señal de salud. No hay despacho externo. Preparar y aprobar el boletín por separado. Un cambio de responsable no revela la nómina a Plataforma.
+
+**Comprobación visual.** Probar la entrada por borrador con datos ficticios y sin acceso implícito a una guardia. Sin telemetría ni destinatarios internos. N12 verifica el enlace real desde Operación.
 
 ## Qué verificar al arrancar
 

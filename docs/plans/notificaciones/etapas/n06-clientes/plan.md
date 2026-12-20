@@ -94,6 +94,8 @@ Padrón, preferencias, supresión y callbacks de baja son del núcleo. Públicos
 
 ## Front
 
+**AV-06C · F1–F3.** Aplicar los [cambios de Diseño](../../diseno/general.md#avisos-puntuales-internos) y la [prueba de la spec](spec.md#aceptación-de-contrato) en las tareas indicadas. Aplicar [NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) en los pares indicados en [Pantallas](spec.md#pantallas) y conservar la base en lo demás.
+
 Referencia real para estructura y estados en `src/modules/whatsapp/broadcasts/pages/NewBroadcastPage.tsx`. El detalle funcional de cada fila está en [Pantallas](spec.md#pantallas). Usar la estructura del propietario, clientes en `api/`, códigos en `errors.ts`, textos es/en y carga diferida de páginas. Compartir en `shared/` únicamente presentación y contratos neutrales.
 
 | Tarea | Espera | Tablero y destino | Prueba de interacción |

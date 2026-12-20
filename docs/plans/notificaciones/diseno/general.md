@@ -4,6 +4,8 @@ _Fecha de origen · 2026-12-15_
 
 **Estado:** insumo · se retira cuando se haya cotejado la aplicación con las versiones aprobadas y se conserven los recorridos definitivos.
 
+**Alcance vigente.** A la base V3B–E se suman las [siete vistas y variantes aprobadas el 20/12](#inventario-visual-aprobado). La aprobación del 17/12 corresponde a las versiones enlazadas.
+
 ## Revisión de presentación
 
 [V3B · N1 a N3](n1-n3.md) aprobada el 17/12/2026. Las 14 parejas modernizadas son la referencia visual de 01–14 en las cuatro marcas. El panel NT conserva las 61 parejas de origen. El paso 118 del recorrido V3B mantiene la pausa corregida de 06. [V3C · N4 a N6](n4-n6.md) aprobada el 17/12/2026 para 15–35. El Estudio conserva los antecedentes y suma los recorridos de 475 pasos. [V3D · N7 a N9](n7-n9.md) aprobada el 17/12/2026 para 36–47 con la corrección de 41 en el paso 122 de ambos recorridos. [V3E · N10 a N12](n10-n12.md) aprobada el 17/12/2026 para 48–61. **61 parejas modernizadas aprobadas.** El [índice](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/notificaciones.md) reúne los recorridos de 61 vistas y los de 71 pasos de [integraciones](../revision-transversal.md). Se conservan las 61 decisiones funcionales originales.
@@ -43,11 +45,14 @@ La decisión de producto se consulta en las specs. El contador del Estudio refle
 | Organización, administración | Automatizaciones y campañas | Reglas, agenda, contenido, públicos, campañas, entregas, conexiones y resultados según permiso |
 | Plataforma | Configuración → Comunicaciones y menú de operaciones | Políticas, disponibilidad, comunicados B2B, aprobaciones, capacidad y diagnóstico agregado |
 | Contacto externo | Enlace de gestión del aviso | Baja o gestión mínima del canal y finalidad de ese emisor, sin entrar en una cuenta |
-| Asistente | Tarjeta de propuesta | Editor real, diferencia, alcance y confirmación según política. En WhatsApp, «Revisar en la app» |
+| Asistente | Tarjeta de propuesta | Editor real, diferencia, alcance y confirmación según política. En WhatsApp interno habilitado, confirmar el alta del borrador. Para prueba reforzada o canal sin certificar, «Revisar en la app». Ver [creación asistida](#creación-asistida) |
+| Organización y empresa delegada | Centro → Avisos puntuales o «Avisar» desde la ficha | Lista del emisor, editor y seguimiento según permiso. El destinatario abre su copia desde la bandeja. |
+| Plataforma, guardia | Operación 59 → Reglas de guardia | Lista y editor con simulación. Aprobación separada en 21. |
+| Responsable habilitado | Resultados 58 en B2B u Operación 59 en Plataforma → Incidencias | Lista y detalle del acceso actual. Desde el aviso, abrir solo el caso autorizado. |
 
 ## Entrega requerida
 
-Hay **61 vistas y componentes** en el inventario. Cada referencia incluye su estado de escritorio y su par `M-`. Una banda, una tarjeta y un diálogo se muestran dentro de su anfitrión. Registrar el identificador de cada escena y la ruta al artefacto real en la guía. No dar por hecho que dos variantes equivalen a dos archivos físicos. Seguir el antecedente `LIENZOS_APARTE` y comprobar la carga del JSON alternativo en recorrido y galería. N0 tiene prueba del catálogo pero carece de pantalla de producto.
+El inventario aprobado de partida contiene **61 vistas y componentes**. Cada referencia incluye su estado de escritorio y su par `M-`. Una banda, una tarjeta y un diálogo se muestran dentro de su anfitrión. Registrar el identificador de cada escena y la ruta al artefacto real en la guía. No dar por hecho que dos variantes equivalen a dos archivos físicos. Seguir el antecedente `LIENZOS_APARTE` y comprobar la carga del JSON alternativo en recorrido y galería. N0 tiene prueba del catálogo pero carece de pantalla de producto.
 
 Las especificaciones enlazadas detallan para cada referencia entrada, campos, acciones, estados límite y respuesta en teléfono. Partir de los modelos ya aprobados de la última columna. Las rutas de archivos son destinos propuestos. Evitar que una pieza compartida importe módulos. Cada acceso monta su propio contenedor y adapta la navegación.
 
@@ -118,14 +123,68 @@ Mostrar columnas separadas para ámbito, valor de Plataforma, valor solicitado y
 
 ## Ampliaciones del 20 de diciembre
 
-Las 61 parejas aprobadas son la base. No asignarles aprobación implícita para pantallas nuevas. Conservar 06, 41 y 44, sus correcciones y la separación de NT. Coordinar con Rediseño únicamente los cambios visibles. Antes de programar cada diferencia, dibujarla y obtener la aprobación visual en el Estudio. Seguir el [alcance aprobado](../plan-maestro.md#cierre-de-producto-del-20-de-diciembre).
+**Aprobación visual del 20/12/2026.** Ezequiel aprobó las siete pantallas nuevas y los ajustes mostrados en `NA-Revision`. Rige esta versión para las diferencias aquí descritas y la base V3B–E del 17/12 para lo demás. Se conservan sus 61 parejas, los 1.418 pasos por dispositivo, los siete cruces y las correcciones de 06, 41 y 44. No se renumeran las referencias originales.
 
-| Acceso y etapa | Diferencias que recorrer |
-|---|---|
-| Persona y miembro · N1–N3 | De la campana al historial y al origen autorizado. Contrastar leído, acuse y asignación. Explicar causa agrupada y canal omitido sin exponer preferencias de terceros. |
-| Organización y empresa · N2, N4, N8 | Identificar dueño institucional. Recorrer condiciones, ausencia desconocida y recuperación. Comparar solo nuevos e inclusión de pendientes, en especial «Conservan el horario anterior». Crear aviso desde Centro o ficha, revisar, programar y cancelar el saldo. |
-| Operador · N4, N5, N12 | Señal certificada, guardia, priorización y recuperación. Separar comunicado N5. Enlazar el simulador único de bajas de E10. Mostrar el fallo opcional de eliminación sin datos de contacto. |
-| Conversación · N9 | Ayuda, sugerencia editable, simulación, confirmación, comprobante de borrador y relectura. Continuidad en portal ante prueba reforzada. Mostrar claramente el canal sin habilitación. |
-| Destinatario y responsable · N7, N11, N12 | Distinguir banda, campana, detalle, entrega, acuse y resolución. Filtrar incidencias, tomar con dos sesiones, perder permiso, reasignar y verificar cierre en origen. |
+### Inventario visual aprobado
 
-Probar por marca y acceso, en 1440, 390 y 320, a ambos lados de 768, con teclado y textos es/en. Usar ejemplos ficticios y capturar solo lo nuevo o modificado.
+Las siete tareas suman nueve parejas porque lista y detalle de incidencias tienen presentaciones separadas para B2B y Plataforma. Con las dieciséis parejas de ajustes, el conjunto aprobado comprende 25 parejas y 50 tableros. Cada identificador de escritorio tiene su par con prefijo `M-`. La aprobación comprende lo presentado en Genérico, Nexobyte, Tower Travel y Del Sud, en 1440 × 900 y 390 × 844.
+
+Fuentes del front en `docs/design/estudio/NA-Revision/`. El manifiesto `canvas.json` identifica los tableros y `README.md` relaciona acceso, referencia y estados. En `docs/design/recorridos/` usar `na-revision-{grupo}-{dispositivo}.json` con los grupos de esta tabla y los sufijos `escritorio` y `telefono`. En el Estudio, elegir **Recorridos → NA**. Los cuatro grupos tienen 150 pasos por dispositivo en total.
+
+| Grupo | Pasos | Identificadores y orden en cada dispositivo |
+|---|---:|---|
+| `avisos` | 21 | `NA-Revision` 1 y 4–10, `NA-Crear` 2 y 11–18, `NA-Seguimiento` 3 y 19–21. |
+| `guardia` | 15 | `NA-Guardia` 1 y 3–7, `NA-Alerta` 2 y 8–15. |
+| `incidencias` | 27 | B2B con `NA-Incidencias` 1 y 5–9, `NA-Detalle` 2 y 10–15. Plataforma con `NA-Operacion` 3 y 16–20, `NA-Operativa` 4 y 21–27. |
+| `variantes` | 87 | `NA-Campana` 1–7, `NA-Forms` 8–11, `NA-Condiciones` 12–20, `NA-Impacto` 21–27, `NA-Aprobacion` 28–33, `NA-WhatsApp` 34–37, `NA-Entrega` 38–43, `NA-Asistente` 44–54, `NA-Baja` 55–59, `NA-Protegida` 60–63, `NA-Cuenta` 64–65, `NA-Comunicado` 66–68, `NA-CampanaP` 69–72, `NA-AprobacionP` 73–76, `NA-ImpactoP` 77–83 y `NA-Sesion` 84–87. |
+
+Los [casos de aceptación](../verificacion.md#control-de-las-vistas-y-variantes) conservan sus responsables y siguen pendientes en la aplicación. La aprobación visual no autoriza iniciar desarrollo, habilitar canales ni enviar avisos.
+
+### Avisos puntuales internos
+
+[D6](../reglas-y-avisos.md#d6--avisar-una-sola-vez) · [N4 F9](../etapas/n04-politicas/plan.md#front) · [N8 F7](../etapas/n08-secuencias/plan.md#front). Una misma composición para organización y empresa delegada. Consultar y gestionar requieren respectivamente `automations.read` y `automations.manage` o sus equivalentes `company.automations.read` y `company.automations.manage`, además de acceso al origen. La aprobación conserva la política del ámbito. Sin direcciones libres ni audiencia comercial.
+
+| Vista nueva | Entrada, información y decisión | Referencia y adaptación |
+|---|---|---|
+| **Avisos puntuales** | Desde el Centro, filtrar borradores, programados e historial por estado y origen. Abrir la revisión vigente o crear con permiso. Conservar filtros y posición al volver. | V1E 03–04, LC3 de 06 y 11. En celular, estado y próxima fecha en la fila, filtros a pantalla completa. |
+| **Crear aviso** | Desde lista, ficha autorizada o propuesta de IA. Resolver recurso, personas, roles o responsables, prioridad, contenido localizado o plantilla, canales, ahora o fecha con zona y acuse. Revisar alcance, exclusiones, costo, topes y versión antes de confirmar. Guardar deja un borrador. | V1E 05–06 y 09–10, 18 y 20. En celular, avanzar por secciones y volver sin perder el texto. La revisión es un paso del editor. Aprobar y enviar son actos separados. |
+| **Seguimiento del aviso** | Mostrar revisión, alcance autorizado, estado por destino y canal, aceptados, inciertos, lectura acreditada, acuse y saldo cancelable. Confirmar cancelación parcial. Convertir a plantilla o borrador de regla sin heredar audiencia, sello, acuses ni envío. | V1E 07 y 11, 11/12 o 60 según etapa y acceso. En celular, resumen y apertura del intento autorizado. Reutilizar el diagnóstico existente sin copiar la bitácora. |
+
+**Recorrido.** Desde S-082 en Norte preparar un aviso con acuse, aprobar, programar, volver a la lista y cancelar solo lo reversible. Si el rol incorpora a otra persona después de aprobar, no ampliar la audiencia. Cambio de empresa invalida la muestra. Si se pierde acceso al recurso, retirar el vínculo y el contenido. El destinatario en 01 y, desde N11, 57 ve solo su copia. Incorporar WhatsApp propio en N7, empresa en N8 y alta conversacional en N9.
+
+### Reglas de guardia de Plataforma
+
+[D1](../reglas-y-avisos.md#operación-y-tareas-programadas) · [N12 F5](../etapas/n12-operacion/plan.md#front). En 59 separar los permisos individuales `platform.notifications.read`, `platform.notifications.manage`, `platform.notifications.approve` y `platform.notifications.operate`. Estar de guardia u operar una entrega no habilita editar ni aprobar. Mantener el monitor independiente de E10.
+
+| Vista nueva | Entrada, información y decisión | Referencia y adaptación |
+|---|---|---|
+| **Reglas de guardia** | Desde Operación, buscar por estado, identificar señal, guardia, revisión activa y borrador. Separar pausa y reanudación solo para hechos nuevos. Mostrar guardia ausente o señal retirada y acceso de solo lectura. | V1E 03–04 y 10, 06 y 59. En celular, acciones autorizadas por fila, revisión y estado siempre identificables. |
+| **Editor de alertas de Plataforma** | Elegir señal certificada, condiciones, duración, calendario, recuperación, guardia y reemplazo, campana de operador, correo institucional y escalamiento. Simular pico breve, persistencia, falta de muestras y recuperación. Comparar revisiones y pasar a aprobación en 21. | V1E 05–07 y 09–11, 07 y 39–42. En celular, secuencia vertical y comparación de impacto antes de publicar. Sin datos de clientes. |
+
+**Recorrido.** Ante caída total, conciliar a la vuelta un solo episodio con E10. Recuperarse detiene la escalada. Si amerita comunicación externa, abrir únicamente un borrador N5 en 23–25 con aprobación propia. El aviso informativo puede terminar sin incidencia.
+
+### Centro de incidencias
+
+[D2](../reglas-y-avisos.md#centro-de-incidencias) · [N12 F6](../etapas/n12-operacion/plan.md#front). Compartir la presentación entre 58 y 59 con dos proyecciones separadas, sin selector de acceso. En B2B exigir módulo, empresa autorizada y permiso actual del recurso. Para gestionar, `automations.incidents.manage` en B2B o `platform.notifications.operate` en Plataforma.
+
+| Vista nueva | Entrada, información y decisión | Referencia y adaptación |
+|---|---|---|
+| **Centro de incidencias** | Desde Resultados u Operación, filtrar por período, prioridad, origen, empresa cuando corresponda, estado, responsable, acuse y canal. Distinguir «Sin acuse», «Sin responsable» y «Sin resolver». Los totales respetan el mismo alcance. | V1E 03–04 y 10, 58/59. En celular, filtros con retorno al caso y estado explícito además del color. |
+| **Detalle de incidencia** | Cronología del episodio, causas y revisiones, entrega, acuse, responsable, escalamiento y recurso. Reconocer, tomar, asignar o reasignar con versión vigente. Confirmar resolución en origen. Solo una incidencia puramente operativa admite cierre manual con motivo y evidencia. | V1E 07 y 10–11. Enlazar a 60 para evidencia autorizada. El acuse institucional de 27 sigue separado. En celular, línea temporal y una decisión por vez. |
+
+**Recorrido.** Dos personas intentan tomar el caso. La segunda ve el resultado vigente. Si pierde permiso el responsable, liberar la asignación. Si lo pierde quien consulta, retirar los datos y devolver el foco a un destino seguro. La reaparición abre otro episodio enlazado. Leer no acusa ni asigna. La IA puede proponer consultas. Acuse, toma, asignación y cierre son humanos.
+
+### Variantes compartidas
+
+- **Campana y origen.** Conservar V2G, LC3 y D65–68 de V7A. Al entrar desde Formularios cotejar G086 con `V4D-Campana` y `LC3-V4D-Campana`. Mantener la decisión inmediata en Forms. En 01–03, 11–13 y 60 separar agrupación, acceso, lectura y prueba de entrega. En 56–57 descartar la banda conserva el formulario y el aviso.
+- **Constructor y propiedad.** En 06–09 y 39–44 distinguir institución titular, autor y mandato vigente. En 39–42 combinar solo datos permitidos, cambios, umbral, ausencia, duración, zona y recuperación. En 50 un hueco de cobertura da desconocido. Mantener los silencios por recurso y canal de 44. Distinguir el aviso informativo de la salida a incidencia cuando N12 esté disponible.
+- **Impacto de publicación.** Un panel en 08–09, 20–21, 42 y el editor de guardia. Aplicar los [seis casos D7](../reglas-y-avisos.md#d7--qué-cambia-para-los-casos-abiertos), con comparación local y UTC. «Solo nuevos» inicial. Separar los que migran, «Conservan el horario anterior» y excluidos. Mostrar la confirmación independiente del grupo afectado y el recálculo si cambió el corte. Reanudar nunca migra pendientes. Excluir las bajas ya acordadas.
+- **Bajas.** D21 de V7A y `V2D-Retencion` alojan la política y el simulador ficticio de [E10](../entrega-programada.md#bajas-de-cuenta-de-e10). Enlazar al único simulador con autorización. Mi cuenta y Cuentas de Plataforma mantienen fecha y plazo confirmados. En 19 revisar variantes protegidas es/en, en 11–12 solo estados y omisiones autorizados y en guardia el error opcional de eliminación. Sin reenvío de seguridad ni segundo programador.
+
+### Creación asistida
+
+En 45, Inicio y la tarjeta del Asistente, aplicar [AV-09C](../etapas/n09-asistente-mcp/spec.md#aceptación-de-contrato). Por texto o voz, mostrar interpretación, sugerencia, ajuste, simulación, confirmación explícita de alta, referencia de «Borrador creado · inactivo» y relectura. Conservar «Revisar en la app» para verificación reforzada o canal sin certificar. Probar por separado WhatsApp interno vinculado y MCP personal desde Codex y Claude con comprobante y retorno al mismo objeto. No replicar interfaces externas ni confundir el alta con el mandato técnico de 46–47 o una autorización de envío.
+
+### Entrega de Diseño
+
+Usar `NotificationBell`, `NotificationList`, `NotificationsPage` y `AssistantActionCard` como anfitriones. Comparar con `DataTable`, `ListRow`, `FilterBar`, `DetailGrid`, `Picker`, `DateTimeField` y `ConfirmDialog` de `src/shared/ui`. Al implementar, cotejar ambas medidas y las cuatro marcas con el inventario aprobado. Verificar 320, el cambio de navegación de 767 a 768, teclado, foco, blancos táctiles y es/en. Continúan pendientes el lector de pantalla y el teléfono reales, el zoom nativo, la traducción integral y las pruebas funcionales. Un cambio visual futuro requiere su propia aprobación. Capturar solo las diferencias con datos ficticios.

@@ -77,6 +77,8 @@ Probar el registro de etapa con la pareja válida y los cuatro defectos de descu
 
 ## Front
 
+**AV-00E · F2–F3.** En el [inventario aprobado el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) distinguir vistas nuevas, variantes y controles ficticios. Verificar las referencias de NA-Revision junto a las de la base. N0 no incorpora pantallas.
+
 Referencia para el inventario de páginas en `layouts/notifications/NotificationsPage.tsx`. Registrar la clave N sin perder las etapas numéricas y asociar el manifiesto separado a la guía y a los recorridos. Probar que una variante móvil huérfana se rechaza y que el cambio de acceso no reutiliza el dueño anterior.
 
 | Tarea | Espera | Archivo y alcance | Prueba |
