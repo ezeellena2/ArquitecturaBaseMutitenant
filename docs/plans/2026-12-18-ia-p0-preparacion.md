@@ -29,6 +29,7 @@ El protocolo de cada comparación y los criterios de rechazo están en la spec. 
 | Datos | Back · arquitectura | En el inventario H01 de E10-H clasificar datos de P1–P6, secretos, reservas y evidencias. Revisar H07 para entrega, reintento y cambio de destino. Probar que la recuperación usa el destino vigente. | Pendiente |
 | SQL | Back · K0-SQL | KAN-477 y KAN-784 en laboratorio descartable. Ejecutar pasos 1–3 y comparar con consulta de control. Emitir ADR para 322 solo con aislamiento, exactitud, costo y latencia aceptados. Si falla, bloquear solo la variante afectada. | Pendiente |
 | OAuth | Back y front · K0-OAuth-MCP | Ensayar paso 4 con entorno de identidad separado. Confirmar matriz cliente × método × acceso, consentimiento y revocación. Un fallo conserva la vía técnica admitida. | Pendiente |
+| Code Mode | Back · arquitectura y seguridad | Evaluar en [laboratorio de solo lectura](formularios/ia-p0-preparacion.md#code-mode-en-el-asistente) qué preguntas nuevas resuelve el Asistente al combinar herramientas mediante código generado. Comparar con selección bajo demanda y operaciones tipadas. Exigir aislamiento, revocación en curso y apagado seguro. Entregar a K1 una recomendación con evidencia, costo y límites. | Pendiente |
 | Salida | Contrato y diseño | Consolidar resultados en ADR, contrato y diferencias de los tableros afectados. Verificar que cada decisión libera únicamente las tareas correspondientes. | Pendiente |
 | Mapa de contexto | Diseño y arquitectura | Clasificar pantallas por acceso y módulo, con fuente aprobada, permiso, operación, referencia, manual y retorno. Conservar cada guía anterior. Revisar las ocho parejas de contexto, los 41 estados y las cuatro marcas. | Pendiente |
 | Base de identidad | Arquitectura y diseño | Cruzar las nueve parejas Id, sus 46 estados y las reglas de identidad con las fichas y contratos de ambos repos. En K0-OAuth-MCP probar cliente personal, retorno, renovación, revocación y audiencia sin reutilizar al cliente web. | Pendiente |
@@ -54,11 +55,13 @@ Sumar CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos y C
 
 Reproducir fallo de aislamiento, cliente delegado incompatible y referencia móvil rota. El control detiene la entrega afectada y conserva disponibles las demás.
 
+En Code Mode contrastar la respuesta con el cálculo independiente, retirar el permiso entre dos lecturas y antes de entregar, y agotar el presupuesto de una organización mientras otra consulta. Desactivar el ejecutor y comprobar que siguen disponibles las consultas habituales.
+
 Validar manifiestos y guías existentes. No corresponde E2E de aplicación para el laboratorio.
 
 ## Relación con otras etapas
 
-E10-H para las decisiones de datos. Diseño, pruebas SQL, herramientas y OAuth avanzan de forma independiente. P0 entrega a cada plan solo su requisito.
+E10-H para las decisiones de datos. Diseño, pruebas SQL, herramientas, OAuth y Code Mode avanzan de forma independiente. P0 entrega a cada plan solo su requisito.
 
 ## Cambios al contrato
 
