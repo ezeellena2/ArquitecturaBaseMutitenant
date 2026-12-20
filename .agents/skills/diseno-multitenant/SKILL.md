@@ -84,6 +84,15 @@ Para la segunda parte de la base, conexiones externas, MCP y modelos usá el [in
 
 Para las 405 parejas hasta V4E consultá la consolidación aprobada de [V4F](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v4f). Verificá centro, lados y esquinas en el botón de la sección correspondiente. En Registro a 320 px controlá también el espacio entre filas. En Seguimiento usá el control del manifiesto para cotejar contexto y revisión de cada fuente. Conservá las decisiones locales separadas de la aprobación documentada. Los recorridos de estados cubren las opciones de MS y V4 que antes dependían del selector.
 
+## Aplicar el cierre visual a otra pantalla
+
+Usá la [decisión 335](../../../docs/plans/formularios/v7a-modernizacion-visual.md#cierre-visual-de-v7h) y la [biblioteca V1E](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/guia.md#cómo-usar-el-cierre-v7h). El [índice B–H](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V7A/README.md#cierre-visual-de-v7h) identifica la tarea, su anfitrión y las referencias de escritorio y celular. En una tarea nueva buscá el patrón equivalente. En una existente cotejá primero acceso, permiso, módulo, estado, fuente de datos y destino al volver.
+
+1. Elegí según la intención. Para reconocer un registro, aplicá la lista compacta. Para comparar, conservá las columnas y su contexto. En selección, conversación, pago o aprobación conservá el efecto de tocar la identidad y la información necesaria para decidir. Comprobá G046, G069 y G086 antes de generalizar.
+2. Contrastá cada lista con el caso más cercano de A21 y su anfitrión. H02 es un cambio de orden en Roles. No agregues acciones a un comparador. Reutilizá la composición y los tokens. Los permisos, el contenido de la ficha y las confirmaciones pertenecen al área.
+3. Revisá [MN, LC y A21](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V1E-Sistema/pruebas.md#comparador-a21), incluidos el menú de dos niveles de cada acceso, consulta por teclado, foco al cerrar, estados excepcionales y pérdida de permiso. Conservá el primer estado diferente de Soporte 07. Repetí el control en el anfitrión cuando se programe.
+4. Diferenciá fuentes aprobadas en cuatro marcas, composición B–H aprobada en Genérico y adopción efectiva. Presentá solo Genérico cuando se pida. Al implementar, verificá las cuatro marcas con la [matriz del front](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V7A/marcas.md). La [revisión del piloto](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/V7A/piloto.md#adopción-pendiente) señala diferencias que no se deben copiar a otro módulo.
+
 ## Verificación y entrega
 
 - Reiniciá solo el proceso propio si cambió el catálogo. Montá la pareja con `node scripts/estudio-diseno/inventario.mjs NT-Bandeja M-NT-Bandeja` usando los ids reales. Contrastá visualmente cada fuente y propuesta a 1440 × 900 y 390 × 844, y revisá la adaptación a 768 y 320 en una vista que redistribuya contenido. El zoom de un tablero fijo solo cambia su escala. Si aún falta una vista adaptativa, declará esa cobertura pendiente.

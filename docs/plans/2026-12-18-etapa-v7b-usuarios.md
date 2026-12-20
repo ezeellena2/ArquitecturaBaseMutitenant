@@ -21,7 +21,8 @@ Contrato primero. Aplicar [el plan de adopción](2026-12-18-v7a-modernizacion-vi
 | Trabajo | Estado |
 | --- | --- |
 | K0, K1 y B1 | Registro y contraste del contrato hechos. Sin cambios en la API. |
-| F1–F3 | Implementados. La lista y la ficha comparten las variantes optativas. El resumen usa los conteos globales del servidor. No se infiere un total de entregas inciertas a partir de una página. |
+| F1–F2 | Primera implementación disponible. Conservar pruebas de navegación, muestras y permisos. Revalidar junto a la consulta compacta. |
+| F3 | Piloto previo disponible. [Adaptación pendiente](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/piloto.md#adopción-pendiente) para las decisiones 325, 328 y 329. Mantener los conteos globales del servidor sin inferir entregas inciertas desde una página. |
 | Código listo | Pendiente de la revisión y las suites completas del conductor. |
 | Verificada | Pendiente de la puerta sobre el corte. Los controles dirigidos no acreditan el cierre. |
 
@@ -56,6 +57,13 @@ Ampliar UsersPage y UserDetailPage con U30. Cotejar las dos acciones de invitaci
 En `UserDetailPage.tsx` la quita de una empresa aún guarda al seleccionar. Para U15 y M18 probar primero en `UserDetailPage.test.tsx` apertura y cancelación sin escritura, confirmación por identidad y versión con un solo guardado, preservación de otras asignaciones, rechazo concurrente, vuelta del foco y resultado visible sobre el pie. Mantener U14 separado.
 
 
+| Siguiente ajuste de F3 | Prueba de aceptación que debe fallar antes de adaptarlo |
+| --- | --- |
+| Confirmación de empresa | U15 y M18, cero escrituras al cancelar y una al confirmar. Probar el rechazo de versión sin sobrescribir cambios. Mantener el comportamiento autorizado de asignación de roles |
+| Consulta y menú | En `UsersPage.test.tsx` cubrir M1–M5 y U30A–D. Abrir desde el nombre, iniciales, teclado y Ver detalle. Cerrar el menú antes del diálogo. Con solo lectura omitir ⋮. Acciones por miembro, invitación y permiso. Sin solicitudes de edición desde consulta |
+| Densidad | En `columns.test.tsx` y `UsersPage.test.tsx` pasar las expectativas de correo, roles y vigencia al detalle. Identidad y situación en teléfono, empresa o estado en escritorio. Mantener entrega incierta visible al decidir. Probar M6 con filtros agrupados en móvil |
+| Continuidad | M7–M17 y M19–M20. Menú y submenú, pérdida de permiso, error recuperable, invitación sin identificador, conflicto, borrador, propuesta, rol fuera de alcance y módulos presentes o ausentes. Asegurar regreso, foco y aislamiento |
+
 Aplicar los patrones de [V7A](formularios/v7a-modernizacion-visual.md) a UsersPage, columns y UserDetailPage. Conservar la tarjeta anterior para otros consumidores. Verificar con los tests homónimos, app.test.tsx y lists.test.tsx.
 
 ## IA, reportes y MCP de la etapa
@@ -68,7 +76,7 @@ Revisar doble envío, acceso perdido, datos de otra organización, foco y retorn
 
 ## Verificación de la etapa v7b-usuarios
 
-Comparar lista y detalle V2A y V6A en Genérico, Nexobyte, Tower Travel y Del Sud. Probar 1440, 768, 390 y 320, U01–U29, U30, ida y vuelta, conflicto y consulta de solo lectura. Galería con datos ficticios y recorrido del piloto. Separar la verificación con servidor y teléfono físico de la galería.
+Comparar la lista Usuarios-Compacta y su par móvil, el marco y los estados complementarios de V2A y V6A en Genérico, Nexobyte, Tower Travel y Del Sud. Probar 1440, 768, 390 y 320, U01–U29, U30A–D y M1–M20 (53 situaciones por dispositivo), ida y vuelta, conflicto y consulta de solo lectura. Galería con datos ficticios y recorrido del piloto. Separar la verificación con servidor y teléfono físico de la galería.
 
 Desde el front, `node scripts/estudio-diseno/prueba-usuarios.mjs` contrasta las cuatro vistas de referencia, la navegación, las muestras reparadas y cuatro situaciones en inglés. `node scripts/recorrido-usuario.mjs --etapa=v7b-usuarios` crea sesiones aisladas por ancho para los estados de entrega, la confirmación de reenvío, la apertura de la ficha y el regreso a la consulta. Completar la matriz de situaciones de V7A y los controles físicos antes de extender la adopción.
 

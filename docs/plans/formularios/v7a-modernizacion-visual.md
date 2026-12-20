@@ -97,8 +97,23 @@ Decisión 334 del 19/12/2026. Aprobadas en Genérico las 97 parejas de Formulari
 | V4D | G069–G087 | G069 conserva las columnas de escritorio y dos líneas en teléfono. Menú y consulta del mismo pedido. Selección compartida con exportación y tablero. G083 espera T22R |
 | V4E | G088–G097 | La gestión móvil G090–G096 y su entrada G089 requieren permiso individual, identidad y motivo según operación |
 
-De las 97 parejas, 76 tienen anfitrión, 19 son parciales y dos contrastan el canal externo. La adopción y las verificaciones de producto quedan pendientes. V7H sigue en revisión visual.
+De las 97 parejas, 76 tienen anfitrión, 19 son parciales y dos contrastan el canal externo. La adopción y las verificaciones de producto quedan pendientes.
 
+
+### Cierre visual de V7H
+
+**Decisión 335 · 19/12/2026.** Se aprueban en Genérico [los trece ejemplos de A21](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/README.md#cierre-visual-de-v7h), escritorio y celular. Doce listas y un ordenamiento, con 26 vistas por tamaño. V6A conserva sus pasos 135–147. H compara pantallas de C, D y F. Cada una conserva sus operaciones y ámbito. El comparador no tiene ruta, autorización o mutación independiente.
+
+| Casos | Condición de aceptación al incorporar el anfitrión |
+| --- | --- |
+| H01–H04 | Distinguir roles homónimos, ámbito, número de usuarios, empresa de baja y organización en revisión. Cancelar orden conserva el anterior. Consultar una organización no cambia el acceso |
+| H05–H07 | Métodos protegidos, ámbito de auditoría y motivos reservados. Abrir no resuelve ni divulga datos de otro acceso |
+| H08–H11 y H13 | Conservar baja de promociones, ausencia de dato frente a cero, bandeja, plazo, idioma de plantilla y número. Consultar no inicia mensajes |
+| H12 | Versión vigente, programada y fecha de aplicación inequívocas. Sin publicación al consultar |
+
+El [inventario](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/tareas.md) conserva 491 parejas y 6.004 estados de origen por dispositivo. En Soporte 07 el estado inicial es Grabando en escritorio y Cámara o galería en celular. Mantener esa diferencia intencional. Las cuatro marcas conservan las aprobaciones previas. El cierre de composición B–H en Genérico no acredita la aplicación.
+
+Para cada lista aplicar [las pruebas de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V1E-Sistema/pruebas.md#comparador-a21). Cerrar devuelve la búsqueda y el foco si se conserva el permiso. Si cambia el acceso se retiran datos y acciones antes de mostrar otra respuesta. Las excepciones de selección, comparación y decisión mantienen su semántica original. Conservar las nueve operaciones del piloto y el [orden de adopción](../2026-12-18-v7a-modernizacion-visual.md#adopción).
 
 ## Contrato
 
@@ -163,7 +178,7 @@ Sin nuevos workers, familias RabbitMQ, tareas periódicas, reservas de cupo, cac
 
 ## Qué verificar al arrancar
 
-Confirmar el corte del front y los módulos instalados, cotejar las referencias con ambos repositorios y comprobar que el comportamiento de revocación siga siendo el observado. Identificar si otro cambio ya corrigió I01 o I08. Comprobar los recorridos de las cuatro parejas, datos ficticios y vigencia de los textos de ambos idiomas. Revisar el registro de etapa antes de pedir ejecución al conductor.
+Confirmar el corte del front y los módulos instalados, cotejar las referencias con ambos repositorios y comprobar que la revocación conserve el control por users.invite, estado e identificador. Revalidar I01 e I08 sobre los cambios ya incorporados. Comprobar los recorridos de las cuatro parejas, datos ficticios y vigencia de los textos de ambos idiomas. Revisar el registro de etapa antes de pedir ejecución al conductor.
 
 ## Decisiones tomadas
 
