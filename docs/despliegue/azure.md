@@ -24,24 +24,47 @@ El objetivo es una sola imagen con la Api y el front en Azure Container Apps, co
 
 Un nodo puede quedar fuera de servicio. Las 2 vCPU son un punto de partida para carga baja, por debajo de los [cuatro núcleos recomendados](https://www.rabbitmq.com/docs/production-checklist). B11 e I1 deben comprobar el margen y la [recuperación de mensajes](base-de-datos.md#pérdida-de-las-colas-con-publicaciones-confirmadas) con pérdida total del broker, entregas diferidas y envíos sin confirmar. Si el nodo no alcanza, redimensionar. Si se necesita tolerar la caída de uno, evaluar tres nodos en zonas distintas y tres miembros por cola quorum.
 
+### Qué hace cada pieza
+
+Al pedir un código por correo, el backend guarda la salida en `platform.OutboxMessages`. Esta tabla registra correos y mensajes de WhatsApp. Los datos de negocio quedan en sus tablas. La [unidad de trabajo](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs) registra también la señal de despacho en la misma transacción. Los trabajos técnicos tienen su propio registro en `dispatch.dispatch_events`.
+
+Después del commit, un publicador envía una referencia a RabbitMQ. La cola `dispatch.outbox` avisa al consumidor que puede haber envíos pendientes. Una señal puede despertar muchas entregas. El distribuidor es la parte del backend que elige, reserva y procesa cada salida. [OutboxDispatchStore](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/OutboxDispatchStore.cs) busca la siguiente fila elegible. [OutboxDeliveryProcessor](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/OutboxDeliveryProcessor.cs) coordina la llamada al proveedor y registra el resultado.
+
+Una lectura por MCP, un turno de IA en `assistant` y una actualización en vivo de la aplicación siguen recorridos propios. Si una acción autorizada origina un correo o WhatsApp, esa salida usa el mismo reparto, venga de la pantalla, una herramienta o el Asistente. Las cuotas de HTTP, IA y envíos protegen recursos distintos. La API, Redis y PostgreSQL siguen siendo recursos compartidos.
+
 ### Propuesta de ensayo para B6, B7 e I1
 
 Hoy `outbox` despierta el despacho de correo y WhatsApp. Cada copia espera una llamada antes de tomar la siguiente en [OutboxDrain](../../src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/OutboxDrain.cs). La [rotación vigente](../decisions/0066-lo-que-no-se-sabe-si-salio.md) elige primero respuestas y después avisos. Una entrega lenta ya iniciada puede demorar a los demás.
 
-Probar reservas independientes **dentro de la misma familia**. Los valores ilustran una prueba con diez llamadas externas simultáneas entre todas las copias. No son topes aprobados ni corresponden a núcleos o conexiones del broker.
+**Política elegida · préstamo controlado con seguridad siempre protegida.** Se aplica dentro de la familia `outbox`. Un lugar representa permiso para un intento de envío simultáneo, desde su reserva hasta cerrar el intento de forma segura. Lo controla el backend entre todas sus copias. Las cuatro clases identifican la finalidad del envío. Los valores siguientes son un ejemplo para medir, independiente de las diez familias de RabbitMQ. Implementación y topes definitivos pendientes.
 
-| Clase | Ejemplos | Lugares | Máximo por grupo |
-|---|---|---:|---:|
-| Seguridad | Códigos, verificaciones, recuperación | 2 | 1 |
-| Atención | Respuesta del operador, bot y confirmación interactiva | 4 | 2 |
-| Avisos | Avisos operativos, invitaciones con cuota protegida y alertas | 2 | 1 |
-| Campañas | Difusiones y comunicaciones masivas | 2 | 1 |
+| Clase | Ejemplos | Base | Mínimo protegido | Máximo por grupo |
+|---|---|---:|---:|---:|
+| Seguridad | Códigos, verificaciones, recuperación | 2 | 2 | 1 |
+| Atención | Respuesta del operador, bot y confirmación interactiva | 4 | 3 | 2 |
+| Avisos | Avisos operativos, invitaciones con cuota protegida y alertas | 2 | 1 | 1 |
+| Campañas | Difusiones y comunicaciones masivas | 2 | 2 | 1 propio y hasta 1 prestado |
+
+En este ensayo, Atención y Avisos pueden prestar a Campañas un lugar libre cada uno mientras no tengan trabajo elegible esperando. La capacidad de seguridad nunca se presta. Primero dar turno a los grupos sin lugar y después repartir los préstamos por rotación. Al volver la demanda del dueño, frenar nuevas cesiones y devolver el lugar en cuanto termine el intento en curso. Nunca cortar una llamada para recuperar el lugar. Con cuatro campañas simultáneas se conservan dos lugares para seguridad, tres para atención y uno para avisos.
 
 - Clasificar desde la operación autorizada antes de encolar. Mantener `Reply` y `Notice` y el orden por destino. La clase expresa qué capacidad puede usar cada entrega. Una respuesta elegible va primero cuando compite por el mismo recurso. Revisar la convivencia con lectores anteriores antes de activar la clasificación.
 - Rotar por organización entre grupos elegibles de cada clase. Todas las empresas, operadores y campañas de una organización comparten su tope. En el espacio personal repartir por cuenta y, antes del ingreso, por identificador opaco bajo las cuotas de identidad. Separar el trabajo general de Plataforma. La clave de reparto nunca concede acceso.
-- Reservar simultaneidad y ritmo por canal, remitente y cuota real del proveedor. En el primer ensayo las campañas no toman capacidad protegida aunque quede libre. Limitar la preparación por páginas y las reservas futuras de una campaña. Si el proveedor comparte un único cupo agotado, hacen falta cuotas o remitentes independientes para garantizar la separación.
+- Controlar por separado llamadas en curso, inicios por intervalo y consumo acumulado por canal, cuenta de proveedor y remitente. Aplicar todos los límites antes de reservar. Proteger también el ritmo y el saldo de seguridad y las reservas vigentes de invitaciones. Solo se presta simultaneidad. Un envío consumido de una cuota diaria no se puede devolver. Limitar la preparación por páginas y las reservas futuras de una campaña. Si el proveedor comparte un único cupo agotado, hacen falta cuotas o remitentes independientes para garantizar la separación.
 - Verificar la reserva global al reclamar el trabajo en una transacción breve. Despertar el despacho ante altas, liberaciones y vencimientos conocidos. Evitar sondeo y esperas de red con una conexión a PostgreSQL ocupada. Revalidar permisos, consentimiento, canal y vigencia antes de enviar. Si el proveedor pudo aceptar el envío, conciliar antes de repetirlo.
 - Comparar con y sin una difusión de 100.000 destinatarios, con proveedores simulados, dos revisiones, varias empresas de A, chat y campaña de B, código personal y alerta de Plataforma. Medir por separado espera interna y demora del proveedor. Ensayar un aumento máximo del 20 % del P95 de espera interna de seguridad y atención de terceros, además de sus plazos funcionales. Verificar progreso de cada grupo elegible, orden dentro del chat y cero cruces o efectos duplicados. Repetir el caso con cuotas agotadas, caída de Redis y reinicio tras aceptación incierta. Contrastar con `OutboxReservationTests`, `OutboxClaimVolumeTests` y `OutboxLeaseTests`.
+
+### Configuración propuesta en Plataforma
+
+En [Configuración](en-pantalla.md) ya existen las vigencias de salida y los límites de solicitudes. Los topes técnicos de correo y WhatsApp de la instalación siguen siendo techos. Para el reparto, proponer una sección **Capacidad de envíos** con cuatro vistas.
+
+| Vista | Qué permitiría controlar |
+|---|---|
+| Capacidad | Total simultáneo entre copias, base por clase, mínimo protegido y préstamos permitidos. Rechazar una suma incompatible o cualquier préstamo desde Seguridad. |
+| Organizaciones | Perfil común por clase y canal, tope simultáneo, ritmo y presupuesto por período. Excepción acotada con motivo y vencimiento. Una organización con cinco empresas conserva un solo cupo. |
+| Proveedores | Cuenta, canal y remitente, ventana real, techo técnico de solo lectura y límite operativo inferior con reservas. Mostrar el saldo compartido aunque haya varios remitentes. |
+| Estado | Uso, préstamos, demoras y motivo de espera por clase, organización y proveedor. Distinguir falta de lugar, cuota agotada, orden de conversación y aceptación incierta. |
+
+Verificar permiso individual, motivo, versión, auditoría y efecto sobre pendientes antes de aplicar cambios. Al bajar un límite se frenan nuevas reservas hasta respetarlo. Controlar el mismo permiso por los canales habilitados. Simular dos revisiones, reinicio y devolución de préstamos sin duplicar capacidad. La configuración no puede ampliar los límites del proveedor ni revelar secretos.
 
 ### Presupuesto de inicio pendiente de aprobación
 
