@@ -170,6 +170,10 @@ Retirar el barrido de `whatsapp.waiting-notice` cada 15 minutos. Resolver los av
 2. **Un solo aviso.** En `WhatsAppWaitingNoticeService`, bajo el bloqueo del ámbito, revalidar módulo, equipo, plazo y chats sin tomar. Guardar la marca y los correos en el Outbox en la misma transacción. Garantizar un correo por integrante activo y período continuo de espera del equipo. Descartar avisos obsoletos y reconocer un período nuevo aunque la bandeja se vacíe y vuelva a llenarse antes de consumir la señal anterior. Conciliar una entrega de correo incierta antes de reenviar.
 3. **Prueba y corte.** Ampliar `WhatsAppWaitingNoticeTests` y `WhatsAppMinuteJobsDiscoveryTests`. Probar atención antes del plazo, cambio de equipo, desactivación y reactivación, eventos invertidos, dos organizaciones y Plataforma, dos réplicas, caída antes y después del commit, reentrega y agotamiento. Conciliar una vez las esperas y marcas previas. Con dos versiones compatibles, comprobar reversión, cero correos duplicados y cero consultas periódicas en reposo. Retirar registro, cron persistido, job, consulta de descubrimiento y función SQL en orden compatible. Conservar el consumidor y la deduplicación del correo.
 
+### JP4 · Job 12 · Difusiones de WhatsApp
+
+Retirar el barrido de `whatsapp.broadcast` siguiendo [J12.1–J12.6](2026-12-15-etapa-10-mensajeria.md#job-12--difusiones-de-whatsapp). Mantenerlo protegido hasta demostrar recuperación por RabbitMQ sin perder destinatarios ni repetir envíos. Después del corte quitarlo del catálogo de Hangfire. La programación, el vencimiento y la reprogramación de cada campaña siguen en Difusiones.
+
 ### JP4 · Retención del transporte
 
 La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por separado en B13 la de `dispatch.dispatch_events` y `dispatch.dispatch_effects`, preservando también las entregas pendientes del job 2. Los 20 trabajos de JP0 son el inventario instalado. Esta operación todavía no corre.
