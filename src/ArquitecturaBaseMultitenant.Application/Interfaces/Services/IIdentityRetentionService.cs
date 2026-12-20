@@ -27,4 +27,10 @@ public interface IIdentityRetentionService
     /// devuelve cuántos; menos que el lote, ya no quedan.
     /// </summary>
     Task<Result<int>> PurgeMessageQuotaBucketsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Borra un lote de sesiones de navegador cerradas (KAN-739) cuya última cookie ya venció y devuelve cuántas; menos que el
+    /// lote, ya no quedan.
+    /// </summary>
+    Task<Result<int>> PurgeClosedBrowserSessionsAsync(CancellationToken cancellationToken);
 }

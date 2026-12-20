@@ -154,7 +154,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IRoleAssignmentRepository, RoleAssignmentRepository>();
         services.AddScoped<IRoleReader, RoleReader>();
         services.AddScoped<ITenantAdminLock, TenantAdminLock>();
-        services.AddUserAccessReaders();
+        services.AddAccessAndSessionStores();
         services.AddScoped<IPersonalSpaceLock, PersonalSpaceLock>();
         services.AddScoped<ITenantSettingsRepository, TenantSettingsRepository>();
         services.AddScoped<ITenantSettingsReader, TenantSettingsReader>();
@@ -231,8 +231,9 @@ internal static class PersistenceRegistration
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
 
-    private static void AddUserAccessReaders(this IServiceCollection services)
+    private static void AddAccessAndSessionStores(this IServiceCollection services)
     {
+        services.AddScoped<IClosedBrowserSessionRepository, ClosedBrowserSessionRepository>();
         services.AddScoped<UserTenantAccessReader>();
         services.AddScoped<IActiveSessionReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());
         services.AddScoped<IUserTenantAccessReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());

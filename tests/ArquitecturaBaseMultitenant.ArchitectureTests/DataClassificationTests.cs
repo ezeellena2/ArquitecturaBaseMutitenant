@@ -25,6 +25,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed class DataClassificationTests
 {
+    private const string ClosedBrowserSessionType = "ArquitecturaBaseMultitenant.Domain.Authentication.ClosedBrowserSession";
+
     private static readonly IReadOnlyDictionary<Type, string> ContributedGlobals =
         PersistenceModelContributors.GlobalEntities(PersistenceModelContributors.Discover());
     // Excepciones globales explícitas de E2. Cada tipo nuevo se clasifica o se agrega con su motivo.
@@ -44,6 +46,7 @@ public sealed class DataClassificationTests
         typeof(PlatformRecoveryCode).FullName!, // Sólo hashes con clave de los códigos de recuperación del operador.
         typeof(PlatformFactorChallenge).FullName!, // Desafío pendiente ligado al navegador, anterior a cualquier sesión.
         typeof(PlatformSession).FullName!, // Evidencia del segundo factor de una sesión de Plataforma.
+        ClosedBrowserSessionType, // Hash de la cookie de una sesión cerrada con «Salir» (KAN-739), sin cuenta.
         typeof(PlatformFactorOperation).FullName!, // Vínculo durable de idempotencia de las operaciones del factor.
         typeof(PlatformDurableIdempotencyBinding).FullName!, // Vínculo común de idempotencia durable sin organización (ADR 0077 §3, KAN-457).
         typeof(ArquitecturaBaseMultitenant.Domain.Files.PlatformStoredFile).FullName!, // Archivos cuyo dueño es Plataforma (ADR 0075).
@@ -98,6 +101,15 @@ public sealed class DataClassificationTests
         Assert.Empty(entities.Select(entity => DescribeViolation(entity.ClrType, entity.GetSchema(),
                 entity.GetDeclaredQueryFilters().Select(filter => filter.Key!)))
             .OfType<string>());
+    }
+
+    /// <summary>Una excepción global nombra una entidad del modelo: la lista no guarda tipos que ya no existen o que todavía no se mapean.</summary>
+    [Fact]
+    public void Every_global_exception_names_a_mapped_entity()
+    {
+        var mapped = ArchitectureModel.EntityTypes().Select(entity => entity.ClrType.FullName!).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Empty(GlobalTypes.Where(type => !mapped.Contains(type)).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -158,7 +170,7 @@ public sealed class DataClassificationTests
         || type.FullName == "ArquitecturaBaseMultitenant.Infrastructure.Persistence.AccessIndex.MemberAccessRole"
         || type == typeof(LoginMethod) || type == typeof(LoginCode) || type == typeof(LoginAudit) || type == typeof(AccountDeletionCancelTicket)
         || type == typeof(PlatformAuthenticator) || type == typeof(PlatformRecoveryCode) || type == typeof(PlatformFactorChallenge)
-        || type == typeof(PlatformSession) || type == typeof(PlatformFactorOperation)
+        || type == typeof(PlatformSession) || type == typeof(PlatformFactorOperation) || type.FullName == ClosedBrowserSessionType
         || type == typeof(ConsumerDataRetention) || type == typeof(NotificationRead)
         || type == typeof(IdentityUserClaim<Guid>) || type == typeof(IdentityUserLogin<Guid>)
         || type == typeof(IdentityUserToken<Guid>) || type == typeof(LegalAcceptance)

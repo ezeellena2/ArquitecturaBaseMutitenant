@@ -2080,6 +2080,33 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("SecurityEvents", "platform");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Authentication.ClosedBrowserSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("KeepUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SessionIdHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeepUntilUtc");
+
+                    b.HasIndex("SessionIdHash")
+                        .IsUnique();
+
+                    b.ToTable("ClosedBrowserSessions", "identity");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Authentication.LoginAudit", b =>
                 {
                     b.Property<Guid>("Id")

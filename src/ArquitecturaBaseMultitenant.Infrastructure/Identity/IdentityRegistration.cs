@@ -62,12 +62,7 @@ internal static class IdentityRegistration
         AddGoogle(services, authentication, configuration);
 
         services.ConfigureApplicationCookie(ConfigureBrowserCookie);
-        // E9: la vida de las dos cookies del navegador sale de Authentication:Lifetimes, validada al arrancar.
-        foreach (var scheme in new[] { IdentityConstants.ApplicationScheme, BrowserSessionKeys.PlatformScheme })
-        {
-            services.AddOptions<CookieAuthenticationOptions>(scheme).Configure<IOptions<SessionLifetimeOptions>>(
-                (cookie, lifetimes) => cookie.ExpireTimeSpan = TimeSpan.FromDays(lifetimes.Value.BrowserCookieDays));
-        }
+        ConfigureBothBrowserCookies(services);
 
         services.AddIdentityCore<ApplicationUser>(options =>
             {
@@ -102,6 +97,7 @@ internal static class IdentityRegistration
             }
         }
 
+        services.AddScoped<ClosedBrowserSessionCookieGuard>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IUserLookup, UserLookup>();
         services.AddScoped<UserDisplayNameReader>();
@@ -111,6 +107,22 @@ internal static class IdentityRegistration
         services.AddScoped<IUserStatusReader, UserStatusReader>();
         services.AddScoped<IAccountCultureReader, AccountCultureReader>();
         return services;
+    }
+
+    private static void ConfigureBothBrowserCookies(IServiceCollection services)
+    {
+        // E9: la vida de las dos cookies del navegador sale de Authentication:Lifetimes, validada al arrancar.
+        foreach (var scheme in new[] { IdentityConstants.ApplicationScheme, BrowserSessionKeys.PlatformScheme })
+        {
+            services.AddOptions<CookieAuthenticationOptions>(scheme).Configure<IOptions<SessionLifetimeOptions>>(
+                (cookie, lifetimes) => cookie.ExpireTimeSpan = TimeSpan.FromDays(lifetimes.Value.BrowserCookieDays));
+            // KAN-739: la cookie de una sesión cerrada con «Salir» se rechaza antes del sello y de la renovación.
+            services.PostConfigure<CookieAuthenticationOptions>(scheme, cookie =>
+            {
+                var validate = cookie.Events.OnValidatePrincipal;
+                cookie.Events.OnValidatePrincipal = context => ClosedBrowserSessionCookieGuard.ValidatePrincipalAsync(context, validate);
+            });
+        }
     }
 
     private static void ConfigureBrowserCookie(CookieAuthenticationOptions options)

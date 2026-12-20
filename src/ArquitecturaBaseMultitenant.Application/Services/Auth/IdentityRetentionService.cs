@@ -17,6 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 /// </summary>
 internal sealed class IdentityRetentionService(
     IIdentityRetentionRepository retention,
+    IClosedBrowserSessionRepository closedSessions,
     IOpenIddictPruner sessions,
     IPlatformSettingsReader settings,
     IUnitOfWork unitOfWork,
@@ -53,6 +54,12 @@ internal sealed class IdentityRetentionService(
         OperationLog.RunAsync(logger, timeProvider, "PurgeMessageQuotaBuckets", () =>
             unitOfWork.ExecuteInTransactionAsync(async ct => Result.Success(await retention.DeleteMessageQuotaBucketsAsync(
                     MessageQuotaWindow.PurgeBefore(NowUtc()), IdentityRetentionPolicy.BatchSize, ct)),
+                CommitPolicy.OnSuccess, cancellationToken));
+
+    public Task<Result<int>> PurgeClosedBrowserSessionsAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, timeProvider, "PurgeClosedBrowserSessions", () =>
+            unitOfWork.ExecuteInTransactionAsync(async ct => Result.Success(await closedSessions.DeleteExpiredAsync(
+                    NowUtc(), IdentityRetentionPolicy.BatchSize, ct)),
                 CommitPolicy.OnSuccess, cancellationToken));
 
     private DateTime NowUtc() => timeProvider.GetUtcNow().UtcDateTime;
