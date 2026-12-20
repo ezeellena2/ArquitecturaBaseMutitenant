@@ -85,9 +85,13 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 
 **Migración aprobada, pendiente de implementación.** `identity.account-deletion` corre cada hora al minuto 5 UTC. `AccountDeletionJob` busca cuentas vencidas con `ClaimNextAsync` y después llama a `ListExpiredRetentionsAsync`, aun sin bajas. Sustituir ambas búsquedas por eventos diferidos. Mantener el job protegido hasta demostrar equivalencia para los dos recorridos.
 
-Al pedir la baja se programa una entrega por solicitud en una cola compartida. `DispatchWire` envía la fecha UTC en `x-opt-delivery-time` de [RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). La cola de tipo quorum conserva el mensaje y lo ofrece al consumidor suscrito a partir del vencimiento. La aplicación puede procesarlo después si hubo una caída. Sin crear colas por persona ni consultar periódicamente la base. La gracia de baja sigue fija en 30 días aunque Plataforma cambie la retención del Outbox.
+**Decisión de Producto.** Configurar desde Plataforma los días de gracia y los avisos de bajas nuevas, independientemente de la retención del Outbox. Partir de los 30 días actuales y reutilizar `PlatformSettings.AccountDeletionGraceDays` para ambos orígenes. Conservar las fechas comunicadas y la política de avisos de las solicitudes ya aceptadas. Tras cancelar, una nueva solicitud toma la configuración vigente. Cada módulo conserva sus propias retenciones. Ver [contrato y pruebas de JP2](2026-10-16-etapa-10-contrato.md#tareas-configurables-de-plataforma).
 
-**JP2 · Contratos internos.** Registrar dos mensajes con sus consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y [trabajos de fondo](../rules/trabajos-de-fondo.md). Usar `IMessageQueue.SendAsync` con demora en la misma unidad de trabajo que origina cada vencimiento. El outbox transaccional de `DispatchMessageQueue`, la señal al confirmar y la entrega diferida de RabbitMQ ya existen. Una reversión de la transacción descarta cambio y evento juntos. PostgreSQL conserva la autoridad sobre el estado y las fechas.
+Al confirmar la baja, guardar el vencimiento y el evento juntos en PostgreSQL. `DispatchWire` publica una referencia por solicitud en una cola quorum compartida con [entrega diferida de RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). El contenido queda en PostgreSQL. El consumidor suscrito recibe el trabajo a partir de la fecha UTC de `x-opt-delivery-time`, incluso más tarde ante una caída. Sin cola por persona ni sondeo.
+
+**JP2 · Contratos internos.** Registrar dos mensajes con sus consumidores y rutas por destino según [ADR 0083](../decisions/0083-transporte-rabbitmq.md) y [trabajos de fondo](../rules/trabajos-de-fondo.md). Usar `IMessageQueue.SendAsync` con demora dentro de la unidad de trabajo de cada vencimiento. Reutilizar el outbox de `DispatchMessageQueue` y la señal al confirmar. Una reversión descarta cambio y evento juntos.
+
+**Avisos.** Reutilizar `AccountDeletionNotifier`. Vincular cada aviso diferido a la solicitud, la revisión aceptada y su fecha. Revalidar estado, canal y destinatario al entregar. Invalidar recordatorios al cancelar o completar. Una reentrega no duplica avisos y un fallo de notificación no adelanta ni repite el cierre. Coordinar con el [Centro de avisos](2026-12-15-notificaciones.md) sin depender de una etapa posterior.
 
 | Origen | Qué programar | Qué validar al recibir |
 |---|---|---|
@@ -105,7 +109,7 @@ Al pedir la baja se programa una entrega por solicitud en una cola compartida. `
 **Aceptación (JP6, B6 e I1).** Ampliar `AccountDeletionProcessingTests`, `PlatformAccountDeletionTests` y `AccountDeletionSharedTests`.
 
 - Con dos réplicas, probar ambos orígenes, cancelación y nueva solicitud, duplicados, caída entre organizaciones y antes del cierre, reserva vencida y retenciones con distintas fechas y bloqueos concurrentes.
-- Verificar la entrega diferida en RabbitMQ durante los 30 días de gracia y los plazos propios de retención. Probar reinicio, desconexión antes de confirmar y pérdida del broker con entregas ya confirmadas. En este último caso, inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
+- Probar entrega diferida con 30 días, plazos configurados menores y mayores, cambio de configuración entre solicitudes y distintos vencimientos de retención. Simular reinicio, desconexión antes de confirmar y pérdida del broker con entregas confirmadas. Inventariar y conciliar por contrato antes de reponer solo faltantes, sin adelantar fechas.
 - Comparar efectos y pendientes con el job horario y medir en reposo con el job deshabilitado en la prueba. Exigir cero consultas periódicas para descubrir bajas o retenciones. Solo entonces retirar el cron y actualizar el catálogo.
 
 ### JP4 · Job 4 · Auditoría de invitaciones vencidas
@@ -131,6 +135,8 @@ La limpieza diaria del job 1 alcanza a `platform.OutboxMessages`. Planificar por
 > Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13, incluida la retención del transporte. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
 
 ## Front · F8
+
+**JP5 · Bajas.** Editar gracia y avisos en Configuración de Plataforma. En Mi cuenta y Cuentas de Plataforma mostrar el plazo efectivo y luego la fecha confirmada. Sustituir los 30 días literales de `platformAccounts.json` en español e inglés. Probar cambios con el diálogo abierto, cuentas suspendidas y solicitudes previas.
 
 **JP5 · Plazo del Outbox.** En [Configuración de Plataforma](../features/plataforma-configuracion.md), sección «Privacidad y retención» de `PlatformSettingsPage.tsx`, ampliar `retentionFields` con los días de conservación desde el resultado terminal. Mostrar el valor guardado y el impacto del cambio en español e inglés. Probar lectura sin permiso de edición, guardado con motivo, validación, conflicto 409, servidor anterior y ausencia de controles de pausa o ejecución en la tarea protegida.
 
