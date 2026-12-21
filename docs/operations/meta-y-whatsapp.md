@@ -110,14 +110,23 @@ En el repo no hay ningún valor. Cada clave la carga el dueño en la pantalla de
 
 `WhatsApp:BusinessAccountId` y `WhatsApp:DisplayPhoneNumber` existen en la [referencia de configuración](../despliegue/referencia.md), pero no están cargadas en local.
 
-## El alta embebida está frenada (14/12/2026)
+## Cómo comprobar el alta de clientes de Tech Provider
 
-Al abrir la ventana del alta con la configuración de desarrollo, Meta muestra la primera pantalla, pero al tocar **Editar configuración** responde «Servicios Ya no puede incorporar clientes en este momento». Pasa con coexistencia y sin ella. Hasta que se destrabe, **ninguna organización puede conectar un número** desde `/org/whatsapp/numeros`.
+Separá las comprobaciones por cuenta y por número de prueba. Una entrega a un teléfono desde un número ya conectado acredita ese envío. Para saber si una organización nueva puede incorporar su número, hay que comprobar el alta por separado.
 
-Según la documentación de Meta, las causas posibles son:
-- la app todavía no tiene aprobado el acceso avanzado (App Review) de `whatsapp_business_management` y `whatsapp_business_messaging`;
-- venció el acceso de la configuración de desarrollo, que dura 60 días;
-- el portafolio llegó al tope de cuentas nuevas: 10 por semana, o 200 con el negocio verificado y la revisión aprobada.
+| Qué querés verificar | Dónde comprobarlo | Qué resultado buscar |
+|---|---|---|
+| Alta de un cliente | [Conectar un número](../manual/whatsapp/conectar-un-numero.mdx) | Terminá el alta con la cuenta autorizada y verificá el número, a quién atiende y su estado en la lista. Si se cancela, [la lista debe quedar igual](../manual/pruebas/whatsapp.mdx#cancelar-la-conexión-de-un-número). |
+| Aprobación de una plantilla | [Plantillas](../manual/whatsapp/plantillas.mdx) | Revisá el estado en Meta. Mientras esté en revisión, comprobá que no se ofrezca para una difusión. |
+| Entrega de una difusión | [Resultados de la difusión](../manual/whatsapp/difusiones.mdx#qué-cambia) | Distinguí un mensaje en cola, uno aceptado sin entrega y uno entregado. Antes de repetir un envío incierto, conciliá el resultado con el proveedor. |
+
+Para una prueba real, usá una cuenta y un destinatario de prueba autorizados. Si preparás una demostración, evitá mostrar datos de clientes, códigos, tokens o credenciales. Para comprobar el estado de la revisión de la app, consultá el panel de Meta.
+
+## Bloqueo observado en el alta embebida el 14/12/2026
+
+En la prueba de desarrollo del 14/12/2026, Meta mostró la primera pantalla. Al tocar **Editar configuración** respondió «Servicios Ya no puede incorporar clientes en este momento». En esa prueba, con y sin coexistencia, las organizaciones no pudieron conectar un número desde `/org/whatsapp/numeros`. Para conocer el estado actual, comprobá el alta con la configuración del entorno correspondiente.
+
+Para investigar el aviso, revisá la aprobación del acceso avanzado de `whatsapp_business_management` y `whatsapp_business_messaging`, la vigencia de la configuración de desarrollo y el límite de altas que tenga el portafolio. El mensaje por sí solo no identifica la causa.
 
 Lo revisa el dueño en el panel de la app «Plantilla Multitenant» y en el Business Manager de «Servicios Ya». En la pantalla de Meta no hay que tocar «Sí, compartir mi información de contacto».
 
@@ -126,5 +135,5 @@ Lo revisa el dueño en el panel de la app «Plantilla Multitenant» y en el Busi
 1. **El número de Plataforma de desarrollo.** No es el de la otra cuenta del portafolio, y el MCP oculta el número de prueba. El que manda es el guardado en `identity.WhatsAppChannels`.
 2. **La URL de webhook cargada hoy** en la app, y si es la del túnel fijo.
 3. **Si `WhatsApp:AccessToken` es permanente** o de 60 días.
-4. **Cuándo vencen los 60 días** de la configuración del alta embebida.
+4. **Cuándo vence el acceso** de la configuración del alta embebida.
 5. **La calidad de los números,** que el MCP no informa.

@@ -797,4 +797,4 @@ Reemplazá `SHA` por el identificador del commit de base. Para generar un inform
 
 El análisis estático usa Git y Node. Para ver también qué pruebas ejecutaría el hook, consultá la [selección de comportamiento](#cómo-ver-la-selección). Los flujos nuevos necesitan su prueba dirigida y la revisión de los permisos, los efectos y el costo de las consultas.
 
-[Cómo se organizan las reglas](../architecture/arnes.md) · [Agregar un arnés](agregar-un-arnes.md) · [Guía de tickets](../../scripts/arneses/README.md#flujo-de-un-ticket)
+[Cómo se organizan las reglas](../architecture/arnes.md) · [Agregar un arnés](agregar-un-arnes.md) · [Tickets en paralelo y reservas](../operations/jira.md#antes-de-repartir-el-trabajo) · [Guía de comandos](../../scripts/arneses/README.md#flujo-de-un-ticket)

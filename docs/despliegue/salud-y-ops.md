@@ -35,9 +35,9 @@ Una respuesta sana de `/health` no acredita la entrega de mensajes. Revisá las 
 - **Métricas** de ASP.NET Core, los clientes HTTP, el runtime de .NET, la caché (`ArquitecturaBaseMultitenant.Cache`), las integraciones (`ArquitecturaBaseMultitenant.Integrations`), la salida por canal y el despacho de mensajes (`ArquitecturaBaseMultitenant.Messaging`). Los contadores `arquitecturabasemt.dispatch.*` omiten el origen, la organización y el ID del evento.
 - **Trazas** de pedidos, llamadas HTTP salientes, comandos SQL y consumo de mensajes (`ArquitecturaBaseMultitenant.Dispatch`).
 
-## El tablero `/ops/hangfire`
+## El tablero de Hangfire
 
-Es el tablero de Hangfire, en inglés y de solo lectura: copias vivas, trabajos recurrentes con su cron en UTC, corridas y fallas.
+En `/ops/hangfire` podés consultar las copias vivas, los trabajos recurrentes con su cron en UTC, las corridas y las fallas. El tablero está en inglés y es de solo lectura.
 
 Para entrar:
 

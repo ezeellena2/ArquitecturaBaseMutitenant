@@ -24,7 +24,7 @@ En la API los estados tienen nombre en español. Las transiciones son globales y
 | In Review | En revisión | 10002 | `31` «In Review» |
 | Done | Finalizada | 10001 | `41` «Listo» |
 
-«Para el bot» y «Plan por aprobar» son del [bot de desarrollo](../guides/bot-de-desarrollo.md). Hoy están vacías.
+«Para el bot» y «Plan por aprobar» son del [bot de desarrollo](../guides/bot-de-desarrollo.md). En el relevamiento del 14/12/2026 estaban vacías.
 
 ## Épicos fijos
 
@@ -86,12 +86,28 @@ El coordinador nunca escribe en Jira ni en GitHub, y `ticket.mjs` borra esas tre
 
 ## El recorrido de un ticket
 
-Los tickets que se toman de To Do van **de a uno por vez y por pull request**: es la excepción a «todo en `main`» de [AGENTS.md](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md).
+Cada chat toma **un ticket de To Do** y lo entrega por pull request, según la excepción de [AGENTS.md](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md). Pueden trabajar varios chats a la vez con reservas compatibles.
+
+### Antes de repartir el trabajo
+
+Desde la raíz del back, ejecutá `node scripts/arneses/coordinador/programa.mjs --json` y buscá **ASIGNAR**. Mirá el campo `faltan`. Si enumera alguno de los tres requisitos de Auditoría (`REV-AUD`), mensajería (`RABBIT`) o Arneses (`ARNESES`), podés analizar candidatos con `preparar` y `paralelos`, pero `iniciar` bloquea las reservas nuevas, incluso las devoluciones. Las reservas existentes pueden seguir su revisión, entrega y liberación.
+
+Si `faltan` está vacío, se levanta esa pausa aunque **ASIGNAR** todavía figure como pendiente. Antes de reservar, comprobá los requisitos del ticket y los cruces de archivos.
+
+| Pregunta | Dónde mirarla | Cómo decidir |
+|---|---|---|
+| ¿La etapa puede empezar? | `node scripts/arneses/coordinador/programa.mjs --json` | Para un ticket vinculado, revisá los requisitos en `faltan`. Cada requisito debe estar verificado. Un diseño aprobado o el código listo todavía pueden tener comprobaciones pendientes. |
+| ¿Qué se puede hacer en paralelo? | Con el corte actualizado, ejecutá `node scripts/arneses/coordinador/ticket.mjs paralelos`. | Los grupos son candidatos. Revisá dependencias funcionales, contratos, pruebas y manual. También puede haber trabajo de otros chats fuera del coordinador. |
+| ¿Qué archivos puedo editar? | Usá `preparar` y después `iniciar` con las rutas exactas de ambos repos. | Esperá la confirmación de la reserva. Si aparece otra ruta, usá `ampliar` antes de editarla. |
+
+Por ejemplo, dos cambios en pantallas distintas pueden necesitar la misma página del manual. Acordá con quien la reservó cuál se entrega primero. Si el bloqueo viene del programa, liberar archivos no resuelve el requisito pendiente.
+
+### De la reserva al cierre
 
 1. **Preparar.**
    - `node scripts/arneses/coordinador/actualizar.mjs` trae los tickets y los PR abiertos.
    - `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>` arma la ficha: estado, bloqueos, tickets ocupados, pruebas candidatas, fichas y decisiones. No reserva nada.
-2. **Tomarlo.** `ticket.mjs iniciar KAN-<n> <rutas>` reserva esas rutas en el checkout, y el ticket pasa a **En curso** (transición 21) con un comentario.
+2. **Tomarlo.** `ticket.mjs iniciar KAN-<n> <rutas>` crea la reserva local. Incluí código, pruebas, manual y capturas que vayas a modificar, con prefijo `back/` o `front/`. Volvé a comprobar en Jira que sigue disponible. El paso a **En curso** (transición 21) y el comentario se hacen en Jira por separado, con autorización.
 3. **Analizar.**
    - Se recorre el código real, con `archivo:línea`.
    - `ticket.mjs rojo` exige un test que falle por el motivo del ticket.
@@ -99,7 +115,8 @@ Los tickets que se toman de To Do van **de a uno por vez y por pull request**: e
 4. **Decidir con el dueño.**
    - **Descartar:** un comentario, la etiqueta `descartado` y el ticket a Finalizada.
    - **Dejar para más adelante:** el ticket vuelve a To Do.
-   - **Arreglar:** con su test, `revisar`, `verificar` y `entregar`.
+   - **Arreglar:** actualizá la prueba y, si cambia lo que usa una persona, la tarea del manual y su caso **Para probar**. Si cambia la pantalla, renová la captura. Corré `revisar`, `verificar` y `entregar` para el ticket. Los ensayos de `rojo` y `verificar` usan copias con los cambios reservados. El coordinador pide un [turno de pruebas](../../scripts/arneses/README.md#turnos-de-pruebas) pesado si la reserva incluye archivos .NET del back y rápido en los demás casos.
+   - **Entregar para revisión:** informá las rutas exactas por repositorio. Si hay un cruce, revisalo con el dueño antes de seguir. Al entregar o desistir, `ticket.mjs liberar` quita tu reserva. La entrega verificada y la liberación son pasos distintos.
 5. **Pull request.**
    - Claude Code lo arma con [`/pr`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/.agents/skills/pr/SKILL.md), sin cambiar de rama en el checkout compartido.
    - Antes de subir, `ticket.mjs validar-pr` compara cada commit con lo entregado.
@@ -111,9 +128,10 @@ Los tickets que se toman de To Do van **de a uno por vez y por pull request**: e
 8. **Cerrar.**
    - Con la revisión aprobada y el CI en verde, se mergea con `gh pr merge --match-head-commit`.
    - Va un comentario con lo resuelto y el ticket pasa a **Listo** (transición 41), que lleva a Finalizada.
-   - `ticket.mjs liberar` quita la reserva.
 
-Cada commit que arregla un ticket lleva la línea `Jira: KAN-<n>`; hoy hay 427 en el back.
+Consultá los [comandos y límites del coordinador](../../scripts/arneses/README.md#flujo-de-un-ticket) para retomar una devolución o comprobar qué versión se verificó. Los [arneses del cambio](../guides/reglas-del-cambio.md) explican dónde leer los hallazgos de ambos repositorios.
+
+Cada commit que arregla un ticket lleva la línea `Jira: KAN-<n>`. El relevamiento del 14/12/2026 registró 427 en el back.
 
 ## Automatizaciones
 

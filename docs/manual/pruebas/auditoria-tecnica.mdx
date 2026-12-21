@@ -76,11 +76,17 @@ export const Simulador = () => {
 
 ## Para probar
 
-En el [tablero real](/operations/auditoria-tecnica), abrí el detalle de Experiencia del front. Cada medición muestra el valor y el objetivo del perfil. Por ejemplo, si el p95 al filtrar es de 800 ms, supera los 750 ms admitidos. Registrá «No cumple» en el simulador para ver cómo cambia el resultado. Podés descargar los controles sin dictamen en **Pendientes** y los hallazgos confirmados en **Descargar mejoras**.
+Podés hacer este ejercicio acá, sin abrir el tablero privado. Los valores del ejemplo son ficticios.
 
 1. En **Concurrencia y mensajería**, marcá los controles 1 y 3 como «Cumple», el 2 como «No cumple» y dejá el 4 pendiente. Deberías ver 50 % demostrado y 75 % de avance.
 2. Imaginá que analizaste la evidencia del cuarto y anotaste qué límite falta acordar. Elegí «Revisado · Pendiente». La revisión llega al 100 %, el avance queda en 75 % y el cumplimiento en 50 %. Cuando tengas un dictamen, probá «Con reservas». El avance llega al 100 % y el cumplimiento sigue en 50 %.
 3. Imaginá que ya verificaste la corrección del 2. Al cambiarlo a «Cumple», el cumplimiento sube a 75 %. Queda una reserva para revisar.
 4. Cambiá de área y volvé. La selección anterior se conserva. Reiniciá el área y comprobá «Sin medir». Si excluís los cuatro controles, debería decir «No aplica».
+
+## Comparar con una medición real
+
+Seguí los pasos para [abrir el tablero privado](/operations/auditoria-tecnica#abrir-el-tablero-privado). Verificá qué versiones del back y del front estás comparando. En **Experiencia del front**, abrí el detalle y compará **Medido** con **Objetivo**. Por ejemplo, si el p95 al filtrar fuera de 800 ms y el límite del perfil fuera de 750 ms, correspondería «No cumple». Si falta una medición y ninguna otra demuestra un incumplimiento, dejá el control pendiente.
+
+En el tablero privado podés descargar los controles sin dictamen en **Pendientes** y los hallazgos confirmados en **Descargar mejoras**. Lo que marques en el simulador no modifica esos archivos.
 
 En una auditoría real, justificá cada exclusión, vinculá las pruebas y registrá los riesgos críticos aparte. El simulador ilustra la cuenta. Para decidir qué arreglar, seguí la [ficha de auditoría](/features/auditoria-tecnica).

@@ -4,6 +4,8 @@
 
 Para ver qué pasa al preparar un commit, consultá [Arneses del cambio](../guides/reglas-del-cambio.md). Incluye el circuito, ejemplos de errores y avisos, y los comandos para probar el cambio.
 
+Si varios chats comparten el mismo checkout, consultá [cómo comprobar dependencias y reservar archivos](../operations/jira.md#antes-de-repartir-el-trabajo). Para interpretar las mediciones de ambos repositorios, seguí [Auditoría técnica](../features/auditoria-tecnica.md).
+
 ## 1. Los cuatro niveles
 
 | Nivel | Qué es | Dónde | Tamaño |

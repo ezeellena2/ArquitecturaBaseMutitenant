@@ -27,9 +27,12 @@ Las doce reglas de la sección «Reglas que no se negocian» del [`AGENTS.md`](.
 | entender las capas, el pipeline y las piezas transversales | [Backend](backend.md) |
 | entender organizaciones, empresas y aislamiento | [Multitenancy](multitenancy.md) |
 | ver qué corre en segundo plano y cada cuánto | [Trabajos de fondo](trabajos-de-fondo.md) |
+| saber dónde buscar una entrega fallida o una corrida por horario | [RabbitMQ](rabbitmq.md#cómo-verificar-una-entrega) · [Hangfire](hangfire.md#2-leer-el-tablero) |
+| comprobar si dos tickets pueden avanzar a la vez | [Programa, reservas y pruebas en paralelo](../operations/jira.md#el-recorrido-de-un-ticket) |
 | saber de dónde salen monedas, países y zonas horarias | [Datos de referencia](datos-de-referencia.md) |
 | saber dónde va cada carpeta | [Árbol](arbol.md) |
 | seguir un flujo en el código | [Cómo leer un flujo del backend](../guides/leer-backend.md) |
 | sumar un área entera | [Agregar un área](../guides/agregar-un-area.md) |
 | ver todos los estándares, definidos y propuestos | [Estándares](estandares.md) |
 | evaluar el back y el front y priorizar mejoras | [Auditoría técnica](../features/auditoria-tecnica.md) |
+| averiguar quién cambió un dato | [Auditoría de la organización](../manual/organizacion/auditoria.mdx) · [Auditoría de Plataforma](../manual/plataforma/auditoria.mdx) |
