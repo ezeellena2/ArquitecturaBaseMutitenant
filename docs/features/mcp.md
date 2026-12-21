@@ -4,9 +4,11 @@
 
 Módulo quitable `integrations`: una organización les da a sistemas externos credenciales con roles propios, y esos sistemas leen, piden reportes y hacen cambios por un servidor MCP (Model Context Protocol) con las mismas reglas que la web.
 
-No confundir con las conexiones MCP salientes del Asistente ([ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md), sin programar). Decisión: [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) y su enmienda en el índice de decisiones. Cómo lo usa una persona: [Conectar un sistema externo por MCP](../manual/organizacion/integraciones.mdx).
+La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) describe un diseño aparte para las conexiones salientes del Asistente. El servidor de Integraciones sigue la [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) y su enmienda en el índice de decisiones. Cómo lo usa una persona: [Conectar un sistema externo por MCP](../manual/organizacion/integraciones.mdx).
 
 ## Quién puede qué
+
+**El cliente externo inicia la conexión** al servidor de la aplicación. Las credenciales que se crean en Integraciones no permiten conectar el Asistente a una base SQL Server externa ni ejecutar SQL libre. Para comprobar el alcance real, [consultá las herramientas del cliente](../manual/organizacion/conectar-un-cliente-mcp.mdx#qué-herramientas-expone) y [probá dos empresas con la misma credencial](../manual/pruebas/organizacion.mdx#integraciones).
 
 | | Organización (`integrations.manage`) | Plataforma |
 |---|---|---|

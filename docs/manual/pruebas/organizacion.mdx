@@ -83,7 +83,7 @@ Estos casos prueban que cada persona hace solo lo que le permiten sus roles, en 
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Creá Norte y sumá a una persona activa con un rol de consulta. Entrá con su cuenta. Después dala de baja en Norte y volvé a entrar. | Primero ve Norte en **Tus empresas**. Después de la baja, Norte ya no aparece y sigue en la organización. | La baja en una empresa no la saca de la organización ni de otras empresas. |
+| En Norte, sumá a una persona activa con un rol de consulta. Entrá con su cuenta. Después dala de baja en Norte y volvé a entrar. | Primero ve Norte en **Tus empresas**. Después de la baja, Norte ya no aparece y sigue en la organización. | La baja en una empresa no la saca de la organización ni de otras empresas. |
 
 ### Último administrador de una empresa
 
@@ -135,7 +135,8 @@ Estos casos prueban que cada persona hace solo lo que le permiten sus roles, en 
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Invitá a un correo de prueba y revocá la invitación. Filtrá **Hoy** y el tema **Usuarios**. Pedile a un operador que haga un cambio de Plataforma sobre la organización, como prender un módulo. | Aparecen **Invitó a …** y la revocación, con vos en **Quién**. El cambio de Plataforma figura como «Plataforma». | El correo no se muestra completo. La entrada de Plataforma no muestra el nombre del operador ni el motivo. |
+| Con la Dueña de Taller Sur, invitá a un correo de prueba sin cuenta, por ejemplo `invitada@ejemplo.test`, y revocá la invitación antes de que se acepte. Filtrá **Hoy** y **Tema → Usuarios**. Abrí la revocación. | Aparecen la invitación y la revocación, con vos en **Quién**. El detalle muestra el paso de **Invitación pendiente** a **Invitación revocada**. | El correo de la persona invitada no se muestra completo. Si la Dueña tiene correo verificado, puede verlo en **Quién** dentro del detalle. |
+| Con la Dueña de una organización que pasó por [aprobación de Plataforma](/manual/pruebas/plataforma#aprobar-suspender-y-reactivar), limpiá los filtros y elegí **Todo** y **Tema → Organización**. | La aprobación aparece con **Plataforma** en **Quién**. Al buscar por texto, la aprobación desaparece. Borrá la búsqueda para volver a verla. Al cambiar el tema a **Usuarios**, desaparece otra vez. | El detalle no revela el operador, el motivo ni la dirección IP. |
 
 ### Integraciones
 
@@ -143,7 +144,7 @@ Estos casos prueban que cada persona hace solo lo que le permiten sus roles, en 
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Creá una integración con un rol limitado a Centro. Desde el cliente, consultá Centro y Norte. Rotá el secreto. | Centro devuelve datos. Con el secreto nuevo, la conexión conserva el mismo alcance. | Norte no devuelve datos. El secreto anterior deja de andar. |
+| Con la Dueña y el módulo Integraciones habilitado, creá una integración de prueba con un rol que solo permita **Ver miembros** en Centro. Desde el [cliente MCP](/manual/organizacion/conectar-un-cliente-mcp), pedí la lista de herramientas y consultá los miembros de Centro y de Norte. Rotá el secreto y repetí las consultas con el secreto anterior y con el nuevo. | Con el secreto vigente podés consultar Centro antes y después de la rotación. | Norte no devuelve datos. El secreto anterior deja de funcionar y la rotación no agrega permisos de escritura. |
 
 ### Integraciones con el módulo apagado
 

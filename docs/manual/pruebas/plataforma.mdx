@@ -84,7 +84,7 @@ Cada acción de gestión pide un motivo. Escribí uno que diga que es una prueba
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Prendé un módulo en A. Comprobá con dos miembros de A, uno con el permiso del módulo y otro sin él. Apagalo y volvé a prenderlo. | Solo el miembro con el permiso lo usa. Al volver a prenderlo, los datos siguen ahí. | B no tiene el módulo. Prenderlo no le da el permiso a quien no lo tenía. |
+| Elegí un módulo apagado en A y B. Con el operador administrador, prendelo en A con el motivo «Prueba de acceso en A». Comprobá con dos miembros de A, uno con el permiso del módulo y otro sin él. Apagalo y volvé a prenderlo. | Solo el miembro con el permiso lo usa. Al volver a prenderlo, los datos siguen ahí. | B no tiene el módulo. Prenderlo no le da el permiso a quien no lo tenía. |
 
 ### Despublicar una página
 
@@ -94,13 +94,14 @@ Cada acción de gestión pide un motivo. Escribí uno que diga que es una prueba
 |---|---|---|
 | Con A publicada, despublicá su página. Con la Dueña de A, intentá publicarla. Después tocá **Permitir publicar**. | El subdominio deja de mostrarla y, en la organización, figura **Despublicada por la plataforma**. Con el permiso de nuevo, la Dueña puede publicarla. | Mientras siga el bloqueo, la Dueña no puede volver a publicarla. |
 
-### Lo que ve la organización
+### El cambio de módulo y lo que ve la organización
 
-[Auditoría de la organización](/manual/organizacion/auditoria)
+[Auditoría de Plataforma](/manual/plataforma/auditoria) · [Auditoría de la organización](/manual/organizacion/auditoria)
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Después de prender un módulo en A, abrí su **Auditoría** con la Dueña. | El cambio figura como «Plataforma». | La entrada no muestra el nombre del operador ni el motivo. |
+| Después de [activar el módulo en A](/manual/pruebas/plataforma#un-módulo-en-una-sola-organización), abrí **Auditoría** en Plataforma. Con la búsqueda vacía, elegí **Todo** y **Tipo → Organizaciones**. Filtrá por A y localizá el motivo «Prueba de acceso en A». Cambiá el filtro a B, que debe tener al menos un movimiento de organización en ese período. | En A encontrás el cambio con el operador y el motivo. | Al filtrar por B no aparece el cambio de A. |
+| Entrá como empresa con la Dueña de A. En **Auditoría**, limpiá los filtros y elegí **Todo**. | Si Plataforma aprobó el alta, podés comprobar [cómo se muestra la aprobación](/manual/pruebas/organizacion#auditoría-de-la-organización). | La habilitación del módulo y el motivo del operador no aparecen en este historial. |
 
 ## Cuentas y recuperaciones
 
@@ -144,7 +145,7 @@ Cada acción de gestión pide un motivo. Escribí uno que diga que es una prueba
 
 | Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
 |---|---|---|
-| Suspendé y reactivá una cuenta de prueba con motivos distintos. Filtrá **Cuentas** y **Hoy** y buscá una palabra del motivo. | Aparecen las dos filas, con tu nombre en **Quién** y cada motivo. La búsqueda filtra. | Ninguna acción de gestión queda sin su fila. |
+| Suspendé y reactivá una cuenta de prueba con motivos distintos. Filtrá **Cuentas** y **Hoy**. Después buscá una palabra exclusiva del segundo motivo. | Antes de buscar aparecen las dos filas, con tu nombre en **Quién** y cada motivo. Al buscar, queda la reactivación. | La suspensión no aparece con ese término. Al borrar la búsqueda, se ven las dos filas otra vez. |
 
 ### Biblioteca de formularios
 

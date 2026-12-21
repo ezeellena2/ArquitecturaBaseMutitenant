@@ -13,6 +13,8 @@ El registro de un mensaje y su efecto externo se verifican por separado. Si se p
 
 ## Cómo verificar una entrega
 
+Si alguien dice «publiqué un formulario y sigue pendiente», anotá la hora y el identificador de seguimiento. Buscá `forms.execute-publication` en la cola `formpublications` del [inventario de mensajes](trabajos-de-fondo.md#2-mensajes). La cola `forms` atiende las acciones y los documentos. Comprobá que al menos una copia tenga habilitados el despacho (`FileDispatch:Enabled`) y el consumidor de publicaciones (`Forms:PublicationWorkerEnabled`). El control `rabbitmq` de [salud](../despliegue/salud-y-ops.md) observa las suscripciones de esa copia o, si solo publica, su canal de envío. Para confirmar la publicación, verificá también el estado del formulario. En [Hangfire](hangfire.md#2-leer-el-tablero) vas a ver las corridas del calendario, no una fila por formulario.
+
 | Qué encontraste | Qué verificar |
 |---|---|
 | Evento sin publicación confirmada | Origen activo, linaje, ruta, conexión del publicador, fecha de reintento y cuarentena |
@@ -20,4 +22,8 @@ El registro de un mensaje y su efecto externo se verifican por separado. Si se p
 | Efecto en revisión o mensaje en `failed.*` | Historial del destinatario, intentos y confirmación del proveedor. Conciliar antes de autorizar otro envío |
 | Reinicio con pendientes del transporte anterior | Conservar la base y el broker. Drenar con la última versión compatible antes de actualizar |
 
-Consultá el [procedimiento de arranque, pausa y recuperación](../despliegue/base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local), el [inventario](trabajos-de-fondo.md), el [consumo por copia](workers-y-consumo.md) y la [ADR 0083](../decisions/0083-transporte-rabbitmq.md). El arranque local de Aspire mantiene un control de pendientes históricos. Las tablas de versiones anteriores se conservan hasta completar la transición de todas las bases.
+### Qué quedó de Wolverine
+
+Con todos los módulos instalados, las diez colas del catálogo usan RabbitMQ. Si se pierde la conexión, el despacho no vuelve automáticamente a Wolverine. Al arrancar en local, Aspire comprueba si hay pendientes históricos de Wolverine. Si aparece ese aviso, seguí el [procedimiento de drenaje, pausa y recuperación](../despliegue/base-de-datos.md#escuchas-de-wolverine-y-reversión-en-el-corte-local) antes de continuar. Las tablas anteriores se conservan hasta completar la transición de todas las bases.
+
+Para distinguir las consultas del calendario de la espera de mensajes, consultá [un día sin usuarios](workers-y-consumo.md#2-un-día-sin-usuarios). La [ADR 0083](../decisions/0083-transporte-rabbitmq.md) explica las garantías de entrega y la transición.

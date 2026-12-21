@@ -6,7 +6,7 @@ orden: 7
 icon: "history"
 ---
 
-**Auditoría** registra lo que pasa en la organización: invitaciones, cambios de roles, empresas, configuración, la página pública y lo que hace la plataforma sobre tu organización. Nadie la puede editar ni borrar.
+En **Auditoría** podés consultar invitaciones, cambios de roles, empresas, configuración, la página pública y la aprobación de tu organización. Nadie puede editar ni borrar esos movimientos.
 
 ## Dónde está
 
@@ -30,7 +30,7 @@ Necesitás el permiso **Ver la auditoría**.
     Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, o **Buscar en la auditoría**.
   </Step>
   <Step title="Mirá el detalle">
-    Cada fila dice **Qué pasó**, la **Fecha y hora**, **Dónde** (la empresa, si corresponde), **A quién** y **Quién**. Tocá **Ver detalle** para ver cada dato antes y después.
+    Buscá la fila por **Fecha y hora**, **Dónde** y **Quién**. En la computadora, tocá el texto de **Qué pasó**. En el celular, tocá el movimiento. El detalle muestra los valores anteriores y nuevos cuando corresponde.
   </Step>
 </Steps>
 
@@ -38,9 +38,9 @@ Necesitás el permiso **Ver la auditoría**.
 
 | Quién | Qué es |
 |---|---|
-| Una persona | Su nombre y su correo; si ya no es miembro, solo el nombre. |
+| Una persona | En la lista ves el nombre. El detalle también muestra su correo verificado si sigue en la organización y tiene uno. |
 | **Sistema** | Lo que pasa solo, por ejemplo **Venció la invitación a …** |
-| **Plataforma** | Lo que hizo la plataforma sobre tu organización, como aprobarla. No dice qué operador. |
+| **Plataforma** | Por ejemplo, la aprobación de tu organización. Borrá el texto de búsqueda, quitá el filtro de persona y elegí **Tema → Organización**. El nombre del operador y el motivo quedan reservados a Plataforma. |
 | **Integración** | Lo que hizo un sistema externo con una [credencial de integración](/manual/organizacion/integraciones). |
 
 ## Comportamientos no obvios
@@ -50,7 +50,7 @@ Necesitás el permiso **Ver la auditoría**.
     Invitar a alguien deja **Invitó a …** con sus empresas y roles adentro, y quitarlo deja **Quitó a …** con los roles que tenía. Cambiar varios roles de una persona en un lugar deja una sola entrada.
   </Accordion>
   <Accordion title="Datos tapados">
-    Los correos, teléfonos y números fiscales aparecen enmascarados. Quien todavía no tiene nombre aparece por su correo tapado.
+    El correo de la persona invitada, los teléfonos y los números fiscales aparecen enmascarados. Si la persona invitada todavía no tiene nombre, la identificás por su correo tapado.
   </Accordion>
   <Accordion title="Sin códigos internos">
     El detalle muestra nombres y valores en tu idioma, nunca identificadores internos. Lo técnico no se muestra.
@@ -69,7 +69,7 @@ Necesitás el permiso **Ver la auditoría**.
 
 ## Para probar
 
-Invitá a un correo de prueba y revocá la invitación. En **Auditoría**, con **Hoy** y **Tema** en **Usuarios**, aparecen **Invitó a …** y la revocación, con vos en **Quién**. Abrí **Ver detalle** de la revocación: dice que la invitación pasó de pendiente a revocada.
+Con permiso para invitar y revocar, invitá a un correo de prueba y revocá la invitación antes de que se acepte. En **Auditoría**, elegí **Hoy** y **Tema → Usuarios**. Buscá la invitación y la revocación, con vos en **Quién**. Abrí la revocación y comprobá que el estado pasó de **Invitación pendiente** a **Invitación revocada**.
 
 ## Seguí con
 

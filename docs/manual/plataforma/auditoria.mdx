@@ -30,7 +30,7 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
     Por tipo (**Ingresos**, **Organizaciones**, **Cuentas**, **Operadores** o **Configuración**), por **Organización** o con **Buscar en la auditoría** (busca en el motivo y en los nombres).
   </Step>
   <Step title="Abrí el detalle">
-    Tocá **Ver detalle** en la fila. Si hay más resultados, tocá **Cargar más**.
+    En la computadora, tocá el texto de **Qué pasó**. En el celular, tocá el movimiento. Si hay más resultados, tocá **Cargar más**.
   </Step>
 </Steps>
 
@@ -41,9 +41,10 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
 | **Fecha y hora** | En tu zona horaria. |
 | **Qué pasó** | El cambio, en palabras. |
 | **Sobre** | La organización, la cuenta o «Plataforma». |
-| **Quién** | El nombre y si fue un operador, un proceso automático o la persona. |
+| **Quién** | El nombre de quien hizo el cambio. |
 | **Motivo** | Lo que escribió el operador. Los eventos automáticos muestran «—». |
-| **Dirección IP** | Tapada en parte. |
+
+El detalle distingue entre operador, proceso automático y persona. Si hay una **Dirección IP**, aparece parcialmente tapada en el detalle. Los ingresos no muestran la dirección IP.
 
 ## Comportamientos no obvios
 
@@ -52,13 +53,16 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
     No aparecen correos, teléfonos, códigos ni enlaces completos. Una cuenta borrada figura como «Cuenta borrada».
   </Accordion>
   <Accordion title="Los ingresos se guardan un tiempo">
-    La pantalla dice cuánto: «Los ingresos se guardan *n* meses.». Se elige en [Configuración](/manual/plataforma/configuracion). El último ingreso de cada cuenta se conserva siempre. Los ingresos no muestran la dirección IP.
+    Abrí la ayuda junto al título para consultar cuántos meses se guardan los ingresos. Se elige en [Configuración](/manual/plataforma/configuracion). El último ingreso de cada cuenta se conserva siempre.
   </Accordion>
   <Accordion title="Los dos pasos del operador también quedan">
     Configurar la app de autenticación y cada **Confirmá que sos vos** dejan su fila. Restablecer el autenticador de otro operador figura en **Cuentas**, con su motivo.
   </Accordion>
   <Accordion title="Abrir datos de una organización también queda">
     Entrar a **Página pública**, **Dominio verificado** o cambiar un módulo deja registrado que un operador consultó datos de esa organización.
+  </Accordion>
+  <Accordion title="¿Quién prendió o apagó un módulo?">
+    Elegí **Tipo → Organizaciones** y filtrá por la organización. El cambio de [Módulos](/manual/plataforma/modulos) queda en Plataforma con su motivo. En la [auditoría de la organización](/manual/organizacion/auditoria) podés encontrar la aprobación del alta. El cambio de módulo y su motivo quedan fuera de ese historial.
   </Accordion>
 </AccordionGroup>
 
@@ -69,7 +73,7 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
 
 ## Para probar
 
-Suspendé y reactivá una cuenta de prueba con motivos distintos. En **Auditoría**, filtrá por **Cuentas** y **Hoy**: aparecen las dos filas, con tu nombre en **Quién** y cada motivo. Buscá una palabra del motivo y comprobá que filtra.
+Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
 
 ## Seguí con
 
