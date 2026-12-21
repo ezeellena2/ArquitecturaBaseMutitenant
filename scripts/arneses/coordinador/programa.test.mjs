@@ -63,9 +63,32 @@ test('las nuevas asignaciones exigen tres cierres y conservan los requisitos té
   assert.ok(!porId.get('IA-ROUTER').requiere.includes('SQL-K0'));
 });
 
+for (const [id,ticket,requisitos,siguientes] of [
+  ['324','KAN-664',['T22','RABBIT'],['OPENAI','321']],
+  ['ENVIO','KAN-667',['RABBIT'],['321']],
+]) {
+  test(id+' verificada deja de bloquear sus entregas sin adelantar Catálogos',()=>{
+    const entrega=programa.find(f=>f.id===id);
+    assert.deepEqual(entrega.tickets,[ticket]);
+    assert.deepEqual(entrega.requiere,requisitos);
+    assert.equal(entrega.estado,'verificada');
+    const pendientes=programa.map(f=>f.id==='320' ? {...f,estado:'pendiente'} : f);
+    const actual=evaluar(pendientes);
+    const sinEntrega=evaluar(pendientes.map(f=>f.id===id ? {...f,estado:'código listo'} : f));
+    for (const siguiente of siguientes) {
+      assert.deepEqual(actual.find(f=>f.id===siguiente).faltan,['320']);
+      assert.deepEqual(sinEntrega.find(f=>f.id===siguiente).faltan,[id,'320']);
+    }
+  });
+}
+
 for (const falta of ['REV-AUD','RABBIT','ARNESES']) {
   test('sin '+falta+' se frenan el inicio y la devolución antes de reservar',async ()=>{
-    const filas=evaluar(programa.map(f=>f.id===falta ? {...f,estado:'en curso'} : f));
+    const filas=evaluar(programa.map(f=>{
+      if (f.id===falta) return {...f,estado:'en curso'};
+      if (falta==='RABBIT' && ['324','ENVIO'].includes(f.id)) return {...f,estado:'pendiente'};
+      return f;
+    }));
     const pendientes=filas.find(f=>f.id==='ASIGNAR').faltan;
     assert.deepEqual(pendientes,[falta]);
     const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
