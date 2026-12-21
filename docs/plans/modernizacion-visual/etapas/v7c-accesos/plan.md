@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-20_
 
-**Estado:** pendiente · etapa en curso. La verificación se separa de la adopción.
+**Estado:** cerrado · Código listo e integrado. El control físico de accesibilidad sigue pendiente.
 
 **Spec:** [Accesos, empresas y organizaciones](spec.md)
 
@@ -13,9 +13,9 @@ Contrato y pruebas primero. Programación en copias aisladas, revisión independ
 | Trabajo | Estado |
 |---|---|
 | K0, K1, B1 | Hechos. Matriz de pantallas, consumidores, permisos y documentación. Contrato vigente sin cambios |
-| F1–F5 | Hechas en copia aislada. Consulta, menús, retorno, roles, empresas, organización, cuentas, operadores y recorrido |
-| Revisión | Hallazgos corregidos. Compilación, contrato, pruebas dirigidas y suite de front aprobados en acumulado. Matriz de cuatro marcas y cuatro anchos revisada |
-| Verificación | Servidor local 8/8 en escritorio y 8/8 en celular emulado. Pendientes integración, CI del cambio y control físico diferido |
+| F1–F5 | Integradas en [Accesos #49](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/pull/49) y [manual #140](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/140). CI aprobado en ambos repositorios |
+| Revisión | Corregidos el retorno del foco, la revocación de permisos, la confirmación de reenvío, los homónimos y el regreso desde la creación de roles. Contrato, compilación y pruebas aprobados |
+| Verificación | Servidor local 8/8 en escritorio y 8/8 en celular emulado. Con datos de prueba, 400 combinaciones por idioma para cuatro marcas y cuatro anchos. Pendiente el teléfono físico con lector de pantalla |
 
 ## Contrato
 
