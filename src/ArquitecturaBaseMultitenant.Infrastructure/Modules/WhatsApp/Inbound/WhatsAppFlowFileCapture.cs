@@ -40,9 +40,7 @@ internal sealed partial class WhatsAppFlowFileCapture(
         {
             if (work.IsResume)
             {
-                var fingerprints = work.Items.Select(value => new StructuredRecordFileFingerprint(
-                    value.FieldId, value.Position, value.Sha256, value.FileName)).ToArray();
-                var replay = await sink.TryReplayAsync(pending.Capture, fingerprints, budget.Token);
+                var replay = await sink.TryReplayAsync(pending.Capture, work.Fingerprints(), budget.Token);
                 if (replay.IsFailure) return replay.Error;
                 if (replay.Value is { } receipt) return receipt;
             }

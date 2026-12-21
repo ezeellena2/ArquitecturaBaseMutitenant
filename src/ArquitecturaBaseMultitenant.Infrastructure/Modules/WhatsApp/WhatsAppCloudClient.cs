@@ -97,6 +97,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
                 }
                 channel = credentials.Unprotect(row);
             }
+            if (channel is not null && await CheckFlowPostAsync(message, organizationId, outboxMessageId, row, ct) is { } denied)
+                return denied;
         }
         catch (Exception exception)
         {
@@ -116,6 +118,23 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } captionHeld) return captionHeld;
         return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct,
             organizationId, outboxMessageId);
+    }
+
+    private async Task<OutboxDeliveryReceipt?> CheckFlowPostAsync(WhatsAppOutboundMessage message, Guid? organizationId,
+        Guid? outboxMessageId, WhatsAppSendingChannelRow? row, CancellationToken ct)
+    {
+        Guid? skip = message.ReplyButtons is [var button] && WhatsAppFlowLocationReply.TryParse(button.Id, out var sessionId)
+            ? sessionId : null;
+        if (message.Flow is null && !message.LocationRequest && skip is null) return null;
+        if (tenants is null || organizationId is not { } tenant || outboxMessageId is not { } id
+            || row is null || row.OrganizationId != tenant || row.Id != message.ChannelId
+            || message.OrganizationId is { } declared && declared != tenant)
+            return Definitive(WhatsAppSendFailures.NotAllowed);
+
+        var allowed = await tenants.RunInScopeAsync(tenant, (services, token) =>
+            services.GetRequiredService<IWhatsAppFlowDeliveryService>().CheckAsync(id, message, skip, token), ct);
+        if (allowed.IsFailure) return Retry(WhatsAppSendFailures.Unavailable);
+        return allowed.Value ? null : Definitive(WhatsAppSendFailures.NotAllowed);
     }
 
     private async Task<OutboxDeliveryReceipt> SendPayloadAsync(WhatsAppOutboundMessage message, WhatsAppChannelCredential channel,

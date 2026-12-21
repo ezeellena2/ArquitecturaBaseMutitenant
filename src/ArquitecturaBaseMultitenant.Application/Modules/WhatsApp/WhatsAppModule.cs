@@ -221,7 +221,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppSuggestionWriter>();
         services.AddScoped<IWhatsAppSuggestionService, WhatsAppSuggestionService>();
         services.AddScoped<WhatsAppFlowReplyCompletionWriter>();
-        services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        AddFormSending(services);
         services.AddScoped<WhatsAppFlowReplyClaimWriter>();
         services.AddScoped<WhatsAppFlowReplyRetryWriter>();
         services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
@@ -271,6 +271,12 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    private static void AddFormSending(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        services.AddScoped<IWhatsAppFlowDeliveryService, WhatsAppFlowDeliveryService>();
     }
 
     private static void AddBroadcasts(IServiceCollection services)

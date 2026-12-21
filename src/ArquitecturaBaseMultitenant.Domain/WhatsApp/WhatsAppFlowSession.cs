@@ -244,6 +244,17 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         ClearOffer();
     }
 
+    /// <summary>El envío perdió autorización antes de salir. Cierra la oferta sin simular una respuesta de la persona.</summary>
+    public void RejectDispatch()
+    {
+        if (State != WhatsAppFlowSessionState.Pending || ResponseMessageId is not null || ReplacedBySessionId is not null)
+            throw new InvalidOperationException("Only an unanswered pending session can be rejected before dispatch.");
+        State = WhatsAppFlowSessionState.Rejected;
+        ErrorCode = WhatsAppSendFailures.NotAllowed;
+        ProtectedPrefill = null;
+        ClearOffer();
+    }
+
     /// <summary>Marca la sesión como rechazada con su código y la etiqueta de la pregunta si aplica, y purga la oferta (§6.7 y O30).</summary>
     public void Reject(Guid responseMessageId, string errorCode, string? errorFieldLabel = null)
     {

@@ -1,12 +1,12 @@
 using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -28,8 +28,7 @@ internal sealed class FormRecordExportService(
     FormRecordRowBuilder rowBuilder,
     FormRecordSheetBuilder sheets,
     IFormRecordSpreadsheet spreadsheet,
-    IFormWorkLease leases,
-    ICurrentUser user,
+    FormExportAccessGuard exportAccess,
     IOptions<FormsOptions> options,
     IRequestValidator validator,
     TimeProvider clock,
@@ -50,8 +49,7 @@ internal sealed class FormRecordExportService(
             var decided = await resolver.DecideAsync(schema, request.Filters, sheet, zoneWanted: true, cancellationToken);
             if (decided.IsFailure) return decided.Error;
 
-            var userId = user.UserId ?? throw new InvalidOperationException("Exporting responses needs a signed-in person.");
-            var lease = await leases.TryTakeAsync(userId, FormWorkLeaseKind.RecordExport, cancellationToken);
+            var lease = await exportAccess.TryTakeAsync(FormWorkLeaseKind.RecordExport, cancellationToken);
             if (lease.IsFailure) return lease.Error;
             await using (lease.Value)
             {
@@ -85,6 +83,8 @@ internal sealed class FormRecordExportService(
             // Ajustar las columnas y guardar no se cortan: si el plazo venció ahí, el archivo llegó tarde y también es TimedOut.
             if (!budgetLeft()) await budget.CancelAsync();
             linked.Token.ThrowIfCancellationRequested();
+            var access = await exportAccess.CheckAsync(Permissions.Forms.RecordsExport, linked.Token);
+            if (access.IsFailure) return access.Error;
             return new FormRecordFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType, sheet.FileName);
         }
         catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)

@@ -61,6 +61,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         Guid organizationId,
         WhatsAppLiveNoticeIssuer liveNotices,
         WhatsAppInboundRetryWriter inbound,
+        WhatsAppFlowReplyCompletionWriter completion,
         CancellationToken ct)
     {
         var context = await guard.LockAsync(claim, ct);
@@ -107,10 +108,36 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
+        var alreadyAttached = existingChatMessage is not null && existingChatMessage.FlowSessionId == session.Id
+            && session.ResponseMessageId == existingChatMessage.Id;
         var (chatMessage, effectiveOccurredAtUtc) = await AttachReplyAsync(session, sessionChat!, existingChatMessage,
             waId, message, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
         var reply = new AttachedReply(claim, organizationId, channel, message, session, chatMessage, effectiveOccurredAtUtc, nowUtc);
+        if (session.Inbox == WhatsAppInbox.Internal)
+            return await VerifyInternalAsync(reply, rawJson, context.OriginalMethodOwned, alreadyAttached, inbound, completion, ct);
         return await VerifyReplyAsync(reply, rawJson, inbound, ct);
+    }
+
+    private async Task<Result<WhatsAppFlowReplyClaimResult>> VerifyInternalAsync(
+        AttachedReply reply, string rawJson, bool owned, bool alreadyAttached, WhatsAppInboundRetryWriter inbound,
+        WhatsAppFlowReplyCompletionWriter completion, CancellationToken ct)
+    {
+        var (claim, _, _, message, session, chatMessage, _, nowUtc) = reply;
+        if (message.OriginalUserId is null || message.OriginalUserId != session.RecipientUserId
+            || message.OriginalMethodId is null || (!owned && !alreadyAttached))
+        {
+            session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
+            return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
+        }
+
+        var verified = await VerifyReplyAsync(reply, rawJson, inbound, ct);
+        if (owned || verified.IsFailure || verified.Value.PendingCapture is not { } pending) return verified;
+
+        // Forms pudo confirmar antes de que se interrumpiera el cierre del mismo wamid. Sin titularidad
+        // solo se concilia ese comprobante dentro de este reclamo. Nunca se devuelve trabajo de captura.
+        var recovered = await completion.RecoverAsync(pending, session, ct);
+        if (recovered.IsFailure) return recovered.Error;
+        return CompleteMessageOrExpire(message, claim.LeaseId, clock.GetUtcNow().UtcDateTime);
     }
 
     private static bool CanAttach(WhatsAppFlowSession session, WhatsAppChatMessage? existing) =>
@@ -246,7 +273,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             capturedValues = [.. capturedValues, new(point.FieldId, Location: point.Point)];
         }
 
-        var capture = BuildCapture(session, capturedValues, verification, message.OccurredAtUtc);
+        var capture = BuildCapture(session, capturedValues, verification, message);
 
         var pending = new WhatsAppPendingFlowCapture(
             claim,
@@ -273,7 +300,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     }
 
     private static StructuredRecordCapture BuildCapture(WhatsAppFlowSession session, IReadOnlyList<StructuredCapturedValue> capturedValues,
-        WhatsAppFlowReplyVerification verification, DateTime occurredAtUtc)
+        WhatsAppFlowReplyVerification verification, WhatsAppMessage message)
     {
         var respondent = session.Inbox == WhatsAppInbox.Internal
             ? StructuredRecipient.Member(session.RecipientUserId ?? Guid.Empty)
@@ -283,10 +310,11 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             Guid.Empty,
             session.VersionId,
             respondent,
-            occurredAtUtc,
+            message.OccurredAtUtc,
             capturedValues,
             session.Culture)
         {
+            RespondentPhoneMethodId = session.Inbox == WhatsAppInbox.Internal ? message.OriginalMethodId : null,
             Rows = verification.Rows,
             SuggestedByRecordId = session.SuggestedByRecordId,
             SourceDocumentId = session.SourceRef,

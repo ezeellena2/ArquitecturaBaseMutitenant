@@ -24,6 +24,9 @@ public sealed record WhatsAppPendingFlowCapture(
 public sealed record WhatsAppPendingFlowFiles(Guid ChannelId, string PhoneNumberId, DateTime LeaseUntilUtc, int MaxFileBytes,
     IReadOnlyList<WhatsAppFlowFileReference> Items, bool IsResume)
 {
+    public StructuredRecordFileFingerprint[] Fingerprints() =>
+        [.. Items.Select(value => new StructuredRecordFileFingerprint(value.FieldId, value.Position, value.Sha256, value.FileName))];
+
     public override string ToString() => nameof(WhatsAppPendingFlowFiles);
 }
 

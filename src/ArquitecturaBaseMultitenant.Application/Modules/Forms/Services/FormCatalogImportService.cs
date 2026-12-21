@@ -31,8 +31,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// bajo el bloqueo del catálogo y de sus fuentes), y un campo único que vino lee todas las opciones, también al agregar.
 /// </summary>
 internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormCatalogRepository repository,
-    FormCatalogImportAuthoringPolicy authoring, IFormCatalogSpreadsheet spreadsheet, IFormWorkLease leases, FormCatalogFieldValuePolicy values,
-    IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
+    FormCatalogImportAuthoringPolicy authoring, IFormCatalogSpreadsheet spreadsheet, FormCatalogFieldValuePolicy values,
+    FormExportAccessGuard exportAccess, IPermissionService permissions, ICurrentUser user, IRequestValidator validator,
+    IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogImportService> logger) : IFormCatalogImportService
 {
     /// <summary>Las opciones que se leen por consulta al exportar o al revisar un reemplazo.</summary>
@@ -99,8 +100,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
     public Task<Result<FormCatalogFileResponse>> ExportAsync(Guid catalogId, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<FormCatalogFileResponse>(logger, clock, "ExportFormCatalog", async () =>
         {
-            var userId = user.UserId ?? throw new InvalidOperationException("Exporting a catalog needs a signed-in person.");
-            var lease = await leases.TryTakeAsync(userId, FormWorkLeaseKind.Export, cancellationToken);
+            var lease = await exportAccess.TryTakeAsync(FormWorkLeaseKind.Export, cancellationToken);
             if (lease.IsFailure) return lease.Error;
             await using (lease.Value)
             {
@@ -111,6 +111,8 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
                 var (catalog, fields, rows) = read.Value;
                 var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
                     Rows(rows, cancellationToken), cancellationToken);
+                var access = await exportAccess.CheckAsync(Permissions.Forms.CatalogsRead, cancellationToken);
+                if (access.IsFailure) return access.Error;
                 return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
                     FormCatalogExportBuilder.FileName(catalog.Name));
             }

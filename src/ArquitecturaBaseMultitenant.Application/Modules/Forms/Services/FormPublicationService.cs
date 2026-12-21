@@ -336,10 +336,12 @@ internal sealed partial class FormPublicationService(
             return Result.Success<FormPublicationExecution?>(null);
         }
 
+        var canPublish = (publication.State is FormPublicationState.Accepted or FormPublicationState.Preparing)
+            && await publicationPolicy.CanStillPublishAsync(currentUser.UserId, ct);
         if (publication.State == FormPublicationState.Accepted)
         {
             // Si quien publicó perdió forms.publish antes de tocar Meta, la publicación termina Failed (§6.4).
-            if (!await publicationPolicy.CanStillPublishAsync(currentUser.UserId, ct))
+            if (!canPublish)
             {
                 publication.Fail(null, null, nowUtc);
                 work.Fail();
@@ -354,7 +356,8 @@ internal sealed partial class FormPublicationService(
             versionCreator.StageNotice(publication.Id);
         }
 
-        if (publication.State == FormPublicationState.Preparing)
+        // Al retomar Preparing, otra copia pudo iniciar el envío. Sin permiso solo se consulta el resultado.
+        if (canPublish)
         {
             var definition = await repository.GetDefinitionSnapshotAsync(publication.DefinitionId, ct);
             var version = await repository.GetVersionAsync(publication.DefinitionId, publication.VersionId, ct);

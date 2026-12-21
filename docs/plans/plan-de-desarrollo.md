@@ -111,7 +111,7 @@ Una organización arma formularios, los manda por WhatsApp a sus empleados y a s
   - borrar la cuenta propia dice «Borrar mi cuenta» y su estado, «Por borrar», en lugar de «Baja pedida» (decisión del usuario del 26/10). Cambian también los textos de los correos y de las plantillas de WhatsApp de la cuenta: se actualiza `docs/operations/whatsapp-plantillas.md` y las plantillas se vuelven a aprobar en Meta, con el mismo nombre (eso lo hace el usuario);
   - un link del otro acceso abre «Otro acceso» (tableros `Otro-Acceso` y `Otro-Acceso-Persona` del lienzo v144), que ofrece entrar con ese acceso y después abre el link (decisión del usuario del 25/10).
 - **La prueba con Meta de la 14 en adelante** pide una organización con su número conectado, y queda para cuando esté la I1 de la 10 (decisión 123).
-- **Requisitos:** la E11 es requisito duro, porque sin número de la organización no hay formularios. No esperan a la E10 (decisión 123), y nacen con las guardas de la E9.
+- Para responder por WhatsApp se necesita la E11 y un número conectado. Desde E20, sin número se puede publicar en la aplicación para empleados o para empleados y clientes. El empleado carga la respuesta con su propia identidad. Escribir el nombre del cliente en un campo de texto no vincula un contacto. Un formulario exclusivo para clientes sí requiere WhatsApp. Se mantienen las guardas de E9 y la independencia de E10 (decisión 123).
 - **Módulo:** `Forms` es un módulo quitable aparte de `WhatsApp`, unidos por puertos neutrales del núcleo.
 - **ArquitecturaBase:** es referencia, no fuente de código; la estructura sale de este repo.
 - **Specs:** cada etapa tiene su spec o su resumen en [`formularios/`](README.md).

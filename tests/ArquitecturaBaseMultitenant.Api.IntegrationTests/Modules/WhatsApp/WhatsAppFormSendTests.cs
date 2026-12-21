@@ -49,6 +49,150 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData("unchanged", 1)]
+    [InlineData("forms-disabled", 0)]
+    [InlineData("whatsapp-disabled", 0)]
+    [InlineData("permission-revoked", 0)]
+    [InlineData("unchanged", 2, true)]
+    [InlineData("permission-revoked", 0, true)]
+    [InlineData("forms-disabled", 0, true)]
+    [InlineData("whatsapp-disabled", 0, true)]
+    [InlineData("revoked-after-location-request", 1, true)]
+    [InlineData("active-member", 1)]
+    [InlineData("inactive-member", 0)]
+    public async Task Manual_flow_checks_forms_and_sender_permission_at_dispatch(string change, int expectedCalls, bool location = false)
+    {
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud: cloud);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        var isInternal = change is "active-member" or "inactive-member";
+        var inbox = isInternal ? InternalInbox : CustomersInbox;
+        var recipient = isInternal ? await CreateVerifiedPhoneUserAsync(factory.Services, "Empleado Campo", "es-AR", phone) : Guid.Empty;
+        if (isInternal) await AddMemberWithPermissionsAsync(factory, tenantId, recipient, Permissions.Forms.RecordsCreate);
+        await ReceiveAndDrainAsync(host, visitor, number, phone, "Solicitud de formulario");
+        var chatId = await FindChatIdAsync(owner, inbox, phone);
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Opciones", ("A", "Primera"), ("B", "Segunda"));
+        var form = await CreateAndPublishFormAsync(owner, host.Services, "Solicitud", "SOL", "Both", catalog.Id, location);
+
+        using var sender = WhatsAppAttentionJourney.Client(host);
+        var employee = await AccountJourney.RegisterAsync(host, sender, Ct);
+        await AddMemberWithPermissionsAsync(factory, tenantId, employee.UserId, isInternal ? Permissions.WhatsApp.Internal : Permissions.WhatsApp.Customers);
+        await AccountJourney.AuthorizeAsync(sender, "business", Ct, tenantId);
+        var path = $"{inbox}/conversations/{chatId}/forms";
+        using var sent = await WhatsAppAttentionJourney.PostAsync(sender, path,
+            new { definitionId = form.FormId, versionId = form.VersionId, text = (string?)null }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, sent.StatusCode);
+        var messageId = (await ReadJsonAsync(sent)).GetProperty("messageId").GetGuid();
+
+        async Task<OutboxMessage> ReadOutboxAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var message = await db.Set<WhatsAppChatMessage>().AsNoTracking().SingleAsync(m => m.Id == messageId, Ct);
+            Assert.Equal(location ? WhatsAppChatMessageKind.LocationRequest : WhatsAppChatMessageKind.Form, message.Kind);
+            return await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == message.OutboxMessageId, Ct);
+        }
+
+        var pending = await ReadOutboxAsync();
+        Assert.Equal(OutboxStatus.Pending, pending.Status);
+        Assert.Equal(0, pending.Attempts);
+        var revokeAfterRequest = change == "revoked-after-location-request";
+        Guid? skipId = null;
+        if (location)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            skipId = await db.OutboxMessages.Where(row => row.TenantId == tenantId && row.Channel == "whatsapp"
+                    && row.Status == OutboxStatus.Pending && row.Id != pending.Id && row.OrderingKey == pending.OrderingKey)
+                .Select(row => row.Id).SingleAsync(Ct);
+            if (revokeAfterRequest) await DrainOutboxAsync(host.Services, () => cloud.OfferCount == 1);
+        }
+        if (change == "inactive-member") await DeactivateMemberAsync(factory.Services, tenantId, recipient);
+        else if (change == "forms-disabled")
+        {
+            await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: false);
+        }
+        else if (change == "whatsapp-disabled")
+        {
+            await WhatsAppAttentionJourney.DisableAsync(host, tenantId, Ct);
+        }
+        else if (change == "permission-revoked" || revokeAfterRequest)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var member = await db.Members.SingleAsync(m => m.UserId == employee.UserId, ct);
+                db.RoleAssignments.Remove(await db.RoleAssignments.SingleAsync(r => r.MemberId == member.Id, ct));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(saved.IsSuccess);
+        }
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var features = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().TenantFeatures
+                .Where(f => f.TenantId == tenantId).ToDictionaryAsync(f => f.FeatureKey, f => f.Enabled, Ct);
+            Assert.Equal(change != "whatsapp-disabled", features[WhatsAppFeature.Key]);
+            Assert.Equal(change != "forms-disabled", features["forms"]);
+        }
+        using var check = await sender.GetAsync(path, Ct);
+        Assert.Equal(change switch
+        {
+            "permission-revoked" or "revoked-after-location-request" => HttpStatusCode.Forbidden,
+            "whatsapp-disabled" => HttpStatusCode.NotFound,
+            _ => HttpStatusCode.OK
+        }, check.StatusCode);
+        Assert.Equal(revokeAfterRequest ? 1 : 0, cloud.OfferCount);
+        await DrainOutboxAsync(host.Services);
+        var delivered = await ReadOutboxAsync();
+        Assert.Equal(pending.Id, delivered.Id);
+        Assert.Equal(1, delivered.Attempts);
+        Assert.True(cloud.OfferCount == expectedCalls,
+            $"{change}: expected {expectedCalls} form POSTs, captured {cloud.OfferCount}, outbox={delivered.Status}, attempts={delivered.Attempts}");
+        Assert.Equal(expectedCalls > 0 ? OutboxStatus.Sent : OutboxStatus.Failed, delivered.Status);
+        Assert.Null(delivered.NextAttemptAtUtc);
+        if (skipId is not null)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var skip = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages
+                .AsNoTracking().SingleAsync(row => row.Id == skipId, Ct);
+            Assert.Equal(expectedCalls == 2 ? OutboxStatus.Sent : OutboxStatus.Failed, skip.Status);
+            Assert.Null(skip.NextAttemptAtUtc);
+            if (expectedCalls != 2) Assert.Equal(WhatsAppSendFailures.NotAllowed, skip.LastErrorCode);
+        }
+        if (expectedCalls > 0 && !revokeAfterRequest) return;
+        if (!revokeAfterRequest) Assert.Equal(WhatsAppSendFailures.NotAllowed, delivered.LastErrorCode);
+        await using var verification = host.Services.CreateAsyncScope();
+        var provider = verification.ServiceProvider;
+        using var current = provider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var session = await provider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppFlowSession>().AsNoTracking()
+            .SingleAsync(s => s.ConversationId == chatId, Ct);
+        Assert.Equal(WhatsAppFlowSessionState.Rejected, session.State);
+        Assert.Null(session.ProtectedLocation);
+        Assert.Null(session.ProtectedOffer);
+        var result = await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var sessions = provider.GetRequiredService<IWhatsAppFlowSessionRepository>();
+            var now = provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            Assert.Null(await sessions.FindLatestOfferedForUpdateAsync(chatId, now, ct));
+            Assert.Null(await sessions.FindWaitingLocationAsync(chatId, null, now, now, ct));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(result.IsSuccess);
+    }
+
     [Fact]
     public async Task List_and_send_forms_enforce_inboxes_permissions_reasons_idempotency_recipient_culture_and_record_examples()
     {
@@ -874,7 +1018,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
     }
 
     private static async Task<(Guid FormId, Guid VersionId)> CreateAndPublishFormAsync(HttpClient client, IServiceProvider hostServices,
-        string name, string prefix, string audience, Guid? catalogId)
+        string name, string prefix, string audience, Guid? catalogId, bool location = false)
     {
         object[] questions = catalogId is { } catId
             ?
@@ -887,6 +1031,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
                 new { type = "ShortText", label = "Observaciones", required = true, maxLength = 80 },
             ];
 
+        if (location) questions = [.. questions, new { type = "Location", label = "Ubicación", required = false }];
         Guid formId;
         using (var created = await PostIdempotentAsync(client, FormsRoot, new
         {
@@ -1123,9 +1268,9 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         await DrainOutboxAsync(host.Services);
     }
 
-    private static async Task DrainOutboxAsync(IServiceProvider services)
+    private static async Task DrainOutboxAsync(IServiceProvider services, Func<bool>? until = null)
     {
-        while (true)
+        while (until?.Invoke() != true)
         {
             await using var scope = services.CreateAsyncScope();
             var senders = scope.ServiceProvider
@@ -1195,6 +1340,9 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
     private sealed class CapturingCloudHandler : HttpMessageHandler
     {
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _payloads = new();
+
+        public int OfferCount => _payloads.Count(body => body.Contains("\"flow_token\"", StringComparison.Ordinal)
+            || body.Contains("location_request_message", StringComparison.Ordinal) || body.Contains("flow-location-skip:", StringComparison.Ordinal));
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

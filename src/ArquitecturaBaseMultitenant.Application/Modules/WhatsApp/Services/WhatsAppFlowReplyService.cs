@@ -48,7 +48,7 @@ internal sealed partial class WhatsAppFlowReplyService(
                 if (postpone && await inbound.PostponeIfDisabledAsync(claim, c))
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
 
-                return await claimWriter.WriteClaimAsync(claim, organizationId, liveNotices, inbound, c);
+                return await claimWriter.WriteClaimAsync(claim, organizationId, liveNotices, inbound, completion, c);
             }, CommitPolicy.OnSuccess, ct);
         });
 

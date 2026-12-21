@@ -174,6 +174,74 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_employee_can_record_a_customer_without_WhatsApp_only_as_themselves()
+    {
+        var channel = new FakeFormChannel { ConnectedNumber = false };
+        using var host = CreateHost(channel, await StartClockAsync(2));
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Carga sin WhatsApp");
+        using var owner = client;
+        var formId = await CreatePublishableFormAsync(owner, "Visita", "Both");
+        var check = await CheckAsync(owner, formId);
+        Assert.True(check.GetProperty("appOnly").GetBoolean());
+        using var published = await PostPublicationAsync(owner, formId, check.GetProperty("contentHash").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        using var employee = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, employee, Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
+        await FormsTestData.GrantAsync(factory, tenantId, memberId, Permissions.Forms.RecordsCreate);
+        await AccountJourney.AuthorizeAsync(employee, "business", Ct, tenantId);
+        var form = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var versionId = form.GetProperty("activeVersion").GetProperty("id").GetGuid();
+        var fieldId = form.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+        const string customer = "Cliente de prueba";
+
+        async Task<HttpResponseMessage> SubmitAsync(HttpClient actor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{Root}/{formId}/records")
+            {
+                Content = new MultipartFormDataContent
+                {
+                    { new StringContent(versionId.ToString("D")), "versionId" },
+                    { new StringContent(JsonSerializer.Serialize(new[] { new { fieldId, value = customer } })), "answers" },
+                },
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            return await actor.SendAsync(request, Ct);
+        }
+
+        using var denied = await FormsTestData.MemberAsync(factory, host, tenantId);
+        using var forbidden = await SubmitAsync(denied);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var (otherClient, _, _) = await FormsTestData.BusinessAsync(factory, host, "Otra organización");
+        using var outsider = otherClient;
+        using var foreign = await SubmitAsync(outsider);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+
+        using var submitted = await SubmitAsync(employee);
+        Assert.Equal(HttpStatusCode.Created, submitted.StatusCode);
+        var recordId = (await ReadJsonAsync(submitted)).GetProperty("recordId").GetGuid();
+        var path = $"{Root}/{formId}/own-records/{recordId}";
+        using var own = await employee.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        using var notOwn = await owner.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, notOwn.StatusCode);
+        using var global = await employee.GetAsync($"{Root}/{formId}/records/{recordId}", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, global.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var record = await db.Set<FormRecord>().SingleAsync(row => row.DefinitionId == formId, Ct);
+        Assert.Equal(recordId, record.Id);
+        Assert.Equal("web", record.Channel);
+        Assert.Equal(account.UserId, record.RespondentUserId);
+        Assert.Null(record.RespondentContactId);
+        var answer = await db.Set<FormRecordValue>().SingleAsync(row => row.RecordId == recordId && row.FieldId == fieldId, Ct);
+        Assert.Equal(customer, answer.TextValue);
+    }
+
+    [Fact]
     public async Task Without_a_number_it_activates_in_the_app_and_allows_publishing_to_WhatsApp_later()
     {
         var channel = new FakeFormChannel { ConnectedNumber = false };
@@ -1101,6 +1169,90 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal(2, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
         var stored = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{reviewId}", Ct);
         Assert.Equal("Published", stored.GetProperty("state").GetString());
+    }
+
+    [Theory]
+    [InlineData("Preparing", false)]
+    [InlineData("Preparing", true)]
+    [InlineData("Unconfirmed", true)]
+    public async Task Revoking_publish_before_recovery_blocks_the_first_send_but_allows_reconciliation(string initialState, bool alreadySent)
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(8);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Relevo de publicación");
+        using var owner = client;
+        var formId = await CreatePublishableFormAsync(owner, "Visita");
+        using var publisher = await FormsTestData.MemberAsync(factory, host, tenantId, Permissions.Forms.Read, Permissions.Forms.Publish);
+        var hash = (await CheckAsync(publisher, formId)).GetProperty("contentHash").GetString()!;
+        using var accepted = await PostPublicationAsync(publisher, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var id = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        var path = $"{Root}/{formId}/publications/{id}";
+        var runner = host.Services.GetRequiredService<IFormPublicationRunner>();
+        if (initialState == "Unconfirmed")
+        {
+            channel.NextPublish = _ => new StructuredPublicationResult(StructuredPublicationState.Uncertain,
+                false, "Flow · v1 · 00000000", "WhatsApp.Flow.Uncertain", []);
+            await runner.RunAsync(id, Ct);
+            Assert.Equal(id, Assert.Single(channel.PublishCalls));
+        }
+        else
+        {
+            // La primera copia confirmó Preparing pero se detuvo sin guardar el resultado.
+            var actor = await PublicationActorAsync(tenantId, id);
+            var claim = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(id, Ct));
+            Assert.NotNull(claim);
+            Assert.False(claim.IsCheckOnly);
+            Assert.Empty(channel.PublishCalls);
+            if (alreadySent)
+                await channel.PublishAsync(new StructuredPublicationRequest(id, claim.Version!), Ct);
+            else
+                channel.NextGet = _ => new StructuredPublicationResult(StructuredPublicationState.Failed,
+                    false, null, WhatsAppErrors.FlowProviderRejectedCode, []);
+        }
+
+        Assert.Empty(channel.GetCalls);
+        var before = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal(initialState, before.GetProperty("state").GetString());
+
+        // La organización sólo tiene un rol no sistémico, el del publicador. Conserva lectura y membresía.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var role = await db.Set<Role>().SingleAsync(r => r.TenantId == tenantId && !r.IsSystemRole, token);
+                Assert.Contains(Permissions.Forms.Publish, role.Permissions);
+                Assert.True(role.Update(role.Name, role.Description, role.Scope, role.CompanyId, [Permissions.Forms.Read]).IsSuccess);
+                db.Entry(role).State = EntityState.Modified;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(saved.IsSuccess);
+        }
+
+        using var denied = await publisher.PostAsync($"{Root}/{formId}/publication-checks", content: null, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var readable = await publisher.GetAsync($"{Root}/{formId}", Ct);
+        Assert.Equal(HttpStatusCode.OK, readable.StatusCode);
+
+        clock.Advance(initialState == "Unconfirmed" ? TimeSpan.FromSeconds(15)
+            : await LeaseExpiresAtAsync(tenantId, id) - clock.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(1));
+        await runner.RunAsync(id, Ct);
+        var after = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal(id, Assert.Single(channel.GetCalls));
+        if (alreadySent)
+        {
+            Assert.Equal(id, Assert.Single(channel.PublishCalls));
+            Assert.Equal("Published", after.GetProperty("state").GetString());
+        }
+        else
+        {
+            Assert.Empty(channel.PublishCalls);
+            Assert.Equal("Failed", after.GetProperty("state").GetString());
+        }
     }
 
     [Fact]
