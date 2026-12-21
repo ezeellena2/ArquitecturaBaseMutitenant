@@ -195,15 +195,7 @@ public static class FormsModule
         services.AddScoped<IFormDocumentLifecycleService, FormDocumentLifecycleService>();
         services.AddScoped<IFormDocumentRetentionService, FormDocumentRetentionService>();
         services.AddScoped<INotificationSource, FormDocumentNotificationSource>();
-        services.AddScoped<IFormRecordExportService, FormRecordExportService>();
-        services.AddScoped<FormRecordQueryResolver>();
-        services.AddScoped<IFormSubmissionReportPolicy, FormSubmissionReportPolicy>();
-        services.AddScoped<FormRecordSheetBuilder>();
-        services.AddScoped<FormRecordFiltersPolicy>();
-        services.AddScoped<FormRecordRespondentResolver>();
-        services.AddScoped<FormRecordRowBuilder>();
-        services.AddScoped<FormRecordFacetsBuilder>();
-        services.AddScoped<FormRecordDetailBuilder>();
+        AddRecordQueries(services);
         services.AddScoped<FormDocumentCorrectionWriter>();
         services.AddScoped<IFormDashboardService, FormDashboardService>();
         services.AddScoped<FormDashboardBuilder>();
@@ -218,6 +210,20 @@ public static class FormsModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant,
             FormsMembershipEndParticipant>();
         return services;
+    }
+
+    private static void AddRecordQueries(IServiceCollection services)
+    {
+        services.AddScoped<FormExportAccessGuard>();
+        services.AddScoped<IFormRecordExportService, FormRecordExportService>();
+        services.AddScoped<FormRecordQueryResolver>();
+        services.AddScoped<IFormSubmissionReportPolicy, FormSubmissionReportPolicy>();
+        services.AddScoped<FormRecordSheetBuilder>();
+        services.AddScoped<FormRecordFiltersPolicy>();
+        services.AddScoped<FormRecordRespondentResolver>();
+        services.AddScoped<FormRecordRowBuilder>();
+        services.AddScoped<FormRecordFacetsBuilder>();
+        services.AddScoped<FormRecordDetailBuilder>();
     }
 
     private static void AddFormActivation(IServiceCollection services)

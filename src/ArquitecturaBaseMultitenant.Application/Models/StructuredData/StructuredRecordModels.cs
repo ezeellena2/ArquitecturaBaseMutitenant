@@ -46,6 +46,8 @@ public sealed record StructuredRecordCapture(
 {
     public IReadOnlyList<StructuredCapturedFile> Files { get; init; } = [];
     public StructuredCapturedRows? Rows { get; init; }
+    /// <summary>Método de teléfono verificado al recibir la respuesta del miembro. Se revalida antes de guardar.</summary>
+    internal Guid? RespondentPhoneMethodId { get; init; }
     /// <summary>Cuenta verificada que mandó la ubicación. Se usa solo para cercar y ejecutar su purga.</summary>
     public Guid? LocationAccountId { get; init; }
     /// <summary>Campos malformados que el guardado rechaza cuando su condición los muestra.</summary>

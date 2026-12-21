@@ -38,7 +38,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionSta
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogBatches.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogFieldOptionPolicy.cs | 1
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportService.cs | 2
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportService.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogPreviewBuilder.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogService.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDashboardService.cs | 1
@@ -59,7 +59,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPersonDat
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPersonDataValueEditor.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPublicationService.cs | 3
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordCorrectionService.Submit.cs | 1
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordExportService.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordFacetsBuilder.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormTemplateAuditWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormWhatsAppRecipientBuilder.cs | 1

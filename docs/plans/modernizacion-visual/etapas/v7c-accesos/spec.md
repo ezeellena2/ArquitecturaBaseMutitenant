@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-20_
 
-**Estado:** en curso · Adopción de las 25 parejas aprobadas por la decisión 330. El 20/12/2026 Ezequiel autorizó avanzar dejando pendiente el control de V7B con TalkBack o VoiceOver en teléfono físico. No se acredita esa prueba.
+**Estado:** cerrado · Código listo. Las 25 parejas aprobadas por la decisión 330 ya se integraron. El 20/12/2026 Ezequiel autorizó avanzar dejando pendiente el control de V7B con TalkBack o VoiceOver en teléfono físico. La emulación no acredita esa prueba.
 
 ## Qué leer
 

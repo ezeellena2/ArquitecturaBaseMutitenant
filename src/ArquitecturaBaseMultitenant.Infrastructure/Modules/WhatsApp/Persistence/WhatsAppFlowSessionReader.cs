@@ -30,6 +30,24 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
             .SingleOrDefaultAsync(ct);
     }
 
+    public Task<Guid?> FindDispatchSessionIdAsync(Guid outboxMessageId, Guid channelId, string waId, WhatsAppChatMessageKind kind,
+        Guid? skipSessionId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var outbound = context.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.TenantId == tenantId && message.Direction == WhatsAppMessageDirection.Outbound && message.Kind == kind);
+        // Omitir no tiene otra fila de chat. Solo le corresponde el pedido de ubicación de esa misma sesión.
+        outbound = skipSessionId is { } target
+            ? outbound.Where(message => message.FlowSessionId == target)
+            : outbound.Where(message => message.OutboxMessageId == outboxMessageId);
+        return (from message in outbound
+                join session in context.Set<WhatsAppFlowSession>().AsNoTracking() on message.FlowSessionId equals (Guid?)session.Id
+                join chat in context.Set<WhatsAppChat>().AsNoTracking() on message.ChatId equals chat.Id
+                where session.TenantId == tenantId && session.ConversationId == chat.Id && session.Inbox == chat.Inbox
+                    && chat.TenantId == tenantId && chat.ChannelId == channelId && chat.WaId == waId
+                select message.FlowSessionId).SingleOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppSentDocumentPrefillRow>> ListDocumentPrefillsAsync(
         Guid chatId, WhatsAppInbox inbox, IReadOnlyCollection<Guid> messageIds, DateTime cutoffUtc, CancellationToken ct)
     {

@@ -163,6 +163,8 @@ test('V7C usa el piloto integrado sin dar por hecha la verificación física de 
   const spec = 'docs/plans/modernizacion-visual/etapas/v7c-accesos/spec.md';
   const fase = porPlan(plan);
   assert.equal(fase?.id, 'V7C');
+  assert.equal(fase.estado, 'código listo');
+  assert.equal(programa.find(f => f.id === 'V7B').estado, 'en curso');
   assert.equal(porSpec(spec)?.id, fase.id);
   assert.deepEqual(fase.requiere, ['V7B-INTEGRADO']);
   assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);

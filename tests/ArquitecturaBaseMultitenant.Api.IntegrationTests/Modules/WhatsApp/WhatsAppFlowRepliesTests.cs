@@ -7,11 +7,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -20,6 +22,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
@@ -32,6 +35,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using SkiaSharp;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -56,6 +60,214 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("keep", false, "before")]
+    [InlineData("remove", false, "before")]
+    [InlineData("transfer", false, "before")]
+    [InlineData("keep", true, "before")]
+    [InlineData("transfer", true, "before")]
+    [InlineData("remove", true, "download")]
+    [InlineData("transfer", true, "download")]
+    [InlineData("remove", false, "committed")]
+    [InlineData("transfer", true, "committed")]
+    [InlineData("remove", false, "uncommitted")]
+    [InlineData("transfer", true, "uncommitted")]
+    [InlineData("remove", false, "purged")]
+    [InlineData("transfer", true, "purged")]
+    public async Task Internal_flow_requires_the_same_verified_owner_at_capture_and_redelivery(
+        string change, bool photo, string whenChanged)
+    {
+        var cloud = new CapturingCloudHandler();
+        var media = new OwnershipMedia();
+        var interrupted = whenChanged is "committed" or "uncommitted" or "purged";
+        var clock = interrupted ? new AdvancingTimeProvider(TimeProvider.System.GetUtcNow()) : null;
+        var gate = interrupted ? new ControllableSinkGate
+        {
+            InterruptAfterCommit = whenChanged != "uncommitted",
+            FailNextWithTechnicalError = whenChanged == "uncommitted",
+        } : null;
+        await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), cloud: cloud, clock: clock, sinkGate: gate)
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppMediaClient>();
+                services.AddSingleton<IWhatsAppMediaClient>(media);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var employee = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        clock?.SyncToAtLeast(TimeProvider.System.GetUtcNow().AddSeconds(2));
+        var numberId = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, numberId, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var (formId, versionId, fields) = await CreateAndPublishRichFormAsync(owner, host.Services, tenantId, null, photo: photo);
+
+        var userId = (await AccountJourney.RegisterAsync(host, employee, Ct)).UserId;
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        var method = LoginMethod.CreatePhone(userId, PhoneNumber.Create(phone).Value);
+        await using (var setup = factory.Services.CreateAsyncScope())
+        {
+            var sp = setup.ServiceProvider;
+            var added = await sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                method.Verify(sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+                sp.GetRequiredService<ILoginMethodRepository>().Add(method);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(added.IsSuccess);
+        }
+        await AddMemberWithPermissionsAsync(factory, tenantId, userId, Permissions.Forms.RecordsCreate);
+        await ReceiveTextAndDrainAsync(host, anonymous, numberId, phone, "Presente");
+        var chatId = await FindChatIdAsync(owner, InternalInbox, phone);
+        var (sessionId, token) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, InternalInbox, chatId, formId, versionId);
+        Assert.Equal(userId, (await ReadSessionAsync(host.Services, tenantId, sessionId)).RecipientUserId);
+
+        Guid? current = userId;
+        async Task ChangeOwnerAsync()
+        {
+            if (whenChanged is "committed" or "uncommitted")
+            {
+                // Aislamos el cambio de titularidad con el mensaje original aún disponible en la cola.
+                await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+                {
+                    var db = services.GetRequiredService<ApplicationDbContext>();
+                    db.LoginMethods.Remove(await db.LoginMethods.SingleAsync(row => row.Id == method.Id, ct));
+                }, Ct);
+            }
+            else
+            {
+                using var removed = await employee.DeleteAsync($"/api/me/login-methods/{method.Id}", Ct);
+                Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+            }
+            current = change == "transfer"
+                ? await CreateVerifiedPhoneUserAsync(factory.Services, "Nuevo titular", "es-AR", phone)
+                : null;
+        }
+
+        if (change != "keep")
+        {
+            if (whenChanged == "download") media.BeforeContent = ChangeOwnerAsync;
+            else if (!interrupted) await ChangeOwnerAsync();
+        }
+        var answers = new Dictionary<string, object?>
+        {
+            ["flow_token"] = token,
+            [fields.Single(f => f.Type == StructuredQuestionType.ShortText).Key] = "Control",
+            [fields.Single(f => f.Type == StructuredQuestionType.Number).Key] = "4",
+        };
+        if (photo)
+            answers[fields.Single(f => f.Type == StructuredQuestionType.Photo).Key] =
+                new[] { new { id = 11, file_name = "foto.png", mime_type = "image/png", sha256 = media.Hash } };
+
+        var wamid = "wamid.nfm." + Guid.NewGuid().ToString("N");
+        var payload = JsonSerializer.Serialize(answers);
+        var at = clock?.GetUtcNow() ?? TimeProvider.System.GetUtcNow();
+        if (interrupted)
+        {
+            await SendNfmReplyWebhookAsync(host, anonymous, numberId, phone, wamid, payload, at);
+            var pending = await ReadSessionAsync(host.Services, tenantId, sessionId);
+            Assert.Equal(photo ? WhatsAppFlowSessionState.Receiving : WhatsAppFlowSessionState.Pending, pending.State);
+            Assert.Null(pending.RecordId);
+            Assert.Equal(whenChanged != "uncommitted", gate!.CommittedRecordId.HasValue);
+            gate.FailNextWithTechnicalError = false;
+            await ChangeOwnerAsync();
+            var queued = await ReadWhatsAppMessageAsync(host.Services, wamid);
+            Assert.Equal(whenChanged != "purged", queued.IsFlowReply);
+            Assert.Equal(whenChanged != "purged", queued.ContactId.HasValue);
+            clock!.Advance(TimeSpan.FromSeconds(31));
+            await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+            if (whenChanged == "purged")
+            {
+                await SendNfmReplyWebhookAsync(host, anonymous, numberId, phone, wamid, payload, at);
+                Assert.Null((await ReadWhatsAppMessageAsync(host.Services, wamid)).ProtectedFlowResponse);
+                Assert.Equal(0, gate.Replays);
+                Assert.Equal(1, gate.Captures);
+                Assert.Equal(photo ? 1 : 0, media.Downloads);
+                return;
+            }
+        }
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            await SendNfmReplyWebhookAsync(host, anonymous, numberId, phone, wamid, payload, at);
+            var session = await ReadSessionAsync(host.Services, tenantId, sessionId);
+            await using var read = host.Services.CreateAsyncScope();
+            var sp = read.ServiceProvider;
+            Assert.Equal(current, await sp.GetRequiredService<IUserLookup>().FindVerifiedUserIdAsync(LoginMethodType.Phone, phone, Ct));
+            if (change == "transfer") Assert.True(current.HasValue && current != userId);
+            if (change == "remove") Assert.Null(current);
+            using var entered = sp.GetRequiredService<ITenantScope>().Enter(tenantId, TenantKind.Business);
+            Assert.Equal(UserStatus.Active, await sp.GetRequiredService<IUserStatusReader>().GetStatusAsync(userId, Ct));
+            Assert.Equal(MemberStatus.Active, (await sp.GetRequiredService<IMemberReader>().FindByUserIdAsync(userId, Ct))?.Status);
+            Assert.True(await sp.GetRequiredService<IPermissionService>().HasPermissionAsync(userId, Permissions.Forms.RecordsCreate, Ct));
+
+            var db = sp.GetRequiredService<ApplicationDbContext>();
+            var records = await db.Set<FormRecord>().AsNoTracking().Where(r => r.DefinitionId == formId)
+                .Select(r => new { r.Id, r.RespondentUserId, r.SourceKey }).ToArrayAsync(Ct);
+            var ids = records.Select(r => r.Id).ToArray();
+            var files = await db.Set<FormRecordFile>().CountAsync(f => ids.Contains(f.RecordId), Ct);
+            var actions = await db.Set<FormActionExecution>().CountAsync(a => a.DefinitionId == formId, Ct);
+            Assert.Equal(photo && (change == "keep" || whenChanged != "before") ? 1 : 0, media.Downloads);
+            if (change == "keep" || whenChanged == "committed")
+            {
+                var record = Assert.Single(records);
+                Assert.Equal(userId, record.RespondentUserId);
+                Assert.Equal($"whatsapp:{sessionId:D}", record.SourceKey);
+                Assert.Equal(WhatsAppFlowSessionState.Completed, session.State);
+                Assert.Equal(record.Id, session.RecordId);
+                Assert.Equal(photo ? 1 : 0, files);
+                if (interrupted) Assert.Equal(gate!.CommittedRecordId, record.Id);
+            }
+            else
+            {
+                Assert.Empty(records);
+                Assert.Null(session.RecordId);
+                Assert.Equal(WhatsAppFlowSessionState.Rejected, session.State);
+                Assert.Equal(0, files);
+                Assert.Equal(0, actions);
+            }
+            if (interrupted)
+            {
+                Assert.Equal(1, gate!.Captures);
+                Assert.Equal(1, gate.Replays);
+            }
+        }
+    }
+
+    private sealed class OwnershipMedia : IWhatsAppMediaClient
+    {
+        private readonly byte[] _content = MakePhoto();
+        internal string Hash => Convert.ToHexStringLower(SHA256.HashData(_content));
+        internal Func<Task>? BeforeContent { get; set; }
+        internal int Downloads { get; private set; }
+
+        private static byte[] MakePhoto()
+        {
+            using var bitmap = new SKBitmap(20, 20);
+            bitmap.Erase(SKColors.Blue);
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
+
+        public async Task<WhatsAppMediaDownloadResult<T>> DownloadAsync<T>(string mediaId, string phoneNumberId, string token,
+            Func<WhatsAppMediaDownload, CancellationToken, Task<T>> consume, CancellationToken ct)
+        {
+            Downloads++;
+            if (BeforeContent is { } change)
+            {
+                BeforeContent = null;
+                await change();
+            }
+            await using var stream = new MemoryStream(_content);
+            var value = await consume(new WhatsAppMediaDownload(mediaId, "image/png", stream.Length, Hash, stream), ct);
+            return new(WhatsAppMediaOutcome.Success, value);
+        }
+
+        public Task<WhatsAppMediaUploadResult> UploadAsync(string phoneNumberId, string token, Stream content, string mediaType,
+            string fileName, CancellationToken ct) => throw new NotSupportedException();
+    }
+
 
     [Fact]
     public async Task Sent_document_card_reads_only_sealed_prefill_in_the_authorized_chat_and_retention_window()
@@ -909,13 +1121,15 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         Guid tenantId,
         Guid? catalogId,
         string name = "Visita técnica",
-        string prefix = "VIS")
+        string prefix = "VIS", bool photo = false)
     {
         var questions = new List<object>
         {
             new { type = "ShortText", label = "Observación", required = true, maxLength = 80 },
             new { type = "Number", label = "Dosis (L)", required = true, decimals = 2 },
         };
+        if (photo)
+            questions.Add(new { type = "Photo", label = "Entrada", required = true, photoSource = "CameraOrGallery", minFiles = 1, maxFiles = 1 });
         if (catalogId is { } catId)
         {
             questions.Add(new { type = "Choice", label = "Insumo", required = true, catalogId = catId });
@@ -1332,19 +1546,36 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
     private sealed class ControllableSinkGate
     {
         public volatile bool FailNextWithTechnicalError;
+        public bool InterruptAfterCommit;
+        public Guid? CommittedRecordId;
+        public int Captures;
+        public int Replays;
     }
 
     private sealed class DelegatingSink(IStructuredRecordSink inner, ControllableSinkGate gate) : IStructuredRecordSink
     {
-        public Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct)
+        public async Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct)
         {
+            gate.Captures++;
             if (gate.FailNextWithTechnicalError)
             {
-                return Task.FromResult(Result.Failure<StructuredRecordReceipt>(
-                    Error.ServiceUnavailable("Test.TransientFailure", "Simulated transient database failure.")));
+                return Error.ServiceUnavailable("Test.TransientFailure", "Simulated transient database failure.");
             }
 
-            return inner.CaptureAsync(capture, ct);
+            var captured = await inner.CaptureAsync(capture, ct);
+            if (gate.InterruptAfterCommit && captured.IsSuccess)
+            {
+                gate.CommittedRecordId = captured.Value.RecordId;
+                return Error.ServiceUnavailable("Test.Interrupted", "Lost confirmation after commit.");
+            }
+            return captured;
+        }
+
+        public Task<Result<StructuredRecordReceipt?>> TryReplayAsync(StructuredRecordCapture capture,
+            IReadOnlyList<StructuredRecordFileFingerprint> expectedFiles, CancellationToken ct)
+        {
+            gate.Replays++;
+            return inner.TryReplayAsync(capture, expectedFiles, ct);
         }
     }
 

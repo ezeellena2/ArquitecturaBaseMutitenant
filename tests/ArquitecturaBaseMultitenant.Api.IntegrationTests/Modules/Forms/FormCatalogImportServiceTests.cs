@@ -424,6 +424,7 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
         var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Importar " + Guid.NewGuid().ToString("N")[..8], Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
         return new Organization(tenantId, owner.UserId);
     }
 
@@ -443,7 +444,11 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         accessor.HttpContext = new DefaultHttpContext
         {
             RequestServices = services,
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", organization.OwnerId.ToString())], "Integration")),
+            User = new ClaimsPrincipal(new ClaimsIdentity([
+                new Claim("sub", organization.OwnerId.ToString("D")),
+                new Claim("access", "business"),
+                new Claim("tenant_id", organization.TenantId.ToString("D")),
+            ], "Integration")),
         };
         try
         {

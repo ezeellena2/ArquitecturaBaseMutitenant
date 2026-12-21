@@ -94,14 +94,17 @@ internal static class WhatsAppAttentionJourney
     }
 
     /// <summary>Apaga el módulo de la organización con el host que va a trabajar: su commit invalida la caché de ese host.</summary>
-    internal static async Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, CancellationToken ct)
+    internal static Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, CancellationToken ct) =>
+        DisableAsync(host, tenantId, WhatsAppFeature.Key, ct);
+
+    internal static async Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, string module, CancellationToken ct)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
         {
             var feature = await services.GetRequiredService<ApplicationDbContext>().TenantFeatures
-                .SingleAsync(value => value.TenantId == tenantId && value.FeatureKey == WhatsAppFeature.Key, c);
+                .SingleAsync(value => value.TenantId == tenantId && value.FeatureKey == module, c);
             Assert.True(feature.Update(false, feature.Source, null).IsSuccess);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
                 tenantId, "WhatsApp attention fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));

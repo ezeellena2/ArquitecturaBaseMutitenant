@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -20,8 +21,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 public sealed partial class WhatsAppFormSendTests
 {
-    [Fact]
-    public async Task Assistant_offer_uses_the_live_recipient_and_seals_the_catalog_prefill_without_taking_the_chat()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Assistant_offer_uses_the_live_recipient_and_seals_the_catalog_prefill_without_taking_the_chat(bool formsEnabled)
     {
         var cloud = new CapturingCloudHandler();
         await using var host = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), new CapturedLogs(), cloud);
@@ -29,6 +32,7 @@ public sealed partial class WhatsAppFormSendTests
         using var visitor = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         await FormsTestData.EnableAsync(factory, tenantId);
+        await WhatsAppAssistantTurnTests.EnableAssistantAsync(host.Services, tenantId);
         var number = WhatsAppAttentionJourney.NewNumberId();
         using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
         Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
@@ -102,5 +106,22 @@ public sealed partial class WhatsAppFormSendTests
         }, CommitPolicy.OnSuccess, Ct);
         Assert.Equal(1, cleared.Value);
         Assert.Null((await db.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(row => row.Id == session.Id, Ct)).ProtectedPrefill);
+
+        var action = WhatsAppAssistantAction.Decide(chatId, session.Id, 0, "OfferForm", null, customer.FormId, null, session.SentAtUtc);
+        action.SealDelivery(entry.Id, issued.Value.OutboxMessageId);
+        var registered = await unitOfWork.ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<IWhatsAppAssistantActionRepository>().Add(action);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(registered.IsSuccess);
+        if (!formsEnabled) await FormPublicationExecutionTests.SetFormsEnabledAsync(host.Services, tenantId, enabled: false);
+        await DrainOutboxAsync(host.Services);
+        var delivery = await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == entry.OutboxMessageId, Ct);
+        Assert.Equal(formsEnabled ? 1 : 0, cloud.OfferCount);
+        Assert.Equal(formsEnabled ? OutboxStatus.Sent : OutboxStatus.Failed, delivery.Status);
+        if (!formsEnabled) Assert.Equal(WhatsAppSendFailures.NotAllowed, delivery.LastErrorCode);
+        var recorded = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.Id == action.Id, Ct);
+        Assert.Equal(formsEnabled, recorded.ProviderAttemptAtUtc.HasValue);
     }
 }

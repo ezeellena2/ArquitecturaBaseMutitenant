@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,7 @@ internal sealed class FormRecordService(
     IFeatureService features,
     IFormReader formReader,
     IAccountCultureReader cultures,
+    ILoginMethodRepository methods,
     FormRecordWriter writer,
     FormRecordFileWriter fileWriter,
     FormRecordCardBuilder cardBuilder,
@@ -52,6 +54,16 @@ internal sealed class FormRecordService(
                     var nowUtc = clock.GetUtcNow().UtcDateTime;
                     written = await unitOfWork.ExecuteInTransactionAsync<Result<FormStoredRecordSnapshotRow>>(async innerCt =>
                     {
+                        // Entre la recepción y la escritura se pueden descargar adjuntos y desvincular el teléfono.
+                        if (capture.RespondentPhoneMethodId is { } methodId)
+                        {
+                            if (capture.Respondent.UserId is not { } userId) return FormRecordErrors.NotAllowed;
+                            await methods.LockUserAsync(userId, innerCt);
+                            if (await methods.GetByIdForUserAsync(userId, methodId, innerCt)
+                                is not { Type: LoginMethodType.Phone, VerifiedAtUtc: not null })
+                                return FormRecordErrors.NotAllowed;
+                        }
+
                         var result = await writer.WriteAsync(new FormRecordWriteRequest(capture), nowUtc, innerCt);
                         if (result.IsFailure) return result.Error;
                         var outcome = result.Value;
@@ -99,7 +111,8 @@ internal sealed class FormRecordService(
             if (snapshot is null) return Result.Success<StructuredRecordReceipt?>(null);
             if (snapshot.HiddenFieldIds.Length > 0)
                 expectedFiles = [.. expectedFiles.Where(file => !snapshot.HiddenFieldIds.Contains(file.FieldId))];
-            if (!FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
+            if ((capture.RespondentPhoneMethodId is not null && snapshot.RespondentUserId != capture.Respondent.UserId)
+                || !FormRecordWriter.MatchesExistingSnapshot(snapshot, capture)
                 || !await fileWriter.MatchesAsync(snapshot.RecordId, expectedFiles, ct, capture.SourceAttachmentFieldId))
                 return FormRecordErrors.ReplayConflict;
 

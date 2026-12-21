@@ -221,7 +221,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppSuggestionWriter>();
         services.AddScoped<IWhatsAppSuggestionService, WhatsAppSuggestionService>();
         services.AddScoped<WhatsAppFlowReplyCompletionWriter>();
-        services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        AddFormSending(services);
         services.AddScoped<WhatsAppFlowReplyClaimWriter>();
         services.AddScoped<WhatsAppFlowReplyRetryWriter>();
         services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
@@ -273,6 +273,12 @@ public static class WhatsAppModule
         return services;
     }
 
+    private static void AddFormSending(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        services.AddScoped<IWhatsAppFlowDeliveryService, WhatsAppFlowDeliveryService>();
+    }
+
     private static void AddBroadcasts(IServiceCollection services)
     {
         services.AddScoped<WhatsAppBroadcastSettlementWriter>();
@@ -311,6 +317,7 @@ public static class WhatsAppModule
     private static void AddTurnWork(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
+        services.AddScoped<WhatsAppAuthoringDeliveryGuard>();
         // El sobre por ráfaga de la versión anterior (0060) y el turno de la organización (ADR 0080), del mismo servicio.
         services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
             provider.GetRequiredService<IWhatsAppAssistantTurnService>());

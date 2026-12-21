@@ -8,6 +8,10 @@ public interface IWhatsAppFlowSessionReader
     /// <summary>De qué conversación y bandeja salió la sesión, quién la mandó y cuándo; <c>null</c> si no es de la organización.</summary>
     Task<WhatsAppFlowSessionOriginRow?> FindOriginAsync(Guid sessionId, CancellationToken ct);
 
+    /// <summary>La sesión de la salida, acotada a su organización, número y destinatario. Omitir referencia el pedido original.</summary>
+    Task<Guid?> FindDispatchSessionIdAsync(Guid outboxMessageId, Guid channelId, string waId, WhatsAppChatMessageKind kind,
+        Guid? skipSessionId, CancellationToken ct);
+
     /// <summary>Prellenado sellado de los envíos de documentos visibles en la página del chat.</summary>
     Task<IReadOnlyList<WhatsAppSentDocumentPrefillRow>> ListDocumentPrefillsAsync(
         Guid chatId, WhatsAppInbox inbox, IReadOnlyCollection<Guid> messageIds, DateTime cutoffUtc, CancellationToken ct);
