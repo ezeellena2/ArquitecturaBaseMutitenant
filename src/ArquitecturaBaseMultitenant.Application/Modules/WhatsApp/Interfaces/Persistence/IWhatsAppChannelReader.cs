@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 
 /// <summary>Proyecciones de los números: los vigentes de la organización del claim, el de Plataforma y los datos técnicos para enviar.</summary>
-public interface IWhatsAppChannelReader
+public interface IWhatsAppChannelReader : IWhatsAppAccountReader
 {
     /// <summary>Números vigentes de la organización, con el contador del mes en la zona de cada número.</summary>
     Task<PagedResult<WhatsAppNumberResponse>> ListOrganizationAsync(WhatsAppNumberListRequest request, DateTime nowUtc, CancellationToken ct);
@@ -42,8 +42,6 @@ public interface IWhatsAppChannelReader
     Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>
     Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
-    /// <summary>Las cuentas de WhatsApp de los números vigentes de la organización del claim o de Plataforma, una vez cada una.</summary>
-    Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct);
     /// <summary>
     /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero y después los más viejos:
     /// con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).

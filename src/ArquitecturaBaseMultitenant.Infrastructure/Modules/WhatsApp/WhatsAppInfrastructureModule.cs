@@ -61,7 +61,7 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<WhatsAppTemplateCatalog>();
         services.AddScoped<IWhatsAppTemplateRenderer, WhatsAppTemplateRenderer>();
         services.AddScoped<IWhatsAppChannelRepository, WhatsAppChannelRepository>();
-        services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
+        AddChannelReaders(services);
         services.AddScoped<IWhatsAppChannelPinReader, WhatsAppChannelPinReader>();
         services.AddScoped<IWhatsAppChatRepository, WhatsAppChatRepository>();
         services.AddScoped<IWhatsAppAssistantActionRepository, WhatsAppAssistantActionRepository>();
@@ -192,6 +192,12 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
+    }
+
+    private static void AddChannelReaders(IServiceCollection services)
+    {
+        services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
+        services.AddScoped<IWhatsAppAccountReader, WhatsAppFlowAccountReader>();
     }
 
     private static void AddBroadcasts(IServiceCollection services)

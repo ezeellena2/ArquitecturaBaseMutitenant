@@ -37,7 +37,13 @@ public sealed class MethodSizeTests
     {
         var failures = Compare(ProductionMethods(), ReadBaseline());
 
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+        // Assert.Empty trunca las rutas largas. La salida del test conserva cada ubicación y la corrección indicada.
+        for (var index = 0; index < failures.Count; index++)
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"Desvío {index + 1} de {failures.Count}. {failures[index]}");
+        }
+
+        Assert.Empty(failures);
     }
 
     [Fact]
@@ -93,6 +99,15 @@ public sealed class MethodSizeTests
             StringComparison.Ordinal);
         Assert.Contains("borrá su línea", Assert.Single(Compare([Method(25, 10)], baseline)), StringComparison.Ordinal);
         Assert.Contains("borrá su línea", Assert.Single(Compare([], baseline)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_listed_method_cannot_grow_by_one_line_even_if_its_complexity_is_unchanged()
+    {
+        var baseline = Baseline("a.cs | Probe.Run(int) | - | 61");
+
+        Assert.Empty(Compare([Method(1, 61)], baseline));
+        Assert.Contains("creció: 61 → 62", Assert.Single(Compare([Method(1, 62)], baseline)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -188,7 +203,7 @@ public sealed class MethodSizeTests
                 {
                     grown = true;
                     failures.Add($"{name} de {where} {(listed is null ? "pasó el tope" : "creció")}: "
-                        + $"{listed ?? limit} → {actual}. La lista no se agranda.");
+                        + $"{listed ?? limit} → {actual}. Dividí el método sin ampliar {BaselineName}.");
                 }
                 else if (listed is not null && actual < listed)
                 {

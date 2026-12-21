@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Dice también, de cada versión, sus envíos abiertos y en qué va el retiro de sus Flows (E17, B12).
 /// </summary>
 internal sealed class WhatsAppStructuredFormChannel(
-    IWhatsAppChannelReader channels,
+    IWhatsAppAccountReader channels,
     IWhatsAppTokenProtector protector,
     IWhatsAppFlowClient client,
     IWhatsAppFlowBindingReader bindingReader,
@@ -67,15 +67,7 @@ internal sealed class WhatsAppStructuredFormChannel(
         ArgumentNullException.ThrowIfNull(request);
 
         var accounts = await channels.ListTemplateAccountsAsync(platform: false, ct);
-        if (accounts.Count == 0)
-        {
-            return new StructuredPublicationResult(
-                StructuredPublicationState.Failed,
-                RequiresReview: false,
-                FlowName: null,
-                ErrorCode: WhatsAppErrors.TemplateNumberRequiredCode,
-                Issues: []);
-        }
+        if (accounts.Count == 0) return await WithoutAccountsAsync(request.PublicationId, ct);
 
         var distinctAccounts = accounts.DistinctBy(row => row.WabaId, StringComparer.Ordinal).ToDictionary(row => row.WabaId, StringComparer.Ordinal);
         var built = WhatsAppFlowBuilder.BuildPublishedProfile(request.Version);
@@ -95,9 +87,7 @@ internal sealed class WhatsAppStructuredFormChannel(
             if (!distinctAccounts.TryGetValue(binding.WabaId, out var account)
                 || protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { Length: > 0 } token)
             {
-                await publicationService.CompleteStepAsync(binding.Id,
-                    new WhatsAppFlowStepCompletion(binding.Step, WhatsAppFlowBindingState.Failed, ErrorCode: WhatsAppErrors.FlowAccountUnavailableCode), ct);
-                outcomes.Add(new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, WhatsAppErrors.FlowAccountUnavailableCode, []));
+                outcomes.Add(await WithoutAccountAsync(binding, ct));
                 continue;
             }
 
@@ -235,10 +225,7 @@ internal sealed class WhatsAppStructuredFormChannel(
 
         try
         {
-            var bindings = await bindingReader.ListByVersionAsync(request.VersionId, linkedCt);
-            var publishedBindings = bindings
-                .Where(row => row.State == WhatsAppFlowBindingState.Published && !string.IsNullOrWhiteSpace(row.MetaFlowId))
-                .ToArray();
+            var publishedBindings = await ListPublishedBindingsAsync(request.VersionId, linkedCt);
             if (publishedBindings.Length == 0)
             {
                 return Error.NotFound(PreviewNotAvailableCode, "This version has no official preview.");
@@ -247,6 +234,8 @@ internal sealed class WhatsAppStructuredFormChannel(
             var accounts = (await channels.ListTemplateAccountsAsync(platform: false, linkedCt))
                 .DistinctBy(row => row.WabaId, StringComparer.Ordinal)
                 .ToDictionary(row => row.WabaId, StringComparer.Ordinal);
+            if (accounts.Count == 0)
+                return Error.NotFound(PreviewNotAvailableCode, "This version has no official preview.");
 
             foreach (var binding in publishedBindings)
             {
@@ -290,6 +279,14 @@ internal sealed class WhatsAppStructuredFormChannel(
         {
             return WhatsAppErrors.FlowPreviewUnavailable;
         }
+    }
+
+    private async Task<WhatsAppFlowBindingRow[]> ListPublishedBindingsAsync(Guid versionId, CancellationToken ct)
+    {
+        var bindings = await bindingReader.ListByVersionAsync(versionId, ct);
+        return bindings
+            .Where(row => row.State == WhatsAppFlowBindingState.Published && !string.IsNullOrWhiteSpace(row.MetaFlowId))
+            .ToArray();
     }
 
     private async Task<BindingExecutionOutcome> ExecuteBindingAsync(
@@ -515,6 +512,38 @@ internal sealed class WhatsAppStructuredFormChannel(
             new WhatsAppFlowStepCompletion(binding.Step, WhatsAppFlowBindingState.Uncertain, ErrorCode: binding.ErrorCode), ct);
         return new BindingExecutionOutcome(WhatsAppFlowBindingState.Uncertain, RequiresReview: true, IsPending: false, binding.ErrorCode, []);
     }
+
+    private async Task<StructuredPublicationResult> WithoutAccountsAsync(Guid publicationId, CancellationToken ct)
+    {
+        var previous = await bindingReader.ListByPublicationAsync(publicationId, ct);
+        if (previous.Count == 0)
+            return new(StructuredPublicationState.Failed, false, null, WhatsAppErrors.TemplateNumberRequiredCode, []);
+
+        // Otra copia pudo haber enviado un Flow antes de perder el lease. Una segunda cuenta pendiente
+        // de iniciar no debe convertir esa duda en un rechazo definitivo al apagarse el módulo.
+        if (previous.Any(NeedsVerification))
+            return new(StructuredPublicationState.Uncertain, true, previous[0].FlowName, WhatsAppErrors.FlowAccountUnavailableCode, []);
+
+        var outcomes = new List<BindingExecutionOutcome>(previous.Count);
+        foreach (var binding in previous) outcomes.Add(await WithoutAccountAsync(binding, ct));
+        return AggregateOutcomes(previous[0].FlowName, outcomes);
+    }
+
+    private async Task<BindingExecutionOutcome> WithoutAccountAsync(WhatsAppFlowBindingRow binding, CancellationToken ct)
+    {
+        if (binding.State is WhatsAppFlowBindingState.Published or WhatsAppFlowBindingState.Failed)
+            return new(binding.State, false, false, binding.ErrorCode, []);
+        if (NeedsVerification(binding))
+            return new(WhatsAppFlowBindingState.Uncertain, true, false, WhatsAppErrors.FlowAccountUnavailableCode, []);
+
+        await publicationService.CompleteStepAsync(binding.Id,
+            new WhatsAppFlowStepCompletion(binding.Step, WhatsAppFlowBindingState.Failed, ErrorCode: WhatsAppErrors.FlowAccountUnavailableCode), ct);
+        return new(WhatsAppFlowBindingState.Failed, false, false, WhatsAppErrors.FlowAccountUnavailableCode, []);
+    }
+
+    private static bool NeedsVerification(WhatsAppFlowBindingRow binding) =>
+        binding.State is WhatsAppFlowBindingState.InFlight or WhatsAppFlowBindingState.Uncertain
+        || binding.State == WhatsAppFlowBindingState.Accepted && binding.Step == WhatsAppFlowPublicationStep.Verify;
 
     private static StructuredPublicationResult AggregateOutcomes(string? flowName, IReadOnlyList<BindingExecutionOutcome> outcomes)
     {
