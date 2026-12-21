@@ -317,6 +317,7 @@ public static class WhatsAppModule
     private static void AddTurnWork(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppAssistantTurnService, WhatsAppAssistantTurnService>();
+        services.AddScoped<WhatsAppAuthoringDeliveryGuard>();
         // El sobre por ráfaga de la versión anterior (0060) y el turno de la organización (ADR 0080), del mismo servicio.
         services.AddScoped<IQueuedMessageConsumer<Models.RunWhatsAppAssistantTurn>>(provider =>
             provider.GetRequiredService<IWhatsAppAssistantTurnService>());

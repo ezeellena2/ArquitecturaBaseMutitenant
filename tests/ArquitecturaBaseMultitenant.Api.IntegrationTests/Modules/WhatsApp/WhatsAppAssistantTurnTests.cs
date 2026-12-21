@@ -332,7 +332,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private sealed class FakeAgent : IConversationAgent, IConversationAgentReader
+    internal sealed class FakeAgent : IConversationAgent, IConversationAgentReader
     {
         private readonly Guid _caseId = Guid.NewGuid();
         private bool _secondaryRetired;

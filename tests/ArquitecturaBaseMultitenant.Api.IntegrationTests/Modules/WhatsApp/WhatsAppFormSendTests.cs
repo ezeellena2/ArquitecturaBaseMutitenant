@@ -968,7 +968,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         return client;
     }
 
-    private static async Task AddMemberWithPermissionsAsync(ApiFactory targetFactory, Guid tenantId, Guid userId, params string[] permissions)
+    internal static async Task AddMemberWithPermissionsAsync(ApiFactory targetFactory, Guid tenantId, Guid userId, params string[] permissions)
     {
         var memberId = await OrganizationJourney.AddActiveMemberAsync(targetFactory, tenantId, userId, Ct);
         if (permissions.Length == 0) return;
@@ -1004,7 +1004,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         return userId;
     }
 
-    private static async Task DeactivateMemberAsync(IServiceProvider root, Guid tenantId, Guid userId)
+    internal static async Task DeactivateMemberAsync(IServiceProvider root, Guid tenantId, Guid userId)
     {
         await using var scope = root.CreateAsyncScope();
         using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -1268,7 +1268,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         await DrainOutboxAsync(host.Services);
     }
 
-    private static async Task DrainOutboxAsync(IServiceProvider services, Func<bool>? until = null)
+    internal static async Task DrainOutboxAsync(IServiceProvider services, Func<bool>? until = null)
     {
         while (until?.Invoke() != true)
         {
