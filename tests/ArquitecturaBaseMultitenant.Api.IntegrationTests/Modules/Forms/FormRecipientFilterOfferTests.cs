@@ -404,6 +404,7 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     {
         var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Avisos al publicar");
         using var client = owner;
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
         var numberId = WhatsAppAttentionJourney.NewNumberId();
         var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var channel = WhatsAppChannel.Connect(tenantId, null, numberId, "waba-" + numberId,
@@ -456,6 +457,7 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         using (var warned = await CheckPublicationAsync(client, warnedId))
         {
             var root = warned.RootElement;
+            Assert.True(root.GetProperty("hasConnectedNumber").GetBoolean());
             Assert.Equal(0, root.GetProperty("issues").GetArrayLength());
             (Guid FieldId, string? Code)[] codes = [.. root.GetProperty("warnings").EnumerateArray()
                 .Select(warning => (warning.GetProperty("fieldId").GetGuid(), warning.GetProperty("code").GetString()))];

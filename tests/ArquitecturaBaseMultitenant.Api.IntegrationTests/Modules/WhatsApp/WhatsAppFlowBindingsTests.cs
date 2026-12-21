@@ -7,9 +7,13 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -439,6 +443,126 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
         Assert.False(adminDb.Database.HasPendingModelChanges());
     }
 
+    [Fact]
+    public Task Switching_off_WhatsApp_keeps_employee_forms_in_the_app() => AssertAppOnlyAsync("disabled");
+
+    [Fact]
+    public Task Expired_trial_stops_flows_but_a_valid_subscription_restores_them() => AssertAppOnlyAsync("expired");
+
+    [Fact]
+    public Task Emergency_shutdown_overrides_an_active_WhatsApp_grant() => AssertAppOnlyAsync("emergency");
+
+    [Fact]
+    public Task Restricted_number_cannot_publish_flows() => AssertAppOnlyAsync("restricted");
+
+    [Fact]
+    public Task Number_needing_reconnection_cannot_publish_flows() => AssertAppOnlyAsync("reconnect");
+
+    private async Task AssertAppOnlyAsync(string reason)
+    {
+        var flow = new FakeFlowClient();
+        using var host = CreateHost(new FakeGraph(), flow);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, formId) = await ConnectedFormAsync(host, client);
+        var initial = await CheckAsync(client, formId);
+        Assert.True(initial.GetProperty("hasConnectedNumber").GetBoolean());
+        if (reason == "disabled") await WhatsAppAttentionJourney.DisableAsync(host, tenantId, Ct);
+        else if (reason == "emergency")
+            host.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["FeatureManagement:whatsapp"] = "false";
+        else await ChangeAvailabilityAsync(host.Services, tenantId, reason);
+
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
+        Assert.False(detail.GetProperty("whatsAppConnected").GetBoolean());
+        var check = await CheckAsync(client, formId);
+        Assert.False(check.GetProperty("hasConnectedNumber").GetBoolean());
+        Assert.True(check.GetProperty("appOnly").GetBoolean());
+        Assert.True(check.GetProperty("canPublish").GetBoolean());
+        using var published = await PostPublicationAsync(client, formId, initial.GetProperty("contentHash").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        Assert.Equal("Published", (await ReadJsonAsync(published)).GetProperty("state").GetString());
+
+        if (reason == "expired")
+        {
+            await ChangeAvailabilityAsync(host.Services, tenantId, "subscription");
+            var renewed = await CheckAsync(client, formId);
+            Assert.True(renewed.GetProperty("hasConnectedNumber").GetBoolean());
+            Assert.True(renewed.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task Switching_off_one_organization_after_enqueue_skips_even_the_phone_check_and_keeps_the_other_working()
+    {
+        var calls = new ConcurrentQueue<string>();
+        var flow = new FakeFlowClient
+        {
+            OnCheckPhones = (waba, _) =>
+            {
+                calls.Enqueue(waba);
+                return Task.FromResult(new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.Success));
+            },
+        };
+        using var host = CreateHost(new FakeGraph(), flow);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        using var other = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, formId) = await ConnectedFormAsync(host, client);
+        var (_, otherForm) = await ConnectedFormAsync(host, other);
+        var hash = (await CheckAsync(client, formId)).GetProperty("contentHash").GetString()!;
+        using var accepted = await PostPublicationAsync(client, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var id = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        await WhatsAppAttentionJourney.DisableAsync(host, tenantId, Ct);
+        var runner = host.Services.GetRequiredService<IFormPublicationRunner>();
+        await runner.RunAsync(id, Ct);
+        Assert.Empty(calls);
+        Assert.Empty(await ReadBindingsByPublicationAsync(host.Services, tenantId, id));
+
+        var otherHash = (await CheckAsync(other, otherForm)).GetProperty("contentHash").GetString()!;
+        using var control = await PostPublicationAsync(other, otherForm, otherHash);
+        Assert.Equal(HttpStatusCode.Accepted, control.StatusCode);
+        await runner.RunAsync((await ReadJsonAsync(control)).GetProperty("publicationId").GetGuid(), Ct);
+        Assert.Single(calls);
+        await ChangeAvailabilityAsync(host.Services, tenantId, "subscription");
+        Assert.True((await CheckAsync(client, formId)).GetProperty("hasConnectedNumber").GetBoolean());
+    }
+
+    private async Task<(Guid Tenant, Guid Form)> ConnectedFormAsync(WebApplicationFactory<Program> host, HttpClient client)
+    {
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        await FormsTestData.EnableAsync(factory, tenant);
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(client, WhatsAppAttentionJourney.NewNumberId(), Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        return (tenant, await CreatePublishableFormAsync(client, "Visita de empleado", "Employees"));
+    }
+
+    private static async Task ChangeAvailabilityAsync(IServiceProvider root, Guid tenantId, string reason)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            if (reason == "expired")
+            {
+                var grant = await db.TenantFeatures.SingleAsync(x => x.TenantId == tenantId && x.FeatureKey == WhatsAppFeature.Key, ct);
+                Assert.True(grant.Update(true, TenantFeatureSource.Trial, now.AddDays(-1)).IsSuccess);
+            }
+            else if (reason == "subscription")
+                services.GetRequiredService<ITenantFeatureRepository>().Add(
+                    TenantFeature.Create(tenantId, WhatsAppFeature.Key, true, TenantFeatureSource.Subscription, null).Value);
+            else
+            {
+                var number = await db.Set<WhatsAppChannel>().SingleAsync(x => x.OrganizationId == tenantId, ct);
+                Assert.True(reason == "restricted" ? number.ApplyRestriction(true, null, now) : number.MarkReconnectRequired());
+            }
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp availability fixture", now));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
     private WebApplicationFactory<Program> CreateHost(FakeGraph graph, FakeFlowClient flowClient) =>
         WhatsAppAttentionJourney.Host(factory, graph).WithFakeCloud().WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -447,12 +571,12 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
                 services.AddSingleton<IWhatsAppFlowClient>(flowClient);
             }));
 
-    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
+    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name, string audience = "Both")
     {
         using var response = await PostIdempotentAsync(client, FormsRoot, new
         {
             name,
-            audience = "Both",
+            audience,
             submitLabel = "Confirmar",
             questions = new object[]
             {
