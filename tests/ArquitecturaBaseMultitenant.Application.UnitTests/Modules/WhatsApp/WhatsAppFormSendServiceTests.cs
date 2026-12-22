@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
@@ -781,8 +782,8 @@ public sealed partial class WhatsAppFormSendServiceTests
                 && session.ResponseMessageId is null && session.ReplacedBySessionId is null
                 && session.ExpiresAtUtc > nowUtc)
                 .OrderByDescending(session => session.SentAtUtc).ThenByDescending(session => session.Id).FirstOrDefault());
-        public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, int limit, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task<(IReadOnlyList<WhatsAppFlowSession> Sessions, RetentionCursor? Next)> LockExpiredOffersAsync(DateTime nowUtc, RetentionCursor? after, int limit, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
     }
 
