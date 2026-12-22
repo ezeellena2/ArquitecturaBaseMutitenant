@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// suyo o el de defecto, nunca más que su tope, que da <see cref="ModuleLimitResolver"/> (ADR 0069 §4).
 /// </summary>
 internal sealed class WhatsAppSettingsResolver(IWhatsAppSettingsReader reader, IWhatsAppChannelSettings channel,
-    ModuleLimitResolver limits, ITenantContext tenant)
+    ModuleLimitResolver limits, ITenantContext tenant) : IWhatsAppChatRetentionPolicy
 {
     /// <summary>Los países de la configuración de arranque: el respaldo mientras Plataforma no guarda los suyos.</summary>
     public IReadOnlyList<string> ConfiguredCountries => channel.ConfiguredCountries;
@@ -21,6 +21,12 @@ internal sealed class WhatsAppSettingsResolver(IWhatsAppSettingsReader reader, I
     public async Task<WhatsAppPlatformSettingsRow> PlatformAsync(CancellationToken ct) =>
         await reader.FindPlatformAsync(ct) ?? new WhatsAppPlatformSettingsRow([.. ConfiguredCountries],
             WhatsAppSettingsLimits.DefaultChatRetentionDays, WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays, 0);
+
+    public async Task<DateTime> CutoffUtcAsync(bool platform, DateTime nowUtc, CancellationToken ct)
+    {
+        var days = platform ? (await PlatformAsync(ct)).ChatRetentionDays : await OrganizationChatRetentionDaysAsync(ct);
+        return nowUtc.AddDays(-days);
+    }
 
     public async Task<IReadOnlyList<string>> AllowedCountriesAsync(CancellationToken ct) => (await PlatformAsync(ct)).AllowedCountries;
 

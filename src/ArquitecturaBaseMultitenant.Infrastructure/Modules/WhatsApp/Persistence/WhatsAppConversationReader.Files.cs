@@ -12,13 +12,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 internal sealed partial class WhatsAppConversationReader
 {
     private async Task<IReadOnlyList<WhatsAppChatMessageResponse>> AttachMessageDetailsAsync(WhatsAppInbox? inbox, Guid chatId,
-        IReadOnlyList<WhatsAppChatMessageResponse> items, CancellationToken ct)
+        IReadOnlyList<WhatsAppChatMessageResponse> items, DateTime cutoffUtc, CancellationToken ct)
     {
         var withForms = inbox is null ? items : await AttachMessageFormsAsync(chatId, items, ct);
         Guid[] ids = [.. withForms.Where(message => FileKind(message.MediaKind) is not null).Select(message => message.Id)];
         if (ids.Length == 0) return withForms;
 
-        var files = await FileRows(inbox, chatId, ids).ToDictionaryAsync(row => row.MessageId, ct);
+        var files = await FileRows(inbox, chatId, ids, cutoffUtc).ToDictionaryAsync(row => row.MessageId, ct);
         return
         [
             .. withForms.Select(message => files.TryGetValue(message.Id, out var row) && FileKind(message.MediaKind) is { } kind
@@ -27,21 +27,21 @@ internal sealed partial class WhatsAppConversationReader
         ];
     }
 
-    private IQueryable<ChatFileRow> FileRows(WhatsAppInbox? inbox, Guid chatId, Guid[] messageIds)
+    private IQueryable<ChatFileRow> FileRows(WhatsAppInbox? inbox, Guid chatId, Guid[] messageIds, DateTime cutoffUtc)
     {
         if (inbox is null)
             return ProjectFiles(context.Set<PlatformWhatsAppChatFile>().AsNoTracking(),
-                context.Set<PlatformStoredFile>().AsNoTracking(), chatId, messageIds);
+                context.Set<PlatformStoredFile>().AsNoTracking(), chatId, messageIds, cutoffUtc);
 
         var tenantId = tenant.RequiredTenantId;
         return ProjectFiles(context.Set<WhatsAppChatFile>().AsNoTracking().Where(link => link.TenantId == tenantId),
-            context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId), chatId, messageIds);
+            context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId), chatId, messageIds, cutoffUtc);
     }
 
     private static IQueryable<ChatFileRow> ProjectFiles<TLink, TFile>(IQueryable<TLink> links, IQueryable<TFile> files,
-        Guid chatId, Guid[] messageIds) where TLink : WhatsAppChatFileBase where TFile : StoredFileBase =>
+        Guid chatId, Guid[] messageIds, DateTime cutoffUtc) where TLink : WhatsAppChatFileBase where TFile : StoredFileBase =>
         from link in links
-        where link.ChatId == chatId && messageIds.Contains(link.MessageId)
+        where link.CreatedAtUtc > cutoffUtc && link.ChatId == chatId && messageIds.Contains(link.MessageId)
         from file in files.Where(file => file.Id == link.FileId && link.State == WhatsAppChatFileLinkState.Stored
             && file.ReleasedAtUtc == null && file.Use == WhatsAppChatMediaPolicy.Use).DefaultIfEmpty()
         select new ChatFileRow(link.MessageId, link.Id, link.State,
@@ -49,33 +49,33 @@ internal sealed partial class WhatsAppConversationReader
             file == null ? null : file.ByteLength, file != null && file.ThumbnailKey != null);
 
     private async Task<IReadOnlyDictionary<Guid, string>> ListFilePreviewChatsAsync(WhatsAppInbox? inbox, IReadOnlyList<ConversationProjection> page,
-        CancellationToken ct)
+        DateTime cutoffUtc, CancellationToken ct)
     {
         Guid[] chatIds = [.. page.Where(row => row.LastFormMessageId is null).Select(row => row.Id)];
         if (chatIds.Length == 0) return new Dictionary<Guid, string>();
 
-        var rows = await FilePreviewRows(inbox, chatIds).ToListAsync(ct);
+        var rows = await FilePreviewRows(inbox, chatIds, cutoffUtc).ToListAsync(ct);
         return rows.Where(row => FileKind(row.Kind) is not null)
             .ToDictionary(row => row.ChatId, row => WhatsAppTexts.Get($"Chat.AttachmentPreview.{row.Direction}.{row.Kind}"));
     }
 
-    private IQueryable<FilePreviewRow> FilePreviewRows(WhatsAppInbox? inbox, Guid[] chatIds)
+    private IQueryable<FilePreviewRow> FilePreviewRows(WhatsAppInbox? inbox, Guid[] chatIds, DateTime cutoffUtc)
     {
         if (inbox is null)
             return FilePreviewChats(context.Set<PlatformWhatsAppChat>().AsNoTracking(),
-                context.Set<PlatformWhatsAppChatMessage>().AsNoTracking(), chatIds);
+                context.Set<PlatformWhatsAppChatMessage>().AsNoTracking(), chatIds, cutoffUtc);
 
         var tenantId = tenant.RequiredTenantId;
         return FilePreviewChats(context.Set<WhatsAppChat>().AsNoTracking().Where(chat => chat.TenantId == tenantId),
-            context.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId), chatIds);
+            context.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId), chatIds, cutoffUtc);
     }
 
     private static IQueryable<FilePreviewRow> FilePreviewChats<TChat, TMessage>(IQueryable<TChat> chats, IQueryable<TMessage> messages,
-        Guid[] chatIds) where TChat : WhatsAppChatBase where TMessage : WhatsAppChatMessageBase =>
+        Guid[] chatIds, DateTime cutoffUtc) where TChat : WhatsAppChatBase where TMessage : WhatsAppChatMessageBase =>
         from chat in chats
         where chatIds.Contains(chat.Id)
         from latest in messages.Where(message => message.ChatId == chat.Id && message.Kind != WhatsAppChatMessageKind.Note
-                && message.CreatedAtUtc <= chat.LastMessageAtUtc)
+                && message.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc <= chat.LastMessageAtUtc)
             .OrderByDescending(message => message.CreatedAtUtc).ThenByDescending(message => message.Id).Take(1)
         where latest.Kind == WhatsAppChatMessageKind.Media
         select new FilePreviewRow(chat.Id, latest.Direction, latest.MediaKind);

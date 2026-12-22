@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -14,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// Cada fila vuelve con su contenido marcado para escribirse: lo que el anillo no abre se lee nulo, y vaciarlo no sería un cambio
 /// para EF; sin la marca, el cifrado quedaría en la base y el lote siguiente volvería a tomar la misma fila, para siempre.
 /// </summary>
-internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppChatRetentionRepository
+internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock) : IWhatsAppChatRetentionRepository
 {
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredChatsAsync(DateTime nowUtc, CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
@@ -36,9 +37,10 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             SELECT * FROM tenant."WhatsAppChatMessages"
             WHERE "TenantId" = {tenantId} AND "CreatedAtUtc" <= {beforeUtc}
                 AND ("Text" IS NOT NULL OR "AuthorName" IS NOT NULL OR "Transcript" IS NOT NULL OR "TranscriptionFailed" IS NOT NULL
-                    OR "SharedContactData" IS NOT NULL)
+                    OR "SharedContactData" IS NOT NULL OR "FormNoticeName" IS NOT NULL)
             ORDER BY "CreatedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
+        Written(rows, message => message.FormNoticeName);
         Written(rows, message => message.Transcript);
         Written(rows, message => message.SharedContactData);
         return Written(rows, message => message.Text);
@@ -70,20 +72,31 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
             """, ct);
     }
 
-    public Task<int> ClearExpiredPrefillsAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    public async Task<int> ClearExpiredPrefillsAsync(DateTime beforeUtc, int limit, CancellationToken ct, WhatsAppPrefillProgress? progress = null)
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        return context.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE tenant."WhatsAppFlowSessions" AS session
+        var open = WhatsAppFlowSessionQueryFilters.Open(context, tenantId, clock.GetUtcNow().UtcDateTime);
+        var expired = context.Set<WhatsAppFlowSession>().Where(session => session.TenantId == tenantId
+            && session.ProtectedPrefill != null && session.SentAtUtc <= beforeUtc && !open.Any(active => active.Id == session.Id));
+        if (progress?.After is { } after)
+            expired = expired.Where(row => row.SentAtUtc > after.AtUtc || row.SentAtUtc == after.AtUtc && row.Id.CompareTo(after.Id) > 0);
+        var page = await expired.OrderBy(session => session.SentAtUtc).ThenBy(session => session.Id)
+            .Select(session => new { session.Id, session.SentAtUtc }).Take(limit).ToArrayAsync(ct);
+        if (progress is not null)
+            progress.After = page.Length == 0 || page.Length < limit ? null : new RetentionCursor(page[^1].SentAtUtc, page[^1].Id);
+        if (page.Length == 0) return 0;
+        var locked = await WhatsAppFlowSessionQueryFilters.LockBatchAsync(context, tenantId, [.. page.Select(row => row.Id)], ct);
+        if (progress is not null && locked.Length != page.Length) progress.Skipped = true;
+        if (locked.Length == 0) return 0;
+        // Revalidar la sesión y la entrada del contacto después de tomar ambos bloqueos.
+        var confirmed = await expired.Where(session => locked.Contains(session.Id)).Select(session => session.Id).ToArrayAsync(ct);
+        if (confirmed.Length == 0) return 0;
+        return await context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tenant."WhatsAppFlowSessions"
             SET "ProtectedPrefill" = NULL,
-                "LocationAccountId" = CASE WHEN session."ProtectedLocation" IS NULL THEN NULL ELSE session."LocationAccountId" END
-            FROM (
-                SELECT "Id" FROM tenant."WhatsAppFlowSessions"
-                WHERE "TenantId" = {tenantId} AND "ProtectedPrefill" IS NOT NULL AND "SentAtUtc" <= {beforeUtc}
-                ORDER BY "SentAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
-            ) AS expired
-            WHERE session."TenantId" = {tenantId} AND session."Id" = expired."Id"
+                "LocationAccountId" = CASE WHEN "ProtectedLocation" IS NULL THEN NULL ELSE "LocationAccountId" END
+            WHERE "TenantId" = {tenantId} AND "Id" = ANY({confirmed})
             """, ct);
     }
 
@@ -91,11 +104,13 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        return Written(await context.Set<WhatsAppAssistantAction>().FromSqlInterpolated($"""
+        var rows = await context.Set<WhatsAppAssistantAction>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppAssistantActions"
-            WHERE "TenantId" = {tenantId} AND "Why" IS NOT NULL AND "DecidedAtUtc" <= {beforeUtc}
+            WHERE "TenantId" = {tenantId} AND ("Why" IS NOT NULL OR "Proposal" IS NOT NULL) AND "DecidedAtUtc" <= {beforeUtc}
             ORDER BY "DecidedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
-            """).ToArrayAsync(ct), action => action.Details);
+            """).ToArrayAsync(ct);
+        Written(rows, action => action.Proposal);
+        return Written(rows, action => action.Details);
     }
 
     public async Task<IReadOnlyList<WhatsAppConversationLink>> ListExpiredLinkPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct)

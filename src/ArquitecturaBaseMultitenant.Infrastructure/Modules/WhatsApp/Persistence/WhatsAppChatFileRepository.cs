@@ -125,10 +125,12 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
     {
         context.RequireTransaction();
         if (tenant.TenantKind == TenantKind.Personal) return (0, []);
+        ForgetLoaded(link => link.CreatedAtUtc <= beforeUtc);
         if (tenant.TenantId is { } tenantId)
         {
             var rows = await context.Set<WhatsAppChatFile>().FromSqlInterpolated($"""
                 SELECT * FROM tenant."WhatsAppChatFiles" WHERE "TenantId" = {tenantId} AND "CreatedAtUtc" <= {beforeUtc}
+                    AND "State" NOT IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL
                 ORDER BY "CreatedAtUtc", "MessageId" LIMIT {limit} FOR UPDATE SKIP LOCKED
                 """).ToArrayAsync(ct);
             context.RemoveRange(rows);
@@ -137,6 +139,7 @@ internal sealed class WhatsAppChatFileRepository(ApplicationDbContext context, I
 
         var platformRows = await context.Set<PlatformWhatsAppChatFile>().FromSqlInterpolated($"""
             SELECT * FROM platform."PlatformWhatsAppChatFiles" WHERE "CreatedAtUtc" <= {beforeUtc}
+                AND "State" NOT IN ('Pending', 'Retrying') AND "NextAttemptAtUtc" IS NULL
             ORDER BY "CreatedAtUtc", "MessageId" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
         context.RemoveRange(platformRows);

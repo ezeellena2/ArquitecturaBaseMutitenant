@@ -104,8 +104,9 @@ public sealed partial class WhatsAppFormSendTests
             Assert.Equal(0, await retention.ClearExpiredPrefillsAsync(session.SentAtUtc.AddSeconds(-1), 1, ct));
             return Result.Success(await retention.ClearExpiredPrefillsAsync(session.SentAtUtc, 1, ct));
         }, CommitPolicy.OnSuccess, Ct);
-        Assert.Equal(1, cleared.Value);
-        Assert.Null((await db.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(row => row.Id == session.Id, Ct)).ProtectedPrefill);
+        Assert.Equal(0, cleared.Value);
+        Assert.Equal(session.ProtectedPrefill, (await db.Set<WhatsAppFlowSession>().AsNoTracking()
+            .SingleAsync(row => row.Id == session.Id, Ct)).ProtectedPrefill);
 
         var action = WhatsAppAssistantAction.Decide(chatId, session.Id, 0, "OfferForm", null, customer.FormId, null, session.SentAtUtc);
         action.SealDelivery(entry.Id, issued.Value.OutboxMessageId);

@@ -138,28 +138,10 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
 
         // Avanzar por la última candidata aunque el lote entero esté ocupado. El próximo lote usa otra transacción.
         var next = page.Length < limit ? null : new RetentionCursor(page[^1].ExpiresAtUtc, page[^1].Id);
-        var locked = await LockBatchAsync(tenantId, [.. page.Select(row => row.Id)], ct);
+        var locked = await WhatsAppFlowSessionQueryFilters.LockBatchAsync(context, tenantId, [.. page.Select(row => row.Id)], ct);
         if (locked.Length == 0) return ([], next);
         // Otra sentencia en READ COMMITTED ve también lo confirmado entre la selección y los locks.
         return (await expired.Where(s => locked.Contains(s.Id)).ToArrayAsync(ct), next);
-    }
-
-    private Task<Guid[]> LockBatchAsync(Guid tenantId, Guid[] ids, CancellationToken ct)
-    {
-        // El webhook toma ExternalPhone exclusivo antes de guardar. Las limpiezas de sesiones distintas del
-        // mismo número pueden compartirlo. Nunca esperar ese lock con la sesión tomada.
-        var prefix = AdvisoryLockKeys.ExternalPhone(string.Empty);
-        return context.Database.SqlQuery<Guid>($"""
-            SELECT batch."Id" AS "Value" FROM (
-                SELECT s."Id", c."WaId"
-                FROM tenant."WhatsAppFlowSessions" s
-                JOIN tenant."WhatsAppChats" c ON c."TenantId" = s."TenantId" AND c."Id" = s."ConversationId"
-                WHERE s."TenantId" = {tenantId} AND s."Id" = ANY({ids})
-                ORDER BY s."Id"
-                FOR UPDATE OF s SKIP LOCKED
-            ) batch
-            WHERE pg_try_advisory_xact_lock_shared(hashtextextended({prefix} || batch."WaId", 0))
-            """).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct)

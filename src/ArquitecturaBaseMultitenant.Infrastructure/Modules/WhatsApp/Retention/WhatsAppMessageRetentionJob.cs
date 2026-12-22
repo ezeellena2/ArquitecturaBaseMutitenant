@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
 /// <see cref="TenantJobRunner"/> (sin un rol que saltee el aislamiento), y los del número de Plataforma. Cada lote va en su
 /// transacción y toma solo filas libres (<c>SKIP LOCKED</c>). Una organización que falla no frena a las demás: antes de borrar los
 /// mensajes vencidos, retiene solo los suyos por el resto de la vuelta, y el lote siguiente sigue sin ellos. Lo que la cola todavía
-/// tiene que procesar no se borra: pierde el texto (KAN-416, ADR 0076 §5).
+/// tiene que procesar conserva la entrada y su contenido, también si agotó los intentos.
 /// </summary>
 internal sealed partial class WhatsAppMessageRetentionJob(
     IServiceScopeFactory scopes,
@@ -58,27 +58,39 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             }
         }
 
-        var total = 0;
-        // Un carril por clase de dato y por organización: ninguno gasta solo el presupuesto de la vuelta (KAN-711).
+        var progress = new Progress();
         CleanupLane[] lanes =
         [
-            MessagesLane(count => total += count),
-            .. Drains.Select(drain => DrainLane(drain, count => total += count)),
-            .. dueOrganizations.Select(id => runner.Lane(id, async (services, token) =>
-            {
-                var cleared = await BatchAsync(services.GetRequiredService<IWhatsAppMessageRetentionService>()
-                    .ClearExpiredOrganizationChatsAsync(token));
-                total += cleared ?? 0;
-                return cleared is > 0;
-            })),
+            MessagesLane(progress),
+            .. Drains.Select(drain => DrainLane(drain, progress)),
+            .. dueOrganizations.Select(id => OrganizationLane(id, progress)),
         ];
-        await CleanupDrain.RunAsync(clock, lanes, ct);
-        if (total != 0) LogCleared(logger, total);
+        await DrainAsync(clock, lanes, progress, ct);
+        if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
         discoveryFailure?.Throw();
-        return total;
+        return progress.Cleared;
     }
 
-    private CleanupLane MessagesLane(Action<int> count)
+    private async Task DrainAsync(TimeProvider clock, CleanupLane[] lanes, Progress progress, CancellationToken ct)
+    {
+        var completed = await CleanupDrain.RunAsync(clock, lanes, ct, exception =>
+        {
+            progress.Failed = true;
+            ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception);
+        });
+        if (!completed || progress.Failed || progress.Retained > 0 || progress.HasProtected)
+            LogPartial(logger, progress.Cleared, progress.Retained, !completed, progress.Failed, progress.HasProtected);
+    }
+
+    private sealed class Progress
+    {
+        public int Cleared { get; set; }
+        public int Retained { get; set; }
+        public bool Failed { get; set; }
+        public bool HasProtected { get; set; }
+    }
+
+    private CleanupLane MessagesLane(Progress progress)
     {
         var failedOrganizations = new HashSet<Guid>();
         var retained = new HashSet<Guid>();
@@ -91,21 +103,25 @@ internal sealed partial class WhatsAppMessageRetentionJob(
                     .PlanExpiredMessagesAsync(retained, ct);
                 if (result.IsFailure)
                 {
+                    progress.Failed = true;
                     LogFailed(logger, result.Error.Code);
                     return false;
                 }
 
                 plan = result.Value;
+                progress.HasProtected |= plan.HasProtected;
             }
 
             if (plan.MessageIds.Count == 0) return false;
             foreach (var organization in plan.Organizations)
             {
                 if (!failedOrganizations.Contains(organization.OrganizationId) && await TryConsolidateAsync(organization, ct)) continue;
+                progress.Failed = true;
                 failedOrganizations.Add(organization.OrganizationId);
                 retained.UnionWith(organization.MessageIds);
             }
 
+            progress.Retained = retained.Count;
             Guid[] purgeable = [.. plan.MessageIds.Where(id => !retained.Contains(id))];
             if (purgeable.Length == 0) return true;
             await using var purgeScope = scopes.CreateAsyncScope();
@@ -113,25 +129,25 @@ internal sealed partial class WhatsAppMessageRetentionJob(
                 .PurgeExpiredMessagesAsync(purgeable, ct);
             if (purged.IsFailure)
             {
+                progress.Failed = true;
                 LogFailed(logger, purged.Error.Code);
                 return false;
             }
 
-            count(purged.Value.Count);
+            progress.Cleared += purged.Value.Count;
             retained.UnionWith(purgeable.Except(purged.Value));
+            progress.Retained = retained.Count;
             return true;
         };
     }
 
     private CleanupLane DrainLane(
         Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>> batch,
-        Action<int> count) =>
+        Progress progress) =>
         async ct =>
         {
             await using var scope = scopes.CreateAsyncScope();
-            var cleared = await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct));
-            count(cleared ?? 0);
-            return cleared is > 0;
+            return RecordBatch(await batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct), progress);
         };
 
     private async Task<bool> TryConsolidateAsync(WhatsAppExpiredOrganizationMessages organization, CancellationToken ct)
@@ -156,25 +172,40 @@ internal sealed partial class WhatsAppMessageRetentionJob(
     /// <summary>Los chats de la organización del scope, lote por lote hasta que no queda nada vencido o se gasta el presupuesto.</summary>
     internal async Task<int> PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
     {
-        var total = 0;
-        CleanupLane lane = async token =>
-        {
-            var cleared = await BatchAsync(services.GetRequiredService<IWhatsAppMessageRetentionService>()
-                .ClearExpiredOrganizationChatsAsync(token));
-            total += cleared ?? 0;
-            return cleared is > 0;
-        };
-        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [lane], ct, exception => ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception));
-        return total;
+        var progress = new Progress();
+        var prefills = new WhatsAppPrefillProgress();
+        await DrainAsync(services.GetRequiredService<TimeProvider>(), [token => OrganizationBatchAsync(services, progress, prefills, token)], progress, ct);
+        return progress.Cleared;
     }
 
-    private async Task<int?> BatchAsync(Task<Result<int>> batch)
+    private CleanupLane OrganizationLane(Guid organizationId, Progress progress)
     {
-        var result = await batch;
-        if (result.IsSuccess) return result.Value;
-        LogFailed(logger, result.Error.Code);
-        return null;
+        var prefills = new WhatsAppPrefillProgress();
+        return token => runner.RunInScopeAsync(organizationId,
+            (services, cancellation) => OrganizationBatchAsync(services, progress, prefills, cancellation), token);
     }
+
+    private async Task<bool> OrganizationBatchAsync(IServiceProvider services, Progress progress, WhatsAppPrefillProgress prefills, CancellationToken ct)
+    {
+        var batch = await services.GetRequiredService<IWhatsAppMessageRetentionService>().ClearExpiredOrganizationChatsAsync(ct, prefills);
+        progress.HasProtected |= prefills.Skipped;
+        return RecordBatch(batch, progress) || batch.IsSuccess && prefills.After is not null;
+    }
+
+    private bool RecordBatch(Result<int> result, Progress progress)
+    {
+        if (result.IsFailure)
+        {
+            progress.Failed = true;
+            LogFailed(logger, result.Error.Code);
+            return false;
+        }
+        progress.Cleared += result.Value;
+        return result.Value > 0;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp retention partial. Cleared {Cleared}, retained {Retained}, budget exhausted {Exhausted}, failed {Failed}, protected {HasProtected}")]
+    private static partial void LogPartial(ILogger logger, int cleared, int retained, bool exhausted, bool failed, bool hasProtected);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp retention cleared {Count} expired items")]
     private static partial void LogCleared(ILogger logger, int count);

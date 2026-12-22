@@ -202,10 +202,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppUntakenService>(provider => provider.GetRequiredService<WhatsAppConversationService>());
         services.AddScoped<IPlatformWhatsAppConversationService, PlatformWhatsAppConversationService>();
         services.AddScoped<IPlatformWhatsAppUntakenService, PlatformWhatsAppUntakenService>();
-        services.AddScoped<WhatsAppSettingsResolver>();
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleLimitContributor, WhatsAppModuleLimitContributor>();
-        services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
-        services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
+        AddSettings(services);
         services.AddScoped<WhatsAppTeamResponseBuilder>();
         services.AddScoped<WhatsAppFormCardBuilder>();
         services.AddScoped<IWhatsAppChatFileReadService, WhatsAppChatFileReadService>();
@@ -271,6 +268,15 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    private static void AddSettings(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppSettingsResolver>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleLimitContributor, WhatsAppModuleLimitContributor>();
+        services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
+        services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
+        services.AddScoped<Interfaces.Integrations.IWhatsAppChatRetentionPolicy>(provider => provider.GetRequiredService<WhatsAppSettingsResolver>());
     }
 
     private static void AddFormSending(IServiceCollection services)

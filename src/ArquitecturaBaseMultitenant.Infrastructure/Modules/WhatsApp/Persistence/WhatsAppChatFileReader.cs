@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppChatFileReader
+internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock,
+    IWhatsAppChatRetentionPolicy retention) : IWhatsAppChatFileReader
 {
     public async Task<WhatsAppDueChatMediaTargetsRow> FindDueChatMediaTargetsAsync(DateTime dueBeforeUtc, CancellationToken ct)
     {
@@ -28,28 +30,30 @@ internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITena
             ? BusinessChats(chatId).Where(chat => chat.Inbox == box).Select(chat => (Guid?)chat.ChannelId).SingleOrDefaultAsync(ct)
             : PlatformChats(chatId).Select(chat => (Guid?)chat.ChannelId).SingleOrDefaultAsync(ct);
 
-    public Task<WhatsAppInbox?> FindLinkedBusinessInboxAsync(StoredFileReadTarget target, CancellationToken ct)
+    public async Task<WhatsAppInbox?> FindLinkedBusinessInboxAsync(StoredFileReadTarget target, CancellationToken ct)
     {
+        var cutoffUtc = await retention.CutoffUtcAsync(false, clock.GetUtcNow().UtcDateTime, ct);
         var tenantId = tenant.RequiredTenantId;
         var files = context.Set<WhatsAppChatFile>().AsNoTracking().Where(file => file.TenantId == tenantId);
         var messages = context.Set<WhatsAppChatMessage>().AsNoTracking()
             .Where(message => message.TenantId == tenantId && message.ChatId == target.ResourceId);
-        return (from chat in BusinessChats(target.ResourceId)
+        return await (from chat in BusinessChats(target.ResourceId)
                 join file in StoredLinks(files, target) on chat.Id equals file.ChatId
                 join message in messages on file.MessageId equals message.Id
-                where chat.ChannelId == target.ParentId
+                where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
                 select (WhatsAppInbox?)chat.Inbox).SingleOrDefaultAsync(ct);
     }
 
-    public Task<bool> ExistsPlatformLinkAsync(StoredFileReadTarget target, CancellationToken ct)
+    public async Task<bool> ExistsPlatformLinkAsync(StoredFileReadTarget target, CancellationToken ct)
     {
+        var cutoffUtc = await retention.CutoffUtcAsync(true, clock.GetUtcNow().UtcDateTime, ct);
         var files = context.Set<PlatformWhatsAppChatFile>().AsNoTracking();
         var messages = context.Set<PlatformWhatsAppChatMessage>().AsNoTracking()
             .Where(message => message.ChatId == target.ResourceId);
-        return (from chat in PlatformChats(target.ResourceId)
+        return await (from chat in PlatformChats(target.ResourceId)
                 join file in StoredLinks(files, target) on chat.Id equals file.ChatId
                 join message in messages on file.MessageId equals message.Id
-                where chat.ChannelId == target.ParentId
+                where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
                 select chat.Id).AnyAsync(ct);
     }
 

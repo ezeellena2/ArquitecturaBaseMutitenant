@@ -69,6 +69,7 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         return await context.Set<WhatsAppMessage>()
             .AsNoTracking()
             .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc && value.NextAttemptAtUtc == null && value.LeaseId == null
+                && (value.ProcessedAtUtc != null || value.Direction == WhatsAppMessageDirection.Outbound && value.EventType == "accepted")
                 && !excluded.Contains(value.Id))
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id)
             .Take(limit)
@@ -76,6 +77,11 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                 value.EventType, value.Status, value.Wamid, value.FailureReason, value.OccurredAtUtc))
             .ToArrayAsync(ct);
     }
+
+    public Task<bool> HasProtectedExpiredAsync(DateTime beforeUtc, CancellationToken ct) =>
+        context.Set<WhatsAppMessage>().AnyAsync(value => value.ReceivedAtUtc <= beforeUtc
+            && (value.NextAttemptAtUtc != null || value.LeaseId != null
+                || value.ProcessedAtUtc == null && !(value.Direction == WhatsAppMessageDirection.Outbound && value.EventType == "accepted")), ct);
 
     public async Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids,
         DateTime receivedBeforeOrAtUtc, CancellationToken ct)
@@ -88,25 +94,29 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             FROM identity."WhatsAppMessages"
             WHERE "Id" = ANY({idArray}) AND "ReceivedAtUtc" <= {receivedBeforeOrAtUtc}
                 AND "NextAttemptAtUtc" IS NULL AND "LeaseId" IS NULL
+                AND ("ProcessedAtUtc" IS NOT NULL OR ("Direction" = 'Outbound' AND "EventType" = 'accepted'))
             ORDER BY "Id" FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
         return [.. rows.Select(row => new WhatsAppExpiredMessage(row.Id, row.OutboxMessageId, row.ChannelId, row.PhoneNumberId,
             row.EventType, Enum.Parse<WhatsAppMessageStatus>(row.Status), row.Wamid, row.FailureReason, row.OccurredAtUtc))];
     }
 
-    public async Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    public Task<int> ClearExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();
-        var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
-            SELECT *, xmin FROM identity."WhatsAppMessages"
-            WHERE (("ProtectedFlowResponse" IS NULL AND ("EncryptedText" IS NOT NULL OR "EncryptedProfileName" IS NOT NULL))
-                OR ("ProtectedFlowResponse" IS NOT NULL AND "ProcessedAtUtc" IS NOT NULL)
-                OR "MediaId" IS NOT NULL)
-              AND "ReceivedAtUtc" <= {beforeUtc}
-            ORDER BY "ReceivedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
-            """).ToArrayAsync(ct);
-        foreach (var row in rows) await context.Entry(row).ReloadAsync(ct);
-        return rows;
+        return context.Database.ExecuteSqlAsync($"""
+            WITH expired AS (
+                SELECT "Id" FROM identity."WhatsAppMessages"
+                WHERE "ReceivedAtUtc" <= {beforeUtc} AND "ProcessedAtUtc" IS NOT NULL
+                    AND "LeaseId" IS NULL AND "NextAttemptAtUtc" IS NULL AND "OutboxMessageId" IS NULL
+                    AND ("EncryptedText" IS NOT NULL OR "EncryptedProfileName" IS NOT NULL OR "ProtectedFlowResponse" IS NOT NULL
+                        OR "MediaId" IS NOT NULL OR "EncryptedFileName" IS NOT NULL OR "MediaMimeType" IS NOT NULL OR "MediaSha256" IS NOT NULL)
+                ORDER BY "ReceivedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            )
+            UPDATE identity."WhatsAppMessages" SET "EncryptedText" = NULL, "EncryptedProfileName" = NULL, "ProtectedFlowResponse" = NULL,
+                "MediaId" = NULL, "EncryptedFileName" = NULL, "MediaMimeType" = NULL, "MediaSha256" = NULL
+            WHERE "Id" IN (SELECT "Id" FROM expired)
+            """, ct);
     }
 
     public Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
