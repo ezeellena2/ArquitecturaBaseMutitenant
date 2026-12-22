@@ -60,7 +60,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         var pending = await TemplateAsync(owner, "Todavía pendiente", "Utility", "Hola.");
         foreach (var name in new[] { "promo_de_la_semana", "aviso_de_turno" })
             await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, wabaId, "message_template_status_update",
-                new { @event = "APPROVED", message_template_id = 1L, message_template_name = name, message_template_language = "es_AR", reason = "NONE" });
+                new { @event = "APPROVED", message_template_id = name == "aviso_de_turno" ? 2L : 1L, message_template_name = name, message_template_language = "es_AR", reason = "NONE" });
 
         // Tres clientes escriben: dos aceptan promociones (uno con la etiqueta vip) y uno no contestó.
         using var anonymous = WhatsAppAttentionJourney.Client(host);
@@ -893,7 +893,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         var wabaId = "waba-" + phoneNumberId;
         var promo = await TemplateAsync(owner, "Promo mixta", "Marketing", "Hola {{1}}, promo.");
         await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, wabaId, "message_template_status_update",
-            new { @event = "APPROVED", message_template_id = 91L, message_template_name = "promo_mixta", message_template_language = "es_AR", reason = "NONE" });
+            new { @event = "APPROVED", message_template_id = 1L, message_template_name = "promo_mixta", message_template_language = "es_AR", reason = "NONE" });
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         var (ar1, ar2) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
@@ -1361,8 +1361,8 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
             inner.CreateAsync(wabaId, token, submission, ct);
 
-        public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct) =>
-            inner.DeleteAsync(wabaId, token, metaName, ct);
+        public Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct) =>
+            inner.DeleteAsync(wabaId, token, metaName, metaTemplateId, ct);
 
         public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
             inner.ListAsync(wabaId, token, ct);

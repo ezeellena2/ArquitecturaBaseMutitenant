@@ -1,3 +1,5 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Npgsql;
 
@@ -41,6 +43,18 @@ public sealed partial class DispatchCutoverTests
             return;
         }
         await RejectAsync("UPDATE queue_recovery SET tenant_id=gen_random_uuid() WHERE queue='forms'");
+        await RejectAsync("UPDATE queue_recovery SET tenant_id=gen_random_uuid() WHERE contract='whatsapp.sync-templates'");
+        await RejectAsync("", "UPDATE dispatch.dispatch_events SET queue='work' WHERE contract='whatsapp.sync-templates';");
+        await RejectAsync("", """
+            UPDATE dispatch.dispatch_effects f SET status='done', resolved_at=now(), attempt_token=NULL, lease_expires_at=NULL
+            FROM dispatch.dispatch_events e WHERE e.contract='whatsapp.sync-templates'
+              AND (e.origin,e.effect_key,e.revision)=(f.origin,f.effect_key,f.revision);
+            """);
+        await RejectAsync("", """
+            UPDATE dispatch.dispatch_effects f SET lease_expires_at=now()+interval '1 hour'
+            FROM dispatch.dispatch_events e WHERE e.contract='whatsapp.sync-templates'
+              AND (e.origin,e.effect_key,e.revision)=(f.origin,f.effect_key,f.revision);
+            """);
         await RejectAsync("INSERT INTO queue_recovery SELECT * FROM queue_recovery LIMIT 1");
         await RejectAsync("UPDATE dispatch.routes SET rabbit=true WHERE family='assistant'");
         await RejectAsync("UPDATE dispatch.dispatch_events SET delivery_at=now() WHERE queue='assistant'");
@@ -91,5 +105,21 @@ public sealed partial class DispatchCutoverTests
             await restore.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
         }
+    }
+
+    private static async Task AssertRecoveredTemplateAsync(NpgsqlDataSource admin, QueuedMessageCatalog catalog,
+        Guid tenantId, Guid? operationId, CancellationToken ct)
+    {
+        await using var read = admin.CreateCommand("""
+            SELECT payload FROM dispatch.dispatch_events
+            WHERE contract='whatsapp.sync-templates' AND published_at IS NULL
+            """);
+        var payload = Assert.IsType<byte[]>(await read.ExecuteScalarAsync(ct));
+        using var json = JsonDocument.Parse(payload);
+        Assert.Equal(operationId.HasValue, json.RootElement.TryGetProperty("OperationId", out _));
+        var reader = new DispatchMessageReader(catalog);
+        var result = reader.Read("whatsapp.sync-templates", 1, "whatsapp", tenantId, payload);
+        Assert.Equal(operationId, Assert.IsType<SyncWhatsAppTemplates>(result.Message).OperationId);
+        Assert.Equal(DispatchReadStatus.Invalid, reader.Read("whatsapp.sync-templates", 1, "whatsapp", Guid.NewGuid(), payload).Status);
     }
 }

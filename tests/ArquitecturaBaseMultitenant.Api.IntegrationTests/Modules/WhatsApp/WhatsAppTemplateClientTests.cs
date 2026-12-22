@@ -138,7 +138,7 @@ public sealed class WhatsAppTemplateClientTests
         {
             Assert.Contains("components", request.RequestUri!.Query);
             return Task.FromResult(JsonResponse(HttpStatusCode.OK,
-                """{"data":[{"name":"comprobante","language":"es_AR","components":[{"type":"HEADER","format":"DOCUMENT","example":{"header_handle":["private"]}}]},{"name":"saludo","language":"es_AR","components":[{"type":"BODY","text":"Hola"}]}]}"""));
+                """{"data":[{"id":"51","name":"comprobante","language":"es_AR","components":[{"type":"HEADER","format":"DOCUMENT","example":{"header_handle":["private"]}}]},{"id":"52","name":"saludo","language":"es_AR","components":[{"type":"BODY","text":"Hola"}]}]}"""));
         });
 
         var result = await CreateClient(handler).ListAsync("waba-1", "tok", Ct);
@@ -187,7 +187,7 @@ public sealed class WhatsAppTemplateClientTests
         using var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(status, body)));
         var client = CreateClient(handler);
 
-        var result = await client.DeleteAsync("waba-1", "tok", "aviso", Ct);
+        var result = await client.DeleteAsync("waba-1", "tok", "aviso", "91", Ct);
 
         Assert.True(result.IsFailure);
         Assert.Equal(WhatsAppErrors.NumberMetaRejectedCode, result.Error.Code);
@@ -200,14 +200,14 @@ public sealed class WhatsAppTemplateClientTests
     {
         using (var networkHandler = new StubHandler((_, _) => throw new HttpRequestException("dns failed")))
         {
-            var result = await CreateClient(networkHandler).DeleteAsync("waba-1", "tok", "aviso", Ct);
+            var result = await CreateClient(networkHandler).DeleteAsync("waba-1", "tok", "aviso", "91", Ct);
             Assert.True(result.IsFailure);
             Assert.Equal("network", result.Error.Metadata?["metaCode"]);
         }
 
         using (var timeoutHandler = new StubHandler((_, _) => throw new TaskCanceledException("client timeout")))
         {
-            var result = await CreateClient(timeoutHandler).DeleteAsync("waba-1", "tok", "aviso", Ct);
+            var result = await CreateClient(timeoutHandler).DeleteAsync("waba-1", "tok", "aviso", "91", Ct);
             Assert.True(result.IsFailure);
             Assert.Equal("timeout", result.Error.Metadata?["metaCode"]);
         }
@@ -216,7 +216,7 @@ public sealed class WhatsAppTemplateClientTests
         cts.Cancel();
         using var cancelHandler = new StubHandler((_, token) => Task.FromCanceled<HttpResponseMessage>(token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateClient(cancelHandler).DeleteAsync("waba-1", "tok", "aviso", cts.Token));
+            CreateClient(cancelHandler).DeleteAsync("waba-1", "tok", "aviso", "91", cts.Token));
     }
 
     /// <summary>
@@ -236,7 +236,7 @@ public sealed class WhatsAppTemplateClientTests
             _ => new BrokenCircuitException(),
         }));
 
-        var result = await CreateClient(handler).DeleteAsync("waba-1", "tok", "aviso", Ct);
+        var result = await CreateClient(handler).DeleteAsync("waba-1", "tok", "aviso", "91", Ct);
 
         Assert.True(result.IsFailure);
         Assert.Equal(WhatsAppErrors.NumberMetaRejectedCode, result.Error.Code);
@@ -317,7 +317,38 @@ public sealed class WhatsAppTemplateClientTests
     }
 
     [Fact]
-    public async Task ListAsync_follows_cursor_pagination_and_filters_invalid_items()
+    public async Task Delete_requires_an_id_and_deletes_just_that_variant()
+    {
+        var calls = 0;
+        using var handler = new StubHandler((request, _) =>
+        {
+            calls++;
+            Assert.Equal(HttpMethod.Delete, request.Method);
+            Assert.Equal("?name=aviso&hsm_id=91", request.RequestUri!.Query);
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true}"""));
+        });
+        var client = CreateClient(handler);
+        Assert.True((await client.DeleteAsync("waba-1", "tok", "aviso", "", Ct)).IsFailure);
+        Assert.True((await client.DeleteAsync("waba-1", "tok", "aviso", "91", Ct)).IsSuccess);
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""{"data":[{"id":"1","name":"","language":"es_AR"}]}""")]
+    [InlineData("""{"data":[{"id":"1","name":"aviso !","language":"es_AR"}]}""")]
+    [InlineData("""{"data":[{"id":"bad","name":"ok","language":"es_AR"}]}""")]
+    [InlineData("""{"data":[],"paging":{"next":"more"}}""")]
+    [InlineData("""{"data":[],"paging":{"next":"more","cursors":{"after":"another"}}}""")]
+    public async Task Incomplete_accounts_are_never_returned_as_complete(string response)
+    {
+        using var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, response)));
+        var result = await CreateClient(handler).ListAsync("waba-1", "tok", Ct);
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public async Task ListAsync_follows_cursor_pagination_with_valid_variants()
     {
         var calls = new List<string>();
         using var handler = new StubHandler((request, _) =>
@@ -328,8 +359,7 @@ public sealed class WhatsAppTemplateClientTests
                 ? JsonResponse(HttpStatusCode.OK, """
                     {
                       "data": [
-                        {"id":"101","name":"primera","language":"es_AR","status":"APPROVED","category":"UTILITY"},
-                        {"id":"bad","name":"","language":"es_AR","status":"APPROVED","category":"UTILITY"}
+                        {"id":"101","name":"primera","language":"es_AR","status":"APPROVED","category":"UTILITY"}
                       ],
                       "paging": {"cursors":{"after":"cursor-2"},"next":"https://graph.facebook.com/next"}
                     }
@@ -337,7 +367,7 @@ public sealed class WhatsAppTemplateClientTests
                 : JsonResponse(HttpStatusCode.OK, """
                     {
                       "data": [
-                        {"id":"not-digits","name":"segunda","language":"en_US","status":"REJECTED","category":"MARKETING","rejected_reason":"PROMOTIONAL"}
+                        {"id":"102","name":"segunda","language":"en_US","status":"REJECTED","category":"MARKETING","rejected_reason":"PROMOTIONAL"}
                       ],
                       "paging": {"cursors":{"after":"ignored-without-next"}}
                     }
@@ -351,7 +381,7 @@ public sealed class WhatsAppTemplateClientTests
         Assert.Contains("after=cursor-2", calls[1], StringComparison.Ordinal);
         Assert.Equal(2, result.Value.Count);
         Assert.Equal(("101", "primera", WhatsAppTemplateStatus.Approved), (result.Value[0].MetaTemplateId, result.Value[0].MetaName, result.Value[0].Status));
-        Assert.Equal(((string?)null, "segunda", WhatsAppTemplateStatus.Rejected), (result.Value[1].MetaTemplateId, result.Value[1].MetaName, result.Value[1].Status));
+        Assert.Equal(("102", "segunda", WhatsAppTemplateStatus.Rejected), (result.Value[1].MetaTemplateId, result.Value[1].MetaName, result.Value[1].Status));
     }
 
     [Theory]

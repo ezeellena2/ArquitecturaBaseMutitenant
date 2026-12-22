@@ -48,6 +48,11 @@ internal sealed class WhatsAppTemplateStateRepository(ApplicationDbContext conte
     public async Task<IReadOnlyList<WhatsAppTemplateState>> ListAsync(string wabaId, CancellationToken ct)
     {
         context.RequireTransaction();
+        // El mismo scope puede haber confirmado una intención antes de esperar a Meta. Bajo el lock,
+        // leemos la versión que dejaron los otros consumidores y webhooks durante esa espera.
+        foreach (var entry in context.ChangeTracker.Entries<WhatsAppTemplateState>()
+            .Where(entry => entry.State == EntityState.Unchanged && entry.Entity.WabaId == wabaId).ToArray())
+            entry.State = EntityState.Detached;
         return await context.Set<WhatsAppTemplateState>().Where(value => value.WabaId == wabaId).ToArrayAsync(ct);
     }
 

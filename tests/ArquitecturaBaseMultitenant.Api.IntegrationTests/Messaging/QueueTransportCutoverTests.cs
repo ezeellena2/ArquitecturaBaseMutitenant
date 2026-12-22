@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -99,11 +100,13 @@ public sealed partial class DispatchCutoverTests
         }, CommitPolicy.OnSuccess, ct));
         await using var rolledBack = admin.CreateCommand("SELECT count(*) FROM dispatch.dispatch_events");
         Assert.Equal(0L, await rolledBack.ExecuteScalarAsync(ct));
+        // Una variante recupera el aviso histórico por cuenta y la otra la operación individual.
+        Guid? operationId = reduced ? Guid.NewGuid() : null;
         var result = await uow.ExecuteInTransactionAsync(async token =>
         {
             services.GetRequiredService<ApplicationDbContext>().Tenants.Add(tenant);
             foreach (var entry in definitions)
-                await sender.SendAsync(SampleMessage(entry, tenant.Id), TimeSpan.FromSeconds(1), token);
+                await sender.SendAsync(SampleMessage(entry, tenant.Id, operationId), TimeSpan.FromSeconds(1), token);
             return Result.Success();
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(result.IsSuccess);
@@ -131,6 +134,7 @@ public sealed partial class DispatchCutoverTests
             Assert.Equal(9, queues.Length);
             await LoseAndRestoreAsync(admin, queues, definitions.Length, publisher, password,
                 new DispatchMetrics(services.GetRequiredService<IMeterFactory>()), ct);
+            await AssertRecoveredTemplateAsync(admin, catalog, tenant.Id, operationId, ct);
         }
         if (cutover is not null)
         {
@@ -219,8 +223,10 @@ public sealed partial class DispatchCutoverTests
         }
     }
 
-    private static IQueuedMessage SampleMessage(QueuedMessageDefinition entry, Guid tenantId)
+    private static IQueuedMessage SampleMessage(QueuedMessageDefinition entry, Guid tenantId, Guid? operationId)
     {
+        if (entry.MessageType == typeof(SyncWhatsAppTemplates))
+            return new SyncWhatsAppTemplates(tenantId, [Guid.NewGuid()]) { OperationId = operationId };
         var constructor = entry.MessageType.GetConstructors().Single();
         var values = constructor.GetParameters().Select(p =>
         {

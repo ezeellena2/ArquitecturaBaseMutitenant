@@ -63,6 +63,7 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
 /// <summary>Una cuenta de WhatsApp con el token de uno de sus números, para administrar sus plantillas.</summary>
 public sealed record WhatsAppTemplateAccountRow(Guid ChannelId, string WabaId, byte[] EncryptedToken)
 {
+    public Guid? OrganizationId { get; init; }
     public override string ToString() => nameof(WhatsAppTemplateAccountRow);
 }
 
