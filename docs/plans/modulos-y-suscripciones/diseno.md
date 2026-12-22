@@ -83,7 +83,7 @@ La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/
 
 **Aprobado el 16/12/2026.** En Organización, Lucía Fernández de Grupo Delta tiene `modules.manage`. La acción del menú abre `MS-Suscribir` o `M-MS-Suscribir`. Se conserva el acceso Business y la navegación a Módulos. La aprobación reemplaza solo la presentación del alta de la pantalla 02. La sustitución de tarjeta con contrato vigente es O07.
 
-**V3G · 17/12/2026.** [Escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-telefono.json) mantienen 20 estados de MS-Suscribir y M-MS-Suscribir en el mismo orden. En 02 y 03 comparar el regreso sin constancia del alta y Suscripto. En 05 a 07 revisar tarjeta vigente, Cambiando la tarjeta y rechazo. En espera se mantiene el contrato y queda inhabilitado otro envío. Los pasos 05–08 del recorrido original MS conservan su numeración. Los ejemplos de Diseño no procesan pagos.
+**V3G · 17/12/2026.** [Escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/recorridos/v3g-telefono.json) recorren 15 pasos por dispositivo. El selector de MS-Suscribir y M-MS-Suscribir ofrece 20 estados. En 02 y 03 comparar el regreso sin constancia del alta y Suscripto. En 05 a 07 revisar tarjeta vigente, Cambiando la tarjeta y rechazo. En espera se mantiene el contrato y queda inhabilitado otro envío. Los pasos 05–08 del recorrido original MS conservan su numeración. Los ejemplos de Diseño no procesan pagos.
 
 | Marca | Escritorio | Celular |
 | --- | --- | --- |
@@ -112,6 +112,8 @@ Sin prueba, mostrar el primer cargo hoy una sola vez. Omitir el cambio si no exi
 ## Inventario aprobado
 
 Las fuentes editables viven en `docs/design/estudio/MS-Modulos/` del front. Las parejas heredan composición, controles y textos base de su tablero homólogo de Claude, con las reglas de marca y la hoja de detalle de la propuesta. Los mensajes adaptan el lienzo de escritorio a una lectura individual en teléfono. Las trece parejas tienen `data-props`, preview, medidas y posición en el manifiesto. El nuevo id lleva prefijo `MS-` y el teléfono agrega `M-`. El comparador conserva el original.
+
+Para F2 y F5–F8, la decisión 327 aplica las parejas compactas `LC2-MS-Modulos`, `LC2-MS-Catalogo`, `LC2-MS-Pedidos`, `LC2-MS-Suscripciones` y `LC2-MS-Organizacion` con su par `M-`. En el front cotejar `docs/design/estudio/Actividad-Compacta/README.md` (58–77) y `docs/design/recorridos/v4f-ms-escritorio.json` y `v4f-ms-telefono.json` (164 pasos por dispositivo). Mantener el flujo y las acciones de cada ficha. Probar es/en en las cuatro marcas, de 320 a 1440 px, con nombres largos, teclado y regreso desde el detalle.
 
 | Pantalla y pasos | Original | Comparar en el Estudio | Casos incorporados |
 | --- | --- | --- | --- |

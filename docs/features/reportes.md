@@ -1,6 +1,8 @@
 # Reportes
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-22
+
+En los listados de empresa, la lectura de permisos se comparte dentro de la consulta. Se mantiene el control de acceso al pedir un reporte y al recuperar los datos.
 
 Reportes armados por el Asistente sobre datasets declarados por cada área ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), con su enmienda del índice de decisiones). Una persona pide «cuántos miembros entraron por mes» y el Asistente arma una consulta estructurada; el motor la corre sobre la base, con los permisos de ese momento, y el mensaje muestra la tabla y la descarga. Cómo lo usa una persona: [Pedir un reporte](../manual/asistente/reportes.mdx).
 

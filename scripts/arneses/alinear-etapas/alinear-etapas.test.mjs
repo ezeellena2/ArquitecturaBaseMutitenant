@@ -152,6 +152,30 @@ test('secciones: no mira las etapas cerradas, los textos para Diseño ni el índ
 
 const indice = (...filas) => ({ [INDICE]: ['| Etapa | Spec | Tableros |', '| --- | --- | --- |', ...filas].join('\n') });
 
+test('tableros: detecta la fuente ausente en su colección aunque otra tenga el mismo nombre', async () => {
+  for (const id of ['V3F-Pedidos', 'MS-Modulos', 'NA-Revision', 'M-LC3-Consulta', 'IA-Datos', 'T22R-Conexion']) {
+    const dir = 'docs/design/estudio/Area/';
+    const archivo = id + '.dc.html';
+    const ctx = contexto({ archivos: indice('| S1 · Alta | spec | Aprobados: `' + id + '`. |') });
+    const leer = async () => JSON.stringify({ boards: { [archivo]: {} } });
+    ctx.hermano.archivos = [dir + 'canvas.json', 'docs/design/estudio/Otra/' + archivo];
+    ctx.hermano.existe = ruta => ctx.hermano.archivos.includes(ruta);
+    const hallazgos = await tableros.detectar(ctx, leer);
+    assert.ok(hallazgos.some(h => h.real.includes(dir + archivo)));
+    ctx.hermano.archivos.push(dir + archivo);
+    assert.deepEqual(await tableros.detectar(ctx, leer), []);
+  }
+});
+
+test('tableros: exige manifiesto válido y controla una referencia moderna del índice sin fuente', async () => {
+  const ctx = contexto({ archivos: indice('| MS-K0 · Base | spec | Aprobados: `LC2-MS-Modulos`. |') });
+  ctx.hermano.archivos = ['docs/design/estudio/MS-Modulos/canvas.json'];
+  for (const json of ['{', '{}', '{"boards":[]}']) {
+    const salida = await tableros.detectar(ctx, async () => json);
+    assert.deepEqual(tipos(salida).sort(), ['manifiesto-invalido', 'tablero-no-existe']);
+  }
+});
+
 test('tableros: lo aprobado, a revisar o a redibujar tiene que estar en el lienzo', async () => {
   const fila = '| E12 · Algo | [x](x.md) | Aprobados: `FRM-Uno`. A revisar: `FRM-Dos`. Se redibujan: `FRM-Tres`. |';
   const hallazgos = await tableros.detectar(contexto({ archivos: indice(fila), lienzo: ['FRM-Uno', 'FRM-Tres'] }));

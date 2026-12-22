@@ -4,6 +4,8 @@ _Fecha de origen · 2026-12-15_
 
 **Estado:** pendiente · [V3D aprobada · 36–38](../../diseno/n7-n9.md) · [Programa](../../plan-maestro.md) · [Criterios de corrección](../../trazabilidad.md)
 
+**Fuera de ventana.** Antes de habilitar esta salida comprobar 321 y reutilizar la recuperación de KAN-667 y la estimación por plantilla. Interrumpir tras aceptar la plantilla Utility, conciliar y reintentar sin un segundo envío ni cargo.
+
 **Spec:** [Spec de n7 whatsapp](spec.md)
 
 **Resultado exigido.** Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo.

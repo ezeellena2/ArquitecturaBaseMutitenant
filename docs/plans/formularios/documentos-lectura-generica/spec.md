@@ -13,7 +13,7 @@
    - validación: `Application/Modules/Forms/Services/FormDocumentValuePolicy.cs`;
    - escritura de filas: `FormDocumentReadingWriter.SaveSpreadsheetAsync`;
    - límites: `Domain/Forms/FormDocumentLimits.cs` y `FormSettingsService`.
-5. **Reutilizable del 774 descartado:** `.local/kan-774-descartado/` trae la clave hoja y fila (`FormDocument.SpreadsheetRowKey` y `SpreadsheetCoordinates`), las coordenadas opcionales en `FormDocumentRowResponse`, el origen «Hoja 1 · Fila 2» del front (`documentOrigin.ts`) y los casos de prueba (dos hojas, columnas invertidas, primera vacía, saltos, reintento, archivo previo, PDF sin coordenadas). Se copian por pieza, no se aplica el parche.
+5. **Casos de KAN-774.** Conservar como pruebas dos hojas, columnas invertidas, primera vacía, saltos, reintento, archivo previo y PDF sin coordenadas. La implementación debe poder hacerse desde el repositorio, sin depender del parche local descartado.
 
 ## Qué se construye
 
@@ -39,7 +39,7 @@ Si no coincide, o si el valor no cita una celda (por ejemplo, lo calculó la IA)
 
 **Límites, configurables y en pantalla.**
 - **Con la clave de Plataforma:** «Hojas por archivo» (10 por defecto) y «Filas por hoja» (1000 por defecto). Plataforma fija el máximo y la organización elige dentro del rango, como `FormDocumentLimits`.
-- **Con clave propia** (`AssistantMode.OwnKey`): la organización puede dejarlos sin tope.
+- **Con clave propia** (`AssistantMode.OwnKey`) la organización puede dejarlos sin tope de negocio. Revalidar la fuente efectiva para Documentos antes de cada lectura. Con la clave de Plataforma nunca interpretar `null` como ilimitado. Aplicar el valor por defecto acotado al máximo vigente si no hay límite propio y comprobar la transición en `FormSettingsTests`.
 - Siguen los topes técnicos que protegen al servidor: tamaño de archivo, descompresión, adjunto de 10 MB al proveedor y la ventana del modelo, que se cubre dividiendo en bloques.
 - **Si el archivo supera los límites:** no se lee. Se avisa a quien lo mandó y en la bandeja, con los números: «El archivo tiene 14 hojas y se leen hasta 10». Nunca se lee una parte en silencio.
 - Las 50 filas fijas del código desaparecen. El máximo de operaciones por archivo sale de hojas × filas. La autocarga sigue con «Cargas por planilla».
@@ -59,7 +59,7 @@ Si no coincide, o si el valor no cita una celda (por ejemplo, lo calculó la IA)
 | Configuración de Formularios · Documentos (existente) | «Hojas por archivo» y «Filas por hoja»; con clave propia, la opción «Sin tope». |
 | Plataforma · límites de Formularios (existente) | Máximos de hojas y filas para la clave de Plataforma. |
 
-Los cuatro son tableros existentes con agregados. Pasan por la sesión de Diseño antes de programar el front.
+Las cuatro diferencias están pendientes de diseño y aprobación antes de F1 y F2. Comprobar escritorio y teléfono en las cuatro marcas, español e inglés, incluidos ambos rechazos por exceso y la vuelta a la clave de Plataforma.
 
 ## Contrato ✓
 
@@ -79,11 +79,11 @@ Los cuatro son tableros existentes con agregados. Pasan por la sesión de Diseñ
 
 - Sin tablas nuevas.
 - **`FormSettings`:** se agregan `SheetsPerFile` y `RowsPerSheet`, enteros que admiten `null`. **Plataforma:** `MaxSheetsPerFile` y `MaxRowsPerSheet`. Migración aditiva: la versión anterior las ignora.
-- **`FormDocument.SourceRow`:** pasa a ser la clave hoja y fila del 774. La primera hoja conserva los números viejos, así que los documentos previos se siguen leyendo igual.
-- **Proceso por evento:** sigue en la cola `forms`, con `ReadFormDocument`. Los bloques son pasos del mismo consumidor, con su operación recuperable, no mensajes nuevos.
+- **`FormDocument.SourceRow`:** pasa a ser la clave hoja y fila del 774. La primera hoja conserva los números viejos. Comprobar el rango de la clave y del producto de hojas por filas antes de convertirlos. Probar el límite y el valor siguiente sin desborde, colisión ni publicación parcial.
+- **Proceso por evento:** sigue en la cola `forms`, con `ReadFormDocument`. Los bloques son pasos recuperables del mismo consumidor. Acotar el trabajo por turno incluso con clave propia. Medir espera con dos organizaciones y un libro grande. Al reintentar, reutilizar bloques confirmados y conciliar los inciertos antes de repetir un cargo.
 - **Convivencia (0060):**
-  1. Primer despliegue: el nuevo lector y las columnas se agregan, pero `MapSheetAsync` sigue disponible.
-  2. Segundo despliegue: se retira `MapSheetAsync` y la lógica de totales de Documentos (`IdentifyTotals`, `IsTableTotal`, `IsAmbiguousAggregate`, `IsTotalsRow`). Catálogos no los usa.
+  1. Primer despliegue. Agregar el lector y las columnas y conservar `MapSheetAsync`. No activar límites ni coordenadas nuevos mientras haya lectores incompatibles. Probar la vuelta de versión sin perder la configuración.
+  2. Segundo despliegue. Retirar `MapSheetAsync` y el uso de `FormDocumentSheetBuilder` en Documentos cuando ningún consumidor los requiera. Mantener los metadatos de tabla y totales de `TabularSpreadsheet` e `IFormCatalogSpreadsheet` para Catálogos y B2. Probar la importación de catálogos antes y después.
 
 ## Pasos ✓
 
@@ -93,11 +93,11 @@ Los cuatro son tableros existentes con agregados. Pasan por la sesión de Diseñ
 | B2 | Preparar el libro entero como texto estructurado, sin ejecutar nada, con los topes técnicos | `TabularSpreadsheet.cs` (método nuevo), `FormDocumentTextExtractor.cs` | `ReadWorkbook` y `ScanXlsx` | `TabularSpreadsheetTests` (hojas, fórmulas, combinadas, tablas, gráficos, bombas de descompresión) |
 | B3 | Puerto y pedido al proveedor por bloques, con elección única del formulario | `IStructuredDocumentReader.cs`, `AssistantDocumentPromptBuilder.cs`, `AssistantDocumentReader.cs` | `ClassifyAsync` | `FormDocumentReaderTests` con un doble de IA (bloques, contradicción, presupuesto agotado) |
 | B4 | Verificación de cada valor contra la celda citada | `FormDocumentValuePolicy.cs` o una pieza `*Policy` nueva | `CheckAsync` | Pruebas unitarias por tipo (monto exacto, fecha, texto, sin celda) |
-| B5 | Escritura: una operación por fila con la clave hoja y fila, omitidas, autocarga sin cambios | `FormDocumentReadingWriter.cs`, `FormDocument.cs` | parche del 774 | `FormDocumentAutoLoadTests` (casos del 774, reintento sin duplicar) |
+| B5 | Escritura: una operación por fila con la clave hoja y fila, omitidas, autocarga sin cambios | `FormDocumentReadingWriter.cs`, `FormDocument.cs` | `FormDocumentReadingWriter` | `FormDocumentAutoLoadTests` (casos del 774, reintento sin duplicar) |
 | B6 | Releer con otro formulario desde el texto preparado (775) | `FormDocumentReclassificationService.cs`, `FormDocumentService.cs` | `ExtractAsync` | `FormDocumentReclassificationTests` (A → B conserva la columna; no se mandan respuestas) |
-| B7 | Respuestas, contrato y ejemplos | `FormDocumentResponses.cs`, `FormDocumentQueryService.cs`, `openapi.json` | parche del 774 | `FormDocumentHttpContractTests` |
+| B7 | Respuestas, contrato y ejemplos | `FormDocumentResponses.cs`, `FormDocumentQueryService.cs`, `openapi.json` | `FormDocumentRowResponse` | `FormDocumentHttpContractTests` |
 | B8 | Segundo despliegue: retirar `MapSheetAsync`, `FormDocumentSheetBuilder` y los totales de Documentos | los archivos citados | — | `DuplicateCodeTests`, build y Catálogos verdes |
-| F1 | Origen en bandeja y detalle, celda citada y omitidas | `documents/**`, `locales` | `documentOrigin.ts` del 774 | `DocumentsPage.test.tsx` y `DocumentPanel.test.tsx` |
+| F1 | Origen en bandeja y detalle, celda citada y omitidas | `documents/**`, `locales` | detalle vigente de Documentos | `DocumentsPage.test.tsx` y `DocumentPanel.test.tsx` |
 | F2 | Límites en Configuración y Plataforma | pantallas de configuración existentes | campo de cargas por planilla | sus pruebas existentes ampliadas |
 | D1 | Ficha, manual con «Para probar» y enmienda de la 0056 | `formularios-documentos.md`, `documentos.mdx` | — | `docs-site/build.test.mjs` |
 
@@ -106,7 +106,7 @@ Los cuatro son tableros existentes con agregados. Pasan por la sesión de Diseñ
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
 | Leer un documento recibido (cola `forms`) | Organización del canal, módulo Forms y Asistente, remitente con formularios elegibles | No es una acción: la dispara el mensaje entrante | Sí: la bandeja y su detalle, que ya existen | Excluido: documentos privados de terceros | B3, B5 |
-| Cambiar los límites de hojas y filas | Organización, `forms.settings` | Se suma a la acción vigente de configuración (`FormSettingsActionSource`), con confirmación | No | Excluido: configuración interna | B1, F2 |
+| Cambiar los límites de hojas y filas | Organización, `forms.manage` | Se suma a la acción vigente de configuración (`FormSettingsActionSource`), con confirmación | No | Excluido: configuración interna | B1, F2 |
 | Revisar y pasar al formulario | Sin cambios | Sin cambios | Sin cambios | Sin cambios | — |
 
 ## Qué verificar al arrancar ✓
@@ -127,7 +127,7 @@ Los cuatro son tableros existentes con agregados. Pasan por la sesión de Diseñ
 
 ## Fuera de esta etapa
 
-KAN-758 (una fila rechazada frena la autocarga del resto). Leer gráficos o imágenes dentro del libro. Evaluar fórmulas: se usa el valor que guardó Excel. Otros proveedores además de Anthropic, que es el plan P2 de IA.
+KAN-758 (una fila rechazada frena la autocarga del resto). Leer gráficos o imágenes dentro del libro. Evaluar fórmulas: se usa el valor que guardó Excel. La calificación de proveedores corresponde a la [decisión 318](../../traspasos/22/spec.md#secuencia-de-implementación). Coordinar B1 y B3 con esa entrega antes de tocar el lector compartido y la resolución de fuente por finalidad.
 
 ## Cómo se cierra ✓
 

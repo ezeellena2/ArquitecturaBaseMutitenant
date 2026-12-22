@@ -9,6 +9,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   ├── skills/  una carpeta por skill, con su SKILL.md
 │   └── workflows/  el conductor de etapas (etapa.js) y su verificación (verificar-etapa.js)
 ├── .codex/  el MCP de Meta para Codex (config.toml); el de Claude va en .mcp.json, en la raíz
+├── .config/  herramientas locales de .NET
 ├── .github/
 │   ├── bot/  el bot de desarrollo (ADR 0073): bot.mjs, la entrada de los workflows, y config.mjs
 │   │   ├── lib/  Jira, GitHub, git, los agentes, los sobres y los pasos
@@ -23,8 +24,19 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   ├── features/  reglas funcionales por área
 │   ├── guides/  recetas paso a paso
 │   ├── manual/  cómo usa una persona cada proceso del producto (.mdx)
-│   │   └── identidad/  el molde: portada con el circuito y una página por tarea
-│   │       └── img/  capturas de las páginas
+│   │   ├── asistente/
+│   │   │   └── img/  capturas del manual
+│   │   ├── formularios/
+│   │   │   └── img/  capturas del manual
+│   │   ├── identidad/
+│   │   │   └── img/  capturas del manual
+│   │   ├── organizacion/
+│   │   │   └── img/  capturas del manual
+│   │   ├── plataforma/
+│   │   │   └── img/  capturas del manual
+│   │   ├── pruebas/
+│   │   └── whatsapp/
+│   │       └── img/  capturas del manual
 │   ├── operations/
 │   ├── plans/
 │   ├── reviews/  revisiones de arquitectura de un desarrollo terminado
@@ -40,13 +52,28 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── motores/  misma interfaz para los dos motores
 │   │   ├── conformidad/  dice qué sumaron los commits de una etapa que su spec no nombra; solo informa
 │   │   │   └── detectores/
+│   │   ├── coordinador/  dependencias, reservas y controles de tickets
+│   │   │   ├── detectores/
+│   │   │   └── fixtures/
 │   │   ├── estado-docs/  dice qué documentos quedaron viejos, terminaron o están fuera de formato; solo informa
 │   │   │   └── detectores/
-│   │   └── realinear-docs/  el primer arnés: alinea docs y punteros con el código
-│   │       ├── detectores/  solo leen; nunca escriben ni llaman al modelo
-│   │       └── fixtures/  mini repos falsos (back y front) con cada tipo de desvío
+│   │   ├── realinear-docs/  el primer arnés: alinea docs y punteros con el código
+│   │   │   ├── detectores/  solo leen; nunca escriben ni llaman al modelo
+│   │   │   └── fixtures/  mini repos falsos (back y front) con cada tipo de desvío
+│   │   ├── reglas/  controles del cambio preparado
+│   │   │   ├── detectores/
+│   │   │   └── fixtures/
+│   │   └── regresiones/  pruebas de regresión
+│   │       ├── casos/
+│   │       └── detectores/
+│   ├── auditoria/
+│   ├── carga/
+│   │   ├── escenarios/
+│   │   └── lib/
+│   ├── cobertura/
 │   ├── datos-de-referencia/  generación desde ISO 4217, ISO 3166, IANA y CLDR
 │   │   └── sources/  snapshots versionados; solo --refresh los actualiza
+│   ├── despliegue/
 │   ├── docs-site/  convierte docs/ en la web de Mintlify; lo corre el CI y escribe la rama docs-site
 │   ├── hooks/  hooks de git que mantienen juntos main local y GitHub
 │   └── secretos/
@@ -418,6 +445,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Platform/
 │   │   ├── PublicSite/
 │   │   ├── ReferenceData/
+│   │   ├── Resilience/
 │   │   ├── Security/
 │   │   ├── Spreadsheets/  lectura de planillas tabulares
 │   │   ├── Support/
@@ -428,10 +456,12 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── AssistantBrowser/  controles privados del recorrido real aislado
 │   │   │   ├── AssistantTurns/
 │   │   │   ├── Auditing/
+│   │   │   ├── Carga/
 │   │   │   ├── Features/
 │   │   │   ├── Idempotency/
 │   │   │   ├── Isolation/
 │   │   │   ├── Recorrido/
+│   │   │   ├── Tracing/
 │   │   │   └── WhatsAppBrowser/
 │   │   └── Time/
 │   ├── ArquitecturaBaseMultitenant.Application.UnitTests/
@@ -651,7 +681,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/` | Entidades, valores y errores de Value Objects. | [docs/rules/numeros-y-moneda.md](../rules/numeros-y-moneda.md) | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Money.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/ValueObjects/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/` | Entidades, valores y errores de Tax Id Validators. | [docs/rules/identificacion-fiscal.md](../rules/identificacion-fiscal.md) | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/ArgentineCuitValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/WhatsApp/` | Entidades, valores y errores de WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppCodeErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/WhatsApp/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/` | Adaptadores técnicos y persistencia. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageConsumerAdapter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/` | Adaptadores técnicos y persistencia. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchReceiver.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/` | Adaptadores técnicos de Background Jobs. | [docs/rules/multitenancy.md](../rules/multitenancy.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/TenantJobRunner.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/` | Adaptadores técnicos de Redis: la caché compartida y el contador de cuotas. | [docs/rules/cache.md](../rules/cache.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/TenantStatusCache.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Caching/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/` | Adaptadores apagados de los puertos neutrales de conversación. | [Módulos](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/DisabledConversationAgent.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Conversations/AGENTS.md) |

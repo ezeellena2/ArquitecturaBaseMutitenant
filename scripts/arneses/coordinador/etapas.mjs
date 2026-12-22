@@ -127,7 +127,8 @@ ms('MS-TOPES','Topes y excepciones','MS-BASE',pendiente,[788]);
 ms('MS-PRUEBA','Suscripción y conciliación en Prueba','MP MS-PEDIDO MS-TOPES',pendiente,[790]);
 ms('RETENCION','Definición de retención','',pendiente,[573]);
 ms('MS-BAJA','Exportación y conservación','MS-BASE RETENCION',pendiente,[791]);
-ms('323','Reactivación y revisión de mensajes','MS-BAJA MS-PRUEBA',pendiente,[825]);
+ms('WA-EMERGENCIA','Apagado de emergencia en trabajos sin sesión','',pendiente,[497]);
+ms('323','Reactivación y revisión de mensajes','MS-BAJA MS-PRUEBA WA-EMERGENCIA',pendiente,[825]);
 ms('MS','Verificación de Módulos sin cobro real','323');
 
 const avisos = pasos('Centro de avisos');

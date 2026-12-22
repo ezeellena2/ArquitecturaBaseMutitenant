@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-20_
 
-**Estado:** cerrado · Código listo e integrado. El control físico de accesibilidad sigue pendiente.
+**Estado:** cerrado · Código listo e integrado. El hito Verificada sigue pendiente del control físico de accesibilidad.
 
 **Spec:** [Accesos, empresas y organizaciones](spec.md)
 

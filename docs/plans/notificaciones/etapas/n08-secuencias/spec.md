@@ -56,6 +56,7 @@ Pares aprobados en orden de recorrido · `NT-Origenes` / `M-NT-Origenes` · `NT-
 | `NT-Simulacion-Temporal` | Panel en `/automatizaciones/reglas/{id}/secuencia` | `F4` · `TimelinePreviewPage.tsx` |
 | `NT-Empresa` | `/empresas/{companyId}/automatizaciones` | `F5` · `CompanyAutomationsPage.tsx` |
 | `NT-Seguimiento` | Acción del recurso de origen | `F6` · `ObjectFollowing.tsx` |
+| `NA-Revision`, `NA-Crear`, `NA-Seguimiento` | Bajo `/empresas/{companyId}/automatizaciones`, usar `avisos`, `avisos/nuevo` y `avisos/{id}` | `F7` · `CompanyNoticePage.tsx` reutiliza lista, editor y seguimiento de F9 de N4 |
 
 Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
@@ -90,12 +91,12 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `PUT /api/organization/me/notifications/follows/{id}` | B · `propio` | `origin, channel?, choice, mutedUntilUtc?, version` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/activate` | E+ · `company.automations.manage` | `revision, approvalRef, version, mode?, impactRef?` | 200 versión | `H` |
 | `POST /api/companies/{companyId}/automations/rules/{id}/resume` | E+ · `company.automations.manage` | `revision, approvalRef, version` | 200 versión | `H` |
-| `GET /api/companies/{companyId}/automations/notices` | E+ · `company.automations.read` | `state?, originRef?, after?` | 200 página de avisos | `GET` |
+| `GET /api/companies/{companyId}/automations/notices` | E+ · `company.automations.read` | `search?, state?, originRef?, after?` | 200 página de avisos | `GET` |
 | `GET /api/companies/{companyId}/automations/notices/{id}` | E+ · `company.automations.read` | — | 200 revisión, cobertura y versión | `GET` |
 | `POST /api/companies/{companyId}/automations/notices` | E+ · `company.automations.manage` | `originRef?, audience, content, priority, channels, ackRequired` | 201 borrador | `W companynotices.create@1` |
 | `PUT /api/companies/{companyId}/automations/notices/{id}` | E+ · `company.automations.manage` | `originRef?, audience, content, priority, channels, ackRequired, version` | 200 borrador | `W companynotices.edit@1` |
 | `POST /api/companies/{companyId}/automations/notices/{id}/preview` | E+ · `company.automations.manage` | `revision, sendAtUtc?, zone?` | 200 impactRef, impacto y exclusiones | `L` |
-| `POST /api/companies/{companyId}/automations/notices/{id}/schedule` | E+ · `company.automations.manage` | `revision, approvalRef, sendAtUtc?, zone?, version` | 202 operación inmediata o futura | `H` |
+| `POST /api/companies/{companyId}/automations/notices/{id}/schedule` | E+ · `company.automations.manage` | `revision, approvalRef, sendAtUtc?, zone?, version` | 200 versión y referencia de operación inmediata o futura | `H` |
 | `POST /api/companies/{companyId}/automations/notices/{id}/cancel` | E+ · `company.automations.manage` | `reason, version` | 200 estado y saldo cancelable | `H` |
 | `GET /api/companies/{companyId}/automations/notices/{id}/receipts` | E+ · `company.automations.read` | `state?, after?` | 200 cursor de resultados | `GET` |
 

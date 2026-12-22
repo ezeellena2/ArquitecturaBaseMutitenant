@@ -1,6 +1,8 @@
 # Formularios
 
-**Revisado:** 2026-12-18
+**Revisado:** 2026-12-22
+
+Al descargar una exportación se vuelve a comprobar la cuenta y el acceso a la organización, al módulo y a los datos. Una publicación pendiente vuelve a controlar el permiso antes del envío. Para publicar solo en la aplicación, consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
 **Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). La consulta compacta comprende formularios, catálogos, reglas y adjuntos. En el selector se elige por nombre y se consulta desde ⋮. El submenú de Gestión de formularios conserva los destinos visibles por permiso. La adaptación de estas listas está pendiente.
 

@@ -8,7 +8,7 @@ _Fecha de origen · 2026-10-12_
 
 **ArquitecturaBase es referencia, no fuente de código** (decisión del usuario, 2026-10-12): es otro modelo de negocio. Se toma lo que no depende de él (el protocolo de Meta, los límites, los errores ya pagados) y la estructura se arma con las piezas de este repo ([sección 6](#6-qué-tomar-de-arquitecturabase)).
 
-**Specs por etapa:** cada etapa tiene su especificación detallada en [`formularios/`](../README.md), que `/plan-etapa` convierte en el plan corto cuando le toca.
+**Alcance actual.** El [índice de Formularios](README.md) reúne las especificaciones activas. Para el bloque ya integrado, consultar la [ficha funcional](../../features/formularios.md). La revisión de arquitectura y la demostración de E12–E25 se completaron. [KAN-274](https://ezequielellena0003.atlassian.net/browse/KAN-274) cerró el 22/12/2026 con Microsoft Excel de escritorio y Android físico diferidos. Las comprobaciones en destino con Meta y nube quedan en E10 según la 123.
 
 ## 1. Qué es el producto
 
@@ -35,7 +35,7 @@ _Fecha de origen · 2026-10-12_
 | **Organización (B2B)** | Dueña de sus formularios, catálogos, reglas, respuestas y archivos. Los diseña quien tiene permiso; los responden sus empleados y sus clientes (49). |
 | **Empresa** | En la v1 los formularios son de la organización; la respuesta guarda las empresas de quien respondió, para filtrar ([decisiones 1 y 9](#5-decisiones-de-producto)). |
 | **Empleado** | Miembro activo con permiso `formrecords.create`. Por WhatsApp, además, con teléfono verificado: lo reconoce la bandeja «Internos» de E11. Desde la web (E20) alcanza con su sesión (89). |
-| **Cliente de la organización** | Cualquier contacto de la bandeja «Clientes» de E11, tenga o no cuenta. Completa los formularios que son para clientes (decisiones 49 y 50). Si vinculó su cuenta personal, ve la copia en «Mensajes». |
+| **Cliente de la organización** | En WhatsApp, cualquier contacto de la bandeja «Clientes» de E11, tenga o no cuenta. Completa los formularios que son para clientes (decisiones 49 y 50). Si vinculó su cuenta personal, ve la copia en «Mensajes». |
 
 ### Clasificación de los datos
 
@@ -135,7 +135,7 @@ Valen todas las de [AGENTS.md](../../../AGENTS.md) y las [fichas](../../rules/RE
 
 ## 3. Etapas
 
-Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es el orden.** La E26, de carpetas, va después, antes de las integraciones (231). Entre paréntesis va la etapa de ArquitecturaBase que sirve de referencia. Cada etapa tiene su spec o su resumen en [`formularios/`](../README.md), con la equivalencia con los números de antes, y sus tableros se dibujan en el lienzo antes de programar (decisiones 18 y 44).
+Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es el orden.** La E26, de carpetas, va después, antes de las integraciones (231). Entre paréntesis va la etapa de ArquitecturaBase que sirve de referencia. Cada etapa conserva su resumen en esta sección. Para cambios futuros, dibujar los tableros antes de programar (18 y 44).
 
 **La regla del orden** (78, que controla `/plan-etapa`):
 - cada etapa usa solo lo que dejaron las anteriores;
@@ -196,7 +196,7 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
   - para exportar, una consulta de ids ordenados e hidratación por lotes; una exportación a la vez por persona;
   - la misma regla en memoria y en SQL («sin respuesta» sobre una pregunta que no existía);
   - lo privado (textos buscados, personas y condiciones) nunca va en la URL, el storage ni las cachés persistentes;
-  - el nombre del cliente y su conversación salen de WhatsApp por un puerto neutral;
+  - para respuestas por WhatsApp, el nombre del cliente y su conversación salen de ese canal por un puerto neutral. Para la futura carga por un cliente rige la [336](#carga-web-por-un-cliente).
   - EXPLAIN con 10.000 respuestas.
 
 ### E16 · Datos de las personas y filtros por destinatario (AB E2, la otra parte)
@@ -263,6 +263,19 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
   - la oferta sella solo lo elegido; la lista de un catálogo se busca en el servidor y nunca se trae entera;
   - lo propio lo filtra el servidor, también en una dirección directa;
   - las columnas y las migas miden su contenedor, no la pantalla.
+
+#### Carga web por un cliente
+
+**Contrato funcional de KAN-783 · pendiente de implementación.** Formularios es el área responsable. La decisión 336 amplía la carga web después de la integral. Hoy `FormDraft`, `FormPublicationService` y `FormEntryAccessGuard` todavía impiden usar `Customers` con `AppOnly`. Escribir un nombre en una respuesta no vincula a un cliente.
+
+| Operación | Alcance aprobado y control que se debe probar |
+| --- | --- |
+| Publicar | Con `forms.publish`, publicar para clientes en la app sin número conectado, llamadas a Meta ni ampliación a `Both`. Conectar WhatsApp después no modifica la versión sellada. Mantener la regresión de carga propia. |
+| Elegir o agregar | Lista reutilizable dentro de la organización. Distinguir homónimos por identidad estable. No fusionar por coincidencia de nombre o teléfono ni derivar la identidad de una opción de catálogo, de la inicial de ARCA o de una cuenta personal. Dos empleados deben poder elegir al mismo cliente sin número. |
+| Responder | El miembro con `formrecords.create` es el autor. Guardar aparte el cliente seleccionado. Revalidar permiso, versión, ámbito y cliente al guardar. La misma operación no duplica altas ni respuestas. Un cambio de cliente no puede reutilizar el recibo de otro. Denegar autoaprobación. |
+| Consultar y exportar | Probar «Mis respuestas», detalle, historial, aprobación, informes y exportación con permisos distintos. Cargar no habilita todo el historial del cliente. Sin permiso devolver 403 y ante identidad de otra organización 404. Comprobar retiro de acceso entre lectura y entrega. |
+
+**Antes del contrato técnico.** Precisar origen e identificador de la lista, relación con `RespondentContactId`, manejo de duplicados y permisos por operación. Alinear baja y retención con KAN-573 y ubicación con H01. Completar la matriz de Asistente, WhatsApp y MCP con confirmación, relectura y denegación por canal. Esta ampliación web no concede permisos en esos canales. Validar el selector, el alta y el estado vacío en Diseño antes del front. Actualizar `FormPublicationsTests`, las pruebas de carga y editor, la ficha y el manual cuando se programe.
 
 ### E21 · Reglas, aprobación, PDF y avisos (AB 4)
 
@@ -352,11 +365,11 @@ Son catorce, de la E12 a la E25, en el orden de la decisión 78: **el número es
 
 ### Después del bloque
 
-- **Integraciones, lo primero después del bloque** (76): ARCA es la primera, como módulo propio y con la conexión de cada empresa (150 a 152), y su [hoja de ruta](../integraciones/arca/hoja-de-ruta.md) tiene las etapas, la adaptación y lo que no hay que repetir. Las que siguen (Mercado Libre, Mercado Pago y webhooks) se evalúan con su traspaso. La API pública y el MCP necesitan una identidad por organización.
-- **Catálogos, fases 3 a 6:** la búsqueda en vivo (56), las listas dependientes en WhatsApp (94), elegir primero por un campo (191) y los orígenes externos.
-- **La conexión a la base de un cliente,** con una solución simple: un agente del lado del cliente o una réplica de solo lectura.
+- **Integraciones después de E26** (76). ARCA1 requiere además S7. ARCA se incorpora como módulo propio y con la conexión de cada empresa (150 a 152), y su [hoja de ruta](../integraciones/arca/hoja-de-ruta.md) tiene las etapas, la adaptación y lo que no hay que repetir. Las que siguen (Mercado Libre, Mercado Pago y webhooks) se evalúan con su traspaso. La API pública y el MCP necesitan una identidad por organización.
+- **Catálogos.** E20 ya busca opciones en el servidor. KAN-792 verifica resultados tardíos, permisos y opciones fuera de la primera página. KAN-603 conserva las mediciones con volumen. Para las listas dependientes (94 y 191), precisar en K1 el mecanismo de WhatsApp y los requisitos de borde de la 315 antes de habilitar el canal. Los orígenes externos siguen en SYNC y SQL-CAT.
+- **Bases externas.** La decisión 322 y el [estudio de KAN-477](../integraciones/bases-externas-por-tunel/plan.md) fijan los modos de conexión y las comprobaciones previas.
 - **Los tableros que cruzan formularios.**
-- **Importar respuestas desde Excel, y cargar a nombre de otra persona.**
+- **Importar respuestas desde Excel y representar a otra persona.** KAN-818 y KAN-819 son distintos de la [carga web por un cliente](#carga-web-por-un-cliente) de KAN-783.
 - **Varios niveles de aprobación** (60).
 - **Límites por plan.**
 - **Agentes que hacen procesos** (idea del usuario del 2026-11-25, sin decidir): el escalón que sigue al asistente de la E23 y la E24, sobre las mismas piezas. La empresa lo arma con configuración, y cada disparador y cada acción nueva es código nuestro. Son cuatro cosas, cada una con su decisión de producto: otros disparadores además de un mensaje (una hora, o un evento como una respuesta nueva); escribir sin que una persona confirme (hoy la IA prepara y la persona confirma, [0068](../../decisions/0068-acciones-del-asistente.md)), con lo que puede hacer sola según el permiso; procesos de varios pasos con esperas («si no contesta en dos días, volvé a escribirle»); y actuar sobre los módulos de negocio que existan.
@@ -369,7 +382,7 @@ Aplicarlo desde el primer día evita lo que nos frenó la Etapa 1 durante días:
 
    | Efecto | Cómo se hace acá |
    | --- | --- |
-   | **Fuera del sistema:** Meta, IA y mensajes a personas. Bajar un archivo de Meta y subirlo al almacenamiento se pueden repetir sin efecto, y van con reintentos simples (E18) | Operación durable: un trabajo con lease y fence en un registro técnico (como `AssistantTurnWorks`). Antes de cada llamada se commitea `InFlight`, y la llamada va fuera de la UoW. Lo incierto queda «Sin confirmar» y se consulta antes de repetir, salvo lo que sale por la cola de WhatsApp, que se reintenta sola (80). Idempotencia por el id del trabajo o de la sesión, y `[Idempotent]` en el `POST` que lo pide. Pruebas de varios hosts. |
+   | **Fuera del sistema:** Meta, IA y mensajes a personas. Bajar un archivo de Meta y subirlo al almacenamiento se pueden repetir sin efecto, y van con reintentos simples (E18) | Operación durable: un trabajo con lease y fence en un registro técnico (como `AssistantTurnWorks`). Antes de cada llamada se commitea `InFlight`, y la llamada va fuera de la UoW. Lo incierto queda «Sin confirmar» y se consulta antes de repetir, también en WhatsApp, donde la 240 sustituyó a la 80. Solo se reintenta automáticamente lo que se sabe que no salió. Idempotencia por el id del trabajo o de la sesión, y `[Idempotent]` en el `POST` que lo pide. Pruebas de varios hosts. |
    | **Lectura:** planilla, filtros, Excel | Sin recibos ni leases: presupuesto de tiempo y topes. |
    | **Configuración interna:** borradores, catálogos, reglas, diseño del PDF, plantillas | Una sola `ExecuteInTransactionAsync`, `IVersioned` y 409 `General.ConcurrencyConflict`. `[Idempotent]` solo en las altas, y sin recibos de 30 días. |
 2. **El contrato es el código:** DTO, OpenAPI y ejemplos exportados, no un documento de contrato de 60 KB. Los ejemplos salen de una corrida real, con sus estados y sus errores de negocio, y el front los valida con zod estricto (2026-10-24: en ArquitecturaBase, el back mandaba `pending` y el front esperaba `Pending`).
@@ -558,7 +571,7 @@ Elegidas por el usuario el 2026-10-24, al revalidar el bloque (paso 8, los docum
 
 Elegidas por el usuario el 2026-10-24, al revalidar el bloque (paso 9, lo que queda afuera):
 
-73. **Cargar una respuesta desde la web** entra al bloque: un empleado, a su nombre, con la misma captura que por WhatsApp. Es la etapa E20, después de la E18.
+73. **Cargar una respuesta desde la web** (ampliación futura en la 336) entra al bloque: un empleado, a su nombre, con la misma captura que por WhatsApp. Es la etapa E20, después de la E18.
 74. **Copiar un formulario** entra al bloque, en la E17.
 75. **El asistente de la web arma formularios y catálogos:** se le pasa un PDF o se le escribe cómo se quiere, y crea el formulario en borrador y los catálogos por aprobar, y lleva al editor. Nada se publica solo. Va en la E25, con «Armar formulario con la IA». La 154 cambia cómo se crea: con un botón de la persona, sobre una propuesta.
 76. **Después del bloque, lo primero son las integraciones:** ARCA, Mercado Libre, Mercado Pago y webhooks, con plantillas conectadas en la biblioteca.
@@ -595,7 +608,7 @@ Elegidas por el usuario el 2026-10-31, al evaluar el traspaso 3 contra este mode
 95. **El avance al subir** (E20): el botón dice «Enviando…» con su aro (115), y una barra sin palabras muestra cuánto falta.
 96. **Un catálogo a mano de más de 200 opciones** (E20): si el formulario es para empleados o para los dos, se publica con un aviso y se carga solo desde la web. Si es solo para clientes, sigue sin publicarse.
 97. **Un cálculo no se ve mientras se carga** (E20): igual que por WhatsApp (54), y aparece en «Enviada».
-98. **Publicar solo para la app** (E20): es nueva, no viene de ArquitecturaBase. Una organización sin WhatsApp conectado publica igual, sin Meta, y sus empleados cargan desde la web. Si después conecta un número, vuelve a publicar para mandarlo por WhatsApp. Un formulario solo para clientes no se publica.
+98. **Publicar solo para la app** (la 336 modifica la restricción de clientes al implementar KAN-783) (E20): es nueva, no viene de ArquitecturaBase. Una organización sin WhatsApp conectado publica igual, sin Meta, y sus empleados cargan desde la web. Si después conecta un número, vuelve a publicar para mandarlo por WhatsApp. Un formulario solo para clientes no se publica.
 
 Elegida por el usuario el 2026-10-31, al escribir la spec de la E25, la recomendada:
 
@@ -785,7 +798,7 @@ Del traspaso 15, catálogos, formularios, lo que se carga y lo que se decide (ta
 226. **Exportar dice qué exporta con los chips de la pantalla, en todo el sistema** (EX1-A de ArquitecturaBase; E15; aplica la 213): arriba, «Respuestas» y «Filtros» en `DetailGrid`, con los mismos chips de la planilla sin la ✕ («Ninguno» sin filtros); «Columnas» es el título de un grupo con su (i), y sin columnas ocultas «Solo las visibles» queda apagada con «Se ven todas las columnas.»; al pie, «Archivo». Sale la frase con las cantidades y «(13 columnas)». La E19 suma «Filas» y la E21, la vista «Por resolver».
 227. **El Excel de un formulario con bloque, una fila por ítem** (pregunta 27; XL1-A de ArquitecturaBase; E19; cambia la 146 en el Excel): una sola hoja «Respuestas»; los datos de la respuesta se repiten en cada ítem, y en el lugar del bloque van «Ítem» y sus preguntas. Una respuesta sin ítems ocupa una fila con «Ítem» vacío, y una de una versión sin el bloque lleva «—». El diálogo suma «Filas», con «Una por ítem de Productos» o «Una por respuesta», que no trae las columnas del ítem, y el chip de una pregunta del bloque dice «Estado: Dañado (en algún ítem de Productos)». Además de las 10.000 respuestas, el tope es de 100.000 filas: se corta antes de escribir, con «El Excel tendría más de 100.000 filas, una por ítem. Acotá los filtros o sacá el bloque de las columnas.». Sale la hoja por bloque.
 228. **«Por resolver (N)», la tercera vista de la planilla** (pregunta 24; F2 de ArquitecturaBase; E21; suma a la 148): una respuesta está por resolver cuando una acción de sus reglas quedó «No se pudo» sin reintentarse sola, o en duda después de las consultas automáticas, esperando a una persona. No cuenta lo que la app todavía consulta sola, lo que espera, lo que terminó ni lo que no aplica; acá cuenta también el aviso fuera de las 24 horas sin plantilla (61). Para todo el que ve la planilla, también lo propio, la columna «Reglas», después de «Estado», dice «Por resolver» o «—», y aparece cuando alguna fila de la página la tiene. Quien tiene «Administrar reglas y PDF» y ve todas las respuestas tiene «Por aprobar (N) | Por resolver (N) | Todas», con la misma planilla y el filtro puesto: la vista aparece con la cuenta mayor que cero o ya elegida, y nunca es con la que abre la planilla. El Excel pedido desde ahí exporta lo que se ve, y su diálogo lo dice. Sigue hasta anular o corregir la respuesta, y la corrección arranca sin marca. No suma a «Para resolver» ni a la campana. Va con el segmentado y no con pestañas (79).
-229. **«Dónde se completa», un ajuste de cada formulario** (pregunta 26; SA1-A a SA5 de ArquitecturaBase; E20; reemplaza la 96, la 104 y la 200, y la 178 desde la E20; precisa la 98 y la 184): en «El formulario», al lado del prefijo, «Dónde se completa» ofrece «En la app y por WhatsApp», el de un formulario nuevo, o «Solo en la app»; va con el borrador y cada versión lo sella. Aparece solo en una organización con WhatsApp conectado: sin número, todo se carga en la app (98). En un formulario solo para clientes, «Solo en la app» está apagada, con «Los clientes responden solo por WhatsApp.». Con «En la app y por WhatsApp», lo que WhatsApp no puede mostrar (una lista dependiente, un catálogo a mano demasiado grande, un mínimo de más de 10 ítems, una condición con números o fechas, demasiadas preguntas en una pantalla o una respuesta demasiado grande) frena al publicar, con «Ir a la pregunta» y, si no es solo para clientes, «Pasar a «Solo en la app»»: ya no pasa solo. Con «Solo en la app» se va todo lo de WhatsApp, valen los límites de la app y publicar es al instante. Pasar a WhatsApp espera a Meta, y mientras sigue la versión anterior. En «Formularios», la columna «En WhatsApp» pasa a «Estado» y se suma «Dónde se completa»; la baja de uno de la app dice «App · No se carga más». «Enviar formulario» lo sigue mostrando apagado (184), con «Se completa solo en la app.».
+229. **«Dónde se completa», un ajuste de cada formulario** (para clientes, ver ampliación futura 336) (pregunta 26; SA1-A a SA5 de ArquitecturaBase; E20; reemplaza la 96, la 104 y la 200, y la 178 desde la E20; precisa la 98 y la 184): en «El formulario», al lado del prefijo, «Dónde se completa» ofrece «En la app y por WhatsApp», el de un formulario nuevo, o «Solo en la app»; va con el borrador y cada versión lo sella. Aparece solo en una organización con WhatsApp conectado: sin número, todo se carga en la app (98). En un formulario solo para clientes, «Solo en la app» está apagada, con «Los clientes responden solo por WhatsApp.». Con «En la app y por WhatsApp», lo que WhatsApp no puede mostrar (una lista dependiente, un catálogo a mano demasiado grande, un mínimo de más de 10 ítems, una condición con números o fechas, demasiadas preguntas en una pantalla o una respuesta demasiado grande) frena al publicar, con «Ir a la pregunta» y, si no es solo para clientes, «Pasar a «Solo en la app»»: ya no pasa solo. Con «Solo en la app» se va todo lo de WhatsApp, valen los límites de la app y publicar es al instante. Pasar a WhatsApp espera a Meta, y mientras sigue la versión anterior. En «Formularios», la columna «En WhatsApp» pasa a «Estado» y se suma «Dónde se completa»; la baja de uno de la app dice «App · No se carga más». «Enviar formulario» lo sigue mostrando apagado (184), con «Se completa solo en la app.».
 230. **La pregunta «Ubicación»** (pregunta 28; UB1-A a UB4-A y W1-A de ArquitecturaBase; E20, y cada etapa siguiente la suma a lo suyo): un punto al completar, con latitud, longitud y precisión, que no prueba presencia. Solo lleva «Obligatoria», nunca va en el bloque, y ninguna condición ni cálculo se apoya en ella. En la app, «Usar mi ubicación» la pide al tocar, con la precisión, «Ver en el mapa» y «Volver a pedirla», y avisa con más de 100 m. En la planilla, el punto es un enlace al mapa; en el detalle, va con la precisión; en el Excel, en tres columnas. Por WhatsApp, antes del Flow sale el pedido de ubicación de Meta, «Para completar «Visita a cliente», mandanos tu ubicación.», con «Seguir sin ubicación» si es opcional; al llegar sale el Flow, todo se guarda en una sola captura y, si no llega, vence con su sesión (con la 270, el tiempo para contestar de la Configuración de WhatsApp de la organización). Un formulario pide una sola ubicación por WhatsApp: una segunda es de lo que WhatsApp no puede mostrar (229). Es un dato personal: sigue la 23 y se borra con la baja de la cuenta de quien la mandó, aunque la respuesta queda. La E21 la suma al PDF y a los avisos, la E23 al asistente y la E25 dice que la IA no la propone y que una ubicación recibida la completa. Se prueba con Meta con el número de una organización (123).
 231. **Las carpetas, en una etapa propia, la E26** (pregunta 30; CP1-A a CP5-A de ArquitecturaBase): después de la E25 y antes de las integraciones (76), con dos listados, «Formularios» y «Catálogos» (79), y sin permisos nuevos: solo ordenan y no dan ni quitan acceso. No renumera nada y llega antes de la etapa 2 de ARCA, que la necesita. La [spec de E26](etapas/26-carpetas/spec.md) recoge el diseño aprobado el 16/12/2026. **La forma, cambiada por la 265: las carpetas son menús del menú lateral.**
 232. **Los cálculos redondean al par** (pregunta 32; half-even de ArquitecturaBase; E19; excepción escrita en `numeros-y-moneda.md`): cada cálculo se redondea a sus decimales, y un monto a los de su moneda, con `MidpointRounding.ToEven`, y un total suma lo ya redondeado: 2,205 da 2,20. Es como recalcula ARCA, así el total del formulario y el de la factura cierran. Los demás importes siguen con `AwayFromZero`.
@@ -963,7 +976,7 @@ La 303 a la 305 son la tanda 5 (WhatsApp, Soporte e integraciones), del 2026-11-
 
 ### Decisiones del traspaso 22
 
-Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) aprobados el 16/12/2026. [Spec complementaria por operación](../traspasos/22/spec.md) · [Comparación de origen](../traspasos/22/plan.md). Se aplican a las entregas indicadas, sin reabrir las etapas verificadas. El cierre integral de E12–E25 conserva los pendientes de la decisión 313. El usuario aprobó el 16/12/2026 los [34 tableros T22R y sus estados](../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y teléfono. Los cuatro pares de SQL quedan sujetos a K0 de KAN-477. Los [12 tableros de Carpetas](etapas/26-carpetas/spec.md) corresponden a E26. Siguen pendientes implementación, verificación y pruebas de proveedor.
+Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22) aprobados el 16/12/2026. [Spec complementaria por operación](../traspasos/22/spec.md) · [Comparación de origen](../traspasos/22/plan.md). Se aplican a las entregas indicadas, sin reabrir las etapas verificadas. La integral local de E12–E25 se cerró con las salvedades indicadas al inicio. El usuario aprobó el 16/12/2026 los [34 tableros T22R y sus estados](../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y teléfono. Los cuatro pares de SQL quedan sujetos a K0 de KAN-477. Los [12 tableros de Carpetas](etapas/26-carpetas/spec.md) corresponden a E26. La 324 y la recuperación de KAN-667 están verificadas. Las restantes entregas conservan su secuencia y las pruebas de proveedor aplicables.
 
 317. **Carga conversacional por WhatsApp.** Cada versión habilitada para WhatsApp permite Flow, conversación o ambos. La persona corrige y confirma el resumen vigente. Conservar los formularios solo para la app (229), la carga manual del bloque de ítems (181) y el alcance de la carga automática de documentos (71). En Mensajes conservar la visibilidad del diálogo vinculado. La respuesta aparece al confirmar y guardar, con la autoría y los permisos vigentes.
 318. **IA multiproveedor.** Incorporar OpenAI para chat y luego Gemini. Conservar Anthropic y la voz actual. Evaluar los demás con pruebas comparables antes de ofrecerlos. La clave, el costo y las capacidades corresponden al ámbito elegido. Calificar por finalidad. La voz sigue a cargo de Plataforma aunque la organización elija clave propia para texto.
@@ -987,6 +1000,10 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 333. **WhatsApp, Asistente e integraciones.** El 19/12/2026 se aprueba la [composición de V7F](../modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md#cierre-visual-de-v7f) en Genérico para escritorio y celular. Se mantienen las dependencias de las ocho tareas parciales. Continúa la revisión visual de V7G. Implementación y verificación pendientes.
 334. **Formularios y resultados.** El 19/12/2026 se aprueba la [composición de V7G](../modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md#cierre-visual-de-v7g) en Genérico para las 97 parejas de escritorio y celular. Se preservan las dependencias de E26, T22R, gestión móvil de biblioteca y los dos casos de WhatsApp externo. Continúa V7H en revisión visual. Implementación y verificación pendientes.
 335. **Cierre visual de la modernización.** El 19/12/2026 se aprueba [V7H](../modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md#cierre-visual-de-v7h) en Genérico para escritorio y celular. A21 compara doce listas y el ordenamiento de Roles. Las 491 parejas mantienen su alcance. La [adopción progresiva](../modernizacion-visual/etapas/v7a-modernizacion-visual/plan.md#adopción) parte del piloto existente de Usuarios y conserva las cuatro marcas. Implementación de los ajustes y verificación pendientes.
+
+### Enmienda a la carga web de E20
+
+336. **Lista de clientes de la organización.** El 13/12/2026 se eligió en [KAN-782](https://ezequielellena0003.atlassian.net/browse/KAN-782?focusedCommentId=11513) que un empleado pueda responder por un cliente sin WhatsApp, eligiéndolo de la lista de la organización o agregándolo con nombre y teléfono opcional. El cliente queda separado del empleado autor, sin crear una cuenta personal. Al implementar [KAN-783](https://ezequielellena0003.atlassian.net/browse/KAN-783) se amplían las decisiones 73, 98 y 229 para admitir formularios exclusivos de clientes en la app. [Contrato funcional y pruebas](#carga-web-por-un-cliente).
 
 ### Decisiones de Soporte D1 a D5
 
@@ -1052,6 +1069,8 @@ Repo `C:\Users\ezequ\source\repos\ArquitecturaBase` y su front `ArquitecturaBase
 ## 7. Decisiones pendientes
 
 Ninguna.
+
+La modalidad de [carga por un cliente](#carga-web-por-un-cliente) está definida. Las precisiones de acceso, datos y diseño se completan en KAN-783.
 
 Las de los traspasos 16 y 17, del 2026-11-23, pasaron a la §5 como decisiones 260 a 269, las de la tanda 1 del traspaso 18, del mismo día, como 270 a 273, las de su tanda 2 como 274 y 275, la de su tanda 3 como 276, las de su tanda 4 como 277 y 278, y la de su tanda 5, de ARCA, como 279, en su hoja de ruta.
 

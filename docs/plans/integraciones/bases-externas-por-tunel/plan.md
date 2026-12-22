@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-07_
 
-**Estado:** insumo · se retira cuando el Spike `K0` (`KAN-477`) valide los cinco puntos bloqueantes de la revisión de arquitectura del 2026-12-08 y su contenido pase a la ADR definitiva y al plan ejecutable de `/plan-etapa`. Adapta al multitenant la idea de túneles de solo lectura sin abrir el puerto 1433 en el cliente.
+**Estado:** insumo · se retira cuando el Spike `K0` (`KAN-477`) valide los nueve ensayos de §9 y su aceptación adicional, incluidos los cinco bloqueantes de arquitectura y su contenido pase a la ADR definitiva y al plan ejecutable de `/plan-etapa`. Adapta al multitenant la idea de túneles de solo lectura sin abrir el puerto 1433 en el cliente.
 
 ## 1. Qué se busca
 
@@ -15,7 +15,7 @@ Cada organización conecta de 1 a N bases SQL Server **de solo lectura**: el ERP
 | D1 | **Hay dos modos de túnel, y los dos funcionan desde el principio** (2026-12-07): el **túnel propio** (la organización lo crea en su cuenta de Cloudflare y carga los datos) y el **túnel de la plataforma** (la plataforma lo crea por la API de Cloudflare en su cuenta y le da a la organización un comando para instalar). |
 | D2 | Los secretos (el login SQL y, en el túnel propio, la llave de Cloudflare) los escribe quien administra la conexión y **nadie los vuelve a ver**: ni el Dueño ni un operador. |
 | D3 | **Enmienda aprobada el 16/12/2026, sujeta a K0.** Adoptar un constructor declarativo de tabla o vista, columnas y filtros tipados. Reemplaza la carga manual de un `SELECT` por cliente. Consumir únicamente definiciones revisadas, parametrizadas y selladas por revisión y hash. Sin SQL libre para usuarios, operadores ni IA (0053, 0074). |
-| D4 | En la organización, quien tiene `externaldatabases.manage` (el Dueño, de entrada) administra sus conexiones en `/org/configuracion` › Bases externas. Para una conexión restringida exigir además acceso efectivo a la empresa, incluido descubrimiento y prueba. Recurso ajeno devuelve 404. Administrar no concede lectura de datos. Plataforma puede hacer lo mismo a pedido, con motivo, 2FA reciente, `SecurityEvent` e `ITenantScope.Enter`, y además suspenderla. |
+| D4 | En la organización, quien tiene `externaldatabases.manage` (el Dueño, de entrada) administra sus conexiones en `/org/configuracion` › Bases externas. Para una conexión restringida exigir además acceso efectivo a la empresa, incluido descubrimiento y prueba. Recurso ajeno devuelve 404. Administrar no concede lectura de datos. Comprobar en K0 que acceder solo a Norte no autoriza a ampliar el alcance a toda la organización. Antes de K1 precisar la autoridad organizacional requerida para crear o ampliar ese alcance. Plataforma puede hacer lo mismo a pedido, con motivo, 2FA reciente, `SecurityEvent` e `ITenantScope.Enter`, y además suspenderla. |
 
 ## 3. La idea que hace que los dos modos anden igual
 
@@ -33,9 +33,9 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
                                                                                   <- SqlClient
 ```
 
-## 4. El transporte: el `cloudflared` oficial, no código propio
+## 4. Transporte candidato para el ensayo
 
-**Lección de los workers (ADR 0076):** lo que resuelve una pieza estándar no se programa a mano. Por eso el transporte es el binario oficial `cloudflared access tcp`, el mismo que recomienda Cloudflare. No se reimplementa su protocolo.
+El diagrama y los pasos siguientes describen la variante de subproceso en la API. Compararla en SQL-K0 con el transporte en proceso. Elegir tras medir seguridad, memoria, latencia y recuperación en ambos modos. El agente en la red del cliente se conserva.
 
 - La imagen de la Api trae el binario `cloudflared` con una versión fija, como cualquier dependencia. Se actualiza con un PR, nunca solo.
 - **Una copia de la Api levanta un proceso por conexión en uso,** cuando hace falta: `cloudflared access tcp --hostname <nombre> --url 127.0.0.1:<puerto libre> --service-token-id … --service-token-secret …`. El ID y el secreto van por variables de entorno del proceso hijo (`TUNNEL_SERVICE_TOKEN_ID` y `TUNNEL_SERVICE_TOKEN_SECRET`), nunca en la línea de comandos, que se ve en la lista de procesos.
@@ -44,7 +44,7 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
 - El proceso pertenece a la clave (organización, conexión, revisión). Una revisión nueva (pausar, suspender o rotar) apaga el proceso viejo y limpia su pool.
 - **Por qué no un gateway compartido:** es un componente más que operar, y un mapa puerto↔organización mal armado cruza organizaciones.
 - **Por qué no WARP:** no corre en Azure Container Apps de consumo, porque necesita una interfaz de red con privilegios.
-- **Cuánto cuesta:** cada proceso ocupa unas decenas de MB. Lo mide el spike K0 (§9). Si con muchas organizaciones activas a la vez no entra, recién ahí se evalúa reemplazarlo por un puente propio, con su ADR.
+- Medir recursos por conexión en §9.
 
 ### ¿Sirve para cualquier túnel?
 
@@ -92,7 +92,7 @@ SQL Server 127.0.0.1:1433  <-  cloudflared (saliente)  <=>  nombre + Access  <=>
   - con `fn_my_permissions`, rechaza `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `CONTROL` y **`EXECUTE`**, porque un procedimiento puede escribir por encadenamiento de propietarios;
   - lo vuelve a comprobar cada copia en el primer uso de cada revisión;
   - cada consulta corre dentro de una transacción que siempre termina en `ROLLBACK`.
-- **Cifrado:** `IPayloadProtector` con el propósito `ExternalDatabases.Credential.v1` y el subpropósito `{tenantId}:{connectionId}`, que ata el secreto a la organización y a la conexión. El token de la API de Cloudflare de la plataforma va en la configuración de Plataforma, cifrado igual, sin organización.
+- **Cifrado.** Protector propio de `IDataProtectionProvider` con el propósito `ExternalDatabases.Credential.v1` y el subpropósito `{tenantId}:{connectionId}`, que ata el secreto a la organización y a la conexión. El token de la API de Cloudflare de la plataforma va en la configuración de Plataforma, cifrado igual, sin organización.
 - **Datos:**
   - `tenant.ExternalDatabaseConnections`: `ITenantOwned`, `FORCE RLS`, `IVersioned`, `Revision`, `CompanyId` opcional y el modo (`OwnTunnel` o `PlatformTunnel`);
   - `tenant.ExternalDatabaseQueries`: la definición tipada, ámbito, revisión de conexión, esquema comprobado, aprobación y hash;
@@ -132,9 +132,9 @@ Esta es la parte que faltó con los workers: cada falla con su respuesta, antes 
 
 ## 9. K0: el spike que da la seguridad de que anda
 
-**[Orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** KAN-341 está verificada. Se puede iniciar K0 de KAN-477 en paralelo con el cierre del bloque y con KAN-476. Incluir desde K0 el caso de dos empresas de KAN-784. Tras validar los cinco puntos, cerrar la ADR y preparar el plan y el contrato K1. Antes de fijar persistencia y entrega comprobar la clasificación de H01 y la recuperación por conexión y revisión. KAN-803/804 reutilizarán después ese alcance para sincronización y catálogos. La prueba de N10 con dobles se conserva si falta el conector.
+**[Orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** KAN-341 está verificada. Se puede iniciar K0 de KAN-477 en paralelo con el cierre del bloque y con KAN-476. Incluir desde K0 el caso de dos empresas de KAN-784. Tras aprobar los nueve ensayos y la aceptación adicional de esta sección, cerrar la ADR y preparar el plan y el contrato K1. Antes de fijar persistencia y entrega comprobar la clasificación de H01 y la recuperación por conexión y revisión. KAN-803/804 reutilizarán después ese alcance para sincronización y catálogos. La prueba de N10 con dobles se conserva si falta el conector.
 
-Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM Windows con SQL Server Express, porque es lo que tienen los clientes, y con una cuenta de prueba de Cloudflare. **Pasa solo si cumple todo:**
+La ADR depende del resultado íntegro de SQL-K0. El laboratorio opcional de DAB se evalúa por separado para IA-LECTURAS. Lo ideal es correrlo con una VM Windows con SQL Server Express, porque es lo que tienen los clientes, y con una cuenta de prueba de Cloudflare. **Pasa solo si cumple todo:**
 
 1. Los dos modos: con el túnel creado a mano y con el creado por la API, la misma conexión de SqlClient lee con el service token, sin navegador.
 2. Sin la llave, Cloudflare rechaza (`302`/`403`), y ese control «sin llave» también puede repetirse de forma liviana en conexiones `OwnTunnel` para detectar si alguien desactivó Access después del alta.
@@ -142,15 +142,15 @@ Antes de la ADR definitiva, un spike de un día. Lo ideal es correrlo con una VM
 4. Cortar internet del servidor: la Api responde en 5 s o menos, y otra conexión de otra «organización» sigue andando (tomando el semáforo de concurrencia antes de `SqlConnection.OpenAsync` para no abrir el cortacircuito por espera local de pool).
 5. **Comparar y medir transporte en contenedor Linux (bloqueante 4 de la revisión, `KAN-477`):** medir `ClientWebSocket` en proceso (`KeepAliveInterval = 30 s`, puente TCP local efímero o stream hacia `SqlClient`, consumo en KB y detección inmediata de códigos HTTP `302`/`403` en el handshake) contra levantar un subproceso Go `cloudflared access tcp` por conexión dentro de los límites de RAM/CPU de Azure Container Apps.
 6. **Aislamiento del pool PostgreSQL `App = 10` (bloqueante 1, `KAN-477`):** comprobar que toda lectura `SqlClient` corre **fuera** de `CapabilityReadOnlyScope` y sin retener ninguna conexión de `ApplicationDbContext` (`RequireNoTransaction`).
-7. **Sonda real de solo lectura y AST (bloqueante 2, `KAN-477`):** validar la sonda por esquema/objeto (`HAS_PERMS_BY_NAME`, bloqueando `db_owner`, `db_datawriter`, `ALTER`, `CONTROL` y `xp_cmdshell`), el parseo AST con `Microsoft.SqlServer.TransactSql.ScriptDom` (un único `QuerySpecification` sin `INTO`, `OPENROWSET`/`OPENDATASOURCE` ni procedimientos), y `SET LOCK_TIMEOUT` sobre la consulta generada. Retirar `ApplicationIntent=ReadOnly`, que selecciona rutas sin garantizar permisos.
-8. **Guardia anti-SSRF en `OwnTunnel` (bloqueante 3, `KAN-477`):** bloquear dominios propios o internos de ACA/plataforma y verificar las IP resueltas por DNS antes de abrir el WebSocket.
+7. **Sonda real de solo lectura y AST (bloqueante 2, `KAN-477`):** validar la sonda por esquema/objeto (`HAS_PERMS_BY_NAME`, bloqueando `db_owner`, `db_datawriter`, `ALTER`, `CONTROL` y `xp_cmdshell`), el parseo AST con `Microsoft.SqlServer.TransactSql.ScriptDom` (un único `QuerySpecification` sin `INTO`, `OPENROWSET`/`OPENDATASOURCE` ni procedimientos), y `SET LOCK_TIMEOUT` sobre el SQL parametrizado generado por D3, sin aceptar texto libre. Retirar `ApplicationIntent=ReadOnly`, que selecciona rutas sin garantizar permisos.
+8. **Guardia anti-SSRF en `OwnTunnel` (bloqueante 3, `KAN-477`):** bloquear dominios propios o internos de ACA/plataforma y verificar el destino efectivo en cada conexión y reconexión para ambos candidatos. Comprobar cambios de DNS, identidad TLS del servidor previsto y rechazo de destinos internos. Si el subproceso resuelve por su cuenta, demostrar el control de egreso o descartar esa variante.
 9. **Orden seguro y cupo de 50 service tokens en la API de Cloudflare (bloqueante 5, `KAN-477`):** validar un service token por `(organización, cuenta Cloudflare)` con `duration = "forever"` o `/refresh`, el orden `Service Token → Access non_identity → Tunnel + http_status:404 → DNS CNAME` en dos UoW cortas, la limpieza de `/connections` antes de borrar el túnel, `ITenantClosureParticipant` al cerrar una organización y el cifrado con un protector propio de `IDataProtectionProvider`.
 
 Si algo no pasa, se frena y se vuelve a decidir con el usuario, antes de escribir código de la etapa.
 
 ### Aceptación adicional de K0 en KAN-477
 
-Ampliar los cinco puntos anteriores con el [contraste de origen](../../traspasos/22/plan.md#kan-477--sql-server). Ninguna de estas pruebas sustituye la medición del túnel ni la validación de cierre de la organización.
+Ampliar los nueve ensayos anteriores con el [contraste de origen](../../traspasos/22/plan.md#kan-477--sql-server). Ninguna de estas pruebas sustituye la medición del túnel ni la validación de cierre de la organización.
 
 | Parte del estudio | Resultado exigido antes de cerrar K0 |
 |---|---|
@@ -174,7 +174,7 @@ Ampliar los cinco puntos anteriores con el [contraste de origen](../../traspasos
 | K0 | El spike de §9 |
 | K1 | Contrato: rutas de la organización (`[FeatureGate("external-databases")]` y `externaldatabases.manage`) y de Plataforma (con motivo); matriz de administración, aprobación, asistencia y consumo por empresa, textos y el módulo en el catálogo |
 | B1 | Entidades, tablas, RLS y migración; cifrado de secretos |
-| B2 | `IExternalDatabaseTransport` con `cloudflared` como proceso hijo; pools, plazos y cortacircuito |
+| B2 | `IExternalDatabaseTransport` según la ADR posterior a K0, con pools, plazos y cortacircuito |
 | B3 | «Probar»: conexión, privilegios y el control «sin llave» |
 | B4 | El alta del túnel de la plataforma por la API de Cloudflare, con varias cuentas, deshacer y la baja por el puerto común |
 | B5 | Constructor D3, aprobación y lectura acotada por `IExternalDatasetSource`. Validar revisión, hash y alcance en cada consumo. Probar revocación y modificación concurrente. |
@@ -187,7 +187,7 @@ Las tareas de datos, permisos, efectos fuera del sistema y aislamiento (B1 a B5)
 
 ## 12. Tableros aprobados
 
-El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Para KAN-784 se suman los [cuatro pares de la decisión 322 aprobados con condición de K0](../../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) del 16/12/2026. Usar `T22R-Bases` en la lista, `T22R-Conexion` para alcance, certificado, prueba y suspensión, `T22R-Consulta` para el constructor declarativo y `T22R-Asistencia` para el operador autorizado. Tras K0, contrastar identidad y visibilidad con BX-Probar y estas vistas. Presentar solo diferencias nuevas.
+El [lienzo BX del 8/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) resolvió la elección del modo. La organización elige en BX-Conexion y el túnel de Plataforma se muestra deshabilitado con el motivo si no está habilitado para esa organización. Mantener los pares de escritorio y teléfono. Para KAN-784 se suman los [cuatro pares de la decisión 322 aprobados con condición de K0](../../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) del 16/12/2026. Usar `T22R-Bases` en la lista, `T22R-Conexion` para alcance, certificado, prueba y suspensión, `T22R-Consulta` para el constructor declarativo y `T22R-Asistencia` para el operador autorizado. Para la presentación vigente usar V6B (§ siguiente) con los pasos de conexión separados. BX y T22R conservan los requisitos funcionales. Tras K0, contrastar identidad y visibilidad con BX-Probar y estas vistas. Presentar solo diferencias nuevas.
 
 - `/org/configuracion` › Bases externas:
   - lista vacía y con datos;

@@ -10,7 +10,7 @@ La **Auditoría** junta los eventos de seguridad de todo el servicio: lo que hic
 
 ## Dónde está
 
-**Plataforma → Auditoría**. Desde la ficha de una cuenta, el **Historial de seguridad** muestra lo mismo filtrado por esa cuenta.
+**Plataforma → Auditoría**. Para consultar una cuenta en particular, abrí **Historial de seguridad** en su ficha. Ahí ves sus movimientos con la fecha, quién intervino y el motivo, cuando corresponde.
 
 <Frame caption="Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué.">
   <img src="/manual/plataforma/img/auditoria.jpg" alt="Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué." />
@@ -44,7 +44,7 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
 | **Quién** | El nombre de quien hizo el cambio. |
 | **Motivo** | Lo que escribió el operador. Los eventos automáticos muestran «—». |
 
-El detalle distingue entre operador, proceso automático y persona. Si hay una **Dirección IP**, aparece parcialmente tapada en el detalle. Los ingresos no muestran la dirección IP.
+El detalle distingue entre operador, proceso automático y persona. Si hay una **Dirección IP**, aparece parcialmente tapada. Cuando no hay una dirección disponible, el campo sigue visible con un guion (—).
 
 ## Comportamientos no obvios
 
@@ -74,6 +74,8 @@ El detalle distingue entre operador, proceso automático y persona. Si hay una *
 ## Para probar
 
 Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
+
+Abrí el **Historial de seguridad** de esa cuenta y buscá los dos movimientos. En la ficha de otra cuenta no deben aparecer. Volvé a **Auditoría** desde el menú, quitá la búsqueda y elegí **Ingresos**. Abrí un ingreso sin dirección registrada y comprobá que **Dirección IP** muestre el guion. En un movimiento con dirección registrada, verificá que se muestre enmascarada.
 
 ## Seguí con
 

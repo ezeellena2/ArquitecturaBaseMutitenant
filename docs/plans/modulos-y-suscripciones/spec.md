@@ -19,7 +19,7 @@
    - de la segunda parte de la base, la Configuración de Plataforma (`Config-Plat`, B18 y F13), donde se suman dos zonas;
    - de la [E18](../../features/formularios.md) y la [E25](../../features/formularios.md), cómo un módulo declara un tope y lo lee por el resolvedor;
    - de [Acciones del asistente](../../features/asistente.md), la fuente de un área y la batería genérica.
-2. **Decisiones:** las ADR [0069](../../decisions/0069-modulos-y-suscripciones.md) (manda), [0028](../../decisions/README.md) (el módulo no es un permiso), [0060](../../decisions/0060-dos-versiones-conviven.md), [0061](../../decisions/0061-nadie-da-lo-que-no-tiene.md), [0062](../../decisions/0062-retencion-de-los-datos-del-ingreso.md) (cada tabla nombra quién la purga), [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) («Sin confirmar») y [0068](../../decisions/0068-acciones-del-asistente.md); de la [hoja de ruta de formularios](../formularios/hoja-de-ruta.md), la 270 (reglas en pantalla), la 261 a la 264 (filas, piezas, columnas y orden) y la 269.
+2. **Decisiones:** las ADR [0069](../../decisions/0069-modulos-y-suscripciones.md) (en K1 conciliar sus apartados 3, 5 y 6 con el [anexo de invariantes](spec-parte-invariantes.md) antes de habilitar escrituras, incluida la clave por modo y cuenta, la conciliación por evento o vencimiento individual y el plazo comercial compartido), [0028](../../decisions/README.md) (el módulo no es un permiso), [0060](../../decisions/0060-dos-versiones-conviven.md), [0061](../../decisions/0061-nadie-da-lo-que-no-tiene.md), [0062](../../decisions/0062-retencion-de-los-datos-del-ingreso.md) (cada tabla nombra quién la purga), [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) («Sin confirmar») y [0068](../../decisions/0068-acciones-del-asistente.md); de la [hoja de ruta de formularios](../formularios/hoja-de-ruta.md), la 270 (reglas en pantalla), la 261 a la 264 (filas, piezas, columnas y orden) y la 269.
 3. **Fichas:**
 
 | Ficha | Por qué |
@@ -83,7 +83,7 @@ Es una página nueva, Organización › Módulos (`/org/modulos`), con el permis
 - **Pedidos** (`/plataforma/modulos/pedidos`): los pendientes primero, con filtros por estado. Aprobar pide motivo y acepta un vencimiento; rechazar pide motivo.
 - **Suscripciones** (`/plataforma/modulos/suscripciones`): organización, módulo, estado, precio y próximo cobro. La ficha trae los cobros: monto, estado, período, id de Mercado Pago y «Factura pendiente» hasta ARCA. Un cobro repetido del mismo período aparece marcado, para devolverlo a mano en Mercado Pago.
 - **La ficha de una organización, pestaña «Módulos»** (se redibuja): cada módulo con sus filas por origen y su estado, y la zona «Topes». Cada tope muestra el máximo de la plataforma, el del plan, el de esta organización (con motivo y vencimiento) y el que rige. Prender y apagar a mano sigue igual (`Manual`).
-- **Configuración** (`Config-Plat`, `platform.settings.manage`), con dos zonas nuevas:
+- **Configuración** (`Config-Plat`, lectura de plazos con `platform.settings.read` y gestión con `platform.settings.manage`), con dos zonas nuevas:
   - «Módulos y cobros», con los plazos de la tabla de abajo;
   - «Mercado Pago», con la clave pública, el token de acceso y el secreto del webhook (con «Reemplazar» y «Quitar», y solo sus últimos cuatro caracteres a la vista), el modo «Prueba» o «Real», y la URL del webhook para pegar en Mercado Pago.
 
@@ -203,7 +203,7 @@ La v4 del 24/11 queda como antecedente. Conservar carga, vacío, reintento, falt
     - `modules.manage` para ver y operar «Módulos». De entrada lo tiene solo el rol de sistema TenantAdmin (el Dueño);
     - `platform.modules.read` y `platform.modules.manage`, este último con la prueba reciente;
     - el tope de una organización, con `platform.tenants.manage`, como prender a mano;
-    - los plazos y las claves, con `platform.settings.manage`;
+    - la consulta de plazos con `platform.settings.read`, su edición y la conexión de pago con `platform.settings.manage`;
   - **dos plazos más en pantalla** (270): el aviso antes de borrar (7 días) y el aviso de un precio nuevo (30 días);
   - **dónde viven los datos:** pedidos, pruebas, suscripciones, cobros, bandeja y topes van en `platform`, como `TenantFeatures`, y la exportación va en `tenant`;
   - **el cobro es del núcleo,** no un módulo quitable. Sin la conexión de Mercado Pago, «Suscribirme» no aparece y el webhook responde 404;

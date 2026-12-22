@@ -61,13 +61,35 @@ La campana te muestra los **Avisos**: cosas que esperan algo de vos, en el perfi
 
 | Mensaje | Qué hacer |
 |---|---|
-| «No hay avisos.» | No te espera nada. |
+| «No hay avisos.» | La campana no recibió avisos para este perfil. Si esperás uno, comprobá el pendiente en su pantalla. Un módulo puede fallar sin que la campana muestre un error. |
 | «No pudimos cargar los avisos.» | Tocá **Reintentar**. |
 | «Seguimos sin poder cargar los avisos. Probá de nuevo en un rato.» | Esperá unos minutos y volvé a abrir la campana. |
 
 ## Para probar
 
 Con una cuenta de prueba que solo tenga el correo administrado por una organización, entrá como empresa. Abrí el aviso de método personal. Debe llevarte a **Mi cuenta** y bajar el contador si estaba sin leer. Antes de agregar otro método, volvé a abrir la campana. El aviso sigue ahí, ya leído. Sumá y verificá un correo personal y comprobá que desaparezca.
+
+### Avisos de una organización
+
+Usá datos ficticios en un entorno de prueba. Para los rechazos y las fallas de envío, usá casos preparados sin mandar mensajes reales. Probá cada fila por separado con el módulo habilitado.
+
+| Preparación | Permiso que necesitás | Qué buscar en la campana |
+|---|---|---|
+| Dejá una respuesta pendiente que te corresponda aprobar. | Aprobar o rechazar respuestas | El formulario y la cantidad por aprobar. |
+| Dejá una publicación rechazada por WhatsApp. | Publicar formularios | El rechazo de la publicación. |
+| Prepará un aviso fallido de una regla. | Administrar reglas y PDF | El aviso que no se pudo mandar y el número de respuesta. |
+| Dejá un documento pendiente de revisión. | Ver respuestas | La cantidad de documentos por revisar. |
+| Con el Asistente activo, reuní los documentos similares necesarios para una sugerencia. | Ver respuestas y Diseñar formularios | La sugerencia de documentos parecidos. |
+| Con WhatsApp y el Asistente activos, dejá una pregunta sin respuesta del asistente. | Administrar WhatsApp | Las preguntas sin respuesta. |
+| Usá una credencial de integración que venza mañana. | Administrar integraciones | El aviso de vencimiento de la credencial. |
+
+1. Cambiá a otra organización sin esos pendientes y volvé a abrir la campana. Los avisos de la primera organización no deben aparecer.
+2. Volvé a la primera y repetí con una cuenta sin el permiso indicado. Comprobá que el aviso no aparezca. Repetí con el permiso y el módulo deshabilitado en el entorno de prueba.
+3. En computadora, comprobá que la lista se abra sobre la pantalla actual. En celular, abrí **Avisos** y usá **Volver** para regresar.
+
+### Error de carga
+
+En una sesión de prueba sin avisos cargados ni actualización de la aplicación pendiente, simulá una falla al cargar toda la lista. Comprobá que aparezca **No pudimos cargar los avisos.** Tocá **Reintentar** con la falla activa y verificá el segundo mensaje de error. Restablecé la carga y volvé a intentar. La lista debe recuperarse sin duplicar avisos.
 
 ## Qué se está preparando
 

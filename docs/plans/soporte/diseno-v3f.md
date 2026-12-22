@@ -113,7 +113,7 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
 ### 07 · Grabación y cámara
 
-**Ajustar la captura.** En escritorio, una barra persistente acompaña la navegación con tiempo, límite y acción para detener. El teléfono ofrece cámara o galería desde el borrador.
+**Ajustar la captura.** Comprobar en S3 la decisión explícita de iniciar y el permiso del dispositivo antes de capturar. En escritorio, una barra persistente acompaña la navegación con tiempo, límite y acción para detener. El teléfono ofrece cámara o galería desde el borrador.
 
 **Recorrido.** Detené la captura antes de volver. En el teléfono elegí cámara o galería. Cambiar de organización descarta el borrador.
 

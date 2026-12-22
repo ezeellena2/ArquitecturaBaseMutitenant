@@ -1,6 +1,8 @@
 # Asistente
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-22
+
+Las réplicas coordinan los turnos en PostgreSQL y usan RabbitMQ para el despacho. Ante una interrupción, distinguir el trabajo pendiente de una operación externa cuyo resultado es incierto antes de reintentar.
 
 Módulo quitable `assistant`: un chat con IA en el Inicio de cada acceso (persona, organización y Plataforma) que lee con los permisos de quien pregunta, prepara cambios que la persona confirma en la pantalla de siempre y arma reportes. También contesta los chats de WhatsApp en modo Asistente. Cómo lo usa una persona: [manual del Asistente](../manual/asistente/index.mdx).
 

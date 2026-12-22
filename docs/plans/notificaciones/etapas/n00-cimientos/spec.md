@@ -76,6 +76,8 @@ El índice parte de la clave y la línea Spec del plan. Resolver la ruta exacta,
 
 **Resultado exigido.** El control sano encuentra 13 pares, 122 tableros y 244 pasos. Cada variante falla por archivo, pareja, tablero o estado, con la clave precisa. Un plan solo nunca da conformidad.
 
+Contar también por separado las parejas V3B–V3E y las 25 parejas de NA-Revision de AV-00E. En el recorrido de cada dispositivo resolver los 150 pasos de NA en sus cuatro grupos. Retirar un par o sustituir su identidad debe fallar aun cuando NT esté completo.
+
 **Presentación vigente.** Además de los 24 recorridos de origen, cruzar el [índice de modernización](../../revision-transversal.md) con las 61 tareas F y sus pares. Las ocho guías V3B–E suman 2836 pasos entre ambos dispositivos. Los cuatro recorridos transversales reutilizan 264 de esos pasos contando repeticiones. No mezclarlos con el total NT. En una copia retirar solo la pareja móvil de 61 o la situación de hora repetida de V3D. El control debe identificar N12 F4 o N8 F3 aunque NT siga completo.
 
 ### AV-00B · Cierre sin colisiones

@@ -68,7 +68,7 @@ Todas las rutas llevan `[Access(Platform)]`. Los cambios piden motivo y dejan su
 | `GET /api/platform/tenants/{id}/limits` | `platform.tenants.read` | — | 200 `[{key, module, platformMax, planValue?, override?, effective, source, version}]` |
 | `PUT /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{value, expiresOn?, version, reason}` | 200 `VersionResponse` |
 | `DELETE /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{version, reason}` | 204 |
-| `GET` y `PUT /api/platform/settings` (cambian) | `platform.settings.manage` | suman los cinco plazos | como hoy |
+| `GET` y `PUT /api/platform/settings` (cambian) | GET `platform.settings.read`, PUT `platform.settings.manage` | suman los cinco plazos | como hoy |
 | `GET /api/platform/payments/mercadopago` | `platform.settings.manage` | — | `{publicKey?, accessTokenLast4?, webhookSecretLast4?, mode, webhookUrl, liveAvailable, version}` |
 | `PUT /api/platform/payments/mercadopago` | `platform.settings.manage` | `{publicKey, accessToken{action, value?}, webhookSecret{action, value?}, mode, version, reason}` | 200 `VersionResponse` |
 

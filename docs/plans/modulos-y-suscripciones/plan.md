@@ -34,6 +34,10 @@ En K1 validar el [contrato de O02, O06 y O07](spec-parte-datos-y-contrato.md) pa
 
 El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 operaciones, con ampliaciones en P12, P16 y P17. El editor de origen existente permanece como regresión. Registrar cualquier diferencia observada en K0 antes de abrir trabajo simultáneo. Una modalidad de pago que cambie la fecha prometida exige volver a producto.
 
+**Cierre por operación.** MS-K0 y la preparación de MS-K1 pueden avanzar juntas. Antes de congelar un cambio de `PlatformSettings`, coordinar un único contrato y migración con E10 y verificar P16 con lectura sola (200) y P17 sin gestión (403). Cerrar las comprobaciones K0 de cada operación antes de activarla. B12, B13 y F1–F9 se verifican con cada operación de la matriz y se consolidan en MS. F2–F8 cubren las cinco listas LC2 y V4F del [inventario de diseño](diseno.md#inventario-aprobado). Antes de escribir `SelfTrial` desplegar lectores compatibles y probar reversión.
+
+**RETENCION.** [KAN-573](https://ezequielellena0003.atlassian.net/browse/KAN-573) decide antes de MS-BAJA qué respuestas de Formularios se exportan, borran o conservan, por qué y bajo qué responsable. Incluir la referencia de cliente de KAN-783 y las obligaciones de conservación. Distinguirlo del plazo comercial y de la baja de cuenta. La simulación de B11 no acredita un traslado real. Verificarlo con H08 y comprobar KAN-497 antes de dar por verificada 323.
+
 ## Contrato
 
 | Grupo | Verbos y rutas de la spec | Permiso y resultados |
@@ -45,7 +49,7 @@ El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 op
 | P05–P08 | Pedidos, página, conteos y POST aprobar o rechazar | Misma separación. 409 si perdió vigencia. Motivo comunicable separado. |
 | P09–P11 | Suscripciones, página, conteos y detalle | `platform.modules.read`. Cobros paginados e incidencias, sin escritura financiera desde el panel. |
 | P12–P15 | GET orígenes, GET topes y PUT o DELETE excepción | `platform.tenants.read/manage`. Usar versión del origen o excepción específica. |
-| P16–P19 | GET y PUT de settings y conexión | `platform.settings.manage`. Revisión, motivo y redacción de secretos. |
+| P16–P19 | GET y PUT de settings y conexión | P16 con `platform.settings.read`, P17–P19 con `platform.settings.manage`. Revisión, motivo y redacción de secretos. |
 | T01 | `POST /webhooks/mercadopago` | Firma técnica, límite de entrada, 200 solo tras guardar o reconocer duplicado, 401 inválida y 404 sin conexión. |
 
 Cuerpos, códigos y restricciones exactos en Datos y contrato. K1 mantiene al día OpenAPI, contrato generado, ejemplos de errores, permisos, recursos es/en y lista de rutas de aislamiento. Los ejemplos que necesitan ejecución se regeneran con el circuito operativo. Leer primero cada ampliación antes de escribir valores nuevos.

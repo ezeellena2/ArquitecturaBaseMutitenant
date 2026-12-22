@@ -103,6 +103,8 @@ Ningún secreto pasa por un agente ni queda en el repo. Qué se carga y dónde e
   Jira en su Chrome. Los ids de las columnas nuevas se leen con el conector y van a `config.mjs`.
 - **Antes de activar**, comprobar la configuración de T5 sin leer valores secretos. Mantener los tres frenos y el alcance de [ADR 0073](../../decisions/0073-bot-de-desarrollo-en-github-actions.md) y contrastar las [automatizaciones de Jira](../../operations/jira.md).
 
+En T6 elegir un ticket todavía abierto sin reserva incompatible, corroborarlo al asignar y antes de escribir. Comprobar en una ejecución autorizada que el flujo usa las versiones fijadas. Para pantallas posteriores consultar primero los manifiestos del Estudio. El piloto de back no acredita el flujo de front.
+
 ### Casos de T6 tomados del piloto de origen
 
 Contrastar la revisión final del cambio completo, la asignación a la cuenta de servicio y la reanudación con comentarios del [orquestador de origen](https://github.com/ezeellena2/ArquitecturaBase/tree/5407226e8/.github/bot) con los permisos y reglas locales. Solo tareas simples del piloto. Verificar ticket no asignado, repositorio equivocado, entrega repetida, rechazo, CI fallido y apagado. Reanudar sin repetir subtareas ni obedecer instrucciones de comentarios que amplíen el alcance. [Si cambia main](https://github.com/ezeellena2/ArquitecturaBase/commit/a2ff4949f), comprobar el conjunto actualizado y los dos contratos antes de presentar el PR. No trasladar a un chat el manejo de ramas del bot.

@@ -14,7 +14,7 @@ const ETIQUETAS = /(Aprobados|A revisar|Se redibujan|Por dibujar):/g;
 
 /** Una spec que no entra en 4.000 palabras sigue en `spec-parte-<tema>.md`: es la misma etapa y se controla igual. */
 export const esParte = (archivo) => archivo.startsWith('docs/plans/') && archivo.includes('-parte-');
-export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA)-[A-Za-z0-9-]+$/.test(nombre);
+export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA|V\d+[A-Z]|LC\d+|MS|T22R?|NA|IA|NT|SO|E26|ARQ|AS)-[\w-]+$/.test(nombre);
 export const esCodigoDeAlla = (nombre) => /^[A-Z]{2,3}\d+(?:-[A-Z])?$/.test(nombre);
 
 /** «a, b y c». */
@@ -63,8 +63,12 @@ export async function leerIndice(ctx) {
   const filas = [];
   for (const { linea, celdas } of ctx.markdown.filasDeTabla(await ctx.leer(INDICE))) {
     const m = celdas[0]?.match(/^E(\d\d) · /);
-    if (!m || ctx.etapasCerradas.includes(Number(m[1]))) continue;
-    filas.push({ numero: Number(m[1]), linea, tramos: tramosDeTableros(celdas[2] ?? '') });
+    if (m && ctx.etapasCerradas.includes(Number(m[1]))) continue;
+    const tramos = tramosDeTableros(celdas[2] ?? '');
+    if (m) filas.push({ numero: Number(m[1]), linea, tramos });
+    else if (tramos.length && /^[A-Z][A-Z0-9-]* · /.test(celdas[0])) {
+      filas.push({ id: celdas[0].split(' · ')[0], linea, tramos });
+    }
   }
   return filas;
 }

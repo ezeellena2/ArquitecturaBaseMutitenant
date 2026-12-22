@@ -9,7 +9,7 @@ _Fecha de origen · 2026-12-16_
 Corte del [contrato propuesto](spec-parte-datos-y-contrato.md). 31 combinaciones de verbo y ruta, 15 consultas y 16 operaciones restantes. Se cuentan por separado las páginas y sus conteos. Las tres ampliaciones son P12, P16 y P17. Las otras 28 están previstas. El control manual existente se contrasta aparte. D1–D7 aprobadas el 16/12. Esta matriz es parte del contrato previsto. La implementación sigue pendiente.
 
 - **O** usa `/api/organization/modules`, acceso Business, núcleo, `modules.manage` y la organización del claim. Excluir Personal, operador de Plataforma y permiso limitado a una empresa. La ruta comercial puede servir para salir de un módulo apagado. El uso funcional mantiene su propio gate.
-- **P** usa `/api/platform`, cuenta exclusiva de Plataforma. **MR/MM** representan `platform.modules.read/manage`, **TR/TM** representan `platform.tenants.read/manage` y **S** representa `platform.settings.manage`. Cambios con motivo y `SecurityEvent`, prueba reciente según el catálogo, incluida MM. Separar lectura y escritura. Una credencial de organización nunca obtiene estos permisos.
+- **P** usa `/api/platform`, cuenta exclusiva de Plataforma. **MR/MM** representan `platform.modules.read/manage`, **TR/TM** representan `platform.tenants.read/manage` y **SR** representa `platform.settings.read` y **S** representa `platform.settings.manage`. Cambios con motivo y `SecurityEvent`, prueba reciente según el catálogo, incluida MM. Separar lectura y escritura. Una credencial de organización nunca obtiene estos permisos.
 - **H** significa acto humano en la pantalla indicada. **L** es lectura humana. **Q** es proyección de D7 con autorización efectiva según la [spec](spec-parte-invariantes.md). **Privada** excluye consulta libre, reporte y reutilización en contexto del modelo por la causa indicada. **Operador** excluye herramientas de organización por ser una operación de Plataforma. **T** es entrada técnica exclusiva.
 - Cada prueba suma acceso cruzado A/B, recurso de otra organización, permiso revocado entre lectura y ejecución, cambio de acceso y contrato en español e inglés. Para escrituras probar versión vieja, reintento tras respuesta perdida y dos réplicas. Las pruebas no se ejecutaron en esta revisión.
 
@@ -50,7 +50,7 @@ Corte del [contrato propuesto](spec-parte-datos-y-contrato.md). 31 combinaciones
 | P13 `GET /tenants/{id}/limits` | TR | L topes | Comparación en consola | Operador | B5/F8, procedencia, versión, máximo y excepción vencida |
 | P14 `PUT /tenants/{id}/limits/{key}` | TM | H con motivo y vencimiento | Excepción individual | Operador | B5/F8, alta concurrente, mínimo y techo |
 | P15 `DELETE /tenants/{id}/limits/{key}` | TM | H con motivo | Retiro de excepción | Operador | B5/F8, versión vieja y retorno al plan o máximo |
-| P16 `GET /settings` | S | L plazos | Gobierno global | Operador | B5/F9, lector anterior y rangos |
+| P16 `GET /settings` | SR | L plazos | Gobierno global | Operador | B5/F9, lector anterior y rangos |
 | P17 `PUT /settings` | S | H con motivo | Gobierno global | Operador | B5/F9, cambio durante prueba, gracia y retención |
 | P18 `GET /payments/mercadopago` | S | L conexión | Privada, solo indicadores y sufijos | Operador | B7/F9, secreto nunca recuperable y URL correcta |
 | P19 `PUT /payments/mercadopago` | S | H con motivo | Privada, credenciales | Operador | B7/F9, mantener, reemplazar, limpiar, rotar y bloquear Real |
@@ -125,23 +125,23 @@ Cada fila es una responsabilidad lógica. El nombre de cola y el contrato físic
 
 ## Tableros y recorrido de aceptación
 
-Se verificó el inventario de archivos de `docs/design/lienzo` del front. El lienzo v4 aprobado tiene trece tableros, doce con contraparte `M-`. `Mensajes-Modulos` carece de teléfono por diseño. Control exigido sobre las doce pantallas interactivas y la nueva pareja de avisos en 1440 y 390 px por Genérico, Nexobyte, Tower Travel y Del Sud. Son 96 combinaciones funcionales y ocho de mensajes, 104 en total más sus estados. Contrastar el original en el Estudio. La existencia del archivo no acredita fidelidad de cada variante. Revisar por separado los ocho correos adaptables.
+Para la galería usar el [inventario vigente](diseno.md#inventario-aprobado) y su par `M-`. Mantener trece parejas con cuatro marcas (104 combinaciones a 1440 y 390 px), variantes por recorrido, filtros LC2 y ocho correos adaptables. La existencia del archivo no acredita fidelidad.
 
 | Tablero | Escena y criterio observable |
 | --- | --- |
-| `MOD-Modulos` | F2. Activar por dos orígenes y vencer uno. Menú ⋮ e información de estado coherentes. Gestionar una baja tras ocultar la oferta. |
-| `MOD-Pedir` | F3. Pedido manual y propuesta. Confirmar una vez, cancelar y recibir rechazo. Retornar foco al control correcto al cerrar. |
-| `MOD-Confirmar` | F3. Prueba única y baja con fecha final, ausencia de reembolso y días de guarda. Evitar doble confirmación. |
+| `LC2-MS-Modulos` | F2. Activar por dos orígenes y vencer uno. Menú ⋮ e información de estado coherentes. Gestionar una baja tras ocultar la oferta. |
+| `MS-Pedir` | F3. Pedido manual y propuesta. Confirmar una vez, cancelar y recibir rechazo. Retornar foco al control correcto al cerrar. |
+| `MS-Confirmar` | F3. Prueba única y baja con fecha final, ausencia de reembolso y días de guarda. Evitar doble confirmación. |
 | `MS-Suscribir` y `M-MS-Suscribir` | F4, 05–08. Consentimiento vacío, origen verificado, regreso sin alta, pérdida de respuesta y vencimiento. Cambiar de actor o retirar la oferta entre O06 y O02 bloquea el destino. O07 separado, rechazo conserva medio previo. |
-| `MOD-Exportar` | F3. Preparando, lista, fallida, sustituida y datos borrados. Invalidar descarga si cambia acceso o ciclo. |
-| `Plat-MOD-Catalogo` | F5. Separar ofrecer, permitir pedido, prueba y pago. El conteo de suscripciones no equivale al total habilitado. |
-| `Plat-MOD-Modulo` | F5. Guardar motivo, conflicto de versión e historial. Mantener la edición visible tras error. |
-| `Plat-MOD-Precio` | F5. Monto ARS, fecha mínima, límites, destinatarios afectados y efecto irreversible. Probar texto largo e importe grande. |
-| `Plat-MOD-Pedidos` | F6. Filtros, totales, decisión en otra réplica y organización cerrada con motivo de acciones deshabilitadas. |
-| `Plat-MOD-Suscripciones` | F7. Abrir detalle de cargo, diferenciar rechazo, duplicado y factura pendiente. Mantener contexto al volver a la lista. |
-| `Plat-Org-Modulos` | F8. Orígenes de solo lectura, control manual, tope y excepción. Mostrar qué valor rige después de vencer. |
-| `Config-Plat-Modulos` | F9. Probar cinco plazos, secretos enmascarados y modo Real bloqueado con motivo. |
-| `Mensajes-Modulos` | B12. Contrastar los ocho correos, idiomas, zona, enlaces seguros, importes y ausencia de datos ajenos. Revisar seis plantillas en ambos idiomas. |
+| `MS-Exportar` | F3. Preparando, lista, fallida, sustituida y datos borrados. Invalidar descarga si cambia acceso o ciclo. |
+| `LC2-MS-Catalogo` | F5. Separar ofrecer, permitir pedido, prueba y pago. El conteo de suscripciones no equivale al total habilitado. |
+| `MS-Ficha` | F5. Guardar motivo, conflicto de versión e historial. Mantener la edición visible tras error. |
+| `MS-Precio` | F5. Monto ARS, fecha mínima, límites, destinatarios afectados y efecto irreversible. Probar texto largo e importe grande. |
+| `LC2-MS-Pedidos` | F6. Filtros, totales, decisión en otra réplica y organización cerrada con motivo de acciones deshabilitadas. |
+| `LC2-MS-Suscripciones` | F7. Abrir detalle de cargo, diferenciar rechazo, duplicado y factura pendiente. Mantener contexto al volver a la lista. |
+| `LC2-MS-Organizacion` | F8. Orígenes de solo lectura, control manual, tope y excepción. Mostrar qué valor rige después de vencer. |
+| `MS-Configuracion` | F9. Probar cinco plazos, secretos enmascarados y modo Real bloqueado con motivo. |
+| `MS-Mensajes` | B12. Contrastar los ocho correos, idiomas, zona, enlaces seguros, importes y ausencia de datos ajenos. Revisar seis plantillas en ambos idiomas. |
 
 **Plazos vigentes en la propuesta.** Prueba 14 días (1–90), gracia 10 (1–30), conservación 90 (30–365), aviso de borrado 7 (1–30), aviso de precio 30 (1–90). Configurar cada uno con mínimo, máximo y fuera de rango. Cambiarlo con un caso ya iniciado y otro nuevo. Respetar lo prometido al primero. Con aviso y guarda ambos en 30, comprobar que el aviso pueda emitirse de inmediato y que una demora no acorte el plazo comprometido.
 

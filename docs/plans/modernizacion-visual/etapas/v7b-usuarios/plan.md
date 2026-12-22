@@ -2,13 +2,13 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** pendiente · etapa en curso. Se retira cuando se cierre el código y la verificación pase al backlog.
+**Estado:** en curso · piloto integrado. El control con lector en teléfono físico quedó diferido.
 
-**Cierre visual aprobado · 19/12/2026.** [Decisión 329](spec.md#cierre-visual-de-usuarios). La aprobación de diseño de Usuarios en Genérico habilita el recorrido visual V7C. F3 debe adaptar la aplicación a las referencias 325, 328 y 329 antes de considerar el piloto listo.
+**Cierre visual aprobado · 19/12/2026.** [Decisión 329](spec.md#cierre-visual-de-usuarios). La aprobación de diseño de Usuarios en Genérico habilita el recorrido visual V7C. F3 incorporó las referencias 325, 328 y 329.
 
 **F1 · Marco aprobado el 19/12/2026.** [Decisión 328](spec.md#marco-de-navegación-aprobado). Usar los casos 10 a 14 y 24 al comparar U01 a U30. Mantener I01 e I08 para la barra de Plataforma. Es un control del piloto y conserva el orden de V7C a V7H.
 
-**Diseño actualizado el 18/12/2026.** Para F3 y la comparación visual usar la [decisión de lista compacta](spec.md#referencia-visual-aprobada-el-18122026). Comparar consulta rápida y edición por separado. V2A y V6A conservan las situaciones adicionales. El piloto previo sirve de contraste. La aprobación visual deja pendiente la adaptación de la aplicación.
+**Diseño actualizado el 18/12/2026.** Para F3 y la comparación visual usar la [decisión de lista compacta](spec.md#referencia-visual-aprobada-el-18122026). Comparar consulta rápida y edición por separado. V2A y V6A conservan las situaciones adicionales. El piloto previo sirve de contraste.
 
 **Referencias vecinas.** [Siete listas aprobadas](spec.md#siete-listas-de-accesos) para comprobar continuidad de navegación. Su adopción queda fuera del piloto de Usuarios.
 
@@ -23,10 +23,10 @@ Contrato primero. Aplicar [el plan de adopción](../v7a-modernizacion-visual/pla
 | Trabajo | Estado |
 | --- | --- |
 | K0, K1 y B1 | Registro y contraste del contrato hechos. Sin cambios en la API. |
-| F1–F2 | Primera implementación disponible. Conservar pruebas de navegación, muestras y permisos. Revalidar junto a la consulta compacta. |
-| F3 | Piloto previo disponible. [Adaptación pendiente](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/piloto.md#adopción-pendiente) para las decisiones 325, 328 y 329. Mantener los conteos globales del servidor sin inferir entregas inciertas desde una página. |
-| Código listo | Pendiente de la revisión y las suites completas del conductor. |
-| Verificada | Pendiente de la puerta sobre el corte. Los controles dirigidos no acreditan el cierre. |
+| F1–F2 | Integradas. Conservar pruebas de navegación, muestras y permisos. |
+| F3 | [Usuarios #46](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/pull/46) y [manual #134](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/134) integrados. Mantener los conteos globales del servidor sin inferir entregas inciertas desde una página. |
+| Código listo | El conductor registra V7B en curso. V7B-INTEGRADO acredita únicamente la integración del piloto y su manual. |
+| Verificada | Pendiente. La emulación no acredita el uso de TalkBack o VoiceOver en teléfono físico. |
 
 ## Contrato
 
@@ -56,10 +56,10 @@ Ampliar UsersPage y UserDetailPage con U30. Cotejar las dos acciones de invitaci
 
 ### F3 · Lista y ficha (R)
 
-En `UserDetailPage.tsx` la quita de una empresa aún guarda al seleccionar. Para U15 y M18 probar primero en `UserDetailPage.test.tsx` apertura y cancelación sin escritura, confirmación por identidad y versión con un solo guardado, preservación de otras asignaciones, rechazo concurrente, vuelta del foco y resultado visible sobre el pie. Mantener U14 separado.
+En `UserDetailPage.tsx` la quita de una empresa pide confirmación. Para U15 y M18 conservar en `UserDetailPage.test.tsx` apertura y cancelación sin escritura, confirmación por identidad y versión con un solo guardado, preservación de otras asignaciones, rechazo concurrente, vuelta del foco y resultado visible sobre el pie. Mantener U14 separado.
 
 
-| Siguiente ajuste de F3 | Prueba de aceptación que debe fallar antes de adaptarlo |
+| Control de F3 | Prueba de regresión |
 | --- | --- |
 | Confirmación de empresa | U15 y M18, cero escrituras al cancelar y una al confirmar. Probar el rechazo de versión sin sobrescribir cambios. Mantener el comportamiento autorizado de asignación de roles |
 | Consulta y menú | En `UsersPage.test.tsx` cubrir M1–M5 y U30A–D. Abrir desde el nombre, iniciales, teclado y Ver detalle. Cerrar el menú antes del diálogo. Con solo lectura omitir ⋮. Acciones por miembro, invitación y permiso. Sin solicitudes de edición desde consulta |

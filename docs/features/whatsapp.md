@@ -1,6 +1,8 @@
 # WhatsApp
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-22
+
+Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar. La publicación interna de formularios para empleados no requiere conectar un número. Consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
 **Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). Abrir una conversación mantiene el contexto del hilo. Las acciones del equipo dependen de la asignación y del acceso vigente. La adaptación de estas listas está pendiente.
 
@@ -94,7 +96,7 @@ Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofre
 
 ## Lo verifica
 
-- `WhatsAppOrganizationInboundTests` comprueba que, al reactivar, las [entradas aplazadas](whatsapp-entrega.md#webhook-y-entrada-durable) se retoman en sus vencimientos y el drenaje termina. `WhatsAppBroadcastPacingTests` cubre el ritmo de salida de las [difusiones](whatsapp-plantillas-y-difusiones.md#difusiones). `DispatchInteractiveTrafficTests` comprueba que el tráfico interactivo avanza durante una difusión.
+- `WhatsAppOrganizationInboundTests` comprueba que, al reactivar, las [entradas aplazadas](whatsapp-entrega.md#webhook-y-entrada-durable) se retoman en sus vencimientos y el drenaje termina. `WhatsAppBroadcastPacingTests` cubre el ritmo de salida de las [difusiones](whatsapp-plantillas-y-difusiones.md#difusiones). [DispatchCutoverTests](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/DispatchInteractiveTrafficTests.cs) comprueba que el tráfico interactivo avanza durante una difusión.
 
 - **Contrato y accesos:** `AccessDeclarationTests`, `ModuleControllersTests` y `LoginMethodsCapabilitiesTests` frenan una ruta sin acceso declarado, un controller del módulo fuera de lugar o un canal publicado sin estar disponible.
 - **Webhook y entrada:** `WhatsAppWebhookTests` (firma, tamaño, commit, deduplicación y propietario original), `WhatsAppWebhookReaderTests` (campos que se leen y se ignoran) y `WhatsAppInboundProcessorTests` (cola, leases, orden y backoff en PostgreSQL real).

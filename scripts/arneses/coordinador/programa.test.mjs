@@ -14,6 +14,16 @@ test('rechaza un plan desconocido o bloqueado y conserva las trece claves exacta
   assert.equal(porPlan('2026-12-15-etapa-n1-bandeja.md').id,'N1');
 });
 
+test('323 espera el control de emergencia de WhatsApp y SQL no depende del laboratorio de IA', () => {
+  const emergencia = programa.find(f => f.tickets.includes('KAN-497'));
+  assert.ok(emergencia);
+  const faltan = estado => evaluar(programa.map(f => f === emergencia ? { ...f, estado } : f))
+    .find(f => f.id === '323').faltan;
+  assert.ok(faltan('código listo').includes(emergencia.id));
+  assert.ok(!faltan('verificada').includes(emergencia.id));
+  assert.ok(!programa.find(f => f.id === 'SQL-K1').requiere.includes('IA-DAB'));
+});
+
 test('el grafo conserva las ramas de Avisos y la dependencia de Soporte sin inventar un orden total', () => {
   const filas = evaluar(programa);
   const fila = id => filas.find(f => f.id === id);

@@ -105,6 +105,10 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/organization/automations/senders/{id}` | B+ · `automations.channels.manage` | — | 200 dominio,perfil,estado,version | `GET` |
 | `GET /api/organization/automations/campaigns/{id}/tests/{testId}` | B+ · `automations.campaigns.manage` | — | 200 estado y motivo | `GET` |
 
+**Baja de un clic.** Usar una prueba opaca de un solo uso limitada a la baja. Una repetición conserva el 204 neutro. Antes de habilitar, verificar que borde, acceso HTTP, aplicación, trazas y errores omiten la prueba incluso al rechazarla. Un GET no cambia el consentimiento.
+
+**Recepción de correo.** En K1 resolver la referencia pública mediante un índice global de enrutamiento de H01 antes de leer tablas por organización. Verificar firma, destino, generación y pertenencia antes de procesar. Ignorar el ámbito declarado por el cuerpo. Probar dos organizaciones, referencia revocada y traslado sin procesar en el destino anterior.
+
 ### Errores propios
 
 - `Notifications.Audience.Changed` · 409 por corte o revisión diferente

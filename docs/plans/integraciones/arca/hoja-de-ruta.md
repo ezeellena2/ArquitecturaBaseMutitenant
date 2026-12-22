@@ -6,13 +6,15 @@ _Fecha de origen · 2026-11-06_
 
 ARCA es la primera de las integraciones que la decisión 76 pone después del bloque. Esta hoja sale del traspaso 6 (`git show 022f3686:docs/plans/2026-11-06-traspaso-multitenant-arca-conexion.md` en ArquitecturaBase) de ArquitecturaBase, del 2026-11-06. El 2026-11-18 sumó lo de sus traspasos 13 y 14, que llegaron con el 15 (`04-arca.md` de 2026-11-14 (`git show 022f3686:docs/plans/2026-11-14-traspaso-multitenant/04-arca.md` en ArquitecturaBase) y de 2026-11-16 (`git show 022f3686:docs/plans/2026-11-16-traspaso-multitenant/04-arca.md` en ArquitecturaBase)). Allá las seis etapas tienen back y front programados, y la regla vigente es la ficha [ARCA](../../../../../ArquitecturaBase/docs/features/arca.md). Como los traspasos anteriores, no es código para copiar (18) ni hace falta para dibujar (108): de allá se toman las pantallas y las reglas de producto.
 
+Para ARCA1, comprobar en KAN-795 la reserva única de CUIT por ambiente en la base central, la conexión fiscal en el destino operativo y la conciliación de cortes sin transacción distribuida.
+
 ## 1. Las etapas
 
 Son siete, una más que allá, porque acá la cuenta ARCA de Plataforma es una etapa propia (243):
 
 | Etapa | Qué suma | Depende de |
 |---|---|---|
-| 1 · La conexión de cada empresa | El certificado de la empresa, la prueba, los datos desde el padrón, el punto de venta y «Completar con ARCA», sin emitir | Nada del bloque |
+| 1 · La conexión de cada empresa | El certificado de la empresa, la prueba, los datos desde el padrón, el punto de venta y «Completar con ARCA», sin emitir | Primera de ARCA, tras S7 y E26 según el orden general |
 | 2 · El motor para documentos | Acá no es una etapa de ARCA (abajo) | La E19, la E21, la E22, la E26 y la 191 |
 | 3 · La factura C | La emisión segura, el PDF fiscal, las tablas de ARCA como catálogos, el cliente por su CUIT y la nota de crédito | Las etapas 1 y 2 |
 | 4 · Las facturas A y B | El IVA por alícuota y la condición del receptor, en homologación | La etapa 3 |
@@ -110,7 +112,7 @@ Lo de los traspasos 13 y 14 que está en §1 también se adopta así, salvo lo q
 
 - **1 y 5 · KAN-795 y 799.** Del [lector WSAA](https://github.com/ezeellena2/ArquitecturaBase/commit/9baf7b157) tomar la lectura del ticket válido antes de reservar renovación. Mantener PostgreSQL cifrado según §3. Probar concurrencia por identidad fiscal, ambiente, servicio y certificado, con separación de credencial propia y delegada de Plataforma. Tras confirmar el retiro del certificado, impedir reutilización aun con otra réplica o caché anterior. Un rollback conserva el ticket vigente.
 - **1 y 3 · KAN-795 y 797.** Consultar [padrón protegido](https://github.com/ezeellena2/ArquitecturaBase/commit/06caaba48) antes de pedir ticket. Proteger también la clave de búsqueda. Separar presupuesto interactivo y de fondo entre copias. Al agotar cuota, [diferir](https://github.com/ezeellena2/ArquitecturaBase/commit/c439a61ee) con vencimiento conocido y mantener la secuencia. Un corte tras enviar obliga a consultar autorización antes de repetir o avanzar numeración.
-- **3 y 4 · KAN-797 y 798.** Reutilizar [tablas WSFE por fecha](https://github.com/ezeellena2/ArquitecturaBase/commit/e2589b1b8) y puntos de venta por conexión fiscal, empresa, ambiente y revisión. Contrastar ArcaRegistryQuotaTests, ArcaRegistryCacheTests y ArcaInvoicingCacheTests con dos empresas, certificado rotado, Redis lento o caído y traslado. Una espera vencida no dispara otra petición. KAN-802 conserva el bloqueo de cobro real hasta la facturación de Plataforma.
+- **3 y 4 · KAN-797 y 798.** Reutilizar [tablas WSFE por fecha](https://github.com/ezeellena2/ArquitecturaBase/commit/e2589b1b8) y puntos de venta por conexión fiscal, empresa, ambiente y revisión. Contrastar ArcaRegistryQuotaTests, ArcaRegistryCacheTests y ArcaInvoicingCacheTests con dos empresas, certificado rotado, Redis lento o caído y traslado. Una espera vencida no dispara otra petición. FACTURA (KAN-802) requiere KAN-790, KAN-797 y KAN-799. Facturar el primer cargo aplicable por período y ambiente, conciliar un aviso repetido y enviar un segundo pago real a revisión. Mantener bloqueado el cobro real hasta la cobertura fiscal y la autorización.
 
 ## 4. No repetir
 

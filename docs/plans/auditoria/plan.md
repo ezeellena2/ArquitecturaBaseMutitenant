@@ -4,6 +4,8 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** en curso · motor y tablero local con un primer perfil de CI. La [spec](spec.md), la [ficha](../../features/auditoria-tecnica.md), el [catálogo](../../guides/auditoria-tecnica.md) y el [simulador](../../manual/pruebas/auditoria-tecnica.mdx) definen qué entregar.
 
+El conductor registra AUD y REV-AUD verificadas para la línea base «Hoy». Los responsables de las filas parciales conservan el inventario y la matriz de arquitectura en el primer bloque, los conectores y mutantes en B1–B2/F1 y los escenarios de Gran escala en B3–B5/F2–F3. Completar el dictamen con esas mediciones y cotejar la topología híbrida tras H10.
+
 ## Forma de trabajo
 
 Objetivo del primer corte: publicar localmente los porcentajes por área y horizonte, poder explicar cada número y elegir el primer arreglo por impacto. El tablero se construye al inicio, se actualiza al terminar cada fase y guarda un historial privado. Ninguna fase corrige el producto. Separar el desarrollo de la herramienta de las corridas que miden la aplicación.

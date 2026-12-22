@@ -58,6 +58,7 @@ Pares aprobados en orden de recorrido · `Plat-NT-Politicas` / `M-Plat-NT-Politi
 | `NT-Aprobaciones` | `/automatizaciones/aprobaciones` | `F6` · `AutomationApprovalsPage.tsx` |
 | `Plat-NT-Aprobaciones` | `/plataforma/comunicaciones/aprobaciones` | `F7` · `PlatformBulletinApprovalsPage.tsx` |
 | `NT-Ensayo` | `/automatizaciones/ensayos/{id}` | `F8` · `AutomationSandboxPage.tsx` |
+| `NA-Revision`, `NA-Crear`, `NA-Seguimiento` | `/automatizaciones/avisos`, `/automatizaciones/avisos/nuevo` y `/automatizaciones/avisos/{id}` | `F9` · `OneTimeNoticePage.tsx` |
 
 Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
@@ -103,20 +104,20 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `POST /api/organization/automations/approvals/{id}/return` | B+ · `automations.approve` | `revision, version, reason, reviewDigest` | 200 versión | `H` |
 | `POST /api/organization/automations/simulations` | B+ · `automations.manage` | `revisionRef, fixtureRef, clockUtc` | 202 runId | `H` |
 | `GET /api/organization/automations/simulations/{id}` | B+ · `automations.manage` | `after?` | 200 cursor de efectos ficticios | `GET` |
-| `GET /api/organization/automations/notices` | B+ · `automations.read` | `state?, originRef?, after?` | 200 página de avisos | `GET` |
+| `GET /api/organization/automations/notices` | B+ · `automations.read` | `search?, state?, originRef?, after?` | 200 página de avisos | `GET` |
 | `GET /api/organization/automations/notices/{id}` | B+ · `automations.read` | — | 200 revisión, cobertura y versión | `GET` |
 | `POST /api/organization/automations/notices` | B+ · `automations.manage` | `originRef?, audience, content, priority, channels, ackRequired` | 201 borrador | `W notices.create@1` |
 | `PUT /api/organization/automations/notices/{id}` | B+ · `automations.manage` | `originRef?, audience, content, priority, channels, ackRequired, version` | 200 borrador | `W notices.edit@1` |
 | `POST /api/organization/automations/notices/{id}/preview` | B+ · `automations.manage` | `revision, sendAtUtc?, zone?` | 200 impactRef, impacto y exclusiones | `L` |
-| `POST /api/organization/automations/notices/{id}/schedule` | B+ · `automations.manage` | `revision, approvalRef, sendAtUtc?, zone?, version` | 202 operación inmediata o futura | `H` |
+| `POST /api/organization/automations/notices/{id}/schedule` | B+ · `automations.manage` | `revision, approvalRef, sendAtUtc?, zone?, version` | 200 versión y referencia de operación inmediata o futura | `H` |
 | `POST /api/organization/automations/notices/{id}/cancel` | B+ · `automations.manage` | `reason, version` | 200 estado y saldo cancelable | `H` |
 | `GET /api/organization/automations/notices/{id}/receipts` | B+ · `automations.read` | `state?, after?` | 200 cursor de resultados | `GET` |
-| `GET /api/organization/automations/me/notices/{id}` | B+ · `propio` | — | 200 contenido permitido y estado | `GET` |
-| `POST /api/organization/automations/me/notices/{id}/ack` | B+ · `propio` | `revision, occurrenceRef` | 200 comprobante personal | `H` |
+| `GET /api/notifications/notices/{id}` | B · `propio` | — | 200 contenido permitido y estado | `GET` |
+| `POST /api/notifications/notices/{id}/ack` | B · `propio` | `revision, occurrenceRef` | 200 comprobante personal | `H` |
 
 ### Nuevo aviso y revisión
 
-Aplicar [D6](../../reglas-y-avisos.md#d6--avisar-una-sola-vez). Desde el Centro y el recurso, guardar una revisión inactiva con audiencia acotada, prioridad, texto localizado o referencia de plantilla, canales y acuse. Simular sin guardar ni enviar. El sello incluye el contenido, recurso, audiencia máxima, horario y zona, canales, costo y revisión. Usar la solicitud de aprobación del ámbito para el aviso y para el impacto D7. La referencia de impacto identifica la selección exacta que se compara al programar o activar. Si cambian, invalidar el sello (409). Sin fecha, la orden humana solicita envío inmediato. Solo cancelar efectos pendientes reversibles. Separar aceptados e inciertos. La vista propia exige vínculo al receptor y acceso actual, incluida empresa desde N8. Un acuse repetido devuelve el mismo comprobante. Copiar a plantilla o regla crea otro borrador mediante su alta existente, sin copiar la audiencia.
+Aplicar [D6](../../reglas-y-avisos.md#d6--avisar-una-sola-vez). Desde el Centro y el recurso, guardar una revisión inactiva con audiencia acotada, prioridad, texto localizado o referencia de plantilla, canales y acuse. Simular sin guardar ni enviar. El sello incluye el contenido, recurso, audiencia máxima, horario y zona, canales, costo y revisión. Usar la solicitud de aprobación del ámbito para el aviso y para el impacto D7. La referencia de impacto identifica la selección exacta que se compara al programar o activar. Si cambian, invalidar el sello (409). Sin fecha, la orden humana solicita envío inmediato. Solo cancelar efectos pendientes reversibles. Separar aceptados e inciertos. La lectura y el acuse de la entrada entregada viven en el núcleo (NOT-048). Con Automations retirado, ambos siguen respondiendo 200 al titular autorizado. El núcleo conserva la referencia y el comprobante sin consultar tablas del módulo. La vista propia exige vínculo al receptor y acceso actual, incluida empresa desde N8. Un acuse repetido devuelve el mismo comprobante. Copiar a plantilla o regla crea otro borrador mediante su alta existente, sin copiar la audiencia.
 
 ### Errores propios
 

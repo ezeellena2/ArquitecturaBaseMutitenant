@@ -13,9 +13,9 @@ Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y 
 | Orden | Tema | Qué hay que conseguir | Tareas |
 |---|---|---|---|
 | 1 | [Preparación](#preparación) | Terminar el bloque anterior y revisar las garantías existentes | Revisiones y prueba integral |
-| 2 | [Datos y contrato](#datos-y-contrato) | Definir qué puede separarse y qué verá una persona al pedir sus datos o encontrar su organización en mantenimiento | H01 → K1 |
+| 2 | [Datos y contrato](#datos-y-contrato) | Definir qué puede separarse y cómo informar el mantenimiento de una organización | H01 → K1 |
 | 3 | [Infraestructura](#infraestructura) | Arrancar la API en Azure, migrar PostgreSQL y publicar el front y el back juntos | B11, B7, B4, F3 |
-| 4 | [Archivos y privacidad](#archivos-y-privacidad) | Guardar archivos privados en Azure y permitir descargar los datos propios desde Cuenta | B3, B1, B2, F1, F2 |
+| 4 | [Archivos y privacidad](#archivos-y-privacidad) | Guardar archivos privados en Azure y ensayar la atención manual de pedidos de datos propios | B3, B5 e I1 |
 | 5 | [Continuidad del servicio](#continuidad-del-servicio) | Actualizar con dos versiones activas, tolerar fallas y apagar módulos sin perder datos y configurar tareas | B6, B12, B13, F6, F8 |
 | 6 | [Seguridad y monitoreo](#seguridad-y-monitoreo) | Proteger el ingreso y el origen, medir rechazos y detectar fallas | B8, B9, F7, B10 |
 | 7 | [Almacenamiento híbrido](#almacenamiento-híbrido) | Distribuir organizaciones, trasladarlas y recuperar una falla sin duplicar efectos | H02–H10 |
@@ -31,13 +31,14 @@ Continuar [mensajería](../../trabajos-de-fondo/10-mensajeria/plan.md) y [amplia
 
 - [x] E23, E24 y E25 verificadas según la [hoja de ruta](../../plan-de-desarrollo.md). Las pruebas con proveedores reales siguen en I1.
 - [ ] Conservar los casos de verificación compatibles de [mensajería y Hangfire](../../../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire) y de la [migración de los trabajos](../../../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo).
-- [ ] Revisar la arquitectura de Formularios, realizar la prueba integral local de E12–E25 con el usuario (incluye Acciones, Costuras y los pendientes de E12 y de la revisión externa según la decisión 313) y revisar el núcleo, WhatsApp y el Asistente. Incorporar los arreglos de «Hoy» según la [ADR 0059](../../../decisions/0059-revision-de-arquitectura.md).
+- [x] Revisión de arquitectura de Formularios e integral local de E12–E25 con el usuario ([KAN-274](https://ezequielellena0003.atlassian.net/browse/KAN-274)). Excel de escritorio y teléfono físico diferidos. Las pruebas de proveedores corresponden a I1.
+- [ ] Revisar el núcleo, WhatsApp y el Asistente. Incorporar los arreglos de «Hoy» según la [ADR 0059](../../../decisions/0059-revision-de-arquitectura.md).
 
 ### Decisiones y recursos del usuario
 
 | Momento | Falta resolver |
 |---|---|
-| Para definir archivos y retención | Retención de respuestas de Formularios y antivirus del almacenamiento. |
+| Para definir archivos y retención | Retención de respuestas de Formularios (KAN-573) y antivirus del almacenamiento (KAN-657). |
 | Para las pruebas en Azure | Suscripción, región, presupuesto y dominio propio. Validar primero ICU en un servidor de descarte antes de comprar más recursos. |
 | Para integrar proveedores | Cuenta de Cloudflare, portafolio y marca de Meta, número y app de producción. Autorizar las pruebas reales de Meta e IA. |
 
@@ -49,16 +50,18 @@ Se puede trabajar en local con emuladores y preparar la imagen sin publicar mien
 
 **Antes del primer despliegue real y de promover cada imagen**, revisar [KAN-842](https://ezequielellena0003.atlassian.net/browse/KAN-842) con `parent = KAN-842 AND statusCategory != Done` y KAN-27. Cada pendiente requiere arreglo o descarte escrito del usuario. Aplicar las [mediciones por entrega](../10-contrato/plan.md#rendimiento-y-costos) de KAN-835–841 y KAN-859.
 
+El [perfil A16.4](../../../operations/auditoria-tecnica.md#límites-aprobados) fija USD 150 al mes como máximo. La [estimación de Azure del 20/12](../../../despliegue/azure.md#presupuesto-de-inicio-pendiente-de-aprobación) de USD 372–411 al mes lo supera. Antes de contratar, recalcular a igual carga y margen. Ajustar la topología o conseguir aprobación explícita de un nuevo límite. Separar costos de IA, WhatsApp y otros proveedores por organización. El trabajo local puede seguir.
+
 ## Datos y contrato
 
 1. **H01.** Inventariar dependencias entre bases antes de elegir dónde se confirma cada operación. Ver [tareas y dependencias de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#back).
-2. **K1.** Publicar en ambos repos el [contrato de exportación, tareas y despliegue](../10-contrato/plan.md), los [errores temporales](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) y [Turnstile](../10-borde-y-bots/plan.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
+2. **K1.** Publicar en ambos repos el [contrato de tareas y despliegue](../10-contrato/plan.md), los [errores temporales](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) y [Turnstile](../10-borde-y-bots/plan.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
 
 Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/` y las de tests de `tests/ArquitecturaBaseMultitenant.<Proyecto>/`. Las de front parten de `../ArquitecturaBaseMutitenantFront/`. Cada tarea incluye su referencia y su prueba dirigida.
 
 ## Infraestructura
 
-[Arranque, copias y nube portable](../10-arranque-y-copias/plan.md) reúne los requisitos de arranque y capacidad. Preparar el migrador antes de promover la imagen.
+[Arranque, copias y nube portable](../10-arranque-y-copias/plan.md) reúne los requisitos de arranque y capacidad. Con autorización, probar primero ICU `es-AR` en servidor de descarte, antes de comprometer la infraestructura de Azure. Reutilizar la evidencia en I1 si el destino es equivalente. Coordinar B11 y H03 con un solo responsable del arranque y del migrador.
 
 ### B11 · Preparar PostgreSQL y RabbitMQ
 
@@ -96,42 +99,14 @@ Ya baja el back hermano y corre `contracts:check` con `persist-credentials: fals
 
 ## Archivos y privacidad
 
-Desde Cuenta una persona solicita sus datos, recibe un correo y descarga el archivo con su propia sesión. El enlace vence a las 48 horas. Ver [contenido y restricciones](../10-contrato/plan.md#contenido-y-preparación) y [estados de pantalla](#tableros-lienzo-v135).
+Al lanzar, Soporte atiende los pedidos de datos propios con el [procedimiento manual](../../../operations/runbook.md). El [autoservicio de Cuenta](exportar-mis-datos.md) queda para después del lanzamiento según KAN-65. Se mantiene B3.
 
 ### B3 · Guardar archivos privados en Azure Blob
 
 Infrastructure/Files: adaptador y opciones de P4, registro explícito/ValidateOnStart, e `IFileStorageStatus` en verdadero con el adaptador (ya existe desde la E18, con `LocalFileStorageStatus`); `LocalFileStore` falla al arrancar fuera de Development y Testing; diario de no confirmados con objetos marcador ([arranque §3.4 y §4](../10-arranque-y-copias/plan.md#34-archivos-en-el-disco-de-una-copia-b3)); versiones sólo Directory.Packages.props Cubrir el borrado condicional por ETag del listado donde corresponda.
 
 - **Referencia.** `Application/Interfaces/Integrations/Files/IFileStore.cs`, `IFileStoreMaintenance.cs` de esa carpeta y `Infrastructure/Files/LocalFileStore.cs`; `Application/Modules/Assistant/Services/AssistantAttachmentService.cs` para subir/confirmar
-- **Prueba.** Suite de contrato común **contra los puertos**, con Local y Azurite: Put/OpenRead/Delete, bytes exactos, keys ajenas/inválidas, confirmación/huérfanos acotados; Asistente sube/lee/borra sin cambio HTTP y nada público; smoke contra cuenta aislada real
-
-### B1 · Recibir la solicitud de exportación
-
-Domain/Legal/DataExport.cs y errores; Application/Services/Legal, modelos/validator/puertos; Infrastructure/Persistence, migración y Api/Controllers/Account/DataExportsController.cs. POST, ownership, estados, idempotencia y fuentes de cuenta/Personal
-
-- **Referencia.** `Application/Services/Roles/RoleService.cs` para validación/OperationLog/UoW; `Api/Controllers/Account/AccountDeletionController.cs` para acceso propio; `Application/Services/Legal/AccountDeletionProcessingService.cs` para fases/scopes; `Domain/Files/PlatformStoredFile.cs` para el archivo de cuenta; `Application/Modules/Forms/Services/FormsAccountDeletionParticipant.cs` para la sección de Formularios
-- **Prueba.** Nuevos DataExportContractTests y DataExportTests: dos cuentas, Consumer/Business, ajeno 404, no datos de empresa, correo Email/Google, sin correo, clave/replay/carrera; clasificación global, capas, acceso y resources
-
-### B2 · Preparar el archivo, avisar y eliminarlo
-
-Preparación por `IMessageQueue`, outbox y señal según [ADR 0083](../../../decisions/0083-transporte-rabbitmq.md). Recuperar por identidad. Fuentes neutrales de Asistente, WhatsApp y Formularios, `AccountNotice`, plantilla de correo, participante de baja y `StoredFiles`.
-
-- **Referencia.** `Application/Interfaces/Integrations/Legal/IAccountDeletionParticipant.cs` para composición; `Infrastructure/Messaging/Email/EmailAccountNoticeChannel.cs` para correo; `Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs` para borrado fuera de UoW; `Application/Models/Auth/NotifyAccountRecovery.cs` con `Application/Services/Auth/AccountRecoveryNoticeService.cs` para el mensaje, e `Infrastructure/BackgroundJobs/AccountRecoverySafetyNetParticipant.cs` con `StartupRecoveryCoordinator.cs` para su rescate
-- **Prueba.** Nuevos DataExportProcessingTests: dos copias, reinicio, archivo parcial, expiración exacta de 48 h, reintentos sin segundo aviso; baja durante preparación/descarga, limpieza fallida durable; módulos apagados, retiro por guardas, teléfono reciclado; SMTP sólo correo
-
-### F1 · Pedir los datos desde Cuenta
-
-`src/areas/personal/account/pages/AccountPage.tsx`, API/estado de exportación y locales es/en. Botón Privacidad, key al abrir operación, 202 sin polling, estados de envío/error y falta de correo con motivo
-
-- **Referencia.** `src/shared/api/useIdempotentMutation.ts`, `src/areas/personal/account/pages/AccountPage.tsx` y `src/shared/ui/ImportantNotice.tsx`
-- **Prueba.** AccountPage.test.tsx: doble clic/red/replay, sin correo/Google, desmontar, 429 sin reenvío automático, error por code, teclado/axe y móvil
-
-### F2 · Descargar desde el enlace del correo
-
-Cuenta procesa query dataExport tras login, descarga autenticada y errores/expiración; limpia estado al cambiar cuenta/acceso
-
-- **Referencia.** `src/shared/api/httpClient.ts` con api.response; patrones de `src/modules/assistant/api/export.ts` y `src/modules/assistant/lib/privateDownload.ts`, con contexto/errores de cuenta y sin importar el módulo; `src/auth/SessionRecovery.tsx` para vuelta a sesión
-- **Prueba.** Nuevos DataExportDownload tests: enlace de correo, sesión ausente/distinta, expired/notReady/503, no guardar tokens/JSON, cancelar stream y revocar object URL, sin descargar un error como archivo
+- **Prueba.** Suite de contrato común **contra los puertos**, con Local y Azurite: Put/OpenRead/Delete, bytes exactos, keys ajenas/inválidas, confirmación/huérfanos acotados; Asistente sube/lee/borra sin cambio HTTP y nada público; prueba en Blob privado aislado en I1. Verificar rechazo de LocalFileStore en producción, cero escrituras locales al fallar el almacenamiento en WhatsApp (KAN-670) y el control de archivos definido con KAN-657
 
 ## Continuidad del servicio
 
@@ -227,6 +202,8 @@ Preparar manual y verificación en paralelo, con recursos aprobados y entorno ai
 
 ### B5 · Documentar y ensayar la operación
 
+Antes de abrir el servicio, asignar canal, responsable y plazo de respuesta para [Soporte manual](../../../operations/runbook.md). Probar el contacto de ingreso en ambos idiomas, incluida la cuenta suspendida. Una dirección de ejemplo impide habilitar ese canal.
+
 Completar [Despliegue](../../../despliegue/azure.md) con los comandos concretos de P1–P8 y responsables: los pasos de Meta de P8 y el dominio de producción en el cliente de Google (orígenes de JavaScript y URI de redirección); configuración, feature identidad/inventarios y fichas afectadas
 
 - **Referencia.** `docs/despliegue/`, `scripts/secretos/verificar.ps1`, `Infrastructure/Persistence/Rls/RuntimeRoleValidator.cs`
@@ -249,7 +226,7 @@ Probar ICU `es-AR` en servidor de descarte según la [lista de arranque](../10-a
 |---|---|
 | Despliegue | Imagen, migrador `mt_owner`, runtime `mt_app`, RLS, dos versiones, conexiones bajo carga, Redis, apagado y avisos en vivo. Ensayar restauración con anillo y objetos, rotación PFX y vuelta a la imagen anterior. Incluir la [verificación híbrida](../../almacenamiento/10-almacenamiento-hibrido/plan.md#despliegue-y-verificación). |
 | Acceso y perímetro | Emisor principal y dos subdominios sin cruce, cookies, TOTP, Google y SMTP. Seguir la [lista de Cloudflare y Turnstile](../10-borde-y-bots/plan.md#5-antes-del-primer-despliegue-i1-y-lanzamiento), incluida la prueba de origen cerrado, IP real, Meta, Google, MCP, límites y ZAP en modo base. Incluir Cloudflare en privacidad al lanzar. |
-| Cuenta y archivos | Pedir exportación, recibir correo sin registrar el enlace, ingresar y descargar JSON. Probar otra cuenta (404), vencimiento a 48 h con reloj aislado, baja concurrente, módulo apagado y Blob real. |
+| Cuenta y archivos | Ensayar el pedido manual con datos ficticios, identidad verificada, intento ajeno, baja concurrente y entrega privada auditable. Validar Blob real con dos copias. |
 | WhatsApp | Probar el código de ingreso, bot, plantilla fuera de ventana y alta embebida de una organización que recibe y responde. Comprobar el [eco desde el teléfono](../../../backlog.md#verificación-de-la-etapa-arreglos-revision) y el nombre del contacto. |
 | Formularios E14–E17 | Probar [publicación](../../../backlog.md#para-después-de-la-etapa-14-formularios), [datos personales en dos zonas](../../../backlog.md#para-después-de-la-etapa-16-datos-de-las-personas) y [baja, reactivación, borrado y copia](../../../backlog.md#para-después-de-la-etapa-17-ciclo-de-vida). |
 | E18–E20 | Comprobar [antivirus, adjunto de 100 MB mientras se piden códigos y aviso 131052](../../../backlog.md#para-después-de-la-etapa-18-fotos-y-documentos), [condiciones y cálculos](../../../backlog.md#para-después-de-la-etapa-19-condiciones-calculos-y-lineas) y [ubicación por WhatsApp](../../../backlog.md#para-después-de-la-etapa-20-cargar-desde-la-web). |
@@ -262,15 +239,15 @@ Sumar los casos manuales y bloqueados del informe del front en `docs/design/capt
 
 - **Código listo.** Revisar los dos repos con las suites completas una vez. Build sin advertencias, tests con Docker, build, lint y tests de front, detectores y contratos. Conservar las guardas de retiro de módulos ya verificadas.
 - **Costos.** Antes de promover la imagen, pasar la [puerta de costos](#puerta-de-costos-en-producción-obligatoria): ningún ticket abierto de KAN-842 sin arreglar o sin descartar por el usuario.
-- **Verificada.** Aplicar `/puerta` y `/recorrido` al corte con la integración de I1. Contrato cruzado, E2E real y galería de Cuenta, tareas y estados cambiados. Corregir con la prueba afectada. Dejar las salidas en `.local/`, tabla final corta y apagar Aspire. Promover el mismo artefacto verificado con cuentas y presupuesto aprobados.
+- **Verificada.** Aplicar `/puerta` y `/recorrido` al corte con la integración de I1. Contrato cruzado, E2E real y galería de tareas y estados cambiados. Corregir con la prueba afectada. Dejar las salidas en `.local/`, tabla final corta y apagar Aspire. Promover el mismo artefacto verificado con cuentas y presupuesto aprobados.
 
 ## Instrucciones para implementar
 
 Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../../../AGENTS.md). Avisar al coordinador antes de publicar cambios contractuales.
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
-- **Back.** Implementar B1–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
-- **Front.** Regenerar tipos tras K1. Cubrir F1–F4, F6–F8 y errores de E10-H. Sesión como prueba de identidad, sin historial nuevo ni URL pública. Usar Cuenta, M-Cuenta, Mensajes y los pares de F8. Presentar solo cambios visuales nuevos.
+- **Back.** Implementar B3–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
+- **Front.** Regenerar tipos tras K1. Cubrir F3, F4, F6–F8 y errores de E10-H. Usar los pares de F8. Presentar solo cambios visuales nuevos.
 
 ## Relación con otras etapas
 
@@ -278,25 +255,8 @@ Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../..
 - **319.** B13 y F8 reutilizan el [calendario J1–J3](../../trabajos-de-fondo/10-mensajeria/plan.md#escala-revisión-y-verificación). B5 documenta y F4 verifica.
 
 - **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.
-- **E8b/E11:** nube sirve al Asistente; exportación respeta autoría y retención del inventario WhatsApp. WhatsApp funciona en producción desde la 10 (P8), y el acceso del alta embebida de producción no vence.
-- **E12–E25.** Operar Formularios, adjuntos de E18 e `IStructured*` ya implementados. Verificar exportación de respuestas propias y aislamiento. F5 pasó a E12.
-
-## Tableros (lienzo v135)
-
-Los aprobó el usuario el 2026-10-20 en `Cuenta` y `M-Cuenta` (front 6bf8ec65), con el recorrido «Pedir mis datos». El correo «Exportación de datos lista» de Mensajes no cambia. Aplicar sus estados y textos con la actualización de F5 para el 429.
-- **Pidiendo:** el botón dice «Pidiendo…» y queda apagado.
-- **202:** aviso verde, «Recibimos tu pedido. Te mandamos tus datos por correo cuando estén listos.».
-- **Sin red:** aviso rojo con «Reintentar» y ✕, «No pudimos conectarnos. Revisá tu conexión.».
-- **429:** aplicar la regla de espera vigente de la base de E12. Conservar el texto del botón deshabilitado y mostrar la espera en el aviso según `docs/rules/errores.md` del front.
-- **400 `EmailRequired`:**
-  - «Exportar» queda apagado, con un ⓘ junto al rótulo; los dos abren el motivo «No podemos mandarte tus datos»;
-  - el motivo dice «Agregá y verificá un correo para recibir tus datos.»;
-  - en qué hacer, ofrece «Agregá un correo en «Cómo entrás»» o «O vinculá tu cuenta de Google», con el botón «Entendido».
-- **Desde el enlace del correo:** el cartel «Descargando tus datos…» y después el aviso verde «Descargamos tus datos.».
-- **Avisos rojos:**
-  - `Expired`: «Este enlace venció. Volvé a pedir tus datos.»;
-  - `NotFound`: «No encontramos esos datos en tu cuenta. Si los pediste con otra, entrá con esa.» (no dice si el pedido existe);
-  - `StorageUnavailable` (503): «No pudimos descargar tus datos. Probá de nuevo.», con «Reintentar».
+- **E8b/E11:** nube sirve al Asistente; la atención manual respeta autoría y retención del inventario WhatsApp. WhatsApp funciona en producción desde la 10 (P8), y el acceso del alta embebida de producción no vence.
+- **E12–E25.** Operar Formularios, adjuntos de E18 e `IStructured*` ya implementados. Verificar aislamiento y autoría de las respuestas propias. F5 pasó a E12.
 
 ## Cambios al contrato
 

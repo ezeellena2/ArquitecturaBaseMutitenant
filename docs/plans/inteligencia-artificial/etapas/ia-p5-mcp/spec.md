@@ -50,7 +50,7 @@ Guardar referencias protegidas a credenciales por titular y destino, método, pe
 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
-| Listar e invocar en /mcp | Integración de organización con alcance vigente o delegación aprobada | Escritura solo como propuesta confirmable | Capacidades locales autorizadas | Lista explícita | Entrada · cliente revocado |
+| Listar e invocar en /mcp | Integración de organización con alcance vigente o delegación aprobada | Delegación personal mediante propuesta confirmable. La integración técnica conserva solo sus escrituras expresamente autorizadas según ADR 0068 | Capacidades locales autorizadas | Lista explícita | Entrada · cliente revocado |
 | Autorizar cliente personal | Persona habilitada o operador propio | Consentimiento y retiro | Sin reporte de tokens | Audiencia específica | Delegación · retorno repetido |
 | Crear y administrar C | mcp.manage o platform.mcp.manage propuesto | Confirmar destino y permisos en pantalla | Metadatos limitados | Nunca republicar terceros | Salida · DNS y sello |
 | Vincular identidad y ejecutar | Titular, asistente asignado y permiso vigente | Consentimiento personal o servicio explícito | Evidencia acotada, sin dataset | Solo salida | Método · vínculo ausente |

@@ -156,7 +156,7 @@ Aprobar mediante una credencial o usar el chat como canal para transferir datos 
 
 ## Cómo se cierra
 
-Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir solicitud tras perder respuesta. Cambiar el público por argumento extra y rechazar. Validar propuesta en chat web, enlace de WhatsApp y reporte sin dimensión empresarial explícita.
+Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir solicitud tras perder respuesta. Cambiar el público por argumento extra y rechazar. Validar el reporte sin dimensión empresarial explícita y AV-09C por canal habilitado. En K0 comprobar P1/P4/P5 y la enmienda de ADR 0068 antes del alta directa en WhatsApp interno. Probar borrador inactivo único tras confirmación, rechazo ante ambigüedad o reenvío y relectura desde Asistente, WhatsApp y MCP personal autorizado. Conservar el enlace al portal mientras falte habilitación y dejar el canal pendiente, sin acreditar acceso directo ni suplirlo con credenciales técnicas.
 
 | Dado | Cuando | Entonces |
 |---|---|---|

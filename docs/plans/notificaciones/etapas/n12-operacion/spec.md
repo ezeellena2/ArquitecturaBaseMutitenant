@@ -50,6 +50,9 @@ Pares aprobados en orden de recorrido · `NT-Resultados` / `M-NT-Resultados` · 
 | `Plat-NT-Operacion` | `/plataforma/comunicaciones/operacion` | `F2` · `NoticeOperationsPage.tsx` |
 | `NT-Detalle-Ejecucion` | `/automatizaciones/resultados/{id}` | `F3` · `AutomationTracePage.tsx` |
 | `Plat-NT-Recuperacion` | `/plataforma/comunicaciones/recuperacion/{id}` | `F4` · `RecoveryChecklistPage.tsx` |
+| `NA-Guardia`, `NA-Alerta` | `/plataforma/comunicaciones/alertas` y `/plataforma/comunicaciones/alertas/{id}` | `F5` · `PlatformAlertRulePage.tsx` |
+| `NA-Incidencias`, `NA-Detalle` | `/automatizaciones/incidencias` y `/automatizaciones/incidencias/{id}` | `F6` · `IncidentCenter.tsx` |
+| `NA-Operacion`, `NA-Operativa` | `/plataforma/comunicaciones/incidencias` y `/plataforma/comunicaciones/incidencias/{id}` | `F6` · `IncidentCenter.tsx` |
 
 Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
 
@@ -72,22 +75,22 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 | `GET /api/platform/notifications/recoveries/{id}` | P · `platform.notifications.operate` | — | 200 verificaciones,estado,version | `GET` |
 | `POST /api/platform/notifications/recoveries/{id}/advance` | P · `platform.notifications.operate` | `phase, scopeRef, trancheRef, generation, evidenceRef, reason, version` | 200 versión | `P` |
 | `GET /api/platform/notifications/operations/{id}/orders/{operationId}` | P · `platform.notifications.operate` | — | 200 fase y estado | `GET` |
-| `GET /api/platform/notifications/alert-rules` | P · `platform.notifications.read` | `state?, after?` | 200 página de reglas | `GET` |
+| `GET /api/platform/notifications/alert-rules` | P · `platform.notifications.read` | `search?, state?, after?` | 200 página de reglas | `GET` |
 | `GET /api/platform/notifications/alert-rules/sources` | P · `platform.notifications.read` | `after?` | 200 señales y operadores disponibles | `GET` |
 | `GET /api/platform/notifications/alert-rules/{id}` | P · `platform.notifications.read` | — | 200 regla y versiones | `GET` |
 | `POST /api/platform/notifications/alert-rules` | P · `platform.notifications.manage` | `sourceRef, name, steps, guardRef, calendar, outcome` | 201 borrador | `P` |
 | `PUT /api/platform/notifications/alert-rules/{id}` | P · `platform.notifications.manage` | `sourceRef, name, steps, guardRef, calendar, outcome, version` | 200 revisión | `P` |
 | `POST /api/platform/notifications/alert-rules/{id}/timeline` | P · `platform.notifications.manage` | `revision, fixtureRef, range, mode` | 200 impactRef, simulación e impacto | `P` |
-| `POST /api/platform/notifications/alert-rules/{id}/submit` | P · `platform.notifications.manage` | `revision, reason, version` | 202 solicitud N4 | `P` |
+| `POST /api/platform/notifications/alert-rules/{id}/submit` | P · `platform.notifications.manage` | `revision, reason, version` | 200 versión y referencia de solicitud N4 | `P` |
 | `POST /api/platform/notifications/alert-rules/{id}/activate` | P · `platform.notifications.manage` | `revision, approvalRef, mode, impactRef?, reason, version` | 200 activa | `P` |
 | `POST /api/platform/notifications/alert-rules/{id}/pause` | P · `platform.notifications.manage` | `reason, version` | 200 pausada | `P` |
 | `POST /api/platform/notifications/alert-rules/{id}/resume` | P · `platform.notifications.manage` | `revision, approvalRef, reason, version` | 200 solo nuevos | `P` |
-| `GET /api/organization/automations/incidents` | B+ · `automations.read` | `from, to, origin?, companyRef?, priority?, owner?, ack?, channel?, state?, after?` | 200 cursor de incidencias | `GET` |
+| `GET /api/organization/automations/incidents` | B+ · `automations.read` | `search?, from, to, origin?, companyRef?, priority?, owner?, ack?, channel?, state?, after?` | 200 cursor de incidencias | `GET` |
 | `GET /api/organization/automations/incidents/{id}` | B+ · `automations.read` | `after?` | 200 detalle, cronología y versión | `GET` |
 | `POST /api/organization/automations/incidents/{id}/assign` | B+ · `automations.incidents.manage` | `assigneeRef, reason, version` | 200 responsable | `H` |
 | `POST /api/organization/automations/incidents/{id}/acknowledge` | B+ · `automations.incidents.manage` | `version` | 200 acuse operativo | `H` |
 | `POST /api/organization/automations/incidents/{id}/resolve` | B+ · `automations.incidents.manage` | `reason, evidenceRef, version` | 200 cierre operativo | `H` |
-| `GET /api/platform/notifications/incidents` | P · `platform.notifications.read` | `from, to, origin?, companyRef?, priority?, owner?, ack?, channel?, state?, after?` | 200 cursor de incidencias | `GET` |
+| `GET /api/platform/notifications/incidents` | P · `platform.notifications.read` | `search?, from, to, origin?, priority?, owner?, ack?, channel?, state?, after?` | 200 cursor de incidencias | `GET` |
 | `GET /api/platform/notifications/incidents/{id}` | P · `platform.notifications.read` | `after?` | 200 detalle, cronología y versión | `GET` |
 | `POST /api/platform/notifications/incidents/{id}/assign` | P · `platform.notifications.operate` | `assigneeRef, reason, version` | 200 responsable | `P` |
 | `POST /api/platform/notifications/incidents/{id}/acknowledge` | P · `platform.notifications.operate` | `version` | 200 acuse operativo | `P` |
@@ -98,6 +101,8 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 Aplicar [D1 y D2](../../reglas-y-avisos.md#centro-de-incidencias). Plataforma usa el evaluador común y su propio registro de señales y guardias sin depender de la instalación de Automations de un cliente. La simulación devuelve impacto D7. Aplicar el sello de N4 antes de activar. Proyectar en la campana exclusiva del operador los avisos vigentes de su guardia a través de la consulta de operaciones, con enlace al detalle autorizado, incluso si son informativos. Una invalidación SSE solo solicita relectura. La señal de error de eliminación de E10 solo origina la alerta opcional autorizada. Las incidencias se consultan desde el Centro por período, origen, prioridad, responsable, acuse, canal y estado. En B2B filtrar por organización, empresa y permiso del origen incluso al totalizar. En Plataforma limitar al perímetro del operador, sin abrir datos de la organización.
 
 Registrar permisos individuales de operación de Plataforma y de gestión B2B en sus catálogos y recursos. Tomar equivale a asignarse. Revalidar al responsable, exigir permiso de reasignación y rechazar una carrera de versión con 409. Leer no acusa. Cerrar exige evidencia y nueva consulta al origen. No resolver el objeto del negocio por cerrar el seguimiento. Ante pérdida de acceso liberar la asignación y ocultar detalle, vínculos y cronología.
+
+En K1 separar la facultad de reasignar de la toma propia. Probar ausencia de esa facultad, incluso con gestión. Solo admitir cierre manual operativo. Una incidencia de negocio se resuelve en origen, con rechazo del cierre manual. Rechazar `companyRef` en Plataforma. Para la asignación exclusiva de empresa completar el contrato E+ con la matriz de N8 antes de habilitar su salida a incidencias. Nunca otorgar permisos generales por una asignación particular.
 
 ### Errores propios
 

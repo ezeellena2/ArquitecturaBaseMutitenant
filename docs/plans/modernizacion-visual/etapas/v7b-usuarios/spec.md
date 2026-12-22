@@ -1,6 +1,6 @@
 # V7B · Usuarios de Organización y navegación de Plataforma
 
-**Estado:** pendiente · spec de implementación V7B.
+**Estado:** en curso · piloto integrado. V7B-INTEGRADO cubre el código y el manual. Queda diferida la verificación con lector en teléfono físico.
 
 ## Qué leer
 
@@ -12,7 +12,7 @@ En los dos tamaños, V2A-Usuarios y V6A-A02 corresponden al listado. V2A-Usuario
 
 ### Aplicación del cierre transversal
 
-La [revisión del piloto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/piloto.md#adopción-pendiente) distingue la primera implementación del resultado requerido. Para aceptar F3 usar las 53 situaciones de composición por tamaño en Genérico y trasladar el comportamiento a las otras tres marcas. Las 29 situaciones base no incluyen los cuatro perfiles de U30 ni M1–M20.
+La [revisión del piloto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/piloto.md#adopción-pendiente) distingue la primera implementación del resultado requerido. Para contrastar F3 usar las 53 situaciones de composición por tamaño en Genérico y trasladar el comportamiento a las otras tres marcas. Las 29 situaciones base no incluyen los cuatro perfiles de U30 ni M1–M20.
 
 - En lectura, nombre e iniciales o Enter abren la consulta con los datos autorizados. Ver detalle ofrece el mismo destino cuando hay menú. Si solo se puede consultar, omitir ⋮. Mantener accesible la ruta directa autorizada. Devolver foco al origen o a la fila vecina si se retiró.
 - En gestión, abrir la sección de edición correspondiente desde el menú. Comprobar acciones en miembro activo, de baja, pendiente de borrado, invitación vigente y vencida. Una invitación sin identificador no se revoca ni se reenvía. Consultar nunca guarda, reenvía ni acepta una propuesta.
