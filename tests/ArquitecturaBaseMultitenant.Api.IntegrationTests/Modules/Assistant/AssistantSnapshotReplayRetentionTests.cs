@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -8,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
@@ -24,6 +28,80 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantSnapshotReplayRetentionTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("consumer", false, false)]
+    [InlineData("business", true, false)]
+    [InlineData("platform", false, false)]
+    [InlineData("platform", true, true)]
+    public async Task Stream_drops_the_whole_batch_at_24_hours_or_when_permission_is_revoked(
+        string access, bool pauseDuringRead, bool revoke)
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync(access);
+        var actor = await AssistantExecutionActorTests.CaptureAsync(session.Client);
+        var key = Guid.NewGuid();
+        var turnId = await CompleteTurnAsync(session, key);
+        var pause = new ReplayPause();
+        var clock = new FakeTimeProvider(session.Host.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        using var replica = session.Replica(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            services.Replace(ServiceDescriptor.Scoped<IUserStatusReader>(provider => new PausedIdentityReader(
+                ActivatorUtilities.CreateInstance<UserStatusReader>(provider), pause)));
+        }));
+        await using var scope = replica.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var current = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+        Assert.True(current.IsSuccess, current.Error.Code);
+        using var entered = services.GetRequiredService<IExecutionActorScope>().Enter(current.Value);
+        var store = services.GetRequiredService<IAssistantDurableRepository>();
+        var binding = await store.GetByKeyAsync(actor.OwnerUserId, actor.Access, key, Ct);
+        Assert.NotNull(binding);
+        clock.SetUtcNow(new DateTimeOffset(binding.CreatedAtUtc.AddHours(24).AddSeconds(-1)));
+        var turns = services.GetRequiredService<IAssistantTurnService>();
+        var live = await turns.ReadAsync(turnId, -1, Ct);
+        Assert.True(live.IsSuccess, live.Error.Code);
+        Assert.Equal("done", live.Value.Frames[^1].Event);
+
+        var expected = revoke ? AccessErrors.WrongCode : AssistantErrors.ConversationNotFoundCode;
+        if (pauseDuringRead)
+        {
+            pause.Armed = true;
+            var pending = turns.ReadAsync(turnId, 0, Ct);
+            try
+            {
+                await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+                if (revoke) await PlatformOperators.GrantAsync(session.Host.Services, actor.OwnerUserId, PlatformOperators.Reduced, Ct);
+                else clock.Advance(TimeSpan.FromSeconds(1));
+            }
+            finally { pause.Resume.TrySetResult(); }
+            Assert.Equal(expected, (await pending).Error.Code);
+        }
+        else clock.Advance(TimeSpan.FromSeconds(1));
+        var denied = await turns.ReadAsync(turnId, -1, Ct);
+        Assert.Equal(expected, denied.Error.Code);
+        if (!revoke)
+        {
+            var row = await services.GetRequiredService<IAssistantTurnRepository>().ReadStreamAsync(actor.OwnerUserId, actor.Access, turnId, Ct);
+            Assert.NotNull(row);
+            Assert.Null(row.Binding);
+        }
+        Assert.NotNull((await store.GetByKeyAsync(actor.OwnerUserId, actor.Access, key, Ct))?.SnapshotJson);
+        Assert.Equal(1, session.Provider.Calls);
+    }
+
+    private static async Task<Guid> CompleteTurnAsync(AssistantTurnTestSession session, Guid key)
+    {
+        var conversation = await session.ConversationAsync();
+        session.Provider.Release();
+        using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), key);
+        using var response = await session.OpenStreamAsync(request, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var turn = (await stream.NextAsync(Ct)).Data.GetProperty("turnId").GetGuid();
+        Assert.Equal("done", (await stream.TerminalAsync(Ct)).Event);
+        return turn;
+    }
 
     [Theory]
     [InlineData(false, false, false)]

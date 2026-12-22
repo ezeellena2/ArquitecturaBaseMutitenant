@@ -48,12 +48,14 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
                 ? AssistantTurnJson.Frame("error", turn.Sequence + 1, new AssistantErrorEventResponse(id, code, id.ToString("N"), null, AssistantFailedStatus.Failed))
                 : AssistantTurnJson.Frame("done", turn.Sequence + 1, snapshot.Result));
         }
-        // Authorization and privacy are checked again after reading content, before returning a frame batch.
-        allowed = await policy.AuthorizeAsync(ct);
-        if (allowed.IsFailure) return allowed.Error;
         var safe = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);
         if (safe.IsFailure) return safe.Error;
         if (!await turns.TurnExistsAsync(Owner, Access, id, ct)) return AssistantErrors.TurnNotFound;
+        // El permiso o la copia pueden vencer durante la lectura. Descartamos también los eventos parciales.
+        allowed = await policy.AuthorizeAsync(ct);
+        if (allowed.IsFailure) return allowed.Error;
+        if (binding.CreatedAtUtc <= AssistantSnapshotRetentionIndex.ContentCutoffUtc(clock.GetUtcNow().UtcDateTime))
+            return AssistantErrors.ConversationNotFound;
         return new AssistantTurnRead(frames, terminal);
     }
     internal async Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct)

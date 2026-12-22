@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 public sealed class AssistantSnapshotRetentionIndex : Entity
 {
     public static TimeSpan ContentLifetime { get; } = TimeSpan.FromHours(24);
+    public static DateTime ContentCutoffUtc(DateTime nowUtc) => nowUtc.Subtract(ContentLifetime);
     private AssistantSnapshotRetentionIndex() { }
     public Guid OperationId { get; private set; }
     public Guid? ScopeTenantId { get; private set; }

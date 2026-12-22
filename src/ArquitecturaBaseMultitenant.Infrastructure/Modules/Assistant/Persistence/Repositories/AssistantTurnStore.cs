@@ -33,7 +33,7 @@ internal abstract class AssistantTurnStore
 /// Las lecturas iguales en la organización y en Plataforma. Las arma sobre las consultas de cada lado: <c>Turns</c> y
 /// <c>Messages</c> llevan el esquema, el dueño y, en la organización, el tenant y el acceso.
 /// </summary>
-internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversation>(ApplicationDbContext db) : AssistantTurnStore
+internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversation>(ApplicationDbContext db, TimeProvider clock) : AssistantTurnStore
     where TTurn : AssistantTurnBase
     where TMessage : AssistantMessageBase
     where TBinding : AssistantDurableOperationBase
@@ -47,7 +47,8 @@ internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversat
 
     public override async Task<AssistantTurnStreamRow?> ReadStreamAsync(Guid owner, Access access, Guid id, CancellationToken ct)
     {
-        var bindings = Bindings(owner, access).Where(row => row.SnapshotJson != null);
+        var cutoffUtc = AssistantSnapshotRetentionIndex.ContentCutoffUtc(clock.GetUtcNow().UtcDateTime);
+        var bindings = Bindings(owner, access).Where(row => row.SnapshotJson != null && row.CreatedAtUtc > cutoffUtc);
         var result = await (from turn in Turns(owner, access).AsNoTracking()
                             join binding in bindings.AsNoTracking()
                                 on new { Id = turn.BindingId, turn.ConversationId } equals new { binding.Id, binding.ConversationId } into matches
@@ -64,14 +65,15 @@ internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversat
                                 turn.AdmissionVersion,
                                 binding.OriginalSnapshotVersion,
                                 Version = (uint?)binding.Version,
+                                CreatedAtUtc = (DateTime?)binding.CreatedAtUtc,
                                 binding.SubjectUserIds,
                                 Snapshot = turn.Status == AssistantTurnStatus.Complete || turn.Status == AssistantTurnStatus.Stopped
                                     || turn.Status == AssistantTurnStatus.Failed ? binding.SnapshotJson : null,
                             }).SingleOrDefaultAsync(ct);
         if (result is null) return null;
         // xmin y la versión original (bigint) se combinan en memoria. Sin vínculo, se conserva el error de conversación.
-        var response = result.Version is { } version
-            ? new AssistantTurnBindingRow(result.OriginalSnapshotVersion ?? version, result.SubjectUserIds, result.Snapshot)
+        var response = result.Version is { } version && result.CreatedAtUtc is { } createdAtUtc
+            ? new AssistantTurnBindingRow(result.OriginalSnapshotVersion ?? version, result.SubjectUserIds, result.Snapshot, createdAtUtc)
             : null;
         return new(result.ConversationId, result.UserMessageId, result.AssistantMessageId, result.Status,
             result.Sequence, result.EventsJson, result.AdmissionVersion, response);

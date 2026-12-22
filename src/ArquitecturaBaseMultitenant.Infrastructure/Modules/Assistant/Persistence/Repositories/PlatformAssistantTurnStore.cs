@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
-internal sealed class PlatformAssistantTurnStore(ApplicationDbContext db, IPlatformAssistantConversationRepository conversations)
-    : AssistantTurnStore<PlatformAssistantTurn, PlatformAssistantMessage, PlatformAssistantDurableOperation, PlatformAssistantConversation>(db)
+internal sealed class PlatformAssistantTurnStore(ApplicationDbContext db, IPlatformAssistantConversationRepository conversations, TimeProvider clock)
+    : AssistantTurnStore<PlatformAssistantTurn, PlatformAssistantMessage, PlatformAssistantDurableOperation, PlatformAssistantConversation>(db, clock)
 {
     public override bool Handles(Access access) => access == Access.Platform;
     protected override IQueryable<PlatformAssistantTurn> Turns(Guid owner, Access access) => Db.Set<PlatformAssistantTurn>().Where(row => Db.Set<PlatformAssistantConversation>().Any(parent => parent.Id == row.ConversationId && parent.OwnerUserId == owner));
