@@ -12,8 +12,8 @@ La **página pública** es la tarjeta de tu organización que ve cualquiera, sin
 
 **Administración** → **Página pública**.
 
-<Frame caption="Revisá la dirección, el estado de publicación y los datos que verán los visitantes.">
-  <img src="/manual/organizacion/img/pagina-publica.jpg" alt="Revisá la dirección, el estado de publicación y los datos que verán los visitantes." />
+<Frame caption="En Borrador podés revisar la página sin mostrarla todavía a los visitantes.">
+  <img src="/manual/organizacion/img/pagina-publica.jpg" alt="Editor en Borrador con Vista previa, dirección guardada, interruptor de publicación apagado y datos de contacto." />
 </Frame>
 
 ## Antes de empezar
@@ -29,13 +29,16 @@ La **página pública** es la tarjeta de tu organización que ve cualquiera, sin
     En **Dirección de la página** escribí la parte que va antes del dominio. Mientras escribís aparece **La dirección está disponible.**, **Esa dirección está reservada.** o **Esa dirección ya está en uso.**
   </Step>
   <Step title="Completá la página">
-    En **Página**: el **Logo** (**Subir imagen**), el **Nombre de la página** y la **Descripción**. En **Contacto**: **Correo de contacto**, **Teléfono**, **Dirección** y **Sitio web**. Con **Vista previa** ves cómo va a quedar.
+    En **Página** completá el **Nombre de la página** y la **Descripción**. Para agregar un logo, tocá **Subir imagen**. En **Contacto** cargá solo los datos que quieras compartir.
+  </Step>
+  <Step title="Revisá el borrador">
+    Tocá **Vista previa** para ver cómo queda la página con lo que acabás de escribir, incluso si todavía no lo guardaste. Si el botón no aparece en el teléfono, abrí **Más acciones** y elegí **Vista previa**. Cerrala para seguir editando.
   </Step>
   <Step title="Guardá">
-    Tocá **Guardar cambios**. Aparece **Guardamos la página.** y el estado queda en **Borrador**.
+    Tocá **Guardar cambios**. Mientras se guarda la página, esperá para editar los campos, cambiar el logo o descartar los cambios. Cuando veas **Guardamos la página.**, podés seguir editando. Si estaba en **Borrador**, sigue en ese estado.
   </Step>
   <Step title="Publicá">
-    En **Publicación**, prendé el interruptor de **Visible en …**. Aparece **Publicamos tu página.** y el estado pasa a **Publicada**. Tocá **Ver página** para abrirla.
+    Revisá la dirección en **Publicación** y prendé el interruptor de **Visible en …**. Se publica la última versión guardada. Si hiciste cambios después de guardar, quedan fuera de la publicación hasta que los guardes. Cuando el estado pase a **Publicada**, tocá **Ver página** para abrirla.
   </Step>
 </Steps>
 
@@ -43,7 +46,7 @@ La **página pública** es la tarjeta de tu organización que ve cualquiera, sin
 
 - **Publicada**: cualquiera la ve en su dirección y aparece en **Empresas**, donde se busca por nombre.
 - Los cambios que guardes con la página publicada se ven enseguida.
-- Para retirarla, apagá el interruptor y confirmá **Despublicar** en **¿Despublicar la página?** Vuelve a **Borrador** y deja de verse. La podés volver a publicar cuando quieras.
+- Para retirarla, apagá el interruptor. Revisá la dirección en **¿Despublicar la página?** y elegí **Cancelar** para dejarla visible o **Despublicar** para volver a **Borrador**. Conservás el contenido guardado.
 
 ## Lo que ve un visitante
 
@@ -58,7 +61,10 @@ La **página pública** es la tarjeta de tu organización que ve cualquiera, sin
     Hasta que guardes una dirección, el interruptor queda trabado y al tocarlo aparece **Página sin dirección**: **Para publicarla, la página necesita una dirección.**
   </Accordion>
   <Accordion title="Cambiar la dirección">
-    La dirección vieja deja de funcionar al guardar la nueva. Avisá a quien tenga el enlace.
+    Mientras editás la dirección de una página publicada, el aviso y **Ver página** siguen usando la dirección guardada. Al guardar la nueva, la anterior deja de funcionar. Avisá a quien tenga el enlace.
+  </Accordion>
+  <Accordion title="Otra persona cambió la página mientras confirmabas">
+    Si la página cambió desde que abriste **¿Despublicar la página?**, tu confirmación no retira la versión nueva. Volvé a abrir el editor y revisá la dirección y el estado antes de decidir.
   </Accordion>
   <Accordion title="Despublicada por la plataforma">
     Si la plataforma la revisó, el estado dice **Despublicada por la plataforma** y no la podés volver a publicar. **Ver el motivo y qué podés hacer** muestra el motivo y los pasos: **Corregí los datos de la página** y **Pedí a la plataforma que la habilite**. Ver [cómo interviene Plataforma](/manual/plataforma/moderacion-y-dominios).
@@ -81,7 +87,11 @@ La **página pública** es la tarjeta de tu organización que ve cualquiera, sin
 
 ## Para probar
 
-Con una organización de prueba, publicá la página y abrí su dirección en una ventana privada: se ve la tarjeta. Buscala en **Empresas**: aparece. Despublicala y repetí las dos cosas: la dirección dice **Esta página no está disponible** y el directorio ya no la muestra.
+1. En una organización de prueba, guardá una página en borrador con la descripción «Abrimos a las 9». Mientras veas **Guardando…**, comprobá que no puedas editar, cambiar el logo, descartar ni volver a guardar. Cuando termine, cambiá la descripción a «Abrimos a las 10» sin guardar. **Vista previa** debe mostrar las 10.
+2. Cerrá la vista previa y publicá. En una ventana privada abrí la dirección guardada. Debe mostrar las 9 y la página debe aparecer en **Empresas**. Guardá los cambios y actualizá la ventana privada. Ahora debe mostrar las 10.
+3. Escribí otra dirección sin guardar. Comprobá que **Ver página** siga abriendo la anterior. Descartá los cambios, apagá el interruptor y cancelá la confirmación. La página tiene que seguir visible.
+4. Abrí el editor en dos pestañas. En la primera, dejá abierta la confirmación de retiro. En la segunda, guardá otra dirección disponible. Confirmá en la primera. Debe aparecer un aviso de conflicto y la nueva dirección debe seguir publicada.
+5. Desde la pestaña actualizada, revisá la nueva dirección y confirmá **Despublicar**. En la ventana privada, al recargar esa dirección debe aparecer **Esta página no está disponible**. La página ya no debe aparecer en **Empresas**.
 
 ## Seguí con
 
