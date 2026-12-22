@@ -13,7 +13,7 @@ JP0–JP7 desglosan la misma entrega de E10. La implementación local espera H01
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo actual](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). Cotejar altas y bajas al comenzar. | Revisión estática |
-| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 jobs. Cotejar la matriz con los tableros al iniciar JP2. | ½–1 día |
+| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Falta validar los ajustes visuales. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
 | JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
