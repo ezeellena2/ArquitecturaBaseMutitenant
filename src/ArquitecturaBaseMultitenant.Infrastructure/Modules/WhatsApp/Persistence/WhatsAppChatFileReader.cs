@@ -38,10 +38,10 @@ internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITena
         var messages = context.Set<WhatsAppChatMessage>().AsNoTracking()
             .Where(message => message.TenantId == tenantId && message.ChatId == target.ResourceId);
         return await (from chat in BusinessChats(target.ResourceId)
-                join file in StoredLinks(files, target) on chat.Id equals file.ChatId
-                join message in messages on file.MessageId equals message.Id
-                where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
-                select (WhatsAppInbox?)chat.Inbox).SingleOrDefaultAsync(ct);
+                      join file in StoredLinks(files, target) on chat.Id equals file.ChatId
+                      join message in messages on file.MessageId equals message.Id
+                      where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
+                      select (WhatsAppInbox?)chat.Inbox).SingleOrDefaultAsync(ct);
     }
 
     public async Task<bool> ExistsPlatformLinkAsync(StoredFileReadTarget target, CancellationToken ct)
@@ -51,10 +51,10 @@ internal sealed class WhatsAppChatFileReader(ApplicationDbContext context, ITena
         var messages = context.Set<PlatformWhatsAppChatMessage>().AsNoTracking()
             .Where(message => message.ChatId == target.ResourceId);
         return await (from chat in PlatformChats(target.ResourceId)
-                join file in StoredLinks(files, target) on chat.Id equals file.ChatId
-                join message in messages on file.MessageId equals message.Id
-                where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
-                select chat.Id).AnyAsync(ct);
+                      join file in StoredLinks(files, target) on chat.Id equals file.ChatId
+                      join message in messages on file.MessageId equals message.Id
+                      where chat.ChannelId == target.ParentId && file.CreatedAtUtc > cutoffUtc && message.CreatedAtUtc > cutoffUtc
+                      select chat.Id).AnyAsync(ct);
     }
 
     private IQueryable<WhatsAppChat> BusinessChats(Guid chatId)
