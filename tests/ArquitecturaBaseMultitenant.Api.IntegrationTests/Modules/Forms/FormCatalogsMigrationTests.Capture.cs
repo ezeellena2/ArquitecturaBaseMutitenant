@@ -146,12 +146,23 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(0L, await InTenantAsync(isolated, tenant, """SELECT count(*) FROM tenant."FormCatalogHistoryKeys" """, tenant, ct));
     }
 
+    public static TheoryData<string, bool> LegacyWriters
+    {
+        get
+        {
+            var cases = new TheoryData<string, bool>();
+            foreach (var origin in new[] { "draft", "suggestion", "version", "rule", "source", "person", "value", "row", "import" })
+            {
+                cases.Add(origin, false);
+                cases.Add(origin, true);
+            }
+            return cases;
+        }
+    }
+
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task Catalog_capture_serializes_a_legacy_writer_and_a_physical_delete(bool suggestion, bool deleteFirst)
+    [MemberData(nameof(LegacyWriters))]
+    public async Task Catalog_capture_serializes_a_legacy_writer_and_a_physical_delete(string origin, bool deleteFirst)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var isolated = ApiFactory.ForSchemaMigration();
@@ -164,6 +175,9 @@ public sealed partial class FormCatalogsMigrationTests
             VALUES (@tenant, gen_random_uuid(), now(), 'Origen', 'ORI', 'Both', '{"questions":[]}') RETURNING 1;
             """, id, ct);
 
+        if (origin is "value" or "row")
+            await InTenantAsync(isolated, tenant, LegacyAnswer, id, ct);
+        Assert.Equal(0L, await InTenantAsync(isolated, tenant, HistoryCount, id, ct));
         await using var first = new NpgsqlConnection(isolated.RuntimeConnectionString);
         await using var second = new NpgsqlConnection(isolated.RuntimeConnectionString);
         foreach (var connection in new[] { first, second })
@@ -177,7 +191,7 @@ public sealed partial class FormCatalogsMigrationTests
         await using var lookup = new NpgsqlCommand("""SELECT "Id" FROM tenant."FormCatalogItems" WHERE "CatalogId" = @id""", first);
         lookup.Parameters.AddWithValue("id", id);
         var option = Assert.IsType<Guid>(await lookup.ExecuteScalarAsync(ct));
-        var write = suggestion ? LegacySuggestion : LegacyDraft;
+        var write = LegacyWrite(origin);
         await using var holder = new NpgsqlCommand(deleteFirst ? DeleteCatalog : write, first);
         await using var contender = new NpgsqlCommand(deleteFirst ? write : DeleteCatalog, second);
         foreach (var command in new[] { holder, contender })
@@ -211,4 +225,62 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(deleteFirst ? 0L : 1L, await InTenantAsync(isolated, tenant,
             """SELECT count(*) FROM tenant."FormCatalogItems" WHERE "CatalogId" = @id""", id, ct));
     }
+
+    // La respuesta existe antes de la carrera, pero aún no tiene valores de catálogo.
+    private const string LegacyAnswer = """
+        WITH version AS (
+            INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions",
+                "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
+            SELECT gen_random_uuid(), @tenant, "Id", 1, 'Anterior', 'Both', '[]', 'Enviar', 'hash', now(), gen_random_uuid()
+            FROM tenant."FormDefinitions" WHERE "TenantId" = @tenant AND "Prefix" = 'ORI' RETURNING "DefinitionId", "Id"
+        )
+        INSERT INTO tenant."FormRecords" ("TenantId", "Id", "DefinitionId", "VersionId", "Number", "SourceKey", "Channel",
+            "RespondentKind", "RespondentCompanyIds", "SubmittedAtUtc", "CreatedAtUtc")
+        SELECT @tenant, gen_random_uuid(), "DefinitionId", "Id", 1, 'web:test', 'web', 'Member', ARRAY[]::uuid[], now(), now()
+        FROM version RETURNING 1
+        """;
+
+    private static string LegacyWrite(string origin) => origin switch
+    {
+        "draft" => LegacyDraft,
+        "suggestion" => LegacySuggestion,
+        "version" => """
+            INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions",
+                "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
+            SELECT gen_random_uuid(), @tenant, "Id", 1, 'Anterior', 'Both', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid)),
+                'Enviar', 'hash', now(), gen_random_uuid() FROM tenant."FormDefinitions" WHERE "TenantId" = @tenant AND "Prefix" = 'ORI'
+            """,
+        "rule" => """
+            INSERT INTO tenant."FormRuleSets" ("Id", "TenantId", "DefinitionId", "Revision", "Rules", "Questions", "CreatedAtUtc", "CreatedByUserId")
+            SELECT gen_random_uuid(), @tenant, "Id", 1, jsonb_build_array(jsonb_build_object('selectedOptions',
+                jsonb_build_array(jsonb_build_object('id', @option::uuid)))), '[]', now(), gen_random_uuid()
+            FROM tenant."FormDefinitions" WHERE "TenantId" = @tenant AND "Prefix" = 'ORI'
+            """,
+        "source" => """
+            INSERT INTO tenant."FormCatalogs" ("TenantId", "Id", "Name", "Source", "ValueType", "IsActive", "CreatedAtUtc", "FieldsJson")
+            VALUES (@tenant, gen_random_uuid(), 'Dependiente', 'Manual', 'Text', true, now(),
+                jsonb_build_array(jsonb_build_object('sourceCatalogId', @id::uuid, 'isActive', false)))
+            """,
+        "person" => """
+            INSERT INTO tenant."FormPersonDataDefinitions" ("Id", "TenantId", "CreatedAtUtc", "Name", "NameNormalized",
+                "Key", "Type", "CatalogId", "Position", "IsActive")
+            VALUES (gen_random_uuid(), @tenant, now(), 'Zona', 'ZONA', 'zona', 'Catalog', @id, 0, false)
+            """,
+        "value" => """
+            INSERT INTO tenant."FormRecordValues" ("TenantId", "RecordId", "FieldId", "Position", "Type", "CatalogId", "ChoiceId", "ChoiceLabel")
+            SELECT @tenant, "Id", gen_random_uuid(), 0, 'Choice', @id, @option, 'Chico' FROM tenant."FormRecords"
+            WHERE "TenantId" = @tenant AND "SourceKey" = 'web:test'
+            """,
+        "row" => """
+            INSERT INTO tenant."FormRecordRowValues" ("TenantId", "RecordId", "BlockFieldId", "RowPosition", "FieldId", "Type",
+                "CatalogId", "ChoiceId", "ChoiceLabel")
+            SELECT @tenant, "Id", gen_random_uuid(), 0, gen_random_uuid(), 'Choice', @id, @option, 'Chico' FROM tenant."FormRecords"
+            WHERE "TenantId" = @tenant AND "SourceKey" = 'web:test'
+            """,
+        "import" => """
+            INSERT INTO tenant."FormAuthoringOutcomes" ("TenantId", "ProposalId", "CreatedId", "Kind", "TurnId", "Provenance")
+            VALUES (@tenant, gen_random_uuid(), @id, 'CatalogImport', gen_random_uuid(), '{}')
+            """,
+        _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+    };
 }
