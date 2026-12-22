@@ -31,5 +31,6 @@ Para identificar qué corre hoy, consultá el [inventario de trabajos](../../arc
 - [Job 19 · Retención del Asistente](10-tareas-de-plataforma/job-19-retencion-del-asistente.md)
 - [Job 20 · Copias temporales del Asistente](10-tareas-de-plataforma/job-20-copias-temporales-del-asistente.md)
 - [Retención del transporte](10-tareas-de-plataforma/retencion-del-transporte.md)
+- [Panel de Plataforma · Cotejo de las vistas de los 20 trabajos](10-tareas-de-plataforma/jp1-cotejo-de-tableros.md)
 
 [Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)
