@@ -149,6 +149,28 @@ public sealed partial class BackgroundSchemaGrantsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Runtime_role_accepts_retired_wolverine_tables_but_requires_routing_permissions()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        await using var admin = new NpgsqlConnection(app.AdminConnectionString);
+        await admin.OpenAsync(ct);
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "despliegue", "retirar-wolverine-local.sql"), ct);
+        await using var retire = new NpgsqlCommand(script, admin);
+        await retire.ExecuteNonQueryAsync(ct);
+
+        await RuntimeRoleValidator.ValidateAsync(app.RuntimeConnectionString, ct);
+
+        await using var revoke = new NpgsqlCommand(
+            "REVOKE EXECUTE ON FUNCTION messaging.route_message(text,text,uuid,bytea,interval) FROM mt_app", admin);
+        await revoke.ExecuteNonQueryAsync(ct);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            RuntimeRoleValidator.ValidateAsync(app.RuntimeConnectionString, ct));
+        Assert.Contains("background_schema_grants", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Hangfire_storage_comes_from_di_without_global_current_or_server_in_testing()
     {
         var firstStorage = factory.Services.GetRequiredService<JobStorage>();

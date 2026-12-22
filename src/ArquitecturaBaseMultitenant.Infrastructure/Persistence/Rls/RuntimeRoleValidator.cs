@@ -5,6 +5,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 /// <summary>Falla al arrancar si la conexión operativa puede saltear RLS, usa otra collation o carece de los esquemas de fondo.</summary>
 public static class RuntimeRoleValidator
 {
+    // Al retirar Wolverine, messaging conserva las funciones de RabbitMQ aunque ya no tenga tablas.
+    private const string MissingRoutingGrants = """
+        EXISTS (
+            SELECT 1 FROM (VALUES
+                ('messaging.route_files(uuid[],uuid,interval)'),
+                ('messaging.can_rescue_file(uuid,uuid)'),
+                ('messaging.route_message(text,text,uuid,bytea,interval)'),
+                ('messaging.hold_turn(text,text,uuid,integer,uuid,text,interval,interval)'),
+                ('messaging.has_work_signal(text,uuid)')
+            ) AS required(signature)
+            WHERE has_function_privilege(to_regprocedure(required.signature), 'EXECUTE') IS NOT TRUE)
+        """;
+
     private static readonly string[] RequiredBackgroundSchemas =
     [
         Scheduling.HangfireSchemaInstaller.SchemaName,
@@ -17,7 +30,7 @@ public static class RuntimeRoleValidator
 
         await using var connection = DatabaseConnections.ForRoleValidation(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("""
+        await using var command = new NpgsqlCommand($"""
             SELECT r.rolname, r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole,
                    d.datdba = r.oid, d.datlocprovider::text, d.datlocale,
                    pg_has_role(current_user, 'mt_owner', 'MEMBER'),
@@ -36,9 +49,9 @@ public static class RuntimeRoleValidator
                            LEFT JOIN pg_namespace n ON n.nspname = s.name
                            WHERE n.oid IS NULL
                               OR NOT has_schema_privilege(r.oid, n.oid, 'USAGE')
-                              OR NOT EXISTS (
-                                  SELECT 1 FROM pg_class c
-                                  WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'p'))
+                              OR (NOT EXISTS (SELECT 1 FROM pg_class c
+                                              WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'p'))
+                                  AND (s.name <> 'messaging' OR {MissingRoutingGrants}))
                               OR EXISTS (
                                   SELECT 1 FROM pg_class c
                                   WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'p')
