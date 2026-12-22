@@ -100,6 +100,8 @@
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- ASP.NET Core: GHSA-r955-8q5j-3h83, GHSA-7hqp-7c5m-4vq6 y GHSA-c399-9853-6jmj. -->
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.13" />
+    <!-- Aspire AppHost: GHSA-r5w3-c3gf-w53h. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- Hangfire.Core: GHSA-5crp-9r3c-p9vr. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
