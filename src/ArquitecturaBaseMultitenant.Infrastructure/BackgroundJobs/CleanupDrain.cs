@@ -23,7 +23,7 @@ internal static class CleanupDrain
         TimeProvider clock,
         IReadOnlyCollection<CleanupLane> lanes,
         CancellationToken cancellationToken,
-        Action<Exception>? onFailure = null)
+        Action<Exception>? onFailure = null, TimeSpan? budget = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(lanes);
@@ -36,7 +36,7 @@ internal static class CleanupDrain
             foreach (var lane in pending)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!firstPass && clock.GetElapsedTime(started) >= Budget) return false;
+                if (!firstPass && clock.GetElapsedTime(started) >= (budget ?? Budget)) return false;
                 try
                 {
                     if (await lane(cancellationToken)) remaining.Add(lane);

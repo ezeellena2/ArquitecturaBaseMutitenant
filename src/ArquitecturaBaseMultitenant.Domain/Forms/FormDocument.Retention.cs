@@ -7,13 +7,14 @@ public sealed partial class FormDocument
 
     public bool Expire(DateTime proposedBeforeUtc, DateTime nowUtc, int expiryDays)
     {
-        if (State != FormDocumentState.Proposed || ExpiresAtUtc is not { } expires || expires > proposedBeforeUtc)
+        if (RecordId is not null || State != FormDocumentState.Proposed || ExpiresAtUtc is not { } expires || expires > proposedBeforeUtc)
             return false;
 
         State = FormDocumentState.Discarded;
         DiscardReason = FormDocumentDiscardReason.Expired;
         DiscardedExpiryDays = expiryDays;
-        DeleteAtUtc = nowUtc.AddDays(FormDocumentLimits.Defaults.DiscardedRetentionDays);
+        DeleteAtUtc = expires.AddDays(expiryDays - FormDocumentLimits.Defaults.ProposedExpiryDays
+            + FormDocumentLimits.Defaults.DiscardedRetentionDays);
         LastChangedAtUtc = nowUtc;
         return true;
     }

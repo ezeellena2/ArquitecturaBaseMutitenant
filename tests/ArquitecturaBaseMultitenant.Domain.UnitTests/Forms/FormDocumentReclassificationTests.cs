@@ -8,6 +8,23 @@ public sealed class FormDocumentReclassificationTests
     private static readonly DateTime Now = new(2026, 12, 12, 16, 0, 0, DateTimeKind.Utc);
     private static readonly FormDocumentLimits Limits = FormDocumentLimits.Defaults;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reopening_cancels_the_previous_extraction(bool afterCleanup)
+    {
+        var document = Proposed();
+        var operation = document.PlanReclassification(Now.AddMinutes(1), Limits).Value;
+        var expiry = document.ExpiresAtUtc!.Value;
+        if (afterCleanup) Assert.True(document.Expire(expiry, expiry, Limits.ProposedExpiryDays));
+
+        Assert.True(document.Reopen(expiry.AddMinutes(1), Limits).IsSuccess);
+        Assert.False(document.CompleteReclassification(operation, Guid.NewGuid(), Guid.NewGuid(), "obsolete",
+            expiry.AddMinutes(2), Limits, null, null, null));
+        Assert.Null(document.ExtractionOperationId);
+        Assert.Equal("first proposal", document.Proposed);
+    }
+
     [Fact]
     public void A_new_form_reuses_the_original_read_and_replaces_the_proposal_only_after_extraction()
     {

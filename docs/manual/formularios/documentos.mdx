@@ -43,7 +43,7 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
 
 <AccordionGroup>
   <Accordion title="Los estados">
-    **Recibido**: llegó y se está preparando. **Propuesto**: hay datos para revisar. **Sin clasificar**: no se reconoció el formulario. **Cargado** y **Cargada automáticamente**: ya hay una respuesta. **Descartado**: lo descartaron o venció sin revisión.
+    **Recibido**: llegó y se está preparando. **Propuesto**: hay datos para revisar. **Sin clasificar**: no se reconoció el formulario. **Cargado** y **Cargada automáticamente**: ya hay una respuesta. **Descartado** indica un descarte manual. **Venció** indica que se agotó el tiempo de revisión.
   </Accordion>
   <Accordion title="Repetidos">
     **¿Pasarlo igual?** avisa que ya hay una respuesta con los mismos datos («Ya está cargado en N desde el …»). Abrí esa respuesta antes de tocar **Pasar igual**.
@@ -55,7 +55,9 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
     En uno **Sin clasificar**, **Armar formulario con la IA** propone un formulario nuevo o una plantilla parecida (**Usar la plantilla** o **Armar igual con la IA**). **Crear borrador** lo deja para que lo revises y publiques. Necesitás también **Diseñar formularios**.
   </Accordion>
   <Accordion title="Los plazos">
-    Los propuestos que nadie revisa vencen, y los descartados se borran pasado un plazo. Los fija [Configuración de Formularios](/manual/formularios/configuracion).
+    Una propuesta vencida figura como **Venció**. El plazo para conservar el original cuenta desde el vencimiento de la propuesta o desde el descarte manual. Mientras dure ese plazo, podés elegir **Volver a abrir** en la bandeja o pedírselo al Asistente y confirmar. Reabrir inicia otra revisión sin repetir la lectura con IA ni crear una respuesta.
+
+    Al terminar la conservación, el documento deja de aparecer y ya no se puede descargar ni reabrir, aunque la limpieza siga pendiente. Consultá los plazos en [Configuración de Formularios](/manual/formularios/configuracion).
   </Accordion>
   <Accordion title="Planillas de Excel">
     Cada planilla admite hasta 50 operaciones. El total declarado por una tabla de Excel queda fuera del conteo, incluso si hay una nota numérica al costado. Si otra tabla tiene una operación en esa misma fila, podés usarla al elegir la columna de esa tabla.
@@ -81,6 +83,8 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
 3. Repetí con 50 cobros y un **1** en C52 junto al total. Se aceptan los 50 cobros. Con 51 cobros reales se supera el límite.
 4. En el ejemplo de dos cobros, dejá B4 vacía en la fila de totales y agregá otra tabla con un **Monto** de **60** en la fila 4. Al elegir **Importe** aparecen solo las filas 2 y 3. Al elegir **Monto** se incluye el **60**.
 5. En una hoja sin tabla, sumá los dos cobros en B4 con `SUM(B2,B3)` o `ROUND(SUM(B2:B3),2)`. Los dos cobros siguen válidos y el resultado de **300** queda **Para revisar**.
+
+6. Abrí una propuesta vencida que aún se conserva. Confirmá la reapertura y verificá que vuelve a revisión sin crear una respuesta. Probá con otra al vencer la conservación. Deja de aparecer y el enlace anterior de descarga ya no sirve.
 
 ## Seguí con
 

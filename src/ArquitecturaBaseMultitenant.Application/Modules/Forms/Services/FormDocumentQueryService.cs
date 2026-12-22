@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormDocumentQueryService(IFormDocumentReader reader, IRequestValidator validator,
     FormRecordQueryResolver records, FormRecordFiltersPolicy filters, IStructuredContactSource contacts,
-    IStructuredInboxAccess access, FormDocumentDetailBuilder detail, FormSettingsResolver settings, TimeProvider clock,
+    IStructuredInboxAccess access, FormDocumentDetailBuilder detail, TimeProvider clock,
     ILogger<FormDocumentQueryService> logger)
     : IFormDocumentQueryService
 {
@@ -28,8 +28,7 @@ internal sealed class FormDocumentQueryService(IFormDocumentReader reader, IRequ
                 && await access.CanAttendAsync(StructuredConversationInbox.Customers, ct);
             var internalInbox = page.Items.Any(row => row.Inbox == FormDocumentInbox.Internal)
                 && await access.CanAttendAsync(StructuredConversationInbox.Internal, ct);
-            var limits = await settings.EffectiveDocumentLimitsAsync(ct);
-            return page.Map(row => ToResponse(row, row.Inbox == FormDocumentInbox.Customers ? customers : internalInbox, limits));
+            return page.Map(row => ToResponse(row, row.Inbox == FormDocumentInbox.Customers ? customers : internalInbox));
         });
 
     public Task<Result<FormDocumentFacetsResponse>> CountAsync(FormDocumentSearchRequest request, CancellationToken ct) =>
@@ -54,8 +53,7 @@ internal sealed class FormDocumentQueryService(IFormDocumentReader reader, IRequ
             if (await reader.FindAsync(id, names, ct) is not { } row) return FormDocumentErrors.NotFound;
             var inbox = row.Row.Inbox == FormDocumentInbox.Customers ? StructuredConversationInbox.Customers : StructuredConversationInbox.Internal;
             var canReview = await access.CanAttendAsync(inbox, ct);
-            var limits = await settings.EffectiveDocumentLimitsAsync(ct);
-            return await detail.BuildAsync(row, ToResponse(row.Row, canReview, limits), ct);
+            return await detail.BuildAsync(row, ToResponse(row.Row, canReview), ct);
         });
 
     public Task<Result<Guid>> FindFileIdAsync(Guid id, CancellationToken ct) => OperationLog.RunAsync<Guid>(logger, clock,
@@ -77,7 +75,7 @@ internal sealed class FormDocumentQueryService(IFormDocumentReader reader, IRequ
             await contacts.IsAvailableAsync(ct));
     }
 
-    private static FormDocumentRowResponse ToResponse(FormDocumentListRow row, bool canReview, FormDocumentLimits limits)
+    private static FormDocumentRowResponse ToResponse(FormDocumentListRow row, bool canReview)
     {
         var record = row.RecordId is { } id && row.RecordDefinitionId is { } definition && row.RecordPrefix is { } prefix
             && row.RecordNumber is { } number && row.RecordSubmittedAtUtc is { } submitted
@@ -86,12 +84,9 @@ internal sealed class FormDocumentQueryService(IFormDocumentReader reader, IRequ
         var company = row.CompanyId is { } companyId && row.CompanyName is { } name
             ? new FormRecordCompanyResponse(companyId, name)
             : null;
-        var days = FormDocumentLimits.Defaults;
-        var deleteAt = row.DeleteAtUtc?.AddDays(limits.DiscardedRetentionDays - days.DiscardedRetentionDays);
-        var expiresAt = row.ExpiresAtUtc?.AddDays(limits.ProposedExpiryDays - days.ProposedExpiryDays);
         return new FormDocumentRowResponse(row.Id, row.FileName, row.MediaType, row.FormName,
             new(row.SenderKind, row.SenderId, row.SenderName), row.ReceivedAtUtc, row.State,
-            FormDocumentDetailBuilder.Summary(row.ReviewedValues ?? row.Proposed), record, deleteAt, expiresAt, company,
+            FormDocumentDetailBuilder.Summary(row.ReviewedValues ?? row.Proposed), record, row.DeleteAtUtc, row.ExpiresAtUtc, company,
             row.UnreadReason, row.DiscardReason, row.DiscardReason == FormDocumentDiscardReason.Expired ? row.DiscardedExpiryDays : null,
             canReview, row.Version);
     }

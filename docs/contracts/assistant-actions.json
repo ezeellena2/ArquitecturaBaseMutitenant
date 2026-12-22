@@ -373,6 +373,25 @@
       "fields": []
     },
     {
+      "id": "formdocuments.reopen",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formrecords.read"
+      },
+      "module": "forms",
+      "saveRoute": "POST api/organization/forms/documents/{id}/reopen",
+      "confirmation": "dialog",
+      "screen": "formDocuments",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/documents/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "formpersondata.create",
       "version": 1,
       "kind": "create",
