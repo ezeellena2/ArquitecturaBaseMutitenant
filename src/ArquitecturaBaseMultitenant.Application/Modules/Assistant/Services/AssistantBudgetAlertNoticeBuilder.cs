@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// organización, el mes del tope y el enlace al uso o, con el tope propio alcanzado, a la configuración.
 /// </summary>
 internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owners, IPlatformSettingsReader settings,
-    IUserRepository users, UserCultureResolver cultures, ITenantReader tenants, IAssistantFinanceRepository finance,
+    IUserRepository users, UserCultureResolver cultures, ITenantReader tenants, ITenantFeatureReader features,
     IPublicOrigin origin)
 {
     private const string OrganizationUsage = "org/asistente/uso";
@@ -22,8 +23,9 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
 
     /// <summary>Sin destinatarios devuelve una lista vacía y el aviso queda pendiente.</summary>
     internal async Task<IReadOnlyList<(Guid? UserId, AssistantBudgetAlertNotice Notice)>> BuildAsync(AssistantBudgetAlert alert,
-        CancellationToken ct)
+        AssistantBudgetMonth month, DateTime nowUtc, CancellationToken ct)
     {
+        if (!await IsActiveAsync(alert, month, nowUtc, ct)) return [];
         var recipients = new List<(Guid? UserId, string Address, string? Name, string Culture, string Zone)>();
         if (alert.Funding == AssistantKeyFunding.OwnKey)
         {
@@ -37,8 +39,6 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
             recipients.Add((null, support.Value, null, profile.Culture.Name, TimeZoneInfo.Utc.Id));
         }
         if (recipients.Count == 0) return [];
-        var month = await finance.GetMonthAsync(alert.MonthId, ct)
-            ?? throw new InvalidOperationException("The budget alert has no month.");
         // El mes manda: con dos versiones a la vez, la vieja cierra un turno Personal que admitió la nueva y anota el aviso
         // como de la organización del espacio personal, sin el alcance que no conoce (ADR 0060).
         var isPersonal = month.Scope == AssistantBudgetScope.Personal || alert.Scope == AssistantBudgetScope.Personal;
@@ -58,4 +58,19 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
             recipient.Zone)
         { Scope = scope }))];
     }
+
+    internal async Task<bool> IsActiveAsync(AssistantBudgetAlert alert, AssistantBudgetMonth month, DateTime nowUtc, CancellationToken ct)
+    {
+        if (nowUtc < month.StartUtc || nowUtc >= month.EndUtc || alert.ExpiredAtUtc != null) return false;
+        if (month.Scope == AssistantBudgetScope.Personal) return alert.Funding == AssistantKeyFunding.PlatformKey;
+        return alert.Scope == AssistantBudgetScope.Business && month.OrganizationId == alert.OrganizationId
+            && await tenants.FindByIdAsync(alert.OrganizationId, ct) is { Kind: TenantKind.Business, Status: TenantStatus.Active }
+            && TenantFeatureRow.IsModuleEnabled(await features.ListAsync(alert.OrganizationId, ct), AssistantFeature.Key, false, nowUtc);
+    }
+
+    internal async Task<bool> StillEligibleAsync(Guid organizationId, Guid? userId, string address, CancellationToken ct) =>
+        userId is { } owner
+            ? (await owners.ListActiveVerifiedEmailRecipientsAsync(organizationId, ct))
+                .Any(row => row.UserId == owner && row.Email.Value == address)
+            : (await settings.FindAsync(ct))?.SupportEmail?.Value == address;
 }

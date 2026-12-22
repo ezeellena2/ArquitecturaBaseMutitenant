@@ -153,9 +153,9 @@ public static class AssistantModule
         services.AddScoped<AssistantQuotaDayResolver>();
         services.AddScoped<AssistantRequestTimeBuilder>();
         services.AddScoped<AssistantUsageWriter>();
-        services.AddScoped<AssistantBudgetAlertNoticeBuilder>();
-        services.AddScoped<AssistantBudgetNotifier>();
-        services.AddScoped<IAssistantBudgetAlertService, AssistantBudgetAlertService>();
+        AddBudgetAlerts(services);
+        services.AddScoped<IEmailDispatchPolicy, AssistantBudgetDeliveryPolicy>();
+        services.AddScoped<IOutboxDeliveryObserver, AssistantBudgetDeliveryPolicy>();
         services.AddScoped<IAssistantUsageFinalizer>(provider => provider.GetRequiredService<AssistantUsageWriter>());
         services.AddScoped<IAssistantConfigurationPolicy, AssistantConfigurationPolicy>();
         services.AddScoped<AssistantConnectionPolicy>();
@@ -176,5 +176,13 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
         services.AddScoped<AssistantTurnQueueGuard>();
+    }
+
+    private static void AddBudgetAlerts(IServiceCollection services)
+    {
+        services.AddScoped<AssistantBudgetAlertNoticeBuilder>();
+        services.AddScoped<AssistantBudgetNotifier>();
+        services.AddScoped<IAssistantBudgetAlertService, AssistantBudgetAlertService>();
+        services.AddScoped<IOutboxRetentionParticipant, AssistantBudgetDeliveryPolicy>();
     }
 }

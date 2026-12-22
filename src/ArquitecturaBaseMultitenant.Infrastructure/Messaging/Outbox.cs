@@ -42,7 +42,7 @@ internal sealed class Outbox(
 
         var orderingKey = options.Destination is null ? null : orderingKeys.Hash(channel, options.Destination);
         var encryptedPayload = protector.Protect(payload);
-        var tenantId = options.TenantId ?? (tenantContext?.TenantId is { } active && active != Guid.Empty ? active : null);
+        var tenantId = options.TenantId ?? (!options.SuppressAmbientTenant && tenantContext?.TenantId is { } active && active != Guid.Empty ? active : null);
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var message = options.ContinuationOf is { } originalId
             ? Continue(originalId, channel, orderingKey, tenantId, encryptedPayload, nowUtc, discardAfterUtc)

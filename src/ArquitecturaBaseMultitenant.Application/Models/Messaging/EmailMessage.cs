@@ -25,6 +25,9 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? NoticeRecordId { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DispatchPolicy { get; init; }
+
     public override string ToString() => "EmailMessage [redacted]";
 }
 

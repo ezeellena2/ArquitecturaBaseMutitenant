@@ -146,6 +146,22 @@ public sealed class EmailDeliveryTests
     }
 
     [Fact]
+    public async Task A_protected_message_requires_an_id_and_a_registered_dispatch_policy()
+    {
+        var transport = new CapturingEmailTransport();
+        var sender = new EmailChannelSender(transport);
+        var message = new EmailMessage("recipient@example.test", "Subject", "<b>Body</b>", "Body")
+        {
+            DispatchPolicy = "missing",
+        };
+
+        var receipt = await sender.SendWithReceiptAsync(JsonSerializer.Serialize(message), Ct);
+        Assert.False(receipt.IsRetryable);
+        Assert.False(receipt.IsAccepted);
+        Assert.Empty(transport.Messages);
+    }
+
+    [Fact]
     public async Task Mime_includes_the_open_document_while_the_outbox_persists_only_its_reference()
     {
         var bytes = "%PDF-1.7 sample"u8.ToArray();

@@ -18,6 +18,7 @@ public sealed class OutboxMessage : Entity
     public const string ExhaustedCode = "Outbox.Delivery.LeaseExpired";
 
     /// <summary>Lo sacó de la cola quien lo encoló, antes de que saliera (una difusión que quedó en pausa).</summary>
+    public const string RevokedCode = "Outbox.DestinationRevoked";
     public const string WithdrawnCode = "Outbox.Delivery.Withdrawn";
 
     /// <summary>Un HMAC-SHA256 en hexadecimal.</summary>
@@ -210,6 +211,10 @@ public sealed class OutboxMessage : Entity
                 LastErrorCode = null;
                 ProviderMessageId = providerMessageId;
                 MarkSent(nowUtc);
+                return true;
+            case OutboxAttemptOutcome.Rejected when safeCode == RevokedCode:
+                LastErrorCode = safeCode;
+                Cancel();
                 return true;
             case OutboxAttemptOutcome.Uncertain:
                 MarkUncertain(safeCode);

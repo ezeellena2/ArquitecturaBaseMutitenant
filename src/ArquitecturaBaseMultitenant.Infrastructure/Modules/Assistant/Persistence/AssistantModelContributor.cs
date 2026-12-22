@@ -28,6 +28,7 @@ internal sealed class AssistantModelContributor : IPersistenceModelContributor
         [typeof(AssistantFinancialOperation)] = Schemas.Platform,
         [typeof(AssistantFinancialCall)] = Schemas.Platform,
         [typeof(AssistantBudgetMonth)] = Schemas.Platform,
+        [typeof(AssistantBudgetDelivery)] = Schemas.Platform,
         [typeof(AssistantBudgetAlert)] = Schemas.Platform,
         [typeof(AiKeyRingControl)] = Schemas.Platform,
     };

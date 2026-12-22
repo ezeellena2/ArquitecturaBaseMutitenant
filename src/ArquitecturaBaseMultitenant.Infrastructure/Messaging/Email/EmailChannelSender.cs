@@ -33,7 +33,12 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
     public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, CancellationToken cancellationToken) =>
         SendWithReceiptAsync(payload, organizationId: null, cancellationToken);
 
-    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken)
+    public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, CancellationToken cancellationToken) => DeliverAsync(payload, organizationId, null, cancellationToken);
+
+    public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, CancellationToken cancellationToken) =>
+        DeliverAsync(payload, organizationId, messageId, cancellationToken);
+
+    private async Task<OutboxDeliveryReceipt> DeliverAsync(string payload, Guid? organizationId, Guid? id, CancellationToken cancellationToken)
     {
         EmailMessage? message;
         try { message = JsonSerializer.Deserialize<EmailMessage>(payload); }
@@ -49,6 +54,9 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
         }
+        if (message.DispatchPolicy is { } policy
+            && await ValidateDispatchAsync(policy, id, organizationId, message.To, cancellationToken) is { } rejection)
+            return rejection;
         // Un correo de solo texto sale directo; el de un aviso de Formularios antes mira, con su organización, que la respuesta siga vigente.
         if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null && message.NoticeRole is null
             && (message.NoticeRecordId is null || tenantRunner is null || organizationId is null))
@@ -79,6 +87,28 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
             foreach (var file in prepared) await file.Content!.DisposeAsync();
         }
     }
+
+    private async Task<OutboxDeliveryReceipt?> ValidateDispatchAsync(string policy, Guid? id, Guid? organizationId,
+        string destination, CancellationToken ct)
+    {
+        try
+        {
+            if (id is null || tenantRunner is null || !await tenantRunner.RunInScopeAsync(null, (services, token) =>
+                CheckAsync(services, policy, id.Value, organizationId, destination, token), ct))
+                return OutboxDeliveryReceipt.Rejected(OutboxMessage.RevokedCode, retryable: false);
+            return null;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // El transporte todavía no fue invocado.
+            return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
+        }
+    }
+
+    private static async Task<bool> CheckAsync(IServiceProvider services, string policy, Guid messageId, Guid? organizationId,
+        string address, CancellationToken ct) =>
+        services.GetServices<IEmailDispatchPolicy>().SingleOrDefault(item => item.Key == policy) is { } guard
+        && await guard.AllowsAsync(messageId, organizationId, address, ct);
 
     private static async Task<string?> PrepareAsync(IServiceProvider services, EmailMessage message, List<EmailAttachment> prepared, CancellationToken ct)
     {
