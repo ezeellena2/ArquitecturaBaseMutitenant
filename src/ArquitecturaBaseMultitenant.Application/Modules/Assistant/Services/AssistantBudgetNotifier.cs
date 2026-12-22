@@ -56,7 +56,10 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
         foreach (var (userId, notice) in recipients.DistinctBy(item => item.Notice.Recipient, StringComparer.OrdinalIgnoreCase))
         {
             var email = await renderer.RenderAsync(notice, ct);
-            var messageId = outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(email), userId, options);
+            var messageId = outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(email with
+            {
+                DispatchPolicy = AssistantBudgetDeliveryPolicy.PolicyKey,
+            }), userId, options);
             alerts.TrackDelivery(alert.Id, messageId, userId, notice.Recipient);
         }
         alert.MarkEnqueued(nowUtc);

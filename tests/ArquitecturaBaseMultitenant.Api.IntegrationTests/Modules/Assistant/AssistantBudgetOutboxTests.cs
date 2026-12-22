@@ -100,8 +100,6 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         Assert.Contains("/org/asistente/uso", email.TextBody, StringComparison.Ordinal);
 
         using var dispatch = replica.Services.CreateScope();
-        Assert.Null(email.DispatchPolicy);
-        email = email with { DispatchPolicy = "assistant.budget" };
         var guard = dispatch.ServiceProvider.GetServices<IEmailDispatchPolicy>().Single(item => item.Key == email.DispatchPolicy);
         Assert.True(await guard.AllowsAsync(message.Id, organizationId, email.To, Ct));
         Assert.False(await guard.AllowsAsync(message.Id, Guid.NewGuid(), email.To, Ct));
@@ -109,7 +107,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         clock.Advance(TimeSpan.FromHours(1));
         var sender = dispatch.ServiceProvider.GetServices<IChannelSender>().OfType<IChannelReceiptSender>()
             .Single(item => item.Key == OutboxChannel.Email);
-        var receipt = await sender.SendWithReceiptAsync(JsonSerializer.Serialize(email), organizationId, message.Id, Ct);
+        var receipt = await sender.SendWithReceiptAsync(protector.Unprotect(message.EncryptedPayload), organizationId, message.Id, Ct);
         Assert.Equal(OutboxMessage.RevokedCode, receipt.SafeCode);
         Assert.False(receipt.IsRetryable);
     }
