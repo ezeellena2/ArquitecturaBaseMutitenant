@@ -3436,6 +3436,21 @@
       "tarea": null
     },
     {
+      "clave": "WhatsApp:EnableTemplateOperationMessages",
+      "grupo": "WhatsApp",
+      "descripcion": "Incluye el identificador de operación en los avisos de alta y baja de plantillas. Activar solo cuando todos los consumidores admitan ese identificador. Mientras esté desactivado, los avisos se envían por cuenta.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "WhatsApp:GraphApiVersion",
       "grupo": "WhatsApp",
       "descripcion": "Versión de la Graph API de Meta (con forma v26.0).",

@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Primer intento y reentrega comparten la misma reserva y el mismo cierre por variante.</summary>
 internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationService operations,
-    IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector, WhatsAppModulePolicy module,
+    IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector, WhatsAppModulePolicy module,
     ITenantContext tenant, ILogger<WhatsAppTemplateIssuer> logger)
 {
     internal async Task<Result> SubmitAsync(IReadOnlyList<(WhatsAppTemplateAccountRow Account, Guid Id)> requests, CancellationToken ct)
@@ -25,6 +25,29 @@ internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationS
             else first ??= result.Error;
         }
         return accepted || first is null ? Result.Success() : first;
+    }
+
+    internal async Task<Result> SubmitMissingAsync(WhatsAppTemplateAccountRow account, CancellationToken ct)
+    {
+        Error? first = null;
+        var pending = await templates.ListOperationsAsync(account.WabaId, account.ChannelId, tenant.TenantId, ct);
+        foreach (var id in pending)
+        {
+            var result = await ExecuteAsync(account, id, true, ct);
+            if (result.IsFailure) first ??= result.Error;
+        }
+        var missing = await templates.ListMissingInAccountAsync(tenant.TenantId is null, account.WabaId, ct);
+        foreach (var template in missing)
+        {
+            var request = await operations.RequestAsync(account, template, ct);
+            if (request.IsFailure) first ??= request.Error;
+            else if (request.Value is { } id)
+            {
+                var result = await ExecuteAsync(account, id, false, ct);
+                if (result.IsFailure) first ??= result.Error;
+            }
+        }
+        return first is null ? Result.Success() : first;
     }
 
     internal async Task<Result> ExecuteAsync(WhatsAppTemplateAccountRow account, Guid id, bool recovery, CancellationToken ct)

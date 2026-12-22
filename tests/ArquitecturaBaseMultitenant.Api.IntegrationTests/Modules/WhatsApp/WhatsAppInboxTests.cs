@@ -209,7 +209,7 @@ public sealed partial class WhatsAppInboxTests(ApiFactory factory)
         var followUpId = await CreateApprovedTemplateAsync(owner, wabaId, "Seguimiento", "seguimiento", "Utility",
             "Hola {{1}}, seguimos tu consulta.", [new { label = "nombre", example = "Ana" }]);
         var promoId = await CreateApprovedTemplateAsync(owner, wabaId, "Promo semanal", "promo_semanal", "Marketing",
-            "Hola, esta semana tenés {{1}}.", [new { label = "oferta", example = "20%" }]);
+            "Hola, esta semana tenés {{1}}.", [new { label = "oferta", example = "20%" }], metaTemplateId: 2L);
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         var recent = WhatsAppAttentionJourney.NewPhone();
@@ -891,7 +891,7 @@ public sealed partial class WhatsAppInboxTests(ApiFactory factory)
     }
 
     private static async Task<Guid> CreateApprovedTemplateAsync(HttpClient owner, string wabaId, string name, string metaName,
-        string category, string body, object[] variables)
+        string category, string body, object[] variables, long metaTemplateId = 1L)
     {
         using var created = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates",
             new { name, category, language = "es-AR", body, variables }, Ct);
@@ -900,7 +900,7 @@ public sealed partial class WhatsAppInboxTests(ApiFactory factory)
         await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, wabaId, "message_template_status_update", new
         {
             @event = "APPROVED",
-            message_template_id = 1L,
+            message_template_id = metaTemplateId,
             message_template_name = metaName,
             message_template_language = "es_AR",
             reason = "NONE",
