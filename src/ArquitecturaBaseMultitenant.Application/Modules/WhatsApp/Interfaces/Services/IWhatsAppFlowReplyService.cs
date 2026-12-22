@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -58,5 +59,5 @@ public interface IWhatsAppFlowReplyService
 
     Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredOffersAsync(CancellationToken ct);
 
-    Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct);
+    Task<Result<RetentionBatch>> ClearExpiredOffersAsync(RetentionCursor? after, CancellationToken ct);
 }

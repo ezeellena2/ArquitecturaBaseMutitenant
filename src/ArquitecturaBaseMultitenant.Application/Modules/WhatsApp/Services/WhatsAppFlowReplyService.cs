@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -133,19 +134,17 @@ internal sealed partial class WhatsAppFlowReplyService(
         OperationLog.RunQuietAsync<IReadOnlyList<Guid>>(logger, clock, "DiscoverExpiredWhatsAppFlowOffers", async () =>
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var abandonedBeforeUtc = nowUtc - WhatsAppFlowReplySchedule.UnknownProfileWindow;
-            return Result.Success(await sessions.ListOrganizationIdsWithExpiredOffersAsync(nowUtc, abandonedBeforeUtc, ct));
+            return Result.Success(await sessions.ListOrganizationIdsWithExpiredOffersAsync(nowUtc, ct));
         });
 
-    public Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct) =>
-        OperationLog.RunAsync<int>(logger, clock, "ClearExpiredWhatsAppFlowOffers", () =>
-            unitOfWork.ExecuteInTransactionAsync<Result<int>>(async c =>
+    public Task<Result<RetentionBatch>> ClearExpiredOffersAsync(RetentionCursor? after, CancellationToken ct) =>
+        OperationLog.RunAsync<RetentionBatch>(logger, clock, "ClearExpiredWhatsAppFlowOffers", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<RetentionBatch>>(async c =>
             {
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
-                var abandonedBeforeUtc = nowUtc - WhatsAppFlowReplySchedule.UnknownProfileWindow;
-                var expired = await sessions.ListExpiredOffersAsync(nowUtc, abandonedBeforeUtc, OfferCleanupBatchSize, c);
+                var (expired, next) = await sessions.LockExpiredOffersAsync(nowUtc, after, OfferCleanupBatchSize, c);
                 foreach (var session in expired) session.ClearOffer();
-                return Result.Success(expired.Count);
+                return Result.Success(new RetentionBatch(expired.Count, next));
             }, CommitPolicy.OnSuccess, ct));
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp Flow session {SessionId} captured record {RecordId}.")]

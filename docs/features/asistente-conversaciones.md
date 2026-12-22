@@ -1,6 +1,6 @@
 # Conversaciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-21
 
 Los adjuntos y la exportación, la retención y las bajas de conversaciones y cuentas, y la privacidad del contexto histórico. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
@@ -17,7 +17,7 @@ Los adjuntos y la exportación, la retención y las bajas de conversaciones y cu
 - **La retención** (`AssistantRetentionJob`) borra las conversaciones sin actividad pasado el plazo global, también con el módulo apagado, salvo las guardadas. Toma el lock de la conversación y relee si se guardó; leer no renueva la actividad. La limpieza física de archivos va después del commit, con reintentos.
 - **Borrar** una conversación cancela su turno y purga en la misma operación mensajes, adjuntos, audios y lecturas.
 - **El título automático y la actividad** van en una fila aparte, así completar un turno no le da un 409 a quien está renombrando.
-- **La repetición de un pedido** (idempotencia) guarda el original 24 horas desde su creación (`AssistantSnapshotRetentionJob`); después queda solo el vínculo técnico, sin contenido, para que la misma clave no repita el efecto.
+- **La repetición de un pedido** (idempotencia) permite recuperar la copia durante 24 horas desde su creación. Al retomar la entrega de un turno terminado se comprueban la vigencia y los permisos antes de devolver su contenido. Al cumplirse el plazo la copia deja de poder leerse, aunque la limpieza física siga pendiente. `AssistantSnapshotRetentionJob` vacía el contenido de la operación y conserva el vínculo técnico para que la misma clave no repita el efecto.
 - **Una cuenta borrada** citada en una conversación (`AssistantConversationPolicy.InspectDeletedSubjectsAsync`): sin guardar, la conversación desaparece y responde 404 `Assistant.Conversation.NotFound`; guardada, queda legible y exportable con `hasDeletedAccount`, de solo lectura, y la exportación reemplaza su nombre por «[Cuenta borrada]».
 - **Los enlaces** de un mensaje (`AssistantLink`) son de una lista cerrada de pantallas; el historial descarta, al leer, los que la persona ya no puede abrir, sin dejar de mostrar la conversación.
 - **La baja de la cuenta** borra también las guardadas y conserva solo la contabilidad agregada, desvinculada de la persona.

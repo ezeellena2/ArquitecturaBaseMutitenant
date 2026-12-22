@@ -97,7 +97,10 @@ internal static class WhatsAppAttentionJourney
     internal static Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, CancellationToken ct) =>
         DisableAsync(host, tenantId, WhatsAppFeature.Key, ct);
 
-    internal static async Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, string module, CancellationToken ct)
+    internal static Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, string module, CancellationToken ct) =>
+        SetEnabledAsync(host, tenantId, module, false, ct);
+
+    internal static async Task SetEnabledAsync(WebApplicationFactory<Program> host, Guid tenantId, string module, bool enabled, CancellationToken ct)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -105,7 +108,7 @@ internal static class WhatsAppAttentionJourney
         {
             var feature = await services.GetRequiredService<ApplicationDbContext>().TenantFeatures
                 .SingleAsync(value => value.TenantId == tenantId && value.FeatureKey == module, c);
-            Assert.True(feature.Update(false, feature.Source, null).IsSuccess);
+            Assert.True(feature.Update(enabled, feature.Source, null).IsSuccess);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
                 tenantId, "WhatsApp attention fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Result.Success();

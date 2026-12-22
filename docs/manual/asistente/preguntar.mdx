@@ -45,6 +45,8 @@ Si usás **Grabar audio** y la transcripción tarda, esperá antes de volver a g
 
 ## Comportamientos no obvios
 
+Si se corta la conexión, el Asistente puede recuperar la respuesta de un pedido terminado mientras la copia temporal tenga menos de 24 horas y conserves el acceso. Al cumplirse las 24 horas, esa copia deja de estar disponible. El historial de [Conversaciones](/manual/asistente/conversaciones) tiene sus propios plazos.
+
 <AccordionGroup>
   <Accordion title="Tu consulta puede quedar en espera">
     El Asistente responde una cantidad de consultas a la vez en cada organización, y hay otro tope entre todas las que usan la clave de la plataforma. Si se llegó al tope, la consulta no se pierde: ves **Tu consulta está en espera, hay N antes** o **Tu consulta está en espera; es la próxima**. Cuando le toca, el aviso desaparece y la respuesta empieza sola. El tiempo que esperó no le resta tiempo para responder.
@@ -76,6 +78,8 @@ Si usás **Grabar audio** y la transcripción tarda, esperá antes de volver a g
 Si te quedaste sin consultas del día o la organización llegó a su tope, ver [Topes y uso](/manual/asistente/topes-y-uso).
 
 ## Para probar
+
+Con el reloj del entorno de prueba, retomá una consulta terminada un segundo antes de que su copia cumpla 24 horas. Comprobá que recuperás la respuesta. Al cumplirse las 24 horas, volvé a conectarte antes de que se ejecute la limpieza. La respuesta anterior ya no debe reaparecer por esa vía. Repetí con una copia reciente y quitá el permiso durante la recuperación. Verificá que no se muestre su contenido.
 
 Con un operador de Plataforma, bajá **Consultas a la vez → Por organización** a 1 en la configuración del Asistente de Plataforma. En una organización de prueba, abrí dos conversaciones y mandá una consulta larga en cada una. La segunda tiene que mostrar **Tu consulta está en espera; es la próxima** y empezar sola cuando termina la primera. Al mismo tiempo, una consulta desde otra organización responde enseguida. Al terminar, volvé el tope a su valor anterior.
 

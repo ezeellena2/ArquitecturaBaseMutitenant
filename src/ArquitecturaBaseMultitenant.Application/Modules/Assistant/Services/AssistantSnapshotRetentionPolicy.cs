@@ -7,5 +7,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal static class AssistantSnapshotRetentionPolicy
 {
     internal static bool HasContent(AssistantDurableOperationRow row, DateTime nowUtc) =>
-        row.SnapshotJson is not null && row.CreatedAtUtc > nowUtc.Subtract(AssistantSnapshotRetentionIndex.ContentLifetime);
+        row.SnapshotJson is not null && row.CreatedAtUtc > AssistantSnapshotRetentionIndex.ContentCutoffUtc(nowUtc);
 }

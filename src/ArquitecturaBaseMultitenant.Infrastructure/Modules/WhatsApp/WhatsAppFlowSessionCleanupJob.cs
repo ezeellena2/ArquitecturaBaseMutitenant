@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -42,18 +43,25 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
         }
 
         var cleared = 0;
-        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId => tenants.Lane(tenantId, async (provider, token) =>
+        CleanupLane Lane(Guid tenantId)
         {
-            var batch = await provider.GetRequiredService<IWhatsAppFlowReplyService>().ClearExpiredOffersAsync(token);
-            if (batch.IsFailure)
+            RetentionCursor? after = null;
+            return tenants.Lane(tenantId, async (provider, token) =>
             {
-                LogFailed(logger, batch.Error.Code);
-                return false;
-            }
+                var batch = await provider.GetRequiredService<IWhatsAppFlowReplyService>().ClearExpiredOffersAsync(after, token);
+                if (batch.IsFailure)
+                {
+                    LogFailed(logger, batch.Error.Code);
+                    return false;
+                }
 
-            cleared += batch.Value;
-            return batch.Value != 0;
-        }))], ct);
+                cleared += batch.Value.Removed;
+                after = batch.Value.Next;
+                return after is not null;
+            });
+        }
+
+        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct);
         if (cleared > 0) LogCleared(logger, cleared);
         return cleared;
     }

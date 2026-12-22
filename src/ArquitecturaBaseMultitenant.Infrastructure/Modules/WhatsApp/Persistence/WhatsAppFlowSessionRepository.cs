@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -78,12 +79,12 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         return await ReloadSingleAsync(rows, ct);
     }
 
+    // La función también atiende versiones anteriores. Descubrir todas las vencidas y decidir con la entrada vigente al limpiar.
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(
         DateTime nowUtc,
-        DateTime abandonedBeforeUtc,
         CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_flow_offers({nowUtc}, {abandonedBeforeUtc}) AS id""")
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_flow_offers({nowUtc}, {nowUtc}) AS id""")
             .ToArrayAsync(ct);
 
     public async Task<WhatsAppFlowSession?> FindWaitingLocationAsync(Guid conversationId, Guid? sessionId, DateTime occurredAtUtc,
@@ -121,34 +122,44 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         return await ReloadSingleAsync(latest, ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(
-        DateTime nowUtc,
-        DateTime abandonedBeforeUtc,
-        int limit,
-        CancellationToken ct)
+    public async Task<(IReadOnlyList<WhatsAppFlowSession> Sessions, RetentionCursor? Next)> LockExpiredOffersAsync(
+        DateTime nowUtc, RetentionCursor? after, int limit, CancellationToken ct)
     {
         context.RequireTransaction();
-        if (limit <= 0) return [];
+        if (limit <= 0) return ([], null);
         var tenantId = tenantContext.RequiredTenantId;
-        var rows = await context.Set<WhatsAppFlowSession>().FromSqlInterpolated($"""
-            SELECT * FROM tenant."WhatsAppFlowSessions"
-            WHERE "TenantId" = {tenantId}
-              AND ("ProtectedOffer" IS NOT NULL OR "ProtectedLocation" IS NOT NULL)
-              AND "State" <> 'Receiving'
-              AND ("State" <> 'Pending'
-                OR ("ExpiresAtUtc" <= {nowUtc} AND ("ResponseMessageId" IS NULL OR "ExpiresAtUtc" <= {abandonedBeforeUtc})))
-            ORDER BY "ExpiresAtUtc", "Id"
-            LIMIT {limit} FOR UPDATE SKIP LOCKED
-            """).ToArrayAsync(ct);
-        foreach (var row in rows)
-        {
-            if (context.Entry(row).State == EntityState.Unchanged)
-            {
-                await context.Entry(row).ReloadAsync(ct);
-            }
-        }
+        var expired = WhatsAppFlowSessionQueryFilters.ExpiredOffers(context, tenantId, nowUtc);
+        if (after is not null)
+            expired = expired.Where(s => s.ExpiresAtUtc > after.AtUtc
+                || s.ExpiresAtUtc == after.AtUtc && s.Id.CompareTo(after.Id) > 0);
+        var page = await expired.OrderBy(s => s.ExpiresAtUtc).ThenBy(s => s.Id)
+            .Select(s => new { s.Id, s.ExpiresAtUtc }).Take(limit).ToArrayAsync(ct);
+        if (page.Length == 0) return ([], null);
 
-        return rows;
+        // Avanzar por la última candidata aunque el lote entero esté ocupado. El próximo lote usa otra transacción.
+        var next = page.Length < limit ? null : new RetentionCursor(page[^1].ExpiresAtUtc, page[^1].Id);
+        var locked = await LockBatchAsync(tenantId, [.. page.Select(row => row.Id)], ct);
+        if (locked.Length == 0) return ([], next);
+        // Otra sentencia en READ COMMITTED ve también lo confirmado entre la selección y los locks.
+        return (await expired.Where(s => locked.Contains(s.Id)).ToArrayAsync(ct), next);
+    }
+
+    private Task<Guid[]> LockBatchAsync(Guid tenantId, Guid[] ids, CancellationToken ct)
+    {
+        // El webhook toma ExternalPhone exclusivo antes de guardar. Las limpiezas de sesiones distintas del
+        // mismo número pueden compartirlo. Nunca esperar ese lock con la sesión tomada.
+        var prefix = AdvisoryLockKeys.ExternalPhone(string.Empty);
+        return context.Database.SqlQuery<Guid>($"""
+            SELECT batch."Id" AS "Value" FROM (
+                SELECT s."Id", c."WaId"
+                FROM tenant."WhatsAppFlowSessions" s
+                JOIN tenant."WhatsAppChats" c ON c."TenantId" = s."TenantId" AND c."Id" = s."ConversationId"
+                WHERE s."TenantId" = {tenantId} AND s."Id" = ANY({ids})
+                ORDER BY s."Id"
+                FOR UPDATE OF s SKIP LOCKED
+            ) batch
+            WHERE pg_try_advisory_xact_lock_shared(hashtextextended({prefix} || batch."WaId", 0))
+            """).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct)

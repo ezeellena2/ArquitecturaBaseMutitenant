@@ -51,6 +51,9 @@ Necesitás el permiso de esa bandeja y un número conectado. Cada bandeja se ve 
 ## Comportamientos no obvios
 
 <AccordionGroup>
+  <Accordion title="La respuesta del formulario tarda en aparecer">
+    Si la respuesta llegó dentro del plazo y todavía se está procesando, el sistema conserva los datos necesarios para comprobar las opciones y la ubicación. Revisá la tarjeta y las [respuestas del formulario](/manual/formularios/respuestas) antes de pedirle a la persona que lo complete de nuevo.
+  </Accordion>
   <Accordion title="Pasaron 24 horas">
     WhatsApp solo deja mandarle una plantilla aprobada. Tocá **Elegir plantilla** y mandale una; cuando conteste, podés volver a escribirle por 24 horas. Si en esas 24 horas te contesta la plantilla, el chat sigue con vos, sin pasar por el bot.
   </Accordion>
@@ -101,6 +104,8 @@ Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a
 | «No tenés permiso para ver las respuestas de este formulario.» | Atender el chat y ver respuestas son permisos distintos. |
 
 ## Para probar
+
+En un entorno de prueba, enviá un formulario con opciones de catálogo y ubicación. Demorá el procesamiento de una respuesta que llegó en término hasta después del vencimiento y de la limpieza automática. Al reanudarlo, comprobá que se registre una sola respuesta con la opción y la ubicación correctas. La limpieza siguiente debe conservar el registro.
 
 En un chat de prueba, simulá un corte al enviar un formulario y hacé que aparezca primero una tarjeta igual de otra persona. El diálogo debe seguir abierto con el aviso de conexión. Reintentá sin cambiar nada y comprobá que se cierre al confirmarse tu pedido y que tu envío figure una sola vez. Repetí con un formulario que pide ubicación y comprobá que tampoco se duplique el pedido de ubicación.
 

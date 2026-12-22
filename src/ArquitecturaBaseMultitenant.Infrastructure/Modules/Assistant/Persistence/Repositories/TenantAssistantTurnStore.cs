@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
-internal sealed class TenantAssistantTurnStore(ApplicationDbContext db, ITenantContext tenant, IAssistantConversationRepository conversations)
-    : AssistantTurnStore<AssistantTurn, AssistantMessage, AssistantDurableOperation, AssistantConversation>(db)
+internal sealed class TenantAssistantTurnStore(ApplicationDbContext db, ITenantContext tenant, IAssistantConversationRepository conversations, TimeProvider clock)
+    : AssistantTurnStore<AssistantTurn, AssistantMessage, AssistantDurableOperation, AssistantConversation>(db, clock)
 {
     public override bool Handles(Access access) => access is Access.Consumer or Access.Business;
     protected override IQueryable<AssistantTurn> Turns(Guid owner, Access access) => Db.Set<AssistantTurn>().Where(row => row.TenantId == tenant.RequiredTenantId && Db.Set<AssistantConversation>().Any(parent => parent.Id == row.ConversationId && parent.OwnerUserId == owner && parent.TenantId == row.TenantId && parent.Access == access));

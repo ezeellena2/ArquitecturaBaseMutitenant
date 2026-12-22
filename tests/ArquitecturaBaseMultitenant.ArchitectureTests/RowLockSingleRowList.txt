@@ -5,7 +5,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Rep
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAudioRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantBudgetAlertRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantProposalRepository.cs | 1
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantSnapshotRetentionRepository.cs | 4
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantSnapshotRetentionRepository.cs | 3
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantTurnRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormActionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormDefinitionRepository.cs | 1

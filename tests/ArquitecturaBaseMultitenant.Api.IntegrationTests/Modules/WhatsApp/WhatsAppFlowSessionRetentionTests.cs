@@ -168,7 +168,12 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
                     nowUtc.AddHours(-1),
                     "enc:inflight-offer",
                     offerHash);
-                inFlight.AttachResponse(Guid.NewGuid());
+                var contact = WhatsAppContact.Create(phone, sentAtUtc);
+                var arrival = nowUtc.AddMinutes(-75);
+                var inbound = FlowReply(channel, contact, arrival, arrival);
+                var reply = WhatsAppChatMessage.InboundForm(chat.Id, inbound.Wamid, inFlight.Id, arrival);
+                inFlight.AttachResponse(reply.Id);
+                db.AddRange(contact, inbound, reply);
                 inFlightSessionId = inFlight.Id;
 
                 db.AddRange(customer, chat, binding, processed, active, inFlight);
@@ -235,6 +240,129 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Assert.Null(afterUnlock[processedSessionId]);
         Assert.Equal("enc:active-offer", afterUnlock[activeSessionId]);
         Assert.Equal("enc:inflight-offer", afterUnlock[inFlightSessionId]);
+    }
+
+    private static WhatsAppMessage FlowReply(WhatsAppChannel channel, WhatsAppContact contact, DateTime occurred, DateTime received) =>
+        WhatsAppMessage.Create(channel.PhoneNumberId, "wamid." + Guid.NewGuid(), WhatsAppMessage.InboundEventType,
+            WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Interactive, WhatsAppMessageStatus.Pending,
+            occurred, received, contact.Id, channelId: channel.Id, protectedFlowResponse: "enc:reply");
+
+    [Theory]
+    [InlineData("webhook")]
+    [InlineData("queued")]
+    [InlineData("postponed")]
+    [InlineData("linked")]
+    [InlineData("suspended")]
+    [InlineData("closed")]
+    [InlineData("exhausted")]
+    [InlineData("late")]
+    public async Task Expired_offer_and_location_survive_only_while_a_timely_reply_can_still_run(string stage)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 6, 15, 14, 0, 0, TimeSpan.Zero));
+        await using var host = WhatsAppPrivacyFixture.Host(factory, clock);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var expires = now.AddHours(stage == "exhausted" ? -1 : -25);
+        var (tenant, channel, contact, session) = await SeedOfferAsync(host.Services, expires);
+        var inbound = FlowReply(channel, contact, stage == "late" ? expires.AddSeconds(1) : expires, now.AddMinutes(-5));
+        var lease = Guid.NewGuid();
+        var job = CreateCleanupJob(host.Services);
+        await using var writer = host.Services.CreateAsyncScope();
+        var sp = writer.ServiceProvider;
+        using var enter = sp.GetRequiredService<ITenantScope>().Enter(tenant);
+        var result = await sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = sp.GetRequiredService<ApplicationDbContext>();
+            await sp.GetRequiredService<IExternalLoginLock>().LockPhoneAsync(PhoneNumber.Create(contact.WaId).Value, ct);
+            db.Add(inbound);
+            if (stage == "webhook")
+            {
+                await job.RunOnceAsync(ct).WaitAsync(TimeSpan.FromSeconds(15), ct);
+                Assert.NotNull((await ReadOffersAsync(host.Services, tenant, [session.Id]))[session.Id]);
+            }
+            if (stage is "postponed" or "linked" or "exhausted")
+            {
+                Assert.True(inbound.TryLease(lease, now, TimeSpan.FromMinutes(1)));
+                if (stage == "postponed") Assert.True(inbound.Postpone(lease, now, TimeSpan.FromHours(1)));
+                else
+                {
+                    var reply = WhatsAppChatMessage.InboundForm(session.ConversationId, inbound.Wamid, session.Id, expires);
+                    db.Add(reply);
+                    var tracked = await db.Set<WhatsAppFlowSession>().SingleAsync(s => s.Id == session.Id, ct);
+                    tracked.AttachResponse(reply.Id);
+                    Assert.True(inbound.RescheduleFlowReply(lease, now, stage == "linked" ? TimeSpan.FromMinutes(1) : null,
+                        WhatsAppMessageStatus.Failed));
+                }
+            }
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(result.IsSuccess);
+
+        if (stage is "suspended" or "closed")
+            await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+            {
+                var organization = await services.GetRequiredService<ITenantRepository>().GetByIdAsync(tenant, ct);
+                Assert.True(organization!.Suspend().IsSuccess);
+                if (stage == "closed") Assert.True(organization.Close().IsSuccess);
+            }, Ct);
+
+        await job.RunOnceAsync(Ct);
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var row = await db.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(s => s.Id == session.Id, Ct);
+        if (stage is not ("exhausted" or "late"))
+        {
+            Assert.Equal(session.ProtectedOffer, row.ProtectedOffer);
+            Assert.Equal(session.ProtectedLocation, row.ProtectedLocation);
+            clock.Advance(TimeSpan.FromHours(2));
+            await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (sp, ct) =>
+            {
+                var entry = await sp.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>()
+                    .SingleAsync(m => m.Id == inbound.Id, ct);
+                var next = clock.GetUtcNow().UtcDateTime;
+                Assert.True(entry.TryLease(lease, next, TimeSpan.FromMinutes(1)));
+                Assert.True(entry.Complete(lease, next));
+            }, Ct);
+            await job.RunOnceAsync(Ct);
+            row = await db.Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(s => s.Id == session.Id, Ct);
+        }
+        Assert.Null(row.ProtectedOffer);
+        Assert.Null(row.ProtectedLocation);
+    }
+
+    private async Task<(Guid, WhatsAppChannel, WhatsAppContact, WhatsAppFlowSession)> SeedOfferAsync(
+        IServiceProvider services, DateTime expires)
+    {
+        var sent = expires.AddHours(-1);
+        var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+        var contact = WhatsAppContact.Create(phone, sent);
+        Guid owner = default;
+        await WhatsAppPrivacyFixture.TransactionAsync(services, async (sp, ct) =>
+            owner = (await sp.GetRequiredService<IUserRepository>().CreateAsync(null, "es-AR", "UTC", ct)).Id, Ct);
+        var account = new AccountJourney(owner, Email.Create($"wa-{Guid.NewGuid():N}@example.test").Value);
+        var tenant = await OrganizationJourney.StageAsync(factory, account, "WA Ingreso", Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        var channel = WhatsAppChannel.Connect(tenant, null, number, "waba-" + number,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Oferta", false, true,
+            WhatsAppChannelSource.Signup, "America/Argentina/Buenos_Aires", sent);
+        var customer = WhatsAppCustomer.Create(phone, sent);
+        var chat = WhatsAppChat.ForCustomer(channel.Id, phone, customer.Id, sent);
+        var binding = WhatsAppFlowBinding.Create(Guid.NewGuid(), Guid.NewGuid(), channel.WabaId, "Reserva",
+            WhatsAppFlowLimits.Profile, NewHex64(), "[]", sent);
+        var session = WhatsAppFlowSession.CreateForCustomer(chat.Id, customer.Id, owner, binding.VersionId, 1, binding.Id,
+            "Reserva", "es-AR", NewHex64(), sent, expires, "enc:offer", NewHex64());
+        session.RequestLocation("enc:location");
+        session.ResolveLocation("enc:point");
+        await using var scope = services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+        {
+            scope.ServiceProvider.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, tenant, "Test channel", sent));
+            scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AddRange(channel, contact, customer, chat, binding, session);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        return (tenant, channel, contact, session);
     }
 
     [Fact]
@@ -505,7 +633,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Assert.Equal(point, remaining[otherLocationId].Text);
     }
 
-    private static WhatsAppFlowSessionCleanupJob CreateCleanupJob(IServiceProvider services) =>
+    internal static WhatsAppFlowSessionCleanupJob CreateCleanupJob(IServiceProvider services) =>
         new(
             services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<TenantJobRunner>(),
