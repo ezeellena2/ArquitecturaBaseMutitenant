@@ -99,6 +99,8 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         foreach (var (tenantId, messageId) in new[] { (a.TenantId, id), (b.TenantId, otherId) })
             await RawAsync(tenantId, """UPDATE tenant."WhatsAppChatMessages" SET "CreatedAtUtc" = "CreatedAtUtc" - interval '100 days' WHERE "Id" = @id""",
                 ("id", messageId));
+        await AssertExpiredContactAsync(a, id, cleared: false);
+        await AssertExpiredContactAsync(b, otherId, cleared: false);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
@@ -114,7 +116,8 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
             Assert.True(cleared.IsSuccess);
             Assert.Equal(1, cleared.Value);
         }, Ct);
-        Assert.False((await ReceivedAsync(a, id)).TryGetProperty("sharedContact", out _));
+        await AssertExpiredContactAsync(a, id, cleared: true);
+        await AssertExpiredContactAsync(b, otherId, cleared: true);
         await InScopeAsync(b.TenantId, async (services, _) =>
         {
             var expired = await services.GetRequiredService<IWhatsAppChatRetentionRepository>()
@@ -515,6 +518,22 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         await InScopeAsync(tenantId, async (_, db) => id = await db.Set<WhatsAppChatMessage>().AsNoTracking()
             .Where(message => message.Wamid == wamid).Select(message => message.Id).SingleAsync(Ct));
         return id;
+    }
+
+    private async Task AssertExpiredContactAsync(World world, Guid id, bool cleared)
+    {
+        // El mensaje vence antes del barrido. Los demás mensajes de la organización siguen visibles.
+        var conversation = await JsonAsync(world.Client.GetAsync($"{Customers}/conversations/{world.ChatId}", Ct));
+        Assert.Equal(world.Marks, Texts(conversation));
+        Assert.DoesNotContain(conversation.GetProperty("messages").GetProperty("items").EnumerateArray(),
+            message => message.GetProperty("id").GetGuid() == id || message.TryGetProperty("sharedContact", out _));
+
+        // El barrido conserva la fila y elimina el cifrado, incluso si no se podía descifrar.
+        await using var connection = await OpenAsync(world.TenantId);
+        await using var command = new NpgsqlCommand("""SELECT "SharedContactData" IS NULL FROM tenant."WhatsAppChatMessages" WHERE "Id" = @id""",
+            connection.Connection, connection.Transaction);
+        command.Parameters.AddWithValue("id", id);
+        Assert.Equal(cleared, Assert.IsType<bool>(await command.ExecuteScalarAsync(Ct)));
     }
 
     private static async Task<JsonElement> ReceivedAsync(World world, Guid id) =>

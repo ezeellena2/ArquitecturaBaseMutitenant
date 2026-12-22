@@ -1,12 +1,9 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations;
 
 /// <summary>Solo SQL. Las versiones anteriores conservan las dos funciones y sus firmas de descubrimiento.</summary>
-[DbContext(typeof(ApplicationDbContext))]
-[Migration("20261222202000_WhatsAppLinkRetention")]
-public sealed class WhatsAppLinkRetention : Migration
+public sealed partial class WhatsAppLinkRetention : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
