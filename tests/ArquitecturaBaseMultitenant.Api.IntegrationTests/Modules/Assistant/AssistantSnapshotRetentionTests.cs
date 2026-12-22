@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -18,6 +19,91 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Document_cleanup_removes_expired_receipts_and_keeps_live_receipts_even_with_an_early_index()
+    {
+        using var client = AssistantTestData.Client(factory);
+        await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await AssistantTestData.ActiveTenantAsync(client);
+        var now = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var live = Guid.CreateVersion7();
+        var early = Guid.CreateVersion7();
+        using (var setup = factory.Services.CreateScope())
+        {
+            var services = setup.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal("mt_app", await db.Database.SqlQuery<string>($"SELECT current_user::text AS \"Value\"").SingleAsync(Ct));
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var documents = services.GetRequiredService<IAssistantDocumentWorkResultRepository>();
+                for (var i = 0; i < 100; i++)
+                    documents.Add(Guid.CreateVersion7(), "old", now.AddDays(-2 - i));
+                documents.Add(live, "live", now);
+                db.Add(AssistantDocumentWorkResult.Create(early, [1], now.AddHours(1)));
+                db.Add(AssistantSnapshotRetentionIndex.Create(early, tenantId, now.AddDays(-3)));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+        await worker.RunAsync(Ct);
+        using var read = factory.Services.CreateScope();
+        using var active = read.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var database = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var remaining = await database.Set<AssistantDocumentWorkResult>().Select(x => x.Id).ToArrayAsync(Ct);
+        Assert.Equal(new[] { early, live }.Order(), remaining.Order());
+        var indexed = await database.Set<AssistantSnapshotRetentionIndex>().Where(x => x.ScopeTenantId == tenantId)
+            .Select(x => x.OperationId).ToArrayAsync(Ct);
+        Assert.Equal(remaining.Order(), indexed.Order());
+    }
+
+    [Fact]
+    public async Task Busy_document_keeps_its_index_without_blocking_an_operation_in_the_same_organization()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await AssistantTestData.ActiveTenantAsync(client);
+        var created = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(-2);
+        var document = Guid.CreateVersion7();
+        var binding = AssistantDurableOperation.Create(account.UserId, Access.Consumer, Guid.CreateVersion7(),
+            "hash", "/snapshot", Guid.CreateVersion7(), "assistant.quick", 200, null, "{}", "fixture", created);
+        using (var setup = factory.Services.CreateScope())
+        {
+            var services = setup.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<IAssistantDocumentWorkResultRepository>().Add(document, "busy", created.AddHours(-1));
+                services.GetRequiredService<ApplicationDbContext>().AddRange(binding,
+                    AssistantSnapshotRetentionIndex.Create(binding.Id, tenantId, created));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await using var session = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await session.OpenAsync(Ct);
+        await using var hold = await session.BeginTransactionAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT set_config('app.tenant_id', @tenant, true);
+            DELETE FROM tenant."AssistantDocumentWorkResults" WHERE "Id" = @id AND "TenantId" = @scope
+            """, session, hold);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+        command.Parameters.AddWithValue("scope", tenantId);
+        command.Parameters.AddWithValue("id", document);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+        var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        await worker.RunAsync(timeout.Token);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var indices = db.Set<AssistantSnapshotRetentionIndex>();
+        Assert.True(await indices.AnyAsync(row => row.OperationId == document, Ct));
+        Assert.False(await indices.AnyAsync(row => row.OperationId == binding.Id, Ct));
+        await hold.RollbackAsync(Ct);
+        await worker.RunAsync(Ct);
+        Assert.False(await indices.AnyAsync(row => row.OperationId == document, Ct));
+    }
 
     [Theory]
     [InlineData(false)]

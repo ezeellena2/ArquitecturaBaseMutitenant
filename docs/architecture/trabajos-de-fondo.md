@@ -106,7 +106,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
 | `assistant.budget-alerts` | `*/10 * * * *` | reintenta los avisos de presupuesto que no salieron | `AssistantBudgetAlertJob` |
 | `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
-| `assistant.snapshot-retention` | `7,22,37,52 * * * *` | borra las vistas guardadas vencidas | `AssistantSnapshotRetentionJob` |
+| `assistant.snapshot-retention` | `7,22,37,52 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 
 ## 4. Procesos de la Api
 

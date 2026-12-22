@@ -47,12 +47,16 @@ internal sealed class AssistantSnapshotRetentionRepository(ApplicationDbContext 
                 .AnyAsync(row => row.Id == candidate.OperationId && row.TenantId == tenantId, ct);
             if (!busy && rows.Length == 0)
             {
-                var document = await db.Set<AssistantDocumentWorkResult>().FromSqlInterpolated($"""
-                    SELECT * FROM tenant."AssistantDocumentWorkResults"
+                // The index serializes cleanup. Documents are immutable and mt_app has no UPDATE grant.
+                // A busy document can only roll back this candidate, including its index.
+                var deleted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    SET LOCAL lock_timeout = '250ms';
+                    DELETE FROM tenant."AssistantDocumentWorkResults"
                     WHERE "Id" = {candidate.OperationId} AND "TenantId" = {tenantId} AND "ExpiresAtUtc" <= {nowUtc}
-                    FOR UPDATE
-                    """).SingleOrDefaultAsync(ct);
-                if (document is not null) db.Remove(document);
+                    """, ct);
+                if (deleted == 0 && await db.Set<AssistantDocumentWorkResult>().AsNoTracking()
+                    .AnyAsync(row => row.Id == candidate.OperationId && row.TenantId == tenantId, ct))
+                    return new(false, null);
             }
             return new(!busy, rows.FirstOrDefault());
         }
