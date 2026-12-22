@@ -146,12 +146,14 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(0L, await InTenantAsync(isolated, tenant, """SELECT count(*) FROM tenant."FormCatalogHistoryKeys" """, tenant, ct));
     }
 
+    private static readonly string[] LegacyOrigins = ["draft", "suggestion", "version", "rule", "source", "person", "value", "row", "import"];
+
     public static TheoryData<string, bool> LegacyWriters
     {
         get
         {
             var cases = new TheoryData<string, bool>();
-            foreach (var origin in new[] { "draft", "suggestion", "version", "rule", "source", "person", "value", "row", "import" })
+            foreach (var origin in LegacyOrigins)
             {
                 cases.Add(origin, false);
                 cases.Add(origin, true);
@@ -226,12 +228,12 @@ public sealed partial class FormCatalogsMigrationTests
             """SELECT count(*) FROM tenant."FormCatalogItems" WHERE "CatalogId" = @id""", id, ct));
     }
 
-    // La respuesta existe antes de la carrera, pero aún no tiene valores de catálogo.
+    // La respuesta sin valores usa la versión 2. La versión 1 queda para el escritor independiente de versiones.
     private const string LegacyAnswer = """
         WITH version AS (
             INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions",
                 "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
-            SELECT gen_random_uuid(), @tenant, "Id", 1, 'Anterior', 'Both', '[]', 'Enviar', 'hash', now(), gen_random_uuid()
+            SELECT gen_random_uuid(), @tenant, "Id", 2, 'Anterior', 'Both', '[]', 'Enviar', 'hash', now(), gen_random_uuid()
             FROM tenant."FormDefinitions" WHERE "TenantId" = @tenant AND "Prefix" = 'ORI' RETURNING "DefinitionId", "Id"
         )
         INSERT INTO tenant."FormRecords" ("TenantId", "Id", "DefinitionId", "VersionId", "Number", "SourceKey", "Channel",

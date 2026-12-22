@@ -45,7 +45,13 @@ export const avisoPausa = (faltan=pausa) => faltan.length
 const porTicket = new Map(etapas.flatMap(f=>f.tickets.map(k=>[k,f])));
 export function porSpec(ruta) {
   const archivo = enRepo(ruta);
-  if (esSpec(archivo)) return etapas.find(f=>f.spec && carpeta(f.spec)===posix.dirname(archivo));
+  if (esSpec(archivo)) {
+    const principal = etapas.find(f=>f.spec && carpeta(f.spec)===posix.dirname(archivo));
+    if (!principal) return undefined;
+    // Una parte puede seguir pendiente aunque ya se haya aprobado la spec principal.
+    const clave = posix.basename(archivo,'.md').replace(/^spec/,principal.spec);
+    return etapas.find(f=>f.spec===clave) ?? principal;
+  }
   if (!ruta.startsWith('docs/plans/formularios/') || !ruta.endsWith('.md')) return undefined;
   const nombre = win32.basename(ruta,'.md');
   return etapas.find(f=>f.spec && (nombre===f.spec || nombre.startsWith(f.spec+'-parte-')));

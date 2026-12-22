@@ -1,6 +1,7 @@
 import { carpeta, esPlan } from '../../comun/planes.mjs';
 import { programa, porPlan, declaraciones } from '../../coordinador/programa.mjs';
 import { PLAN, CARPETA } from '../etapas.mjs';
+import { revisarCatalogos } from '../catalogos.mjs';
 
 export const nombre = 'programa';
 
@@ -41,9 +42,10 @@ export async function contrastar(ctx, fases, prefijo = 'etapa-', indice = PLAN) 
   return errores;
 }
 
-export async function detectar(ctx) {
+export async function detectar(ctx, leerFront) {
   const fases = programa.filter(f=>f.plan && f.spec && f.id!=='E26');
   const errores = await contrastar(ctx,fases);
+  errores.push(...await revisarCatalogos(ctx,leerFront));
   for (const archivo of ctx.archivos.archivos) {
     if ((/^docs\/plans\/\d{4}-\d\d-\d\d-etapa-[^/]+\.md$/.test(archivo) || (esPlan(archivo) && archivo.includes('/etapas/') && !archivo.includes('/inteligencia-artificial/') && !archivo.endsWith('/v7a-modernizacion-visual/plan.md'))) && !porPlan(archivo))
       errores.push(ctx.crear({archivo,linea:1,tipo:'plan-sin-etapa',clave:archivo,
