@@ -7,6 +7,7 @@ Diseños transversales, navegación y adopción por pantalla.
 | V7A · Plan progresivo de modernización del front | [Plan](etapas/v7a-modernizacion-visual/plan.md) | [Spec](etapas/v7a-modernizacion-visual/spec.md) |
 | V7B · Usuarios de Organización | [Plan](etapas/v7b-usuarios/plan.md) | [Spec](etapas/v7b-usuarios/spec.md) |
 | V7C · Accesos, empresas y organizaciones | [Plan](etapas/v7c-accesos/plan.md) | [Spec](etapas/v7c-accesos/spec.md) |
+| V7D · Inicio, configuración y gestión | [Plan](etapas/v7d-inicio-configuracion/plan.md) | [Spec](etapas/v7d-inicio-configuracion/spec.md) |
 
 - [Modernización progresiva de pantallas](plan-maestro.md)
 - [Administración global de Plataforma · Diseño V2D](diseno/administracion-global.md)

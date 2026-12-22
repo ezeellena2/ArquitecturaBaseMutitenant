@@ -204,6 +204,9 @@ interfaz('V7B','Usuarios de Organización y navegación de Plataforma','BASE12 V
 // V7C puede adoptar el piloto integrado. La prueba de lector en teléfono queda en V7B.
 interfaz('V7B-INTEGRADO','Integración del piloto de Usuarios y su manual','BASE12 V7A',verificada);
 interfaz('V7C','Accesos, empresas y organizaciones','V7B-INTEGRADO',codigo,[],'v7c-accesos','v7c-accesos');
+// La integración se comprobó en #49 y #140. Se conserva la prueba física pendiente en V7C.
+interfaz('V7C-INTEGRADO','Integración de Accesos y su manual','V7B-INTEGRADO',verificada);
+interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',curso,[],'v7d-inicio-configuracion','v7d-inicio-configuracion');
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);

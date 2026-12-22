@@ -168,6 +168,19 @@ test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de c
   assert.equal(porSpec('docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md'), undefined);
 });
 
+test('V7D parte de Accesos integrado sin aprobar la verificación física', () => {
+  const raiz = 'docs/plans/modernizacion-visual/etapas/v7d-inicio-configuracion/';
+  const plan = raiz + 'plan.md';
+  const fase = porPlan(plan);
+  assert.equal(fase?.id, 'V7D');
+  assert.equal(porSpec(raiz + 'spec.md')?.id, 'V7D');
+  assert.deepEqual(fase.requiere, ['V7C-INTEGRADO']);
+  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
+  assert.equal(comprobarPlan(plan), 'V7D');
+  assert.deepEqual(evaluar(programa.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado:'pendiente'} : f))
+    .find(f => f.id === 'V7D').faltan, ['V7C-INTEGRADO']);
+});
+
 test('V7C usa el piloto integrado sin dar por hecha la verificación física de Usuarios', () => {
   const plan = 'docs/plans/modernizacion-visual/etapas/v7c-accesos/plan.md';
   const spec = 'docs/plans/modernizacion-visual/etapas/v7c-accesos/spec.md';
@@ -183,6 +196,8 @@ test('V7C usa el piloto integrado sin dar por hecha la verificación física de 
   else assert.throws(() => comprobarPlan(plan), /V7C espera V7B-INTEGRADO/);
   assert.deepEqual(evaluar(programa.map(f => f.id === integrado.id ? {...f, estado: 'verificada'} : f))
     .find(f => f.id === 'V7C').faltan, []);
-  assert.deepEqual(evaluar(programa.map(f => f.id === 'V7B-INTEGRADO' ? {...f, estado: 'pendiente'} : f))
-    .find(f => f.id === 'V7C').faltan, ['V7B-INTEGRADO']);
+  const sinPiloto = programa.map(f => f.id === 'V7B-INTEGRADO' ? {...f, estado: 'pendiente'} : f);
+  assert.throws(() => evaluar(sinPiloto), /V7C-INTEGRADO verificada con requisitos pendientes: V7B-INTEGRADO/);
+  const sinAccesos = evaluar(sinPiloto.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado: 'pendiente'} : f));
+  assert.deepEqual(sinAccesos.find(f => f.id === 'V7C').faltan, ['V7B-INTEGRADO']);
 });

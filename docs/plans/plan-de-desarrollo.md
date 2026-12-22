@@ -6,6 +6,8 @@ _Fecha de origen · 2026-09-27_
 
 [Buscar planes y especificaciones por área](README.md)
 
+[Adopción visual V7D](modernizacion-visual/etapas/v7d-inicio-configuracion/plan.md) · Inicio y Configuración de Organización en curso tras integrar Accesos. [Alcance y pruebas](modernizacion-visual/etapas/v7d-inicio-configuracion/spec.md).
+
 ## Orden aprobado del traspaso 22
 
 **16/12/2026 · Producto, diseño, orden y ajustes de la revisión independiente aprobados.** [Decisiones 317–324](formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) · [34 tableros de T22R, SQL sujeto a K0](traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) · [12 tableros de E26](formularios/etapas/26-carpetas/spec.md#pantallas-) · [Dependencias y aceptación por entrega](traspasos/22/spec.md#secuencia-de-implementación) · [Comparación del back y del front](traspasos/22/plan.md). Aprobados los 46 tableros en las cuatro marcas, escritorio y teléfono. Implementación pendiente. Los números identifican decisiones dentro de las entregas existentes.
