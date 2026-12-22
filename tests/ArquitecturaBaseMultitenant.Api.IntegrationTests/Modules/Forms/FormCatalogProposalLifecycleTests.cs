@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -200,6 +201,10 @@ public sealed class FormCatalogProposalLifecycleTests(ApiFactory factory)
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(organization);
         var db = services.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.Set<FormCatalogItem>().AnyAsync(item => item.CatalogId == own.Id, Ct));
+        var deletions = db.Set<AuditEntry>().Where(entry => entry.TenantId == organization
+            && entry.EntityType == nameof(FormCatalog) && entry.Action == AuditAction.Deleted);
+        Assert.False(await deletions.AnyAsync(entry => entry.EntityId == ordinary.Id, Ct));
+        Assert.Equal(author, await deletions.Where(entry => entry.EntityId == own.Id).Select(entry => entry.ActorId).SingleAsync(Ct));
         contract.Publish();
     }
 

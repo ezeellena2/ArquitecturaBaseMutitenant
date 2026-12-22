@@ -617,6 +617,7 @@ public sealed class FormRecordColumnsBuilderTests
                     : []);
 
         public Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task LockForDeletionAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
         public Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct,
             bool deletingItems = false) => throw new NotSupportedException();
         public Task<FormCatalog?> GetByIdAsync(Guid catalogId, uint expectedVersion, CancellationToken ct) => throw new NotSupportedException();

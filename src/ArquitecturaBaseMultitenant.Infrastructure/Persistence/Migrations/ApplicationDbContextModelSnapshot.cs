@@ -3379,6 +3379,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ReferenceId")
                         .HasColumnType("uuid");
 
+                    b.Property<byte[]>("CaptureRevision")
+                        .HasColumnType("bytea");
+
                     b.Property<Guid>("CatalogId")
                         .HasColumnType("uuid");
 

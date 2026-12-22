@@ -25,6 +25,8 @@ Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, im
 
 ### Comprobar el borrado (320)
 
+La revisión de continuidad de `FormCatalogContinuity` queda en la clave del alta. Si falta un escritor, hubo una interrupción o la clave llegó de otra base, la barrera de PostgreSQL rechaza la eliminación ordinaria. Una referencia conocida siempre bloquea. La confirmación interna espera a los escritores y vuelve a comprobar permiso, versión y uso. No hay una ruta de borrado definitivo y el descarte de propuestas conserva su auditoría.
+
 La [primera entrega de 320](../plans/traspasos/22/spec.md#catálogos) solo consulta. `GET catalogs/{id}/deletion` exige acceso de empresa en la organización activa, Formularios y `formcatalogs.manage`. Revalida el permiso antes de entregar la versión y el total de opciones propias, incluidas las de baja. No entrega datos de las dependencias. Es parte de la confirmación humana de una operación irreversible, sin acción del Asistente, informe ni herramienta MCP.
 
 `canDelete` siempre es falso. Una propuesta pendiente se descarta por la ruta anterior. La lectura combina las referencias actuales con `tenant.FormCatalogUses`, una marca por organización y catálogo sin datos de quien lo usó. La clave primaria cubre la consulta. Solo se puede insertar o consultar bajo RLS. La marca se traslada y recupera junto con Formularios. Es independiente de la vida de la referencia y de la versión del catálogo.
