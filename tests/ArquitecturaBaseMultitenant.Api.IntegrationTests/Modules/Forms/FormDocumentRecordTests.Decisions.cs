@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -66,6 +67,12 @@ public sealed partial class FormDocumentRecordTests
             HttpStatusCode.Conflict, "Forms.Document.ReadingUnavailable");
         await ActAsync(document.Id, "/reopen", document.Version, "Reabrir un documento que sigue propuesto",
             HttpStatusCode.Conflict, "Forms.Document.NotDiscarded");
+        var limits = FormDocumentLimits.Defaults;
+        var receivedUtc = Factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime
+            .AddDays(-limits.ProposedExpiryDays - limits.DiscardedRetentionDays);
+        var expired = await SeedDocumentAsync(tenantId, reviewerId, form, 'C', "Acta vencida", null, receivedUtc: receivedUtc);
+        await ActAsync(expired.Id, "/reopen", expired.Version, "Reabrir un documento fuera del plazo de conservación",
+            HttpStatusCode.Conflict, "Forms.Document.AlreadyResolved");
         using (var empty = await client.PutAsJsonAsync($"{DocumentCollection}/{document.Id:D}",
             new { document.Version, values = new Dictionary<Guid, string>() }, Ct))
             await CaptureDocumentResultAsync(contract, "Guardar correcciones sin valores", "PUT", DocumentDetail,

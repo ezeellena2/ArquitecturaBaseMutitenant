@@ -267,6 +267,20 @@
       }
     },
     {
+      "name": "Reabrir un documento fuera del plazo de conservación",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/reopen",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ese documento ya se confirmó o se descartó.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Document.AlreadyResolved"
+      }
+    },
+    {
       "name": "Guardar correcciones sin valores",
       "method": "PUT",
       "path": "/api/organization/forms/documents/{id}",
