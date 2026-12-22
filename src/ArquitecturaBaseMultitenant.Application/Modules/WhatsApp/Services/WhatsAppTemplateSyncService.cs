@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// demás. Adentro de cada organización con el módulo prendido, además, crea en Meta las plantillas propias que falten en una
 /// cuenta activa; con el módulo apagado no la atiende (modulos-habilitados.md).
 /// </summary>
-internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client,
+internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateClient client,
     IWhatsAppTokenProtector protector, WhatsAppTemplateStateWriter states, WhatsAppModulePolicy module,
     WhatsAppTemplateOperationWriter writer, IWhatsAppTemplateOperationService operations, WhatsAppTemplateIssuer issuer, IUnitOfWork unitOfWork,
     ITenantContext tenant, TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
@@ -48,26 +48,7 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
         OperationLog.RunAsync(logger, clock, "WhatsAppTemplateSyncMissing", async () =>
         {
             ArgumentNullException.ThrowIfNull(account);
-            var platform = tenant.TenantId is null;
-            if (!platform && !await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
-            Error? first = null;
-            var pending = await templates.ListOperationsAsync(account.WabaId, account.ChannelId, tenant.TenantId, cancellationToken);
-            foreach (var id in pending)
-            {
-                var result = await issuer.ExecuteAsync(account, id, true, cancellationToken);
-                if (result.IsFailure) first ??= result.Error;
-            }
-            var missing = await templates.ListMissingInAccountAsync(platform, account.WabaId, cancellationToken);
-            foreach (var template in missing)
-            {
-                var request = await operations.RequestAsync(account, template, cancellationToken);
-                if (request.IsFailure) first ??= request.Error;
-                else if (request.Value is { } id)
-                {
-                    var result = await issuer.ExecuteAsync(account, id, false, cancellationToken);
-                    if (result.IsFailure) first ??= result.Error;
-                }
-            }
-            return first is null ? Result.Success() : first;
+            if (tenant.TenantId.HasValue && !await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
+            return await issuer.SubmitMissingAsync(account, cancellationToken);
         });
 }

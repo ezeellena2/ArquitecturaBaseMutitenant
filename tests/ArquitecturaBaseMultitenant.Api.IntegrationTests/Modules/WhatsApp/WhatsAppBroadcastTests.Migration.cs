@@ -104,7 +104,15 @@ public sealed partial class WhatsAppBroadcastTests
         var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo persistida", "promo_persistida",
             WhatsAppAttentionJourney.NewPhone());
         Assert.NotEmpty(signals.Inbound);
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(migrations[index - 1], Ct));
+        // El alta de la plantilla también impide revertir WhatsAppTemplateOperations. Probamos solo el Down de
+        // ventanas sobre la difusión real y liberamos sus bloqueos antes de volver a consultarla por la Api.
+        var down = migrator.GenerateScript(migrations[index], migrations[index - 1], MigrationsSqlGenerationOptions.NoTransactions);
+        await using var session = new NpgsqlConnection(isolated.AdminConnectionString);
+        await session.OpenAsync(Ct);
+        await using var tx = await session.BeginTransactionAsync(Ct);
+        await using var command = new NpgsqlCommand(down, session, tx);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(Ct));
+        await tx.RollbackAsync(Ct);
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
         Assert.Contains("Broadcast windows", refused.MessageText, StringComparison.Ordinal);
         Assert.Equal(1, (await DetailAsync(owner, id)).GetProperty("broadcast").GetProperty("scheduleRevision").GetInt32());
