@@ -192,7 +192,11 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         var consumer = new CountingInboundConsumer(phoneNumberId);
         var recordingQueue = new RecordingDrainQueue();
 
-        await using var host = factory.WithWebHostBuilder(builder =>
+        // Una señal de otra prueba puede reclamar cualquier entrada o reprogramar su reserva.
+        // La base y el vhost son propios. Las pasadas del rescate se disparan a mano con el reloj de la prueba.
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        await using var host = isolated.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("WhatsApp:PhoneNumberId", phoneNumberId);
             builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
