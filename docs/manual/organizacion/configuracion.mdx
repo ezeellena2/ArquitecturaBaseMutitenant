@@ -30,13 +30,17 @@ En la portada ves el nombre guardado de la organización. Si todos los dominios 
     En **Datos de la organización** revisá el nombre, el idioma y la región, la zona horaria y la moneda. Si podés editar, al pie están **Descartar cambios** y **Guardar cambios**. Cuando veas **Guardamos la configuración**, volvé a **Inicio** para comprobar el nombre actualizado.
   </Step>
   <Step title="Agregá el dominio">
-    En **Dominio de correo**, tocá **Agregar dominio**, escribí el **Dominio** y tocá **Siguiente**.
+    En **Dominio de correo**, tocá **Agregar dominio**. Si tu correo es `ana@tallersur.com.ar`, escribí solo `tallersur.com.ar` y tocá **Siguiente**. El dominio queda **Pendiente**. Todavía no se administran sus correos ni cambia la dirección de la página pública.
   </Step>
   <Step title="Cargá el registro TXT">
-    En **Verificar …**, tocá **Copiar** y cargá ese registro TXT en el DNS del dominio.
+    En **Verificar**, revisá el dominio y tocá **Copiar**. Creá un registro TXT en el DNS de ese dominio con el valor que copiaste. Si lo hace otra persona, pasale el dominio y el valor completo.
+
+    <Frame caption="Usá el registro que muestra tu organización. El de la imagen es un ejemplo.">
+      <img src="/manual/organizacion/img/verificar-dominio.jpg" alt="Dominio pendiente con el registro TXT, el botón Copiar y el aviso sobre los correos que se van a administrar." />
+    </Frame>
   </Step>
   <Step title="Comprobá">
-    Tocá **Comprobar**. Si el registro todavía no aparece, el dominio queda **Pendiente**: volvé más tarde con **Verificar**. Cuando aparece, pasa a **Verificado**: **Verificamos ….**
+    Tocá **Comprobar**. Si el registro todavía no aparece, podés cerrar el diálogo. Para retomarlo, abrí el menú de tres puntos del dominio y elegí **Verificar**. Cuando se encuentre el TXT, la fila va a indicar **Verificado**.
   </Step>
 </Steps>
 
@@ -53,7 +57,7 @@ En la portada ves el nombre guardado de la organización. Si todos los dominios 
     Un registro recién cargado puede tardar un rato en aparecer. Si **Comprobar** no lo encuentra, esperá y volvé a probar.
   </Accordion>
   <Accordion title="Quitar el dominio">
-    **Quitar** hace que los correos nuevos del dominio ya no queden administrados. Los que ya lo están siguen igual, así quien se fue no recupera el acceso con ese correo.
+    En el menú de tres puntos elegí **Quitar** y revisá el dominio antes de confirmar. Si está **Pendiente**, se cancela la verificación. Si está **Verificado**, la organización deja de administrar los correos nuevos de ese dominio. Los que ya administra siguen igual. Revisá la cantidad que indica el aviso.
   </Accordion>
   <Accordion title="Un dominio es de una sola organización">
     Si otra organización ya registró el dominio, no lo podés agregar.
@@ -71,7 +75,9 @@ En la portada ves el nombre guardado de la organización. Si todos los dominios 
 | Mensaje | Qué hacer |
 |---|---|
 | «Ingresá un dominio de correo válido.» | Escribí solo el dominio, sin `@` ni `https://`. |
-| «Ese dominio ya está registrado por una organización.» | Revisá que sea el tuyo. |
+| «Escribí solo el dominio, sin @.» | Quitá el nombre y la arroba del correo. |
+| «Este dominio ya está registrado.» | Revisá la lista antes de corregir el dominio en el mismo campo. Si figura como pendiente, elegí **Verificar**. |
+| «El dominio cambió. Revisá la lista antes de volver a quitarlo.» | Comprobá el estado actualizado y decidí si todavía querés quitarlo. |
 | «No encontramos el registro TXT de verificación en el DNS.» | Revisá el registro cargado y esperá un rato. |
 | «No pudimos consultar el DNS ahora. Probá de nuevo en unos minutos.» | Volvé a tocar **Comprobar** más tarde. |
 | «Otra persona cambió esto mientras lo editabas.» | Elegí **Ver lo nuevo** y confirmá **Salir sin guardar** para descartar tu borrador y cargar la versión guardada. Si preferís conservar lo que escribiste, tocá **Seguir editando**. |
@@ -84,7 +90,8 @@ Abrí la configuración en dos pestañas. Editá el nombre en la primera y guard
 
 Si perdés el permiso de edición, la pantalla descarta lo que no guardaste. Probalo con un borrador y verificá que no reaparezca cuando recuperes el permiso.
 
-Con un dominio de prueba que controles, agregalo y tocá **Comprobar** sin cargar el TXT: queda **Pendiente** y aparece en **Para resolver**. Cargá el TXT y comprobá de nuevo: pasa a **Verificado** y sale de **Para resolver**.
+- **Alta y cancelación.** En una organización de prueba, ingresá un correo completo. Al tocar **Siguiente** tiene que pedirte solo el dominio. Corregilo con un dominio de prueba que controles. Cerrá la verificación y volvé a agregarlo. El aviso de duplicado debe conservar lo escrito. Cerrá el diálogo y elegí **Quitar** en la fila pendiente. Cancelá y comprobá que la fila siga ahí.
+- **Verificación y quita.** Elegí **Verificar** y tocá **Comprobar** antes de cargar el TXT. El registro sigue disponible para copiar y el dominio queda **Pendiente** en **Para resolver**. Cargá el TXT y comprobá de nuevo. Debe pasar a **Verificado** y salir de los pendientes. Si hay correos administrados, abrí **Quitar**, verificá que el aviso indique cuántos seguirán administrados y cancelá.
 
 ## Seguí con
 
