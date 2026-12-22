@@ -22,6 +22,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
         {
             var language = WhatsAppTemplateBase.ToMetaLanguage(item.MetaLanguage);
             var state = current.Find(value => value.MetaName == item.MetaName && value.MetaLanguage == language);
+            if (state is { SourceTemplateId: not null } or { OperationId: not null } or { ReviewReason: not null }) continue;
             if (state is null)
             {
                 state = WhatsAppTemplateState.CreateIssued(wabaId, item.MetaName, language, item.Category ?? WhatsAppTemplateCategory.Utility, nowUtc);
@@ -50,6 +51,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
             seen.Add((update.MetaName, language));
             var state = current.Find(value => value.MetaName == update.MetaName && value.MetaLanguage == language);
+            if (state is { SourceTemplateId: not null } or { OperationId: not null } or { ReviewReason: not null }) continue;
             // La hora del aviso, o la de la lista entera de la sincronización: lo más viejo que lo aplicado no pisa nada, y el
             // estado y la categoría se comparan cada uno con su propia hora (KAN-676). Se comparan al segundo: el webhook trae
             // entry.time en segundos enteros y la sincronización, milisegundos; un aviso del mismo segundo que la lista no es
@@ -72,6 +74,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
         if (fullListAtUtc is { } listedAtUtc)
         {
             foreach (var stale in current.Where(value => value.UpdatedAtUtc < listedAtUtc
+                && value.SourceTemplateId is null && value.OperationId is null && value.ReviewReason is null
                 && !seen.Contains((value.MetaName, value.MetaLanguage))
                 && !(value.PendingDeletion && seenNames.Contains(value.MetaName))).ToArray())
             {
@@ -90,6 +93,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
         {
             await states.LockAsync(wabaId, ct);
             var matching = (await states.ListAsync(wabaId, ct)).Where(value => value.MetaName == metaName).ToArray();
+            if (matching.Any(row => row.SourceTemplateId is not null || row.OperationId is not null || row.ReviewReason is not null)) continue;
             if (confirmed.Contains(wabaId))
             {
                 foreach (var state in matching) states.Remove(state);

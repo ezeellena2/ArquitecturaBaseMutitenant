@@ -23,6 +23,8 @@ public interface IWhatsAppTemplateReader
     Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId, IReadOnlyCollection<WhatsAppTemplateCategory> categories,
         bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct, bool includeDocumentHeaders = false);
     Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct);
+    /// <summary>Protege las operaciones del escritor nuevo mientras conviven las dos versiones.</summary>
+    Task<bool> HasOperationStateAsync(bool platform, string metaName, CancellationToken ct);
     /// <summary>Si ya hay una plantilla con ese nombre para Meta.</summary>
     Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct);
     /// <summary>Lo que Meta dice de esos nombres en la cuenta del número vigente de Plataforma (las plantillas del sistema).</summary>

@@ -23,6 +23,7 @@ internal sealed class WhatsAppTemplateStateConfiguration : IEntityTypeConfigurat
         builder.Property(value => value.Category).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.HeaderFormat).HasConversion<string>().HasMaxLength(TextLimits.ShortCode);
         builder.Property(value => value.RejectionReason).HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.ReviewReason).HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.IsUnowned).HasDefaultValue(false);
         builder.Property(value => value.PendingDeletion).HasDefaultValue(false);
         builder.HasIndex(value => new { value.WabaId, value.MetaName, value.MetaLanguage }).IsUnique().HasDatabaseName(WhatsAppUniqueKeys.TemplateState);

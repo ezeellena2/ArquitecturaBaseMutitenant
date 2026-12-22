@@ -42,7 +42,8 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
             var template = WhatsAppTemplate.Create(request.Name!, request.Language!, request.Category!.Value, request.Body!,
                 request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? [],
                 request.HeaderFormat);
-            if (await reader.NameTakenAsync(false, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
+            if (await reader.NameTakenAsync(false, template.MetaName, cancellationToken)
+                || await reader.HasOperationStateAsync(false, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
             var issued = await issuer.SubmitAsync(false, template, cancellationToken);
             if (issued.IsFailure) return issued.Error;
             try
@@ -66,6 +67,7 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return Result.Failure(invalid);
             if (await reader.FindAsync(false, id, cancellationToken) is not { } row) return Result.Failure(WhatsAppErrors.TemplateNotFound);
             if (row.Version != request.Version) throw new ConcurrencyConflictException();
+            if (await reader.HasOperationStateAsync(false, row.MetaName, cancellationToken)) throw new ConcurrencyConflictException();
             var removal = await issuer.RemoveAsync(false, row.MetaName, cancellationToken);
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {

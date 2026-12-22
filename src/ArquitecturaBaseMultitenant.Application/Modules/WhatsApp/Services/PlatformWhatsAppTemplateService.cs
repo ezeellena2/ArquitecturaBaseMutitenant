@@ -61,7 +61,8 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
             if (request.HeaderFormat is not null) return FieldErrors.Validation("headerFormat", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var template = PlatformWhatsAppTemplate.Create(request.Name!, request.Language!, request.Body!,
                 request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? []);
-            if (await reader.NameTakenAsync(true, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
+            if (await reader.NameTakenAsync(true, template.MetaName, cancellationToken)
+                || await reader.HasOperationStateAsync(true, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
             var issued = await issuer.SubmitAsync(true, template, cancellationToken);
             if (issued.IsFailure) return issued.Error;
             try
@@ -87,6 +88,7 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
             // Las del sistema no tienen fila: no se encuentran para borrar.
             if (await reader.FindAsync(true, id, cancellationToken) is not { } row) return Result.Failure(WhatsAppErrors.TemplateNotFound);
             if (row.Version != request.Version) throw new ConcurrencyConflictException();
+            if (await reader.HasOperationStateAsync(true, row.MetaName, cancellationToken)) throw new ConcurrencyConflictException();
             var removal = await issuer.RemoveAsync(true, row.MetaName, cancellationToken);
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {

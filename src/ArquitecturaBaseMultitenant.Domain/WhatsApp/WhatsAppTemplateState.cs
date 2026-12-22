@@ -20,6 +20,16 @@ public sealed class WhatsAppTemplateState : Entity
     public WhatsAppTemplateHeaderFormat? HeaderFormat { get; private set; }
     public string? RejectionReason { get; private set; }
     public bool IsUnowned { get; private set; }
+    // La plantilla local es inmutable. Cada recreación tiene un Id nuevo.
+    public Guid? SourceTemplateId { get; private set; }
+    public long? SourceVersion { get; private set; }
+    public DateTime? RemovalRequestedAtUtc { get; private set; }
+    public DateTime? SubmittedAtUtc { get; private set; }
+    public Guid? SourceOrganizationId { get; private set; }
+    public Guid? SourceChannelId { get; private set; }
+    public Guid? OperationId { get; private set; }
+    public DateTime? StartedAtUtc { get; private set; }
+    public string? ReviewReason { get; private set; }
     public bool PendingDeletion { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
     /// <summary>
@@ -61,10 +71,55 @@ public sealed class WhatsAppTemplateState : Entity
         };
     }
 
+    public void RequestCreation(Guid templateId, Guid? organizationId, Guid channelId)
+    {
+        SourceTemplateId = templateId;
+        SourceOrganizationId = organizationId;
+        SourceChannelId = channelId;
+        OperationId = Guid.CreateVersion7();
+    }
+
+    /// <summary>La copia anterior interpreta PendingDeletion como permiso para borrar todos los idiomas.
+    /// El nuevo retiro no publica esa marca y conserva el ID exacto que se puede retirar.</summary>
+    public void RequestRemoval(DateTime nowUtc)
+    {
+        IsUnowned = true;
+        OperationId = Guid.CreateVersion7();
+        SubmittedAtUtc = null;
+        RemovalRequestedAtUtc = UpdatedAtUtc = nowUtc;
+    }
+
+    public void MoveToChannel(Guid channelId) => SourceChannelId = channelId;
+
+    public void Begin(DateTime nowUtc)
+    {
+        StartedAtUtc = UpdatedAtUtc = nowUtc;
+    }
+
+    public void ConfirmSubmission(uint version, DateTime nowUtc)
+    {
+        SourceVersion = version;
+        SubmittedAtUtc = nowUtc;
+    }
+
+    public void Release() => StartedAtUtc = null;
+
+    public void RequireReview(string reason, DateTime nowUtc)
+    {
+        IsUnowned = true;
+        PendingDeletion = false;
+        OperationId = null;
+        StartedAtUtc = null;
+        ReviewReason = reason;
+        UpdatedAtUtc = nowUtc;
+    }
+
     /// <summary>Registra la variante recién emitida por la aplicación en esa cuenta de Meta.</summary>
     public void RecordIssued(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category,
         string? rejectionReason, DateTime nowUtc, WhatsAppTemplateHeaderFormat? headerFormat = null)
     {
+        OperationId = null;
+        StartedAtUtc = null;
         IsUnowned = false;
         PendingDeletion = false;
         Apply(metaTemplateId, status, category, rejectionReason, nowUtc);

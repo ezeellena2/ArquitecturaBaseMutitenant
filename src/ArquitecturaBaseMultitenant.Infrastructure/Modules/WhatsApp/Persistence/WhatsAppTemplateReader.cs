@@ -71,6 +71,14 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         OwnedStates().AnyAsync(state => state.WabaId == wabaId && state.MetaName == metaName
             && state.MetaLanguage == metaLanguage && state.Status == WhatsAppTemplateStatus.Approved, ct);
 
+    public Task<bool> HasOperationStateAsync(bool platform, string metaName, CancellationToken ct)
+    {
+        var accounts = Channels(platform).Select(channel => channel.WabaId);
+        return context.Set<WhatsAppTemplateState>().AsNoTracking().AnyAsync(state => state.MetaName == metaName
+            && (state.SourceTemplateId != null || state.OperationId != null || state.ReviewReason != null)
+            && accounts.Contains(state.WabaId), ct);
+    }
+
     public Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct) => platform
         ? context.Set<PlatformWhatsAppTemplate>().AsNoTracking().AnyAsync(value => value.MetaName == metaName, ct)
         : Organization().AnyAsync(value => value.MetaName == metaName, ct);
@@ -92,7 +100,8 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
     {
         var owned = OwnedStates().Where(state => state.WabaId == wabaId);
         var pendingDeletions = context.Set<WhatsAppTemplateState>().AsNoTracking()
-            .Where(state => state.WabaId == wabaId && state.PendingDeletion);
+            .Where(state => state.WabaId == wabaId && (state.PendingDeletion || state.OperationId != null
+                || state.ReviewReason != null || state.SourceTemplateId != null));
         var rows = await Organization()
             .Where(template => !owned.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage)
                 && !pendingDeletions.Any(state => state.MetaName == template.MetaName))
@@ -115,7 +124,10 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
             .ToArrayAsync(ct);
 
     private IQueryable<WhatsAppTemplateState> OwnedStates() =>
-        context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => !state.IsUnowned && !state.PendingDeletion);
+        context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => !state.IsUnowned && !state.PendingDeletion
+            && (state.SourceTemplateId == null || state.SourceOrganizationId == tenant.TenantId
+                && context.Set<WhatsAppChannel>().Any(channel => channel.Id == state.SourceChannelId && channel.WabaId == state.WabaId
+                    && channel.OrganizationId == state.SourceOrganizationId && channel.Status != WhatsAppNumberStatus.Disconnected)));
 
     private IQueryable<TemplateProjection> Project(bool platform)
     {
