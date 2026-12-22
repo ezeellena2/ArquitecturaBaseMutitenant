@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 
@@ -10,7 +11,8 @@ public sealed record WhatsAppExpiredOrganizationMessages(
 /// <summary>Lote de mensajes de Meta vencidos (90 días) y, por organización, lo que consolida antes de borrarlos.</summary>
 public sealed record WhatsAppExpiredMessagesPlan(
     IReadOnlyList<Guid> MessageIds,
-    IReadOnlyList<WhatsAppExpiredOrganizationMessages> Organizations);
+    IReadOnlyList<WhatsAppExpiredOrganizationMessages> Organizations,
+    bool HasProtected = false);
 
 public interface IWhatsAppMessageRetentionService
 {
@@ -29,14 +31,14 @@ public interface IWhatsAppMessageRetentionService
     /// </summary>
     Task<Result<IReadOnlyList<Guid>>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct);
 
-    /// <summary>Un lote del texto vencido (90 días) de las filas que quedan, como las de la cola que siguen sin procesar.</summary>
+    /// <summary>Un lote del texto vencido (90 días) de las entradas ya procesadas sin reserva ni reintento.</summary>
     Task<Result<int>> ClearExpiredTextsAsync(CancellationToken ct);
 
     /// <summary>Borra un lote de registros IP vencidos del cupo de códigos por WhatsApp.</summary>
     Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct);
 
     /// <summary>Un lote del contenido vencido de los chats de la organización del alcance, con su plazo (272).</summary>
-    Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct);
+    Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct, WhatsAppPrefillProgress? progress = null);
 
     /// <summary>Un lote del contenido vencido de los chats del número de Plataforma, con su plazo (272).</summary>
     Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct);

@@ -96,6 +96,16 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         var chat = await db.Set<PlatformWhatsAppChat>().AsNoTracking().SingleAsync(value => value.WaId == person, Ct);
         var messages = await db.Set<PlatformWhatsAppChatMessage>().AsNoTracking().Where(value => value.ChatId == chat.Id)
             .OrderBy(value => value.CreatedAtUtc).ThenBy(value => value.Id).Select(value => new { value.Direction, value.Text }).ToArrayAsync(Ct);
+        var inbound = db.Set<PlatformWhatsAppChatMessage>().Where(message => message.ChatId == chat.Id
+            && message.Direction == WhatsAppMessageDirection.Inbound).Select(message => message.Wamid);
+        var originals = await db.Set<WhatsAppMessage>().AsNoTracking().Where(row => inbound.Contains(row.Wamid)).ToArrayAsync(Ct);
+        Assert.Equal(2, originals.Length);
+        Assert.All(originals, row =>
+        {
+            Assert.Null(row.EncryptedText);
+            Assert.Null(row.EncryptedProfileName);
+            Assert.Null(row.ContactId);
+        });
         Assert.Equal(["Hola", "Entrar a mi cuenta"], messages.Where(message => message.Direction == WhatsAppMessageDirection.Inbound).Select(message => message.Text));
         Assert.Equal(["Bienvenidos"], messages.Where(message => message.Direction == WhatsAppMessageDirection.Outbound).Select(message => message.Text));
 

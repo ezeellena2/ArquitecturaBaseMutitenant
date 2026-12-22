@@ -36,7 +36,7 @@ public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
         var notices = new WhatsAppNoticeCapture();
         await using var host = notices.Attach(WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud());
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, organizationId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
         using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
         var numberId = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
@@ -72,6 +72,8 @@ public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
         Assert.Contains("Te respondo", texts);
         Assert.DoesNotContain("Hola antes de vincular", texts);
 
+        var personalId = await VerifyLinkExpiryAsync(host, owner, person, organizationId, linkId);
+
         var personal = (LiveNoticeAddress.User(account.UserId), new LiveNotice(LiveNoticeKind.WhatsAppPersonal, linkId));
         var originalNotices = notices.Items.Where(item => item.Notice.Kind == LiveNoticeKind.WhatsAppPersonal).ToArray();
         Assert.True(originalNotices.Length >= 3);
@@ -99,6 +101,7 @@ public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
         using (var unlinked = await person.DeleteAsync($"/api/me/whatsapp/conversations/{linkId}/link", Ct))
             Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
         Assert.Equal(0, (await JsonAsync(await person.GetAsync("/api/me/whatsapp/conversations", Ct))).GetProperty("totalCount").GetInt32());
+        Assert.Empty(await CutoffsAsync(host, personalId, linkId));
         Assert.Equal([.. originalNotices, personal], notices.Items.Where(item => item.Notice.Kind == LiveNoticeKind.WhatsAppPersonal));
         var after = await JsonAsync(await owner.GetAsync("/api/organization/whatsapp/customers/conversations", Ct));
         Assert.False(Assert.Single(after.GetProperty("conversations").GetProperty("items").EnumerateArray()).GetProperty("linkedToAccount").GetBoolean());
@@ -201,6 +204,46 @@ public sealed partial class WhatsAppConversationLinkTests(ApiFactory factory)
 
         static int Offers(IReadOnlyList<WhatsAppOutboundMessage> sent) =>
             sent.Count(message => message.ReplyButtons?.Any(button => button.Id == BotButtons.LinkAccount) == true);
+    }
+
+    private static async Task<Guid> VerifyLinkExpiryAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient person,
+        Guid organizationId, Guid linkId)
+    {
+        const string settings = "/api/organization/whatsapp/settings";
+        var version = (await JsonAsync(await owner.GetAsync(settings, Ct))).GetProperty("version").GetUInt32();
+        using var saved = await owner.PutAsJsonAsync(settings, new { chatRetentionDays = 30, version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Guid personalId;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            personalId = await db.Set<WhatsAppConversationLink>().Where(link => link.Id == linkId).Select(link => link.ConsumerTenantId).SingleAsync(Ct);
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE engagement."WhatsAppLinkedMessages" SET "CreatedAtUtc" = "CreatedAtUtc" - interval '40 days' WHERE "LinkId" = {linkId};
+                UPDATE engagement."WhatsAppConversationLinks" SET "LastMessageAtUtc" = "LastMessageAtUtc" - interval '40 days',
+                    "LastFormName" = 'FormOld' WHERE "Id" = {linkId}
+                """, Ct);
+        }
+        Assert.Empty(await CutoffsAsync(host, organizationId, linkId));
+        Assert.Equal(linkId, Assert.Single(await CutoffsAsync(host, personalId, linkId)));
+        var mine = Single(await JsonAsync(await person.GetAsync("/api/me/whatsapp/conversations", Ct)), null);
+        Assert.DoesNotContain("Te respondo", mine.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FormOld", mine.GetRawText(), StringComparison.Ordinal);
+        Assert.Empty(await TextsAsync(person, linkId));
+        return personalId;
+    }
+
+    private static async Task<Guid[]> CutoffsAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid linkId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Guid[] ids = [linkId, Guid.NewGuid()];
+        return await db.Database.SqlQuery<Guid>($"""
+            SELECT "LinkId" AS "Value" FROM engagement.whatsapp_link_cutoffs({ids}, {nowUtc})
+            """).ToArrayAsync(Ct);
     }
 
     /// <summary>La conversación pasa a ser de hace más de 24 horas: lo próximo que escriba el número empieza otra.</summary>

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -18,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// outbox (pendiente, enviado, fallido con su código o «Sin confirmar», ADR 0066) con fallos de entrega posteriores guardados
 /// directamente en la fila del mensaje, y deriva los estados de formularios al leer (E14, B10 y 240).
 /// </summary>
-internal sealed partial class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock)
+internal sealed partial class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock,
+    IWhatsAppChatRetentionPolicy retention)
     : IWhatsAppConversationReader
 {
     public async Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(
@@ -36,7 +38,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
     public async Task<PagedResult<WhatsAppConversationRow>> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, Guid userId,
         CancellationToken ct)
     {
-        var rows = Rows(inbox);
+        var cutoffUtc = await retention.CutoffUtcAsync(inbox is null, clock.GetUtcNow().UtcDateTime, ct);
+        var rows = Rows(inbox, cutoffUtc);
         if (request.TeamId is { } teamId) rows = rows.Where(row => row.TeamId == teamId);
         rows = request.State switch
         {
@@ -49,19 +52,20 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             .OrderByDescending(row => row.LastMessageAtUtc).ThenByDescending(row => row.Id).ToPagedResultAsync(request, ct);
         var lastForms = inbox is null
             ? new Dictionary<Guid, WhatsAppConversationLastFormResponse>()
-            : await ResolveLastFormsAsync(page.Items, ct);
-        var filePreviews = await ListFilePreviewChatsAsync(inbox, page.Items, ct);
+            : await ResolveLastFormsAsync(page.Items, cutoffUtc, ct);
+        var filePreviews = await ListFilePreviewChatsAsync(inbox, page.Items, cutoffUtc, ct);
         return page.Map(row => Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null,
             filePreviews.GetValueOrDefault(row.Id)));
     }
 
     public async Task<WhatsAppConversationRow?> FindAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
     {
-        if (await Rows(inbox).Where(row => row.Id == id).SingleOrDefaultAsync(ct) is not { } row) return null;
+        var cutoffUtc = await retention.CutoffUtcAsync(inbox is null, clock.GetUtcNow().UtcDateTime, ct);
+        if (await Rows(inbox, cutoffUtc).Where(row => row.Id == id).SingleOrDefaultAsync(ct) is not { } row) return null;
         var lastForms = inbox is null || row.LastFormMessageId is null
             ? new Dictionary<Guid, WhatsAppConversationLastFormResponse>()
-            : await ResolveLastFormsAsync([row], ct);
-        var filePreviews = await ListFilePreviewChatsAsync(inbox, [row], ct);
+            : await ResolveLastFormsAsync([row], cutoffUtc, ct);
+        var filePreviews = await ListFilePreviewChatsAsync(inbox, [row], cutoffUtc, ct);
         return Row(row, row.LastFormMessageId is { } msgId ? lastForms.GetValueOrDefault(msgId) : null, filePreviews.GetValueOrDefault(row.Id));
     }
 
@@ -82,18 +86,18 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
     public async Task<PagedResult<WhatsAppChatMessageResponse>> ListMessagesAsync(WhatsAppInbox? inbox, Guid chatId, PagedRequest request,
         CancellationToken ct)
     {
-        var page = (await (inbox is null ? Project(PlatformMessages(chatId)) : Project(OrganizationMessages(chatId))).ToPagedResultAsync(request, ct))
+        var cutoffUtc = await retention.CutoffUtcAsync(inbox is null, clock.GetUtcNow().UtcDateTime, ct);
+        var page = (await Messages(inbox, chatId, cutoffUtc).ToPagedResultAsync(request, ct))
             .Map(Message);
-        return page.WithItems(await AttachMessageDetailsAsync(inbox, chatId, page.Items, ct));
+        return page.WithItems(await AttachMessageDetailsAsync(inbox, chatId, page.Items, cutoffUtc, ct));
     }
 
     public async Task<WhatsAppChatMessageResponse?> FindMessageAsync(WhatsAppInbox? inbox, Guid chatId, Guid messageId, CancellationToken ct)
     {
-        var rows = inbox is null
-            ? Project(PlatformMessages(chatId).Where(message => message.Id == messageId))
-            : Project(OrganizationMessages(chatId).Where(message => message.Id == messageId));
-        if (await rows.SingleOrDefaultAsync(ct) is not { } row) return null;
-        return (await AttachMessageDetailsAsync(inbox, chatId, [Message(row)], ct))[0];
+        var cutoffUtc = await retention.CutoffUtcAsync(inbox is null, clock.GetUtcNow().UtcDateTime, ct);
+        var rows = Messages(inbox, chatId, cutoffUtc);
+        if (await rows.SingleOrDefaultAsync(message => message.Id == messageId, ct) is not { } row) return null;
+        return (await AttachMessageDetailsAsync(inbox, chatId, [Message(row)], cutoffUtc, ct))[0];
     }
 
     public async Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct)
@@ -106,13 +110,27 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             .ToDictionaryAsync(session => session.Id, session => session.RecordId!.Value, ct);
     }
 
-    private IQueryable<PlatformWhatsAppChatMessage> PlatformMessages(Guid chatId) =>
-        context.Set<PlatformWhatsAppChatMessage>().AsNoTracking().Where(message => message.ChatId == chatId);
+    private IQueryable<MessageProjection> Messages(WhatsAppInbox? inbox, Guid chatId, DateTime cutoffUtc) =>
+        inbox is null
+            ? Project(PlatformMessages(chatId, cutoffUtc), cutoffUtc)
+            : Project(OrganizationMessages(chatId, cutoffUtc), cutoffUtc);
 
-    private IQueryable<WhatsAppChatMessage> OrganizationMessages(Guid chatId)
+    private IQueryable<PlatformWhatsAppChatMessage> PlatformMessages(Guid chatId, DateTime cutoffUtc) =>
+        context.Set<PlatformWhatsAppChatMessage>().AsNoTracking().Where(message => message.ChatId == chatId && message.CreatedAtUtc > cutoffUtc);
+
+    private IQueryable<WhatsAppChatMessage> OrganizationMessages(Guid chatId, DateTime cutoffUtc)
     {
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.ChatId == chatId);
+        // WA-Chats-Respuesta s7. Tras el vencimiento solo sobrevive la referencia a la respuesta de Formularios.
+        // La lectura de sus valores sigue en WhatsAppFormCardBuilder, con los permisos vigentes del registro.
+        return context.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.TenantId == tenantId && message.ChatId == chatId
+                && (message.CreatedAtUtc > cutoffUtc
+                    || (message.Kind == WhatsAppChatMessageKind.Form && message.Direction == WhatsAppMessageDirection.Inbound
+                        && context.Set<WhatsAppFlowSession>().Any(session => session.TenantId == tenantId
+                            && session.ConversationId == chatId && session.Id == message.FlowSessionId
+                            && session.ResponseMessageId == message.Id && session.State == WhatsAppFlowSessionState.Completed
+                            && (session.RecordId ?? Guid.Empty) != Guid.Empty))));
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> ListTakenCountsAsync(WhatsAppInbox? inbox, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
@@ -160,39 +178,43 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                 select message.Id).AnyAsync(ct);
     }
 
-    private IQueryable<ConversationProjection> Rows(WhatsAppInbox? inbox)
+    private IQueryable<ConversationProjection> PlatformRows(IQueryable<WhatsAppChannel> channels, DateTime cutoffUtc)
+    {
+        return from chat in context.Set<PlatformWhatsAppChat>().AsNoTracking()
+               join channel in channels on chat.ChannelId equals channel.Id
+               from team in context.Set<PlatformWhatsAppTeam>().AsNoTracking().Where(team => team.Id == chat.TeamId).DefaultIfEmpty()
+               select new ConversationProjection
+               {
+                   Id = chat.Id,
+                   Inbox = null,
+                   ContactId = null,
+                   ContactName = null,
+                   Tags = null,
+                   MemberUserId = null,
+                   WaId = chat.WaId,
+                   LastMessagePreview = chat.LastMessageAtUtc > cutoffUtc ? chat.LastMessagePreview : null,
+                   LastMessageAtUtc = chat.LastMessageAtUtc,
+                   AwaitingReply = chat.AwaitingReply,
+                   TeamId = chat.TeamId,
+                   TeamName = team == null ? null : team.Name,
+                   AssigneeUserId = chat.AssigneeUserId,
+                   AssigneeMemberId = null,
+                   LastInboundAtUtc = chat.LastInboundAtUtc,
+                   ChannelId = channel.Id,
+                   Linked = false,
+                   ChannelNumber = channel.DisplayNumber,
+                   ChannelStatus = channel.Status,
+                   ChannelRestrictedUntilUtc = channel.RestrictedUntilUtc,
+                   ChannelIsPermanentlyRestricted = channel.IsPermanentlyRestricted,
+                   Version = chat.Version,
+                   ChannelWabaId = channel.WabaId,
+               };
+    }
+
+    private IQueryable<ConversationProjection> Rows(WhatsAppInbox? inbox, DateTime cutoffUtc)
     {
         var channels = context.Set<WhatsAppChannel>().AsNoTracking();
-        if (inbox is null)
-            return from chat in context.Set<PlatformWhatsAppChat>().AsNoTracking()
-                   join channel in channels on chat.ChannelId equals channel.Id
-                   from team in context.Set<PlatformWhatsAppTeam>().AsNoTracking().Where(team => team.Id == chat.TeamId).DefaultIfEmpty()
-                   select new ConversationProjection
-                   {
-                       Id = chat.Id,
-                       Inbox = null,
-                       ContactId = null,
-                       ContactName = null,
-                       Tags = null,
-                       MemberUserId = null,
-                       WaId = chat.WaId,
-                       LastMessagePreview = chat.LastMessagePreview,
-                       LastMessageAtUtc = chat.LastMessageAtUtc,
-                       AwaitingReply = chat.AwaitingReply,
-                       TeamId = chat.TeamId,
-                       TeamName = team == null ? null : team.Name,
-                       AssigneeUserId = chat.AssigneeUserId,
-                       AssigneeMemberId = null,
-                       LastInboundAtUtc = chat.LastInboundAtUtc,
-                       ChannelId = channel.Id,
-                       Linked = false,
-                       ChannelNumber = channel.DisplayNumber,
-                       ChannelStatus = channel.Status,
-                       ChannelRestrictedUntilUtc = channel.RestrictedUntilUtc,
-                       ChannelIsPermanentlyRestricted = channel.IsPermanentlyRestricted,
-                       Version = chat.Version,
-                       ChannelWabaId = channel.WabaId,
-                   };
+        if (inbox is null) return PlatformRows(channels, cutoffUtc);
         var tenantId = tenant.RequiredTenantId;
         var box = inbox.Value;
         return from chat in context.Set<WhatsAppChat>().AsNoTracking().Where(chat => chat.TenantId == tenantId && chat.Inbox == box)
@@ -213,8 +235,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                    Tags = customer == null ? null : customer.Tags,
                    MemberUserId = chat.MemberUserId,
                    WaId = chat.WaId,
-                   LastMessagePreview = chat.LastMessagePreview,
-                   LastFormMessageId = chat.LastFormMessageId,
+                   LastMessagePreview = chat.LastMessageAtUtc > cutoffUtc ? chat.LastMessagePreview : null,
+                   LastFormMessageId = chat.LastMessageAtUtc > cutoffUtc ? chat.LastFormMessageId : null,
                    LastMessageAtUtc = chat.LastMessageAtUtc,
                    AwaitingReply = chat.AwaitingReply,
                    TeamId = chat.TeamId,
@@ -242,7 +264,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
     }
 
     private async Task<IReadOnlyDictionary<Guid, WhatsAppConversationLastFormResponse>> ResolveLastFormsAsync(
-        IReadOnlyList<ConversationProjection> rows,
+        IReadOnlyList<ConversationProjection> rows, DateTime cutoffUtc,
         CancellationToken ct)
     {
         Guid[] messageIds = [.. rows.Select(row => row.LastFormMessageId).OfType<Guid>().Distinct()];
@@ -255,7 +277,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         var formMessages = await (
             from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
             where message.TenantId == tenantId
-                && messageIds.Contains(message.Id)
+                && messageIds.Contains(message.Id) && message.CreatedAtUtc > cutoffUtc
                 && message.Kind == WhatsAppChatMessageKind.Form
             from outbox in context.OutboxMessages.AsNoTracking().Where(outbox => outbox.Id == message.OutboxMessageId).DefaultIfEmpty()
             from session in context.Set<WhatsAppFlowSession>().AsNoTracking()
@@ -312,7 +334,7 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
 
     private async Task<IReadOnlyList<WhatsAppChatMessageResponse>> AttachMessageFormsAsync(
         Guid chatId,
-        IReadOnlyList<WhatsAppChatMessageResponse> items,
+        IReadOnlyList<WhatsAppChatMessageResponse> items, DateTime cutoffUtc,
         CancellationToken ct)
     {
         Guid[] formMessageIds =
@@ -327,9 +349,22 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             return items;
         }
 
-        var tenantId = tenant.RequiredTenantId;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var details = await (
+        var details = await FormDetails(chatId, formMessageIds, cutoffUtc).ToDictionaryAsync(detail => detail.MessageId, ct);
+        return
+        [
+            .. items.Select(item => details.TryGetValue(item.Id, out var detail)
+                ? WithFormOrLocationRequest(item, detail, nowUtc)
+                : item),
+        ];
+    }
+
+    private IQueryable<WhatsAppFormMessageRow> FormDetails(Guid chatId, Guid[] formMessageIds, DateTime cutoffUtc)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var visibleSends = VisibleFormSends(tenantId, chatId, cutoffUtc);
+        var retrying = RetryingInboundMessages(tenantId, chatId);
+        return
             from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
             where message.TenantId == tenantId && message.ChatId == chatId && formMessageIds.Contains(message.Id)
             from session in context.Set<WhatsAppFlowSession>().AsNoTracking()
@@ -349,37 +384,30 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
                 session == null ? null : session.ResponseMessageId,
                 message.Direction == WhatsAppMessageDirection.Inbound
                     && message.FlowSessionId != null
-                    && !context.Set<WhatsAppChatMessage>().Any(sent =>
-                        sent.TenantId == tenantId
-                        && sent.ChatId == chatId
-                        && sent.FlowSessionId == message.FlowSessionId
-                        && sent.Direction == WhatsAppMessageDirection.Outbound
-                        && sent.Text != null),
+                    && (message.CreatedAtUtc <= cutoffUtc || !visibleSends.Any(sent => sent.FlowSessionId == message.FlowSessionId)),
                 session == null ? null : session.ExpectedFileCount,
                 session != null && session.State == WhatsAppFlowSessionState.Receiving
                     && message.Direction == WhatsAppMessageDirection.Inbound
                     && message.Id == session.ResponseMessageId
-                    && (from chat in context.Set<WhatsAppChat>()
-                        join channel in context.Set<WhatsAppChannel>() on chat.ChannelId equals channel.Id
-                        join inbound in context.Set<WhatsAppMessage>()
-                            on new { channel.PhoneNumberId, Wamid = message.Wamid! }
-                            equals new { inbound.PhoneNumberId, inbound.Wamid }
-                        where chat.Id == chatId && chat.TenantId == tenantId
-                            && inbound.ChannelId == chat.ChannelId
-                            && inbound.EventType == WhatsAppMessage.InboundEventType
-                            && inbound.Status == WhatsAppMessageStatus.Failed
-                            && inbound.NextAttemptAtUtc != null
-                        select inbound.Id).Any(),
-                session == null ? null : session.LocationState))
-            .ToDictionaryAsync(detail => detail.MessageId, ct);
-
-        return
-        [
-            .. items.Select(item => details.TryGetValue(item.Id, out var detail)
-                ? WithFormOrLocationRequest(item, detail, nowUtc)
-                : item),
-        ];
+                    && retrying.Any(inbound => inbound.Wamid == message.Wamid),
+                session == null ? null : session.LocationState);
     }
+
+    private IQueryable<WhatsAppChatMessage> VisibleFormSends(Guid tenantId, Guid chatId, DateTime cutoffUtc) =>
+        context.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(sent => sent.TenantId == tenantId && sent.ChatId == chatId && sent.Direction == WhatsAppMessageDirection.Outbound
+                && sent.CreatedAtUtc > cutoffUtc && sent.Text != null);
+
+    private IQueryable<WhatsAppMessage> RetryingInboundMessages(Guid tenantId, Guid chatId) =>
+        from chat in context.Set<WhatsAppChat>().AsNoTracking()
+        join channel in context.Set<WhatsAppChannel>() on chat.ChannelId equals channel.Id
+        join inbound in context.Set<WhatsAppMessage>() on channel.PhoneNumberId equals inbound.PhoneNumberId
+        where chat.Id == chatId && chat.TenantId == tenantId
+            && inbound.ChannelId == chat.ChannelId
+            && inbound.EventType == WhatsAppMessage.InboundEventType
+            && inbound.Status == WhatsAppMessageStatus.Failed
+            && inbound.NextAttemptAtUtc != null
+        select inbound;
 
     private static WhatsAppChatMessageResponse WithFormOrLocationRequest(WhatsAppChatMessageResponse item, WhatsAppFormMessageRow detail,
         DateTime nowUtc)
@@ -415,8 +443,9 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             NeedsPersonReplyLimit = row.NeedsPersonReplyLimit,
         };
 
-    private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages) where T : WhatsAppChatMessageBase =>
+    private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages, DateTime cutoffUtc) where T : WhatsAppChatMessageBase =>
         from message in messages
+        let visible = message.CreatedAtUtc > cutoffUtc
         from outbox in context.OutboxMessages.AsNoTracking().Where(outbox => outbox.Id == message.OutboxMessageId).DefaultIfEmpty()
         orderby message.CreatedAtUtc descending, message.Id descending
         select new MessageProjection
@@ -424,28 +453,28 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             Id = message.Id,
             Kind = message.Kind,
             Direction = message.Direction,
-            Author = message.AuthorName,
-            Text = message.Text,
-            MediaKind = message.MediaKind,
-            Status = message.Status,
-            FailureReason = message.FailureReason,
+            Author = visible ? message.AuthorName : null,
+            Text = visible ? message.Text : null,
+            MediaKind = visible ? message.MediaKind : null,
+            Status = visible ? message.Status : WhatsAppChatMessageStatus.Received,
+            FailureReason = visible ? message.FailureReason : null,
             CreatedAtUtc = message.CreatedAtUtc,
             OutboxStatus = outbox == null ? null : outbox.Status,
             OutboxError = outbox == null ? null : outbox.LastErrorCode,
-            ReviewedByName = message.ReviewedByName,
-            ReviewedAtUtc = message.ReviewedAtUtc,
-            SentFromPhone = message.SentFromPhone,
-            FormNoticeKind = typeof(T) == typeof(WhatsAppChatMessage)
+            ReviewedByName = visible ? message.ReviewedByName : null,
+            ReviewedAtUtc = visible ? message.ReviewedAtUtc : null,
+            SentFromPhone = visible && message.SentFromPhone,
+            FormNoticeKind = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? EF.Property<WhatsAppFormNoticeKind?>(message, nameof(WhatsAppChatMessage.FormNoticeKind)) : null,
-            FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage)
+            FormNoticeName = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.FormNoticeName)) : null,
-            SharedContactData = typeof(T) == typeof(WhatsAppChatMessage)
+            SharedContactData = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.SharedContactData)) : null,
-            Transcript = typeof(T) == typeof(WhatsAppChatMessage)
+            Transcript = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? EF.Property<string?>(message, nameof(WhatsAppChatMessage.Transcript)) : null,
-            TranscriptionFailed = typeof(T) == typeof(WhatsAppChatMessage)
+            TranscriptionFailed = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? EF.Property<bool?>(message, nameof(WhatsAppChatMessage.TranscriptionFailed)) : null,
-            AssistantActionId = typeof(T) == typeof(WhatsAppChatMessage)
+            AssistantActionId = typeof(T) == typeof(WhatsAppChatMessage) && visible
                 ? context.Set<WhatsAppAssistantAction>().Where(action => action.TenantId == tenant.TenantId &&
                     action.ChatId == message.ChatId && action.MessageId == message.Id).Select(action => (Guid?)action.Id).FirstOrDefault()
                 : null,

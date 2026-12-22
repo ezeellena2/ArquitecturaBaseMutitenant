@@ -87,8 +87,31 @@ public sealed class WhatsAppChatRetentionCeilingTests
         // Con el máximo de entrada (3650), nadie vacía un mensaje antes del plazo que eligió.
         await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => Assert.Equal(0, await worker.PurgeOrganizationAsync(services, ct)), Ct);
 
+        var before = await JsonAsync(a.Client.GetAsync("/api/organization/whatsapp/customers/conversations", Ct));
+        Assert.Contains(aOld.Mark, before.GetRawText(), StringComparison.Ordinal);
+        Assert.Contains(aYoung.Mark, before.GetRawText(), StringComparison.Ordinal);
+
         // Plataforma baja el máximo a 30 sin tocar el plazo de sus propios chats: en A vale 30, el menor, solo en el alcance de A.
         await PlatformAsync(platform, 90, 30);
+        // El plazo rige en la lectura aunque la limpieza física se atrase.
+        var history = await JsonAsync(a.Client.GetAsync($"/api/organization/whatsapp/customers/conversations/{aOld.Id}", Ct));
+        Assert.DoesNotContain(aOld.Mark, history.GetRawText(), StringComparison.Ordinal);
+        var inbox = await JsonAsync(a.Client.GetAsync("/api/organization/whatsapp/customers/conversations", Ct));
+        Assert.DoesNotContain(aOld.Mark, inbox.GetRawText(), StringComparison.Ordinal);
+        Assert.Contains(aYoung.Mark, inbox.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(new string?[] { aOld.Mark }, await TextsAsync(host.Services, a.TenantId, aOld.Id));
+
+        await using (var check = host.Services.CreateAsyncScope())
+        {
+            using var tenant = check.ServiceProvider.GetRequiredService<ITenantScope>().Enter(a.TenantId);
+            var contact = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>()
+                .Where(chat => chat.Id == aOld.Id).Select(chat => chat.CustomerId).SingleAsync(Ct);
+            Assert.NotNull(contact);
+            var conversations = await JsonAsync(a.Client.GetAsync($"/api/organization/whatsapp/contacts/{contact}/conversations", Ct));
+            Assert.DoesNotContain(aOld.Mark, conversations.GetRawText(), StringComparison.Ordinal);
+            Assert.Single(conversations.GetProperty("items").EnumerateArray());
+        }
+
         var cleared = 0;
         await runner.RunAsync([a.TenantId], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
         Assert.True(cleared > 0);
@@ -116,6 +139,34 @@ public sealed class WhatsAppChatRetentionCeilingTests
             Assert.Null(await db.Set<PlatformWhatsAppChatMessage>().Where(message => message.ChatId == platformExpired.ChatId)
                 .Select(message => message.Text).SingleAsync(Ct));
         }
+
+        // Ni el texto ni la vista previa permiten descubrir los dos residuos. Cada uno queda solo en su organización.
+        await runner.RunForTenantAsync(a.TenantId, async (services, token) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            byte[] unreadable = [0, 1, 2];
+            Assert.Equal(1, await db.Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppChatMessages" SET "FormNoticeName" = {unreadable}
+                WHERE "TenantId" = {a.TenantId} AND "ChatId" = {aOld.Id} AND "Direction" = 'Inbound'
+                """, token));
+        }, Ct);
+        await runner.RunForTenantAsync(b.TenantId, async (services, token) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var whenUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(-40);
+            var action = WhatsAppAssistantAction.Decide(bOld.Id, Guid.NewGuid(), 0, "Suggest", null, null, "Resumen", whenUtc);
+            action.SealAuthoringProposal(Guid.NewGuid(), "Propuesta");
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                db.Add(action);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, token);
+            Assert.Equal(1, await db.Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppAssistantActions" SET "Why" = NULL WHERE "TenantId" = {b.TenantId} AND "Id" = {action.Id}
+                """, token));
+        }, Ct);
+        Assert.Equal(2, await worker.RunOnceAsync(Ct));
+        Assert.Equal(0, await worker.RunOnceAsync(Ct));
     }
 
     [Fact]
@@ -215,7 +266,12 @@ public sealed class WhatsAppChatRetentionCeilingTests
         foreach (var sql in new[]
         {
             """UPDATE tenant."WhatsAppChatMessages" SET "CreatedAtUtc" = "CreatedAtUtc" - @days * interval '1 day' WHERE "ChatId" = @chat""",
-            """UPDATE tenant."WhatsAppChats" SET "LastMessageAtUtc" = "LastMessageAtUtc" - @days * interval '1 day' WHERE "Id" = @chat""",
+            // El alta del chat puede ser posterior al segundo del webhook. Fijamos una vista previa cifrada real.
+            """
+            UPDATE tenant."WhatsAppChats" SET "LastMessageAtUtc" = "LastMessageAtUtc" - @days * interval '1 day',
+                "LastMessagePreview" = (SELECT "Text" FROM tenant."WhatsAppChatMessages" WHERE "ChatId" = @chat AND "Direction" = 'Inbound')
+            WHERE "Id" = @chat
+            """,
         })
         {
             await using var command = new NpgsqlCommand(sql, connection, transaction);

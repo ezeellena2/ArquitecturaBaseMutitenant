@@ -528,6 +528,28 @@ public sealed class WhatsAppFormCardsTests
         // 6) Estado s7 (WA-Chats-Respuesta): cuando la retención de chats purga los mensajes vencidos de mainChatId,
         //    el texto del envío queda en null, pero FormRecord persiste y la tarjeta Saved informa WhatsApp.Message.Unavailable.
         await AgeChatMessagesForRetentionAsync(factory.AdminConnectionString, tenantId, mainChatId, days: 120);
+        // El límite de lectura ya rige aunque el job no haya vaciado todavía los mensajes.
+        var expired = await colleagueNoRecordsRead.GetFromJsonAsync<JsonElement>(
+            $"{CustomersInbox}/conversations/{mainChatId}?pageSize=50", Ct);
+        Assert.DoesNotContain(secretShortAnswer, expired.GetRawText(), StringComparison.Ordinal);
+        var receipts = expired.GetProperty("messages").GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(5, receipts.Length);
+        Assert.All(receipts, receipt =>
+        {
+            Assert.Equal("Form", receipt.GetProperty("kind").GetString());
+            Assert.Equal("Inbound", receipt.GetProperty("direction").GetString());
+            Assert.Equal(JsonValueKind.Null, receipt.GetProperty("text").ValueKind);
+            Assert.False(receipt.TryGetProperty("file", out _));
+            Assert.False(receipt.TryGetProperty("location", out _));
+            var form = receipt.GetProperty("form");
+            Assert.Equal("Saved", form.GetProperty("state").GetString());
+            Assert.Equal(WhatsAppErrors.MessageUnavailableCode, form.GetProperty("errorCode").GetString());
+            Assert.False(form.GetProperty("canReadValues").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, form.GetProperty("values").ValueKind);
+            Assert.False(form.TryGetProperty("recordId", out _));
+            Assert.False(form.TryGetProperty("files", out _));
+        });
+
         await RunOrganizationChatRetentionAsync(host.Services, tenantId);
 
         using (var afterRetentionDetail = await ownerClient.GetAsync($"{CustomersInbox}/conversations/{mainChatId}?pageSize=50", Ct))

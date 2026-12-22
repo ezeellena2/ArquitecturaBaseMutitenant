@@ -34,7 +34,8 @@ Los dos valores tienen un máximo que fija la plataforma; la pantalla lo muestra
 
 ## Qué cambia
 
-- Pasado el plazo, se borra el texto de los mensajes de los chats, también lo que recibió el asistente. El chat y el contacto siguen existiendo; el mensaje queda como hecho, sin contenido. La copia que ve una persona en **Mensajes** vence con el mismo plazo.
+- Al vencer el plazo, la bandeja y la ficha del contacto dejan de mostrar la vista previa vencida. Tampoco podés ver los mensajes y borradores vencidos ni descargar sus adjuntos. El chat y el contacto siguen existiendo. En **Mensajes**, la persona deja de ver el mismo contenido vencido, incluidas las tarjetas de formularios, aunque la limpieza diaria todavía no haya pasado.
+- La limpieza borra el contenido vencido, también lo que recibió el asistente y la copia de **Mensajes**. Conserva lo necesario para terminar una descarga o procesar la respuesta de un formulario abierto.
 - El plazo de los formularios vale para los que se manden después; uno ya mandado conserva el suyo.
 
 ## Comportamientos no obvios
@@ -60,6 +61,8 @@ Los dos valores tienen un máximo que fija la plataforma; la pantalla lo muestra
 | «No tenés permiso para cambiar la configuración.» | Pedile el permiso a quien administra los roles. |
 
 ## Para probar
+
+En una organización de prueba con mensajes anteriores y posteriores al plazo, abrí la bandeja antes de la próxima limpieza. Comprobá que solo podés ver los mensajes vigentes y descargar sus archivos. En un chat que solo tenga mensajes vencidos, verificá que el contacto siga en la lista sin vista previa. Si vinculaste la conversación a una cuenta de prueba, entrá con esa cuenta a **Mensajes** y comprobá que el contenido vencido tampoco aparezca ahí.
 
 Con **Ver la configuración** pero sin **Cambiar la configuración**, abrí la pantalla: tiene que decir «No tenés permiso para cambiar la configuración.» y no dejar guardar.
 

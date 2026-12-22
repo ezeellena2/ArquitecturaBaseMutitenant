@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -12,7 +13,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppContactReader
+internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock,
+    IWhatsAppChatRetentionPolicy retention) : IWhatsAppContactReader
 {
     // Las columnas con un dato de la tabla de contactos (264); el consentimiento, por su circuito.
     private static readonly SortMap<WhatsAppCustomer> Sort = new()
@@ -53,26 +55,27 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
     public async Task<WhatsAppContactCounts> CountAsync(CancellationToken ct) =>
         new(await Customers().CountAsync(ct), await Customers().CountAsync(customer => customer.Consent == WhatsAppConsent.Accepted, ct));
 
-    public Task<PagedResult<WhatsAppContactConversationRow>> ListConversationsAsync(Guid contactId, WhatsAppContactConversationListRequest request,
+    public async Task<PagedResult<WhatsAppContactConversationRow>> ListConversationsAsync(Guid contactId, WhatsAppContactConversationListRequest request,
         CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        return (from chat in context.Set<WhatsAppChat>().AsNoTracking().Where(chat => chat.TenantId == tenantId && chat.CustomerId == contactId)
-                from team in context.Set<WhatsAppTeam>().AsNoTracking().Where(team => team.TenantId == tenantId && team.Id == chat.TeamId).DefaultIfEmpty()
-                from member in context.Members.AsNoTracking()
-                    .Where(member => member.TenantId == tenantId && member.UserId == chat.AssigneeUserId && member.Status == MemberStatus.Active)
-                    .DefaultIfEmpty()
-                select new ConversationSortRow
-                {
-                    Id = chat.Id,
-                    StartedAtUtc = chat.StartedAtUtc,
-                    TeamId = chat.TeamId,
-                    TeamName = team == null ? null : team.Name,
-                    AssigneeUserId = chat.AssigneeUserId,
-                    AssigneeMemberId = member == null ? null : member.Id,
-                    MessageCount = context.Set<WhatsAppChatMessage>().Count(message => message.TenantId == tenantId && message.ChatId == chat.Id),
-                    LastMessagePreview = chat.LastMessagePreview,
-                })
+        var cutoffUtc = await retention.CutoffUtcAsync(false, clock.GetUtcNow().UtcDateTime, ct);
+        return await (from chat in context.Set<WhatsAppChat>().AsNoTracking().Where(chat => chat.TenantId == tenantId && chat.CustomerId == contactId)
+                      from team in context.Set<WhatsAppTeam>().AsNoTracking().Where(team => team.TenantId == tenantId && team.Id == chat.TeamId).DefaultIfEmpty()
+                      from member in context.Members.AsNoTracking()
+                          .Where(member => member.TenantId == tenantId && member.UserId == chat.AssigneeUserId && member.Status == MemberStatus.Active)
+                          .DefaultIfEmpty()
+                      select new ConversationSortRow
+                      {
+                          Id = chat.Id,
+                          StartedAtUtc = chat.StartedAtUtc,
+                          TeamId = chat.TeamId,
+                          TeamName = team == null ? null : team.Name,
+                          AssigneeUserId = chat.AssigneeUserId,
+                          AssigneeMemberId = member == null ? null : member.Id,
+                          MessageCount = context.Set<WhatsAppChatMessage>().Count(message => message.TenantId == tenantId && message.ChatId == chat.Id),
+                          LastMessagePreview = chat.LastMessageAtUtc > cutoffUtc ? chat.LastMessagePreview : null,
+                      })
             .ApplySort(SortDescriptor.Parse(request.Sort), ConversationSort, DefaultConversationSort, row => row.Id)
             .Select(row => new WhatsAppContactConversationRow(row.Id, row.StartedAtUtc, row.TeamId, row.TeamName, row.AssigneeUserId, row.AssigneeMemberId,
                 row.MessageCount, row.LastMessagePreview))

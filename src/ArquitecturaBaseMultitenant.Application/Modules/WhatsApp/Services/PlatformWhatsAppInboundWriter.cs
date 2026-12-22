@@ -45,6 +45,7 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
         await attachments.RecordAsync(message, received, tenantId: null, ct);
         chat.RecordInbound(occurredAtUtc, text);
         await bot.RespondAsync(context, chat, startsWithBot, ct);
+        message.ClearPersonalData();
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
     }
 }

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -14,6 +15,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -234,11 +236,15 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             return Task.CompletedTask;
         }, Ct);
 
+        using var logs = new CapturedLogs();
+        using var factoryLogs = LoggerFactory.Create(builder => builder.AddProvider(logs));
         var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            NullLogger<RetentionJob>.Instance);
+            factoryLogs.CreateLogger<RetentionJob>());
         await worker.RunOnceAsync(Ct);
 
+        Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning
+            && entry.Text.Contains("WhatsApp retention partial", StringComparison.Ordinal));
         Guid[] failingIds = [.. failing.Select(row => row.Id)];
         Guid[] otherIds = [.. others.Select(row => row.Id)];
         Assert.Equal((failing.Length, 0), (await CountAsync(host.Services, failingIds), await CountAsync(host.Services, otherIds)));
@@ -252,11 +258,12 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task At_90_days_only_finished_rows_are_deleted_and_the_queue_keeps_what_it_has_not_processed_without_its_text()
+    public async Task At_90_days_only_finished_rows_are_deleted_and_pending_or_exhausted_work_keeps_its_content()
     {
         await using var host = WhatsAppPrivacyFixture.Host(factory);
         var nowUtc = WhatsAppPrivacyFixture.NowUtc;
         var pending = Queued(91);
+        pending.RecordMedia("pending-media", "image/jpeg", "digest", "encrypted-name");
         var postponed = Queued(91);
         var postponedLease = Guid.NewGuid();
         Assert.True(postponed.TryLease(postponedLease, nowUtc, TimeSpan.FromMinutes(1)));
@@ -272,26 +279,30 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         Assert.True(exhausted.TryLease(exhaustedLease, nowUtc, TimeSpan.FromMinutes(1)));
         Assert.True(exhausted.Fail(exhaustedLease, nowUtc, TimeSpan.FromMinutes(1), maxAttempts: 1));
         var processed = Message(91, true);
-        WhatsAppMessage[] queued = [pending, postponed, leased, retrying];
+        WhatsAppMessage[] queued = [pending, postponed, leased, retrying, exhausted];
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
-            services.GetRequiredService<ApplicationDbContext>().AddRange([.. queued, exhausted, processed]);
+            services.GetRequiredService<ApplicationDbContext>().AddRange([.. queued, processed]);
             return Task.CompletedTask;
         }, Ct);
         var expected = queued.ToDictionary(row => row.Id, Snapshot);
 
+        using var logs = new CapturedLogs();
+        using var factoryLogs = LoggerFactory.Create(builder => builder.AddProvider(logs));
         var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            NullLogger<RetentionJob>.Instance);
+            factoryLogs.CreateLogger<RetentionJob>());
         await worker.RunOnceAsync(Ct);
 
-        // Lo terminado (procesado o sin más intentos) se borra; lo que la cola todavía tiene que procesar sigue igual, sin el texto.
-        Assert.Equal(0, await CountAsync(host.Services, [exhausted.Id, processed.Id]));
+        Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning
+            && entry.Text.Contains("protected True", StringComparison.Ordinal));
+        // Sin una resolución de la incidencia tampoco se puede borrar la entrada agotada.
+        Assert.Equal(0, await CountAsync(host.Services, [processed.Id]));
         await using var read = host.Services.CreateAsyncScope();
         Guid[] queuedIds = [.. queued.Select(row => row.Id)];
         var rows = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
             .Where(row => queuedIds.Contains(row.Id)).ToArrayAsync(Ct);
-        Assert.Equal(expected.OrderBy(pair => pair.Key).Select(pair => (pair.Value, (string?)null)),
+        Assert.Equal(expected.OrderBy(pair => pair.Key).Select(pair => (pair.Value, (string?)"encrypted-human-text")),
             rows.OrderBy(row => row.Id).Select(row => (Snapshot(row), row.EncryptedText)));
     }
 
@@ -418,7 +429,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
 
         public Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct) => inner.PurgeExpiredQuotaIpsAsync(ct);
 
-        public Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct) => inner.ClearExpiredOrganizationChatsAsync(ct);
+        public Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct, WhatsAppPrefillProgress? progress = null) => inner.ClearExpiredOrganizationChatsAsync(ct, progress);
 
         public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) => inner.ClearExpiredPlatformChatsAsync(ct);
     }
@@ -442,7 +453,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     }
     private static string Snapshot(WhatsAppMessage row) => string.Join('|', row.Id, row.Wamid, row.PhoneNumberId, row.EventType, row.Direction, row.Kind, row.Status,
         row.ReceivedAtUtc.Ticks, row.OccurredAtUtc.Ticks, row.ProcessedAtUtc, row.Attempts, row.LeaseId, row.LeaseUntilUtc, row.NextAttemptAtUtc,
-        row.ContactId, row.OriginalUserId, row.OriginalMethodId, row.OutboxMessageId, row.ReplyId);
+        row.ContactId, row.OriginalUserId, row.OriginalMethodId, row.OutboxMessageId, row.ReplyId, row.MediaId, row.EncryptedFileName);
     private static async Task WaitUntilDeletedAsync(IServiceProvider services, Guid id)
     {
         for (var attempt = 0; attempt < 200; attempt++)

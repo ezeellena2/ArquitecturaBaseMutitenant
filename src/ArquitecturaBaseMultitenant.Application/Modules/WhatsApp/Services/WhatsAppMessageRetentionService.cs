@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// La retención de WhatsApp. La copia global de la entrada (<c>identity.WhatsAppMessages</c>) vence a los 90 días fijos desde
 /// que llegó: es técnica y además se purga al pasar a la organización. Se borra solo lo terminado; lo que la cola todavía tiene
-/// que procesar (pendiente, pospuesto, con lease o con reintento) conserva la fila y pierde el texto. Los chats vencen con el plazo de su dueño (272): el de la
+/// que procesar (pendiente, pospuesto, con lease o con reintento) conserva la fila y el contenido, incluso si agotó los intentos. Los chats vencen con el plazo de su dueño (272): el de la
 /// organización del alcance, recortado a su tope (ADR 0069 §4: el menor de los dos, sin tocar lo guardado), o el del número de
 /// Plataforma, que no tiene tope. Un mensaje vencido queda como
 /// hecho sin contenido; la vista previa y la copia vinculada vencen con él. Cada llamada es un lote en su transacción, y repetirla
@@ -28,7 +28,7 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
         {
             var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays);
             var expired = await messages.ListExpiredAsync(beforeUtc, BatchSize, excludedIds, ct);
-            if (expired.Count == 0) return new WhatsAppExpiredMessagesPlan([], []);
+            if (expired.Count == 0) return new WhatsAppExpiredMessagesPlan([], [], await messages.HasProtectedExpiredAsync(beforeUtc, ct));
             var organizations = await retentionWriter.ResolveOrganizationsFromMessagesAsync(expired, ct);
             return new WhatsAppExpiredMessagesPlan([.. expired.Select(row => row.Id)], organizations);
         });
@@ -64,9 +64,8 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
     public Task<Result<int>> ClearExpiredTextsAsync(CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RetainWhatsAppMessageTexts", () => unitOfWork.ExecuteInTransactionAsync(async c =>
         {
-            var expired = await messages.ListExpiredTextAsync(clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays), BatchSize, c);
-            foreach (var message in expired) message.ClearText();
-            return Result.Success(expired.Count);
+            var cleared = await messages.ClearExpiredTextAsync(clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays), BatchSize, c);
+            return Result.Success(cleared);
         }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct) =>
@@ -77,10 +76,10 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             return Result.Success(expiredIps.Count);
         }, CommitPolicy.OnSuccess, ct));
 
-    public Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct) =>
+    public Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct, WhatsAppPrefillProgress? progress = null) =>
         OperationLog.RunAsync(logger, clock, "RetainWhatsAppOrganizationChats", () => unitOfWork.ExecuteInTransactionAsync(async c =>
         {
-            var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-await settings.OrganizationChatRetentionDaysAsync(c));
+            var beforeUtc = await settings.CutoffUtcAsync(false, clock.GetUtcNow().UtcDateTime, c);
             var expired = await chats.ListExpiredMessagesAsync(beforeUtc, BatchSize, c);
             foreach (var message in expired) message.ClearRetainedContent();
             var actions = await chats.ListExpiredAssistantContentAsync(beforeUtc, BatchSize, c);
@@ -93,14 +92,14 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             foreach (var copy in copies) copy.ClearText();
             var removedFiles = await attachments.PurgeExpiredAsync(beforeUtc, BatchSize, c);
             var removedModeChanges = await chats.PurgeExpiredModeChangesAsync(beforeUtc, BatchSize, c);
-            var clearedPrefills = await chats.ClearExpiredPrefillsAsync(beforeUtc, BatchSize, c);
+            var clearedPrefills = await chats.ClearExpiredPrefillsAsync(beforeUtc, BatchSize, c, progress);
             return Result.Success(expired.Count + actions.Count + previews.Count + links.Count + copies.Count + removedFiles + removedModeChanges + clearedPrefills);
         }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RetainPlatformWhatsAppChats", () => unitOfWork.ExecuteInTransactionAsync(async c =>
         {
-            var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-(await settings.PlatformAsync(c)).ChatRetentionDays);
+            var beforeUtc = await settings.CutoffUtcAsync(true, clock.GetUtcNow().UtcDateTime, c);
             var expired = await chats.ListExpiredPlatformMessagesAsync(beforeUtc, BatchSize, c);
             foreach (var message in expired) message.ClearContent();
             var previews = await chats.ListExpiredPlatformPreviewsAsync(beforeUtc, BatchSize, c);

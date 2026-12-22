@@ -72,6 +72,19 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
         var retried = await FindLinkAsync(host, tenantId, message.Id);
         Assert.Equal(WhatsAppChatFileLinkState.Retrying, retried.State);
         Assert.Equal(1, retried.Attempts);
+        await InTenantAsync(host, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
+        {
+            await Db(sp).Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppChatFiles" SET "CreatedAtUtc" = "CreatedAtUtc" - interval '4000 days' WHERE "Id" = {retried.Id}
+                """, c);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+        await InTenantAsync(host, tenantId, async sp =>
+        {
+            var retention = sp.GetRequiredService<IWhatsAppMessageRetentionService>();
+            Assert.Equal(0, (await retention.ClearExpiredOrganizationChatsAsync(Ct)).Value);
+            return true;
+        });
         Assert.InRange(retried.NextAttemptAtUtc!.Value, beforeRetry.AddSeconds(29), beforeRetry.AddSeconds(90));
 
         transport.Unavailable = false;
@@ -102,13 +115,10 @@ public sealed class WhatsAppChatFileDownloadTests(ApiFactory factory)
         });
         Assert.Equal(3, transport.Requests);
 
-        await InTenantAsync(host, tenantId, sp => sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
-        {
-            await Db(sp).Database.ExecuteSqlAsync($"""
-                UPDATE tenant."WhatsAppChatFiles" SET "CreatedAtUtc" = "CreatedAtUtc" - interval '4000 days' WHERE "Id" = {link.Id}
-                """, c);
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, Ct));
+        // Sigue almacenado, pero el plazo ya impide obtenerlo aunque la purga no haya corrido.
+        using var expired = await owner.GetAsync(
+            $"/api/organization/whatsapp/customers/conversations/{message.ChatId}/files/{fileId}/content", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
         await using (var detection = host.Services.CreateAsyncScope())
         {
             var cutoff = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;

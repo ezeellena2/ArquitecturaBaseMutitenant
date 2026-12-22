@@ -1,6 +1,14 @@
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+
+/// <summary>Por organización y por corrida, avanza aun si otra réplica tiene bloqueada toda la página.</summary>
+public sealed class WhatsAppPrefillProgress
+{
+    public RetentionCursor? After { get; set; }
+    public bool Skipped { get; set; }
+}
 
 /// <summary>
 /// El contenido vencido de los chats (decisión 272), en lotes con <c>FOR UPDATE SKIP LOCKED</c>: dos copias que purgan a la vez
@@ -14,7 +22,7 @@ public interface IWhatsAppChatRetentionRepository
     /// <summary>Los mensajes con texto o autor creados hasta <paramref name="beforeUtc"/>.</summary>
     Task<IReadOnlyList<WhatsAppChatMessage>> ListExpiredMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct);
     Task<int> PurgeExpiredModeChangesAsync(DateTime beforeUtc, int limit, CancellationToken ct);
-    Task<int> ClearExpiredPrefillsAsync(DateTime beforeUtc, int limit, CancellationToken ct);
+    Task<int> ClearExpiredPrefillsAsync(DateTime beforeUtc, int limit, CancellationToken ct, WhatsAppPrefillProgress? progress = null);
     Task<IReadOnlyList<WhatsAppAssistantAction>> ListExpiredAssistantContentAsync(DateTime beforeUtc, int limit, CancellationToken ct);
     /// <summary>Las conversaciones con vista previa cuyo último mensaje es de hasta <paramref name="beforeUtc"/>.</summary>
     Task<IReadOnlyList<WhatsAppChat>> ListExpiredPreviewsAsync(DateTime beforeUtc, int limit, CancellationToken ct);

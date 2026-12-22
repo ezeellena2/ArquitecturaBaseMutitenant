@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -12,16 +13,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITenantContext tenant, IStructuredFormSource forms) : IWhatsAppAssistantTurnReader
+internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITenantContext tenant, IStructuredFormSource forms,
+    IWhatsAppChatRetentionPolicy retention, TimeProvider clock) : IWhatsAppAssistantTurnReader
 {
     public async Task<WhatsAppAssistantDraftResponse?> FindDraftAsync(WhatsAppInbox inbox, Guid chatId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
+        var cutoffUtc = await retention.CutoffUtcAsync(false, clock.GetUtcNow().UtcDateTime, ct);
         var draft = await (from chat in db.Set<WhatsAppChat>().AsNoTracking()
                            where chat.TenantId == tenantId && chat.Id == chatId && chat.Inbox == inbox && chat.AttentionMode == WhatsAppAttentionMode.Person
                            from action in db.Set<WhatsAppAssistantAction>().AsNoTracking()
                            where action.TenantId == tenantId && action.ChatId == chat.Id && action.Id == chat.AssistantDraftActionId &&
-                               action.State == WhatsAppAssistantActionState.Suggested
+                               action.DecidedAtUtc > cutoffUtc && action.State == WhatsAppAssistantActionState.Suggested
                            select new { action.TurnId, action.Details }).SingleOrDefaultAsync(ct);
         return draft is not null && WhatsAppAssistantActionDetails.Read(draft.Details)?.Text is { } text ? new(draft.TurnId, text) : null;
     }

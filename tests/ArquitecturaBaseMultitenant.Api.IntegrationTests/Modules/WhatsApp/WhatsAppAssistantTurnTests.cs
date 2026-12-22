@@ -109,6 +109,18 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
             .Single(row => row.GetProperty("id").GetGuid() == action.MessageId);
         Assert.Equal(action.Id, messageRow.GetProperty("assistantActionId").GetGuid());
         Assert.Equal("Asistente", messageRow.GetProperty("assistantName").GetString());
+
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var count = await db.Database.ExecuteSqlAsync($"""
+                UPDATE tenant."WhatsAppAssistantActions" SET "DecidedAtUtc" = "DecidedAtUtc" - interval '4000 days'
+                WHERE "TenantId" = {tenantId} AND "ChatId" = {chat.Id} AND "TurnId" = {draft.MessageId}
+                """, ct);
+            Assert.Equal(1, count);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        var expired = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.True(!expired.TryGetProperty("assistantDraft", out var suggestion) || suggestion.ValueKind == JsonValueKind.Null);
     }
 
     public enum RetirementMoment { Queued, BeforeProvider, DuringProvider }

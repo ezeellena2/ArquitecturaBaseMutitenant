@@ -14,7 +14,9 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using RetentionJob = ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionJob;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
@@ -30,6 +32,30 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task VerifyPrefillCursorAsync(IServiceProvider services, Guid organizationId)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var locks = await connection.BeginTransactionAsync(Ct);
+        await SetTenantRlsAsync(connection, locks, organizationId);
+        await using var command = new NpgsqlCommand("""
+            SELECT "Id" FROM tenant."WhatsAppFlowSessions" WHERE "TenantId" = @tenant AND "ProtectedPrefill" IS NOT NULL
+            ORDER BY "SentAtUtc", "Id" LIMIT 100 FOR UPDATE
+            """, connection, locks);
+        command.Parameters.AddWithValue("tenant", organizationId);
+        Assert.NotNull(await command.ExecuteScalarAsync(Ct));
+        using var logs = new CapturedLogs();
+        using var logFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        var job = new RetentionJob(services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<TenantJobRunner>(),
+            logFactory.CreateLogger<RetentionJob>());
+        await using var scope = services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        Assert.Equal(1, await job.PurgeOrganizationAsync(scope.ServiceProvider, Ct));
+        Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning && entry.Text.Contains("WhatsApp retention partial", StringComparison.Ordinal));
+        await locks.CommitAsync(Ct);
+        Assert.Equal(100, await job.PurgeOrganizationAsync(scope.ServiceProvider, Ct));
+    }
 
     [Fact]
     public async Task Expired_and_processed_flow_session_offers_are_cleared_in_batches_with_two_concurrent_runs()
@@ -178,6 +204,15 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
 
                 db.AddRange(customer, chat, binding, processed, active, inFlight);
                 db.AddRange(expiredSessions);
+                foreach (var index in Enumerable.Range(0, 101))
+                {
+                    var sent = nowUtc.AddDays(-100).AddSeconds(index);
+                    var closed = WhatsAppFlowSession.CreateForCustomer(chat.Id, customer.Id, ownerId, binding.VersionId,
+                        1, binding.Id, "Visita", "es-AR", NewHex64(), sent, sent.AddHours(24), "enc:offer", offerHash);
+                    closed.SetProtectedPrefill("enc:prefill");
+                    closed.Complete(Guid.NewGuid(), Guid.NewGuid(), $"VIS-{index + 100}");
+                    db.Add(closed);
+                }
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -197,6 +232,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
             await prepTx.CommitAsync(Ct);
         }
 
+        await VerifyPrefillCursorAsync(host.Services, organizationId);
         var first = CreateCleanupJob(host.Services);
         var second = CreateCleanupJob(host.Services);
 

@@ -9,20 +9,43 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 /// <summary>«Mensajes» de la persona: el filtro de partes deja ver solo sus vínculos, con las tarjetas cifradas verificadas por fila (ADR 0065).</summary>
-internal sealed class WhatsAppConversationLinkReader(ApplicationDbContext context) : IWhatsAppConversationLinkReader
+internal sealed class WhatsAppConversationLinkReader(ApplicationDbContext context, TimeProvider clock) : IWhatsAppConversationLinkReader
 {
-    public Task<PagedResult<WhatsAppConversationLinkRow>> ListAsync(PagedRequest request, CancellationToken ct) =>
-        Rows(Linked()
-                .OrderByDescending(link => link.LastMessageAtUtc ?? link.LinkedAtUtc).ThenByDescending(link => link.Id))
+    public async Task<PagedResult<WhatsAppConversationLinkRow>> ListAsync(PagedRequest request, CancellationToken ct)
+    {
+        var page = await Rows(Linked()
+            .OrderByDescending(link => link.LastMessageAtUtc ?? link.LinkedAtUtc).ThenByDescending(link => link.Id))
             .ToPagedResultAsync(request, ct);
+        if (page.Items.Count == 0) return page;
+        var cutoffs = await CutoffsAsync([.. page.Items.Select(row => row.Id)], ct);
+        return page.Map(row => Visible(row, cutoffs));
+    }
 
-    public Task<WhatsAppConversationLinkRow?> FindAsync(Guid id, CancellationToken ct) =>
-        Rows(Linked().Where(link => link.Id == id)).SingleOrDefaultAsync(ct);
+    public async Task<WhatsAppConversationLinkRow?> FindAsync(Guid id, CancellationToken ct)
+    {
+        var row = await Rows(Linked().Where(link => link.Id == id)).SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        var cutoffs = await CutoffsAsync([id], ct);
+        return cutoffs.ContainsKey(id) ? Visible(row, cutoffs) : null;
+    }
+
+    private static WhatsAppConversationLinkRow Visible(WhatsAppConversationLinkRow row, Dictionary<Guid, DateTime> cutoffs) =>
+        cutoffs.TryGetValue(row.Id, out var cutoffUtc) && row.LastMessageAtUtc > cutoffUtc
+            ? row : row with { LastMessagePreview = null, LastFormName = null };
+
+    private Task<Dictionary<Guid, DateTime>> CutoffsAsync(Guid[] ids, CancellationToken ct) =>
+        context.Database.SqlQuery<LinkCutoff>($"""
+            SELECT "LinkId", "CutoffUtc" FROM engagement.whatsapp_link_cutoffs({ids}, {clock.GetUtcNow().UtcDateTime})
+            """).ToDictionaryAsync(row => row.LinkId, row => row.CutoffUtc, ct);
+
+    private sealed record LinkCutoff(Guid LinkId, DateTime CutoffUtc);
 
     public async Task<PagedResult<WhatsAppChatMessageResponse>> ListMessagesAsync(Guid linkId, PagedRequest request, CancellationToken ct)
     {
+        var cutoffs = await CutoffsAsync([linkId], ct);
+        if (!cutoffs.TryGetValue(linkId, out var cutoffUtc)) return PagedResult.Empty<WhatsAppChatMessageResponse>(request);
         var page = await context.Set<WhatsAppLinkedMessage>().AsNoTracking()
-            .Where(message => message.LinkId == linkId && Linked().Any(link => link.Id == message.LinkId))
+            .Where(message => message.LinkId == linkId && message.CreatedAtUtc > cutoffUtc && Linked().Any(link => link.Id == message.LinkId))
             .OrderByDescending(message => message.CreatedAtUtc)
             .ThenByDescending(message => message.Id)
             .Select(message => new LinkedMessageProjection(
