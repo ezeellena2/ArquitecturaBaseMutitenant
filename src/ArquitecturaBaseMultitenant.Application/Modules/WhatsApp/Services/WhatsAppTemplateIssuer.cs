@@ -1,3 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using Microsoft.Extensions.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
@@ -6,50 +9,93 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>
-/// Manda una plantilla a Meta, una variante por cada cuenta de WhatsApp de los números vigentes (de la organización o de
-/// Plataforma), y la borra de ellas. Fuera de la transacción. Sin un número vigente no hay a qué cuenta mandarla (NumberRequired). Una
-/// Marketing lleva el botón «No recibir más», en su idioma, para que el contacto se dé de baja.
-/// </summary>
-internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector)
+/// <summary>Primer intento y reentrega comparten la misma reserva y el mismo cierre por variante.</summary>
+internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationService operations,
+    IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector, WhatsAppModulePolicy module,
+    ITenantContext tenant, ILogger<WhatsAppTemplateIssuer> logger)
 {
-    internal async Task<Result<IReadOnlyList<WhatsAppIssuedTemplate>>> SubmitAsync(bool platform, WhatsAppTemplateBase template, CancellationToken ct)
+    internal async Task<Result> SubmitAsync(IReadOnlyList<(WhatsAppTemplateAccountRow Account, Guid Id)> requests, CancellationToken ct)
     {
-        var accounts = await channels.ListTemplateAccountsAsync(platform, ct);
-        if (accounts.Count == 0) return WhatsAppErrors.TemplateNumberRequired;
-        var submission = Submission(template);
-        var issued = new List<WhatsAppIssuedTemplate>();
         Error? first = null;
-        foreach (var account in accounts)
+        var accepted = false;
+        foreach (var (account, id) in requests)
         {
-            var created = await client.CreateAsync(account.WabaId, protector.Unprotect(account.ChannelId, account.EncryptedToken), submission, ct);
-            if (created.IsSuccess) issued.Add(new(account.WabaId, created.Value));
-            else first ??= created.Error;
+            var result = await ExecuteAsync(account, id, false, ct);
+            if (result.IsSuccess) accepted = true;
+            else first ??= result.Error;
         }
-        // Basta con que la reciba una cuenta: las demás la tendrán pendiente hasta la próxima sincronización.
-        return issued.Count > 0 ? issued : first!;
+        return accepted || first is null ? Result.Success() : first;
     }
 
-    /// <summary>La borra de cada cuenta; separa las que Meta confirmó de las que quedaron pendientes de reintentar (KAN-306).</summary>
-    internal async Task<WhatsAppTemplateRemoval> RemoveAsync(bool platform, string metaName, CancellationToken ct)
+    internal async Task<Result> ExecuteAsync(WhatsAppTemplateAccountRow account, Guid id, bool recovery, CancellationToken ct)
     {
-        var accounts = await channels.ListTemplateAccountsAsync(platform, ct);
-        var confirmed = new List<string>(accounts.Count);
-        var pending = new List<string>();
-        foreach (var account in accounts.DistinctBy(row => row.WabaId, StringComparer.Ordinal))
+        if (tenant.TenantId.HasValue && !await module.IsCurrentEnabledAsync(ct)) return Result.Success();
+        var claim = await operations.BeginAsync(account, id, ct);
+        if (claim.IsFailure) return claim.Error;
+        if (claim.Value is not { } op) return Result.Success();
+        if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token)
+            return await FailedAsync(account, id, op, WhatsAppErrors.NumberMetaRejected("190"), ct);
+        if (recovery || op.Interrupted)
         {
-            if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is { } token
-                && (await client.DeleteAsync(account.WabaId, token, metaName, ct)).IsSuccess)
-                confirmed.Add(account.WabaId);
-            else
-                pending.Add(account.WabaId);
+            var resolved = await ReconcileAsync(account, id, op, token, ct);
+            if (resolved is not null) return resolved;
         }
-        return new WhatsAppTemplateRemoval(confirmed, pending);
+        if (tenant.TenantId.HasValue && !await module.IsCurrentEnabledAsync(ct))
+            return await operations.FinishAsync(account, id, null, null, true, ct);
+        var confirmed = await operations.ConfirmAsync(account, id, op, ct);
+        if (confirmed.IsFailure || !confirmed.Value) return confirmed;
+        if (op.DeleteId is { } deleteId)
+        {
+            var deleted = await client.DeleteAsync(account.WabaId, token, op.MetaName, deleteId, ct);
+            if (deleted.IsFailure) return await FailedAsync(account, id, op, deleted.Error, ct);
+            return await operations.FinishAsync(account, id, null, null, false, ct);
+        }
+        var created = await client.CreateAsync(account.WabaId, token, op.Submission!, ct);
+        if (created.IsFailure)
+        {
+            if (created.Error.Code == WhatsAppErrors.TemplateNameTakenCode && op.Interrupted
+                && await ReconcileAsync(account, id, op, token, ct) is { } reconciled) return reconciled;
+            return await FailedAsync(account, id, op, created.Error, ct);
+        }
+        return await operations.FinishAsync(account, id, created.Value, null, false, ct);
     }
 
-    internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateBase template) =>
-        Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
-            template.Variables, template.SendsUnsubscribeButton, template.HeaderFormat);
+    private async Task<Result?> ReconcileAsync(WhatsAppTemplateAccountRow account, Guid id, WhatsAppTemplateOperation op,
+        string token, CancellationToken ct)
+    {
+        var list = await client.ListAsync(account.WabaId, token, ct);
+        if (list.IsFailure) return await FailedAsync(account, id, op, list.Error, ct);
+        var matches = list.Value.Where(item => item.MetaName == op.MetaName
+            && WhatsAppTemplateBase.ToMetaLanguage(item.MetaLanguage) == op.MetaLanguage).ToArray();
+        if (op.DeleteId is { } target)
+        {
+            if (matches.Length == 0) return await operations.FinishAsync(account, id, null, null, false, ct);
+            if (matches.Length != 1 || matches[0].MetaTemplateId != target)
+                return await operations.FinishAsync(account, id, matches.Length == 1 ? matches[0] : null, "identity_changed", false, ct);
+        }
+        else if (matches.Length > 0)
+        {
+            // El catálogo no acredita quién hizo el POST. Incluso todos los componentes idénticos pueden ser ajenos.
+            return await operations.FinishAsync(account, id, matches[0], "ownership_unconfirmed", false, ct);
+        }
+        return null;
+    }
+
+    private async Task<Result> FailedAsync(WhatsAppTemplateAccountRow account, Guid id, WhatsAppTemplateOperation op, Error error, CancellationToken ct)
+    {
+        var code = error.Metadata?.GetValueOrDefault("metaCode") as string ?? error.Code;
+        LogFailed(logger, op.TemplateId, account.ChannelId, op.DeleteId is null ? "created" : "deleted", code);
+        var invalid = WhatsAppMetaErrors.IsTokenInvalid(error);
+        var retry = invalid || code is "network" or "timeout" or "unavailable" or "invalid_response" or "incomplete_list"
+            or "http" or "131000" or "1" or "2" or "4" or "17" or "429";
+        await operations.FinishAsync(account, id, null, retry ? null : code, retry, ct);
+        if (invalid) await operations.ReconnectAsync(account, ct);
+        return error;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "WhatsApp template {TemplateId} on number {ChannelId} could not be {Action} in Meta ({MetaCode})")]
+    private static partial void LogFailed(ILogger logger, Guid templateId, Guid channelId, string action, string metaCode);
 
     internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateRow template) =>
         Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
@@ -63,7 +109,3 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
             HeaderFormat = headerFormat,
         };
 }
-
-internal sealed record WhatsAppIssuedTemplate(string WabaId, WhatsAppMetaTemplate Meta);
-
-internal sealed record WhatsAppTemplateRemoval(IReadOnlyList<string> ConfirmedWabaIds, IReadOnlyList<string> PendingWabaIds);

@@ -303,6 +303,8 @@ public static class WhatsAppModule
 
     private static void AddTemplateSync(IServiceCollection services)
     {
+        services.AddScoped<WhatsAppTemplateOperationWriter>();
+        services.AddScoped<IWhatsAppTemplateOperationService, WhatsAppTemplateOperationService>();
         services.AddScoped<IWhatsAppTemplateSyncService, WhatsAppTemplateSyncService>();
         services.AddScoped<IWhatsAppTemplateSyncTriggerService, WhatsAppTemplateSyncTriggerService>();
         services.AddScoped<IQueuedMessageConsumer<Models.SyncWhatsAppTemplates>>(provider =>

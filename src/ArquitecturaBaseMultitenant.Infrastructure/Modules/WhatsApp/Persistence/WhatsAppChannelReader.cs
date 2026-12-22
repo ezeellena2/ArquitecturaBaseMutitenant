@@ -191,7 +191,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) =>
         Accounts(await (platform ? Active().Where(value => value.OrganizationId == null) : Organization()).OrderBy(value => value.ConnectedAtUtc)
-            .ThenBy(value => value.Id).Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));
+            .ThenBy(value => value.Id).Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct) =>
         string.IsNullOrWhiteSpace(wabaId)
@@ -200,7 +200,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                 .OrderBy(value => value.Status != WhatsAppNumberStatus.Connected)
                 .ThenBy(value => value.ConnectedAtUtc)
                 .ThenBy(value => value.Id)
-                .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken))
+                .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId })
                 .ToArrayAsync(ct);
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListPendingTemplateAccountsAsync(
@@ -208,14 +208,14 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
     {
         var missing = organizationsWithMissing.ToArray();
         var pending = context.Set<WhatsAppTemplateState>().AsNoTracking()
-            .Where(state => state.PendingDeletion || state.Status == WhatsAppTemplateStatus.Pending)
+            .Where(state => state.OperationId != null || state.PendingDeletion || state.Status == WhatsAppTemplateStatus.Pending)
             .Select(state => state.WabaId);
         return Accounts(await Active()
             // La de Plataforma es una sola y va siempre: sus plantillas del sistema también se crean a mano en Meta.
             .Where(value => value.OrganizationId == null || pending.Contains(value.WabaId)
                 || (value.OrganizationId != null && missing.Contains(value.OrganizationId.Value)))
             .OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id)
-            .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));
+            .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
     }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithMissingTemplatesAsync(CancellationToken ct) =>

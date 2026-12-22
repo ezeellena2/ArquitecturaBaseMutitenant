@@ -406,7 +406,7 @@ internal sealed class FakeGraph : IWhatsAppGraphClient
 /// <summary>Las plantillas de Meta simuladas: guarda lo que se mandó y se borró, y lista lo que cada cuenta tiene.</summary>
 internal sealed class FakeTemplates : IWhatsAppTemplateClient
 {
-    private long next = 7_000_000;
+    private readonly ConcurrentDictionary<string, long> nextByAccount = new(StringComparer.Ordinal);
     public ConcurrentQueue<(string WabaId, WhatsAppTemplateSubmission Submission)> Created { get; } = new();
     public ConcurrentQueue<(string WabaId, string MetaName)> Deleted { get; } = new();
     public ConcurrentDictionary<string, IReadOnlyList<WhatsAppMetaTemplate>> Accounts { get; } = new(StringComparer.Ordinal);
@@ -429,16 +429,16 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
         if (Failure is { } failure) return Result.Failure<WhatsAppMetaTemplate>(failure);
         Created.Enqueue((wabaId, submission));
         if (AfterCreate is { } after) await after(wabaId);
-        return Result.Success(new WhatsAppMetaTemplate(Interlocked.Increment(ref next).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        return Result.Success(new WhatsAppMetaTemplate(nextByAccount.AddOrUpdate(wabaId, 1, static (_, previous) => previous + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
             submission.MetaName, submission.MetaLanguage, WhatsAppTemplateStatus.Pending, submission.Category, null));
     }
 
-    public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct)
+    public Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct)
     {
         Deleted.Enqueue((wabaId, metaName));
         if (DeleteFailures.TryGetValue(wabaId, out var accountFailure)) return Task.FromResult(Result.Failure(accountFailure));
         if (Accounts.TryGetValue(wabaId, out var current))
-            Accounts[wabaId] = [.. current.Where(item => item.MetaName != metaName)];
+            Accounts[wabaId] = [.. current.Where(item => item.MetaName != metaName || item.MetaTemplateId != metaTemplateId)];
         return Task.FromResult(Result.Success());
     }
 

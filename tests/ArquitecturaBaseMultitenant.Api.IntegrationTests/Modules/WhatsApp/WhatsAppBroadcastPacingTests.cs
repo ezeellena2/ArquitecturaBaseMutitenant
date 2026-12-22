@@ -424,7 +424,7 @@ public sealed class WhatsAppBroadcastPacingTests
     {
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
             throw new NotSupportedException();
-        public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct) =>
+        public Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
             throw new NotSupportedException();

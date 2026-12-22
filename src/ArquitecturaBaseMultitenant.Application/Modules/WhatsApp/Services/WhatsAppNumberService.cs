@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhatsAppChannelRepository channels,
     WhatsAppChannelCreator creator, WhatsAppChannelAuditWriter audit, ICompanyReader companies,
     IWhatsAppChannelSettings settings, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
-    ILogger<WhatsAppNumberService> logger) : IWhatsAppNumberService
+    WhatsAppTemplateOperationWriter templateOperations, ILogger<WhatsAppNumberService> logger) : IWhatsAppNumberService
 {
     public Task<Result<WhatsAppNumberListResponse>> ListAsync(WhatsAppNumberListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppNumberListResponse>(logger, clock, "WhatsAppNumberList", async () =>
@@ -136,6 +136,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 await channels.LockNumberAsync(target.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure<WhatsAppWabaAccess?>(WhatsAppErrors.NumberNotFound);
+                await templateOperations.DisconnectAsync(channel, ct);
                 return Result.Success(creator.Disconnect(channel, "WhatsApp number disconnected"));
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;

@@ -10,8 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 public interface IWhatsAppTemplateClient
 {
     Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct);
-    /// <summary>Borra el nombre en la cuenta, en todos sus idiomas.</summary>
-    Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct);
+    /// <summary>Borra únicamente la variante identificada por nombre e ID.</summary>
+    Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct);
     Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct);
     /// <summary>
     /// A cuántas personas distintas se puede escribir por plantilla en 24 horas (<c>whatsapp_business_manager_messaging_limit</c>,
@@ -32,6 +32,8 @@ public sealed record WhatsAppMetaTemplate(string? MetaTemplateId, string MetaNam
     WhatsAppTemplateCategory? Category, string? RejectionReason, bool Deleted = false)
 {
     public WhatsAppTemplateHeaderFormat? HeaderFormat { get; init; }
+    public string? Body { get; init; }
+    public override string ToString() => nameof(WhatsAppMetaTemplate);
     public bool HeaderRead { get; init; }
 
     /// <summary>La hora de la entrada del webhook que lo trajo; ordena los avisos, que Meta no entrega en orden (KAN-676).</summary>

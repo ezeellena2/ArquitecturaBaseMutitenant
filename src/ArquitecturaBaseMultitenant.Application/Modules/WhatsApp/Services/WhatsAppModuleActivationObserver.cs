@@ -14,6 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppModuleActivationObserver(
     IWhatsAppBroadcastReader broadcasts,
+    IWhatsAppChannelReader channels,
     IWhatsAppInboundSettings inbound,
     IMessageQueue messageQueue,
     TimeProvider clock) : IModuleActivationObserver
@@ -27,6 +28,10 @@ internal sealed class WhatsAppModuleActivationObserver(
 
         await messageQueue.SendAsync(new DrainOutbox(null), cancellationToken);
         await messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId), cancellationToken);
+
+        var accounts = await channels.ListTemplateAccountsAsync(false, cancellationToken);
+        if (accounts.Count > 0)
+            await messageQueue.SendAsync(new SyncWhatsAppTemplates(tenantId, [.. accounts.Select(row => row.ChannelId)]), cancellationToken);
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         await messageQueue.SendAsync(new DrainWhatsAppInbound(null, tenantId, nowUtc + inbound.PostponeDelay), cancellationToken);

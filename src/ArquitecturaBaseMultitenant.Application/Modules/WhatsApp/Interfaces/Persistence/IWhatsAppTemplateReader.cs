@@ -23,16 +23,12 @@ public interface IWhatsAppTemplateReader
     Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId, IReadOnlyCollection<WhatsAppTemplateCategory> categories,
         bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct, bool includeDocumentHeaders = false);
     Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct);
-    /// <summary>Protege las operaciones del escritor nuevo mientras conviven las dos versiones.</summary>
-    Task<bool> HasOperationStateAsync(bool platform, string metaName, CancellationToken ct);
     /// <summary>Si ya hay una plantilla con ese nombre para Meta.</summary>
     Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct);
     /// <summary>Lo que Meta dice de esos nombres en la cuenta del número vigente de Plataforma (las plantillas del sistema).</summary>
     Task<WhatsAppPlatformTemplateStates> ListPlatformStatesAsync(IReadOnlyCollection<string> metaNames, CancellationToken ct);
-    /// <summary>Las plantillas de la organización del claim que todavía no tienen estado registrado en esa cuenta de WhatsApp.</summary>
-    Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(string wabaId, CancellationToken ct);
-    /// <summary>Los nombres en Meta cuyo borrado quedó pendiente de confirmar en esa cuenta de WhatsApp.</summary>
-    Task<IReadOnlyList<string>> ListPendingDeletionNamesAsync(string wabaId, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(bool platform, string wabaId, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListOperationsAsync(string wabaId, Guid channelId, Guid? organizationId, CancellationToken ct);
 }
 
 /// <summary>Los estados de Meta en la cuenta de Plataforma y desde cuándo está conectado su número (null sin número).</summary>

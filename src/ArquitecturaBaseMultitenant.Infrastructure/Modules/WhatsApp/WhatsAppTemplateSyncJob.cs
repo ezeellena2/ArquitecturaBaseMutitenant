@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <see cref="ExclusiveCycle"/> con la ranura <c>whatsapp-template-sync</c> tomada y liberada en cada corrida para no crear dos
 /// veces en Meta mientras convive con una copia de la versión anterior (KAN-418, ADR 0060 y 0076 §5).
 /// </summary>
-internal sealed class WhatsAppTemplateSyncJob(
+internal sealed partial class WhatsAppTemplateSyncJob(
     IServiceScopeFactory scopes,
     TenantJobRunner tenants,
     IExclusiveSlots slots,
@@ -70,46 +70,31 @@ internal sealed class WhatsAppTemplateSyncJob(
             accounts = await channels.ListPendingTemplateAccountsAsync(organizations, ct);
         }
 
-        var synced = new HashSet<string>(StringComparer.Ordinal);
+        var failed = 0;
         foreach (var account in accounts)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                var result = await scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateSyncService>()
-                    .SyncAccountAsync(account, ct);
-                if (result is { IsSuccess: true, Value: true }) synced.Add(account.WabaId);
+                var completed = await tenants.RunInScopeAsync(account.OrganizationId, async (provider, token) =>
+                {
+                    var sync = provider.GetRequiredService<IWhatsAppTemplateSyncService>();
+                    var listed = await sync.SyncAccountAsync(account, token);
+                    if (listed.IsFailure || !listed.Value) return false;
+                    token.ThrowIfCancellationRequested();
+                    return (await sync.SyncOrganizationMissingAsync(account, creating)).IsSuccess;
+                }, ct);
+                if (!completed) failed++;
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                failed++;
                 ExceptionLog.Write(logger, nameof(WhatsAppTemplateSyncJob), exception);
             }
         }
-
-        if (synced.Count == 0) return;
-        // Se vuelve a preguntar: confirmar un borrado pendiente puede haber destrabado una creación.
-        await using (var listing = scopes.CreateAsyncScope())
-            organizations = await listing.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>()
-                .ListOrganizationsWithMissingTemplatesAsync(ct);
-        if (organizations.Count == 0) return;
-        await tenants.RunAsync(organizations, async (provider, token) =>
-        {
-            var orgAccounts = await provider.GetRequiredService<IWhatsAppChannelReader>()
-                .ListTemplateAccountsAsync(platform: false, token);
-            var sync = provider.GetRequiredService<IWhatsAppTemplateSyncService>();
-            foreach (var account in orgAccounts.Where(row => synced.Contains(row.WabaId)))
-            {
-                token.ThrowIfCancellationRequested();
-                try
-                {
-                    await sync.SyncOrganizationMissingAsync(account, creating);
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
-                {
-                    ExceptionLog.Write(logger, nameof(WhatsAppTemplateSyncJob), exception);
-                }
-            }
-        }, ct);
+        if (failed > 0) LogPartial(logger, failed, accounts.Count);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp template sync partial: {Failed} of {Total} accounts incomplete")]
+    private static partial void LogPartial(ILogger logger, int failed, int total);
 }

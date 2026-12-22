@@ -69,12 +69,12 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, plain.GetProperty("headerFormat").ValueKind);
 
         var wabaId = "waba-" + phoneNumberId;
-        var plainApproved = new WhatsAppMetaTemplate("102", "recordatorio", "es_AR", WhatsAppTemplateStatus.Approved,
+        var plainApproved = new WhatsAppMetaTemplate("2", "recordatorio", "es_AR", WhatsAppTemplateStatus.Approved,
             WhatsAppTemplateCategory.Utility, null)
         { HeaderRead = true };
         templates.Accounts[wabaId] =
         [
-            new("101", "comprobante", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)
+            new("1", "comprobante", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)
             {
                 HeaderRead = true,
                 HeaderFormat = WhatsAppTemplateHeaderFormat.Document,
@@ -144,7 +144,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         await TemplateWebhookAsync(owner, wabaId, "message_template_status_update", new
         {
             @event = "APPROVED",
-            message_template_id = 7_000_001L,
+            message_template_id = 1L,
             message_template_name = "promo_de_otono",
             message_template_language = "es_AR",
             reason = "NONE",
@@ -152,7 +152,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         });
         await TemplateWebhookAsync(owner, wabaId, "template_category_update", new
         {
-            message_template_id = 7_000_001L,
+            message_template_id = 1L,
             message_template_name = "promo_de_otono",
             message_template_language = "es-AR",
             previous_category = "MARKETING",
@@ -169,7 +169,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         await TemplateWebhookAsync(owner, wabaId, "message_template_status_update", new
         {
             @event = "REJECTED",
-            message_template_id = 7_000_001L,
+            message_template_id = 1L,
             message_template_name = "promo_de_otono",
             message_template_language = "es_AR",
             reason = "INVALID_FORMAT"
@@ -228,8 +228,8 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
         // Meta aprueba las dos y pasa la Utility a Marketing: la plantilla en Meta sigue sin botón «No recibir más».
         templates.Accounts[wabaId] =
         [
-            new("101", "aviso_recategorizado", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
-            new("102", "promo_con_baja", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
+            new("1", "aviso_recategorizado", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
+            new("2", "promo_con_baja", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
         ];
         await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 
@@ -418,6 +418,10 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         using (var number = await client.GetAsync("/api/platform/whatsapp/number", Ct)) Assert.Equal(HttpStatusCode.OK, number.StatusCode);
 
+        using (var reserved = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/templates",
+            new { name = "Código ingreso", category = "Utility", language = "es-AR", body = "Hola", variables = Array.Empty<object>() }, Ct))
+            Assert.Equal(HttpStatusCode.Conflict, reserved.StatusCode);
+        Assert.Empty(templates.Created);
         using (var marketing = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/templates",
             new { name = "Promo", category = "Marketing", language = "es-AR", body = "Hola", variables = Array.Empty<object>() }, Ct))
             Assert.Equal(HttpStatusCode.BadRequest, marketing.StatusCode);
@@ -444,7 +448,7 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
             new("1", "codigo_ingreso", "es", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Authentication, null),
             new("2", "codigo_ingreso", "en", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Authentication, null),
             new("3", "invitacion_organizacion", "es", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
-            new("4", "seguimiento", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
+            new("1", "seguimiento", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
         ];
         await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 

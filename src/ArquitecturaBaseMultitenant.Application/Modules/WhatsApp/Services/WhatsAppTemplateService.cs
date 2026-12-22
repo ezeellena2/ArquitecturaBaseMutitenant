@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// aprueba; una aprobada no se edita, se duplica desde el front. Borrar la quita también de Meta.
 /// </summary>
 internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IWhatsAppTemplateRepository templates, WhatsAppTemplateIssuer issuer,
-    WhatsAppTemplateStateWriter states, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    WhatsAppTemplateOperationWriter operations, IWhatsAppChannelReader channels, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppTemplateService> logger) : IWhatsAppTemplateService
 {
     public Task<Result<WhatsAppTemplateListResponse>> ListAsync(WhatsAppTemplateListRequest request, CancellationToken cancellationToken) =>
@@ -42,22 +42,25 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
             var template = WhatsAppTemplate.Create(request.Name!, request.Language!, request.Category!.Value, request.Body!,
                 request.Variables?.Select(variable => new WhatsAppTemplateVariable(variable.Label!.Trim(), variable.Example!.Trim())) ?? [],
                 request.HeaderFormat);
-            if (await reader.NameTakenAsync(false, template.MetaName, cancellationToken)
-                || await reader.HasOperationStateAsync(false, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
-            var issued = await issuer.SubmitAsync(false, template, cancellationToken);
-            if (issued.IsFailure) return issued.Error;
+            if (operations.Reserved(template.MetaName) || await reader.NameTakenAsync(false, template.MetaName, cancellationToken)) return WhatsAppErrors.TemplateNameTaken;
+            if ((await channels.ListTemplateAccountsAsync(false, cancellationToken)).Count == 0) return WhatsAppErrors.TemplateNumberRequired;
+            List<(WhatsAppTemplateAccountRow Account, Guid Id)> requests = [];
             try
             {
                 var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
+                    requests = await operations.PrepareAsync(template, false, ct);
+                    if (requests.Count == 0) return Result.Success();
                     templates.Add(template);
-                    foreach (var variant in issued.Value) await states.RecordIssuedAsync(variant.WabaId, [variant.Meta], ct);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
                 if (saved.IsFailure) return saved.Error;
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == WhatsAppUniqueKeys.TemplateName)
             { return WhatsAppErrors.TemplateNameTaken; }
+            if (requests.Count == 0) return WhatsAppErrors.TemplateNameTaken;
+            var submitted = await issuer.SubmitAsync(requests, cancellationToken);
+            if (submitted.IsFailure) return submitted.Error;
             return await FindAsync(template.Id, cancellationToken);
         });
 
@@ -65,17 +68,12 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
         OperationLog.RunAsync(logger, clock, "WhatsAppTemplateDelete", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return Result.Failure(invalid);
-            if (await reader.FindAsync(false, id, cancellationToken) is not { } row) return Result.Failure(WhatsAppErrors.TemplateNotFound);
-            if (row.Version != request.Version) throw new ConcurrencyConflictException();
-            if (await reader.HasOperationStateAsync(false, row.MetaName, cancellationToken)) throw new ConcurrencyConflictException();
-            var removal = await issuer.RemoveAsync(false, row.MetaName, cancellationToken);
-            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
-            {
-                if (await templates.GetAsync(id, request.Version, ct) is not { } template) return Result.Failure(WhatsAppErrors.TemplateNotFound);
-                templates.Remove(template);
-                await states.ApplyRemovalAsync(removal, template.MetaName, template.MetaLanguage, template.Category, ct);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, cancellationToken);
+            var saved = await unitOfWork.ExecuteInTransactionAsync(ct =>
+                operations.RemoveAsync(id, request.Version, templates.GetAsync, templates.Remove, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (saved.IsFailure) return Result.Failure(saved.Error);
+            await issuer.SubmitAsync(saved.Value, cancellationToken);
+            return Result.Success();
         });
 
     private async Task<Result<WhatsAppTemplateResponse>> FindAsync(Guid id, CancellationToken ct) =>

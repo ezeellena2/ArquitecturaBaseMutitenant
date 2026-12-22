@@ -1,0 +1,109 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+/// <summary>La intención y su aviso se confirman junto al cambio local. Una fila por cuenta, nombre e idioma.</summary>
+internal sealed class WhatsAppTemplateOperationWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels,
+    IWhatsAppSystemTemplates system, IWhatsAppInboundSettings settings, ITenantContext tenant, IMessageQueue queue, TimeProvider clock)
+{
+    internal static readonly TimeSpan RecoveryDelay = TimeSpan.FromMinutes(3);
+
+    internal bool Reserved(string name) => tenant.TenantId is null && system.List().Any(item => item.MetaName == name);
+
+    internal async Task<List<(WhatsAppTemplateAccountRow Account, Guid Id)>> PrepareAsync(WhatsAppTemplateBase template, bool removing,
+        CancellationToken ct)
+    {
+        var accounts = await channels.ListTemplateAccountsAsync(tenant.TenantId is null, ct);
+        var requests = new List<(WhatsAppTemplateAccountRow, Guid)>();
+        foreach (var account in accounts.OrderBy(row => row.WabaId, StringComparer.Ordinal))
+            if (await RequestAsync(account, template.Id, template.MetaName, template.MetaLanguage, template.Category, removing ? template.Version : null, ct) is { } id)
+                requests.Add((account, id));
+        return requests;
+    }
+
+    internal async Task<Result<List<(WhatsAppTemplateAccountRow Account, Guid Id)>>> RemoveAsync<T>(
+        Guid id, uint? version, Func<Guid, uint?, CancellationToken, Task<T?>> load, Action<T> remove, CancellationToken ct)
+        where T : WhatsAppTemplateBase
+    {
+        if (version is null || await load(id, version, ct) is not { } template) return WhatsAppErrors.TemplateNotFound;
+        remove(template);
+        return await PrepareAsync(template, true, ct);
+    }
+
+    internal async Task<Guid?> RequestAsync(WhatsAppTemplateAccountRow account, Guid templateId, string name, string language,
+        WhatsAppTemplateCategory category, uint? removalVersion, CancellationToken ct)
+    {
+        if (Reserved(name)) return null;
+        await states.LockAsync(account.WabaId, ct);
+        if (!await CurrentAsync(account, ct)) return null;
+        var row = (await states.ListAsync(account.WabaId, ct)).SingleOrDefault(item => item.MetaName == name && item.MetaLanguage == language);
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (removalVersion.HasValue)
+        {
+            if (row is null || row.PendingDeletion || row.ReviewReason is not null) return null;
+            if (row.SourceTemplateId != templateId || row.SourceVersion != removalVersion
+                || row.SourceOrganizationId != tenant.TenantId || row.SourceChannelId != account.ChannelId
+                || row.IsUnowned || row.MetaTemplateId is null)
+            {
+                row.RequireReview("ownership_unconfirmed", now);
+                return null;
+            }
+            row.RequestRemoval(now);
+        }
+        else
+        {
+            if (row is not null)
+            {
+                if (row.IsUnowned && row.OperationId is null && row.ReviewReason is null) row.RequireReview("name_taken", now);
+                return null;
+            }
+            row = WhatsAppTemplateState.Create(account.WabaId, name, language, category, now);
+            row.RequestCreation(templateId, tenant.TenantId, account.ChannelId);
+            states.Add(row);
+        }
+        await ScheduleAsync(account, row, RecoveryDelay, ct);
+        return row.OperationId;
+    }
+
+    internal async Task ScheduleAsync(WhatsAppTemplateAccountRow account, WhatsAppTemplateState row, TimeSpan delay, CancellationToken ct)
+    {
+        // El despliegue lector usa el contrato anterior. El siguiente puede limitar el aviso a la operación.
+        var message = new SyncWhatsAppTemplates(tenant.TenantId, [account.ChannelId])
+        {
+            OperationId = settings.EnableTemplateOperationMessages ? row.OperationId : null,
+        };
+        await queue.SendAsync(message, delay, ct);
+    }
+
+    internal async Task DisconnectAsync(WhatsAppChannel number, CancellationToken ct)
+    {
+        await states.LockAsync(number.WabaId, ct);
+        var next = (await channels.ListAccountNumbersAsync(number.WabaId, ct))
+            .FirstOrDefault(other => other.ChannelId != number.Id && other.OrganizationId == tenant.RequiredTenantId);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        foreach (var row in await states.ListAsync(number.WabaId, ct))
+        {
+            if (row.SourceOrganizationId != tenant.RequiredTenantId || row.SourceChannelId != number.Id) continue;
+            if (next is null) row.RequireReview("account_disconnected", nowUtc);
+            else row.MoveToChannel(next.ChannelId);
+        }
+    }
+
+    internal async Task<bool> CurrentAsync(WhatsAppTemplateAccountRow account, CancellationToken ct) =>
+        await channels.FindSendingAsync(account.ChannelId, string.Empty, ct) is { } current
+        && current.OrganizationId == tenant.TenantId && current.WabaId == account.WabaId
+        && current.Status is not (WhatsAppNumberStatus.Disconnected or WhatsAppNumberStatus.ReconnectRequired) && current.EncryptedToken.AsSpan().SequenceEqual(account.EncryptedToken);
+
+    internal async Task<WhatsAppTemplateState?> LockAsync(WhatsAppTemplateAccountRow account, Guid operationId, CancellationToken ct)
+    {
+        await states.LockAsync(account.WabaId, ct);
+        return (await states.ListAsync(account.WabaId, ct)).SingleOrDefault(row => row.SourceOrganizationId == tenant.TenantId
+            && row.SourceChannelId == account.ChannelId && row.OperationId == operationId);
+    }
+}
