@@ -33,8 +33,10 @@ Lo primero que ve un miembro al entrar a `/org`: arriba, una tarjeta por área c
 
 - `areas/business/home` pinta lo que devuelve la API, sin deducir permisos. Un `Kind` que el front no conoce no se muestra.
 - Cada grupo muestra título y total real; si el total supera las filas mostradas agrega «Ver todos», al listado con su filtro (invitaciones vencidas a Usuarios o a los miembros de la empresa con `state=Expired`, bajas con `state=PendingDeletion`, dominios a Configuración).
-- **Enlaces de cada fila:** «Reenviar» va a Usuarios filtrado por vencidas o, si es de una empresa, a la ficha de esa empresa; «Ver» de la baja, a la ficha del usuario; «Verificar», a Configuración; «Ver» de la página, a Página pública.
-- **Teléfono** (menos de 768 px): una pantalla de app con saludo («Hola, …»), atajos redondos con el número de sus pendientes y las filas; sin permisos de la organización, «Tus empresas» en filas y, si administra su empresa, su «Para resolver».
+- En el Inicio de Organización, «Ver menú» abre Administración en la compu cuando hay destinos disponibles y Más en el teléfono. La portada muestra el saludo una sola vez, la organización y la fecha del perfil.
+- En «Para resolver», el nombre del pendiente abre una consulta breve. La interfaz vuelve a pedir el Inicio y comprueba la identidad de la fila antes de mostrar su detalle. Abrirlo no resuelve la tarea.
+- «Reenviar» lleva a Usuarios filtrado por vencidas o a la empresa correspondiente. «Ver» abre la ficha de la baja o la Página pública. «Verificar» y «Ver todos» de dominios abren Configuración con `domainStatus=Pending`.
+- En el teléfono, los atajos muestran el número de pendientes por área. Sin permisos de la organización se conserva «Tus empresas» y, para quien administra su empresa, su «Para resolver».
 - Si un módulo aporta un inicio propio (por ejemplo el Asistente), lo muestra en la compu en lugar de este, con las tarjetas y «Para resolver» adentro.
 - La página en borrador no tiene «Desde»: la página no guarda cuándo dejó de estar publicada.
 - La campana y los avisos en vivo: [Notificaciones](notificaciones.md).

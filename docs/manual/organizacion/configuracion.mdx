@@ -12,6 +12,8 @@ icon: "settings"
 
 **Administración** → **Configuración**.
 
+En la portada ves el nombre guardado de la organización. Si todos los dominios entran en una página y no hay filtros, también ves cuántos están verificados o pendientes. Cuando no aparece ese resumen, consultá la lista de **Dominio de correo**.
+
 <Frame caption="Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo.">
   <img src="/manual/organizacion/img/configuracion.jpg" alt="Cambiá el nombre, el idioma, la zona horaria y la moneda, y verificá el dominio de correo de tu equipo." />
 </Frame>
@@ -25,7 +27,7 @@ icon: "settings"
 
 <Steps>
   <Step title="Revisá los datos">
-    En **Datos de la organización**: **Nombre de la organización**, **Idioma y región predeterminados**, **Zona horaria predeterminada** y **Moneda predeterminada**. Tocá **Guardar cambios**: aparece **Guardamos la configuración.**
+    En **Datos de la organización** revisá el nombre, el idioma y la región, la zona horaria y la moneda. Si podés editar, al pie están **Descartar cambios** y **Guardar cambios**. Cuando veas **Guardamos la configuración**, volvé a **Inicio** para comprobar el nombre actualizado.
   </Step>
   <Step title="Agregá el dominio">
     En **Dominio de correo**, tocá **Agregar dominio**, escribí el **Dominio** y tocá **Siguiente**.
@@ -72,9 +74,15 @@ icon: "settings"
 | «Ese dominio ya está registrado por una organización.» | Revisá que sea el tuyo. |
 | «No encontramos el registro TXT de verificación en el DNS.» | Revisá el registro cargado y esperá un rato. |
 | «No pudimos consultar el DNS ahora. Probá de nuevo en unos minutos.» | Volvé a tocar **Comprobar** más tarde. |
-| «Otra persona cambió esto. Revisá la versión más reciente antes de guardar.» | Mirá los datos actuales y volvé a guardar. |
+| «Otra persona cambió esto mientras lo editabas.» | Elegí **Ver lo nuevo** y confirmá **Salir sin guardar** para descartar tu borrador y cargar la versión guardada. Si preferís conservar lo que escribiste, tocá **Seguir editando**. |
 
 ## Para probar
+
+Con permisos de edición, cambiá el nombre sin guardar y comprobá que la portada conserve el nombre anterior. Descartá los cambios. Entrá desde un dominio pendiente de **Para resolver** y verificá que la portada no presente los resultados filtrados como el total de la organización. Con permiso de lectura únicamente, comprobá que no puedas guardar.
+
+Abrí la configuración en dos pestañas. Editá el nombre en la primera y guardá otro en la segunda. Comprobá que la primera avise del conflicto al guardar. Elegí **Ver lo nuevo** y después **Salir sin guardar**. Tiene que aparecer el nombre que guardaste en la segunda. Desde esa segunda pestaña volvé a **Inicio** y comprobá el nombre sin recargar.
+
+Si perdés el permiso de edición, la pantalla descarta lo que no guardaste. Probalo con un borrador y verificá que no reaparezca cuando recuperes el permiso.
 
 Con un dominio de prueba que controles, agregalo y tocá **Comprobar** sin cargar el TXT: queda **Pendiente** y aparece en **Para resolver**. Cargá el TXT y comprobá de nuevo: pasa a **Verificado** y sale de **Para resolver**.
 

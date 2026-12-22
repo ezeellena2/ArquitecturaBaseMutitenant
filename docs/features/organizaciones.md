@@ -88,6 +88,10 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 
 ## Configuración y dominios de correo
 
+La cabecera usa el nombre guardado. Muestra cantidades de dominios solo si la respuesta contiene la lista completa, sin búsqueda ni filtros. Desde un pendiente de Inicio se abre la lista con `domainStatus=Pending`.
+
+Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el menú. El editor conserva la versión de la lectura inicial hasta que se guarda o se carga otra versión. Ante un conflicto, «Ver lo nuevo» pide confirmar antes de descartar el borrador. Al perder la gestión se descartan la edición y los diálogos abiertos.
+
 | Ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/organization/settings` · `PUT /api/organization/settings` | `settings.read` · `settings.manage` | nombre, idioma y región, zona horaria y moneda, con versión |

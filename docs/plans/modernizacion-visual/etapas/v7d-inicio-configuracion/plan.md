@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-22_
 
-**Estado:** en curso · arrancan Configuración e Inicio de Organización. El resto queda pendiente.
+**Estado:** en curso · primera entrega de Configuración e Inicio de Organización. Dominios y Página pública se trabajan por separado.
 
 **Spec:** [Alcance y pruebas](spec.md)
 
@@ -13,8 +13,9 @@ Contrato primero. Cada tarea usa una copia de main, la pareja aprobada, prueba d
 | Trabajo | Estado |
 |---|---|
 | K0 y K1 | Contrato de las dos primeras pantallas contrastado. Sin operación nueva |
-| F1 y F2 | En curso, cabeceras de Configuración e Inicio de Organización |
-| B1, F3–F8 | Pendientes |
+| B1, F1 y F2 | Configuración e Inicio de Organización. Guardado, conflicto de edición y consulta de pendientes comprobados con servidor en escritorio y teléfono emulado |
+| F3 | En curso, Dominios y Página pública |
+| F4–F8 | Pendientes |
 | Revisión y verificación | Pendientes |
 
 ## Contrato
