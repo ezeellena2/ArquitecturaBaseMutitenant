@@ -6,7 +6,7 @@ Para identificar qué corre hoy, consultá el [inventario de trabajos](../../arc
 
 | Trabajo | Tareas | Especificación |
 |---|---|---|
-| E10 · Mensajería por eventos | [Plan](10-mensajeria/plan.md) | — |
+| E10 · Mensajería por eventos | [Plan](10-mensajeria/plan.md) | [Contrato técnico](10-mensajeria/contrato-tecnico.md) |
 | E10 · Administración de tareas programadas desde Plataforma | [Plan](10-tareas-de-plataforma/plan.md) | [Traspaso 22](../traspasos/22/spec.md) |
 
 **Partes del plan de tareas de Plataforma, un archivo por job:**
