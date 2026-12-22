@@ -27,24 +27,24 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
     **Hoy**, **Últimos 7 días**, **Últimos 30 días** (el de entrada) o **Todo**.
   </Step>
   <Step title="Filtrá">
-    Por tipo (**Ingresos**, **Organizaciones**, **Cuentas**, **Operadores** o **Configuración**), por **Organización** o con **Buscar en la auditoría** (busca en el motivo y en los nombres).
+    Elegí el tipo (**Ingresos**, **Organizaciones**, **Cuentas**, **Operadores** o **Configuración**), una **Organización** o usá **Buscar en la auditoría** para buscar nombres y motivos. Si abriste la lista filtrada por una cuenta, vas a ver su nombre cuando haya datos disponibles o **Cuenta filtrada**. Tocá la cruz de ese filtro para quitar solo la cuenta.
   </Step>
   <Step title="Abrí el detalle">
-    En la computadora, tocá el texto de **Qué pasó**. En el celular, tocá el movimiento. Si hay más resultados, tocá **Cargar más**.
+    En **Evento**, buscá la acción y quién la hizo. Revisá la **Fecha y hora** y tocá la acción. Con **Cerrar** o la tecla **Escape** volvés a la misma fila sin perder los filtros. Para ver eventos anteriores, tocá **Cargar más**.
   </Step>
 </Steps>
 
 ## Qué ves
 
-| Columna | Qué dice |
+| Dato | Dónde aparece |
 |---|---|
-| **Fecha y hora** | En tu zona horaria. |
-| **Qué pasó** | El cambio, en palabras. |
-| **Sobre** | La organización, la cuenta o «Plataforma». |
-| **Quién** | El nombre de quien hizo el cambio. |
-| **Motivo** | Lo que escribió el operador. Los eventos automáticos muestran «—». |
+| **Fecha y hora** | En la fila y en el detalle, en tu zona horaria. |
+| **Evento** | En la fila, con la acción y su autor. |
+| **Cuenta** | En el detalle de un ingreso, junto con el método o el error que indica el título. |
+| **Sobre** y **Quién** | En el detalle de un cambio, para distinguir a la persona que actuó de la cuenta u organización afectada. |
+| **Motivo** | En el detalle de un cambio, si corresponde. |
 
-El detalle distingue entre operador, proceso automático y persona. Si hay una **Dirección IP**, aparece parcialmente tapada. Cuando no hay una dirección disponible, el campo sigue visible con un guion (—).
+Los ingresos correctos y fallidos no muestran dirección IP ni motivo administrativo. En los demás eventos de seguridad, **Dirección IP** aparece parcialmente tapada o con un guion (—) cuando falta el dato.
 
 ## Comportamientos no obvios
 
@@ -73,9 +73,13 @@ El detalle distingue entre operador, proceso automático y persona. Si hay una *
 
 ## Para probar
 
-Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
+Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre. Abrí cada evento y verificá la cuenta afectada y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
 
-Abrí el **Historial de seguridad** de esa cuenta y buscá los dos movimientos. En la ficha de otra cuenta no deben aparecer. Volvé a **Auditoría** desde el menú, quitá la búsqueda y elegí **Ingresos**. Abrí un ingreso sin dirección registrada y comprobá que **Dirección IP** muestre el guion. En un movimiento con dirección registrada, verificá que se muestre enmascarada.
+Abrí el **Historial de seguridad** de esa cuenta y buscá los dos movimientos. En la ficha de otra cuenta no deben aparecer. Volvé a **Auditoría** desde el menú, quitá la búsqueda y elegí **Ingresos**. Abrí un ingreso correcto y otro fallido. Verificá la cuenta, el resultado y la fecha. En ambos deben faltar **Dirección IP** y **Motivo**. En un cambio administrativo con dirección registrada, verificá que se muestre enmascarada.
+
+Desde una lista filtrada por cuenta, elegí **Últimos 7 días** e **Ingresos**. Abrí un ingreso y cerralo con **Escape**. El foco debe volver a la fila y conservar los tres filtros. Quitá solo la cuenta y comprobá que sigan seleccionados el período y el tipo.
+
+Con un operador de prueba, dejá abierto el detalle de un evento y pedile a otro operador autorizado que te retire **Ver la auditoría**. Cuando se actualicen tus permisos, el detalle y la lista deben desaparecer. Al recuperar el permiso, el detalle anterior debe permanecer cerrado.
 
 ## Seguí con
 
