@@ -54,6 +54,9 @@ Necesitás el permiso de esa bandeja y un número conectado. Cada bandeja se ve 
   <Accordion title="La respuesta del formulario tarda en aparecer">
     Si la respuesta llegó dentro del plazo y todavía se está procesando, el sistema conserva los datos necesarios para comprobar las opciones y la ubicación. Revisá la tarjeta y las [respuestas del formulario](/manual/formularios/respuestas) antes de pedirle a la persona que lo complete de nuevo.
   </Accordion>
+  <Accordion title="Venció el mensaje y la respuesta sigue guardada">
+    El mensaje original deja de estar disponible cuando se cumple el plazo del chat. Si la respuesta sigue en Formularios y tenés permiso para verla, podés consultarla desde la tarjeta o en [Respuestas](/manual/formularios/respuestas). No hace falta pedirle a la persona que complete el formulario otra vez.
+  </Accordion>
   <Accordion title="Pasaron 24 horas">
     WhatsApp solo deja mandarle una plantilla aprobada. Tocá **Elegir plantilla** y mandale una; cuando conteste, podés volver a escribirle por 24 horas. Si en esas 24 horas te contesta la plantilla, el chat sigue con vos, sin pasar por el bot.
   </Accordion>
@@ -104,6 +107,8 @@ Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a
 | «No tenés permiso para ver las respuestas de este formulario.» | Atender el chat y ver respuestas son permisos distintos. |
 
 ## Para probar
+
+Con una respuesta guardada, adelantá el reloj de prueba hasta que venza el mensaje del chat. Antes y después de la limpieza, verificá que el mensaje original siga inaccesible y que la tarjeta muestre la respuesta guardada a quien pueda verla. Repetí con una cuenta que pueda leer el chat pero no las respuestas y comprobá que no vea los valores del formulario.
 
 En un entorno de prueba, enviá un formulario con opciones de catálogo y ubicación. Demorá el procesamiento de una respuesta que llegó en término hasta después del vencimiento y de la limpieza automática. Al reanudarlo, comprobá que se registre una sola respuesta con la opción y la ubicación correctas. La limpieza siguiente debe conservar el registro.
 

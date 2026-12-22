@@ -1147,10 +1147,7 @@
             "status": "Connected"
           },
           "assignedToMe": true,
-          "lastForm": {
-            "formName": "Visita a cliente",
-            "state": "Saved"
-          },
+          "lastForm": null,
           "attentionMode": "Person",
           "pinned": false
         },
@@ -1253,31 +1250,6 @@
             {
               "id": "00000000-0000-4000-8000-000000000047",
               "kind": "Form",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000045",
-                "formName": "Visita a cliente",
-                "versionNumber": 1,
-                "state": "Answered",
-                "errorCode": null,
-                "errorFieldLabel": null,
-                "displayNumber": null,
-                "values": null,
-                "canReadValues": false
-              }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000048",
-              "kind": "Form",
               "direction": "Inbound",
               "author": null,
               "text": null,
@@ -1289,7 +1261,7 @@
               "reviewedAtUtc": null,
               "sentFromPhone": false,
               "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000049",
+                "sessionId": "00000000-0000-4000-8000-000000000048",
                 "formName": "Visita a cliente",
                 "versionNumber": 1,
                 "state": "Saved",
@@ -1365,37 +1337,12 @@
                 ],
                 "canReadValues": true,
                 "formId": "00000000-0000-4000-8000-000000000015",
-                "recordId": "00000000-0000-4000-8000-000000000050",
+                "recordId": "00000000-0000-4000-8000-000000000049",
                 "files": []
               }
             },
             {
-              "id": "00000000-0000-4000-8000-000000000051",
-              "kind": "Form",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000049",
-                "formName": "Visita a cliente",
-                "versionNumber": 1,
-                "state": "Answered",
-                "errorCode": null,
-                "errorFieldLabel": null,
-                "displayNumber": null,
-                "values": null,
-                "canReadValues": false
-              }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000052",
+              "id": "00000000-0000-4000-8000-000000000050",
               "kind": "Form",
               "direction": "Inbound",
               "author": null,
@@ -1408,7 +1355,7 @@
               "reviewedAtUtc": null,
               "sentFromPhone": false,
               "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000053",
+                "sessionId": "00000000-0000-4000-8000-000000000051",
                 "formName": "Visita a cliente",
                 "versionNumber": 1,
                 "state": "Saved",
@@ -1484,37 +1431,12 @@
                 ],
                 "canReadValues": true,
                 "formId": "00000000-0000-4000-8000-000000000015",
-                "recordId": "00000000-0000-4000-8000-000000000054",
+                "recordId": "00000000-0000-4000-8000-000000000052",
                 "files": []
               }
             },
             {
-              "id": "00000000-0000-4000-8000-000000000055",
-              "kind": "Form",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000053",
-                "formName": "Visita a cliente",
-                "versionNumber": 1,
-                "state": "Answered",
-                "errorCode": null,
-                "errorFieldLabel": null,
-                "displayNumber": null,
-                "values": null,
-                "canReadValues": false
-              }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000056",
+              "id": "00000000-0000-4000-8000-000000000053",
               "kind": "Form",
               "direction": "Inbound",
               "author": null,
@@ -1527,7 +1449,7 @@
               "reviewedAtUtc": null,
               "sentFromPhone": false,
               "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000057",
+                "sessionId": "00000000-0000-4000-8000-000000000054",
                 "formName": "Visita a cliente",
                 "versionNumber": 1,
                 "state": "Saved",
@@ -1603,33 +1525,8 @@
                 ],
                 "canReadValues": true,
                 "formId": "00000000-0000-4000-8000-000000000015",
-                "recordId": "00000000-0000-4000-8000-000000000058",
+                "recordId": "00000000-0000-4000-8000-000000000055",
                 "files": []
-              }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000059",
-              "kind": "Form",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000057",
-                "formName": "Visita a cliente",
-                "versionNumber": 1,
-                "state": "Answered",
-                "errorCode": null,
-                "errorFieldLabel": null,
-                "displayNumber": null,
-                "values": null,
-                "canReadValues": false
               }
             },
             {
@@ -1726,111 +1623,11 @@
                 "recordId": "00000000-0000-4000-8000-000000000016",
                 "files": []
               }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000005",
-              "kind": "Form",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": "Lucía Fernández",
-              "reviewedAtUtc": "2026-11-27T12:00:00Z",
-              "sentFromPhone": false,
-              "form": {
-                "sessionId": "00000000-0000-4000-8000-000000000006",
-                "formName": "Visita a cliente",
-                "versionNumber": 1,
-                "state": "Answered",
-                "errorCode": null,
-                "errorFieldLabel": null,
-                "displayNumber": null,
-                "values": null,
-                "canReadValues": false
-              }
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000017",
-              "kind": "Text",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": null
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000018",
-              "kind": "Text",
-              "direction": "Inbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Received",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": null
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000019",
-              "kind": "Text",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": null
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000020",
-              "kind": "Text",
-              "direction": "Outbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Sent",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": null
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000021",
-              "kind": "Text",
-              "direction": "Inbound",
-              "author": null,
-              "text": null,
-              "mediaKind": null,
-              "status": "Received",
-              "failureReason": null,
-              "createdAtUtc": "2026-11-27T12:00:00Z",
-              "reviewedByName": null,
-              "reviewedAtUtc": null,
-              "sentFromPhone": false,
-              "form": null
             }
           ],
           "page": 1,
           "pageSize": 50,
-          "totalCount": 15,
+          "totalCount": 5,
           "totalPages": 1,
           "hasPrevious": false,
           "hasNext": false

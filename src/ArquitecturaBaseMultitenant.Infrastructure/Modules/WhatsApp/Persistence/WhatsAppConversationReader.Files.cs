@@ -14,7 +14,7 @@ internal sealed partial class WhatsAppConversationReader
     private async Task<IReadOnlyList<WhatsAppChatMessageResponse>> AttachMessageDetailsAsync(WhatsAppInbox? inbox, Guid chatId,
         IReadOnlyList<WhatsAppChatMessageResponse> items, DateTime cutoffUtc, CancellationToken ct)
     {
-        var withForms = inbox is null ? items : await AttachMessageFormsAsync(chatId, items, ct);
+        var withForms = inbox is null ? items : await AttachMessageFormsAsync(chatId, items, cutoffUtc, ct);
         Guid[] ids = [.. withForms.Where(message => FileKind(message.MediaKind) is not null).Select(message => message.Id)];
         if (ids.Length == 0) return withForms;
 
