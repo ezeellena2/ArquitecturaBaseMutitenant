@@ -15,7 +15,7 @@ Para un ticket individual rige [la guía de tickets](../ticket/SKILL.md). Las op
 - **La rama se arma por fuera:** un índice temporal, `commit-tree` y `push <sha>:refs/heads/<rama>`. En GitHub queda igual que una rama hecha con checkout.
 - **Se prueba en una copia** de ese commit dentro de `.local/copias/`, porque el checkout tiene trabajo de otros y no prueba lo que de verdad va en el PR.
 - **`/ship` no sirve acá.** Solo arranca si lo tipea la persona, y trabaja sobre la rama del checkout, que es `main`, con trabajo ajeno a medio commitear. Esta skill hace su parte: revisa, arregla, mira el CI y mergea cuando la persona lo pidió.
-- **El CI tarda unos 10 minutos**, con la integración repartida en cuatro trabajos. No se consulta en un bucle. Con Auto-fix prendido, la app avisa cuando falla; cuando pasa no avisa, y la persona dice «seguí».
+- Con integración autorizada, seguí el CI con `gh pr checks <n> --watch --interval 40 --fail-fast` y confirmá el resultado final del SHA antes del merge. Para main, usá `gh run watch <id> --interval 40 --exit-status` sobre la corrida del merge. Mientras corre, avanzá con tareas independientes y conservá el orden de las dependencias.
 
 ## 1. Antes de empezar
 
@@ -71,7 +71,11 @@ Para un ticket individual, antes del push ejecutá desde el back `node scripts/a
 
 ## 6. El CI, paso por paso, y qué hacer si falla
 
-El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en cada push a `main`. Un push nuevo al PR corta la corrida vieja. Tiene seis trabajos a la vez, cada uno con su tope de minutos: «Verificar formato», «Compilar y tests rápidos» y la integración en cuatro partes, de «Integración 1 de 4» a «Integración 4 de 4». `build-and-test` junta el resultado y falla si falló alguno: el trabajo que hay que mirar es el que quedó en rojo.
+Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela solo la corrida anterior de ese PR. El control obligatorio sigue siendo `build-and-test`.
+
+- **Back.** Alcance compara todos los archivos con la base. Si solo cambian páginas MDX y capturas JPG de `docs/manual/` y la base ya pasó el CI de main, verifica las reglas, dependencias y el sitio. Manual y QA y secretos siguen activos. En main publica y valida el sitio. Ante cambios mixtos, una base desconocida o un resultado distinto de verde, corren además formato, compilación, pruebas rápidas y cuatro partes de integración. Solo el recorrido del manual admite esas omisiones.
+- **Front.** El PR reparte Vitest en tres grupos sobre una misma revisión del back. Deben pasar los tres. En main queda el resultado consolidado para auditoría y la cobertura separada. Se conservan contratos, compilación, lint, dependencias, tamaño, secretos y Manual y QA.
+- **Etapas.** Agrupá las pantallas relacionadas con sus pruebas y manual en una entrega coherente por repo. En local corré las dirigidas y el build de cada cambio. La suite completa local y la verificación de la etapa siguen los hitos de AGENTS.md. Reutilizá las comprobaciones que siguen vigentes y repetí lo afectado. Antes de integrar comprobá la base, los cruces, los resultados del commit final y el manual correspondiente. Los tickets individuales conservan su circuito.
 
 | Paso | Qué mira | Si falla |
 |---|---|---|
@@ -123,4 +127,4 @@ Si algo falla, decí qué paso del CI cayó (con la tabla del punto 6), qué sig
 - El `openapi.json` «solo CRLF» del checkout escondía un cambio real del contrato, que solo mostró el build de la copia (9A).
 - Un detector commiteado en `main` local y no en `origin/main` no corrió en el CI del PR. Habría roto `main` con la 8A si no se corría en la copia.
 - `git reset --hard` no se permite ni en una copia: se arma otra.
-- Consultar el CI en un bucle no se hace. La persona avisa, o Auto-fix avisa si falla.
+- No repitas pruebas aprobadas por cambios ajenos. Si falla la infraestructura, revisá la causa y reintentá solo el trabajo afectado.
