@@ -138,6 +138,7 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/forms/catalogs/{id:guid}/items",
         "GET /api/organization/forms/catalogs/{id:guid}/used-by",
         "GET /api/organization/forms/catalogs/{id:guid}/deletion",
+        "DELETE /api/organization/forms/catalogs/{id:guid}/deletion",
         "POST /api/organization/forms/catalogs/{id:guid}/imports/previews",
         "POST /api/organization/forms/catalogs/{id:guid}/imports",
         "GET /api/organization/forms/catalogs/{id:guid}/export",

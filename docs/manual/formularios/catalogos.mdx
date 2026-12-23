@@ -72,7 +72,17 @@ El catálogo queda **Activo** y se puede elegir en una pregunta **Elegir de un c
 
 Para descargar un catálogo necesitás conservar el permiso de lectura hasta que el archivo esté listo.
 
-Que **Lo usan** esté vacío no alcanza para borrar un catálogo. La consulta de borrado informa la versión, el motivo del bloqueo y la cantidad de opciones propias, incluidas las de baja. Necesitás conservar **Administrar catálogos** hasta que termine la consulta.
+## Borrar un catálogo de prueba
+
+En el entorno de desarrollo, con **Administrar catálogos**, podés borrar un catálogo local si se puede comprobar que nunca se usó. Aunque **Lo usan** esté vacío, el catálogo pudo haberse usado en un borrador que ya descartaste. En ese caso podés dar de baja el catálogo para dejar de ofrecerlo.
+
+1. En la lista o en el editor, abrí **⋮** y elegí **Borrar catálogo**. Si estás editando, primero guardá o descartá los cambios. Si dos filas tienen el mismo nombre, compará las descripciones. Si siguen siendo indistinguibles, elegí **Ver catálogo** y revisá sus opciones en el editor antes de borrarlo.
+2. Revisá el nombre y cuántas opciones propias se van a borrar, incluidas las de baja. Los miembros y contactos que aporta un filtro se conservan.
+3. Elegí **Cancelar** para conservar el catálogo o **Borrar catálogo** para borrarlo definitivamente. Si cambió o alguien empezó a usarlo, la operación se bloquea. Volvé a abrirlo para revisar su estado.
+
+<Frame caption="La confirmación incluye las opciones propias que están dadas de baja.">
+  <img src="/manual/formularios/img/catalogo-eliminar.jpg" alt="Confirmación para borrar Motivos de visita y sus cuatro opciones propias en el celular." />
+</Frame>
 
 ## Errores comunes
 
@@ -85,6 +95,10 @@ Que **Lo usan** esté vacío no alcanza para borrar un catálogo. La consulta de
 | «Guardá o descartá los cambios antes de importar.» | Tocá **Guardar cambios** y volvé a **Importar**. |
 
 ## Para probar
+
+En desarrollo, creá un catálogo de prueba con dos opciones y dale de baja a una. Desde la lista, comprobá que la confirmación cuenta las dos. Cancelá y verificá que sigue en la lista. Volvé a abrir la confirmación desde el editor y borrá el catálogo. Al refrescar la lista debe seguir ausente.
+
+Repetí con otro catálogo. Antes de confirmar, usalo en un borrador desde otra sesión. El borrado debe quedar bloqueado sin revelar el nombre del formulario, incluso después de borrar ese borrador.
 
 Elegí «Filtro» en una respuesta de prueba y después dale de baja a esa opción. En una carga nueva «Filtro» ya no aparece, y la respuesta anterior sigue mostrando «Filtro».
 

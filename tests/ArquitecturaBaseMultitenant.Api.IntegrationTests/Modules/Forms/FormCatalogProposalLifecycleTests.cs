@@ -176,6 +176,11 @@ public sealed class FormCatalogProposalLifecycleTests(ApiFactory factory)
         var preview = await DetailAsync(owner, path + "/deletion");
         Assert.False(preview.GetProperty("canDelete").GetBoolean());
         Assert.Equal("PendingProposal", preview.GetProperty("reason").GetString());
+        using var blocked = await owner.DeleteAsync($"{path}/deletion?version={own.Version}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        var reason = await blocked.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Forms.Catalog.DeletionBlocked", reason.GetProperty("code").GetString());
+        Assert.Equal("PendingProposal", reason.GetProperty("reason").GetString());
         using var noVersion = await owner.DeleteAsync(path, Ct);
         await AssertProblemAsync(noVersion, HttpStatusCode.BadRequest, "Request.Invalid");
         using var notSignedIn = await anonymous.DeleteAsync(target, Ct);
