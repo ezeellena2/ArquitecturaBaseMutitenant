@@ -27,7 +27,7 @@ internal sealed partial class AssistantSnapshotRetentionJob(
         // page cannot starve the rest; every later pass starts at the beginning and retries those rows.
         var cutoffUtc = clock.GetUtcNow().UtcDateTime;
         AssistantSnapshotRetentionCandidate? after = null;
-        var total = 0;
+        var progress = new AssistantRetentionProgress(logger, Id);
         CleanupLane page = async token =>
         {
             IReadOnlyList<AssistantSnapshotRetentionCandidate> candidates;
@@ -39,36 +39,23 @@ internal sealed partial class AssistantSnapshotRetentionJob(
 
             foreach (var candidate in candidates)
             {
-                token.ThrowIfCancellationRequested();
-                if (candidate.ScopeTenantId is { } tenantId) await jobs.RunAsync([tenantId], PurgeAsync, token);
-                else
-                {
-                    await using var scope = scopes.CreateAsyncScope();
-                    await PurgeAsync(scope.ServiceProvider, token);
-                }
-
-                async Task PurgeAsync(IServiceProvider services, CancellationToken purgeToken)
-                {
-                    var result = await services.GetRequiredService<IAssistantSnapshotRetentionService>()
-                        .PurgeExpiredAsync(candidate, purgeToken);
-                    if (result.IsFailure) LogFailed(logger, result.Error.Code);
-                    else total += result.Value;
-                }
+                var result = await progress.TryAsync(() => jobs.RunInScopeAsync(candidate.ScopeTenantId, (services, ct) =>
+                    services.GetRequiredService<IAssistantSnapshotRetentionService>().PurgeExpiredAsync(candidate, ct), token), token);
+                if (result is null) continue;
+                if (result.Value == 0) progress.Skipped++;
+                else progress.Cleared += result.Value;
             }
 
             if (candidates.Count < 100) return false;
             after = candidates[^1];
             return true;
         };
-        await CleanupDrain.RunAsync(clock, [page], ct);
+        progress.Completed = await CleanupDrain.RunAsync(clock, [page], ct);
 
-        if (total != 0) LogCleared(logger, total);
-        return total;
+        if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
+        return progress.Finish();
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Assistant retention cleared {Count} expired snapshots")]
     private static partial void LogCleared(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Assistant retention failed: {Failure}")]
-    private static partial void LogFailed(ILogger logger, string failure);
 }
