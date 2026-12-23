@@ -6,32 +6,34 @@ orden: 10
 icon: "settings"
 ---
 
-La **Configuración** de Plataforma vale para todo el servicio: decide si cualquiera puede crear una cuenta o una organización, con qué nombre llegan los correos, cuánto se guardan los datos de los ingresos y cuántos pedidos se aceptan por minuto.
+En **Configuración** de Plataforma decidís para todo el servicio si cualquiera puede crear una cuenta o una organización, con qué nombre llegan los correos, cuánto se guardan los datos de los ingresos y cuántos pedidos se aceptan en cada intervalo.
 
 ## Dónde está
 
 **Plataforma → Configuración**. Los módulos instalados suman sus propias secciones en la misma pantalla.
 
-<Frame caption="Cómo se registran personas y organizaciones, los correos de contacto, el nombre de la app, los plazos de retención, la cola de salida y los límites de uso.">
-  <img src="/manual/plataforma/img/configuracion.jpg" alt="Cómo se registran personas y organizaciones, los correos de contacto, el nombre de la app, los plazos de retención, la cola de salida y los límites de uso." />
+<Frame caption="Elegí la sección que querés revisar. Los cambios quedan pendientes hasta que los guardás.">
+  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de todo el servicio con Registro, Contacto, Correos, Retención, Cola de salida, WhatsApp y Límites." />
 </Frame>
 
 ## Antes de empezar
 
-1. Con **Ver la configuración** la ves en **Solo lectura**; para cambiarla necesitás **Cambiar la configuración**.
-2. Cada cambio vale desde que lo guardás para lo nuevo: lo que ya existe no cambia.
+Con **Ver la configuración** podés consultar los valores en **Solo lectura**. Para editarlos necesitás **Cambiar la configuración**. Solo aparecen las secciones de los módulos disponibles para tu cuenta.
 
 ## Paso a paso
 
 <Steps>
-  <Step title="Cambiá los valores">
-    Editá lo que necesites. Cada campo dice su rango debajo.
+  <Step title="Elegí una sección">
+    En la computadora usá la barra de secciones. En el celular abrí el selector o usá las flechas. Podés pasar de **Registro** a **Contacto** y volver sin perder lo escrito.
   </Step>
-  <Step title="Guardá">
-    Tocá **Guardar cambios**. En **¿Guardar la configuración?** escribí el **Motivo** y tocá **Guardar**; confirmá con el código de tu app si te lo pide.
+  <Step title="Revisá los valores">
+    Consultá los rangos con el ícono de información. En **Correos**, mirá el ejemplo **Así llega** mientras editás el nombre o el remitente. La vista previa no envía correos.
   </Step>
-  <Step title="Comprobalo">
-    Ves **Guardamos la configuración.** Si te arrepentiste antes de guardar, **Descartar cambios** vuelve a lo guardado.
+  <Step title="Confirmá el alcance">
+    Tocá **Guardar cambios**. Si modificaste ajustes generales, en **¿Guardar la configuración?** revisá los campos de todo el servicio y escribí el **Motivo**. Tocá **Guardar**. Si aparece **Confirmá que sos vos**, completá la verificación. Si cancelás esa verificación, podés revisar el motivo y el borrador.
+  </Step>
+  <Step title="Comprobá el resultado">
+    Esperá **Guardamos la configuración.** Antes de guardar, **Descartar cambios** recupera los valores guardados. Si cambiaste solo un módulo, se guarda por separado y no se pide el motivo general.
   </Step>
 </Steps>
 
@@ -60,6 +62,9 @@ La **Configuración** de Plataforma vale para todo el servicio: decide si cualqu
   <Accordion title="Si otro operador guardó antes">
     Tu guardado no pisa el suyo: te avisamos que alguien cambió la configuración para que veas lo nuevo antes de decidir.
   </Accordion>
+  <Accordion title="Se guardó la configuración general y quedó un módulo pendiente">
+    Si falla un módulo después de guardar los ajustes generales, los cambios confirmados se mantienen. Corregí la parte pendiente y volvé a guardar. No hace falta repetir los cambios generales.
+  </Accordion>
   <Accordion title="Un límite muy bajo frena a todos">
     Quien supera un límite ve «Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.». Cambialos de a poco.
   </Accordion>
@@ -77,6 +82,14 @@ La **Configuración** de Plataforma vale para todo el servicio: decide si cualqu
 | «Usá un tiempo de 1 segundo a 24 horas.» | Corregí el **Cada** de ese límite. |
 
 ## Para probar
+
+En una instalación de prueba, entrá primero con **Ver la configuración**. Comprobá que podés recorrer las secciones sin editar ni guardar. Con permiso de gestión, cambiá **Organizaciones propias por persona** y un correo. Pasá por **Límites** y volvé. Al guardar, verificá que aparezcan el valor anterior, el nuevo y el nombre del campo de correo. Cancelá y tocá **Descartar cambios**. Comprobá que vuelvan los datos originales. Repetilo en el celular con las flechas.
+
+Con WhatsApp habilitado, prepará el entorno de prueba para que rechace una sola vez el plazo de los chats. Cambiá **Correo de ventas** y **Guardar los mensajes de los chats**. Guardá con motivo. Comprobá que se avise que el correo quedó guardado y que WhatsApp sigue pendiente. Corregí solo el plazo y volvé a guardar. Al recargar, verificá ambos valores. En **Auditoría**, comprobá que el cambio de correo figure una sola vez.
+
+En **Cola de salida**, escribí 61 minutos en **Respuestas automáticas del bot** y tocá **Guardar cambios**. Corregí el error, guardá con motivo y recargá. Si te pide confirmar tu identidad, cancelá primero y verificá que no se haya guardado. Después de confirmar, buscá el motivo en **Auditoría**.
+
+Con dos sesiones de prueba abiertas, cambiá un plazo en ambas. Guardá primero en una. En la otra comprobá que se avise del conflicto, que **Seguir editando** conserve el borrador y que **Ver lo nuevo** permita recuperar lo guardado. Si perdés el permiso de gestión mientras escribís el motivo, el diálogo debe cerrarse y la pantalla debe volver a **Solo lectura** sin enviar el cambio.
 
 Con un entorno de prueba, pasá **Registro de personas** a **Cerrado** y guardá. En otra pestaña, sin sesión, intentá crear una cuenta: el registro tiene que estar cerrado. Volvé a **Abierto** y comprobá que se puede crear de nuevo. En **Auditoría**, filtrá por **Configuración**: están los dos cambios con su motivo.
 
