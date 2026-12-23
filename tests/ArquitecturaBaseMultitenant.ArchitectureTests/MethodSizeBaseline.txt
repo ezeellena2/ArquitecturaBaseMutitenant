@@ -89,7 +89,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFo
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormMessageStateBuilder.cs | WhatsAppFormMessageStateBuilder.Build(WhatsAppFormMessageRow, DateTime) | - | 86
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFormSendService.cs | WhatsAppFormSendService.ListFormsAsync(WhatsAppInbox, Guid, WhatsAppSendableFormListRequest, CancellationToken) | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppOrganizationInboundWriter.cs | WhatsAppOrganizationInboundWriter.ConsumeAsync(WhatsAppInboundContext, CancellationToken) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppStructuredFormChannel.cs | WhatsAppStructuredFormChannel.ExecuteBindingAsync(WhatsAppFlowBindingRow, string, WhatsAppBuiltFlow, CancellationToken) | 30 | 123
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/WhatsAppModule.cs | WhatsAppModule.AddWhatsAppModule(IServiceCollection) | - | 222
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/AuthRegistration.cs | AuthRegistration.AddAuth(IServiceCollection) | - | 62
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountResolver.cs | GoogleAccountResolver.ResolveAsync(ExternalSignInRequest, ExternalLogin?, PersonalSpaceDraft?, CancellationToken) | - | 77

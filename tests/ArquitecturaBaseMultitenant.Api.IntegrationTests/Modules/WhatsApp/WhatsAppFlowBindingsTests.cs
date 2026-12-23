@@ -5,18 +5,26 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +32,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -38,6 +47,191 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
 {
     private const string FormsRoot = FormsTestData.Forms;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Leased_worker_closes_with_the_binding_already_verified_by_a_manual_check(bool manualPublished)
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var now = TimeProvider.System.GetUtcNow().AddMinutes(2);
+        var clock = new FakeTimeProvider(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero));
+        var flow = new FakeFlowClient();
+        using var host = CreateHost(new FakeGraph(), flow).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(clock);
+        }));
+        using var http = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, formId) = await ConnectedFormAsync(host, http);
+        var publicationId = await PublishAsync(host.Services, http, formId);
+        var url = $"{FormsRoot}/{formId}/publications/{publicationId}";
+        var first = await http.GetFromJsonAsync<JsonElement>(url, Ct);
+        Assert.Equal("Unconfirmed", first.GetProperty("state").GetString());
+        var binding = Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenantId, publicationId));
+        var published = new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Published, binding.FlowJsonHash);
+        var failed = new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<WhatsAppFlowVerifyResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        flow.OnVerify = (_, _, _) => entered.TrySetResult() ? release.Task : Task.FromResult(manualPublished ? published : failed);
+        clock.Advance(FormPublicationWork.InitialRetryDelay);
+        var worker = host.Services.GetRequiredService<IFormPublicationRunner>().RunAsync(publicationId, Ct);
+        try
+        {
+            await Task.WhenAny(entered.Task, worker).WaitAsync(Ct);
+            Assert.True(entered.Task.IsCompletedSuccessfully);
+            using var check = await PostIdempotentAsync(http, $"{url}/check", new { });
+            Assert.Equal(HttpStatusCode.OK, check.StatusCode);
+            Assert.Equal("Unconfirmed", (await ReadJsonAsync(check)).GetProperty("state").GetString());
+        }
+        finally
+        {
+            release.SetResult(manualPublished ? failed : published);
+            await worker;
+        }
+
+        var final = await http.GetFromJsonAsync<JsonElement>(url, Ct);
+        Assert.Equal(manualPublished ? "Published" : "Failed", final.GetProperty("state").GetString());
+        var stored = await ReadCommittedBindingAsync(host.Services, tenantId, binding.WabaId);
+        Assert.Equal(manualPublished ? WhatsAppFlowBindingState.Published : WhatsAppFlowBindingState.Failed, stored.State);
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var form = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormDefinitionState>()
+            .AsNoTracking().SingleAsync(row => row.DefinitionId == formId, Ct);
+        Assert.Equal(manualPublished ? binding.VersionId : (Guid?)null, form.ActiveVersionId);
+    }
+
+    [Fact]
+    public async Task Failed_publication_keeps_another_accounts_uncertain_flow_for_verification_before_retirement()
+    {
+        var queue = new RetirementQueue();
+        var failedPhone = WhatsAppAttentionJourney.NewNumberId();
+        var flow = new FakeFlowClient
+        {
+            OnCheckPhones = (waba, _) => Task.FromResult(new WhatsAppFlowAccountCheckResult(
+                waba == "waba-" + failedPhone ? WhatsAppFlowHttpOutcome.DefinitiveFailure : WhatsAppFlowHttpOutcome.Success)),
+            OnPublish = (_, _) => Task.FromResult(new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Uncertain, [])),
+        };
+        using var host = CreateHost(new FakeGraph(), flow).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IMessageQueue>(_ => queue)));
+        using var http = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, formId) = await ConnectedFormAsync(host, http);
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(http, failedPhone, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var publicationId = await PublishAsync(host.Services, http, formId);
+        var state = await http.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Failed", state.GetProperty("state").GetString());
+        Assert.Equal(tenantId, Assert.Single(queue.Signals).TenantId);
+
+        var rows = await ReadBindingsByPublicationAsync(host.Services, tenantId, publicationId);
+        var refused = Assert.Single(rows, row => row.WabaId == "waba-" + failedPhone);
+        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, refused.ErrorCode);
+        var uncertain = Assert.Single(rows, row => row.Id != refused.Id);
+        Assert.NotNull(uncertain.MetaFlowId);
+        Assert.Equal(WhatsAppFlowPublicationStep.Publish, uncertain.Step);
+        await AssertDiscardStateAsync(host.Services, tenantId, uncertain, discarded: true);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var due = await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowBindingReader>().ListRetirementCheckDueAsync(
+            scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, 10, Ct);
+        Assert.Equal(uncertain.Id, Assert.Single(due).BindingId);
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowDeprecationService>().MarkRetiredAsync(Ct)).IsSuccess);
+        var marked = await ReadCommittedBindingAsync(host.Services, tenantId, uncertain.WabaId);
+        Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, marked.DeprecationState);
+    }
+
+    private static async Task<Guid> PublishAsync(IServiceProvider services, HttpClient http, Guid formId)
+    {
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        using var accepted = await PostPublicationAsync(http, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        await services.GetRequiredService<IFormPublicationRunner>().RunAsync(publicationId, Ct);
+        return publicationId;
+    }
+
+    [Fact]
+    public async Task Discard_rolls_back_with_its_signal_and_two_copies_close_an_uncertain_flow_once()
+    {
+        var queue = new RetirementQueue();
+        var flow = new FakeFlowClient { OnPublish = (_, _) => Task.FromResult(new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Uncertain, [])) };
+        using var host = CreateHost(new FakeGraph(), flow).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IMessageQueue>(_ => queue)));
+        using var http = WhatsAppAttentionJourney.Client(host);
+        var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, http, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(http, WhatsAppAttentionJourney.NewNumberId(), Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var formId = await CreatePublishableFormAsync(http, "Visita");
+        var publicationId = await PublishAsync(host.Services, http, formId);
+        var state = await http.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Unconfirmed", state.GetProperty("state").GetString());
+        var binding = Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenantId, publicationId));
+        var actor = new ExecutionActor(owner.UserId, Access.Business, tenantId, "es-AR", "UTC") { TenantKind = TenantKind.Business };
+        async Task<Result<bool>> DiscardAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            var access = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+            Assert.True(access.IsSuccess);
+            using var entered = services.GetRequiredService<IExecutionActorScope>().Enter(access.Value);
+            var discarded = await services.GetRequiredService<IFormPublicationService>().DiscardAsync(formId, publicationId, Ct);
+            if (discarded.IsFailure) return discarded.Error;
+            return Result.Success(true);
+        }
+
+        queue.Reject = true;
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(DiscardAsync);
+        Assert.Equal("Signal rejected", failed.Message);
+        await AssertDiscardStateAsync(host.Services, tenantId, binding, discarded: false);
+        queue.Reject = false;
+        var attempts = await Task.WhenAll(DiscardAsync(), DiscardAsync());
+        Assert.Single(attempts, result => result.IsSuccess);
+        Assert.Equal(FormPublicationErrors.NotDiscardableCode, Assert.Single(attempts, result => result.IsFailure).Error.Code);
+        Assert.Equal(tenantId, Assert.Single(queue.Signals).TenantId);
+        await AssertDiscardStateAsync(host.Services, tenantId, binding, discarded: true);
+
+        // Una consulta que salió antes de descartar no puede reabrir el vínculo cuando llega tarde.
+        await using var late = host.Services.CreateAsyncScope();
+        using var tenant = late.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await late.ServiceProvider.GetRequiredService<IWhatsAppFlowPublicationService>().CompleteStepAsync(binding.Id,
+            new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Verify, WhatsAppFlowBindingState.Uncertain), Ct);
+        await AssertDiscardStateAsync(host.Services, tenantId, binding, discarded: true);
+    }
+
+    private static async Task AssertDiscardStateAsync(IServiceProvider root, Guid tenantId, WhatsAppFlowBindingRow original, bool discarded)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var stored = await db.Set<WhatsAppFlowBinding>().AsNoTracking().SingleAsync(row => row.Id == original.Id, Ct);
+        Assert.Equal(original.MetaFlowId, stored.MetaFlowId);
+        Assert.Equal(discarded ? WhatsAppFlowBindingState.Failed : WhatsAppFlowBindingState.Uncertain, stored.State);
+        Assert.Equal(discarded, stored.MayBePublishedInMeta);
+        var retired = await services.GetRequiredService<IStructuredFormSource>().FilterRetiredAsync([stored.VersionId], Ct);
+        Assert.Equal(discarded, retired.Contains(stored.VersionId));
+    }
+
+    private sealed class RetirementQueue : IMessageQueue
+    {
+        public bool Reject { get; set; }
+        public ConcurrentQueue<CheckWhatsAppFlowDeprecation> Signals { get; } = new();
+
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage
+        {
+            if (message is CheckWhatsAppFlowDeprecation signal)
+            {
+                if (Reject) throw new InvalidOperationException("Signal rejected");
+                Signals.Enqueue(signal);
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage => SendAsync(message, cancellationToken);
+    }
 
     [Fact]
     public async Task InFlight_is_committed_before_every_post_and_second_waba_enables_republish_under_decision_103()
@@ -666,7 +860,7 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
             (_, _) => Task.FromResult(new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.Success));
 
         public Func<string, string, string, Task<WhatsAppFlowCreateResult>> OnCreate { get; set; } =
-            (_, _, _) => Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, "990001"));
+            (_, _, _) => Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, WhatsAppAttentionJourney.NewNumberId()));
 
         public Func<string, string, byte[], Task<WhatsAppFlowUploadResult>> OnUpload { get; set; } =
             (_, _, _) => Task.FromResult(new WhatsAppFlowUploadResult(WhatsAppFlowHttpOutcome.Success, []));

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// Cada minuto depreca en Meta los Flows cuya versión ya no se usa (E17, B11; ADR 0076 §5, KAN-421). Descubre en una sola
+/// Cada 15 minutos depreca en Meta los Flows cuya versión ya no se usa (E17, B11; ADR 0076 §5, KAN-421). Descubre en una sola
 /// consulta las organizaciones con algún canal (también desconectado) y <c>whatsapp</c> vigente que tengan bindings vencidos
 /// por revisar o reservar, y entra con <see cref="TenantJobRunner"/> únicamente a esas, sin <c>ExecutionActor</c>.
 /// </summary>
