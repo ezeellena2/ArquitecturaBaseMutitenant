@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -205,11 +206,12 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         Assert.DoesNotContain(action, await OfferedAsync(await AssistantExecutionActorTests.CaptureAsync(client)));
     }
 
-    [Fact]
-    public async Task Document_action_hides_targets_in_an_inbox_the_member_cannot_attend()
+    [Theory]
+    [InlineData(FormDocumentActionSource.DiscardActionKey)]
+    [InlineData(FormDocumentActionSource.ReopenActionKey)]
+    public async Task Document_action_hides_targets_in_an_inbox_the_member_cannot_attend(string action)
     {
         var source = new FormDocumentActionScenarios();
-        var action = source.Actions[0];
         var scenario = await source.PrepareAsync(factory, action, Ct);
         using var ownerClient = scenario.Client;
         await AssistantTestData.EnableAsync(factory, scenario.TenantId);

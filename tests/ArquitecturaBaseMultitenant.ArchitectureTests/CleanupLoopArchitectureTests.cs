@@ -10,7 +10,6 @@ public sealed class CleanupLoopArchitectureTests
     private static readonly Dictionary<string, string> OwnLimits = new(StringComparer.Ordinal)
     {
         ["StoredFileSafetyNetJob.cs"] = "StoredFileCleanupPolicy.MaxPagesPerRun",
-        ["FormDocumentRetentionJob.cs"] = "su propio presupuesto de tiempo",
     };
 
     [Fact]

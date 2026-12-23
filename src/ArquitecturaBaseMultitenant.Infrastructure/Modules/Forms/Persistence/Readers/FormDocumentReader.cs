@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
 internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantContext tenant, UserDisplayNameReader accountNames,
-    IEnumerable<IStructuredContactNameProjection> contactNames) : IFormDocumentReader
+    IEnumerable<IStructuredContactNameProjection> contactNames, IFormDocumentRetentionPolicy policy, TimeProvider clock) : IFormDocumentReader
 {
     private static readonly SortMap<FormDocumentListRow> Sort = new()
     {
@@ -30,19 +30,22 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
 
     private static readonly SortDescriptor DefaultSort = new("receivedAtUtc", Descending: true);
 
-    public Task<PagedResult<FormDocumentListRow>> SearchAsync(FormDocumentQuery query, CancellationToken ct)
+    public async Task<PagedResult<FormDocumentListRow>> SearchAsync(FormDocumentQuery query, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var rows = Project(Filter(tenantId, query), tenantId, query.IncludeContactNames);
-        return rows.ApplySort(SortDescriptor.Parse(query.Request.Sort), Sort, DefaultSort, row => row.Id)
+        var window = await WindowAsync(ct);
+        var rows = Project(Filter(tenantId, query, window), tenantId, query.IncludeContactNames, window);
+        return await rows.ApplySort(SortDescriptor.Parse(query.Request.Sort), Sort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(query.Request, ct);
     }
 
     public async Task<FormDocumentFacetsResponse> CountAsync(FormDocumentQuery query, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var matching = Filter(tenantId, query);
-        var states = await matching.GroupBy(document => document.State)
+        var window = await WindowAsync(ct);
+        var matching = Filter(tenantId, query, window);
+        var states = await matching.GroupBy(document => document.State == FormDocumentState.Proposed
+                && document.ExpiresAtUtc <= window.ProposalCutoff ? FormDocumentState.Discarded : document.State)
             .Select(group => new FormDocumentStateCountResponse(group.Key, group.Count())).ToListAsync(ct);
 
         var forms = matching.GroupBy(document => document.DefinitionId)
@@ -70,7 +73,7 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         bool includeContactNames, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var documents = Documents(tenantId);
+        var documents = (await WindowAsync(ct)).Retained(Documents(tenantId));
         var members = AccountNames(documents)
             .Select(account => new { account.Id, Kind = FormRespondentKind.Member, Label = account.Name });
         var contacts = from contact in ContactNames(tenantId, includeContactNames)
@@ -82,7 +85,11 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         return page.Map(item => new FormDocumentSenderOptionResponse(item.Id, item.Kind, item.Label));
     }
 
-    public Task<Guid?> FindFileIdAsync(Guid documentId, CancellationToken ct) => Documents(tenant.RequiredTenantId)
+    private async Task<FormDocumentWindow> WindowAsync(CancellationToken ct) =>
+        new(await policy.EffectiveDocumentLimitsAsync(ct), clock.GetUtcNow().UtcDateTime);
+
+    public async Task<Guid?> FindFileIdAsync(Guid documentId, CancellationToken ct) =>
+        await (await WindowAsync(ct)).Retained(Documents(tenant.RequiredTenantId))
         .Where(document => document.Id == documentId).Select(document => (Guid?)document.FileId).SingleOrDefaultAsync(ct);
 
     public Task<FormDocumentPendingRow?> CountPendingAsync(DateTime storedExpiryAfterUtc, CancellationToken ct) =>
@@ -110,8 +117,9 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
     public async Task<FormDocumentDetailRow?> FindAsync(Guid documentId, bool includeContactNames, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var documents = Documents(tenantId).Where(document => document.Id == documentId);
-        var rows = Project(documents, tenantId, includeContactNames);
+        var window = await WindowAsync(ct);
+        var documents = window.Retained(Documents(tenantId)).Where(document => document.Id == documentId);
+        var rows = Project(documents, tenantId, includeContactNames, window);
         var versions = context.Set<FormVersion>().AsNoTracking().Where(version => version.TenantId == tenantId);
         var query = from row in rows
                     join document in documents on row.Id equals document.Id
@@ -156,10 +164,10 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         return hit is null ? null : new(hit.DefinitionId, hit.Id, FormRecord.FormatDisplayNumber(hit.Prefix, hit.Number), hit.SubmittedAtUtc);
     }
 
-    private IQueryable<FormDocument> Filter(Guid tenantId, FormDocumentQuery query)
+    private IQueryable<FormDocument> Filter(Guid tenantId, FormDocumentQuery query, FormDocumentWindow window)
     {
         var request = query.Request;
-        var rows = Documents(tenantId);
+        var rows = window.Retained(Documents(tenantId));
         if (request.Form is { } form) rows = rows.Where(row => row.DefinitionId == form);
         if (request.SenderKind is { } kind)
         {
@@ -168,7 +176,8 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         }
         if (query.ReceivedFromUtc is { } from) rows = rows.Where(row => row.ReceivedAtUtc >= from);
         if (query.ReceivedUntilUtc is { } until) rows = rows.Where(row => row.ReceivedAtUtc < until);
-        if (request.States.Count != 0) rows = rows.Where(row => request.States.Contains(row.State));
+        if (request.States.Count != 0) rows = rows.Where(row => request.States.Contains(row.State == FormDocumentState.Proposed
+            && row.ExpiresAtUtc <= window.ProposalCutoff ? FormDocumentState.Discarded : row.State));
         if (request.Senders.Count != 0)
             rows = rows.Where(row => row.SenderUserId != null && query.SenderMembers.Contains(row.SenderUserId.Value)
                 || row.SenderContactId != null && query.SenderContacts.Contains(row.SenderContactId.Value));
@@ -178,7 +187,7 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         return rows.ApplySearch(request.Search, row => row.SearchText);
     }
 
-    private IQueryable<FormDocumentListRow> Project(IQueryable<FormDocument> documents, Guid tenantId, bool includeContactNames) =>
+    private IQueryable<FormDocumentListRow> Project(IQueryable<FormDocument> documents, Guid tenantId, bool includeContactNames, FormDocumentWindow window) =>
         from document in documents
         join file in AvailableFiles(tenantId) on document.FileId equals file.Id
         join form in Forms(tenantId) on document.DefinitionId equals (Guid?)form.Id into formRows
@@ -192,6 +201,7 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         join record in context.Set<FormRecord>().AsNoTracking().Where(record => record.TenantId == tenantId)
             on document.RecordId equals (Guid?)record.Id into recordRows
         from record in recordRows.DefaultIfEmpty()
+        let expired = document.State == FormDocumentState.Proposed && document.ExpiresAtUtc <= window.ProposalCutoff
         select new FormDocumentListRow
         {
             Id = document.Id,
@@ -202,7 +212,7 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
             SenderId = document.SenderUserId ?? document.SenderContactId,
             SenderName = account.Name ?? contact.Name,
             ReceivedAtUtc = document.ReceivedAtUtc,
-            State = document.State,
+            State = expired ? FormDocumentState.Discarded : document.State,
             RecordId = record == null ? null : record.Id,
             RecordDefinitionId = record == null ? null : record.DefinitionId,
             RecordPrefix = form == null ? null : form.Prefix,
@@ -212,12 +222,14 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
             CompanyName = company == null ? null : company.Name,
             Inbox = document.Inbox,
             UnreadReason = document.UnreadReason,
-            DiscardReason = document.DiscardReason,
-            DiscardedExpiryDays = document.DiscardedExpiryDays,
+            DiscardReason = expired ? FormDocumentDiscardReason.Expired : document.DiscardReason,
+            DiscardedExpiryDays = expired ? window.Limits.ProposedExpiryDays : document.DiscardedExpiryDays,
             Proposed = document.Proposed,
             ReviewedValues = document.ReviewedValues,
-            ExpiresAtUtc = document.ExpiresAtUtc,
-            DeleteAtUtc = document.DeleteAtUtc,
+            ExpiresAtUtc = document.ExpiresAtUtc == null ? null : document.ExpiresAtUtc!.Value.AddDays(
+                (document.DiscardedExpiryDays ?? window.Limits.ProposedExpiryDays) - FormDocumentLimits.Defaults.ProposedExpiryDays),
+            DeleteAtUtc = expired ? document.ExpiresAtUtc!.Value.AddDays(window.ProposalShift + window.Limits.DiscardedRetentionDays)
+                : document.DeleteAtUtc == null ? null : document.DeleteAtUtc!.Value.AddDays(window.DeleteShift),
             Version = document.Version,
         };
 

@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Structured
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -115,7 +116,7 @@ public static class FormsModule
         services.AddScoped<IDurableIdempotencyContributor, FormTemplateUseIdempotencyContributor>();
         services.AddScoped<FormRuleAccessGuard>();
         services.AddScoped<FormRuleOptionsBuilder>();
-        services.AddScoped<FormSettingsResolver>();
+        AddDocumentSettings(services);
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
         services.AddScoped<FormLogicPolicy>();
@@ -232,6 +233,12 @@ public static class FormsModule
         services.AddScoped<FormActivationWriter>();
         services.AddScoped<IFormActivationService, FormActivationService>();
         services.AddScoped<IQueuedMessageConsumer<ResumeFormActivation>>(provider => provider.GetRequiredService<IFormActivationService>());
+    }
+
+    private static void AddDocumentSettings(IServiceCollection services)
+    {
+        services.AddScoped<FormSettingsResolver>();
+        services.AddScoped<IFormDocumentRetentionPolicy>(provider => provider.GetRequiredService<FormSettingsResolver>());
     }
 
     private static void AddCatalogs(IServiceCollection services)

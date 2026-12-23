@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormSettingsResolver(IFormSettingsReader reader, ModuleLimitResolver limits, ITenantContext tenant)
+internal sealed class FormSettingsResolver(IFormSettingsReader reader, ModuleLimitResolver limits, ITenantContext tenant) : IFormDocumentRetentionPolicy
 {
     private static readonly string[] DocumentKeys =
     [

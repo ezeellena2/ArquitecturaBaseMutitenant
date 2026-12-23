@@ -22,13 +22,13 @@ internal sealed class FormDocumentRecordService(FormDocumentRecordPolicy policy,
             ArgumentNullException.ThrowIfNull(request);
             if (request.Files.Count > StructuredAnswerRules.MaxFilesPerResponse) return FormEntryErrors.AnswersInvalid;
             if (request.Files.Sum(file => file.Length) > StructuredAnswerRules.MaxFileBytesPerResponse) return FormEntryErrors.TooLarge;
-            var prepared = await policy.PrepareAsync(documentId, request, clock.GetUtcNow().UtcDateTime, ct);
+            var prepared = await policy.PrepareAsync(documentId, request, ct);
             if (prepared.IsFailure) return prepared.Error;
             var initial = prepared.Value;
             var saved = await files.WithWebIntakeAsync(initial.Version.ReadQuestions(), request.Files, initial.MaxFileBytes,
                 (journal, token) => transactions.ExecuteInTransactionAsync(async inner =>
                 {
-                    var recorded = await writer.WriteAsync(initial, request, journal, clock.GetUtcNow().UtcDateTime, inner);
+                    var recorded = await writer.WriteAsync(initial, request, journal, inner);
                     if (recorded.IsSuccess)
                         audit.Record(AuditAction.Updated, nameof(FormDocument), recorded.Value.Document.Id,
                             new Dictionary<string, object?>(StringComparer.Ordinal) { [nameof(FormDocumentState.Confirmed)] = true });

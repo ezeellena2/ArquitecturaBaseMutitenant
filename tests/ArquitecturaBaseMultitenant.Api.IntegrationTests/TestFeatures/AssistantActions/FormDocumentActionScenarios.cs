@@ -28,7 +28,7 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
     private const string Foreign = "Entrega de otra organización.pdf";
     private static readonly JsonSerializerOptions ReadingJson = new(JsonSerializerDefaults.Web);
 
-    public IReadOnlyList<string> Actions { get; } = [FormDocumentActionSource.DiscardActionKey, FormDocumentActionSource.RecordActionKey];
+    public IReadOnlyList<string> Actions { get; } = [FormDocumentActionSource.DiscardActionKey, FormDocumentActionSource.RecordActionKey, FormDocumentActionSource.ReopenActionKey];
 
     public async Task<AssistantActionScenario> PrepareAsync(ApiFactory factory, string action, CancellationToken ct)
     {
@@ -38,8 +38,9 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
         var tenant = await OrganizationJourney.StageAsync(factory, owner, "Acciones de la bandeja", ct);
         var other = await OrganizationJourney.StageAsync(factory, owner, "Otra bandeja de documentos", ct);
         var records = action == FormDocumentActionSource.RecordActionKey;
-        await SeedAsync(factory, tenant, owner.UserId, records, [Own, SharedName, SharedName, Hidden], ct);
-        await SeedAsync(factory, other, owner.UserId, records, [Foreign], ct);
+        var reopen = action == FormDocumentActionSource.ReopenActionKey;
+        await SeedAsync(factory, tenant, owner.UserId, records, reopen, [Own, SharedName, SharedName, Hidden], ct);
+        await SeedAsync(factory, other, owner.UserId, records, reopen, [Foreign], ct);
         await AccountJourney.AuthorizeAsync(client, "business", ct, tenant);
         return new(action, owner, client, tenant, other,
             RoleActionScenarios.Case(Own) with { ShownLabel = Own },
@@ -47,19 +48,19 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
             RoleActionScenarios.Case(SharedName) with { RejectedPath = "target" },
             RoleActionScenarios.Case(Hidden) with { ShownLabel = Hidden },
             RoleActionScenarios.Case(Foreign) with { RejectedPath = "target" },
-            (sender, review, key, token) => SaveAsync(sender, review, records, key, token));
+            (sender, review, key, token) => SaveAsync(sender, review, records, reopen, key, token));
     }
 
-    private static Task<HttpResponseMessage> SaveAsync(HttpClient sender, AssistantActionReview review, bool records, Guid? key, CancellationToken ct)
+    private static Task<HttpResponseMessage> SaveAsync(HttpClient sender, AssistantActionReview review, bool records, bool reopen, Guid? key, CancellationToken ct)
     {
         var target = review.Target!;
         var path = $"{FormsTestData.Forms}/documents/{target.Id:D}";
         return records
             ? AssistantActionRequests.PostAsync(sender, path + "/record", new { target.Version }, key, ct)
-            : sender.PostAsJsonAsync(path + "/discard", new { target.Version }, ct);
+            : sender.PostAsJsonAsync(path + (reopen ? "/reopen" : "/discard"), new { target.Version }, ct);
     }
 
-    private static async Task SeedAsync(ApiFactory factory, Guid tenantId, Guid owner, bool records, IReadOnlyList<string> names, CancellationToken ct)
+    private static async Task SeedAsync(ApiFactory factory, Guid tenantId, Guid owner, bool records, bool reopen, IReadOnlyList<string> names, CancellationToken ct)
     {
         await FormsTestData.EnableAsync(factory, tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -82,7 +83,7 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
         {
             var form = records ? SeedPublishedForm(db, owner, nowUtc) : null;
             foreach (var name in names)
-                SeedDocument(db, form, owner, name, nowUtc);
+                SeedDocument(db, form, owner, name, nowUtc, reopen);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(saved.IsSuccess);
@@ -105,7 +106,7 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
         return version;
     }
 
-    private static void SeedDocument(ApplicationDbContext db, FormVersion? form, Guid owner, string name, DateTime nowUtc)
+    private static void SeedDocument(ApplicationDbContext db, FormVersion? form, Guid owner, string name, DateTime nowUtc, bool reopen)
     {
         var storage = Guid.NewGuid().ToString("N");
         var digest = storage + Guid.NewGuid().ToString("N");
@@ -121,6 +122,7 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
             FormDocumentCheckedValue[] values = [new(fieldId, FormFixedValidationStatus.Valid, new StructuredCapturedValue(fieldId, "Sector A"))];
             Assert.True(document.FinishExtracted(operation.Value, JsonSerializer.Serialize(values, ReadingJson), nowUtc));
         }
+        if (reopen) Assert.True(document.Discard(nowUtc).IsSuccess);
         db.AddRange(file, document, StoredFileLink.Create(file.Id, FormDocument.FileUse, document.Id));
     }
 }

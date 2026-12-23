@@ -388,6 +388,8 @@
   <data name="Forms.Document.AutoLoadedNotice" xml:space="preserve"><value>I saved your document. The response number is {0}.</value></data>
   <data name="Forms.Proposal.Invalid" xml:space="preserve"><value>Check the proposed value.</value></data>
   <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>The proposal is no longer available in this conversation.</value></data>
+  <data name="Action.formdocuments.reopen@1.Name" xml:space="preserve"><value>Reopen a document</value></data>
+  <data name="Action.formdocuments.reopen@1.Description" xml:space="preserve"><value>Opens the confirmation to review a discarded document that is still retained.</value></data>
   <data name="Action.formdocuments.discard@1.Name" xml:space="preserve"><value>Discard a document</value></data>
   <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Opens the confirmation for discarding the document in Received documents.</value></data>
   <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Submit to the form</value></data>

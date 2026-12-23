@@ -9,38 +9,33 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormDocumentRetentionService(IFormDocumentRetentionRepository documents, IFormDocumentRepository documentRows,
+internal sealed class FormDocumentRetentionService(IFormDocumentRetentionRepository documents,
     IUnitOfWork unitOfWork, FormDocumentNoticeIssuer liveNotices,
     FormSettingsResolver settings, StoredFileWriter files, TimeProvider clock, ILogger<FormDocumentRetentionService> logger)
     : IFormDocumentRetentionService
 {
     public Task<Result<int>> ProcessBatchAsync(DateTime nowUtc, CancellationToken ct) =>
-        OperationLog.RunAsync<int>(logger, clock, "FormDocumentRetentionBatch", async () =>
-        {
-            var limits = await settings.EffectiveDocumentLimitsAsync(ct);
-            // Las fechas se sellan con el plazo de entrada. Una edición del tope cambia la próxima pasada.
-            var proposedBefore = nowUtc.AddDays(FormDocumentLimits.Defaults.ProposedExpiryDays - limits.ProposedExpiryDays);
-            var discardedBefore = nowUtc.AddDays(FormDocumentLimits.Defaults.DiscardedRetentionDays - limits.DiscardedRetentionDays);
-            var due = await documents.ListDueAsync(proposedBefore, discardedBefore, ct);
-            if (due.Count == 0) return 0;
-
-            return await unitOfWork.ExecuteInTransactionAsync<Result<int>>(async token =>
+        OperationLog.RunAsync<int>(logger, clock, "FormDocumentRetentionBatch", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<int>>(async token =>
             {
-                var processed = 0;
-                foreach (var row in due)
-                {
-                    if (!row.Delete)
-                    {
-                        var document = await documentRows.GetForUpdateAsync(row.Id, token);
-                        if (document?.Expire(proposedBefore, nowUtc, limits.ProposedExpiryDays) == true) processed++;
-                        continue;
-                    }
-                    if (await documents.DeleteDueAsync(row.Id, discardedBefore, token) is not { } fileId) continue;
-                    await files.ReleaseRetainedAsync(fileId, FormDocument.FileUse, row.Id, token);
-                    processed++;
-                }
+                var selection = Cutoffs(nowUtc, await settings.EffectiveDocumentLimitsAsync(token));
+                var ids = await documents.LockDueAsync(selection.Proposed, selection.Discarded, token);
+                if (ids.Length == 0) return 0;
+
+                // Una espera por cualquier fila puede haber atravesado un cambio de topes.
+                var limits = await settings.EffectiveDocumentLimitsAsync(token);
+                var current = Cutoffs(nowUtc, limits);
+                var proposals = await documents.ListProposalsAsync(ids, current.Proposed, token);
+                var deleted = await documents.DeleteDueAsync(ids, current.Discarded, token);
+                var processed = deleted.Count;
+                foreach (var document in proposals)
+                    if (document.Expire(current.Proposed, nowUtc, limits.ProposedExpiryDays)) processed++;
+                await files.ReleaseRetainedAsync([.. deleted.Select(row => (row.FileId, row.Id))], FormDocument.FileUse, token);
                 if (processed > 0) liveNotices.Add();
                 return processed;
-            }, CommitPolicy.OnSuccess, ct);
-        });
+            }, CommitPolicy.OnSuccess, ct));
+
+    private static (DateTime Proposed, DateTime Discarded) Cutoffs(DateTime nowUtc, FormDocumentLimits limits) =>
+        (nowUtc.AddDays(FormDocumentLimits.Defaults.ProposedExpiryDays - limits.ProposedExpiryDays),
+            nowUtc.AddDays(FormDocumentLimits.Defaults.DiscardedRetentionDays - limits.DiscardedRetentionDays));
 }

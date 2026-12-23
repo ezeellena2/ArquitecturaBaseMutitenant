@@ -281,12 +281,12 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
 
     private async Task<FormDocument> SeedDocumentAsync(Guid tenantId, Guid sender,
         (Guid DefinitionId, Guid VersionId, Guid FieldId, Guid AttachmentId, Guid EmailFieldId) form, char hashDigit,
-        string proposed, string? reviewed, string? email = null, bool reusableReading = false)
+        string proposed, string? reviewed, string? email = null, bool reusableReading = false, DateTime? receivedUtc = null)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var nowUtc = receivedUtc ?? services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var sha = new string(hashDigit, 64);
         var file = StoredFile.Create(new StoredFileData(FormDocument.FileUse, Guid.NewGuid().ToString("N"),
             null, "visita.pdf", "application/pdf", 16, sha, null, null), nowUtc);

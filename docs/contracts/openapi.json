@@ -66226,7 +66226,7 @@
             }
           },
           "409": {
-            "description": "Conflict; General.ConcurrencyConflict; Forms.Document.NotDiscarded",
+            "description": "Conflict; General.ConcurrencyConflict; Forms.Document.AlreadyResolved; Forms.Document.NotDiscarded",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -66261,6 +66261,26 @@
                           "Someone else changed this. Review the latest version before saving."
                         ]
                       }
+                    }
+                  },
+                  "Forms.Document.AlreadyResolved.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ese documento ya se confirmó o se descartó.",
+                      "code": "Forms.Document.AlreadyResolved",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Document.AlreadyResolved.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That document was already confirmed or discarded.",
+                      "code": "Forms.Document.AlreadyResolved",
+                      "traceId": "example-trace-id"
                     }
                   },
                   "Forms.Document.NotDiscarded.es": {
@@ -66423,6 +66443,13 @@
             "field": "version",
             "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
             "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Document.AlreadyResolved",
+            "field": null,
+            "es": "Ese documento ya se confirmó o se descartó.",
+            "en": "That document was already confirmed or discarded."
           },
           {
             "status": 409,

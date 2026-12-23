@@ -16,6 +16,8 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
     private const string Route = "api/organization/forms/documents/{id}";
     private const string TargetField = "target";
     private const string DiscardId = "formdocuments.discard";
+    private const string ReopenId = "formdocuments.reopen";
+    internal const string ReopenActionKey = ReopenId + "@1";
     private const string RecordId = "formdocuments.record";
     internal const string DiscardActionKey = DiscardId + "@1";
     internal const string RecordActionKey = RecordId + "@1";
@@ -32,6 +34,18 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
             SaveRoute = "POST " + Route + "/discard",
             Target = new("GET " + Route),
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
+            Screen = AssistantActionScreen.FormDocuments,
+        },
+        new()
+        {
+            Id = ReopenId,
+            Version = 1,
+            Kind = AssistantActionKind.Other,
+            Requirement = AssistantActionRequirement.Organization(Permissions.Forms.RecordsRead),
+            Module = "forms",
+            SaveRoute = "POST " + Route + "/reopen",
+            Target = new("GET " + Route),
+            Confirmation = AssistantActionConfirmation.Dialog,
             Screen = AssistantActionScreen.FormDocuments,
         },
         new()
@@ -59,28 +73,30 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
         if (draft.CompanyId is not null) return InvalidTarget();
 
         var record = draft.Action.Key == RecordActionKey;
-        var target = draft.TargetId is { } id ? await documents.FindAsync(id, record, ct)
+        var reopen = draft.Action.Key == ReopenActionKey;
+        var target = draft.TargetId is { } id ? await documents.FindAsync(id, record, ct, reopen)
             : !draft.RequireExactReferences && draft.Target is { Length: <= TextLimits.FileDownloadName } name
-                && AssistantActionInputs.IsWritten(name) ? await documents.FindNamedAsync(name.Trim(), record, ct) : null;
+                && AssistantActionInputs.IsWritten(name) ? await documents.FindNamedAsync(name.Trim(), record, ct, reopen) : null;
         return target is null ? InvalidTarget() : new AssistantActionResolution(draft.Action, target.Id, target.Version, []);
     }
 
     public async Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) =>
         resolution.TargetId is { } id
-        && await documents.FindAsync(id, resolution.Action.Key == RecordActionKey, ct) is { } current
+        && await documents.FindAsync(id, resolution.Action.Key == RecordActionKey, ct, resolution.Action.Key == ReopenActionKey) is { } current
             ? new AssistantActionReview(new(current.Id, current.Label, current.Version, null), []) : FormDocumentErrors.NotFound;
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
         uint? expectedVersion, bool writing, CancellationToken ct)
     {
         var record = resolution.Action.Key == RecordActionKey;
-        if (resolution.TargetId is not { } id || await documents.FindAsync(id, record, ct) is not { } target)
+        if (resolution.TargetId is not { } id || await documents.FindAsync(id, record, ct, resolution.Action.Key == ReopenActionKey) is not { } target)
             return writing ? FormDocumentErrors.NotFound : InvalidTarget();
         var version = expectedVersion ?? resolution.BaseVersion;
         if (version != target.Version) return RequestErrors.ConcurrencyConflict;
 
         object request = record
             ? new RecordFormDocumentActionRequest(id, target.Version)
+            : resolution.Action.Key == ReopenActionKey ? new ReopenFormDocumentActionRequest(id, target.Version)
             : new DiscardFormDocumentActionRequest(id, target.Version);
         return new AssistantActionSaveRequest(request);
     }

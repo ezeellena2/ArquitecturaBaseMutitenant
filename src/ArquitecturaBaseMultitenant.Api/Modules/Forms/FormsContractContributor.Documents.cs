@@ -177,7 +177,7 @@ internal sealed partial class FormsContractContributor
         {
             Add(403, "Forms.Document.InboxForbidden");
             errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
-            Add(409, path == DocumentPath + "/reopen" ? "Forms.Document.NotDiscarded" : "Forms.Document.AlreadyResolved");
+            AddDocumentStateErrors(errors, path);
         }
         if (path == DocumentPath && method == HttpMethod.Put) Add(400, "Forms.Entry.AnswersInvalid", "values");
         if (path == DocumentPath + "/form-proposal") Add(409, "Forms.Document.BudgetExhausted");
@@ -237,6 +237,12 @@ internal sealed partial class FormsContractContributor
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         return errors;
+    }
+
+    private static void AddDocumentStateErrors(List<HttpContractError> errors, string path)
+    {
+        errors.Add(FormTextError(409, "Forms.Document.AlreadyResolved"));
+        if (path == DocumentPath + "/reopen") errors.Add(FormTextError(409, "Forms.Document.NotDiscarded"));
     }
 
     private static void AddCatalogFilterErrors(List<HttpContractError> errors)

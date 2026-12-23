@@ -14,7 +14,7 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContribut
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormLibraryContractExamples.cs | FormLibraryContractExamples.Response(string, HttpMethod, bool, OpenApiOperation) | 30 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DescribeDocumentExamples(string, HttpMethod, OpenApiOperation) | 36 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DescribeDocumentOperations(OpenApiDocument) | 36 | 73
-src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DocumentErrors(string, HttpMethod, bool, bool) | 32 | 78
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DocumentErrors(string, HttpMethod, bool, bool) | 31 | 78
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Entry.cs | FormsContractContributor.DescribeEntrySchemas(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | - | 77
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Forms.cs | FormsContractContributor.DescribeFormsOperations(OpenApiDocument) | 36 | 71
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Forms.cs | FormsContractContributor.FormDescription(string, HttpMethod) | 33 | -

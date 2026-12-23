@@ -18,9 +18,9 @@ internal sealed class FormDocumentRecordWriter(FormDocumentRecordPolicy policy, 
     FormDocumentCorrectionWriter corrections, IDurableIdempotencyWriter idempotency, FormDocumentNoticeIssuer liveNotices)
 {
     internal async Task<Result<FormDocumentRecordOutcome>> WriteAsync(FormDocumentRecordPreparation prepared, FormDocumentRecordRequest request,
-        FormWebFileJournal journal, DateTime nowUtc, CancellationToken ct)
+        FormWebFileJournal journal, CancellationToken ct)
     {
-        var locked = await policy.LockAsync(prepared, request, journal.Received, nowUtc, ct);
+        var locked = await policy.LockAsync(prepared, request, journal.Received, ct);
         if (locked.IsFailure) return locked.Error;
         var current = locked.Value;
         var duplicate = await reader.FindDuplicateAsync(current.Document, current.Signature, ct);
@@ -33,7 +33,7 @@ internal sealed class FormDocumentRecordWriter(FormDocumentRecordPolicy policy, 
         var saved = await records.WriteAsync(new FormRecordWriteRequest(capture)
         {
             ReviewedDocument = new(source.Value, current.Reviewer, current.Signature, duplicate?.DocumentId),
-        }, nowUtc, ct);
+        }, capture.SubmittedAtUtc, ct);
         if (saved.IsFailure) return saved.Error;
         var outcome = saved.Value;
         var snapshot = outcome.Snapshot;

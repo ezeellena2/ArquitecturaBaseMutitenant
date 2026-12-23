@@ -388,6 +388,8 @@
   <data name="Forms.Document.AutoLoadedNotice" xml:space="preserve"><value>Cargué tu documento. El número de respuesta es {0}.</value></data>
   <data name="Forms.Proposal.Invalid" xml:space="preserve"><value>Revisá el valor propuesto.</value></data>
   <data name="Forms.Proposal.ChatUnavailable" xml:space="preserve"><value>La propuesta ya no está disponible en este chat.</value></data>
+  <data name="Action.formdocuments.reopen@1.Name" xml:space="preserve"><value>Volver a abrir un documento</value></data>
+  <data name="Action.formdocuments.reopen@1.Description" xml:space="preserve"><value>Abre la confirmación para volver a revisar un documento descartado que aún se conserva.</value></data>
   <data name="Action.formdocuments.discard@1.Name" xml:space="preserve"><value>Descartar un documento</value></data>
   <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Abre la confirmación de descarte del documento en «Documentos recibidos».</value></data>
   <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Pasar al formulario</value></data>

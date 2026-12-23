@@ -46,10 +46,16 @@ public sealed class StoredFileWriter(IStoredFileRepository repository, ITenantCo
         repository.TryRetainBatchAsync([.. resourceIds.Distinct().Select(resourceId => StoredFileLink.Create(fileId, use, resourceId))], ct);
 
     /// <summary>Suelta el vínculo del recurso. La cola recibe el archivo sólo si también terminó su uso original.</summary>
-    public async Task ReleaseRetainedAsync(Guid fileId, string use, Guid resourceId, CancellationToken ct)
+    public Task ReleaseRetainedAsync(Guid fileId, string use, Guid resourceId, CancellationToken ct) =>
+        ReleaseRetainedAsync([(fileId, resourceId)], use, ct);
+
+    public async Task ReleaseRetainedAsync(IReadOnlyCollection<(Guid FileId, Guid ResourceId)> links, string use, CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (await repository.ReleaseRetainedAsync(fileId, use, resourceId, nowUtc, ct))
-            await queue.SendAsync(new DeleteStoredFiles(tenant.RequiredTenantId, [fileId]), ct);
+        var released = new List<Guid>();
+        foreach (var (fileId, resourceId) in links.OrderBy(link => link.FileId).ThenBy(link => link.ResourceId))
+            if (await repository.ReleaseRetainedAsync(fileId, use, resourceId, nowUtc, ct)) released.Add(fileId);
+        foreach (var batch in released.Chunk(StoredFileCleanupPolicy.BatchSize))
+            await queue.SendAsync(new DeleteStoredFiles(tenant.RequiredTenantId, batch), ct);
     }
 }

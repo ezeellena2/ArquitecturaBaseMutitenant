@@ -24,13 +24,13 @@ internal sealed class FormDocumentReviewService(IFormDocumentRepository document
         OperationLog.RunAsync<VersionResponse>(logger, clock, "ReviewFormDocument", async () =>
         {
             if (values is null || values.Count == 0 || values.Count > FormDraft.MaxQuestions) return FormEntryErrors.AnswersInvalid;
-            var limits = await settings.EffectiveDocumentLimitsAsync(ct);
             var saved = await transactions.ExecuteInTransactionAsync<Result<FormDocument>>(async token =>
             {
                 if (await documents.GetForUpdateAsync(id, token) is not { } document) return FormDocumentErrors.NotFound;
                 var inbox = document.Inbox == FormDocumentInbox.Internal ? StructuredConversationInbox.Internal : StructuredConversationInbox.Customers;
                 if (!await access.CanAttendAsync(inbox, token)) return FormDocumentErrors.InboxForbidden;
                 if (document.Version != version) return RequestErrors.ConcurrencyConflict;
+                var limits = await settings.EffectiveDocumentLimitsAsync(token);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 var expiryShift = limits.ProposedExpiryDays - FormDocumentLimits.Defaults.ProposedExpiryDays;
                 if (document.State != FormDocumentState.Proposed || document.ExpiresAtUtc is not { } expires
