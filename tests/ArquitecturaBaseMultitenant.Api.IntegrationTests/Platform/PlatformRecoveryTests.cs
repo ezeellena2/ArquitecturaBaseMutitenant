@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,12 +37,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
     public async Task A_deferred_account_notice_preserves_the_read_version_for_the_human_decision(
         bool approve, AccountRecoveryStatus expectedStatus)
     {
-        await using var manualQueueHost = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
-                services.AddScoped<IMessageQueue, NoOpMessageQueue>();
-            }));
+        await using var manualQueueHost = WithManualQueue();
         using var person = Client();
         var account = await AccountJourney.RegisterAsync(factory, person, Ct);
         using var platform = await OperatorAsync([PlatformPermissions.Recoveries.Manage]);
@@ -98,6 +94,39 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
             .AnyAsync(method => method.UserId == account.UserId && method.Value == newEmail && method.IsPrimary, Ct));
         Assert.Equal(methodsBeforeDecision.Length + (approve ? 1 : 0),
             await db.LoginMethods.CountAsync(method => method.UserId == account.UserId, Ct));
+    }
+
+    [Fact]
+    public async Task A_request_warning_consumed_after_approval_reaches_only_the_previous_contacts_once()
+    {
+        await using var manualQueueHost = WithManualQueue();
+        using var person = Client();
+        var account = await AccountJourney.RegisterAsync(factory, person, Ct);
+        using var platform = await OperatorAsync([PlatformPermissions.Recoveries.Manage]);
+        using var anonymous = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var newEmail = $"aviso-posterior-{Guid.NewGuid():N}@example.test";
+        await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
+        var row = await RowAsync(platform, newEmail);
+        var id = row.GetProperty("id").GetGuid();
+        var before = await OutboxIdsAsync();
+        using var approved = await PlatformJourney.PostAsync(platform, $"/api/platform/recoveries/{id:D}/approve",
+            new { version = row.GetProperty("version").GetUInt32(), reason = "Solicitud confirmada." }, Ct);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == id, Ct));
+        var consumer = services.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
+        Assert.True((await consumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct)).IsSuccess);
+        Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == id, Ct));
+        Assert.True((await consumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct)).IsSuccess);
+
+        var current = await EmailsAsync(services, newEmail, before);
+        Assert.Equal(["Recuperaste tu cuenta"], current.Select(message => message.Subject));
+        var previous = await EmailsAsync(services, account.Email.Value, before);
+        Assert.Equal(["Agregaste un correo a tu cuenta", "Alguien pidió recuperar tu cuenta"],
+            previous.Select(message => message.Subject).Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -430,6 +459,13 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         return payloads.Select(payload => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(payload))!)
             .Where(message => string.Equals(message.To, to, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
+
+    private WebApplicationFactory<Program> WithManualQueue() =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
+            services.AddScoped<IMessageQueue, NoOpMessageQueue>();
+        }));
 
     private sealed class NoOpMessageQueue : IMessageQueue
     {

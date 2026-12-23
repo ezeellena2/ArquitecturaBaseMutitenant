@@ -33,14 +33,16 @@ internal sealed class AccountRecoveryNotifier(IEnumerable<ILoginCodeChannel> cod
             await cultures.ResolveAsync(null, null, cancellationToken), cancellationToken);
 
     /// <summary>A la cuenta encontrada por el método de antes: alguien pidió recuperarla (lienzo v89, Mensajes).</summary>
-    public async Task NotifyAccountAsync(Guid userId, DateTime requestedAtUtc, CancellationToken cancellationToken)
+    public async Task NotifyAccountAsync(Guid userId, string newContact, DateTime requestedAtUtc, CancellationToken cancellationToken)
     {
         var account = await users.GetByIdAsync(userId, cancellationToken);
         if (account is null) return;
         var available = await availability.AvailableAsync(
             await methods.ListByUserIdAsync(userId, cancellationToken), cancellationToken);
         var support = (await settings.FindAsync(cancellationToken))?.SupportEmail;
-        await notices.EnqueueAsync(userId, available,
+        // Si la aprobación se adelantó al aviso, el contacto nuevo ya figura entre los métodos disponibles.
+        var recipients = available.Where(method => LoginMethodNotifier.Contact(method) != newContact).ToArray();
+        await notices.EnqueueAsync(userId, recipients,
             new AccountNotice.RecoveryRequested(requestedAtUtc, account.TimeZoneId)
             { RecipientName = account.DisplayName, SupportEmail = support },
             account.Culture, principalOnly: false, cancellationToken);
