@@ -154,8 +154,6 @@ public static class AssistantModule
         services.AddScoped<AssistantRequestTimeBuilder>();
         services.AddScoped<AssistantUsageWriter>();
         AddBudgetAlerts(services);
-        services.AddScoped<IEmailDispatchPolicy, AssistantBudgetDeliveryPolicy>();
-        services.AddScoped<IOutboxDeliveryObserver, AssistantBudgetDeliveryPolicy>();
         services.AddScoped<IAssistantUsageFinalizer>(provider => provider.GetRequiredService<AssistantUsageWriter>());
         services.AddScoped<IAssistantConfigurationPolicy, AssistantConfigurationPolicy>();
         services.AddScoped<AssistantConnectionPolicy>();
@@ -183,6 +181,9 @@ public static class AssistantModule
         services.AddScoped<AssistantBudgetAlertNoticeBuilder>();
         services.AddScoped<AssistantBudgetNotifier>();
         services.AddScoped<IAssistantBudgetAlertService, AssistantBudgetAlertService>();
-        services.AddScoped<IOutboxRetentionParticipant, AssistantBudgetDeliveryPolicy>();
+        services.AddScoped<AssistantBudgetDeliveryPolicy>();
+        services.AddScoped<IEmailDispatchPolicy>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
+        services.AddScoped<IOutboxDeliveryObserver>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
+        services.AddScoped<IOutboxRetentionParticipant>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
     }
 }

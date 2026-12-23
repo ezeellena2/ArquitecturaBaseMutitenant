@@ -24,7 +24,8 @@ internal sealed class AssistantBudgetAlertRepository(ApplicationDbContext db, Ou
                join month in db.Set<AssistantBudgetMonth>() on row.MonthId equals month.Id
                where row.EnqueuedAtUtc == null && row.ExpiredAtUtc == null && month.StartUtc <= nowUtc
                    && (after == null || row.Id.CompareTo(after.GetValueOrDefault()) > 0)
-               orderby row.Id select row.Id).Take(limit).ToArrayAsync(ct);
+               orderby row.Id
+               select row.Id).Take(limit).ToArrayAsync(ct);
 
     public void TrackDelivery(Guid alertId, Guid messageId, Guid? userId, string address)
     {
@@ -36,11 +37,11 @@ internal sealed class AssistantBudgetAlertRepository(ApplicationDbContext db, Ou
     {
         var key = keys.Hash(OutboxChannel.Email, destination);
         return (from delivery in db.Set<AssistantBudgetDelivery>().AsNoTracking()
-         join alert in db.Set<AssistantBudgetAlert>().AsNoTracking() on delivery.AlertId equals alert.Id
-         join month in db.Set<AssistantBudgetMonth>().AsNoTracking() on alert.MonthId equals month.Id
-         where delivery.MessageId == messageId && delivery.DestinationKey == key
-             && delivery.FinalStatus == null && alert.EnqueuedAtUtc != null
-         select new AssistantBudgetDispatch(alert, month, delivery.UserId)).SingleOrDefaultAsync(ct);
+                join alert in db.Set<AssistantBudgetAlert>().AsNoTracking() on delivery.AlertId equals alert.Id
+                join month in db.Set<AssistantBudgetMonth>().AsNoTracking() on alert.MonthId equals month.Id
+                where delivery.MessageId == messageId && delivery.DestinationKey == key
+                    && delivery.FinalStatus == null && alert.EnqueuedAtUtc != null
+                select new AssistantBudgetDispatch(alert, month, delivery.UserId)).SingleOrDefaultAsync(ct);
     }
 
     public async Task SettleAsync(IReadOnlyCollection<Guid> messageIds, CancellationToken ct)

@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -18,6 +17,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -174,35 +174,36 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         var highPrice = Price(35m, 35m);
         var smallPrice = Price(5m, 5m);
 
+        // La admisión, el cierre y el aviso tienen que observar el mismo mes abierto, incluso en la réplica.
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
+        using var clockHost = WithClock(factory, clock);
         // First consumer commits 8.6688 USD (5 * 49536 * $35/1M) of USD 10.00 -> triggers 80% Personal alert once and succeeds.
-        var admission1 = await ReserveAndCompleteAsync(factory, firstBinding, highPrice, budget: 10m, calls: 5, inputPerCall: 49_536, outputPerCall: 0, NowUtc);
+        var admission1 = await ReserveAndCompleteAsync(clockHost, firstBinding, highPrice, budget: 10m, calls: 5, inputPerCall: 49_536, outputPerCall: 0);
         Assert.True(admission1.IsSuccess, admission1.Error.Code);
 
         // Only one turn fits in the USD 1.3312 left (5 * (51200 + 2048) * $5/1M). Two consumers admitted at once from two hosts
         // go through the global PersonalBudget advisory lock: exactly one is admitted and the other gets the Personal 429.
-        using var replica = factory.WithWebHostBuilder(_ => { });
+        clock.Advance(TimeSpan.FromMinutes(5));
+        using var replica = WithClock(factory, clock);
         _ = replica.Services;
         var concurrent = await Task.WhenAll(
-            ReserveAsync(factory, firstBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(5)),
-            ReserveAsync(replica, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(5)));
+            ReserveAsync(clockHost, firstBinding, smallPrice, Guid.CreateVersion7(), budget: 10m),
+            ReserveAsync(replica, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m));
         var admitted = Assert.Single(concurrent, result => result.IsSuccess).Value;
         Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, Assert.Single(concurrent, result => result.IsFailure).Error.Code);
 
         // The admitted turn commits that 1.3312 USD -> total 10.0000 USD >= 10.00 USD -> triggers 100% Personal alert.
-        var completed = await CompleteAsync(factory, admitted.IsBoundTo(firstBinding) ? firstBinding : secondBinding, admitted.Id,
-            calls: 5, inputPerCall: 51_200, outputPerCall: 2_048, NowUtc.AddMinutes(5));
+        var completed = await CompleteAsync(clockHost, admitted.IsBoundTo(firstBinding) ? firstBinding : secondBinding, admitted.Id,
+            calls: 5, inputPerCall: 51_200, outputPerCall: 2_048);
         Assert.True(completed.IsSuccess, completed.Error.Code);
 
         // Next reservation for any consumer user fails with LimitPersonalMonthlyReached until 2027-03-01T00:00:00Z.
-        var blocked = await ReserveAsync(factory, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(10));
+        clock.Advance(TimeSpan.FromMinutes(5));
+        var blocked = await ReserveAsync(clockHost, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m);
         Assert.True(blocked.IsFailure);
         Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, blocked.Error.Code);
         var expectedReset = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         Assert.Equal(expectedReset, blocked.Error.Metadata!["monthlyResetAtUtc"]);
-
-        // Next UTC month succeeds cleanly.
-        var nextMonth = await ReserveAsync(factory, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, expectedReset);
-        Assert.True(nextMonth.IsSuccess, nextMonth.Error.Code);
 
         // Verify unique Personal 80% & 100% alerts in outbox targeting support email linking /plataforma/asistente/uso.
         using (var read = factory.Services.CreateScope())
@@ -214,26 +215,30 @@ public sealed class AssistantPersonalMonthlyBudgetTests
                 .ToArrayAsync(Ct);
             Assert.Equal(2, alerts.Length);
             Assert.Equal([80, 100], alerts.Select(a => a.Threshold).ToArray());
-            Assert.All(alerts, a => Assert.NotNull(a.EnqueuedAtUtc));
+            Assert.Equal(NowUtc, alerts[0].EnqueuedAtUtc);
+            Assert.Equal(NowUtc.AddMinutes(5), alerts[1].EnqueuedAtUtc);
 
             var protector = read.ServiceProvider.GetRequiredService<IPayloadProtector>();
-            var supportEmails = (await db.OutboxMessages.AsNoTracking()
-                    .Where(row => row.UserId == null && row.Channel == "email" && row.EncryptedPayload != "")
-                    .ToArrayAsync(Ct))
-                .Select(row => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!)
-                .Where(email => email.TextBody.Contains("/plataforma/asistente/uso", StringComparison.Ordinal))
-                .ToArray();
-            Assert.Contains(supportEmails, email => email.Subject.Contains("Personas", StringComparison.Ordinal)
-                && !email.TextBody.Contains("organización", StringComparison.OrdinalIgnoreCase));
+            foreach (var alert in alerts)
+            {
+                var delivery = await db.Set<AssistantBudgetDelivery>().AsNoTracking().SingleAsync(row => row.AlertId == alert.Id, Ct);
+                Assert.Null(delivery.UserId);
+                var message = await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == delivery.MessageId, Ct);
+                Assert.Equal("email", message.Channel);
+                Assert.Null(message.UserId);
+                Assert.Null(message.TenantId);
+                Assert.Equal(alert.EnqueuedAtUtc, message.CreatedAtUtc);
+                Assert.True(message.DiscardAfterUtc > message.CreatedAtUtc && message.DiscardAfterUtc <= expectedReset);
+                var email = JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(message.EncryptedPayload))!;
+                Assert.Equal("soporte.plataforma@example.test", email.To);
+                Assert.Contains("Personas", email.Subject, StringComparison.Ordinal);
+                Assert.Contains("/plataforma/asistente/uso", email.TextBody, StringComparison.Ordinal);
+                Assert.DoesNotContain("organización", email.TextBody, StringComparison.OrdinalIgnoreCase);
+            }
         }
 
         // Consumer GET /api/me/assistant pinned to February 2027 hides global USD numbers while exposing monthlyLimitReached and monthlyResetAtUtc.
-        using var clockHost = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(NowUtc.AddMinutes(15))));
-            }));
+        clock.Advance(TimeSpan.FromMinutes(5));
         using var consumerReadClient = TestClockCookies.Client(clockHost, new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         await AccountJourney.RegisterAsync(clockHost, consumerReadClient, Ct);
         using var consumerState = await consumerReadClient.GetAsync("/api/me/assistant", Ct);
@@ -270,6 +275,11 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         Assert.Equal("USD", personalRow.GetProperty("monthlyBudget").GetProperty("currency").GetString());
         Assert.Equal("LimitReached", personalRow.GetProperty("budgetProgress").GetProperty("status").GetString());
         Assert.True(personalRow.GetProperty("budgetProgress").GetProperty("fraction").GetDecimal() >= 1m);
+
+        // Next UTC month succeeds cleanly.
+        clock.SetUtcNow(new DateTimeOffset(expectedReset));
+        var nextMonth = await ReserveAsync(clockHost, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m);
+        Assert.True(nextMonth.IsSuccess, nextMonth.Error.Code);
     }
 
     /// <summary>
@@ -289,7 +299,8 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         await PlatformOperators.GrantAsync(factory.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
 
-        var current = await ReserveAndCompleteAsync(factory, binding, Price(), budget: 10m, calls: 1, inputPerCall: 1_000, outputPerCall: 0, NowUtc);
+        using var clockHost = WithClock(factory, new FakeTimeProvider(new DateTimeOffset(NowUtc)));
+        var current = await ReserveAndCompleteAsync(clockHost, binding, Price(), budget: 10m, calls: 1, inputPerCall: 1_000, outputPerCall: 0);
         Assert.True(current.IsSuccess, current.IsFailure ? current.Error.Code : null);
         using (var scope = factory.Services.CreateScope())
         {
@@ -313,39 +324,39 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         Assert.Equal(10m, personal.GetProperty("monthlyBudget").GetProperty("amount").GetDecimal());
     }
 
+    private static WebApplicationFactory<Program> WithClock(ApiFactory factory, FakeTimeProvider clock) =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));
+
     private static async Task<Result<AssistantFinancialOperation>> ReserveAsync(WebApplicationFactory<Program> host,
-        AssistantFinancialBinding binding, AssistantPriceSnapshot price, Guid operationId, decimal budget, DateTime nowUtc)
+        AssistantFinancialBinding binding, AssistantPriceSnapshot price, Guid operationId, decimal budget)
     {
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = binding.ScopeTenantId is { } id ? services.GetRequiredService<ITenantScope>().Enter(id) : null;
-        var guard = new AssistantLimitGuard(services.GetRequiredService<IAssistantFinanceRepository>(),
-            services.GetRequiredService<ITimeZoneService>(), services.GetRequiredService<AssistantQuotaDayResolver>(),
-            new FakeTimeProvider(new DateTimeOffset(nowUtc)), services.GetRequiredService<IAssistantFinanceReader>());
+        var guard = services.GetRequiredService<AssistantLimitGuard>();
         var admission = new AssistantFinanceAdmission(operationId, binding, AssistantMode.PlatformKey, 50, Usd(budget), "UTC", price, null);
         return await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
-            _ => guard.ReserveAsync(admission, Ct), CommitPolicy.OnSuccess, Ct);
+            ct => guard.ReserveAsync(admission, ct), CommitPolicy.OnSuccess, Ct);
     }
 
     private static async Task<Result<AssistantFinancialOperation>> ReserveAndCompleteAsync(WebApplicationFactory<Program> host,
-        AssistantFinancialBinding binding, AssistantPriceSnapshot price, decimal budget, int calls, int inputPerCall, int outputPerCall, DateTime nowUtc)
+        AssistantFinancialBinding binding, AssistantPriceSnapshot price, decimal budget, int calls, int inputPerCall, int outputPerCall)
     {
         var opId = Guid.CreateVersion7();
-        var reserved = await ReserveAsync(host, binding, price, opId, budget, nowUtc);
+        var reserved = await ReserveAsync(host, binding, price, opId, budget);
         if (reserved.IsFailure) return reserved;
-        var completed = await CompleteAsync(host, binding, opId, calls, inputPerCall, outputPerCall, nowUtc);
+        var completed = await CompleteAsync(host, binding, opId, calls, inputPerCall, outputPerCall);
         return completed.IsSuccess ? reserved : completed.Error;
     }
 
     private static async Task<Result> CompleteAsync(WebApplicationFactory<Program> host, AssistantFinancialBinding binding, Guid opId,
-        int calls, int inputPerCall, int outputPerCall, DateTime nowUtc)
+        int calls, int inputPerCall, int outputPerCall)
     {
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = binding.ScopeTenantId is { } id ? services.GetRequiredService<ITenantScope>().Enter(id) : null;
-        var clock = new FakeTimeProvider(new DateTimeOffset(nowUtc));
-        var writer = new AssistantUsageWriter(services.GetRequiredService<IAssistantFinanceRepository>(), clock,
-            services.GetRequiredService<AssistantBudgetNotifier>());
+        var writer = services.GetRequiredService<AssistantUsageWriter>();
         var uow = services.GetRequiredService<IUnitOfWork>();
         return await uow.ExecuteInTransactionAsync(async ct =>
         {
