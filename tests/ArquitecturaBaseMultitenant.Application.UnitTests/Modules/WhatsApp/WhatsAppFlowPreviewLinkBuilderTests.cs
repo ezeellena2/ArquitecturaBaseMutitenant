@@ -242,7 +242,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             new FixedBindingReader([binding]),
             new NoOpFlowPublicationService(),
             InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
-            clock);
+            clock, resolution: null!);
 
         var request = new StructuredPreviewRequest(
             versionId,
@@ -268,7 +268,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             new FixedBindingReader([binding]),
             new NoOpFlowPublicationService(),
             InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
-            clock);
+            clock, resolution: null!);
         using var dialogCts = new CancellationTokenSource();
         var cancelTask = cancelChannel.GetPreviewAsync(request, dialogCts.Token);
         await hangingForCancel.WaitingInPreview.Task;
@@ -285,7 +285,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             new FixedBindingReader([manualBinding]),
             new NoOpFlowPublicationService(),
             InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
-            clock);
+            clock, resolution: null!);
         var notAvailable = await noIdChannel.GetPreviewAsync(request, Ct);
         Assert.True(notAvailable.IsFailure);
         Assert.Equal(ErrorType.NotFound, notAvailable.Error.Type);
@@ -365,7 +365,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             throw new NotSupportedException();
         public Task<Result> BeginStepAsync(Guid bindingId, WhatsAppFlowPublicationStep step, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
-        public Task<Result> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion, CancellationToken cancellationToken) =>
+        public Task<Result<WhatsAppFlowStepResult>> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public Task<Result> ResolveAsync(Guid publicationId, bool published, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

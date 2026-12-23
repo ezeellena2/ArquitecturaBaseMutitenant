@@ -101,6 +101,6 @@ public sealed class WhatsAppStructuredFormRetirementTests
             bindingReader,
             InterfaceStub.Of<IWhatsAppFlowPublicationService>([]),
             sessionReader,
-            new FakeTimeProvider(new DateTimeOffset(NowUtc)));
+            new FakeTimeProvider(new DateTimeOffset(NowUtc)), resolution: null!);
     }
 }

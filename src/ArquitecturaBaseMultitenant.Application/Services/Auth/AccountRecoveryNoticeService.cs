@@ -42,7 +42,7 @@ internal sealed class AccountRecoveryNoticeService(
                 foreach (var recovery in pending)
                 {
                     if (recovery.UserId is { } userId)
-                        await messenger.NotifyAccountAsync(userId, recovery.CreatedAtUtc, ct);
+                        await messenger.NotifyAccountAsync(userId, recovery.NewMethodValue, recovery.CreatedAtUtc, ct);
                     recoveries.AddAccountNotice(AccountRecoveryNotice.Complete(recovery.Id, nowUtc));
                 }
 

@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Notifications;
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -29,6 +30,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -269,6 +271,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         using var replay = await PostPublicationAsync(owner, formId, hash, key);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(receipt.GetProperty("publicationId").GetGuid(), (await ReadJsonAsync(replay)).GetProperty("publicationId").GetGuid());
+        Assert.Equal(1, channel.ScheduleRetirementCalls);
 
         var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
         Assert.Equal("Published", detail.GetProperty("publication").GetProperty("state").GetString());
@@ -352,6 +355,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal(2, active.GetProperty("activeVersion").GetProperty("number").GetInt32());
         Assert.Contains(FormLifecycleWriter.ReactivatedAuditKey, (await LifecycleAuditsAsync(tenantId, formId)).Select(audit => audit.Key));
         Assert.Empty(channel.PublishCalls);
+        Assert.Equal(3, channel.ScheduleRetirementCalls);
     }
 
     [Fact]
@@ -600,6 +604,59 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             item => item.GetProperty("id").GetString() == $"formPublicationFailed:{publicationId:D}");
     }
 
+    [Theory]
+    [InlineData("FormDefinitions")]
+    [InlineData("FormVersions")]
+    [InlineData(null)]
+    public async Task An_accepted_publication_that_cannot_run_signals_once_even_on_redelivery(string? missing)
+    {
+        var channel = new FakeFormChannel();
+        using var publisher = CreateHost(channel, await StartClockAsync(2));
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, publisher, "Cierre de publicación");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Visita");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        using var accepted = await PostPublicationAsync(http, formId, hash);
+        var publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        var actor = await PublicationActorAsync(tenantId, publicationId);
+        Assert.Equal(0, channel.ScheduleRetirementCalls);
+        using var worker = publisher.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            if (missing is not null)
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(new MissingPublicationData(missing)));
+        }));
+        for (var delivery = 0; delivery < 2; delivery++)
+        {
+            if (missing is null)
+            {
+                await using var scope = worker.Services.CreateAsyncScope();
+                using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+                var service = scope.ServiceProvider.GetRequiredService<IFormPublicationService>();
+                Assert.True((await service.RecoverAsync(publicationId, Ct)).IsSuccess);
+            }
+            else
+            {
+                Assert.Null(await AsWorkerCopyAsync(worker.Services, actor, service => service.ClaimAsync(publicationId, Ct)));
+            }
+        }
+        var final = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Failed", final.GetProperty("state").GetString());
+        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Empty(channel.PublishCalls);
+    }
+
+    private sealed class MissingPublicationData(string table) : DbCommandInterceptor
+    {
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            // Simula la ausencia de la fila leída por el worker sin alterar las claves foráneas.
+            if (command.CommandText.Contains($"FROM tenant.\"{table}\"", StringComparison.Ordinal))
+                await result.ReadAsync(cancellationToken);
+            return result;
+        }
+    }
+
     [Fact]
     public async Task Discard_unconfirmed_succeeds_even_after_worker_polls_and_preserves_discard_if_worker_completes_late()
     {
@@ -767,6 +824,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.DoesNotContain(lostPermPubId, channel.PublishCalls);
         var failedNoPerm = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{lostPermPubId}", Ct);
         Assert.Equal("Failed", failedNoPerm.GetProperty("state").GetString());
+        Assert.Equal(1, channel.ScheduleRetirementCalls);
 
         // 2b. Si quien inició la publicación es dado de baja de la organización antes del worker, RecoverAsync cierra en Failed sin trabar la cola.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -808,6 +866,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.DoesNotContain(deactivatedMemberPubId, channel.PublishCalls);
         var failedDeactivated = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{deactivatedMemberPubId}", Ct);
         Assert.Equal("Failed", failedDeactivated.GetProperty("state").GetString());
+        Assert.Equal(2, channel.ScheduleRetirementCalls);
 
         // 3. Copia con otro anillo (IKeyRingReadiness = false) y módulo apagado (0069 §5): ninguno toma ni falla la publicación.
         Guid heldPubId;
@@ -1882,6 +1941,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
 
         public Func<Guid, bool, Task<Result>>? NextResolveAsync { get; set; }
+
+        public Task StageDiscardAsync(Guid publicationId, CancellationToken ct) => Task.CompletedTask;
 
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct)
         {

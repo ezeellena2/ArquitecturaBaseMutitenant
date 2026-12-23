@@ -19,6 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed partial class WhatsAppFlowPublicationService(
     IWhatsAppFlowBindingRepository repository,
     IWhatsAppFlowBindingReader reader,
+    WhatsAppFlowResolutionWriter resolution,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowPublicationService> logger) : IWhatsAppFlowPublicationService
@@ -91,17 +92,22 @@ internal sealed partial class WhatsAppFlowPublicationService(
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 
-    public Task<Result> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion, CancellationToken cancellationToken)
+    public Task<Result<WhatsAppFlowStepResult>> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(completion);
-        return OperationLog.RunAsync(logger, clock, "CompleteWhatsAppFlowStep", async () =>
+        return OperationLog.RunAsync<WhatsAppFlowStepResult>(logger, clock, "CompleteWhatsAppFlowStep", async () =>
         {
             try
             {
-                return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+                return await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppFlowStepResult>>(async ct =>
                 {
                     var binding = await repository.GetForUpdateAsync(bindingId, ct);
                     if (binding is null) return Error.NotFound("WhatsApp.Flow.BindingNotFound", "Flow binding not found.");
+
+                    // Otra consulta, la resolución o el descarte pudieron cerrar el vínculo mientras se esperaba a Meta.
+                    if (binding.State is WhatsAppFlowBindingState.Failed or WhatsAppFlowBindingState.Published)
+                        return new WhatsAppFlowStepResult(binding.State, binding.ErrorCode, Applied: false);
 
                     var nowUtc = clock.GetUtcNow().UtcDateTime;
                     if (!string.IsNullOrWhiteSpace(completion.MetaFlowId))
@@ -131,7 +137,7 @@ internal sealed partial class WhatsAppFlowPublicationService(
                             break;
                     }
 
-                    return Result.Success();
+                    return new WhatsAppFlowStepResult(binding.State, binding.ErrorCode, Applied: true);
                 }, CommitPolicy.OnSuccess, cancellationToken);
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == WhatsAppUniqueKeys.FlowBindingMetaFlowId)
@@ -145,22 +151,7 @@ internal sealed partial class WhatsAppFlowPublicationService(
         OperationLog.RunAsync(logger, clock, "ResolveWhatsAppFlowBindings", () =>
             unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                var bindings = await repository.ListByPublicationForUpdateAsync(publicationId, ct);
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-
-                foreach (var binding in bindings)
-                {
-                    if (binding.State == WhatsAppFlowBindingState.Published) continue;
-                    if (published)
-                    {
-                        binding.MarkPublished(nowUtc);
-                    }
-                    else if (binding.State != WhatsAppFlowBindingState.Failed)
-                    {
-                        binding.MarkFailed(binding.Step, binding.ErrorCode, nowUtc);
-                    }
-                }
-
+                await resolution.ResolveAsync(publicationId, published, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 

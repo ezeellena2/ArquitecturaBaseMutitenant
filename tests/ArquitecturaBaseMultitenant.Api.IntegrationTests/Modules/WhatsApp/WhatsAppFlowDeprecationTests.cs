@@ -229,7 +229,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task The_flows_of_a_discarded_publication_are_retired_and_an_unconfirmed_one_is_checked_before_asking_meta()
+    public async Task Resolving_as_not_published_retires_the_flows_and_checks_an_unconfirmed_one_before_asking_meta()
     {
         var env = await StageAsync("WA Deprecar descartada");
         var accountA = await env.ConnectAsync("token-a");
@@ -241,7 +241,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         var stillDraft = await env.SeedBindingAsync(accountB.WabaId, "550002", versionId, publicationId, publish: false);
         var wentOut = await env.SeedBindingAsync(accountC.WabaId, "550003", versionId, publicationId, publish: false);
 
-        // «Descartar esta publicación» (225): lo que no se confirmó queda fallido, aunque pudo salir en Meta, y lo publicado sigue
+        // «No salió»: lo que no se confirmó queda fallido, aunque pudo salir en Meta, y lo publicado sigue
         // publicado. Los tres Flows pudieron quedar abiertos, así que los tres se retiran.
         Assert.True((await env.RunAsync(service => service.ResolveAsync(publicationId, published: false, Ct))).IsSuccess);
         env.Forms.Retired.Add(versionId);
