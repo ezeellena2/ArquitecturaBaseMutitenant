@@ -564,6 +564,8 @@ public sealed class FormPublicationChecksAndValidationTests
         public StructuredFormCheck Check(StructuredFormVersion version) => new(issues);
         public Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct) => throw new NotSupportedException();
+        public Task StageDiscardAsync(Guid publicationId, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) => throw new NotSupportedException();

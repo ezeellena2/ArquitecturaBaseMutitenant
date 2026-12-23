@@ -23,6 +23,9 @@ public interface IStructuredFormChannel
 
     Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct);
 
+    /// <summary>Cierra solo vínculos pendientes en la transacción del descarte o fallo, sin llamar al proveedor.</summary>
+    Task StageDiscardAsync(Guid publicationId, CancellationToken ct);
+
     Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct);
 
     /// <summary>

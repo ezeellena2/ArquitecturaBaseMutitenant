@@ -19,7 +19,8 @@ public interface IWhatsAppFlowPublicationService
 
     Task<Result> BeginStepAsync(Guid bindingId, WhatsAppFlowPublicationStep step, CancellationToken cancellationToken);
 
-    Task<Result> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion, CancellationToken cancellationToken);
+    Task<Result<WhatsAppFlowStepResult>> CompleteStepAsync(Guid bindingId, WhatsAppFlowStepCompletion completion,
+        CancellationToken cancellationToken);
 
     Task<Result> ResolveAsync(Guid publicationId, bool published, CancellationToken cancellationToken);
 }

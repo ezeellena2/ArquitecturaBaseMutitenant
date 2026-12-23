@@ -19,7 +19,7 @@ public sealed class WhatsAppFlowBuilderTests
             PhotoSource: type == StructuredQuestionType.Photo ? StructuredPhotoSource.CameraOrGallery : null, MinFiles: 0, MaxFiles: 1);
         var version = new StructuredFormVersion(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both,
             "Enviar", [question], [], new string('a', 64));
-        var channel = new WhatsAppStructuredFormChannel(null!, null!, null!, null!, null!, null!, TimeProvider.System);
+        var channel = new WhatsAppStructuredFormChannel(null!, null!, null!, null!, null!, null!, TimeProvider.System, resolution: null!);
 
         Assert.True(channel.Check(version).IsValid);
     }

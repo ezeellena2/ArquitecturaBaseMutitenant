@@ -48,6 +48,8 @@ internal sealed class DisabledStructuredFormChannel : IStructuredFormChannel
         return Task.FromResult(FailedPublication);
     }
 
+    public Task StageDiscardAsync(Guid publicationId, CancellationToken ct) => Task.CompletedTask;
+
     public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

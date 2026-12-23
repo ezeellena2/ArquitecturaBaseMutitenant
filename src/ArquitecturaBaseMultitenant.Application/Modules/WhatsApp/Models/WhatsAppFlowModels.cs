@@ -150,6 +150,9 @@ public sealed record WhatsAppFlowStepCompletion(
     string? MetaFlowId = null,
     string? ErrorCode = null);
 
+/// <summary>Estado bajo bloqueo. Si el vínculo ya era terminal, el paso tardío no aporta errores ni indicaciones de revisión.</summary>
+public sealed record WhatsAppFlowStepResult(WhatsAppFlowBindingState State, string? ErrorCode, bool Applied);
+
 /// <summary>Un vínculo publicado y sin marcar al que le toca preguntarle a Forms si su versión ya no se usa (E17, B9).</summary>
 public sealed record WhatsAppFlowRetirementCheckRow(Guid BindingId, Guid VersionId);
 

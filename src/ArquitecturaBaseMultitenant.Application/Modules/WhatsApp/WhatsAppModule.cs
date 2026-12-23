@@ -151,7 +151,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppFormActionMirrorService, WhatsAppFormActionMirrorService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();
-        services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
+        AddFlowPublication(services);
         services.AddScoped<IWhatsAppFlowDeprecationService, WhatsAppFlowDeprecationService>();
         services.AddScoped<IWhatsAppFlowDeprecationTriggerService, WhatsAppFlowDeprecationTriggerService>();
         services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppFlowDeprecation>>(provider =>
@@ -277,6 +277,12 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
         services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppChatRetentionPolicy>(provider => provider.GetRequiredService<WhatsAppSettingsResolver>());
+    }
+
+    private static void AddFlowPublication(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppFlowResolutionWriter>();
+        services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
     }
 
     private static void AddFormSending(IServiceCollection services)

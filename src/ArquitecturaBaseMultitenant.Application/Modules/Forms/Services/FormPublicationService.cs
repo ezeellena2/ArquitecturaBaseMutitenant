@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Comprobar y publicar un formulario en el canal estructurado, consultar su estado, resolver «Salió»/«No salió» y descartar una
-/// publicación sin confirmar (E14, §6.3, §6.4 y B5). Ninguna llamada al canal corre dentro de una UoW. Publicar uno dado de baja es
+/// publicación sin confirmar (E14, §6.3, §6.4 y B5). Las llamadas externas corren fuera de la UoW. Publicar uno dado de baja es
 /// reactivarlo (E17): no hay <see cref="FormPublicationErrors.NothingToPublish"/>, y sigue dado de baja hasta que se activa la versión.
 /// </summary>
 internal sealed partial class FormPublicationService(
@@ -318,6 +318,11 @@ internal sealed partial class FormPublicationService(
             repository.AddWork(work);
             await versionCreator.EnqueuePublicationAsync(created.Value.Publication.Id, ct);
         }
+        else
+        {
+            // La activación en la aplicación no pasa por el worker que avisa del reemplazo.
+            await channel.ScheduleRetirementCheckAsync(ct);
+        }
         versionCreator.StageNotice(created.Value.Publication.Id);
 
         return new FormPublicationAcceptedResponse(created.Value.Publication.Id, created.Value.Publication.State);
@@ -336,17 +341,15 @@ internal sealed partial class FormPublicationService(
             return Result.Success<FormPublicationExecution?>(null);
         }
 
-        var canPublish = (publication.State is FormPublicationState.Accepted or FormPublicationState.Preparing)
+        var resuming = publication.State == FormPublicationState.Preparing;
+        var canPublish = (publication.State == FormPublicationState.Accepted || resuming)
             && await publicationPolicy.CanStillPublishAsync(currentUser.UserId, ct);
         if (publication.State == FormPublicationState.Accepted)
         {
             // Si quien publicó perdió forms.publish antes de tocar Meta, la publicación termina Failed (§6.4).
             if (!canPublish)
             {
-                publication.Fail(null, null, nowUtc);
-                work.Fail();
-                versionCreator.StageNotice(publication.Id);
-                versionCreator.StageBellNotice(publication.Id);
+                await FailBeforePublicationAsync(publication, work, nowUtc, ct);
                 LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
                 return Result.Success<FormPublicationExecution?>(null);
             }
@@ -363,10 +366,9 @@ internal sealed partial class FormPublicationService(
             var version = await repository.GetVersionAsync(publication.DefinitionId, publication.VersionId, ct);
             if (definition is null || version is null)
             {
-                publication.Fail(null, null, nowUtc);
-                work.Fail();
-                versionCreator.StageNotice(publication.Id);
-                versionCreator.StageBellNotice(publication.Id);
+                // Al retomar una preparación, otra copia ya pudo haber enviado un Flow.
+                if (resuming) await channel.StageDiscardAsync(publicationId, ct);
+                await FailBeforePublicationAsync(publication, work, nowUtc, ct);
                 return Result.Success<FormPublicationExecution?>(null);
             }
 
@@ -456,9 +458,10 @@ internal sealed partial class FormPublicationService(
 
             default:
                 {
-                    var issuesJson = FormDetailBuilder.SerializeIssues(outcome.Issues);
-                    var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
+                    var failed = publication.Fail(outcome.ErrorCode, FormDetailBuilder.SerializeIssues(outcome.Issues), nowUtc);
                     if (failed.IsFailure) return failed.Error;
+                    // El rechazo de una cuenta cierra la versión completa, incluso si otra quedó sin confirmar.
+                    await channel.StageDiscardAsync(publicationId, ct);
                     work?.Fail();
                     versionCreator.StageBellNotice(publication.Id);
                     await channel.ScheduleRetirementCheckAsync(ct);
@@ -504,12 +507,23 @@ internal sealed partial class FormPublicationService(
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var discarded = publication.Discard(userId, nowUtc);
         if (discarded.IsFailure) return discarded;
+        await channel.StageDiscardAsync(publicationId, ct);
         versionCreator.StageNotice(publication.Id);
         versionCreator.StageBellNotice(publication.Id);
 
         work?.Fail();
         await channel.ScheduleRetirementCheckAsync(ct);
         return Result.Success();
+    }
+
+    private async Task FailBeforePublicationAsync(FormPublication publication, FormPublicationWork work, DateTime nowUtc, CancellationToken ct)
+    {
+        publication.Fail(null, null, nowUtc);
+        work.Fail();
+        versionCreator.StageNotice(publication.Id);
+        versionCreator.StageBellNotice(publication.Id);
+        // La publicación abierta también suspendía el retiro de versiones anteriores.
+        await channel.ScheduleRetirementCheckAsync(ct);
     }
 
     private async Task<Result> RecoverCoreAsync(Guid publicationId, CancellationToken ct)
@@ -521,10 +535,7 @@ internal sealed partial class FormPublicationService(
         var (work, publication) = claimed.Value;
         if (publication.State == FormPublicationState.Accepted)
         {
-            publication.Fail(null, null, nowUtc);
-            work.Fail();
-            versionCreator.StageNotice(publication.Id);
-            versionCreator.StageBellNotice(publication.Id);
+            await FailBeforePublicationAsync(publication, work, nowUtc, ct);
             LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
             return Result.Success();
         }
