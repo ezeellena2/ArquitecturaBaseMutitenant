@@ -12,5 +12,6 @@ public sealed partial class AssistantActionDeclarationTests
         new("POST", "api/organization/forms/documents/{id}/form-proposal", "armar la propuesta desde la bandeja con el cupo de la persona"),
         new("POST", "api/organization/forms/documents/{id}/form-drafts", "confirmar la propuesta de autoría sellada para ese documento"),
         new("POST", "api/organization/forms/catalogs/{id}/approval", "aprobar un catálogo propuesto: decisión humana (0057)"),
+        new("DELETE", "api/organization/forms/catalogs/{id}/deletion", "el borrado irreversible del catálogo requiere confirmación humana (320)"),
     ]);
 }

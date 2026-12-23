@@ -114,6 +114,8 @@ public sealed partial class RouteIsolationMatrixTests
         static string OwnForm(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}";
         cases[$"GET {FormsRoot}/{{id:guid}}/used-by"] = Foreign(w => As(ForeignPath(w) + "/used-by"));
         cases[$"GET {FormsRoot}/{{id:guid}}/deletion"] = Foreign(w => As(ForeignPath(w) + "/deletion"));
+        cases[$"DELETE {FormsRoot}/{{id:guid}}/deletion"] = Foreign(
+            w => As($"{FormsRoot}/{w.B("forms.unused-catalog")}/deletion?version={w.ForeignText["forms.unused-catalog.version"]}"));
         cases[$"GET {DefinitionsRoot}/{{id:guid}}"] = Foreign(w => As(Form(w)));
         cases[$"PUT {DefinitionsRoot}/{{id:guid}}/draft"] = Foreign(w => As(Form(w) + "/draft", new
         {
@@ -325,6 +327,10 @@ public sealed partial class RouteIsolationMatrixTests
             ("A", "Matriz propia"))).Id;
         world.Foreign["forms.catalog"] = (await FormsTestData.CreateManualAsync(world.Factory, world.OrganizationB, world.OrganizationMark,
             ("B", "Matriz ajena"))).Id;
+        var unused = await FormsTestData.CreateManualAsync(world.Factory, world.OrganizationB, world.OrganizationMark + " sin uso",
+            ("C", "Opción ajena"));
+        world.Foreign["forms.unused-catalog"] = unused.Id;
+        world.ForeignText["forms.unused-catalog.version"] = unused.Version.ToString(CultureInfo.InvariantCulture);
         world.OpenDoors.Add((Caller.Business, $"{FormsRoot}/{world.A("forms.catalog")}"));
         world.SeededTables.AddRange(["tenant.FormCatalogs", "tenant.FormCatalogItems"]);
         await SeedPendingCatalogAsync(world);
