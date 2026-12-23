@@ -233,24 +233,23 @@ internal sealed partial class FormsContractContributor
         }
     }
 
-    private static void DescribeEntryConflict(OpenApiDocument document, OpenApiOperation operation)
+    private static void DescribeEntryConflict(OpenApiDocument document, OpenApiOperation operation) =>
+        DescribeConflictProperty(document, operation, "fieldLabel", new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Description = "Etiqueta de la pregunta cuya opción fue retirada, si está disponible.",
+        });
+
+    private static void DescribeConflictProperty(OpenApiDocument document, OpenApiOperation operation, string name, OpenApiSchema property)
     {
         if (document.Components?.Schemas is not { } schemas || LogicSchema(schemas, "ProblemDetails") is not { Properties: { } properties } problem
             || operation.Responses?["409"].Content?.TryGetValue("application/problem+json", out var media) != true || media is null) return;
 
-        var entryProperties = new Dictionary<string, IOpenApiSchema>(properties, StringComparer.Ordinal)
-        {
-            ["fieldLabel"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.String,
-                Description = "Etiqueta de la pregunta cuya opción fue retirada, si está disponible.",
-            },
-        };
         media.Schema = new OpenApiSchema
         {
             Type = problem.Type,
             Required = problem.Required,
-            Properties = entryProperties,
+            Properties = new Dictionary<string, IOpenApiSchema>(properties, StringComparer.Ordinal) { [name] = property },
             AdditionalPropertiesAllowed = problem.AdditionalPropertiesAllowed,
         };
     }

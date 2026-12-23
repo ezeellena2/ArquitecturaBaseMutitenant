@@ -1,0 +1,19 @@
+{
+  "examples": [
+    {
+      "name": "Primer uso durante la confirmación",
+      "method": "DELETE",
+      "path": "/api/organization/forms/catalogs/{id}/deletion",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "No podés borrar este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.DeletionBlocked",
+        "reason": "Used"
+      }
+    }
+  ]
+}

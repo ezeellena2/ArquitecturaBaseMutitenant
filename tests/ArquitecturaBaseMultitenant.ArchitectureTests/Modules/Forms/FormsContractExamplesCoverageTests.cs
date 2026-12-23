@@ -210,7 +210,8 @@ public sealed class FormsContractExamplesCoverageTests
     {
         string[] files =
         [
-            ExamplesFile, "forms-catalog-deletion.json", "forms-document-reading.json", "forms-document-browse.json", "forms-document-duplicates.json",
+            ExamplesFile, "forms-catalog-deletion.json", "forms-catalog-permanent-deletion.json", "forms-catalog-deletion-blocked.json",
+            "forms-document-reading.json", "forms-document-browse.json", "forms-document-duplicates.json",
             "forms-document-authoring.json", "forms-home-authoring.json", "forms-catalog-approval.json",
             "forms-document-decisions.json", "forms-document-multipart-errors.json", "forms-document-record-selections.json",
             "forms-home-form-authoring-errors.json", "forms-document-authoring-errors.json",

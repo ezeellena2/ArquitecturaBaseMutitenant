@@ -14,4 +14,4 @@ public sealed record FormCatalogDeletionResponse(bool CanDelete, uint Version, i
 
 /// <summary>Una referencia alcanza para bloquear. Su ausencia no demuestra que nunca existió.</summary>
 public sealed record FormCatalogDeletionRow(uint Version, FormCatalogSource Source, FormCatalogProposalState? ProposalState,
-    int OptionCount, bool HasKnownUse);
+    int OptionCount, bool HasKnownUse, bool HasEligibleHistory);

@@ -107,6 +107,18 @@ public sealed class BusinessFormCatalogsController(
     public async Task<IActionResult> GetDeletion([FromRoute] Guid id, CancellationToken ct) =>
         (await deletion.GetAsync(id, ct)).ToActionResult(this);
 
+    [HttpDelete("{id:guid}/deletion")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ProducesResponseType(204)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Delete([FromRoute] Guid id, [FromQuery, BindRequired] uint version, CancellationToken ct) =>
+        (await deletion.DeleteAsync(id, version, ct)).ToActionResult(this);
+
     [HttpPut("{id:guid}")]
     [ResponseVersion("Version")]
     [RequestSizeLimit(FormCatalogLimits.MaxSaveRequestBytes)]

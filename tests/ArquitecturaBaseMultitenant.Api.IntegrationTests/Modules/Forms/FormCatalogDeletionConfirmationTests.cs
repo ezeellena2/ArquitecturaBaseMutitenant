@@ -100,7 +100,7 @@ public sealed class FormCatalogDeletionConfirmationTests(ApiFactory factory)
         try
         {
             services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
-            return await services.GetRequiredService<IFormCatalogDeletionService>().CheckConfirmationAsync(id, version, Ct);
+            return await services.GetRequiredService<IFormCatalogDeletionService>().DeleteAsync(id, version, Ct);
         }
         finally { accessor.HttpContext = previous; }
     }

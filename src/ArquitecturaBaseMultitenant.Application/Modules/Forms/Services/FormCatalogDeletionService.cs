@@ -22,8 +22,8 @@ internal sealed class FormCatalogDeletionService(IFormCatalogDeletionReader read
             return await InspectAsync(catalogId, ct);
         });
 
-    public Task<Result> CheckConfirmationAsync(Guid catalogId, uint version, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "CheckFormCatalogDeletion", async () =>
+    public Task<Result> DeleteAsync(Guid catalogId, uint version, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "DeleteFormCatalog", async () =>
         {
             var allowed = await access.CheckAsync(refresh: true, ct);
             if (allowed.IsFailure) return allowed;
@@ -32,12 +32,17 @@ internal sealed class FormCatalogDeletionService(IFormCatalogDeletionReader read
             return await unitOfWork.ExecuteInTransactionAsync<Result>(async inner =>
             {
                 await repository.LockForDeletionAsync(catalogId, inner);
+                var catalog = await repository.GetByIdAsync(catalogId, version, inner);
                 var current = await InspectAsync(catalogId, inner);
                 if (current.IsFailure) return current.Error;
-                if (current.Value.Version != version) return RequestErrors.ConcurrencyConflict;
-                // La continuidad comprobable en una base aún no cubre el traslado operativo.
-                var reason = current.Value.Reason ?? FormCatalogDeletionReason.HistoryIncomplete;
-                return FormCatalogErrors.DeletionBlocked(reason.ToString());
+                if (catalog is null) return FormCatalogErrors.NotFound;
+                if (current.Value.Version != version || catalog.Version != version) return RequestErrors.ConcurrencyConflict;
+                if (!current.Value.CanDelete)
+                    return FormCatalogErrors.DeletionBlocked((current.Value.Reason ?? FormCatalogDeletionReason.HistoryIncomplete).ToString());
+
+                // FormCatalog es IAuditable. La baja y su auditoría se confirman con la misma unidad de trabajo.
+                repository.Remove(catalog);
+                return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         });
 
@@ -48,14 +53,15 @@ internal sealed class FormCatalogDeletionService(IFormCatalogDeletionReader read
         if (allowed.IsFailure) return allowed.Error;
         if (catalog is null) return FormCatalogErrors.NotFound;
 
-        var reason = catalog switch
+        FormCatalogDeletionReason? reason = catalog switch
         {
             { ProposalState: FormCatalogProposalState.Pending } => FormCatalogDeletionReason.PendingProposal,
             { Source: not (FormCatalogSource.Manual or FormCatalogSource.Members or FormCatalogSource.Contacts) }
                 => FormCatalogDeletionReason.ExternalSource,
             { HasKnownUse: true } => FormCatalogDeletionReason.Used,
+            { HasEligibleHistory: true } => null,
             _ => FormCatalogDeletionReason.HistoryIncomplete,
         };
-        return new FormCatalogDeletionResponse(false, catalog.Version, catalog.OptionCount, reason);
+        return new FormCatalogDeletionResponse(reason is null, catalog.Version, catalog.OptionCount, reason);
     }
 }

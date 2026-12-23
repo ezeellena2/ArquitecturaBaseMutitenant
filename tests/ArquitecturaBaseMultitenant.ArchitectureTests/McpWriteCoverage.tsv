@@ -3,6 +3,7 @@ DELETE api/companies/{companyid}/invitations/{invitationid}	KAN-334: nivelación
 DELETE api/me/login-methods/{methodid}	Exclusión: la operación es de la propia cuenta e identidad humana.
 DELETE api/organization/assistant/conversations/{id}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
 DELETE api/organization/assistant/conversations/{id}/attachments/{attachmentid}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+DELETE api/organization/forms/catalogs/{id}/deletion	Exclusión: el borrado irreversible del catálogo requiere confirmación humana de la versión revisada y solo se habilita en Development (320).
 DELETE api/organization/forms/{id}	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
 DELETE api/organization/settings/domains/{domainid}	KAN-334: nivelación de Configuración, Dominios y Página pública.
 DELETE api/organization/whatsapp/numbers/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.

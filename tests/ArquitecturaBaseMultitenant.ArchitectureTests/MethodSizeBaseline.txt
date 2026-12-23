@@ -23,7 +23,7 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Libra
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Suggestions.cs | FormsContractContributor.DescribeSuggestionsOperations(OpenApiDocument) | 35 | 61
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Workflow.cs | FormsContractContributor.WorkflowDescription(string, HttpMethod) | 26 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Workflow.cs | FormsContractContributor.WorkflowErrors(string, HttpMethod, bool, OpenApiOperation, bool) | 50 | 83
-src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Describe(OpenApiDocument) | 29 | 86
+src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Describe(OpenApiDocument) | 29 | 83
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Errors(string, HttpMethod) | 32 | 99
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/IntegrationsContractContributor.cs | IntegrationsContractContributor.Describe(OpenApiDocument) | 26 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpCapabilityCatalog.cs | McpCapabilityCatalog.ListAsync(CancellationToken, string?) | 29 | -

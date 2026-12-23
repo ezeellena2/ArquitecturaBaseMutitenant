@@ -195,10 +195,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
             foreach (var (method, operation) in item.Operations ?? [])
             {
                 if (DocumentPermissions(path, method).Length != 0) continue;
-                HttpContractDocumentation.Describe(document, path, method,
-                    "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. "
-                    + Description(path, method),
-                    Errors(path, method), idempotent: IsIdempotent(path, method), authenticated: true);
+                DescribeCatalogOperation(document, path, method, operation);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(Permission(path, method))));
@@ -225,6 +222,27 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
             || path.EndsWith("/deletion", StringComparison.Ordinal)
             || path.Contains("/sources/", StringComparison.Ordinal)
             ? FormsPermissions.CatalogsManage : FormsPermissions.CatalogsRead;
+
+    private static void DescribeCatalogOperation(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
+    {
+        var deletion = method == HttpMethod.Delete && path == Prefix + "/{id}/deletion";
+        HttpContractDocumentation.Describe(document, path, method,
+            "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. "
+            + Description(path, method),
+            deletion ? CatalogDeletionErrors(path) : Errors(path, method), idempotent: IsIdempotent(path, method), authenticated: true);
+        if (deletion)
+            DescribeConflictProperty(document, operation, "reason", LogicEnum(Enum.GetNames<FormCatalogDeletionReason>()));
+    }
+
+    private static List<HttpContractError> CatalogDeletionErrors(string path)
+    {
+        // La confirmación comparte los errores de acceso y existencia de la vista previa.
+        var errors = Errors(path, HttpMethod.Get);
+        errors.Add(HttpContractDocumentation.CoreError(400, ApiErrorCodes.InvalidRequest));
+        errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+        errors.Add(FormTextError(409, FormCatalogErrors.DeletionBlockedCode));
+        return errors;
+    }
 
     private static List<HttpContractError> Errors(string path, HttpMethod method)
     {
@@ -337,7 +355,9 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all, active}: lo que dice el resumen del listado (262).";
         if (path.EndsWith("/items", StringComparison.Ordinal)) return "Opciones por posición, paginadas, con search y status (active, inactive o all), y ids repetido (hasta 100 y sin vacíos) para nombrar las opciones de una fuente. Cada opción trae fields (el valor canónico de cada campo por su id: número como texto, fecha yyyy-MM-dd, sí/no booleano y una fuente con el id de su opción) y presentationIssue (E13).";
         if (path.EndsWith("/deletion", StringComparison.Ordinal))
-            return "Comprueba el bloqueo del borrado sin exponer las dependencias. Devuelve la versión y el total de opciones propias, incluidas las inactivas. Sin historial completo, canDelete siempre es false.";
+            return method == HttpMethod.Delete
+                ? "Solo en Development. Revalida la versión y el uso bajo bloqueo. Elimina la lista y sus opciones con auditoría. Si está bloqueada, el 409 incluye reason con el motivo de la vista previa."
+                : "Devuelve la versión, el total de opciones propias incluidas las inactivas y el motivo de bloqueo. Solo en Development puede autorizarse una lista sin uso con continuidad desde el alta.";
         if (path.EndsWith("/used-by", StringComparison.Ordinal)) return "Formularios que usan el catálogo (E14, §5), paginados, con search y sort por name (con - delante el otro sentido). Pide forms.read, porque devuelve nombres de formularios.";
         if (path.EndsWith("/imports/previews", StringComparison.Ordinal)) return "Revisa el archivo o lo pegado (mode append al pegar, replace con un archivo) sin escribir: versión leída, SHA-256 y las cuatro listas paginadas con el page y el pageSize del pedido. Una columna por campo activo, por su nombre o su clave, con sus errores por fila y columna (Forms.Catalog.FieldValueInvalid, FieldValueRequired y FieldValueDuplicate, E13). De a una por persona (Busy) y con lugar en la organización y la instalación (429 TooManyAtOnce, con Retry-After).";
         if (path.EndsWith("/imports", StringComparison.Ordinal)) return "Aplica lo revisado en una UoW: el mismo archivo (409 FileChanged si el SHA-256 difiere), la versión de la revisión, skipErrorRows y confirmedDeactivations con la cantidad exacta. Más del 25 % de bajas o del 10 % de filas con error sin confirmar es 400 ConfirmationRequired.";

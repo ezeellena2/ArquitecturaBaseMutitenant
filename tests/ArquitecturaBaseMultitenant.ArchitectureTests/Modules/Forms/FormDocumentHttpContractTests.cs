@@ -22,6 +22,7 @@ public sealed class FormDocumentHttpContractTests
     [InlineData("post", Forms + "/catalogs/assistant-proposals", Permissions.Forms.CatalogsRead, Permissions.Forms.CatalogsManage)]
     [InlineData("post", Forms + "/catalogs/{id}/approval", Permissions.Forms.CatalogsManage)]
     [InlineData("get", Forms + "/catalogs/{id}/deletion", Permissions.Forms.CatalogsManage)]
+    [InlineData("delete", Forms + "/catalogs/{id}/deletion", Permissions.Forms.CatalogsManage)]
     [InlineData("delete", Forms + "/catalogs/{id}", Permissions.Forms.CatalogsManage)]
     public void Document_and_authoring_operations_declare_the_business_scope_and_permissions(string method, string path,
         string permission, string? additionalPermission = null, string feature = "feature:forms")
@@ -32,6 +33,42 @@ public sealed class FormDocumentHttpContractTests
         Assert.Equal(feature, operation.GetProperty("x-module-gate").GetString());
         string[] expected = additionalPermission is null ? [permission] : [permission, additionalPermission];
         Assert.Equal(expected, operation.GetProperty("x-permissions").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
+    public void Catalog_deletion_requires_the_preview_version_and_documents_both_conflicts()
+    {
+        using var contract = ReadContract();
+        var operation = Operation(contract, Forms + "/catalogs/{id}/deletion", "delete");
+        var version = Assert.Single(operation.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "version");
+        Assert.True(version.GetProperty("required").GetBoolean());
+        Assert.Equal("query", version.GetProperty("in").GetString());
+        Assert.Equal("uint32", version.GetProperty("schema").GetProperty("format").GetString());
+        Assert.True(operation.GetProperty("responses").TryGetProperty("204", out _));
+        var errors = operation.GetProperty("x-error-codes").EnumerateArray()
+            .Select(error => (error.GetProperty("status").GetInt32(), error.GetProperty("code").GetString())).ToArray();
+        Assert.Contains((400, "Request.Invalid"), errors);
+        Assert.Contains((409, "Forms.Catalog.DeletionBlocked"), errors);
+        Assert.Contains((409, "General.ConcurrencyConflict"), errors);
+    }
+
+    [Fact]
+    public void Only_the_catalog_deletion_conflict_adds_an_optional_safe_reason_to_the_problem()
+    {
+        using var contract = ReadContract();
+        var responses = Operation(contract, Forms + "/catalogs/{id}/deletion", "delete").GetProperty("responses");
+        var conflict = responses.GetProperty("409").GetProperty("content").GetProperty("application/problem+json").GetProperty("schema");
+        var reason = conflict.GetProperty("properties").GetProperty("reason");
+        Assert.Equal("string", reason.GetProperty("type").GetString());
+        Assert.Equal(["PendingProposal", "ExternalSource", "Used", "HistoryIncomplete"],
+            reason.GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+        var required = conflict.GetProperty("required").EnumerateArray().Select(value => value.GetString()).ToArray();
+        Assert.Contains("code", required);
+        Assert.Contains("traceId", required);
+        Assert.DoesNotContain("reason", required);
+        var problem = contract.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("ProblemDetails");
+        Assert.False(problem.GetProperty("properties").TryGetProperty("reason", out _));
     }
 
     [Fact]

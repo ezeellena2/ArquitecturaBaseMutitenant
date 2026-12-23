@@ -1,6 +1,6 @@
 # Ampliaciones del traspaso 22 · spec complementaria
 
-**Estado:** en curso · Producto, [diseño](#diseño-aprobado-del-traspaso-22) y [orden](#secuencia-de-implementación) aprobados el 16/12/2026. Visor y recuperación del envío verificados. El borrado de catálogos sigue deshabilitado. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../../plan-de-desarrollo.md) · [Decisiones 317–324](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22).
+**Estado:** en curso · Producto, [diseño](#diseño-aprobado-del-traspaso-22) y [orden](#secuencia-de-implementación) aprobados el 16/12/2026. Visor y recuperación del envío verificados. El borrado definitivo de catálogos se limita al entorno de desarrollo. Esta spec complementa los contratos de las áreas existentes, sin constituir una etapa. [Hoja de ruta](../../plan-de-desarrollo.md) · [Decisiones 317–324](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22).
 
 ## Qué leer ✓
 
@@ -17,7 +17,7 @@ Rige el [orden aprobado el 16/12/2026](../../plan-de-desarrollo.md#orden-aprobad
 | Decisión | Cuándo avanzar | Condición para habilitar |
 |---|---|---|
 | 324 · KAN-664 | Visor y tarjeta empresarial verificados. | Dos fotos, distinta procedencia, zona y ausencia de datos. Sin nueva API ni migración. |
-| 320 · Catálogos | K0–K4 de lectura y restauración parcial integrados. Completar historial y concurrencia antes de habilitar DELETE o mostrar el botón. | Bloquear ante historial insuficiente o alta concurrente. Preservar descarte de propuestas. |
+| 320 · Catálogos | K0–K6. En desarrollo se puede confirmar la eliminación de un catálogo local nunca usado con historial continuo. Para habilitarla en otros entornos se requiere la verificación operativa de E10-H. | Bloquear ante historial insuficiente o alta concurrente. Preservar descarte de propuestas. |
 | 318 · Asistente | Tras 324 y 320, en paralelo con 321. Configuración, claves y capacidades → prueba de herramientas → chat OpenAI → Gemini. Mantener Anthropic y voz actual. | Lectores de ambas versiones compatibles antes de escribir valores nuevos. Calificar por proveedor y capacidad en piloto autorizado, con prueba de rotación, límites y recuperación sin doble cargo. |
 | 321 · WhatsApp | [KAN-667](https://ezequielellena0003.atlassian.net/browse/KAN-667) verificado para el envío existente. Tras 324 y 320, ofrecer retomar la conversación o enviar el Flow por plantilla. | Dos operadores y pérdida de respuesta deben recuperar el mismo envío por identidad. Verificar plantilla, ventana, baja y costo con Meta en I1 o piloto autorizado antes de activar. |
 | 317 · Formularios | Después de 321 por prioridad. Dentro de ventana funciona con Anthropic sin depender de Gemini ni de la plantilla. | Modo y publicación → texto → resumen, corrección y confirmación → pausa, descarte y límites → audio, foto y documentos. Probar cortes y duplicados en cada paso, aislamiento, traslado y piloto antes de activar. |
@@ -52,7 +52,7 @@ BC1-A exige demostrar que el catálogo local nunca se usó. Excluir orígenes ex
 
 Registrar una marca irreversible de uso en la transacción que incorpora la referencia. Reconstruir con borradores, formularios borrados, versiones retiradas, reglas, respuestas, campos y opciones dependientes y datos de persona incluso inactivos. Si falta evidencia, bloquear. Reutilizar `FormDraftEditor.LockReferencesAsync` y los bloqueos de catálogo en orden común. Revalidar revisión e historial antes de eliminar dependientes propios y auditar en una transacción. Ante conflicto conservar y explicar.
 
-El [contrato de Catálogos y sus pruebas](spec-parte-catalogos.md) distingue K0–K4 del borrado pendiente. Con E26 probar también la asignación simultánea a una carpeta en ambos órdenes.
+El [contrato de Catálogos y sus pruebas](spec-parte-catalogos.md) detalla la validación de la continuidad local. El listado comprueba el nombre y la revisión de la ficha antes de confirmar. El editor exige guardar o descartar los cambios. Ante un conflicto se requiere una nueva confirmación. Con E26 probar también la asignación simultánea a una carpeta en ambos órdenes.
 
 ### Visor de respuestas
 
