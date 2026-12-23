@@ -13,13 +13,13 @@ Seguir la tabla F y sus 146 parejas. Una tarea agrupa las variantes que comparte
 | Tarea | Alcance | Estado |
 |---|---|---|
 | K0 y K1 | V7E, inventario y contrato vigente | Bases comprobadas |
-| B1 | Manual y verificación de cambios visibles | Pendiente |
-| F1 | Consultas, bandejas y conversación. F002–F009, F070–F081, F112–F113 y F125–F126 | Pendiente |
-| F2 | Equipos y plantillas. F022–F033 y F102–F104, F106–F109 | Pendiente |
-| F3 | Contactos, teléfonos y difusiones. F082–F089, F110–F111, F127 y F133 | Pendiente |
-| F4 | Números y conexiones. F010–F017, F090–F097 | Pendiente |
-| F5 | Bots, política y pendientes. F018–F021, F098–F101, F105, F114–F116, F128, F132 | Pendiente |
-| F6 | F001 y cruce de asistencia a organizaciones | Pendiente |
+| B1 | Manual y verificación de cambios visibles | WhatsApp en revisión. Resto pendiente |
+| F1 | Consultas, bandejas y conversación. F002–F009, F070–F081, F112–F113 y F125–F126 | Implementada en copia. En revisión |
+| F2 | Equipos y plantillas. F022–F033 y F102–F104, F106–F109 | Implementada en copia. En revisión |
+| F3 | Contactos, teléfonos y difusiones. F082–F089, F110–F111, F127 y F133 | Implementada en copia. En revisión |
+| F4 | Números y conexiones. F010–F017, F090–F097 | Implementada en copia. Conexión externa pendiente |
+| F5 | Bots, política y pendientes. F018–F021, F098–F101, F105, F114–F116, F128, F132 | Implementada en copia salvo F114–F116, que dependen de la decisión 323 |
+| F6 | F001 y cruce de asistencia a organizaciones | Permisos de la ficha contrastados. Adopción de la lista compartida y asistencia con F8 |
 | F7 | Asistente. F034–F069, F117–F124 y F129–F131 | Pendiente |
 | F8 | Integraciones y consumo. F134–F146 | Pendiente |
 
@@ -43,7 +43,7 @@ Actualizar el manual de cada tarea afectada, captura con datos de prueba y secci
 
 ### F1 · Atención y Mensajes (R)
 
-En `src/modules/whatsapp`, partir de ChatsWorkspace, ConversationItem, ConversationView y MessagesPage. Mantener selección en escritorio y regreso en teléfono. Probar cambio rápido de bandeja, consulta no tomada, transferencia, nota interna, adjunto, sesión sin ventana, entrega incierta y Flow. Comprobar las pruebas de chats y mensajes personales.
+En `src/modules/whatsapp`, partir de ChatsWorkspace, ConversationItem, ConversationView y MessagesPage. Mantener selección en escritorio y regreso en teléfono. Si el panel de escritorio no admite dos columnas, abrir el hilo por su ruta y volver a la lista con los filtros, sin seleccionar ni leer el primero automáticamente. Probar cambio rápido de bandeja, consulta no tomada, transferencia, nota interna, adjunto, sesión sin ventana, entrega incierta y Flow. Comprobar las pruebas de chats y mensajes personales.
 
 ### F2 · Equipos y plantillas (R)
 
@@ -84,6 +84,12 @@ Pruebas dirigidas por tarea y compilación conjunta, lint, traducciones, tema y 
 ## Verificación de la etapa v7f-comunicaciones
 
 Contrato, galería y recorrido en ambos tamaños. Revisar foco, teclado, textos largos, errores y destino. Comprobar 320, 390, 767, 768 y 1440, con Genérico, Nexobyte, Tower Travel y Del Sud. Diferenciar datos simulados, servidor local y controles físicos. La prueba del transporte real requiere autorización separada.
+
+| Comprobación | Alcance |
+|---|---|
+| WhatsApp con servidor local | 15 pasos en escritorio y 15 en celular con transporte controlado. Incluye recarga del número y privacidad de notas. Los ajustes posteriores de ancho se verifican en navegador con datos simulados. |
+| Proveedores y accesibilidad | Sin prueba de Meta real. Teléfono físico, lector y zoom nativo diferidos. |
+| Cierre | Pendiente de revisión, integración y verificación de las familias restantes. |
 
 ## Relación con otras etapas
 
