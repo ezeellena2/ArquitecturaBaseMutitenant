@@ -18,6 +18,7 @@ identity.WhatsAppTemplateStates | pendiente
 platform.AccountRecoveryNotices | pendiente
 platform.AiKeyRingControls | pendiente
 platform.AssistantBudgetAlerts | pendiente
+platform.AssistantBudgetDeliveries | se conserva | historial de la alerta por destino para conocer el resultado de cada entrega tras la purga del correo del Outbox
 platform.AssistantBudgetMonths | pendiente
 platform.AssistantFinancialCalls | pendiente
 platform.AssistantFinancialOperations | pendiente

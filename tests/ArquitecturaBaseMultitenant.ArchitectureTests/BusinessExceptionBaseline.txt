@@ -3,7 +3,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentWriter.cs | 3
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAudioWriter.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringSpreadsheetPolicy.cs | 1
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantBudgetAlertNoticeBuilder.cs | 2
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantBudgetAlertNoticeBuilder.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelAuthoringIntentPolicy.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelAuthoringRequester.cs | 2
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelAuthoringToolInvoker.cs | 1
