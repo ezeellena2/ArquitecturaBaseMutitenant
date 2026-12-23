@@ -8,6 +8,7 @@ Diseños transversales, navegación y adopción por pantalla.
 | V7B · Usuarios de Organización | [Plan](etapas/v7b-usuarios/plan.md) | [Spec](etapas/v7b-usuarios/spec.md) |
 | V7C · Accesos, empresas y organizaciones | [Plan](etapas/v7c-accesos/plan.md) | [Spec](etapas/v7c-accesos/spec.md) |
 | V7D · Inicio, configuración y gestión | [Plan](etapas/v7d-inicio-configuracion/plan.md) | [Spec](etapas/v7d-inicio-configuracion/spec.md) |
+| V7E · Identidad, cuenta y páginas públicas | [Plan](etapas/v7e-identidad-cuenta/plan.md) | [Spec](etapas/v7e-identidad-cuenta/spec.md) |
 
 - [Modernización progresiva de pantallas](plan-maestro.md)
 - [Administración global de Plataforma · Diseño V2D](diseno/administracion-global.md)

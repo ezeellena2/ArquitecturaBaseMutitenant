@@ -206,7 +206,10 @@ interfaz('V7B-INTEGRADO','Integración del piloto de Usuarios y su manual','BASE
 interfaz('V7C','Accesos, empresas y organizaciones','V7B-INTEGRADO',codigo,[],'v7c-accesos','v7c-accesos');
 // La integración se comprobó en #49 y #140. Se conserva la prueba física pendiente en V7C.
 interfaz('V7C-INTEGRADO','Integración de Accesos y su manual','V7B-INTEGRADO',verificada);
-interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',curso,[],'v7d-inicio-configuracion','v7d-inicio-configuracion');
+interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',codigo,[],'v7d-inicio-configuracion','v7d-inicio-configuracion');
+// #63 y #171 integraron Inicio y su manual. El dispositivo físico sigue diferido.
+interfaz('V7D-INTEGRADO','Integración de Inicio y su manual','V7C-INTEGRADO',verificada);
+interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',curso,[],'v7e-identidad-cuenta','v7e-identidad-cuenta');
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);
