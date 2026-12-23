@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-22_
 
-**Estado:** en curso · primera entrega de Configuración e Inicio de Organización. Dominios y Página pública se trabajan por separado.
+**Estado:** en curso · F1 a F8 implementadas para las funciones existentes. La integración y la verificación de cada entrega se controlan por separado.
 
 **Spec:** [Alcance y pruebas](spec.md)
 
@@ -10,13 +10,17 @@ _Fecha de origen · 2026-12-22_
 
 Contrato primero. Cada tarea usa una copia de main, la pareja aprobada, prueba de regresión, cambio, compilación y comprobación visual. Hacer la revisión conjunta cuando se complete el alcance. No modificar el front compartido si hay una sesión de Vite activa. Mantener las decisiones 331 y 335 y la prueba física diferida.
 
-| Trabajo | Estado |
-|---|---|
-| K0 y K1 | Contrato de las dos primeras pantallas contrastado. Sin operación nueva |
-| B1, F1 y F2 | Configuración e Inicio de Organización. Guardado, conflicto de edición y consulta de pendientes comprobados con servidor en escritorio y teléfono emulado |
-| F3 | En curso, Dominios y Página pública |
-| F4–F8 | Pendientes |
-| Revisión y verificación | Pendientes |
+| Trabajo | Integración | Verificación |
+|---|---|---|
+| K0 y K1 | Sin operación nueva. Se reutilizan la sesión, las lecturas de cada área y los componentes de Accesos | Contrastar por acceso sin deducir permisos de la interfaz |
+| B1, F1 y F2 | Configuración e Inicio de Organización integrados | Guardado, conflicto de edición y consulta de pendientes comprobados con servidor en escritorio y teléfono emulado |
+| F3 | Dominios y Página pública integrados | Diez pasos con servidor en ambos tamaños y conflicto de retiro en dos pestañas. Sin DNS externo |
+| F4 | Movimientos y seguridad integrados | Doce pasos con servidor en ambos tamaños y comprobación del filtro de autor |
+| F5 | Configuración de Plataforma integrada | Se comprobó cambio de permiso y salida con guardado pendiente |
+| F6 | Recuperaciones y Legales integrados junto con las guías y sus capturas | Con servidor en 1440 y 390 se probaron consulta, cancelación, resolución, permisos, ingreso recuperado y vigencia de legales. Un método inexistente no crea un pedido. El registro histórico sin cuenta solo tiene cobertura simulada |
+| F7 | D42–D56 implementadas y probadas | Con servidor se comprobaron el acceso a empresa, la consulta de altas y recuperaciones en escritorio y la primera sección y Más en celular. Se probaron fallos parciales y la continuidad con y sin Asistente en pruebas dirigidas. En escritorio, al retirar solo el permiso de Recuperaciones en otra sesión, el servidor denegó la consulta con 403. Sin actualizar aún la sesión local, desaparecieron el pedido y el total parcial. El alta siguió visible y se pudo abrir tras actualizar los permisos. Al cambiar el rol de empresa, el detalle y la fila mostraron el nuevo y el foco volvió a la empresa |
+| F8 | D65–D68 implementadas y probadas | Con servidor en 1440 y 390 se comprobaron lectura, contador y destino en los tres accesos. La cuenta personal conservó el estado ya leído en Organización. En escritorio, al reabrir la campana tras retirar el permiso, no se ofrecieron enlaces durante la recarga y solo quedó el aviso autorizado. Destino ausente, versión nueva y reintento con respuestas simuladas |
+| Verificación conjunta | Pruebas de navegador y servidor completadas con los límites indicados | Contrato, inventario de 64 parejas, QA de guías, validación y enlaces de Mintlify controlados. Se probaron las cuatro marcas, 320, 390, 768 y 1440, texto largo en inglés en el acceso a empresa, teclado y retorno de foco. Zoom nativo, teléfono y lector físicos pendientes |
 
 ## Contrato
 
