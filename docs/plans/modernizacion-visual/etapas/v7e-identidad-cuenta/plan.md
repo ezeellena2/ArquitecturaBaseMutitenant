@@ -12,14 +12,14 @@ La tabla E de V7A ordena 38 parejas y sus variantes. Verificar cada diferencia c
 
 | Tarea | Alcance | Estado |
 |---|---|---|
-| K0 y K1 | Inventario, dependencia y contrato vigente | En revisión |
-| B1 | Manual y contraste con servidor por entrega | Pendiente |
-| F1 | E01–E09 · Marco de ingreso, código, segundo factor y sesión | Pendiente |
-| F2 | E10–E19 · Registro y recuperación | Pendiente |
-| F3 | E20–E24 · Invitación, términos y enlaces | Pendiente |
-| F4 | E25–E30 y E38 · Inicio personal, métodos, baja y preferencias | Pendiente |
-| F5 | E31–E33 · Navegación personal y avisos | Pendiente |
-| F6 | E34–E37 · Sitio público y directorio | Pendiente |
+| K0 y K1 | Inventario, dependencia y contrato vigente | Cotejados con V7D integrado. Sin cambios de contrato |
+| B1 | Manual y contraste con servidor por entrega | Manual y capturas actualizados. Revisión e integración pendientes |
+| F1 | E01–E09 · Marco de ingreso, código, segundo factor y sesión | Implementado. Ingreso y segundo factor con servidor. Retorno de Google simulado |
+| F2 | E10–E19 · Registro y recuperación | Implementado. Alta personal y de organización y recuperación con servidor |
+| F3 | E20–E24 · Invitación, términos y enlaces | Implementado. Invitación con servidor. Versiones y otros perfiles simulados |
+| F4 | E25–E30 y E38 · Inicio personal, métodos, baja y preferencias | Implementado. Verificación de correo y cancelación de baja con servidor. Zona y perfiles simulados |
+| F5 | E31–E33 · Navegación personal y avisos | Implementado. Avisos y regreso a Mi cuenta con servidor. Sin cambios del Asistente |
+| F6 | E34–E37 · Sitio público y directorio | Implementado. Portada, búsqueda y regreso desde Privacidad con servidor. Subdominio con datos simulados |
 
 ## Contrato
 
