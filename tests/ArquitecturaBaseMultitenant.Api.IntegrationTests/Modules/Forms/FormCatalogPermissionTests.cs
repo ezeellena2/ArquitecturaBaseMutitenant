@@ -42,6 +42,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         ("GET", "/{id:guid}/items", Read),
         ("GET", "/{id:guid}/used-by", FormsRead),
         ("GET", "/{id:guid}/deletion", Manage),
+        ("DELETE", "/{id:guid}/deletion", Manage),
         ("POST", "/{id:guid}/imports/previews", Manage),
         ("POST", "/{id:guid}/imports", Manage),
         ("GET", "/{id:guid}/export", Read),
@@ -89,6 +90,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         foreach (var (method, route, permission) in Routes)
         {
             var path = FormsTestData.Catalogs + route.Replace("{id:guid}", catalog.Id.ToString("D"), StringComparison.Ordinal);
+            if (method == "DELETE") path += $"?version={catalog.Version}";
             using (var unauthenticated = await SendAsync(anonymous, method, path))
                 Assert.True(unauthenticated.StatusCode == HttpStatusCode.Unauthorized, $"{method} {path} sin sesión: {(int)unauthenticated.StatusCode}");
             using (var hidden = await SendAsync(off, method, path))
@@ -510,6 +512,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
     // antes de mirar el permiso) y su clave de idempotencia: el permiso se mira antes que el cuerpo.
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path)
     {
+        if (method == "DELETE") return await client.DeleteAsync(path, Ct);
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method != "GET")
         {
