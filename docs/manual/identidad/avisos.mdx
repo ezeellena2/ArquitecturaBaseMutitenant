@@ -28,7 +28,7 @@ La campana te muestra los **Avisos**: cosas que esperan algo de vos, en el perfi
     Tocá la campana. Se abre **Avisos**, del más nuevo al más viejo. Los que no leíste van en negrita y con un punto.
   </Step>
   <Step title="Tocá un aviso">
-    Te lleva a la pantalla donde se resuelve (por ejemplo, **Mi cuenta**) y queda leído.
+    El aviso queda leído y te lleva a su destino, por ejemplo **Mi cuenta**. Abrirlo no aprueba una solicitud ni resuelve la tarea. Si otra persona ya la resolvió o cambió tu acceso, el destino puede dejar de estar disponible.
   </Step>
 </Steps>
 
@@ -62,7 +62,7 @@ La campana te muestra los **Avisos**: cosas que esperan algo de vos, en el perfi
 | Mensaje | Qué hacer |
 |---|---|
 | «No hay avisos.» | La campana no recibió avisos para este perfil. Si esperás uno, comprobá el pendiente en su pantalla. Un módulo puede fallar sin que la campana muestre un error. |
-| «No pudimos cargar los avisos.» | Tocá **Reintentar**. |
+| «No pudimos cargar los avisos.» | Tocá **Reintentar**. Mientras falla la actualización, se ocultan los avisos anteriores. Si hay una versión nueva de la aplicación, podés seguir viendo ese aviso. |
 | «Seguimos sin poder cargar los avisos. Probá de nuevo en un rato.» | Esperá unos minutos y volvé a abrir la campana. |
 
 ## Para probar
@@ -88,6 +88,10 @@ Usá datos ficticios en un entorno de prueba. Para los rechazos y las fallas de 
 3. En computadora, comprobá que la lista se abra sobre la pantalla actual. En celular, abrí **Avisos** y usá **Volver** para regresar.
 
 ### Error de carga
+
+Abrí la campana con un aviso sin leer y cerrala. Interrumpí la consulta de avisos en el entorno de prueba y volvé a abrirla. El enlace anterior debe desaparecer. Si hay una actualización de la aplicación, deben verse juntos el aviso de versión y **Reintentar**. Restablecé la consulta después de resolver la tarea desde otra sesión y reintentá. Comprobá que el aviso anterior ya no esté y que la actualización se muestre una sola vez.
+
+En Plataforma, probá con un alta y una recuperación pendientes. Quitá al operador solo el permiso de gestionar recuperaciones y actualizá sus permisos. Verificá que desaparezcan la recuperación y su enlace y que el alta siga disponible. En celular, entrá desde **Más**, abrí la campana y verificá que **Volver** conserve el acceso de Plataforma.
 
 En una sesión de prueba sin avisos cargados ni actualización de la aplicación pendiente, simulá una falla al cargar toda la lista. Comprobá que aparezca **No pudimos cargar los avisos.** Tocá **Reintentar** con la falla activa y verificá el segundo mensaje de error. Restablecé la carga y volvé a intentar. La lista debe recuperarse sin duplicar avisos.
 
