@@ -124,7 +124,14 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
         await ExecuteAsync(isolated, null, """DELETE FROM platform."AssistantBudgetMonths" WHERE "Id" = @id""", month.Id);
 
         var alert = AssistantBudgetAlert.CreatePersonal(Guid.CreateVersion7(), AssistantBudgetAlert.NearThreshold, Usd(40), Usd(50));
-        await WriteAsync(isolated, null, context => context.Add(alert));
+        // Los intentos de Down ya pueden haber quitado ExpiredAtUtc. Insertamos solo las columnas de este esquema.
+        Assert.Equal(1, await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO platform."AssistantBudgetAlerts"
+                ("Id", "Scope", "OrganizationId", "MonthId", "Funding", "Threshold",
+                 "UsedAmount", "UsedCurrency", "BudgetAmount", "BudgetCurrency")
+            VALUES ({alert.Id}, {alert.Scope.ToString()}, {alert.OrganizationId}, {alert.MonthId}, {alert.Funding.ToString()},
+                {alert.Threshold}, {alert.Used.Amount}, {alert.Used.Currency.Value}, {alert.Budget.Amount}, {alert.Budget.Currency.Value});
+            """, Ct));
         await RefusedAsync();
         await ExecuteAsync(isolated, null, """DELETE FROM platform."AssistantBudgetAlerts" WHERE "Id" = @id""", alert.Id);
 

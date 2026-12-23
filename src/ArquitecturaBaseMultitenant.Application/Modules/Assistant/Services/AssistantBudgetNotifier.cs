@@ -47,11 +47,13 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
         }
         var recipients = await notices.BuildAsync(alert, month, nowUtc, ct);
         if (recipients.Count == 0) return;
-        var deadline = await validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct);
-        var options = new OutboxEnqueueOptions(DiscardAfterUtc: deadline < month.EndUtc ? deadline : month.EndUtc,
-            TenantId: month.Scope == AssistantBudgetScope.Personal ? null : month.OrganizationId)
+        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
+            OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct, capAtUtc: month.EndUtc);
+        var personal = month.Scope == AssistantBudgetScope.Personal;
+        Guid? tenantId = personal ? null : month.OrganizationId;
+        var options = new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc, TenantId: tenantId)
         {
-            SuppressAmbientTenant = month.Scope == AssistantBudgetScope.Personal,
+            SuppressAmbientTenant = personal,
         };
         foreach (var (userId, notice) in recipients.DistinctBy(item => item.Notice.Recipient, StringComparer.OrdinalIgnoreCase))
         {
