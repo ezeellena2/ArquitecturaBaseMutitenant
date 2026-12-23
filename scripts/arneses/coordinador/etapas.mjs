@@ -209,7 +209,10 @@ interfaz('V7C-INTEGRADO','Integración de Accesos y su manual','V7B-INTEGRADO',v
 interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',codigo,[],'v7d-inicio-configuracion','v7d-inicio-configuracion');
 // #63 y #171 integraron Inicio y su manual. El dispositivo físico sigue diferido.
 interfaz('V7D-INTEGRADO','Integración de Inicio y su manual','V7C-INTEGRADO',verificada);
-interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',curso,[],'v7e-identidad-cuenta','v7e-identidad-cuenta');
+interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',codigo,[],'v7e-identidad-cuenta','v7e-identidad-cuenta');
+// #66 y #176 integraron Identidad y cuenta. El control físico sigue diferido.
+interfaz('V7E-INTEGRADO','Integración de Identidad y su manual','V7D-INTEGRADO',verificada);
+interfaz('V7F','WhatsApp, Asistente e integraciones','V7E-INTEGRADO',curso,[],'v7f-comunicaciones','v7f-comunicaciones');
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);
