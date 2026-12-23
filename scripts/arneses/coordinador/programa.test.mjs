@@ -168,6 +168,20 @@ test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de c
   assert.equal(porSpec('docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md'), undefined);
 });
 
+test('V7E exige Inicio integrado y no acredita la prueba física de V7D', () => {
+  const root = 'docs/plans/modernizacion-visual/etapas/v7e-identidad-cuenta/';
+  const plan = root + 'plan.md';
+  const etapa = porPlan(plan);
+  assert.equal(etapa?.id, 'V7E');
+  assert.equal(porSpec(root + 'spec.md')?.id, etapa.id);
+  assert.equal(declaraciones(readFileSync(plan, 'utf8'), etapa.spec, plan).propias, true);
+  assert.deepEqual(etapa.requiere, ['V7D-INTEGRADO']);
+  assert.equal(comprobarPlan(plan), 'V7E');
+  assert.equal(programa.find(f => f.id === 'V7D').estado, 'código listo');
+  const pendientes = programa.map(f => f.id === 'V7D-INTEGRADO' ? { ...f, estado: 'pendiente' } : f);
+  assert.deepEqual(evaluar(pendientes).find(f => f.id === 'V7E').faltan, ['V7D-INTEGRADO']);
+});
+
 test('V7D parte de Accesos integrado sin aprobar la verificación física', () => {
   const raiz = 'docs/plans/modernizacion-visual/etapas/v7d-inicio-configuracion/';
   const plan = raiz + 'plan.md';
@@ -177,8 +191,10 @@ test('V7D parte de Accesos integrado sin aprobar la verificación física', () =
   assert.deepEqual(fase.requiere, ['V7C-INTEGRADO']);
   assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
   assert.equal(comprobarPlan(plan), 'V7D');
-  assert.deepEqual(evaluar(programa.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado:'pendiente'} : f))
-    .find(f => f.id === 'V7D').faltan, ['V7C-INTEGRADO']);
+  const sinAccesos = programa.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado:'pendiente'} : f);
+  assert.throws(() => evaluar(sinAccesos), /V7D-INTEGRADO verificada con requisitos pendientes: V7C-INTEGRADO/);
+  const sinInicio = evaluar(sinAccesos.map(f => f.id === 'V7D-INTEGRADO' ? {...f, estado:'pendiente'} : f));
+  assert.deepEqual(sinInicio.find(f => f.id === 'V7D').faltan, ['V7C-INTEGRADO']);
 });
 
 test('V7C usa el piloto integrado sin dar por hecha la verificación física de Usuarios', () => {
@@ -198,6 +214,6 @@ test('V7C usa el piloto integrado sin dar por hecha la verificación física de 
     .find(f => f.id === 'V7C').faltan, []);
   const sinPiloto = programa.map(f => f.id === 'V7B-INTEGRADO' ? {...f, estado: 'pendiente'} : f);
   assert.throws(() => evaluar(sinPiloto), /V7C-INTEGRADO verificada con requisitos pendientes: V7B-INTEGRADO/);
-  const sinAccesos = evaluar(sinPiloto.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado: 'pendiente'} : f));
+  const sinAccesos = evaluar(sinPiloto.map(f => ['V7C-INTEGRADO', 'V7D-INTEGRADO'].includes(f.id) ? {...f, estado: 'pendiente'} : f));
   assert.deepEqual(sinAccesos.find(f => f.id === 'V7C').faltan, ['V7B-INTEGRADO']);
 });
