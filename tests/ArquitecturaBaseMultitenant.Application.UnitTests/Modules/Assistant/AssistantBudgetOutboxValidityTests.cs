@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -28,10 +30,14 @@ public sealed class AssistantBudgetOutboxValidityTests
     private static readonly DateTime NowUtc = new(2026, 12, 8, 16, 0, 0, DateTimeKind.Utc);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Budget_alert_enqueues_with_account_notices_and_alerts_validity()
+    [Theory]
+    [InlineData(8)]
+    [InlineData(31)]
+    [InlineData(32)]
+    public async Task Budget_alert_enqueues_with_account_notices_and_alerts_validity(int day)
     {
-        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
+        var now = NowUtc.AddDays(day - 8);
+        var clock = new FakeTimeProvider(new DateTimeOffset(now, TimeSpan.Zero));
         var tenantId = Guid.CreateVersion7();
         var startUtc = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
         var month = AssistantBudgetMonth.Create(tenantId, new DateOnly(2026, 12, 1), "UTC", startUtc, startUtc.AddMonths(1));
@@ -80,10 +86,17 @@ public sealed class AssistantBudgetOutboxValidityTests
             InterfaceStub.Of<IUserRepository>([]),
             new UserCultureResolver(catalog),
             tenants,
-            finance,
+            InterfaceStub.Of<ITenantFeatureReader>(new()
+            {
+                [nameof(ITenantFeatureReader.ListAsync)] = _ => Task.FromResult<IReadOnlyList<TenantFeatureRow>>(
+                    [new TenantFeatureRow(AssistantFeature.Key, true, TenantFeatureSource.Manual, null, 1)]),
+            }),
             origin);
         var notifier = new AssistantBudgetNotifier(
-            InterfaceStub.Of<IAssistantBudgetAlertRepository>([]),
+            InterfaceStub.Of<IAssistantBudgetAlertRepository>(new()
+            {
+                [nameof(IAssistantBudgetAlertRepository.TrackDelivery)] = _ => null,
+            }),
             finance,
             notices,
             outbox,
@@ -93,9 +106,17 @@ public sealed class AssistantBudgetOutboxValidityTests
 
         await notifier.EnqueueAsync(alert, Ct);
 
+        if (now >= month.EndUtc)
+        {
+            Assert.Empty(outbox.Options);
+            Assert.Null(alert.EnqueuedAtUtc);
+            Assert.Equal(month.EndUtc, alert.ExpiredAtUtc);
+            return;
+        }
         var option = Assert.Single(outbox.Options);
-        Assert.Equal(NowUtc.AddHours(24), option.DiscardAfterUtc);
-        Assert.Equal(NowUtc, alert.EnqueuedAtUtc);
+        Assert.Equal(tenantId, option.TenantId);
+        Assert.Equal(day == 31 ? month.EndUtc : now.AddHours(24), option.DiscardAfterUtc);
+        Assert.Equal(now, alert.EnqueuedAtUtc);
     }
 
     private sealed class RecordingOutbox : IOutbox

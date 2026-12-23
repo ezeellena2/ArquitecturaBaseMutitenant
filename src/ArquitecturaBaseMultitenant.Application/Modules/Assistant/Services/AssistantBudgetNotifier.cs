@@ -36,14 +36,34 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
     }
     internal async Task EnqueueAsync(AssistantBudgetAlert alert, CancellationToken ct)
     {
-        if (alert.EnqueuedAtUtc is not null) return;
-        var recipients = await notices.BuildAsync(alert, ct);
-        if (recipients.Count == 0) return;
+        if (alert.EnqueuedAtUtc is not null || alert.ExpiredAtUtc is not null) return;
+        var month = await finance.GetMonthAsync(alert.MonthId, ct);
+        if (month is null) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct);
-        var options = new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc);
-        foreach (var (userId, notice) in recipients)
-            outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(await renderer.RenderAsync(notice, ct)), userId, options);
+        if (month.EndUtc <= nowUtc)
+        {
+            alert.Close(month.EndUtc);
+            return;
+        }
+        var recipients = await notices.BuildAsync(alert, month, nowUtc, ct);
+        if (recipients.Count == 0) return;
+        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
+            OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct, capAtUtc: month.EndUtc);
+        var personal = month.Scope == AssistantBudgetScope.Personal;
+        Guid? tenantId = personal ? null : month.OrganizationId;
+        var options = new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc, TenantId: tenantId)
+        {
+            SuppressAmbientTenant = personal,
+        };
+        foreach (var (userId, notice) in recipients.DistinctBy(item => item.Notice.Recipient, StringComparer.OrdinalIgnoreCase))
+        {
+            var email = await renderer.RenderAsync(notice, ct);
+            var messageId = outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(email with
+            {
+                DispatchPolicy = AssistantBudgetDeliveryPolicy.PolicyKey,
+            }), userId, options);
+            alerts.TrackDelivery(alert.Id, messageId, userId, notice.Recipient);
+        }
         alert.MarkEnqueued(nowUtc);
     }
 }

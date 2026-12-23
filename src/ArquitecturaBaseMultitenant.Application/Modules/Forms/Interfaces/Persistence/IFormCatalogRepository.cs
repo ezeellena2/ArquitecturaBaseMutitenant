@@ -14,6 +14,9 @@ public interface IFormCatalogRepository
     /// </summary>
     Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 
+    /// <summary>Después de tomar las fuentes en orden, espera a la primera marca de un escritor anterior.</summary>
+    Task LockForDeletionAsync(Guid catalogId, CancellationToken ct);
+
     /// <summary>
     /// Toma, en una sola llamada a <see cref="LockAsync"/> y por eso siempre en el mismo orden, el bloqueo del catálogo, el de las
     /// fuentes de sus campos activos guardados y el de <paramref name="requestedSourceIds"/>, las que nombra el pedido (E13): dos

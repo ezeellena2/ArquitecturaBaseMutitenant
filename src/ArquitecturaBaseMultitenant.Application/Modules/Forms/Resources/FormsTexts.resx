@@ -16,6 +16,7 @@
   <data name="Forms.Catalog.ValueInvalid.DecimalNumber" xml:space="preserve"><value>Escribí un número.</value></data>
   <data name="Forms.Catalog.ValueInvalid.Date" xml:space="preserve"><value>Escribí una fecha.</value></data>
   <data name="Forms.Catalog.MoveOutOfRange" xml:space="preserve"><value>No se puede mover más.</value></data>
+  <data name="Forms.Catalog.DeletionBlocked" xml:space="preserve"><value>No podés borrar este catálogo.</value></data>
   <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>Ese catálogo no espera aprobación.</value></data>
   <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>Para activarlo, usá «Aprobar y activar».</value></data>
   <data name="Forms.Catalog.Inactive" xml:space="preserve"><value>El catálogo está dado de baja. Reactivalo para cambiar sus opciones.</value></data>

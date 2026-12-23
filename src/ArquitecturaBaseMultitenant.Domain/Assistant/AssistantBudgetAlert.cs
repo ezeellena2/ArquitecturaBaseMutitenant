@@ -16,6 +16,13 @@ public sealed class AssistantBudgetAlert : Entity
     public int Threshold { get; private set; }
     public Money Used { get; private set; } = null!;
     public Money Budget { get; private set; } = null!;
+    public DateTime? ExpiredAtUtc { get; private set; }
+
+    public void Close(DateTime endUtc)
+    {
+        if (EnqueuedAtUtc is null) ExpiredAtUtc ??= endUtc;
+    }
+
     public DateTime? EnqueuedAtUtc { get; private set; }
     public static AssistantBudgetAlert Create(Guid organizationId, Guid monthId, AssistantKeyFunding funding,
         int threshold, Money used, Money budget)

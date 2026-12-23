@@ -49,7 +49,9 @@ Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que s
 
 <AccordionGroup>
   <Accordion title="Los avisos por correo">
-    Al llegar al 80 % y al 100 % del tope del mes sale un correo una sola vez por mes. Con la clave propia lo reciben los Dueños con correo verificado; con la clave de la plataforma, el soporte de la plataforma.
+    Al llegar al 80 % y al 100 % del tope mensual hay un aviso por cada porcentaje. Con la clave propia lo reciben los Dueños activos con correo verificado. Con la clave de la plataforma lo recibe soporte.
+
+    Si falta un destinatario, el aviso puede salir durante ese mes. Al cerrar el mes se vence. Si apagás el Asistente o el destinatario pierde acceso antes del envío, el correo pendiente se cancela.
   </Accordion>
   <Accordion title="Lo intentado cuenta">
     Una consulta cuenta aunque el proveedor no llegue a confirmar la respuesta. Solo vuelve al cupo si venció sin llegar a enviarse al proveedor.
@@ -70,6 +72,10 @@ Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que s
 ## Para probar
 
 En una organización de prueba con la clave propia, poné **Consultas por persona por día** en 2. Hacé dos consultas: después de la segunda tiene que aparecer **Consultas de hoy** con la fecha y la hora en que vuelven. Desde otra organización, la misma cuenta tiene que poder seguir consultando. Volvé el tope a su valor anterior.
+
+En una organización de prueba sin destinatarios habilitados, dejá pendiente el aviso del 80 %. Verificá un correo de Dueño recién al mes siguiente y comprobá que no recibe el aviso del mes anterior.
+
+Dejá un correo del mes en curso en la cola de prueba. Quitale el acceso a ese Dueño antes de reanudar el despacho y comprobá que se cancela el envío a su dirección.
 
 ## Seguí con
 

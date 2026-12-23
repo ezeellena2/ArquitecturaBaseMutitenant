@@ -21,6 +21,19 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
         return context.AcquireAdvisoryLocksAsync(catalogIds.Select(catalogId => LockKey(tenantId, catalogId)), ct);
     }
 
+    public async Task LockForDeletionAsync(Guid catalogId, CancellationToken ct)
+    {
+        await LockWithSourcesAsync(catalogId, [], ct, deletingItems: true);
+        var tenantId = RequireTenant();
+        // FOR UPDATE espera al FOR KEY SHARE de la primera marca. La consulta posterior usa otra
+        // instantánea en READ COMMITTED para ver ese uso aunque la versión no haya cambiado.
+        await context.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM tenant."FormCatalogs"
+            WHERE "TenantId" = {tenantId} AND "Id" = {catalogId}
+            ORDER BY "Id" FOR UPDATE
+            """).ToArrayAsync(ct);
+    }
+
     public async Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct,
         bool deletingItems = false)
     {

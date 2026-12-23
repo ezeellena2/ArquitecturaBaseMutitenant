@@ -11,4 +11,7 @@ public sealed class FormCatalogHistoryKey : ITenantOwned
     public bool IsOption { get; private set; }
     public Guid ReferenceId { get; private set; }
     public Guid CatalogId { get; private set; }
+
+    /// <summary>Revisión local de los escritores al nacer. Nunca se completa retrospectivamente.</summary>
+    public byte[]? CaptureRevision { get; private set; }
 }

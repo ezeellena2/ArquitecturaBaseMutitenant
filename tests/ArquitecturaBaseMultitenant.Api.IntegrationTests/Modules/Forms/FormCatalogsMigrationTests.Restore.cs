@@ -61,6 +61,7 @@ public sealed partial class FormCatalogsMigrationTests
         if (withSuggestion)
         {
             await InTenantAsync(source, tenant, RestoreCreate, unused, ct);
+            Assert.Equal(1L, await RuntimeAsync(source, tenant, Continuous, unused, false, ct));
             await SeedRetiredOptionAsync(source, tenant, option, ct);
         }
         const string suggestion = """
@@ -103,7 +104,13 @@ public sealed partial class FormCatalogsMigrationTests
         Assert.Equal(0L, await InTenantAsync(destination, tenant, RestoreBirths, legacy, ct));
         Assert.Equal(0L, await InTenantAsync(destination, tenant, HistoryCount, legacy, ct));
         Assert.Equal(1L, await InTenantAsync(destination, tenant, HistoryCount, live, ct));
-        if (withSuggestion) Assert.Equal(0L, await InTenantAsync(destination, tenant, HistoryCount, unused, ct));
+        if (withSuggestion)
+        {
+            Assert.Equal(0L, await InTenantAsync(destination, tenant, HistoryCount, unused, ct));
+            Assert.Equal(0L, await RuntimeAsync(destination, tenant, Continuous, unused, false, ct));
+            var copied = await Assert.ThrowsAsync<PostgresException>(() => RuntimeAsync(destination, tenant, DeleteCatalog, unused, false, ct));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, copied.SqlState);
+        }
         var denied = await Assert.ThrowsAsync<PostgresException>(() => InTenantAsync(destination, tenant, DeleteCatalog, legacy, ct));
         Assert.Equal(PostgresErrorCodes.CheckViolation, denied.SqlState);
         var used = await Assert.ThrowsAsync<PostgresException>(() => InTenantAsync(destination, tenant, DeleteCatalog, live, ct));

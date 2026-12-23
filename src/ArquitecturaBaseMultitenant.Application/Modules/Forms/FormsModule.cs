@@ -244,6 +244,7 @@ public static class FormsModule
     private static void AddCatalogs(IServiceCollection services)
     {
         services.AddScoped<IFormCatalogService, FormCatalogService>();
+        services.AddScoped<FormCatalogDeletionAccessGuard>();
         services.AddScoped<IFormCatalogDeletionService, FormCatalogDeletionService>();
         services.AddScoped<FormCatalogCreator>();
         services.AddScoped<FormCatalogItemEditor>();

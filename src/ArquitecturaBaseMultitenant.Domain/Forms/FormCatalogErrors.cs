@@ -51,6 +51,10 @@ public static class FormCatalogErrors
             new Dictionary<string, string[]> { [$"items.{index}.value"] = [ValueInvalidCode + "." + valueType] }, ErrorType.Validation);
     public const string MoveOutOfRangeCode = "Forms.Catalog.MoveOutOfRange";
     public static readonly Error MoveOutOfRange = Error.Conflict(MoveOutOfRangeCode, "It can't move any further.");
+    public const string DeletionBlockedCode = "Forms.Catalog.DeletionBlocked";
+    public static Error DeletionBlocked(string reason) => Error.Conflict(DeletionBlockedCode, "This catalog can't be deleted.",
+        new Dictionary<string, object?> { ["reason"] = reason });
+
     public const string NotProposedCode = "Forms.Catalog.NotProposed";
     public static readonly Error NotProposed = Error.Conflict(NotProposedCode, "That catalog isn't waiting for approval.");
     public const string ApprovalPendingCode = "Forms.Catalog.ApprovalPending";

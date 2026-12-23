@@ -16,6 +16,7 @@
   <data name="Forms.Catalog.ValueInvalid.DecimalNumber" xml:space="preserve"><value>Enter a number.</value></data>
   <data name="Forms.Catalog.ValueInvalid.Date" xml:space="preserve"><value>Enter a date.</value></data>
   <data name="Forms.Catalog.MoveOutOfRange" xml:space="preserve"><value>It can't move any further.</value></data>
+  <data name="Forms.Catalog.DeletionBlocked" xml:space="preserve"><value>This catalog can't be deleted.</value></data>
   <data name="Forms.Catalog.NotProposed" xml:space="preserve"><value>That catalog isn't waiting for approval.</value></data>
   <data name="Forms.Catalog.ApprovalPending" xml:space="preserve"><value>To activate it, use “Approve and activate”.</value></data>
   <data name="Forms.Catalog.Inactive" xml:space="preserve"><value>The catalog is deactivated. Reactivate it to change its options.</value></data>

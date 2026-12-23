@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using Microsoft.Extensions.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -9,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// Trabajo recurrente de Hangfire que reintenta alertas de presupuesto del Asistente pendientes de destinatario
 /// (KAN-415, ADR 0076 §5).
 /// </summary>
-internal sealed class AssistantBudgetAlertJob(IServiceScopeFactory scopes) : IScheduledJob
+internal sealed partial class AssistantBudgetAlertJob(IServiceScopeFactory scopes, TimeProvider clock, ILogger<AssistantBudgetAlertJob> logger) : IScheduledJob
 {
     public static string Id => "assistant.budget-alerts";
 
@@ -17,11 +19,36 @@ internal sealed class AssistantBudgetAlertJob(IServiceScopeFactory scopes) : ISc
 
     public async Task RunAsync(CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var pending = await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertRepository>().ListPendingAsync(ct);
-        foreach (var id in pending)
+        const int pageSize = 100;
+        Guid? after = null;
+        async Task<bool> PageAsync(CancellationToken token)
         {
-            await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(id, ct);
+            await using var scope = scopes.CreateAsyncScope();
+            var pending = await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertRepository>()
+                .ListPendingAsync(clock.GetUtcNow().UtcDateTime, after, pageSize, token);
+            foreach (var id in pending)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    await using var item = scopes.CreateAsyncScope();
+                    var result = await item.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(id, token);
+                    if (result.IsFailure) LogPending(logger, id);
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    LogPending(logger, id);
+                }
+                after = id;
+            }
+            return pending.Count == pageSize;
         }
+        if (!await CleanupDrain.RunAsync(clock, [PageAsync], ct)) LogPartial(logger);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Budget alert {AlertId} remains pending")]
+    private static partial void LogPending(ILogger logger, Guid alertId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Budget reconciliation incomplete")]
+    private static partial void LogPartial(ILogger logger);
 }
