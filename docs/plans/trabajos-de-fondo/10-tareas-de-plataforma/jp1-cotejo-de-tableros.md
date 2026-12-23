@@ -1,6 +1,8 @@
 # JP1 · Qué cambia en cada tarea de Plataforma
 
-**Estado:** insumo · 2026-12-22 · Decisión 319 · se retira cuando se validen las diferencias en las vistas de escritorio y teléfono y se incorporen a la verificación de la etapa. Las vistas nuevas siguen pendientes de aprobación.
+**Estado:** insumo · 2026-12-23 · Decisión 319 · se retira cuando se incorporen las diferencias aprobadas a la verificación de la etapa.
+
+Ezequiel aprobó el 23/12/2026 las [13 parejas de JP1 en Genérico](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/pull/55) para escritorio y teléfono. Incluyen D57–D64, dos variantes de D21, D23, G088 y F061. En el front se conservan las fuentes en `docs/design/estudio/JP1-Tareas/` y los recorridos en `docs/design/recorridos/jp1-escritorio.json` y `docs/design/recorridos/jp1-telefono.json`. La aprobación se limita al diseño presentado. La implementación y sus pruebas siguen pendientes.
 
 La numeración corresponde a las [fichas](plan.md#jobs), no a la posición del [inventario](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). La ficha 4 incluye el 5. El inventario muestra 15 antes de 14. El calendario del 10 mixto no se hereda para sus comentarios. Las condiciones de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea) prevalecen sobre los ejemplos.
 
