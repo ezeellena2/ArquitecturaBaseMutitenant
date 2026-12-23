@@ -8,12 +8,12 @@ _Fecha de origen · 2026-12-18_
 
 ## Forma de trabajo
 
-JP0–JP7 desglosan la misma entrega de E10. La implementación local espera H01 → K1 y el cotejo de JP1 con los tableros. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
+JP0–JP7 desglosan la misma entrega de E10. Con el diseño de JP1 aprobado, el contrato de JP2 espera H01 → K1. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
 
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo actual](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). Cotejar altas y bajas al comenzar. | Revisión estática |
-| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Falta validar los ajustes visuales. | ½–1 día |
+| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Aprobadas las 13 parejas de escritorio y teléfono en Genérico el 23/12/2026. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
 | JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
