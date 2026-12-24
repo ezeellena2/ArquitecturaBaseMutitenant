@@ -41,11 +41,19 @@ public sealed class PlatformAssistantOperationsController(IAssistantOperationsSe
     public async Task<IActionResult> Update([FromBody] UpdateAssistantOperationsHttpRequest request, CancellationToken ct) =>
         (await service.UpdateAsync(new UpdateAssistantOperationsRequest
         {
-            Version = request.Version, AuthoringModelId = request.AuthoringModelId, ChannelModelId = request.ChannelModelId,
-            DocumentModelId = request.DocumentModelId, SpeechModel = request.SpeechModel,
-            TurnTimeoutSeconds = request.TurnTimeoutSeconds, ProviderTimeoutSeconds = request.ProviderTimeoutSeconds,
-            UploadConcurrencyLimit = request.UploadConcurrencyLimit, UploadQueueLimit = request.UploadQueueLimit,
-            UploadQueuePerOrganization = request.UploadQueuePerOrganization, UploadBodyTimeoutSeconds = request.UploadBodyTimeoutSeconds,
-            SpeechKeyAction = request.SpeechKeyAction, SpeechApiKey = request.SpeechApiKey, Reason = request.Reason,
+            Version = request.Version,
+            AuthoringModelId = request.AuthoringModelId,
+            ChannelModelId = request.ChannelModelId,
+            DocumentModelId = request.DocumentModelId,
+            SpeechModel = request.SpeechModel,
+            TurnTimeoutSeconds = request.TurnTimeoutSeconds,
+            ProviderTimeoutSeconds = request.ProviderTimeoutSeconds,
+            UploadConcurrencyLimit = request.UploadConcurrencyLimit,
+            UploadQueueLimit = request.UploadQueueLimit,
+            UploadQueuePerOrganization = request.UploadQueuePerOrganization,
+            UploadBodyTimeoutSeconds = request.UploadBodyTimeoutSeconds,
+            SpeechKeyAction = request.SpeechKeyAction,
+            SpeechApiKey = request.SpeechApiKey,
+            Reason = request.Reason,
         }, ct)).ToActionResult(this);
 }

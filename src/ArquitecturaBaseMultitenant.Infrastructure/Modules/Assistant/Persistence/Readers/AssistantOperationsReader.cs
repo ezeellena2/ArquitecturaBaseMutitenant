@@ -32,12 +32,18 @@ internal sealed class AssistantOperationsReader(ApplicationDbContext context, IA
         var fallback = row?.HasSpeechKeyOverride != true && !string.IsNullOrWhiteSpace(startupKey);
         return new AssistantOperationsResponse
         {
-            Version = row?.Version ?? 0, AuthoringModelId = policy.AuthoringModelId, ChannelModelId = policy.ChannelModelId,
+            Version = row?.Version ?? 0,
+            AuthoringModelId = policy.AuthoringModelId,
+            ChannelModelId = policy.ChannelModelId,
             HasStoredPolicy = row?.Operations is not null,
-            DocumentModelId = policy.DocumentModelId, SpeechModel = policy.SpeechModel,
-            TurnTimeoutSeconds = policy.TurnTimeoutSeconds, ProviderTimeoutSeconds = policy.ProviderTimeoutSeconds,
-            UploadConcurrencyLimit = policy.UploadConcurrencyLimit, UploadQueueLimit = policy.UploadQueueLimit,
-            UploadQueuePerOrganization = policy.UploadQueuePerOrganization, UploadBodyTimeoutSeconds = policy.UploadBodyTimeoutSeconds,
+            DocumentModelId = policy.DocumentModelId,
+            SpeechModel = policy.SpeechModel,
+            TurnTimeoutSeconds = policy.TurnTimeoutSeconds,
+            ProviderTimeoutSeconds = policy.ProviderTimeoutSeconds,
+            UploadConcurrencyLimit = policy.UploadConcurrencyLimit,
+            UploadQueueLimit = policy.UploadQueueLimit,
+            UploadQueuePerOrganization = policy.UploadQueuePerOrganization,
+            UploadBodyTimeoutSeconds = policy.UploadBodyTimeoutSeconds,
             HasSpeechKey = row?.EncryptedSpeechApiKey is not null || fallback,
             MaskedSpeechKeySuffix = fallback ? startupKey![^Math.Min(4, startupKey!.Length)..] : row?.MaskedSpeechKeySuffix,
         };
@@ -55,9 +61,12 @@ internal sealed class AssistantOperationsReader(ApplicationDbContext context, IA
             AuthoringModelId = existing.SingleOrDefault(model => model.ProviderModelId == options.Authoring.ProviderModelId)?.Id,
             ChannelModelId = existing.SingleOrDefault(model => model.ProviderModelId == options.Channel.ProviderModelId)?.Id,
             DocumentModelId = existing.SingleOrDefault(model => model.ProviderModelId == options.Documents.ProviderModelId)?.Id,
-            SpeechModel = speech.Value.Model, TurnTimeoutSeconds = (int)options.TurnTimeout.TotalSeconds,
-            ProviderTimeoutSeconds = (int)options.ProviderTimeout.TotalSeconds, UploadConcurrencyLimit = options.Uploads.ConcurrencyLimit,
-            UploadQueueLimit = options.Uploads.QueueLimit, UploadQueuePerOrganization = options.Uploads.QueuePerOrganization,
+            SpeechModel = speech.Value.Model,
+            TurnTimeoutSeconds = (int)options.TurnTimeout.TotalSeconds,
+            ProviderTimeoutSeconds = (int)options.ProviderTimeout.TotalSeconds,
+            UploadConcurrencyLimit = options.Uploads.ConcurrencyLimit,
+            UploadQueueLimit = options.Uploads.QueueLimit,
+            UploadQueuePerOrganization = options.Uploads.QueuePerOrganization,
             UploadBodyTimeoutSeconds = (int)options.Uploads.BodyTimeout.TotalSeconds,
         };
     }

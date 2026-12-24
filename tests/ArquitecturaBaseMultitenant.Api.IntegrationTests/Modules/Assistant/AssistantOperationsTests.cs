@@ -136,11 +136,18 @@ public sealed class AssistantOperationsTests
 
     private static UpdateAssistantOperationsRequest Body(AssistantOperationsResponse value) => new()
     {
-        Version = value.Version, AuthoringModelId = value.AuthoringModelId, ChannelModelId = value.ChannelModelId,
-        DocumentModelId = value.DocumentModelId, SpeechModel = value.SpeechModel,
-        TurnTimeoutSeconds = value.TurnTimeoutSeconds, ProviderTimeoutSeconds = value.ProviderTimeoutSeconds,
-        UploadConcurrencyLimit = value.UploadConcurrencyLimit, UploadQueueLimit = value.UploadQueueLimit,
-        UploadQueuePerOrganization = value.UploadQueuePerOrganization, UploadBodyTimeoutSeconds = value.UploadBodyTimeoutSeconds,
-        SpeechKeyAction = AssistantKeyAction.Keep, Reason = "Verify live assistant operations",
+        Version = value.Version,
+        AuthoringModelId = value.AuthoringModelId,
+        ChannelModelId = value.ChannelModelId,
+        DocumentModelId = value.DocumentModelId,
+        SpeechModel = value.SpeechModel,
+        TurnTimeoutSeconds = value.TurnTimeoutSeconds,
+        ProviderTimeoutSeconds = value.ProviderTimeoutSeconds,
+        UploadConcurrencyLimit = value.UploadConcurrencyLimit,
+        UploadQueueLimit = value.UploadQueueLimit,
+        UploadQueuePerOrganization = value.UploadQueuePerOrganization,
+        UploadBodyTimeoutSeconds = value.UploadBodyTimeoutSeconds,
+        SpeechKeyAction = AssistantKeyAction.Keep,
+        Reason = "Verify live assistant operations",
     };
 }

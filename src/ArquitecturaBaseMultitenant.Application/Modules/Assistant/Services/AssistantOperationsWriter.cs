@@ -14,31 +14,54 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
     internal async Task<Result> UpdateAsync(UpdateAssistantOperationsRequest request, CancellationToken token)
     {
         var row = await repository.GetPlatformAsync(request.Version!.Value, token);
-        var catalog = await models.ListAllAsync(token);
-        var selected = new[] { request.AuthoringModelId, request.ChannelModelId, request.DocumentModelId };
-        foreach (var id in selected.Where(id => id.HasValue))
-        {
-            var model = catalog.SingleOrDefault(model => model.Id == id);
-            if (model is null || !AssistantModelCompatibilityPolicy.IsCompatible(model)) return Result.Failure(AssistantErrors.ModelNotAllowed);
-            if (id == request.AuthoringModelId && model.Technical!.MaxOutputTokens < AssistantTechnicalLimits.AuthoringMaxOutputTokens)
-                return Result.Failure(AssistantErrors.ModelNotAllowed);
-        }
-        if (!catalog.Any(model => model.IsActive && model.Provider == AssistantProvider.OpenAI
-            && model.ProviderModelId == request.SpeechModel && model.Technical is { SupportsText: false }))
-            return Result.Failure(AssistantErrors.ModelNotAllowed);
+        if (!AllowsModels(await models.ListAllAsync(token), request)) return Result.Failure(AssistantErrors.ModelNotAllowed);
 
         var created = row is null;
         row ??= AssistantPlatformSettings.Create(false,
             new Money(0m, CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value));
         // Con la fila tomada, lo vigente antes del cambio: lo guardado o, la primera vez, lo de arranque.
         var previous = await reader.ReadAsync(token);
-        var policy = new AssistantOperationPolicy
+        var policy = ToPolicy(request);
+        row.UpdateOperations(policy);
+        if (request.SpeechKeyAction == AssistantKeyAction.Replace)
         {
-            AuthoringModelId = request.AuthoringModelId, ChannelModelId = request.ChannelModelId, DocumentModelId = request.DocumentModelId,
-            SpeechModel = request.SpeechModel!, TurnTimeoutSeconds = request.TurnTimeoutSeconds, ProviderTimeoutSeconds = request.ProviderTimeoutSeconds,
-            UploadConcurrencyLimit = request.UploadConcurrencyLimit, UploadQueueLimit = request.UploadQueueLimit,
-            UploadQueuePerOrganization = request.UploadQueuePerOrganization, UploadBodyTimeoutSeconds = request.UploadBodyTimeoutSeconds,
-        };
+            var key = request.SpeechApiKey!;
+            row.ReplaceSpeechKey(protector.ProtectSpeech(key), key[^Math.Min(4, key.Length)..]);
+        }
+        else if (request.SpeechKeyAction == AssistantKeyAction.Clear) row.ReplaceSpeechKey(null, null);
+        if (created) repository.Add(row); else repository.MarkUpdated(row);
+        audit.RecordGlobal(request.Reason!, DescribeChanges(previous, policy, request.SpeechKeyAction != AssistantKeyAction.Keep));
+        return Result.Success();
+    }
+
+    private static bool AllowsModels(IReadOnlyList<AssistantModelPriceResponse> catalog, UpdateAssistantOperationsRequest request)
+    {
+        foreach (var id in new[] { request.AuthoringModelId, request.ChannelModelId, request.DocumentModelId }.Where(id => id.HasValue))
+        {
+            var model = catalog.SingleOrDefault(model => model.Id == id);
+            if (model is null || !AssistantModelCompatibilityPolicy.IsCompatible(model)) return false;
+            if (id == request.AuthoringModelId && model.Technical!.MaxOutputTokens < AssistantTechnicalLimits.AuthoringMaxOutputTokens) return false;
+        }
+        return catalog.Any(model => model.IsActive && model.Provider == AssistantProvider.OpenAI
+            && model.ProviderModelId == request.SpeechModel && model.Technical is { SupportsText: false });
+    }
+
+    private static AssistantOperationPolicy ToPolicy(UpdateAssistantOperationsRequest request) => new()
+    {
+        AuthoringModelId = request.AuthoringModelId,
+        ChannelModelId = request.ChannelModelId,
+        DocumentModelId = request.DocumentModelId,
+        SpeechModel = request.SpeechModel!,
+        TurnTimeoutSeconds = request.TurnTimeoutSeconds,
+        ProviderTimeoutSeconds = request.ProviderTimeoutSeconds,
+        UploadConcurrencyLimit = request.UploadConcurrencyLimit,
+        UploadQueueLimit = request.UploadQueueLimit,
+        UploadQueuePerOrganization = request.UploadQueuePerOrganization,
+        UploadBodyTimeoutSeconds = request.UploadBodyTimeoutSeconds,
+    };
+
+    private static SecurityEventChanges DescribeChanges(AssistantOperationsResponse previous, AssistantOperationPolicy policy, bool keyChanged)
+    {
         var changes = new SecurityEventChanges();
         changes.AddCount("assistant.turnTimeoutSeconds", previous.TurnTimeoutSeconds, policy.TurnTimeoutSeconds);
         changes.AddCount("assistant.providerTimeoutSeconds", previous.ProviderTimeoutSeconds, policy.ProviderTimeoutSeconds);
@@ -50,16 +73,7 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
             || previous.ChannelModelId != policy.ChannelModelId || previous.DocumentModelId != policy.DocumentModelId || previous.SpeechModel != policy.SpeechModel);
         // El primer guardado prende las tareas que venían sin modelo de arranque: queda dicho aunque los modelos no cambien.
         changes.AddBoolean("assistant.operationsInForce", previous.HasStoredPolicy, true);
-        changes.AddBoolean("assistant.speechKeyChanged", false, request.SpeechKeyAction != AssistantKeyAction.Keep);
-        row.UpdateOperations(policy);
-        if (request.SpeechKeyAction == AssistantKeyAction.Replace)
-        {
-            var key = request.SpeechApiKey!;
-            row.ReplaceSpeechKey(protector.ProtectSpeech(key), key[^Math.Min(4, key.Length)..]);
-        }
-        else if (request.SpeechKeyAction == AssistantKeyAction.Clear) row.ReplaceSpeechKey(null, null);
-        if (created) repository.Add(row); else repository.MarkUpdated(row);
-        audit.RecordGlobal(request.Reason!, changes);
-        return Result.Success();
+        changes.AddBoolean("assistant.speechKeyChanged", false, keyChanged);
+        return changes;
     }
 }

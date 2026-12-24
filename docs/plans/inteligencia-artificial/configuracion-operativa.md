@@ -1,6 +1,6 @@
 # Configuración operativa del Asistente
 
-**Estado:** en curso · falta la aprobación visual de «Funcionamiento».
+**Estado:** en curso · pantalla aprobada el 2026-12-24; falta decidir si se avisa que un modelo no está evaluado.
 
 Pedido: administrar proveedores, modelos y ajustes operativos desde Plataforma sin desplegar por cada cambio. Los tiempos de coordinación quedan internos. La configuración propia de Anthropic de cada organización conserva su dueño y permisos.
 
@@ -38,6 +38,6 @@ Campos: `authoringModelId`, `channelModelId`, `documentModelId` (IDs del catálo
 | Contrato y alcance | Definidos |
 | Persistencia, lectura dinámica y credencial | Implementadas; migración aditiva y pruebas con base aislada |
 | Primer guardado sin cambio de conducta, clave ilegible y topes de espera | Implementados con sus pruebas |
-| Pantalla de escritorio y teléfono | Implementada con el rediseño V2G; pendiente de aprobación visual |
+| Pantalla de escritorio y teléfono | Implementada con el rediseño V2G; «Funcionamiento» aprobada por Ezequiel el 2026-12-24 |
 
 Compilación de la solución sin advertencias y build del front correctos. Una prueba adicional de concurrencia del front comprueba que guardar Funcionamiento no adelante la revisión de General si sus datos vienen de una lectura distinta. Ambas pestañas invalidan su lectura relacionada al guardar. La versión de instalación requiere aplicar la migración una vez; las modificaciones posteriores se hacen desde pantalla. No se desplegó a Azure ni se probaron proveedores reales.

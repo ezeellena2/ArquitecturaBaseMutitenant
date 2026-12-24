@@ -73,8 +73,15 @@ public sealed class AssistantOperationsTests
 
     private static UpdateAssistantOperationsRequest Valid() => new()
     {
-        Version = 0, SpeechModel = "gpt-4o-mini-transcribe", TurnTimeoutSeconds = 180, ProviderTimeoutSeconds = 30,
-        UploadConcurrencyLimit = 4, UploadQueueLimit = 8, UploadQueuePerOrganization = 2, UploadBodyTimeoutSeconds = 120,
-        SpeechKeyAction = AssistantKeyAction.Keep, Reason = "Test operational policy",
+        Version = 0,
+        SpeechModel = "gpt-4o-mini-transcribe",
+        TurnTimeoutSeconds = 180,
+        ProviderTimeoutSeconds = 30,
+        UploadConcurrencyLimit = 4,
+        UploadQueueLimit = 8,
+        UploadQueuePerOrganization = 2,
+        UploadBodyTimeoutSeconds = 120,
+        SpeechKeyAction = AssistantKeyAction.Keep,
+        Reason = "Test operational policy",
     };
 }
