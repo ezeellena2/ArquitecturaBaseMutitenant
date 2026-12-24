@@ -40,6 +40,7 @@ internal sealed class AssistantNewKeyRateLimitFilter(IRateLimitService rateLimit
     {
         UpdatePlatformAssistantSettingsHttpRequest platform => platform.KeyAction == AssistantKeyAction.Replace,
         UpdateOrganizationAssistantSettingsHttpRequest organization => organization.KeyAction == AssistantKeyAction.Replace,
+        UpdateAssistantOperationsHttpRequest operations => operations.SpeechKeyAction == AssistantKeyAction.Replace,
         _ => false,
     };
 }

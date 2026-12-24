@@ -150425,6 +150425,930 @@
         "x-recent-authentication": true
       }
     },
+    "/api/platform/assistant/operations": {
+      "get": {
+        "tags": [
+          "Assistant Platform management"
+        ],
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOperationsResponse"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "version": 1,
+                      "authoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "hasStoredPolicy": false,
+                      "channelModelId": "10000000-0000-0000-0000-000000000001",
+                      "documentModelId": "10000000-0000-0000-0000-000000000001",
+                      "speechModel": "example",
+                      "hasSpeechKey": false,
+                      "maskedSpeechKeySuffix": "example",
+                      "isSpeechKeyUnreadable": false,
+                      "evaluatedAuthoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedChannelModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedDocumentModelId": "10000000-0000-0000-0000-000000000001",
+                      "turnTimeoutSeconds": 1,
+                      "providerTimeoutSeconds": 1,
+                      "uploadConcurrencyLimit": 1,
+                      "uploadQueueLimit": 1,
+                      "uploadQueuePerOrganization": 1,
+                      "uploadBodyTimeoutSeconds": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.assistant.configure"
+        ],
+        "x-module-gate": "installed-management"
+      },
+      "put": {
+        "tags": [
+          "Assistant Platform management"
+        ],
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAssistantOperationsHttpRequest"
+              },
+              "examples": {
+                "request": {
+                  "value": {
+                    "title": "Personas activas",
+                    "isSaved": true,
+                    "version": 1
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAssistantOperationsHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAssistantOperationsHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOperationsResponse"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "version": 1,
+                      "authoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "hasStoredPolicy": false,
+                      "channelModelId": "10000000-0000-0000-0000-000000000001",
+                      "documentModelId": "10000000-0000-0000-0000-000000000001",
+                      "speechModel": "example",
+                      "hasSpeechKey": false,
+                      "maskedSpeechKeySuffix": "example",
+                      "isSpeechKeyUnreadable": false,
+                      "evaluatedAuthoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedChannelModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedDocumentModelId": "10000000-0000-0000-0000-000000000001",
+                      "turnTimeoutSeconds": 1,
+                      "providerTimeoutSeconds": 1,
+                      "uploadConcurrencyLimit": 1,
+                      "uploadQueueLimit": 1,
+                      "uploadQueuePerOrganization": 1,
+                      "uploadBodyTimeoutSeconds": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; Assistant.Model.NotAllowed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Completá este campo.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "reason": [
+                          "Completá este campo."
+                        ]
+                      }
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Complete this field.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "reason": [
+                          "Complete this field."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Model.NotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Elegí un modelo habilitado.",
+                      "code": "Assistant.Model.NotAllowed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "modelId": [
+                          "Elegí un modelo habilitado."
+                        ]
+                      }
+                    }
+                  },
+                  "Assistant.Model.NotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Choose an enabled model.",
+                      "code": "Assistant.Model.NotAllowed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "modelId": [
+                          "Choose an enabled model."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 400,
+            "code": "Assistant.Model.NotAllowed",
+            "field": "modelId",
+            "es": "Elegí un modelo habilitado.",
+            "en": "Choose an enabled model."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "version",
+            "es": "La versión es obligatoria.",
+            "en": "The version is required."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "authoringModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "channelModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "documentModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechModel",
+            "es": "Completá este campo.",
+            "en": "Complete this field."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechModel",
+            "es": "Elegí un modelo de transcripción que informe su consumo en tokens, como gpt-4o-transcribe o gpt-4o-mini-transcribe.",
+            "en": "Choose a transcription model that reports its usage in tokens, such as gpt-4o-transcribe or gpt-4o-mini-transcribe."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "turnTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "providerTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadConcurrencyLimit",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadQueueLimit",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadQueuePerOrganization",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadBodyTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechKeyAction",
+            "es": "Elegí una opción válida.",
+            "en": "Choose a valid option."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "La clave solo se envía al reemplazarla.",
+            "en": "Only send the key when replacing it."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "La clave es demasiado larga.",
+            "en": "The key is too long."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "Pegá la clave completa, sin espacios.",
+            "en": "Paste the full key, without spaces."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "reason",
+            "es": "Completá este campo.",
+            "en": "Complete this field."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.assistant.configure"
+        ],
+        "x-module-gate": "installed-management",
+        "x-recent-authentication": true
+      }
+    },
     "/api/platform/tenants/{tenantId}/assistant/policy": {
       "get": {
         "tags": [
@@ -187087,6 +188011,105 @@
           }
         }
       },
+      "AssistantOperationsResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer",
+            "format": "uint32"
+          },
+          "authoringModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "hasStoredPolicy": {
+            "type": "boolean",
+            "description": "Alguien guardó Funcionamiento. Hasta entonces, una tarea sin modelo de arranque sigue apagada; desde ahí, null toma el modelo general."
+          },
+          "channelModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "documentModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "speechModel": {
+            "type": "string"
+          },
+          "hasSpeechKey": {
+            "type": "boolean"
+          },
+          "maskedSpeechKeySuffix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSpeechKeyUnreadable": {
+            "type": "boolean",
+            "description": "La clave guardada no se puede descifrar en esta copia: hay que reemplazarla. Solo lo mira la pantalla."
+          },
+          "evaluatedAuthoringModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El modelo que pasó los casos de evaluación de cada tarea, según el arranque. Elegir otro se permite; la pantalla lo avisa.",
+            "format": "uuid"
+          },
+          "evaluatedChannelModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "evaluatedDocumentModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "turnTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "providerTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadConcurrencyLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadQueueLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadQueuePerOrganization": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadBodyTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Lectura inmutable de la política vigente; nunca incluye una clave."
+      },
       "AssistantOrganizationRowResponse": {
         "required": [
           "id",
@@ -211841,6 +212864,109 @@
           },
           "technical": {
             "$ref": "#/components/schemas/AssistantModelTechnicalHttpRequest"
+          }
+        }
+      },
+      "UpdateAssistantOperationsHttpRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "authoringModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "channelModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "documentModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "speechModel": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "turnTimeoutSeconds": {
+            "maximum": 900,
+            "minimum": 30,
+            "type": "integer",
+            "format": "int32"
+          },
+          "providerTimeoutSeconds": {
+            "maximum": 300,
+            "minimum": 5,
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadConcurrencyLimit": {
+            "maximum": 32,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadQueueLimit": {
+            "maximum": 128,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadQueuePerOrganization": {
+            "maximum": 32,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadBodyTimeoutSeconds": {
+            "maximum": 300,
+            "minimum": 15,
+            "type": "integer",
+            "format": "int32"
+          },
+          "speechKeyAction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantKeyAction"
+              }
+            ]
+          },
+          "speechApiKey": {
+            "maxLength": 4000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "writeOnly": true
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

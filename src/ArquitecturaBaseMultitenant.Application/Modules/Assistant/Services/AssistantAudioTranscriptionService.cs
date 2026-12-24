@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantAudioTranscriptionService(IAssistantAudioRepository audio, IAssistantAudioAttemptService attempt,
     AssistantAudioInputResolver input, IAssistantSpeechClient client, IExclusiveSlots slots, ITenantContext tenant,
-    IOptions<AssistantOptions> options, TimeProvider clock, ILogger<AssistantAudioTranscriptionService> logger)
+    IOptions<AssistantOptions> options, TimeProvider clock, ILogger<AssistantAudioTranscriptionService> logger, IAssistantOperationsReader? operations = null)
     : IAssistantAudioTranscriptionService
 {
     public Task<Result> ConsumeAsync(TranscribeAssistantAudio message, CancellationToken ct) =>
@@ -54,7 +54,9 @@ internal sealed class AssistantAudioTranscriptionService(IAssistantAudioReposito
         try
         {
             var remaining = row.DeadlineAtUtc - clock.GetUtcNow().UtcDateTime;
-            if (remaining > options.Value.TurnTimeout) remaining = options.Value.TurnTimeout;
+            var timeout = operations is null ? options.Value.TurnTimeout
+                : TimeSpan.FromSeconds((await operations.ReadAsync(ct)).TurnTimeoutSeconds);
+            if (remaining > timeout) remaining = timeout;
             using var deadline = new CancellationTokenSource(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, clock);
             using var call = CancellationTokenSource.CreateLinkedTokenSource(lease.Token, deadline.Token);
             call.Token.ThrowIfCancellationRequested();

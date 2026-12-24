@@ -84,8 +84,8 @@ internal sealed partial class AssistantContractContributor
         if (method == HttpMethod.Post && path.EndsWith("/messages", StringComparison.Ordinal))
             list.Add(HttpContractDocumentation.CoreError(403, AccessErrors.WrongCode));
         foreach (var error in ModuleErrors)
-            if (IsAudio(path) ? AppliesToAudio(error.Code, method) : Applies(error.Code, path, method)) list.Add(error);
-        foreach (var (field, key) in ValidationFields(path, method))
+            if (IsAudio(path) ? AppliesToAudio(error.Code, method) : IsOperations(path) ? AppliesToOperations(error.Code, method) : Applies(error.Code, path, method)) list.Add(error);
+        foreach (var (field, key) in IsOperations(path) ? OperationsFields(method) : ValidationFields(path, method))
             list.Add(new HttpContractError(400, "Validation.Failed", field, Resource("Assistant.Validation." + key, "es"), Resource("Assistant.Validation." + key, "en")));
         return list;
     }
@@ -171,6 +171,7 @@ internal sealed partial class AssistantContractContributor
     private static string Description(string path, HttpMethod method)
     {
         if (IsProposal(path)) return ProposalDescription(path);
+        if (IsOperations(path)) return OperationsDescription;
         if (IsAudio(path)) return method == HttpMethod.Post
             ? "Recibe una grabación para transcribirla con el cupo de IA de la organización. El mismo requestId y los mismos bytes reutilizan la transcripción."
             : "Lee el estado o el archivo privado de una grabación de quien pide, en la misma organización.";

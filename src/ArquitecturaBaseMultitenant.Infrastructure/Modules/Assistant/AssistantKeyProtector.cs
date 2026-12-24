@@ -9,8 +9,25 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
-internal sealed class AssistantKeyProtector(IDataProtectionProvider provider, ITenantContext tenant, ICurrentUser user) : IAssistantKeyProtector
+internal sealed class AssistantKeyProtector(IDataProtectionProvider provider, ITenantContext tenant, ICurrentUser user) : IAssistantKeyProtector, IAssistantSpeechKeyProtector
 {
+    internal const string SpeechPurpose = "ArquitecturaBaseMultitenant.Assistant.SpeechKey.v1";
+    public byte[] ProtectSpeech(string key)
+    {
+        if (user.Access != Access.Platform || user.UserId is null) throw new InvalidOperationException("Speech key writes require an operator.");
+        return Protect(key, provider.CreateProtector(SpeechPurpose));
+    }
+    public string UnprotectSpeech(byte[] ciphertext)
+    {
+        if (user.UserId is null && tenant.TenantKind != TenantKind.Business)
+            throw new InvalidOperationException("Speech keys require an execution identity.");
+        return Unprotect(ciphertext, provider.CreateProtector(SpeechPurpose));
+    }
+    public bool CanUnprotectSpeech(byte[] ciphertext)
+    {
+        if (user.Access != Access.Platform || user.UserId is null) throw new InvalidOperationException("Speech key checks require an operator.");
+        return CanUnprotect(ciphertext, provider.CreateProtector(SpeechPurpose));
+    }
     internal const string PlatformPurpose = "ArquitecturaBaseMultitenant.Assistant.PlatformKey.v1";
     internal const string OrganizationPurpose = "ArquitecturaBaseMultitenant.Assistant.OrganizationKey.v1";
     public byte[] ProtectPlatform(string key)

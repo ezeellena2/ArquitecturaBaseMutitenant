@@ -14,6 +14,7 @@ public sealed class AssistantContractTests
             var operations = paths.Where(path => path.Key.StartsWith($"/api/{side}/assistant", StringComparison.Ordinal)
                 && !path.Key.Contains("/settings", StringComparison.Ordinal)
                 && !path.Key.Contains("/usage", StringComparison.Ordinal)
+                && !path.Key.Contains("/operations", StringComparison.Ordinal)
                 && !path.Key.Contains("/models", StringComparison.Ordinal))
                 .Sum(path => path.Value!.AsObject().Count(operation => operation.Key is "get" or "post" or "put" or "delete"));
             // Empresa suma las rutas de propuestas, reportes y grabaciones privadas de Inicio.
@@ -42,6 +43,22 @@ public sealed class AssistantContractTests
             Assert.NotNull(schemas[name]!["properties"]!["maskedKeySuffix"]);
         }
         Assert.True(schemas["UpdatePlatformAssistantSettingsHttpRequest"]!["properties"]!["apiKey"]!["writeOnly"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Operational_settings_expose_a_version_and_only_write_the_transcription_credential()
+    {
+        var document = JsonNode.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")))!;
+        var path = document["paths"]!["/api/platform/assistant/operations"]!;
+        Assert.NotNull(path["get"]!["responses"]!["200"]);
+        Assert.NotNull(path["put"]!["responses"]!["409"]);
+        var schemas = document["components"]!["schemas"]!;
+        var read = schemas["AssistantOperationsResponse"]!["properties"]!;
+        Assert.NotNull(read["version"]);
+        Assert.NotNull(read["hasSpeechKey"]);
+        Assert.Null(read["speechApiKey"]);
+        Assert.Null(read["encryptedSpeechApiKey"]);
+        Assert.True(schemas["UpdateAssistantOperationsHttpRequest"]!["properties"]!["speechApiKey"]!["writeOnly"]!.GetValue<bool>());
     }
 
     private static bool IsHomeAssistantPath(string path) => path.StartsWith("/api/me/assistant/", StringComparison.Ordinal)

@@ -40,10 +40,10 @@ internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader sett
             return AssistantErrors.ProviderUnsupportedProvider;
         var effort = organization?.Effort ?? platform.Effort;
         var available = await models.ListAllAsync(cancellationToken);
-        var model = authoringRequested ? available.SingleOrDefault(value => authoring.IsQualified(value, effort))
+        var operational = await authoring.ReadOperationsAsync(cancellationToken);
+        var model = authoringRequested ? available.SingleOrDefault(value => MatchesAuthoring(value, effort, operational, modelId))
             : available.SingleOrDefault(value => value.Id == modelId);
-        if (model is null || !AssistantModelCompatibilityPolicy.Supports(model, effort)
-            || mode == AssistantMode.PlatformKey && !platform.AllowedModelIds.Contains(model.Id))
+        if (!CanUseModel(model, effort, mode, platform.AllowedModelIds, operational, authoringRequested))
             return AssistantErrors.ModelNotAllowed;
         if (!(mode == AssistantMode.PlatformKey ? platform.HasKey : organization!.HasKey)) return AssistantErrors.SettingsNotConfigured;
         // 0064 §7: antes de reservar se prueba descifrar la clave, sin el proveedor; una ilegible no gasta cupo.
@@ -66,4 +66,14 @@ internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader sett
         return new AssistantRuntimeConfiguration(mode, model, AssistantModelReferenceBuilder.Build(model), effort, dailyLimit, budget,
             platform.RetentionDays, titlePrice);
     }
+
+    private bool MatchesAuthoring(AssistantModelPriceResponse model, AssistantEffort effort, AssistantOperationsResponse? policy, Guid inheritedModelId) =>
+        policy is not { HasStoredPolicy: true } ? authoring.IsQualified(model, effort)
+            : model.Id == (policy.AuthoringModelId ?? inheritedModelId) && authoring.IsQualifiedTask(model, effort, policy, channel: false);
+
+    private static bool CanUseModel([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] AssistantModelPriceResponse? model,
+        AssistantEffort effort, AssistantMode mode, IReadOnlyList<Guid> allowed, AssistantOperationsResponse? policy, bool authoringRequested) =>
+        model is not null && AssistantModelCompatibilityPolicy.Supports(model, effort)
+        && (mode != AssistantMode.PlatformKey || AssistantAuthoringModelPolicy.IsAllowedTask(model.Id,
+            allowed, policy, policy?.AuthoringModelId, authoringRequested));
 }

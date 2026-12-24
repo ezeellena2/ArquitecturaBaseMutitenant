@@ -17,6 +17,7 @@ Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cad
 | Atención conversacional, asistentes y MCP para Plataforma y organizaciones | [Plan](ia-empresas/plan.md) | [Spec](ia-empresas/spec.md) |
 
 - [Plan maestro de IA, atención y MCP](plan-maestro.md)
+- [Configuración operativa del Asistente](configuracion-operativa.md)
 - [P1 · Identidad y permisos por canal](etapas/ia-p1-capacidades/spec-parte-identidad.md)
 - [Atención conversacional en WhatsApp e Inicio](ia-empresas/spec-parte-atencion.md)
 - [Un asistente con herramientas internas, remotas y locales](ia-empresas/spec-parte-ejecucion.md)

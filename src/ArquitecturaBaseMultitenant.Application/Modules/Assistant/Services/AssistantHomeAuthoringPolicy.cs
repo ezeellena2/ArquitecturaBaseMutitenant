@@ -15,13 +15,19 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantHomeAuthoringPolicy(AssistantAuthoringTools tools, IAssistantConfigurationPolicy configuration,
     IAssistantProposalRepository proposals, AssistantProposalHistoryBuilder history, IOptions<AssistantOptions> options,
-    IAssistantAttachmentRepository? attachments = null)
+    IAssistantAttachmentRepository? attachments = null, IAssistantOperationsReader? operations = null)
 {
-    internal Task<IReadOnlySet<string>> OfferAsync(ExecutionActor actor, CancellationToken ct) =>
-        options.Value.Authoring.HomeHandoffWritesEnabled && !string.IsNullOrWhiteSpace(options.Value.Authoring.ProviderModelId)
-            && actor is { Access: Access.Business, TenantId: not null }
-            ? tools.HomeOfferedAsync(ct)
-            : Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
+    internal async Task<IReadOnlySet<string>> OfferAsync(ExecutionActor actor, CancellationToken ct)
+    {
+        if (actor is not { Access: Access.Business, TenantId: not null }) return new HashSet<string>(StringComparer.Ordinal);
+        var offered = await tools.HomeOfferedAsync(ct);
+        if (offered.Count == 0) return offered;
+        // Hasta el primer guardado de Funcionamiento manda la configuración de arranque: instalar no prende el armado.
+        var configured = operations is not null && (await operations.ReadAsync(ct)).HasStoredPolicy
+            ? (await configuration.ResolveAuthoringAsync(ct)).IsSuccess
+            : options.Value.Authoring.HomeHandoffWritesEnabled && !string.IsNullOrWhiteSpace(options.Value.Authoring.ProviderModelId);
+        return configured ? offered : new HashSet<string>(StringComparer.Ordinal);
+    }
 
     internal async Task<Result<AssistantHomeAuthoringSelection>> ChooseAsync(AssistantTurn turn, AssistantTurnWork work,
         AssistantHomeAuthoringKind kind, CancellationToken ct)

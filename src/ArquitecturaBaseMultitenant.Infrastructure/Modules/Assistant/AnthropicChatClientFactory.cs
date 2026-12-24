@@ -30,7 +30,8 @@ internal sealed class AnthropicChatClientFactory(IAssistantConfigurationPolicy p
             var admittedModel = (await models.ListAllAsync(cancellationToken)).SingleOrDefault(model => model.Id == binding.ModelId);
             if (admittedModel is null || admittedModel.ProviderModelId != binding.ProviderModelId ||
                 !AssistantModelCompatibilityPolicy.Supports(admittedModel, binding.Effort)) return AssistantErrors.ModelNotAllowed;
-            if (binding.Mode == AssistantMode.PlatformKey && !(await settings.FindPlatformAsync(cancellationToken)).AllowedModelIds.Contains(binding.ModelId))
+            if (binding.Mode == AssistantMode.PlatformKey && !await clients.IsAllowedBindingAsync(binding.ModelId, authoring,
+                (await settings.FindPlatformAsync(cancellationToken)).AllowedModelIds, cancellationToken))
                 return AssistantErrors.ModelNotAllowed;
             configuration = configuration with { Model = admittedModel, Effort = binding.Effort };
         }
@@ -43,7 +44,7 @@ internal sealed class AnthropicChatClientFactory(IAssistantConfigurationPolicy p
                 : configuration.Mode == AssistantMode.PlatformKey && !material.HasOverride ? options.Value.Platform.ApiKey : null;
             if (string.IsNullOrWhiteSpace(key)) return AssistantErrors.SettingsNotConfigured;
             var outputCap = authoring ? AssistantTechnicalLimits.AuthoringMaxOutputTokens : AssistantTechnicalLimits.MaxOutputTokens;
-            return Result.Success(clients.Build(key, configuration.Model.ProviderModelId, configuration.Effort, outputCap));
+            return Result.Success(await clients.BuildForCurrentPolicyAsync(key, configuration.Model.ProviderModelId, configuration.Effort, outputCap, cancellationToken));
         }
         // 0064 §7: la clave que dejó de abrirse después de admitir el turno falla sin llamar al proveedor; el cupo vuelve.
         catch (CryptographicException) { return AssistantErrors.ProviderKeyUnreadable; }

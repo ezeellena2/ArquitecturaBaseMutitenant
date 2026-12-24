@@ -40,6 +40,8 @@
   <data name="Assistant.Validation.IdsInvalid" xml:space="preserve"><value>Choose valid, unique identifiers.</value></data>
   <data name="Assistant.Validation.KeyRequired" xml:space="preserve"><value>Enter the key to replace it.</value></data>
   <data name="Assistant.Validation.KeyUnexpected" xml:space="preserve"><value>Only send the key when replacing it.</value></data>
+  <data name="Assistant.Validation.KeyInvalid" xml:space="preserve"><value>Paste the full key, without spaces.</value></data>
+  <data name="Assistant.Validation.SpeechModelUnsupported" xml:space="preserve"><value>Choose a transcription model that reports its usage in tokens, such as gpt-4o-transcribe or gpt-4o-mini-transcribe.</value></data>
   <data name="Assistant.Validation.KeyTooLong" xml:space="preserve"><value>The key is too long.</value></data>
   <data name="Assistant.Validation.SelectionInvalid" xml:space="preserve"><value>Choose a valid option.</value></data>
   <data name="Assistant.Validation.LimitsInvalid" xml:space="preserve"><value>Enter a valid limit.</value></data>

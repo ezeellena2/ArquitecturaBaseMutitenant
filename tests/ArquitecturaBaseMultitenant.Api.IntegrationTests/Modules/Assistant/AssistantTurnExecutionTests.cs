@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -262,9 +263,12 @@ public sealed class AssistantTurnExecutionTests
     {
         static void ConfigureShortLease(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
         {
-            builder.UseSetting("Assistant:LeaseDuration", "00:00:02");
-            builder.UseSetting("Assistant:LeaseHeartbeatInterval", "00:00:01");
-            builder.UseSetting("Assistant:ReservationLeaseDuration", "00:00:01");
+            builder.ConfigureServices(services => services.PostConfigure<AssistantOptions>(options =>
+            {
+                options.LeaseDuration = TimeSpan.FromSeconds(2);
+                options.LeaseHeartbeatInterval = TimeSpan.FromSeconds(1);
+                options.ReservationLeaseDuration = TimeSpan.FromSeconds(1);
+            }));
         }
 
         await using var session = await AssistantTurnTestSession.CreateAsync(
