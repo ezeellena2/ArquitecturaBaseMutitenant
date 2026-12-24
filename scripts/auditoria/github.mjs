@@ -24,7 +24,7 @@ async function leerRepo(sha, front, carpeta) {
   const secretos = buscar('secretos');
   const tamano = buscar('tamano');
   const origen = { repo, sha, pasos:{}, fuente:ci?.html_url ?? '', conclusion:ci?.conclusion,
-    estado:ci?.conclusion ?? ci?.status ?? 'sin corrida', avisos:[], xml:[], cobertura:[],
+    estado:ci?.conclusion ?? ci?.status ?? 'sin corrida', avisos:[], xml:[], partesTotal:0, cobertura:[],
     secretos:secretos?.conclusion==='success' ? secretos.html_url : null, tamano:tamano?.conclusion };
   if (front && tamano?.conclusion==='success') {
     try {
@@ -60,7 +60,7 @@ async function leerRepo(sha, front, carpeta) {
     }
   }
   const seleccion = artifacts.filter(a => front ? a.name==='cobertura-front' :
-    a.name==='cobertura-back'||/^informes-integracion-[1-4]$/.test(a.name));
+    a.name==='cobertura-back'||/^informes-integracion-\d+$/.test(a.name));
   for (const a of seleccion) {
     const tipo = a.name.startsWith('informes-')?'integracion':a.name;
     if (ci.run_attempt!==1 || a.expired || a.workflow_run?.head_sha!==sha || a.size_in_bytes>40_000_000) {
@@ -89,8 +89,12 @@ async function leerRepo(sha, front, carpeta) {
       origen.avisos.push('No se pudo verificar o leer '+a.name+' ('+(e.killed?'tiempo agotado':e.code??'formato o integridad')+')');
     }
   }
-  origen.integracionCompleta = origen.xml.length===4 && [1,2,3,4].every(i=>jobs.some(j=>
-    j.name==='Integración '+i+' de 4' && j.conclusion==='success'));
+  // El total sale del nombre de los trabajos: cambiar el reparto del CI no toca la auditoría.
+  const partes = jobs.map(j=>/^Integración (\d+) de (\d+)$/.exec(j.name)).filter(Boolean);
+  origen.partesTotal = Math.max(0,...partes.map(([,,total])=>Number(total)));
+  origen.integracionCompleta = origen.partesTotal>0 && origen.xml.length===origen.partesTotal &&
+    Array.from({length:origen.partesTotal},(_,i)=>i+1).every(i=>jobs.some(j=>
+      j.name==='Integración '+i+' de '+origen.partesTotal && j.conclusion==='success'));
   return origen;
 }
 
@@ -114,7 +118,8 @@ export async function medir(corte, carpeta) {
   }
   const fuentes = [b,f].map(({repo,sha,fuente,estado,pasos,avisos,secretos,tamano}) =>
     ({repo,sha,fuente,estado,pasos,avisos,secretos,tamano}));
-  return { ...corte, casos, fuentes, indicadores, entradas:f.entradas, partes:b.xml.length, vitest:f.vitest,
+  return { ...corte, casos, fuentes, indicadores, entradas:f.entradas, partes:b.xml.length, partesTotal:b.partesTotal,
+    vitest:f.vitest,
     pruebas:{ metodos:pruebas.size, aprobados:[...pruebas.values()].filter(v=>v==='Pass').length },
     fecha:new Date().toISOString() };
 }

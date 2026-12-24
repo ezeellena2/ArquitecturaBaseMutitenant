@@ -90,7 +90,7 @@ public sealed class NoExternalCallInsideTransactionTests
         var violations = new Dictionary<string, string>(StringComparer.Ordinal);
         var transactions = new HashSet<string>(StringComparer.Ordinal);
         var unreadable = new List<string>();
-        foreach (var method in graph.Types.SelectMany(type => type.Methods).Where(item => item.HasBody))
+        foreach (var method in graph.Naming(nameof(IUnitOfWork.ExecuteInTransactionAsync)))
         {
             var instructions = method.Body.Instructions;
             for (var index = 0; index < instructions.Count; index++)
@@ -161,10 +161,10 @@ public sealed class NoExternalCallInsideTransactionTests
 
         if (load.OpCode == OpCodes.Ldfld || load.OpCode == OpCodes.Ldsfld)
         {
-            var field = ((FieldReference)load.Operand).FullName;
-            return Stored(graph, graph.Types.SelectMany(type => type.Methods), (_, instruction) =>
+            var field = (FieldReference)load.Operand;
+            return Stored(graph, graph.Naming(field.Name), (_, instruction) =>
                 (instruction.OpCode == OpCodes.Stfld || instruction.OpCode == OpCodes.Stsfld)
-                && ((FieldReference)instruction.Operand).FullName == field);
+                && ((FieldReference)instruction.Operand).FullName == field.FullName);
         }
 
         return null;
@@ -175,7 +175,7 @@ public sealed class NoExternalCallInsideTransactionTests
     private static MethodDefinition[]? Passed(ExternalWaitGraph graph, MethodDefinition method, ParameterDefinition parameter)
     {
         var found = new List<MethodDefinition>();
-        foreach (var caller in graph.Types.SelectMany(type => type.Methods).Where(item => item.HasBody))
+        foreach (var caller in graph.Naming(method.Name))
         {
             var instructions = caller.Body.Instructions;
             for (var index = 0; index < instructions.Count; index++)

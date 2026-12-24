@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -78,16 +79,16 @@ public sealed class NoManualFormattingTests
 
     private static IEnumerable<FormattingCall> ManualFormattingCalls(Assembly assembly)
     {
-        using var module = ModuleDefinition.ReadModule(assembly.Location);
+        using var resolver = CallSites.CreateResolver(assembly);
+        using var module = CallSites.OpenModule(assembly, resolver);
         return
         [
             .. module.GetTypes()
                 .Where(type => !IsGenerated(type)
                     && !type.Name.StartsWith("<>f__AnonymousType", StringComparison.Ordinal))
-                .SelectMany(type => type.Methods.Where(method => method.HasBody
-                        && !(method.Name == "PrintMembers"
-                            && method.CustomAttributes.Any(attribute =>
-                                attribute.AttributeType.FullName == "System.Runtime.CompilerServices.CompilerGeneratedAttribute")))
+                .SelectMany(type => CallSites.MethodsWithBody(type).Where(method => !(method.Name == "PrintMembers"
+                        && method.CustomAttributes.Any(attribute =>
+                            attribute.AttributeType.FullName == "System.Runtime.CompilerServices.CompilerGeneratedAttribute")))
                     .SelectMany(method => method.Body.Instructions
                         .Where(instruction => instruction.OpCode.Code is Code.Call or Code.Callvirt)
                         .Where(instruction => instruction.Operand is MethodReference call
