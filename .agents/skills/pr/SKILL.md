@@ -87,7 +87,7 @@ Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela so
 | Compilar | build Release con `TreatWarningsAsErrors` | una advertencia ya es un error: arreglarla, nunca silenciarla |
 | Verificar contrato OpenAPI versionado | que el build no cambie `docs/contracts/openapi.json` | el PR cambió el contrato y no trae el archivo regenerado: sumarlo desde la copia |
 | Probar Domain y Application · Probar la arquitectura | las unitarias, en «Compilar y tests rápidos», y las reglas de la solución, en «Reglas de arquitectura» | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
-| Probar la parte N | las clases de integración elegidas, repartidas en trabajos de unos 4 minutos | el resumen del trabajo trae el caso que falló y su comando; el informe de xUnit queda en el artefacto `informes-integracion-<n>` |
+| Probar la parte N | las clases de integración elegidas, repartidas en trabajos de unos 3 minutos | el resumen del trabajo trae el caso que falló y su comando; el informe de xUnit queda en el artefacto `informes-integracion-<n>` |
 | Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue-<trabajo>`) | arreglar ese test; nunca subir el tope |
 
 - **Los comentarios de bots no son revisiones.** Codex sin cupo o CodeRabbit con «fewer than 10 stars» no piden ningún cambio: se avisa en una línea y no se toca nada.

@@ -281,7 +281,7 @@ jobs:
         run: node scripts/tocado/reproducir.mjs
 
   # Las clases y el reparto los arma «alcance» con lo que tardó cada una en la última medición (scripts/tocado/partes.mjs):
-  # unos 4 minutos de pruebas por trabajo. En la pasada completa el último corre «todo menos lo de los otros».
+  # unos 3 minutos de pruebas por trabajo. En la pasada completa el último corre «todo menos lo de los otros».
   integracion:
     needs: alcance
     if: contains(fromJSON('["cambio", "completo"]'), needs.alcance.outputs.tipo) && needs.alcance.outputs.partes != '[]'
