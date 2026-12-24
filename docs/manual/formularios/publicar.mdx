@@ -16,9 +16,21 @@ Un formulario se arma en un borrador y se publica por versiones. Quien responde 
 | partir de un modelo | **Nuevo formulario › Desde una plantilla** | **Biblioteca de formularios**: ver [Biblioteca](/manual/formularios/biblioteca) |
 | cambiar uno que ya existe | el formulario en la lista, pestaña **Diseño** | el editor |
 
-<Frame caption="En el editor elegís quién responde y dónde se completa el formulario.">
-  <img src="/manual/formularios/img/publicar.jpg" alt="En el editor elegís quién responde y dónde se completa el formulario." />
+<Frame caption="En Diseño ves las preguntas numeradas y, al lado, la configuración, las reglas y las demás acciones.">
+  <img src="/manual/formularios/img/publicar.jpg" alt="Editor de un formulario con sus preguntas numeradas y las tarjetas Configuración, Después de responder y Más acciones." />
 </Frame>
+
+La pestaña **Diseño** se divide en partes, con un botón para cada una:
+
+| Botón | Qué tiene |
+|---|---|
+| **Diseño** | cuántas preguntas hay y cuántas son obligatorias, el prefijo, la lista de preguntas y las tarjetas |
+| **General** | el **Nombre**, el **Texto del botón final**, el **Prefijo de numeración** y **Para quién es** |
+| **Preguntas** | solo la lista de preguntas |
+| **Canales** | **Dónde se completa**, **Para quién es** y, si tenés el asistente, **Cuándo lo ofrece el asistente** |
+| **Lectura** | qué datos se leen de un documento; aparece con el asistente habilitado |
+
+Mientras editás una pregunta, los botones no se ven: tocá **Listo** para volver. Podés pasar de una parte a otra sin guardar: lo que escribiste sigue ahí. Si algo está mal, al guardar se abre la parte que hay que corregir.
 
 ## Antes de empezar
 
@@ -30,33 +42,44 @@ Un formulario se arma en un borrador y se publica por versiones. Quien responde 
 
 <Steps>
   <Step title="Completá los datos del formulario">
-    Escribí el **Nombre** y elegí **Para quién es**: **Empleados**, **Clientes** o **Empleados y clientes**. El **Prefijo de numeración** es opcional: si lo dejás vacío, sugerimos uno libre con el nombre.
+    En un formulario nuevo están arriba de todo; en uno que ya existe, en **General**. Escribí el **Nombre** y elegí **Para quién es**: **Empleados**, **Clientes** o **Empleados y clientes**. El **Prefijo de numeración** es opcional: si lo dejás vacío, sugerimos uno libre con el nombre.
   </Step>
   <Step title="Agregá las preguntas">
-    Tocá **Agregar pregunta**, escribí la **Pregunta** y elegí el **Tipo de respuesta**: Texto corto, Texto largo, Número, Fecha, Sí o no, Elegir una, Elegir varias, Foto, Documento, Cálculo, Bloque, Ubicación o Correo. Con **Agregar título** separás el formulario en secciones. Marcá **Obligatoria** donde corresponda.
+    Tocá **＋** (**Agregar pregunta**), escribí la **Pregunta** y elegí el **Tipo de respuesta**: Texto corto, Texto largo, Número, Fecha, Sí o no, Elegir una, Elegir varias, Foto, Documento, Cálculo, Ubicación o Correo. Marcá **Obligatoria** donde corresponda y tocá **Listo**. En **⋮** están **Agregar título**, que separa el formulario en secciones, y **Agregar bloque**.
+  </Step>
+  <Step title="Revisá y ordená">
+    Tocá cualquier fila para volver a abrir esa pregunta: al lado se ve cómo la recibe quien responde. Para quitarla, abrila y tocá **Quitar**. Con **⇅** (**Cambiar el orden**) cada fila muestra sus flechas; al terminar, tocá **Listo**. Las obligatorias llevan un asterisco.
   </Step>
   <Step title="Guardá">
     Tocá **Guardar borrador** (o **Guardar cambios** en uno que ya existe).
   </Step>
   <Step title="Elegí dónde se completa y publicá">
-    En **Dónde se completa**, elegí **En la app y por WhatsApp** o **Solo en la app**, y tocá **Publicar en WhatsApp** o **Publicar en la app**. Revisá **Qué se publica**, los **Problemas** y los **Avisos**, y confirmá con **Publicar versión N**.
+    En **Canales**, en **Dónde se completa**, elegí **En la app y por WhatsApp** o **Solo en la app**, guardá, y tocá **Publicar en WhatsApp** o **Publicar en la app**, arriba. Revisá **Qué se publica**, los **Problemas** y los **Avisos**, y confirmá con **Publicar versión N**.
   </Step>
 </Steps>
+
+### Pedírselo al Asistente
+
+Con el Asistente prendido, contale qué necesitás registrar. Te propone el formulario en una tarjeta con el prefijo y una tabla con cada pregunta, su tipo, sus opciones y si es obligatoria. **Ver cómo queda** muestra la vista previa. **Crear borrador** lo guarda sin publicarlo, para que lo revises en el editor. Si la tabla no entra en la pantalla, desplazala de costado.
+
+<Frame caption="Revisá las preguntas propuestas antes de crear el borrador.">
+  <img src="/manual/formularios/img/pedir-al-asistente.jpg" alt="Tarjeta del Asistente con un formulario propuesto, la tabla de preguntas y los botones Ver cómo queda y Crear borrador." />
+</Frame>
 
 ### Si WhatsApp está apagado
 
 Aunque la organización conserve el número, podés publicar para **Empleados** o **Empleados y clientes** solo en la app. La vista oficial de WhatsApp tampoco está disponible. Para volver a ofrecer el formulario por WhatsApp, verificá que el módulo esté habilitado y el número conectado, y publicá de nuevo.
 
-<Frame caption="Con WhatsApp apagado, el ojo abre la vista previa de la app. Abajo aparece Publicar en la app.">
+<Frame caption="Con WhatsApp apagado, en el celular el ojo abre la vista previa de la app. En la banda aparece Publicar en la app.">
   <img src="/manual/formularios/img/publicar-sin-whatsapp.jpg" alt="El editor permite publicar en la app sin ofrecer la vista oficial de WhatsApp." />
 </Frame>
 
 ### Editar una pregunta en el celular
 
-En **Diseño**, tocá el lápiz junto a la pregunta. En **Editar pregunta**, deslizá el contenido hacia arriba para ver las opciones que quedan debajo. Si tocás **Cancelar**, volvés al diseño y la pregunta conserva los valores que tenía al abrirla.
+Es igual que en la computadora: tocá la fila de la pregunta y se abre en lugar de la lista, con la vista previa debajo. **Listo** vuelve a la lista. Los cambios quedan en el borrador recién cuando tocás **Guardar cambios**, al pie; **Descartar** los deshace todos.
 
-<Frame caption="Al editar una pregunta, las acciones quedan al pie de la pantalla.">
-  <img src="/manual/formularios/img/editar-pregunta-movil.jpg" alt="Edición de la pregunta Monto en el celular, con el botón Cancelar al pie." />
+<Frame caption="La pregunta se edita en su propia tarjeta y Guardar cambios queda siempre al pie.">
+  <img src="/manual/formularios/img/editar-pregunta-movil.jpg" alt="Edición de una pregunta en el celular, con Quitar y Listo en la tarjeta y Guardar cambios al pie." />
 </Frame>
 
 ## Qué cambia
@@ -111,9 +134,13 @@ Si el proceso se interrumpe y perdés el permiso de publicar antes de que se ret
 
 ## Para probar
 
+Pedile al Asistente un formulario con tres preguntas de distinto tipo. Leé la tabla de la propuesta en la compu y en el celular, a 390 y 320 píxeles: las palabras tienen que verse enteras, los encabezados no se tienen que encimar y, si no entra, se desplaza la tabla y no la página. Recorrela también con las flechas del teclado. Todavía no tiene que existir ningún borrador.
+
 Con un formulario para empleados ya publicado en WhatsApp, apagá el módulo de prueba sin desconectar el número y volvé a abrir el editor. Comprobá en escritorio y celular que no aparezca **Ver vista oficial**. Cambiá una pregunta y publicá en la app. La versión debe quedar publicada sin contactar a WhatsApp. Al habilitar el módulo de nuevo, comprobá que puedas publicar por WhatsApp sin reconectar el número.
 
-En el celular, editá una pregunta que tenga **Obligatoria** desmarcada. Cambiá el texto y tocá el borde izquierdo de **Cancelar**. Verificá que se cierre la edición y que, al volver a abrirla, sigan el texto original y la casilla desmarcada. Deslizá hasta ver la casilla completa y comprobá que podés marcarla. Repetí a 320 y 390 píxeles.
+Abrí un formulario con varias preguntas, cambiá el texto de una, tocá **Listo** y, sin guardar, pasá a **General** y volvé a **Diseño**: el cambio sigue ahí. Salí con la flecha: la app avisa que hay cambios sin guardar. Quedate, tocá **Descartar** y comprobá que vuelve el texto original. Repetí en el celular.
+
+Con el mismo formulario, tocá **⇅**, subí la última pregunta hasta el primer lugar, tocá **Listo** y guardá. Recargá la página: el orden nuevo sigue. Después abrí una pregunta y quitala: la app pide confirmar y vuelve a la lista.
 
 Publicá una primera versión solo en la app y agregá otra pregunta al borrador. Desde otra cuenta, abrí **Cargar**: la pregunta nueva no aparece hasta que publicás la versión 2.
 

@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -41,7 +42,9 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
     /// <summary>El plazo del turno y dos cierres (el del turno y, si falla, el de rescate), sin pasar el tope de la cola.</summary>
     internal static TimeSpan ExecutionTimeout(AssistantOptions options)
     {
-        var turn = options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout;
+        // El catálogo se construye al arrancar; el plazo real del turno se captura desde Plataforma.
+        // La envoltura admite el máximo operativo de 15 minutos sin reconstruir el catálogo.
+        var turn = TimeSpan.FromSeconds(AssistantOperationPolicy.MaxTurnTimeoutSeconds) + options.FinalizationTimeout + options.FinalizationTimeout;
         return turn < QueuedMessageDefinition.MaxExecutionTimeout ? turn : QueuedMessageDefinition.MaxExecutionTimeout;
     }
 }

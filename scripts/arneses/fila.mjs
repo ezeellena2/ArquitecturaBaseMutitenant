@@ -4,51 +4,79 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as pausa } from 'node:timers/promises';
 
-const capacidad = { pesada: 1, recorrido: 1, visual: 1, rapida: 2 };
-const recursos = tipo => tipo === 'exclusiva' ? ['pesada', 'recorrido'] : [tipo];
+export const capacidad = { pesada: 1, recorrido: 1, visual: 2, manual: 1, rapida: 4 };
+// La captura del manual abre un puerto fijo: usa un lugar visual y no coincide con otra igual.
+const compuestos = { exclusiva: ['pesada', 'recorrido'], manual: ['visual', 'manual'] };
+const recursos = tipo => compuestos[tipo] ?? [tipo];
 const promocion = 120_000;
 
 export function tipoDeComando(comando) {
   const cmd = comando.trim().replaceAll('\\', '/');
+  // Una cadena corre un paso por vez: ocupa el turno de su paso más pesado.
+  const pasos = cmd.split('&&');
+  if (pasos.length > 1) {
+    const tipos = pasos.map(tipoDeComando);
+    if (tipos.every(t => t === 'rapida')) return 'rapida';
+    return tipos.every(t => ['rapida', 'pesada'].includes(t)) ? 'pesada' : 'exclusiva';
+  }
   if (/[&|;<>\r\n]/.test(cmd)) return 'exclusiva';
   // Compila y prueba solo lo tocado (tocado.mjs): un par de minutos con un turno pesado, sin frenar los recorridos.
   if (/^node (?:\.\/)?scripts\/tocado\.mjs(?: |$)/.test(cmd)) return / --plan(?: |$)/.test(cmd) ? 'rapida' : 'pesada';
   if (/^node (?:\.\/)?scripts\/recorrido-usuario\.mjs(?: |$)/.test(cmd))
     return /(?:^| )--no-build(?: |$)/.test(cmd) ? 'recorrido' : 'exclusiva';
-  if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|scripts\/capturas-manual-funciones|visor)\.mjs(?: |$)/.test(cmd))
-    return 'visual';
-  if (/^(?:npm (?:run )?test|npx vitest run|node --test)(?: |$)/.test(cmd)) {
+  if (/^node (?:\.\/)?scripts\/capturas-manual-funciones\.mjs(?: |$)/.test(cmd)) return 'manual';
+  if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|visor)\.mjs(?: |$)/.test(cmd)) return 'visual';
+  // Tipos y lint del front leen el código y no publican archivos que use otro paso.
+  if (/^(?:npm run lint|npx (?:--yes |-y )?(?:oxlint|tsc (?:-b|-p|--noEmit)))(?: |$)/.test(cmd)) return 'rapida';
+  if (/^(?:npm (?:run )?test|npx (?:--yes |-y )?vitest run|node --test)(?: |$)/.test(cmd)) {
     const dirigida = /(?:^| )["']?[^ ]+\.(?:test|spec)\.[cm]?[jt]sx?["']?(?: |$)/.test(cmd);
-    return dirigida && !/[?*]/.test(cmd) ? 'rapida' : 'pesada';
+    // Vitest también admite la carpeta de un módulo o de una página, nunca `src` ni `src/modules` enteros.
+    const carpeta = !cmd.startsWith('node') && /(?:^| )["']?(?:\.\/)?src(?:\/[^/ "']+){2,}\/?["']?(?: |$)/.test(cmd);
+    const amplia = /[?*]|(?:^| )(?:--coverage|["']?(?:\.\/)?src(?:\/[^/. "']+)?\/?["']?)(?: |$)/.test(cmd);
+    return (dirigida || carpeta) && !amplia ? 'rapida' : 'pesada';
   }
   if (/^dotnet test /.test(cmd) && /UnitTests\.csproj/.test(cmd) && / --no-build /.test(cmd)
       && / --filter-(?:class|method) [^\s*]+/.test(cmd)) return 'rapida';
-  if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|lint|contracts:check)))(?: |$)/.test(cmd))
+  if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|contracts:check)))(?: |$)/.test(cmd))
     return 'pesada';
   return 'exclusiva';
 }
 
 export function copiaDe(dir) {
   const real = realpathSync.native(dir);
-  // Ambos repos de un entorno E2E comparten AppHost, archivos de build y puertos.
-  const ruta = /^(?:ArquitecturaBaseMul?titenant(?:Front)?|back|front)$/i.test(basename(real)) ? dirname(real) : real;
-  return process.platform === 'win32' ? ruta.toLowerCase() : ruta;
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
+// El back y el front hermanos forman un entorno. Solo una corrida con la app levantada, o desconocida, usa los dos.
+const entorno = copia => /^(?:ArquitecturaBaseMul?titenant(?:Front)?|back|front)$/i.test(basename(copia)) ? dirname(copia) : copia;
+const usaLosDos = turno => ['exclusiva', 'recorrido'].includes(turno.tipo);
+// Los pasos rápidos de una misma copia solo la leen y pueden acompañar una captura. Otro turno la necesita entera.
+const soloLeen = (a, b) => [a.tipo, b.tipo].includes('rapida') && [a.tipo, b.tipo].every(t => ['rapida', 'visual'].includes(t));
+
+function chocan(a, b) {
+  if (!a.copia || !b.copia || entorno(a.copia) !== entorno(b.copia)) return false;
+  return (a.copia === b.copia || usaLosDos(a) || usaLosDos(b)) && !soloLeen(a, b);
 }
 
 function prioridad(t, ahora) {
   return t.alta || ahora - t.desde >= promocion ? 0 : 1;
 }
 
-// Un turno reserva su lugar en cada recurso que necesita. Los trabajos de
-// copias y recursos independientes pueden entrar aunque el primero siga esperando.
+// Recorre la fila en orden: primero lo que ya corre, después por prioridad y llegada. Quien espera un recurso
+// conserva su lugar. Quien espera a su propia copia no lo reserva, así no frena a las demás.
 export function puedeEntrar(turnos, id, ahora) {
-  const turno = turnos.find(t => t.id === id);
-  const antes = turnos.filter(t => t.id !== id && (t.inicio !== null ||
-    prioridad(t, ahora) < prioridad(turno, ahora) ||
-    (prioridad(t, ahora) === prioridad(turno, ahora) && t.id < id)));
-  if (turno.copia && antes.some(t => t.copia === turno.copia)) return false;
-  return recursos(turno.tipo).every(r =>
-    antes.filter(t => recursos(t.tipo).includes(r)).length < capacidad[r]);
+  const fila = [...turnos].sort((a, b) => (a.inicio === null) - (b.inicio === null)
+    || prioridad(a, ahora) - prioridad(b, ahora) || a.id - b.id);
+  const uso = {};
+  const antes = [];
+  for (const turno of fila) {
+    const libre = turno.inicio !== null || !antes.some(t => chocan(t, turno));
+    const pide = recursos(turno.tipo);
+    if (turno.id === id) return libre && pide.every(r => (uso[r] ?? 0) < capacidad[r]);
+    if (libre) for (const r of pide) uso[r] = (uso[r] ?? 0) + 1;
+    antes.push(turno);
+  }
+  return false;
 }
 
 export function vivo(pid) {

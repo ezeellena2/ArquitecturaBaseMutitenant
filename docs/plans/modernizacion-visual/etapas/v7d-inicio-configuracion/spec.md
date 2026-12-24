@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-22_
 
-**Estado:** en curso · adopción de la decisión 331. El código de V7C y su manual están integrados. Queda diferido el control en teléfono con lector de V7B y V7C.
+**Estado:** cerrado · Código listo. Adopción de la decisión 331. El código y su manual están integrados. Queda diferido el control en teléfono con lector de V7B y V7C.
 
 ## Qué leer
 

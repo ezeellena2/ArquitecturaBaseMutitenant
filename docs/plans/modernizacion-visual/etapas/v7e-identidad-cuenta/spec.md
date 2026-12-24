@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-23_
 
-**Estado:** en curso · la decisión 332 aprueba el diseño. Los resultados con producto se consignan en el [plan](plan.md).
+**Estado:** cerrado · Código listo. La decisión 332 aprueba el diseño. Los resultados con producto se consignan en el [plan](plan.md).
 
 ## Qué leer
 

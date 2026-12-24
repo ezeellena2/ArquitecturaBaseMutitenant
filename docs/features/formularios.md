@@ -1,10 +1,10 @@
 # Formularios
 
-**Revisado:** 2026-12-22
+**Revisado:** 2026-12-24
 
 Al descargar una exportación se vuelve a comprobar la cuenta y el acceso a la organización, al módulo y a los datos. Una publicación pendiente vuelve a controlar el permiso antes del envío. Para publicar solo en la aplicación, consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). La consulta compacta comprende formularios, catálogos, reglas y adjuntos. En el selector se elige por nombre y se consulta desde ⋮. El submenú de Gestión de formularios conserva los destinos visibles por permiso. La adaptación de estas listas está pendiente.
+**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). La consulta compacta comprende formularios, catálogos, reglas y adjuntos. En el selector se elige por nombre y se consulta desde ⋮. El submenú de Gestión de formularios conserva los destinos visibles por permiso. Formularios, catálogos, biblioteca, datos de las personas, reglas y sugerencias ya la usan; siguen pendientes las carpetas, que esperan la E26. En el editor, las preguntas son una lista numerada y cada una se abre en su lugar con la vista previa al lado; **Probar cálculo** simula la cuenta sin guardar nada.
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Para quien usa el producto: [el manual](../manual/formularios/index.mdx).
 

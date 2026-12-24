@@ -15,14 +15,27 @@ Un catálogo es una lista de opciones que usan las preguntas de elegir. Se arma 
 | ver los catálogos | **Gestión de formularios › Catálogos** | **Catálogos** |
 | crear uno | **Nuevo catálogo** | el editor del catálogo |
 
-<Frame caption="Los campos del catálogo definen qué datos tiene cada opción.">
-  <img src="/manual/formularios/img/catalogos.jpg" alt="Los campos del catálogo definen qué datos tiene cada opción." />
+<Frame caption="Cada parte del catálogo está en su pestaña, y Guardar cambios queda siempre abajo.">
+  <img src="/manual/formularios/img/catalogos.jpg" alt="Editor de un catálogo en la pestaña Opciones, con las demás pestañas arriba y Guardar cambios al pie." />
 </Frame>
+
+En la lista, el nombre abre una ficha breve y el **⋮** tiene **Ver usos**, **Editar catálogo** y **Dar de baja** o **Reactivar**. Uno que propuso el asistente ofrece **Revisar propuesta**. Un catálogo guardado se divide en pestañas:
+
+| Pestaña | Qué tiene |
+|---|---|
+| **Resumen** | el nombre, la descripción y cómo lo ve quien lo recibe |
+| **Campos** | los datos propios de cada opción, como «Precio» |
+| **Opciones** | la lista de opciones, con **Agregar opción** e **Importar** |
+| **Destinatario** | los filtros, en uno que sale de los miembros o de los contactos |
+| **Lo usan** | qué formularios lo usan; pide **Ver formularios** |
+| **WhatsApp** | qué se muestra de cada opción |
+
+Podés cambiar cosas en varias pestañas y guardar una sola vez.
 
 ## Antes de empezar
 
 1. Necesitás **Administrar catálogos** para crear y cambiar; con **Ver catálogos** solo los mirás.
-2. Buscá antes si ya existe una lista parecida: en la columna **Lo usan** ves cuántos formularios usan cada catálogo.
+2. Buscá antes si ya existe una lista parecida: en la ficha de cada uno ves cuántos formularios lo usan.
 
 ## Paso a paso
 
@@ -36,13 +49,13 @@ Un catálogo es una lista de opciones que usan las preguntas de elegir. Se arma 
     Tocá **Crear catálogo**.
   </Step>
   <Step title="Cargá las opciones">
-    En uno escrito a mano, tocá **Agregar opción** y completá el texto (lo que se ve en WhatsApp), el código (identifica la opción al importar) y, si querés, el detalle. Para muchas opciones, tocá **Importar**.
+    En uno escrito a mano, abrí **Opciones**, tocá **Agregar opción** y completá el texto (lo que se ve en WhatsApp), el código (identifica la opción al importar) y, si querés, el detalle. Para muchas opciones, tocá **Importar**. En el celular está en el **⋮** de **Opciones**: subís un archivo o pegás las filas en el cuadro.
   </Step>
   <Step title="Sumá campos, si hacen falta">
-    Con **Agregar campos** le das a cada opción datos propios, como «Precio» o «Zona». Cada campo tiene **Nombre**, **Clave**, **Tipo** y **Papel**: **Dato** se muestra con la opción elegida y **Filtro** decide qué opciones ve cada persona.
+    En **Campos**, con **Agregar campos** le das a cada opción datos propios, como «Precio» o «Zona». Cada campo tiene **Nombre**, **Clave**, **Tipo** y **Papel**: **Dato** se muestra con la opción elegida y **Filtro** decide qué opciones ve cada persona.
   </Step>
   <Step title="Revisá cómo se ve en WhatsApp y guardá">
-    En **En WhatsApp** elegís qué va en el título y en la descripción de cada opción. Tocá **Guardar cambios**.
+    En **WhatsApp** elegís qué va en el título y en la descripción de cada opción. Tocá **Guardar cambios**.
   </Step>
 </Steps>
 
@@ -96,6 +109,12 @@ En el entorno de desarrollo, con **Administrar catálogos**, podés borrar un ca
 
 ## Para probar
 
+Abrí un catálogo escrito a mano. Cambiá el nombre en **Resumen**, cambiá una opción en **Opciones** y guardá desde **WhatsApp**: quedan los dos cambios. Después borrá el nombre y guardá desde **Opciones**: la app vuelve a **Resumen** y lo marca. Salí sin guardar: avisa.
+
+En el celular, abrí **Opciones › ⋮ › Importar** y pegá tres filas, dos con el mismo código. Antes de aplicar tenés que ver el error. Cancelá, cambiá una opción sin guardar y volvé a abrir el **⋮**: **Importar** está apagado y dice por qué.
+
+Desde la lista, dale de baja a un catálogo en uso: la confirmación avisa qué deja de pasar. Reactivalo. Repetí la baja, pero antes de confirmar cambiale el nombre desde otra pestaña: la app no lo toca y te pide volver a revisarlo.
+
 En desarrollo, creá un catálogo de prueba con dos opciones y dale de baja a una. Desde la lista, comprobá que la confirmación cuenta las dos. Cancelá y verificá que sigue en la lista. Volvé a abrir la confirmación desde el editor y borrá el catálogo. Al refrescar la lista debe seguir ausente.
 
 Repetí con otro catálogo. Antes de confirmar, usalo en un borrador desde otra sesión. El borrado debe quedar bloqueado sin revelar el nombre del formulario, incluso después de borrar ese borrador.
@@ -105,6 +124,8 @@ Elegí «Filtro» en una respuesta de prueba y después dale de baja a esa opci�
 Pausá una exportación de prueba mientras se arma el Excel. Desde otra sesión quitale a la persona el acceso de lectura al catálogo. Reanudá la exportación y comprobá que no se descarga el archivo. Repetí con acceso vigente y verificá el contenido.
 
 En una prueba de integración, pausá la consulta de borrado de «Repuestos» después de leer el catálogo. Desde otra sesión quitale a la persona **Administrar catálogos** y reanudá la consulta. Comprobá que se deniega el acceso sin mostrar la versión, la cantidad de opciones ni el motivo del bloqueo. Repetí con el permiso vigente y Formularios desactivado durante la consulta. El catálogo debe aparecer como no disponible.
+
+Abrí un catálogo y achicá la ventana a unos 768 píxeles, con el panel de Formularios abierto. El nombre tiene que leerse entero. **Descartar** y **Guardar cambios** van debajo, sin taparlo.
 
 ## Seguí con
 

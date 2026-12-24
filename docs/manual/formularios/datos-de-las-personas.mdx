@@ -13,12 +13,15 @@ Un dato de las personas es algo que cada miembro tiene, como su «Zona» o su «
 | Para… | Tocá | Pantalla |
 |---|---|---|
 | definir los datos | **Administración › Datos de las personas** | **Datos de las personas** |
+| ver quién tiene cada dato | la pestaña **Personas** | la misma pantalla |
 | cargar los valores de alguien | **Usuarios**, la persona, pestaña **Datos** | la ficha de la persona |
 | usarlos en una pregunta | el editor del formulario, **Qué opciones ve cada persona** | el editor |
 
-<Frame caption="Definí datos como «Zona» y cargalos a cada persona, para que cada una vea solo sus opciones.">
-  <img src="/manual/formularios/img/datos-de-las-personas.jpg" alt="Definí datos como «Zona» y cargalos a cada persona, para que cada una vea solo sus opciones." />
+<Frame caption="La pestaña Datos muestra cada dato con su tipo. El nombre abre su ficha.">
+  <img src="/manual/formularios/img/datos-de-las-personas.jpg" alt="Lista de datos de las personas con su tipo, el botón Agregar dato y las pestañas Datos y Personas." />
 </Frame>
+
+Tocá un dato para ver su clave, su catálogo y qué formularios lo usan. En el **⋮** están **Editar** y **Dar de baja** o **Reactivar**. Dar de baja un dato no borra los valores ya cargados.
 
 ## Antes de empezar
 
@@ -33,7 +36,7 @@ Un dato de las personas es algo que cada miembro tiene, como su «Zona» o su «
     En **Datos de las personas**, tocá **Agregar dato**. Escribí el **Nombre** («Zona») y la **Clave**, y elegí el **Tipo**: **Texto** o **De un catálogo**, con su **Catálogo**. Tocá **Guardar**.
   </Step>
   <Step title="Cargá el valor de cada persona">
-    Abrí la persona en **Usuarios**, pestaña **Datos**, completá su zona y tocá **Guardar cambios**. En la tabla **Personas** ves quién no lo tiene («N sin Zona»).
+    Abrí la persona en **Usuarios**, pestaña **Datos**, completá su zona y tocá **Guardar cambios**. En la pestaña **Personas** ves quién no lo tiene («N sin Zona»).
   </Step>
   <Step title="Usalo en el formulario">
     En una pregunta de un catálogo que tenga un campo de papel **Filtro**, abrí **Qué opciones ve cada persona**, tocá **Agregar filtro** y elegí **Según quien lo recibe** con el **Dato de la persona**. **Como si lo recibiera** muestra qué ve una persona de ejemplo.
@@ -51,7 +54,7 @@ Al mandar o cargar el formulario, cada persona recibe solo las opciones que cump
     A quien le falta el dato no se le puede mandar el formulario: nunca recibe la lista entera. En la carga web ve «Te falta el dato «…».».
   </Accordion>
   <Accordion title="Un dato en uso no cambia">
-    Mientras un formulario lo use para filtrar, no se puede cambiar su tipo o catálogo ni darlo de baja.
+    Mientras un formulario lo use para filtrar, no se puede cambiar su tipo o catálogo ni darlo de baja: la opción queda apagada y dice por qué.
   </Accordion>
   <Accordion title="Cambiar el tipo borra valores">
     Si el dato ya tiene valores y le cambiás el tipo o el catálogo, tenés que confirmar «Sí, cambiar el dato y borrar los valores de N personas».
@@ -74,6 +77,8 @@ Al mandar o cargar el formulario, cada persona recibe solo las opciones que cump
 | «Para ver las personas necesitás «Ver usuarios».» | Pedí ese permiso para ver la tabla. |
 
 ## Para probar
+
+En la pestaña **Datos**, buscá uno por su clave y dalo de baja desde el **⋮**. Reactivalo y comprobá en **Personas** que los valores siguen. Probá después con uno que use un formulario: **Dar de baja** está apagado y dice el motivo.
 
 Definí «Zona» de un catálogo con «Norte» y «Sur», cargá «Norte» a una persona y dejá a otra sin dato. Filtrá una pregunta por la zona de quien la recibe: la primera ve solo las opciones del Norte y la segunda no puede recibir el formulario.
 

@@ -239,7 +239,7 @@ internal sealed class ExternalWaitGraph : IDisposable
 
     // Los cuerpos de alcance a los que puede llegar una llamada: el método mismo si tiene cuerpo y, si es de una interfaz o
     // virtual, sus implementaciones y redefiniciones en las clases de alcance.
-    private MethodDefinition[] Targets(MethodReference called)
+    public MethodDefinition[] Targets(MethodReference called)
     {
         if (!_targets.TryGetValue(called.FullName, out var targets))
         {
@@ -328,7 +328,7 @@ internal sealed class ExternalWaitGraph : IDisposable
             || pair.First.ParameterType.FullName == pair.Second.ParameterType.FullName);
 
     // El delegado que arma ldftn va a la próxima llamada que no es su constructor: si esa llamada lo difiere, no corre ahí.
-    private bool DeferredDelegate(Mono.Collections.Generic.Collection<Instruction> instructions, int index)
+    public bool DeferredDelegate(Mono.Collections.Generic.Collection<Instruction> instructions, int index)
     {
         for (var next = index + 1; next < instructions.Count; next++)
         {

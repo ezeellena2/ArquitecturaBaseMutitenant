@@ -127,7 +127,7 @@ public sealed class NoExternalCallInsideTransactionTests
     // armado ahí (ldftn + newobj, quizás cacheado con dup) es su método; uno guardado en una variable local o en un campo
     // (el de una máquina de estados o una clase de cierre) son los métodos que se guardan ahí en el ensamblado. Lo que llega
     // por parámetro, o lo que no se puede leer así, deja la llamada sin leer, y eso hace fallar el test.
-    private static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex) =>
+    internal static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex) =>
         Producer(method.Body.Instructions, callIndex, depth: 2) is { } producer
             ? Delegates(graph, method, producer)
             : null;

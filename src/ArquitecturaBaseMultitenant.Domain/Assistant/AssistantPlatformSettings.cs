@@ -34,6 +34,24 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
     [NotAudited] public byte[]? EncryptedApiKey { get; private set; }
     [NotAudited] public string? MaskedKeySuffix { get; private set; }
     public bool HasKeyOverride { get; private set; }
+    [NotAudited] public AssistantOperationPolicy? Operations { get; private set; }
+    [NotAudited] public byte[]? EncryptedSpeechApiKey { get; private set; }
+    [NotAudited] public string? MaskedSpeechKeySuffix { get; private set; }
+    public bool HasSpeechKeyOverride { get; private set; }
+
+    public void UpdateOperations(AssistantOperationPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        if (!policy.IsValid()) throw new ArgumentException("Invalid assistant operation policy.", nameof(policy));
+        Operations = policy;
+    }
+
+    public void ReplaceSpeechKey(byte[]? encryptedKey, string? suffix)
+    {
+        HasSpeechKeyOverride = true;
+        EncryptedSpeechApiKey = encryptedKey?.ToArray();
+        MaskedSpeechKeySuffix = suffix;
+    }
 
     public void Update(Guid defaultModelId, Guid[] allowedModelIds, string effort, int dailyMessageLimit,
         Money monthlyOrganizationBudget, bool personalEnabled, int retentionDays) =>

@@ -40,6 +40,8 @@
   <data name="Assistant.Validation.IdsInvalid" xml:space="preserve"><value>Elegí identificadores válidos y sin repetir.</value></data>
   <data name="Assistant.Validation.KeyRequired" xml:space="preserve"><value>Ingresá la clave para reemplazarla.</value></data>
   <data name="Assistant.Validation.KeyUnexpected" xml:space="preserve"><value>La clave solo se envía al reemplazarla.</value></data>
+  <data name="Assistant.Validation.KeyInvalid" xml:space="preserve"><value>Pegá la clave completa, sin espacios.</value></data>
+  <data name="Assistant.Validation.SpeechModelUnsupported" xml:space="preserve"><value>Elegí un modelo de transcripción que informe su consumo en tokens, como gpt-4o-transcribe o gpt-4o-mini-transcribe.</value></data>
   <data name="Assistant.Validation.KeyTooLong" xml:space="preserve"><value>La clave es demasiado larga.</value></data>
   <data name="Assistant.Validation.SelectionInvalid" xml:space="preserve"><value>Elegí una opción válida.</value></data>
   <data name="Assistant.Validation.LimitsInvalid" xml:space="preserve"><value>Ingresá un tope válido.</value></data>

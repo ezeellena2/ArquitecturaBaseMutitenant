@@ -213,6 +213,8 @@ interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',codigo,[
 // #66 y #176 integraron Identidad y cuenta. El control físico sigue diferido.
 interfaz('V7E-INTEGRADO','Integración de Identidad y su manual','V7D-INTEGRADO',verificada);
 interfaz('V7F','WhatsApp, Asistente e integraciones','V7E-INTEGRADO',curso,[],'v7f-comunicaciones','v7f-comunicaciones');
+// Usa las listas compactas que #67 ya integró en WhatsApp. No espera las familias restantes de V7F.
+interfaz('V7G','Formularios','V7E-INTEGRADO',curso,[],'v7g-formularios','v7g-formularios');
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);

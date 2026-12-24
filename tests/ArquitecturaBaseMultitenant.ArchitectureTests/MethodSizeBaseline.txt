@@ -9,7 +9,7 @@ src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyFilter.cs | Idempoten
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs | AssistantContractContributor.AddSuccessExample(IOpenApiResponse, string, HttpMethod, OpenApiDocument) | - | 102
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs | AssistantContractContributor.Example(IOpenApiSchema, OpenApiDocument, int) | 42 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Operations.cs | AssistantContractContributor.Applies(string, string, HttpMethod) | 47 | -
-src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Schemas.cs | AssistantContractContributor.DescribeSchemas(OpenApiDocument) | 69 | 131
+src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Schemas.cs | AssistantContractContributor.DescribeSchemas(OpenApiDocument) | 66 | 131
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.cs | AssistantContractContributor.Describe(OpenApiDocument) | 50 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormLibraryContractExamples.cs | FormLibraryContractExamples.Response(string, HttpMethod, bool, OpenApiOperation) | 30 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Documents.cs | FormsContractContributor.DescribeDocumentExamples(string, HttpMethod, OpenApiOperation) | 36 | -
@@ -42,11 +42,11 @@ src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | Tena
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
 src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/CapabilityArguments.cs | CapabilityArguments.IsValidValue(CapabilityParameter, JsonElement) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 140
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 136
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConfigurationPolicy.cs | AssistantConfigurationPolicy.ResolveAsync(bool, CancellationToken) | 32 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConfigurationPolicy.cs | AssistantConfigurationPolicy.ResolveAsync(bool, CancellationToken) | 29 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConversationPolicy.cs | AssistantConversationPolicy.IsAvailableLinkAsync(AssistantLinkResponse, CancellationToken) | 43 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantCostPolicy.cs | AssistantCostPolicy.Calculate(AssistantPriceSnapshot, AssistantCallUsage, bool, bool) | 31 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantDocumentReader.cs | AssistantDocumentReader.ExecuteAsync<1>(StructuredDocumentInput, AssistantDocumentReadKind, Func<StructuredDocumentInput, CancellationToken, Task<IReadOnlyList<ChatMessage>?>>, Func<string?, StructuredDocumentInput, T?>, CancellationToken) | 35 | 65
@@ -118,7 +118,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/IdempotencyStore.cs |
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRenderer.cs | EmailTemplateRenderer.RenderAccountNoticeAsync(string, AccountNotice, CultureProfile, CancellationToken) | - | 74
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 83
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantConversationReader.cs | AssistantConversationReader.ListMessagesAsync(Guid, Access, Guid, AssistantMessageListRequest, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs | AssistantRetentionJob.RunOnceAsync(CancellationToken) | - | 67

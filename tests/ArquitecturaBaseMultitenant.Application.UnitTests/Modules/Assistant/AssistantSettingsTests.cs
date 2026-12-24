@@ -304,11 +304,53 @@ public sealed class AssistantSettingsTests
         Assert.Equal(0, uow.Transactions);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Explicit_task_selection_does_not_require_duplicate_chat_allowlisting_but_never_authorizes_ordinary_chat(bool stored)
+    {
+        var fixture = new Fixture(useOperational: true);
+        fixture.Model = fixture.Model with
+        {
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        };
+        fixture.Platform = fixture.Platform with { AllowedModelIds = [] };
+        fixture.Operations = new() { HasStoredPolicy = stored, AuthoringModelId = fixture.Model.Id };
+        var ct = TestContext.Current.CancellationToken;
+
+        var authoring = await fixture.Policy.ResolveAuthoringAsync(ct);
+        var ordinary = await fixture.Policy.ResolveAsync(ct);
+
+        Assert.Equal(stored, authoring.IsSuccess);
+        if (!stored) Assert.Equal(AssistantErrors.ModelNotAllowed, authoring.Error);
+        Assert.True(ordinary.IsFailure);
+        Assert.Equal(AssistantErrors.ModelNotAllowed, ordinary.Error);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    public async Task Tasks_without_an_explicit_model_stay_off_until_the_first_save_and_then_use_the_general_model(
+        bool stored, bool startup, bool available)
+    {
+        var fixture = new Fixture(useOperational: true);
+        fixture.Model = fixture.Model with
+        {
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        };
+        fixture.Operations = new() { HasStoredPolicy = stored };
+
+        var tasks = await fixture.ReadTasksAsync(startup ? fixture.Model.ProviderModelId : null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([available, available, available], tasks);
+    }
+
     internal static AssistantModelTechnicalRequest Technical() => new(true, true, true, true, true,
         [AssistantEffort.Low, AssistantEffort.Medium, AssistantEffort.High], 100000, 4096,
         new(0.125m, CurrencyCode.Create("USD").Value), new(0.2m, CurrencyCode.Create("USD").Value), new(0.01m, CurrencyCode.Create("USD").Value), null);
 
-    private sealed class Fixture : IAssistantSettingsReader, IAssistantModelReader, ITenantAdminReader, ITenantContext, ICurrentUser, IAssistantKeyProtector
+    private sealed class Fixture : IAssistantSettingsReader, IAssistantModelReader, ITenantAdminReader, ITenantContext, ICurrentUser, IAssistantKeyProtector, IAssistantOperationsReader
     {
         public HashSet<AssistantMode> Unreadable { get; } = [];
         public Dictionary<Guid, string> Providers { get; } = [];
@@ -321,15 +363,32 @@ public sealed class AssistantSettingsTests
         public bool AllowOwn { get; set; } = true;
         public bool Recipient { get; set; } = true;
         public AssistantConfigurationPolicy Policy { get; }
-        public Fixture(string? authoringModelId = null)
+        public AssistantOperationsResponse Operations { get; set; } = AssistantOperationsResponse.Default;
+        public Fixture(string? authoringModelId = null, bool useOperational = false)
         {
             Model = new(Guid.CreateVersion7(), "Fixture", AssistantProvider.Anthropic, "fixture-model", Price, Price, true, 1, AssistantModelReferenceBuilder.ToResponse(AssistantModelReferenceBuilder.ToDomain(Technical())));
             Platform = new(Model.Id, [Model.Id], AssistantEffort.Low, 50, Price, Price, false, 30, true, "0000", 1);
             var connection = new AssistantConnectionPolicy(this, this, this);
             var limits = new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]);
             var options = Options.Create(new AssistantOptions { Authoring = new AssistantAuthoringOptions { ProviderModelId = authoringModelId } });
-            Policy = new(this, this, this, this, this, connection, limits, new AssistantAuthoringModelPolicy(options));
+            Policy = new(this, this, this, this, this, connection, limits, new AssistantAuthoringModelPolicy(options, useOperational ? this : null));
             Builder = new(this, this, this, this, connection, limits);
+        }
+        public Task<AssistantOperationsResponse> ReadAsync(CancellationToken ct) => Task.FromResult(Operations);
+        public Task<string?> ReadSpeechKeyAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+        public Task<bool> IsSpeechKeyUnreadableAsync(CancellationToken ct) => Task.FromResult(false);
+        public void Invalidate() { }
+        /// <summary>WhatsApp, documentos y armado por WhatsApp, con los modelos de arranque dados o sin ninguno.</summary>
+        public async Task<bool[]> ReadTasksAsync(string? startupModelId, CancellationToken ct)
+        {
+            var options = Options.Create(new AssistantOptions
+            {
+                Channel = new() { ProviderModelId = startupModelId, AuthoringQualifiedProviderModelId = startupModelId },
+                Documents = new() { ProviderModelId = startupModelId },
+            });
+            var policy = new AssistantChannelModelPolicy(this, this, this, this, new AssistantConnectionPolicy(this, this, this),
+                new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]), options, new AssistantAuthoringModelPolicy(options, this));
+            return [(await policy.ResolveAsync(ct)).IsSuccess, (await policy.ResolveDocumentAsync(ct)).IsSuccess, (await policy.ResolveAuthoringAsync(ct)).IsSuccess];
         }
         public Guid? UserId { get; } = Guid.CreateVersion7();
         public Access? Access => Domain.Users.Access.Business;

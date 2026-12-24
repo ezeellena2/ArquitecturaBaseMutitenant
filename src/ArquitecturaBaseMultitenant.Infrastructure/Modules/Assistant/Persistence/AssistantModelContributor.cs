@@ -32,6 +32,10 @@ internal sealed class AssistantModelContributor : IPersistenceModelContributor
         [typeof(AssistantBudgetAlert)] = Schemas.Platform,
         [typeof(AiKeyRingControl)] = Schemas.Platform,
     };
-    public void Configure(ModelBuilder builder) => builder.ApplyConfigurationsFromAssembly(GetType().Assembly,
-        type => type.Namespace == ConfigurationNamespace);
+    public void Configure(ModelBuilder builder)
+    {
+        // Es un valor inmutable convertido a JSON, no una entidad ni una tabla del módulo.
+        builder.Ignore<AssistantOperationPolicy>();
+        builder.ApplyConfigurationsFromAssembly(GetType().Assembly, type => type.Namespace == ConfigurationNamespace);
+    }
 }

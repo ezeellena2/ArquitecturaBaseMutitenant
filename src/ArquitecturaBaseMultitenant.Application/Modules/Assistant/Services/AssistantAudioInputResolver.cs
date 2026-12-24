@@ -15,7 +15,7 @@ internal sealed class AssistantAudioInputResolver(IStoredFileReader files, IFile
     {
         if (await membership.ReadAsync(ct) is null || !await permissions.HasPermissionAsync(row.OwnerUserId, Permissions.Assistant.Use, ct)
             || await files.FindActiveAsync(AssistantAudio.FileUse, row.FileId, ct) is not { } file
-            || !models.CanUse(row.ProviderModelId, file.MediaType)) return null;
+            || !await models.CanUseAsync(row.ProviderModelId, file.MediaType, ct)) return null;
         var content = await storage.OpenReadAsync(file.StorageKey, ct);
         return content is null ? null : new AssistantAudioInput(content, file.MediaType);
     }

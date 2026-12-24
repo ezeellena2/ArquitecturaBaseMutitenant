@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-22_
 
-**Estado:** en curso · F1 a F8 integradas para las funciones existentes. La verificación física sigue diferida.
+**Estado:** cerrado · Código listo. F1 a F8 integradas para las funciones existentes. La verificación física sigue diferida.
 
 **Spec:** [Alcance y pruebas](spec.md)
 
