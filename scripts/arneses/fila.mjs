@@ -4,24 +4,35 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as pausa } from 'node:timers/promises';
 
-const capacidad = { pesada: 1, recorrido: 1, visual: 1, rapida: 2 };
-const recursos = tipo => tipo === 'exclusiva' ? ['pesada', 'recorrido'] : [tipo];
+const capacidad = { pesada: 1, recorrido: 1, visual: 2, manual: 1, rapida: 4 };
+// La captura del manual abre un puerto fijo: usa un lugar visual y no coincide con otra igual.
+const compuestos = { exclusiva: ['pesada', 'recorrido'], manual: ['visual', 'manual'] };
+const recursos = tipo => compuestos[tipo] ?? [tipo];
 const promocion = 120_000;
 
 export function tipoDeComando(comando) {
   const cmd = comando.trim().replaceAll('\\', '/');
+  // Una cadena corre un paso por vez: ocupa el turno de su paso más pesado.
+  const pasos = cmd.split('&&');
+  if (pasos.length > 1) {
+    const tipos = pasos.map(tipoDeComando);
+    if (tipos.every(t => t === 'rapida')) return 'rapida';
+    return tipos.every(t => ['rapida', 'pesada'].includes(t)) ? 'pesada' : 'exclusiva';
+  }
   if (/[&|;<>\r\n]/.test(cmd)) return 'exclusiva';
   if (/^node (?:\.\/)?scripts\/recorrido-usuario\.mjs(?: |$)/.test(cmd))
     return /(?:^| )--no-build(?: |$)/.test(cmd) ? 'recorrido' : 'exclusiva';
-  if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|scripts\/capturas-manual-funciones|visor)\.mjs(?: |$)/.test(cmd))
-    return 'visual';
+  if (/^node (?:\.\/)?scripts\/capturas-manual-funciones\.mjs(?: |$)/.test(cmd)) return 'manual';
+  if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|visor)\.mjs(?: |$)/.test(cmd)) return 'visual';
+  // Tipos y lint del front leen el código y no publican archivos que use otro paso.
+  if (/^(?:npm run lint|npx (?:--yes )?(?:oxlint|tsc (?:-b|-p|--noEmit)))(?: |$)/.test(cmd)) return 'rapida';
   if (/^(?:npm (?:run )?test|npx vitest run|node --test)(?: |$)/.test(cmd)) {
     const dirigida = /(?:^| )["']?[^ ]+\.(?:test|spec)\.[cm]?[jt]sx?["']?(?: |$)/.test(cmd);
     return dirigida && !/[?*]/.test(cmd) ? 'rapida' : 'pesada';
   }
   if (/^dotnet test /.test(cmd) && /UnitTests\.csproj/.test(cmd) && / --no-build /.test(cmd)
       && / --filter-(?:class|method) [^\s*]+/.test(cmd)) return 'rapida';
-  if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|lint|contracts:check)))(?: |$)/.test(cmd))
+  if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|contracts:check)))(?: |$)/.test(cmd))
     return 'pesada';
   return 'exclusiva';
 }
@@ -44,7 +55,9 @@ export function puedeEntrar(turnos, id, ahora) {
   const antes = turnos.filter(t => t.id !== id && (t.inicio !== null ||
     prioridad(t, ahora) < prioridad(turno, ahora) ||
     (prioridad(t, ahora) === prioridad(turno, ahora) && t.id < id)));
-  if (turno.copia && antes.some(t => t.copia === turno.copia)) return false;
+  // Los pasos rápidos de una misma copia solo la leen. Cualquier otro turno la necesita entera.
+  const compatible = t => t.tipo === 'rapida' && turno.tipo === 'rapida';
+  if (turno.copia && antes.some(t => t.copia === turno.copia && !compatible(t))) return false;
   return recursos(turno.tipo).every(r =>
     antes.filter(t => recursos(t.tipo).includes(r)).length < capacidad[r]);
 }

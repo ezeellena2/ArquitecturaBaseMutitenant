@@ -31,26 +31,36 @@ test('reconoce los comandos reales y conserva exclusión para comandos compuesto
     ['node visor.mjs && dotnet build', 'exclusiva'],
     ['node visor.mjs | npm test', 'exclusiva'],
     ['npm test -- --coverage', 'pesada'],
+    ['npx tsc -b', 'rapida'],
+    ['npx --yes oxlint src/modules/forms', 'rapida'],
+    ['npm run lint', 'rapida'],
+    ['npx tsc -b && npx oxlint src && npx vitest run src/a.test.tsx', 'rapida'],
+    ['npx tsc -b && npm test', 'pesada'],
+    ['npx tsc -b > salida.txt', 'exclusiva'],
+    ['npx tsc -b ; npm test', 'exclusiva'],
+    ['cd otra && npx tsc -b', 'exclusiva'],
+    ['npm run lint && node scripts/recorrido-usuario.mjs --no-build', 'exclusiva'],
+    ['node scripts/capturas-manual-funciones.mjs', 'manual'],
     ['desconocido', 'exclusiva'],
   ]) assert.equal(fila.tipoDeComando(cmd), tipo, cmd);
 });
 
-test('coexisten una pesada, un recorrido, una visual y dos dirigidas en copias distintas', async t => {
+test('coexisten una pesada, un recorrido, dos visuales y cuatro dirigidas en copias distintas', async t => {
   const main = entorno(t);
   let abrir;
   const puerta = new Promise(resolve => { abrir = resolve; });
   const entradas = [];
-  const trabajos = ['pesada','recorrido','visual','rapida','rapida','rapida','visual','pesada','recorrido']
+  const trabajos = ['pesada','recorrido','visual','visual','rapida','rapida','rapida','rapida','rapida','visual','pesada','recorrido']
     .map((tipo,i) => fila.conTurno(main, tipo, async () => {
       entradas.push(i);
       await puerta;
     }, { copia: String(i), cadaCuanto: 5 }));
   try {
     await pausa(30);
-    assert.deepEqual(entradas, [0,1,2,3,4]);
+    assert.deepEqual(entradas, [0,1,2,3,4,5,6,7]);
     assert.equal(fila.estadoFila(main).filter(f => !f.inicio).length, 4);
   } finally { abrir(); await Promise.all(trabajos); }
-  assert.equal(entradas.length, 9);
+  assert.equal(entradas.length, 12);
   assert.deepEqual(fila.estadoFila(main), []);
 });
 
@@ -59,9 +69,22 @@ test('mismo turno de llegada aunque el último consulte más seguido, y exclusi�
   const orden = [];
   const ejecutar = (tipo, copia, cadaCuanto, n) => fila.conTurno(main, tipo,
     async () => { orden.push(n); await pausa(25); }, { copia, cadaCuanto });
-  await Promise.all([ejecutar('pesada','A',2,1), ejecutar('visual','A',50,2),
-    ejecutar('visual','B',2,3), ejecutar('rapida','C',2,4)]);
+  await Promise.all([ejecutar('pesada','A',2,1), ejecutar('recorrido','A',50,2),
+    ejecutar('recorrido','B',2,3), ejecutar('rapida','C',2,4)]);
   assert.deepEqual(orden,[1,4,2,3]);
+});
+
+test('en una misma copia solo coinciden los pasos rápidos, y la captura del manual no coincide con otra', () => {
+  const turno = (id, tipo, copia, inicio = null) => ({ id, tipo, copia, alta: 0, desde: id, inicio });
+  const rapida = turno(1, 'rapida', 'A', 5);
+  assert.equal(fila.puedeEntrar([rapida, turno(2, 'rapida', 'A')], 2, 10), true);
+  for (const tipo of ['pesada', 'visual', 'recorrido', 'exclusiva'])
+    assert.equal(fila.puedeEntrar([rapida, turno(2, tipo, 'A')], 2, 10), false, tipo);
+  assert.equal(fila.puedeEntrar([turno(1, 'pesada', 'A', 5), turno(2, 'rapida', 'A')], 2, 10), false);
+  const manual = turno(1, 'manual', 'A', 5);
+  assert.equal(fila.puedeEntrar([manual, turno(2, 'manual', 'B')], 2, 10), false);
+  assert.equal(fila.puedeEntrar([manual, turno(2, 'visual', 'B')], 2, 10), true);
+  assert.equal(fila.puedeEntrar([manual, turno(2, 'visual', 'B', 6), turno(3, 'visual', 'C')], 3, 10), false);
 });
 
 test('prioridad acotada y FIFO al envejecer, sin adelantar una barrera de E2E', () => {
@@ -111,7 +134,7 @@ test('procesos independientes: dos cupos, orden de llegada, salida abrupta y lim
   const modulo = new URL('./fila.mjs', import.meta.url).href;
   const script = [
     'import {conTurno} from '+JSON.stringify(modulo)+';',
-    'await conTurno(process.argv[1], "rapida", async () => {',
+    'await conTurno(process.argv[1], "visual", async () => {',
     '  process.send("dentro");',
     '  await new Promise(r => process.once("message", r));',
     '  if (process.argv[2] === "abortar") process.exit(17);',
