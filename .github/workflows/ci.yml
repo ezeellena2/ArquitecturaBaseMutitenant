@@ -14,11 +14,69 @@ concurrency:
 permissions:
   contents: read
 
-# Seis trabajos a la vez: el formato, la compilación con los tests rápidos y la integración en cuatro partes. Cada uno
-# compila lo suyo, porque pasar los binarios por un artefacto tarda lo mismo que compilarlos. `build-and-test` junta el
-# resultado de todos, con el mismo nombre de check que tenía el trabajo único.
+# El manual solo evita las suites de producto sobre un main ya comprobado.
 jobs:
+  alcance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tipo: ${{ steps.cambio.outputs.tipo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Comprobar el cambio completo y el estado de la base
+        id: cambio
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tipo=$(node scripts/arneses/reglas/alcance-ci.mjs)
+          if [[ "$tipo" == manual ]]; then
+            estado=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$BASE&per_page=1" --jq '.workflow_runs[0].conclusion' || true)
+            if [[ "$estado" != success ]]; then tipo=completo; fi
+          fi
+          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
+          echo "Alcance: $tipo" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Revisar el manual y comprobar la selección
+        if: steps.cambio.outputs.tipo == 'manual'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test scripts/arneses/reglas/alcance-ci.test.mjs
+          node scripts/arneses/reglas/cambio.mjs --desde "$BASE"
+          node scripts/arneses/arnes.mjs realinear-docs --detectar --repo back || test "$?" = 2
+
+      # Conservamos NuGetAudit y el control de npm aunque el código no cambie.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        if: steps.cambio.outputs.tipo == 'manual'
+        with:
+          global-json-file: global.json
+
+      - name: Verificar dependencias del manual sobre la base
+        if: steps.cambio.outputs.tipo == 'manual'
+        run: |
+          dotnet restore ArquitecturaBaseMultitenant.slnx
+          npm --prefix scripts/datos-de-referencia audit --audit-level=high
+
+      # En main lo hace docs-site antes de publicar.
+      - name: Validar el sitio del PR
+        if: steps.cambio.outputs.tipo == 'manual' && github.event_name == 'pull_request'
+        run: |
+          node scripts/docs-site/build.mjs "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
+          npx --yes mint@latest validate
+          npx --yes mint@latest broken-links
+
   formato:
+    needs: alcance
+    if: needs.alcance.outputs.tipo == 'completo'
     name: Verificar formato
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,6 +95,8 @@ jobs:
         run: dotnet format ArquitecturaBaseMultitenant.slnx --verify-no-changes --no-restore
 
   compilar:
+    needs: alcance
+    if: needs.alcance.outputs.tipo == 'completo'
     name: Compilar y tests rápidos
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -149,6 +209,8 @@ jobs:
   # Cada parte corre un cuarto de las clases según lo que tardaron en la última medición (api-test-durations.json);
   # la última corre además las clases que la medición todavía no tiene. Ver Support/repartir-clases.mjs.
   integracion:
+    needs: alcance
+    if: needs.alcance.outputs.tipo == 'completo'
     name: Integración ${{ matrix.parte }} de 4
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -222,19 +284,23 @@ jobs:
           retention-days: 14
 
   build-and-test:
-    needs: [formato, compilar, integracion]
+    needs: [alcance, formato, compilar, integracion]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Confirmar que pasaron todos los trabajos
         env:
-          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+          TIPO: ${{ needs.alcance.outputs.tipo }}
+          ALCANCE: ${{ needs.alcance.result }}
+          FORMATO: ${{ needs.formato.result }}
+          COMPILAR: ${{ needs.compilar.result }}
+          INTEGRACION: ${{ needs.integracion.result }}
         run: |
-          echo "Resultados: $RESULTADOS"
-          for resultado in $RESULTADOS; do
-            test "$resultado" = success
-          done
+          case "$TIPO:$ALCANCE:$FORMATO:$COMPILAR:$INTEGRACION" in
+            manual:success:skipped:skipped:skipped|completo:success:success:success:success) ;;
+            *) exit 1 ;;
+          esac
 
   # Main en rojo no se tiene que pasar por alto (13/12: estuvo días roto sin que nadie lo viera). Si el CI de un push a
   # main falla, abre el issue «main en rojo» (o le suma la corrida nueva); cuando main vuelve a verde, lo cierra. Una
