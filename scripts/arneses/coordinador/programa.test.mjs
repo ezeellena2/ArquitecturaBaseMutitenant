@@ -168,6 +168,19 @@ test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de c
   assert.equal(porSpec('docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md'), undefined);
 });
 
+test('V7G puede avanzar junto con V7F una vez integrada Identidad', () => {
+  const carpeta = 'docs/plans/modernizacion-visual/etapas/v7g-formularios/';
+  const plan = carpeta + 'plan.md';
+  const etapa = porPlan(plan);
+  assert.equal(etapa?.id, 'V7G');
+  assert.equal(porSpec(carpeta + 'spec.md')?.id, etapa.id);
+  assert.equal(declaraciones(readFileSync(plan, 'utf8'), etapa.spec, plan).propias, true);
+  assert.equal(comprobarPlan(plan), 'V7G');
+  assert.deepEqual(etapa.requiere, ['V7E-INTEGRADO']);
+  const sinEntrega = programa.map(f => f.id === 'V7E-INTEGRADO' ? { ...f, estado: 'pendiente' } : f);
+  assert.deepEqual(evaluar(sinEntrega).find(f => f.id === 'V7G').faltan, ['V7E-INTEGRADO']);
+});
+
 test('V7F espera la integración de Identidad, sin inferir controles físicos', () => {
   const carpeta = 'docs/plans/modernizacion-visual/etapas/v7f-comunicaciones/';
   const plan = carpeta + 'plan.md';
