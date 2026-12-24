@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using NetArchTest.Rules;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -73,12 +74,11 @@ public sealed class LayerDependencyTests
     [Fact]
     public void Infrastructure_does_not_depend_on_api()
     {
-        var result = Types.InAssembly(InfrastructureAssembly)
+        var failing = GroupedTypes.FailingTypeNames([InfrastructureAssembly], types => types
             .ShouldNot()
-            .HaveDependencyOn(ApiNamespace)
-            .GetResult();
+            .HaveDependencyOn(ApiNamespace));
 
-        AssertSuccessful(result);
+        Assert.True(failing.Count == 0, "Types breaking the rule: " + string.Join(", ", failing));
     }
 
     [Fact]

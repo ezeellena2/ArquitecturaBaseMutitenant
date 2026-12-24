@@ -19,7 +19,7 @@
 | Regla de una entidad o value object | `Domain.UnitTests/<Área>/` | puro |
 | Servicio | `Application.UnitTests/Services/<Área>/` | `ServiceFixture` (`FakeTimeProvider`, `FakeLogger` y el validador real), `FakeUnitOfWork` y repositorios falsos escritos en el test |
 | Ruta, reader, RLS | `Api.IntegrationTests/<Área>/` y `Tenancy/` | `ApiFactory` (Testcontainers), `AccountJourney` u `OrganizationJourney` (registro e ingreso reales), `TenantFixture` |
-| Regla de arquitectura | `ArchitectureTests/` | NetArchTest + Mono.Cecil |
+| Regla de arquitectura | `ArchitectureTests/` | NetArchTest + Mono.Cecil. Las llamadas, los tipos que nombra el código y sus textos salen de `CallSites`, que recorre cada ensamblado una sola vez por corrida. Quien necesita el IL lo abre con `CallSites.OpenModule` y lo recorre con `MethodsWithBody`, que suelta cada cuerpo: retenidos, los de Infrastructure ocupan 2 GB. Por lo mismo, una regla de NetArchTest que la incluye va con `GroupedTypes` |
 ### La suite de integración
 - `ApiFactory` arranca con `ValidateOnBuild`: una clase que pide algo sin registrar rompe el arranque de toda la suite. Su configuración base apaga los transportes externos (correo a un pickup `.eml`, WhatsApp y Google); una fixture los sobrescribe solo de forma explícita.
 - **PostgreSQL compartido.** Cada `ApiFactory` recibe una copia de una plantilla ya migrada. En el servidor compartido usá `factory.DatabaseName` y filtrá por la base al consultar `pg_stat_activity` o `pg_locks`. Las pruebas de servidor propio tienen excepciones explícitas en `SharedPostgresRulesTests`.
@@ -45,6 +45,7 @@
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
 - `ExplicitRouteInventoryTests` (E1): la lista de rutas de la Api es exactamente la declarada.
 - `SharedPostgresRulesTests` (E14): ninguna prueba nombra `appdb` ni lee vistas del servidor sin filtrar por su base.
+- `CallSitesTests` (E25): la lectura compartida del IL no mezcla nombres entre métodos y `GroupedTypes` encuentra lo mismo que NetArchTest. Que un lector nuevo suelte cada cuerpo se mira en la revisión.
 - `HarnessTests` (E0): los tests nombrados en las fichas existen.
 ## Detalle
 [backend.md §4.6](../architecture/backend-capas.md#46-tests)

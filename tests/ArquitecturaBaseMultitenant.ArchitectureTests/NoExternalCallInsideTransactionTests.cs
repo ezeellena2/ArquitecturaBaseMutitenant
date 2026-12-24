@@ -90,7 +90,7 @@ public sealed class NoExternalCallInsideTransactionTests
         var violations = new Dictionary<string, string>(StringComparer.Ordinal);
         var transactions = new HashSet<string>(StringComparer.Ordinal);
         var unreadable = new List<string>();
-        foreach (var method in graph.Types.SelectMany(type => type.Methods).Where(item => item.HasBody))
+        foreach (var method in graph.Naming(nameof(IUnitOfWork.ExecuteInTransactionAsync)))
         {
             var instructions = method.Body.Instructions;
             for (var index = 0; index < instructions.Count; index++)
@@ -127,7 +127,7 @@ public sealed class NoExternalCallInsideTransactionTests
     // armado ahí (ldftn + newobj, quizás cacheado con dup) es su método; uno guardado en una variable local o en un campo
     // (el de una máquina de estados o una clase de cierre) son los métodos que se guardan ahí en el ensamblado. Lo que llega
     // por parámetro, o lo que no se puede leer así, deja la llamada sin leer, y eso hace fallar el test.
-    private static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex) =>
+    internal static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex) =>
         Producer(method.Body.Instructions, callIndex, depth: 2) is { } producer
             ? Delegates(graph, method, producer)
             : null;
@@ -161,10 +161,10 @@ public sealed class NoExternalCallInsideTransactionTests
 
         if (load.OpCode == OpCodes.Ldfld || load.OpCode == OpCodes.Ldsfld)
         {
-            var field = ((FieldReference)load.Operand).FullName;
-            return Stored(graph, graph.Types.SelectMany(type => type.Methods), (_, instruction) =>
+            var field = (FieldReference)load.Operand;
+            return Stored(graph, graph.Naming(field.Name), (_, instruction) =>
                 (instruction.OpCode == OpCodes.Stfld || instruction.OpCode == OpCodes.Stsfld)
-                && ((FieldReference)instruction.Operand).FullName == field);
+                && ((FieldReference)instruction.Operand).FullName == field.FullName);
         }
 
         return null;
@@ -175,7 +175,7 @@ public sealed class NoExternalCallInsideTransactionTests
     private static MethodDefinition[]? Passed(ExternalWaitGraph graph, MethodDefinition method, ParameterDefinition parameter)
     {
         var found = new List<MethodDefinition>();
-        foreach (var caller in graph.Types.SelectMany(type => type.Methods).Where(item => item.HasBody))
+        foreach (var caller in graph.Naming(method.Name))
         {
             var instructions = caller.Body.Instructions;
             for (var index = 0; index < instructions.Count; index++)

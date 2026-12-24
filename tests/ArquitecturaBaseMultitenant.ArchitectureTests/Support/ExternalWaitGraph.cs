@@ -40,6 +40,7 @@ internal sealed class ExternalWaitGraph : IDisposable
     private readonly Dictionary<MethodDefinition, IReadOnlyList<string>?> _memo = [];
     private readonly HashSet<MethodDefinition> _active = [];
     private readonly Dictionary<string, MethodDefinition[]> _targets = new(StringComparer.Ordinal);
+    private readonly Lazy<ILookup<string, MethodDefinition>> _users;
     private readonly List<IDisposable> _owned = [];
 
     /// <param name="universe">Los tipos de alcance (reflexión): de ellos salen los puertos y se recorren sus métodos.</param>
@@ -64,12 +65,19 @@ internal sealed class ExternalWaitGraph : IDisposable
             .ToHashSet();
         _portNames = Ports.Select(type => CecilName(type.FullName!)).ToHashSet(StringComparer.Ordinal);
         _defers = defers ?? (_ => false);
+        _users = new Lazy<ILookup<string, MethodDefinition>>(() => Types
+            .SelectMany(CallSites.MethodsWithBody)
+            .SelectMany(method => method.Body.Instructions
+                .Select(instruction => instruction.Operand).OfType<MemberReference>()
+                .Select(member => member.Name).Distinct(StringComparer.Ordinal)
+                .Select(name => (Name: name, Method: method)))
+            .ToLookup(use => use.Name, use => use.Method, StringComparer.Ordinal));
 
         foreach (var assembly in assemblies)
         {
             var resolver = CallSites.CreateResolver(assembly);
             _owned.Add(resolver);
-            var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+            var module = CallSites.OpenModule(assembly, resolver);
             _owned.Add(module);
             Modules.Add(module);
         }
@@ -105,6 +113,13 @@ internal sealed class ExternalWaitGraph : IDisposable
 
     /// <summary>Los tipos de alcance, con los anidados que genera el compilador.</summary>
     public IEnumerable<TypeDefinition> Types => _types.Values;
+
+    /// <summary>
+    /// Los métodos de alcance cuyo IL nombra un método o un campo que se llama así, en el orden de <see cref="Types"/>. Se
+    /// anotan todos en una sola pasada, soltando cada cuerpo: buscar un llamador o quién guarda un campo no obliga a
+    /// recorrer otra vez los ensamblados ni a retenerlos enteros.
+    /// </summary>
+    public IEnumerable<MethodDefinition> Naming(string member) => _users.Value[member];
 
     /// <summary>Los módulos de Cecil leídos.</summary>
     public List<ModuleDefinition> Modules { get; } = [];
@@ -224,7 +239,7 @@ internal sealed class ExternalWaitGraph : IDisposable
 
     // Los cuerpos de alcance a los que puede llegar una llamada: el método mismo si tiene cuerpo y, si es de una interfaz o
     // virtual, sus implementaciones y redefiniciones en las clases de alcance.
-    private MethodDefinition[] Targets(MethodReference called)
+    public MethodDefinition[] Targets(MethodReference called)
     {
         if (!_targets.TryGetValue(called.FullName, out var targets))
         {
@@ -313,7 +328,7 @@ internal sealed class ExternalWaitGraph : IDisposable
             || pair.First.ParameterType.FullName == pair.Second.ParameterType.FullName);
 
     // El delegado que arma ldftn va a la próxima llamada que no es su constructor: si esa llamada lo difiere, no corre ahí.
-    private bool DeferredDelegate(Mono.Collections.Generic.Collection<Instruction> instructions, int index)
+    public bool DeferredDelegate(Mono.Collections.Generic.Collection<Instruction> instructions, int index)
     {
         for (var next = index + 1; next < instructions.Count; next++)
         {

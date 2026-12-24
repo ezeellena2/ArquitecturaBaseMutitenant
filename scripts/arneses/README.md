@@ -147,11 +147,11 @@ node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- Photo
 |---|---:|---|
 | Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET. |
 | Recorrido | 1 | `recorrido-usuario.mjs --no-build` con su propio entorno. Pedí un turno por ancho para conservar la sesión y liberar el entorno entre pasadas. |
-| Visual | 1 | Galerías aisladas (`capturar-etapa.mjs`, `capturas-manual-funciones.mjs`, `visor.mjs`). Usá un puerto distinto de Aspire. |
-| Rápida | 2 | Archivos de prueba explícitos de Node o Vitest, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |
-| Exclusiva | 1 | E2E real, comandos encadenados o sin clasificar. Ocupan pesada y recorrido juntos. |
+| Visual | 2 | Galerías aisladas (`capturar-etapa.mjs`, `visor.mjs` y `capturas-manual-funciones.mjs`, que abre un puerto fijo y no coincide con otra igual). Usá un puerto distinto de Aspire. |
+| Rápida | 4 | Archivos de prueba explícitos de Node o Vitest, la carpeta de un módulo o de una página con `npx vitest run src/modules/forms`, `npx tsc -b`, `npx oxlint`, `npm run lint`, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |
+| Exclusiva | 1 | E2E real y comandos sin clasificar, con redirección o tubería. Ocupan pesada y recorrido juntos. Una cadena con `&&` toma el turno de su paso más pesado, así que un script propio dentro de la cadena la vuelve exclusiva. |
 
-Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas. El back y front hermanos de la misma aplicación cuentan como una sola copia. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar.
+Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas, salvo los pasos rápidos entre sí o junto a una captura. Los rápidos se reparten los núcleos con `VITEST_MAX_WORKERS`. Un script propio que solo saca capturas con datos simulados y un puerto libre se pide con `--tipo visual`. El back y el front hermanos de una copia solo se excluyen con un recorrido o una corrida exclusiva, que pueden usar los dos. Quien espera a su propia copia no les quita el lugar a las demás. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar.
 
 El orden es el de llegada para cada recurso. Usá `fila --prioridad alta` para un bloqueo puntual. A los dos minutos, un turno normal obtiene la misma prioridad y conserva su orden original. `--espera-ms 600000` permite limitar la espera a diez minutos. Por defecto son tres horas para la consola y diez minutos para un ticket. El vencimiento solo retira al que espera. Si un proceso termina, el próximo solicitante recupera su lugar una vez que también terminó el hijo registrado.
 

@@ -13,15 +13,15 @@ Seguir la tabla F y sus 146 parejas. Una tarea agrupa las variantes que comparte
 | Tarea | Alcance | Estado |
 |---|---|---|
 | K0 y K1 | V7E, inventario y contrato vigente | Bases comprobadas |
-| B1 | Manual y verificación de cambios visibles | WhatsApp en revisión. Resto pendiente |
-| F1 | Consultas, bandejas y conversación. F002–F009, F070–F081, F112–F113 y F125–F126 | Implementada en copia. En revisión |
-| F2 | Equipos y plantillas. F022–F033 y F102–F104, F106–F109 | Implementada en copia. En revisión |
-| F3 | Contactos, teléfonos y difusiones. F082–F089, F110–F111, F127 y F133 | Implementada en copia. En revisión |
-| F4 | Números y conexiones. F010–F017, F090–F097 | Implementada en copia. Conexión externa pendiente |
-| F5 | Bots, política y pendientes. F018–F021, F098–F101, F105, F114–F116, F128, F132 | Implementada en copia salvo F114–F116, que dependen de la decisión 323 |
-| F6 | F001 y cruce de asistencia a organizaciones | Permisos de la ficha contrastados. Adopción de la lista compartida y asistencia con F8 |
-| F7 | Asistente. F034–F069, F117–F124 y F129–F131 | Pendiente |
-| F8 | Integraciones y consumo. F134–F146 | Pendiente |
+| B1 | Manual y verificación de cambios visibles | WhatsApp (#178), historial (#179) y consultas rápidas (#181) publicados. Resto en curso |
+| F1 | Consultas, bandejas y conversación. F002–F009, F070–F081, F112–F113 y F125–F126 | Integrada en el front (#67) |
+| F2 | Equipos y plantillas. F022–F033 y F102–F104, F106–F109 | Integrada en el front (#67) |
+| F3 | Contactos, teléfonos y difusiones. F082–F089, F110–F111, F127 y F133 | Integrada en el front (#67) |
+| F4 | Números y conexiones. F010–F017, F090–F097 | Integrada en el front (#67). Conexión externa pendiente |
+| F5 | Bots, política y pendientes. F018–F021, F098–F101, F105, F114–F116, F128, F132 | Integrada en el front (#67) salvo F114–F116, que dependen de la decisión 323. La lista compacta de «Preguntas sin respuesta» la toma V7G |
+| F6 | F001 y cruce de asistencia a organizaciones | Permisos de la ficha contrastados. La lista compartida va con F8. El pedido de asistencia con hora de fin (F141) es una función nueva y queda afuera |
+| F7 | Asistente. F034–F069, F117–F124 y F129–F131 | En curso. Integrados el historial (#68) y las consultas rápidas (#69). La conversación y las propuestas van en una entrega. La configuración, en otra, con la configuración operativa |
+| F8 | Integraciones y consumo. F134–F146 | En curso. Integraciones, con la conversación. Consumo, con la configuración. F142, F145 y F146 son funciones nuevas y quedan afuera |
 
 ## Contrato
 
@@ -89,7 +89,7 @@ Contrato, galería y recorrido en ambos tamaños. Revisar foco, teclado, textos 
 |---|---|
 | WhatsApp con servidor local | 15 pasos en escritorio y 15 en celular con transporte controlado. Incluye recarga del número y privacidad de notas. Los ajustes posteriores de ancho se verifican en navegador con datos simulados. |
 | Proveedores y accesibilidad | Sin prueba de Meta real. Teléfono físico, lector y zoom nativo diferidos. |
-| Cierre | Pendiente de revisión, integración y verificación de las familias restantes. |
+| Cierre | Pendiente de las familias restantes. La pasada visual en las cuatro marcas es una sola, con V7H. |
 
 ## Relación con otras etapas
 

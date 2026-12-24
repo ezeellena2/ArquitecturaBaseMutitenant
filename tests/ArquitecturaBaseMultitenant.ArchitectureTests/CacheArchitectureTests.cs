@@ -1,7 +1,6 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using Mono.Cecil;
-using NetArchTest.Rules;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -23,14 +22,6 @@ public sealed class CacheArchitectureTests
         Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
         Assembly.Load("ArquitecturaBaseMultitenant.Api"),
     ];
-
-    private static readonly Lazy<ModuleDefinition[]> Modules = new(() =>
-    {
-        var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(AppContext.BaseDirectory);
-        return [.. Production.Select(assembly => ModuleDefinition.ReadModule(assembly.Location,
-            new ReaderParameters { AssemblyResolver = resolver }))];
-    });
 
     // El inventario cerrado de ADR 0052. Una caché nueva se agrega acá, en la ADR y en la ficha.
     private static readonly HashSet<string> Inventory = new(StringComparer.Ordinal)
@@ -57,23 +48,23 @@ public sealed class CacheArchitectureTests
     [Fact]
     public void Only_the_caching_adapters_touch_hybrid_cache_or_redis()
     {
-        var result = Types.InAssemblies(Production)
-            .That().DoNotResideInNamespace(Caching)
+        var failing = GroupedTypes.FailingTypeNames(Production, types => types
+            .And().DoNotResideInNamespace(Caching)
             .ShouldNot().HaveDependencyOnAny(
                 "Microsoft.Extensions.Caching.Hybrid",
                 "Microsoft.Extensions.Caching.Distributed",
                 "Microsoft.Extensions.Caching.StackExchangeRedis",
-                "StackExchange.Redis")
-            .GetResult();
+                "StackExchange.Redis"));
 
-        Assert.True(result.IsSuccessful, string.Join(Environment.NewLine, result.FailingTypeNames ?? []));
+        Assert.True(failing.Count == 0, string.Join(Environment.NewLine, failing));
     }
 
     [Fact]
     public void Every_cached_read_goes_through_shared_cache_from_an_inventory_cache()
     {
-        var reads = Calls(SharedCache, "GetOrLoadAsync");
-        var fills = Calls(OwnScopeFill, "GetOrCreateInOwnScopeAsync");
+        var calls = CacheCalls(OpenProduction());
+        var reads = calls.Where(call => IsCallTo(call.Method, SharedCache, "GetOrLoadAsync"));
+        var fills = calls.Where(call => IsCallTo(call.Method, OwnScopeFill, "GetOrCreateInOwnScopeAsync"));
 
         Assert.Equal(Inventory.Order(StringComparer.Ordinal),
             reads.Select(call => call.Owner).Distinct().Order(StringComparer.Ordinal));
@@ -83,14 +74,16 @@ public sealed class CacheArchitectureTests
     [Fact]
     public void Cached_values_are_dtos_never_entities()
     {
-        var values = Calls(SharedCache, "GetOrLoadAsync")
+        var modules = OpenProduction();
+        var values = CacheCalls(modules)
+            .Where(call => IsCallTo(call.Method, SharedCache, "GetOrLoadAsync"))
             .Select(call => Element(call.Method.GenericArguments[1]))
             .Where(value => value is not GenericParameter)
             .ToArray();
 
         Assert.NotEmpty(values);
         Assert.Empty(values.Where(IsEntity).Select(value => value.FullName));
-        var tenant = Modules.Value[0].GetType(typeof(Domain.Tenancy.Tenant).FullName);
+        var tenant = modules[0].GetType(typeof(Domain.Tenancy.Tenant).FullName);
         Assert.True(IsEntity(tenant));
     }
 
@@ -170,16 +163,28 @@ public sealed class CacheArchitectureTests
 
     private static Type Outer(Type type) => type.DeclaringType is { } outer ? Outer(outer) : type;
 
-    private static (string Owner, GenericInstanceMethod Method)[] Calls(string declaringType, string method) =>
+    // Los abre cada prueba que los usa: guardados para toda la corrida ocuparían memoria sin servirle a ninguna otra.
+    private static ModuleDefinition[] OpenProduction()
+    {
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(AppContext.BaseDirectory);
+        return [.. Production.Select(assembly => CallSites.OpenModule(assembly, resolver))];
+    }
+
+    // Las llamadas genéricas a los dos puntos de entrada de la caché, en una sola pasada por los cuatro ensamblados.
+    private static (string Owner, GenericInstanceMethod Method)[] CacheCalls(IEnumerable<ModuleDefinition> modules) =>
     [
-        .. Modules.Value.SelectMany(module => module.GetTypes())
-            .SelectMany(type => type.Methods.Where(candidate => candidate.HasBody)
-                .SelectMany(candidate => candidate.Body.Instructions)
+        .. modules.SelectMany(module => module.GetTypes())
+            .SelectMany(type => CallSites.MethodsWithBody(type)
+                .SelectMany(method => method.Body.Instructions)
                 .Select(instruction => instruction.Operand)
                 .OfType<GenericInstanceMethod>()
-                .Where(called => called.DeclaringType.FullName == declaringType && called.Name == method)
+                .Where(called => called.DeclaringType.FullName is SharedCache or OwnScopeFill)
                 .Select(called => (Outer(type).FullName, called))),
     ];
+
+    private static bool IsCallTo(GenericInstanceMethod called, string declaringType, string method) =>
+        called.DeclaringType.FullName == declaringType && called.Name == method;
 
     private static TypeDefinition Outer(TypeDefinition type) => type.DeclaringType is { } outer ? Outer(outer) : type;
 

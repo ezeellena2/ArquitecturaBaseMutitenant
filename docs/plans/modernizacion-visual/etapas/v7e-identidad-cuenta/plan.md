@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-23_
 
-**Estado:** en curso · adopción progresiva de la decisión 332 sobre el producto vigente. El control físico anterior sigue diferido.
+**Estado:** cerrado · Código listo. F1 a F6 integradas en el front (#66) y su manual en el back (#176). La verificación física sigue diferida.
 
 **Spec:** [Alcance, matriz y pruebas](spec.md)
 
@@ -13,7 +13,7 @@ La tabla E de V7A ordena 38 parejas y sus variantes. Verificar cada diferencia c
 | Tarea | Alcance | Estado |
 |---|---|---|
 | K0 y K1 | Inventario, dependencia y contrato vigente | Cotejados con V7D integrado. Sin cambios de contrato |
-| B1 | Manual y contraste con servidor por entrega | Manual y capturas actualizados. Revisión e integración pendientes |
+| B1 | Manual y contraste con servidor por entrega | Manual y capturas integrados y publicados |
 | F1 | E01–E09 · Marco de ingreso, código, segundo factor y sesión | Implementado. Ingreso y segundo factor con servidor. Retorno de Google simulado |
 | F2 | E10–E19 · Registro y recuperación | Implementado. Alta personal y de organización y recuperación con servidor |
 | F3 | E20–E24 · Invitación, términos y enlaces | Implementado. Invitación con servidor. Versiones y otros perfiles simulados |

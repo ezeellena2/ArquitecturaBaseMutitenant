@@ -12,9 +12,10 @@ Un formulario puede adaptarse a lo que se va respondiendo: una pregunta aparece 
 
 | Para… | Tocá | Dónde |
 |---|---|---|
-| mostrar una pregunta según otra | el lápiz de la pregunta | **Mostrar si**, dentro de la pregunta |
-| cargar varios ítems | **Agregar bloque**, junto a **Agregar pregunta** | **Preguntas de cada ítem** |
+| mostrar una pregunta según otra | la fila de la pregunta | **Mostrar si**, dentro de la pregunta |
+| cargar varios ítems | **⋮ › Agregar bloque**, arriba de la lista de preguntas | **Preguntas de cada ítem** |
 | calcular un valor | **Agregar pregunta**, **Tipo de respuesta** **Cálculo** | **Fórmula**, dentro de la pregunta |
+| ver si la cuenta da bien | la pregunta del cálculo | **Probar cálculo**, debajo de la fórmula |
 
 <Frame caption="Un pedido con un bloque de productos: cada ítem calcula su importe y el total suma el bloque.">
   <img src="/manual/formularios/img/condiciones-y-calculos.jpg" alt="Un pedido con un bloque de productos: cada ítem calcula su importe y el total suma el bloque." />
@@ -32,7 +33,7 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
 
 <Steps>
   <Step title="Agregá el bloque">
-    Tocá **Agregar bloque**. En **Ítems**, completá el **Mínimo** y el **Máximo** de ítems que se pueden cargar. Abajo aparece **Preguntas de cada ítem**, con su propio **Agregar pregunta**.
+    En el **⋮** de la lista, tocá **Agregar bloque**. En **Ítems**, completá el **Mínimo** y el **Máximo** de ítems que se pueden cargar. Abajo aparece **Preguntas de cada ítem**, con su propio **Agregar pregunta**.
   </Step>
   <Step title="Agregá las preguntas de cada ítem">
     Con el **Agregar pregunta** del bloque, sumá «Cantidad» (**Número**) y «Producto» (**Elegir de un catálogo**, con el catálogo «Repuestos»). Una pregunta que ya existe entra al bloque si marcás **Se carga varias veces**.
@@ -46,6 +47,9 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
   <Step title="Sumá el total">
     Fuera del bloque, agregá «Total» con **Cálculo**. En **Agregar dato**, elegí **La suma de una pregunta del bloque** y «Suma de Productos · Importe». Marcá **Es un monto** con la misma moneda.
   </Step>
+  <Step title="Probá la cuenta">
+    En **Probar cálculo**, escribí un valor de ejemplo para cada dato. Abajo ves el **Resultado**, con su moneda, tal como va a quedar en la respuesta. No se guarda nada. Para la suma de un bloque, escribí el total de los ítems.
+  </Step>
   <Step title="Mostrá una pregunta solo cuando corresponde">
     Abrí la pregunta que querés ocultar y, en **Mostrar si**, tocá **Agregar condición**. Elegí la **Pregunta**, la **Condición** y el **Valor**: por ejemplo, «Motivo» **es** «Venta nueva» o «Reclamo». Con **Agregar condición** sumás otra.
   </Step>
@@ -57,6 +61,12 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
 <Frame caption="En «Mostrar si» elegís la pregunta anterior, la condición y los valores.">
   <img src="/manual/formularios/img/condiciones-y-calculos-mostrar-si.jpg" alt="En «Mostrar si» elegís la pregunta anterior, la condición y los valores." />
 </Frame>
+
+<Frame caption="En Probar cálculo ves el resultado con valores de ejemplo, antes de publicar.">
+  <img src="/manual/formularios/img/probar-calculo.jpg" alt="Fórmula de un cálculo y, debajo, Probar cálculo con un valor de ejemplo y su resultado en pesos." />
+</Frame>
+
+En la lista, las preguntas que dependen de otra dicen **Con «Mostrar si»**. En la tarjeta **Configuración**, **Mostrar si** te dice cuántas son.
 
 ## Qué cambia
 
@@ -81,6 +91,9 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
   <Accordion title="Qué puede usar una fórmula">
     Las cuatro operaciones (**+**, **−**, **×**, **÷**), paréntesis, **Un número**, una **Pregunta** de **Número** o **Cálculo** anterior, **Un campo del catálogo** de una pregunta que elige una sola opción, y fuera del bloque, **La suma de una pregunta del bloque**. Dentro del bloque, la fórmula usa solo las preguntas del mismo ítem.
   </Accordion>
+  <Accordion title="Cómo se redondea">
+    El resultado se redondea a los **Decimales** del cálculo y, si queda justo en la mitad, va al número par: 10,075 da 10,08 y 10,065 da 10,06. **Probar cálculo** lo avisa cuando pasa.
+  </Accordion>
   <Accordion title="Un solo bloque por formulario">
     Cuando ya hay uno, **Agregar bloque** queda apagado: «Ya hay un bloque.». El bloque no se anida y sus preguntas cuentan en el tope de preguntas del formulario.
   </Accordion>
@@ -91,7 +104,7 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
     Al marcar **Se carga varias veces**, la app pregunta «¿Pasar «Nombre» al bloque?»: se quitan sus condiciones y, si elegía varias, pasa a elegir una. Cambiar el **Tipo de respuesta** también quita sus condiciones de **Mostrar si**. En los dos casos es una pregunta nueva: las respuestas anteriores conservan la suya.
   </Accordion>
   <Accordion title="Quitar el bloque">
-    **Quitar el bloque** se lleva también sus preguntas: la app lo avisa en «¿Quitar el bloque?» antes de hacerlo.
+    Abrí el bloque y tocá **Quitar**. Se lleva también sus preguntas: la app lo avisa en «¿Quitar el bloque?» antes de hacerlo.
   </Accordion>
   <Accordion title="El borrador guarda lo incompleto">
     Podés guardar una fórmula o una condición a medias, o que apunte a una pregunta que quitaste (**Dato quitado**, **Pregunta quitada**). Al publicar, **Problemas** te dice dónde corregirlo.
@@ -116,6 +129,8 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
 | «El mínimo de ítems del bloque supera el límite de WhatsApp.» | Bajá el **Mínimo** a 10 o menos, o publicalo **Solo en la app**. |
 
 ## Para probar
+
+Abrí un cálculo que divida, por ejemplo «Importe ÷ Unidades» en pesos. En **Probar cálculo** poné 20,15 y 2: el resultado es $ 10,08 y avisa el redondeo. Borrá las unidades: dice **Sin respuesta** y que falta un dato. Poné 0: avisa que el divisor es cero. Salí sin guardar: no hay cambios pendientes.
 
 Con datos ficticios, dale a dos repuestos del catálogo un «Precio» de 10 y 20, y cargá el pedido en la app con dos ítems: cantidad 2 del primero y 3 del segundo. Cada **Importe** tiene que mostrar $ 20,00 y $ 60,00, y el **Total**, $ 80,00. Después dejá «Motivo» vacío: «Monto» no aparece y en la planilla figura **No se mostró**.
 

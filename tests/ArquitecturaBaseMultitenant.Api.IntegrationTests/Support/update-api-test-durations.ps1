@@ -1,14 +1,14 @@
 param([Parameter(Mandatory)][string[]]$Report)
 
 # Reescribe api-test-durations.json con los segundos de cada clase de los informes de xUnit de la integración entera: el
-# ejecutable de tests con -result-xml, o dotnet test con --report-xunit-xml, o los cuatro del CI (el artefacto
+# ejecutable de tests con -result-xml, o dotnet test con --report-xunit-xml, o los del CI, uno por parte (el artefacto
 # informes-integracion-<parte>). ApiTestCollectionFactory pesa con eso cada colección, ApiTestCollectionOrderer larga
 # primero las más lentas y repartir-clases.mjs reparte las clases entre los trabajos del CI; una clase que no figura pesa
 # sus casos al promedio.
 #
 #   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report informe.xml
 #   & ./tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report ((Get-ChildItem informes -Recurse -Filter *.xml -File).FullName)
-#   (los cuatro informes, desde una sesión de PowerShell: pwsh -File no pasa un arreglo a -Report)
+#   (los informes de todas las partes, desde una sesión de PowerShell: pwsh -File no pasa un arreglo a -Report)
 $ErrorActionPreference = 'Stop'
 $prefix = 'ArquitecturaBaseMultitenant.Api.IntegrationTests.'
 $seconds = @{}
