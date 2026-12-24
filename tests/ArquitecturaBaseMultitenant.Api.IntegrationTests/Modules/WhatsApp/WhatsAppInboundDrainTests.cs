@@ -157,7 +157,11 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
 
         var drainA = CreateReplicaDrain(host.Services, phoneNumberId);
         var drainB = CreateReplicaDrain(host.Services, phoneNumberId);
-        await Task.WhenAll(drainA.DrainAsync(Ct), drainB.DrainAsync(Ct));
+        var confirmed = await Task.WhenAll(DrainAsync(drainA), DrainAsync(drainB));
+        // La copia que termina mientras la otra está reservando la última fila devuelve su señal, y el transporte se la vuelve
+        // a entregar. Con las dos quietas ya no queda nada: la reentrega no repite ninguna fila.
+        if (!confirmed[0]) await drainA.DrainAsync(Ct);
+        if (!confirmed[1]) await drainB.DrainAsync(Ct);
 
         foreach (var id in seededIds)
         {
@@ -299,6 +303,23 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
     private sealed class UnavailableKeys : IKeyRingReadiness
     {
         public Task<bool> MatchesAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
+    /// <summary>
+    /// Drena una vez, como cuando llega la señal: <c>false</c> si la copia la devolvió porque quedaba una fila tomada por otra
+    /// (<see cref="A_locked_last_input_or_key_change_cannot_acknowledge_the_only_signal"/>).
+    /// </summary>
+    private static async Task<bool> DrainAsync(WhatsAppInboundDrain drain)
+    {
+        try
+        {
+            await drain.DrainAsync(Ct);
+            return true;
+        }
+        catch (InvalidOperationException error) when (error.Message == "WhatsApp inbound work is still locked.")
+        {
+            return false;
+        }
     }
 
     private static WhatsAppInboundDrain CreateReplicaDrain(IServiceProvider services, string phoneNumberId) =>
