@@ -38,8 +38,8 @@ public sealed partial class BuildConfigurationTests
     }
 
     /// <summary>
-    /// El CI reparte los tests en trabajos paralelos (2/12): los rápidos corren en un lazo de proyectos y la integración en
-    /// las partes que arma <c>scripts/tocado</c> según lo que cambió. Cada proyecto de tests de la solución tiene que correr
+    /// El CI reparte los tests en trabajos paralelos (2/12): las unitarias corren en un lazo de proyectos, las de arquitectura
+    /// en su trabajo y la integración en las partes que arma <c>scripts/tocado</c> según lo que cambió. Cada proyecto de tests de la solución tiene que correr
     /// en alguno, para que uno nuevo no quede afuera.
     /// </summary>
     [Fact]
@@ -47,6 +47,7 @@ public sealed partial class BuildConfigurationTests
     {
         const string Prefix = "ArquitecturaBaseMultitenant.";
         const string Integration = "Api.IntegrationTests";
+        const string Architecture = "ArchitectureTests";
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
         var solution = XDocument.Load(Path.Combine(SolutionRoot.FullPath, "ArquitecturaBaseMultitenant.slnx"));
         var testProjects = solution.Descendants("Project")
@@ -58,8 +59,9 @@ public sealed partial class BuildConfigurationTests
         var fastLoop = Regex.Match(workflow, @"for proyecto in (?<projects>[^;\r\n]+); do", RegexOptions.CultureInvariant);
 
         Assert.True(fastLoop.Success, "El CI no corre los tests rápidos en su lazo de proyectos.");
-        Assert.Equal(testProjects, fastLoop.Groups["projects"].Value.Split(' ').Append(Integration).Order(StringComparer.Ordinal));
+        Assert.Equal(testProjects, fastLoop.Groups["projects"].Value.Split(' ').Append(Architecture).Append(Integration).Order(StringComparer.Ordinal));
         Assert.Contains($"dotnet test --project \"tests/{Prefix}$proyecto/{Prefix}$proyecto.csproj\"", workflow, StringComparison.Ordinal);
+        Assert.Contains($"dotnet test --project tests/{Prefix}{Architecture}/{Prefix}{Architecture}.csproj", workflow, StringComparison.Ordinal);
         Assert.Contains($"dotnet test --project tests/{Prefix}{Integration}/{Prefix}{Integration}.csproj", workflow, StringComparison.Ordinal);
         Assert.Contains("include: ${{ fromJSON(needs.alcance.outputs.partes) }}", workflow, StringComparison.Ordinal);
         Assert.Contains("run: node scripts/arneses/reglas/alcance-ci.mjs", workflow, StringComparison.Ordinal);
@@ -234,10 +236,10 @@ public sealed partial class BuildConfigurationTests
         }
 
         var ci = File.ReadAllText(Path.Combine(workflows, "ci.yml"));
-        // La cobertura va en su trabajo, solo en main: instrumentar hace vencer tests y no puede frenar un PR.
-        Assert.Matches(@"(?m)^  cobertura:\r?\n    if: github\.event_name == 'push' && github\.ref == 'refs/heads/main'\r?$", ci);
+        // La cobertura va en su trabajo, solo con la pasada completa de main: instrumentar hace vencer tests y no puede frenar un PR.
+        Assert.Matches(@"(?m)^  cobertura:\r?\n    needs: alcance\r?\n    if: needs\.alcance\.outputs\.tipo == 'completa' && github\.event_name != 'pull_request' && github\.ref == 'refs/heads/main'\r?$", ci);
         Assert.Contains("run: npm test -- --coverage", ci, StringComparison.Ordinal);
-        Assert.Matches(@"(?m)^\s+run: npm test\r?$", ci);
+        Assert.Contains("run: node scripts/tocado/probar.mjs", ci, StringComparison.Ordinal);
         Assert.DoesNotContain("mutantes", ci, StringComparison.OrdinalIgnoreCase);
         var mutants = File.ReadAllText(Path.Combine(workflows, "mutantes.yml"));
         AssertRunsOnlyOnScheduleOrDemand(mutants);

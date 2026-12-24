@@ -181,15 +181,15 @@ jobs:
 
       # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
       # KAN-686: en la pasada completa, Domain y Application miden además la cobertura, que lee la auditoría.
-      # ArchitectureTests no: lee los ensamblados, no los ejecuta.
-      - name: Probar Domain, Application y Architecture
+      # Las de arquitectura van en su trabajo: leen los ensamblados, no los ejecutan.
+      - name: Probar Domain y Application
         id: rapidos
         env:
           TIPO: ${{ needs.alcance.outputs.tipo }}
         run: |
-          for proyecto in Domain.UnitTests Application.UnitTests ArchitectureTests; do
+          for proyecto in Domain.UnitTests Application.UnitTests; do
             cobertura=()
-            if [ "$TIPO" = completo ] && [ "$proyecto" != ArchitectureTests ]; then
+            if [ "$TIPO" = completo ]; then
               cobertura=(--coverage --coverage-settings "$GITHUB_WORKSPACE/tests/cobertura.config" --coverage-output-format cobertura --coverage-output "$GITHUB_WORKSPACE/TestResults/cobertura/$proyecto.cobertura.xml")
             fi
             dotnet test --project "tests/ArquitecturaBaseMultitenant.$proyecto/ArquitecturaBaseMultitenant.$proyecto.csproj" \
@@ -234,6 +234,45 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: scripts/datos-de-referencia
         run: npm audit --audit-level=high
+
+      - name: Explicar cómo repetirlo en la PC
+        if: failure()
+        env:
+          PASOS: ${{ toJSON(steps) }}
+        run: node scripts/tocado/reproducir.mjs
+
+  # Aparte y a la vez que «Compilar y tests rápidos», que controla los analizadores y el contrato sobre el mismo código.
+  arquitectura:
+    needs: alcance
+    if: contains(fromJSON('["cambio", "completo"]'), needs.alcance.outputs.tipo)
+    name: Reglas de arquitectura
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Compilar las pruebas de arquitectura
+        id: compilar
+        run: >-
+          dotnet build tests/ArquitecturaBaseMultitenant.ArchitectureTests/ArquitecturaBaseMultitenant.ArchitectureTests.csproj
+          --configuration Release -p:RunAnalyzers=false -p:OpenApiGenerateDocuments=false
+
+      - name: Probar la arquitectura
+        id: rapidos
+        run: |
+          dotnet test --project tests/ArquitecturaBaseMultitenant.ArchitectureTests/ArquitecturaBaseMultitenant.ArchitectureTests.csproj \
+            --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini \
+            --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit-xml --report-xunit-xml-filename ArchitectureTests.xml
+
+      - name: Mostrar los tests colgados
+        if: failure()
+        run: find . -name '*_hang.log' -print -exec cat {} \;
 
       - name: Explicar cómo repetirlo en la PC
         if: failure()
@@ -332,7 +371,7 @@ jobs:
         run: node scripts/tocado/reproducir.mjs
 
   build-and-test:
-    needs: [alcance, formato, compilar, integracion]
+    needs: [alcance, formato, compilar, arquitectura, integracion]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

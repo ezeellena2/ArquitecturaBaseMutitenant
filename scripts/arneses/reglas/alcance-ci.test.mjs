@@ -124,10 +124,10 @@ test('el CI usa esta decisión en todos los trabajos', () => {
   assert.match(ci, /  schedule:\n[\s\S]*?- cron: /);
   assert.match(ci, /  workflow_dispatch:\n/);
   assert.match(ci, /include: \$\{\{ fromJSON\(needs\.alcance\.outputs\.partes\) \}\}/);
-  assert.match(ci, /needs: \[alcance, formato, compilar, integracion\]\n    if: always\(\)/);
+  assert.match(ci, /needs: \[alcance, formato, compilar, arquitectura, integracion\]\n    if: always\(\)/);
   assert.match(ci, /TRABAJOS: \$\{\{ toJSON\(needs\) \}\}\n        run: node scripts\/tocado\/final\.mjs/);
   assert.match(ci, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(ci, /name: verificado-\$\{\{ needs\.alcance\.outputs\.arbol \}\}/);
   // Cada trabajo que puede fallar explica cómo repetirlo en la PC.
-  assert.equal(ci.match(/run: node scripts\/tocado\/reproducir\.mjs/g).length, 3);
+  assert.equal(ci.match(/run: node scripts\/tocado\/reproducir\.mjs/g).length, 4);
 });

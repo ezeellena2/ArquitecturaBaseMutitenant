@@ -58,7 +58,7 @@ test('el aviso se escribe con una sola incidencia abierta por el CI', async () =
   assert.deepEqual(pedidos.slice(2), [['POST', 'issues/9/comments'], ['PATCH', 'issues/9']]);
 });
 
-const trabajos = (outputs, formato, compilar, integracion) => ({ alcance: { result: 'success', outputs }, formato: { result: formato }, compilar: { result: compilar }, integracion: { result: integracion } });
+const trabajos = (outputs, formato, compilar, integracion) => ({ alcance: { result: 'success', outputs }, formato: { result: formato }, compilar: { result: compilar }, arquitectura: { result: compilar }, integracion: { result: integracion } });
 
 test('el control final acepta un trabajo salteado solo si se eligió saltearlo', () => {
   const partes = '[{"parte":1}]';
@@ -72,6 +72,7 @@ test('el control final acepta un trabajo salteado solo si se eligió saltearlo',
     trabajos({ tipo: 'completo', formato: '', partes: '[]' }, 'success', 'success', 'skipped'),
     trabajos({ tipo: 'cambio', formato: 'a.cs', partes: '[roto' }, 'success', 'success', 'skipped'),
     trabajos({ tipo: '' }, 'skipped', 'skipped', 'skipped'),
+    { ...trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'success', 'success'), arquitectura: { result: 'failure' } },
     { ...trabajos({ tipo: 'repetido' }, 'skipped', 'skipped', 'skipped'), alcance: { result: 'failure', outputs: {} } },
   ]) assert.ok(problemasDe(malo).length > 0, JSON.stringify(malo));
   assert.equal(esperadoDe({ tipo: 'otro', partes: [] }), null);

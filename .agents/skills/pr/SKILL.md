@@ -75,7 +75,7 @@ Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela so
 
 - **Antes de abrirlo,** corré `node scripts/tocado.mjs` en cada repo: prueba lo que cambió y dice qué queda para GitHub.
 - **Back.** El PR corre lo que toca el cambio, y su resumen dice qué eligió y por qué. Al integrar no se repite nada si `main` queda con el mismo contenido que pasó en el PR, así que conviene integrar cuando el PR está al día con `main`. Todo entero corre de noche y a mano ([qué corre el CI](../../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci)). Manual y QA y secretos corren siempre.
-- **Front.** El PR reparte Vitest en tres grupos sobre una misma revisión del back. Deben pasar los tres. En main queda el resultado consolidado para auditoría y la cobertura separada. Se conservan contratos, compilación, lint, dependencias, tamaño, secretos y Manual y QA.
+- **Front.** Igual que el back: corre las pruebas que toca el cambio, y todo entero de noche y a mano. Contratos, tipos, lint, dependencias, tamaño, secretos y Manual y QA corren siempre.
 - **Etapas.** Agrupá las pantallas relacionadas con sus pruebas y manual en una entrega coherente por repo. En local corré las dirigidas y el build de cada cambio. La suite completa local y la verificación de la etapa siguen los hitos de AGENTS.md. Reutilizá las comprobaciones que siguen vigentes y repetí lo afectado. Antes de integrar comprobá la base, los cruces, los resultados del commit final y el manual correspondiente. Los tickets individuales conservan su circuito.
 
 | Paso | Qué mira | Si falla |
@@ -86,7 +86,7 @@ Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela so
 | Verificar formato | `dotnet format --verify-no-changes` de los `.cs` del PR | correr `dotnet format` sobre los archivos del PR y commitear |
 | Compilar | build Release con `TreatWarningsAsErrors` | una advertencia ya es un error: arreglarla, nunca silenciarla |
 | Verificar contrato OpenAPI versionado | que el build no cambie `docs/contracts/openapi.json` | el PR cambió el contrato y no trae el archivo regenerado: sumarlo desde la copia |
-| Probar Domain, Application y Architecture | los tests rápidos, en «Compilar y tests rápidos» | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
+| Probar Domain y Application · Probar la arquitectura | las unitarias, en «Compilar y tests rápidos», y las reglas de la solución, en «Reglas de arquitectura» | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
 | Probar la parte N | las clases de integración elegidas, repartidas en trabajos de unos 4 minutos | el resumen del trabajo trae el caso que falló y su comando; el informe de xUnit queda en el artefacto `informes-integracion-<n>` |
 | Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue-<trabajo>`) | arreglar ese test; nunca subir el tope |
 

@@ -4,9 +4,9 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export function esperadoDe({ tipo, formato, partes }) {
-  if (['manual', 'repetido', 'hecho'].includes(tipo)) return { formato: 'skipped', compilar: 'skipped', integracion: 'skipped' };
+  if (['manual', 'repetido', 'hecho'].includes(tipo)) return { formato: 'skipped', compilar: 'skipped', arquitectura: 'skipped', integracion: 'skipped' };
   if (!['cambio', 'completo'].includes(tipo) || !Array.isArray(partes) || (tipo === 'completo' && !partes.length)) return null;
-  return { formato: formato === 'nada' ? 'skipped' : 'success', compilar: 'success', integracion: partes.length ? 'success' : 'skipped' };
+  return { formato: formato === 'nada' ? 'skipped' : 'success', compilar: 'success', arquitectura: 'success', integracion: partes.length ? 'success' : 'skipped' };
 }
 
 /** Los problemas de la corrida; ninguno es verde. */
@@ -17,7 +17,7 @@ export function problemasDe(trabajos) {
   try { partes = JSON.parse(alcance.outputs.partes || '[]'); } catch { /* sin partes legibles no hay verde */ }
   const esperado = esperadoDe({ ...alcance.outputs, partes });
   if (!esperado) return ['No se entiende qué se eligió probar.'];
-  const nombres = { formato: 'Verificar formato', compilar: 'Compilar y tests rápidos', integracion: 'Integración' };
+  const nombres = { formato: 'Verificar formato', compilar: 'Compilar y tests rápidos', arquitectura: 'Reglas de arquitectura', integracion: 'Integración' };
   return Object.entries(esperado).filter(([id, resultado]) => trabajos[id]?.result !== resultado)
     .map(([id, resultado]) => `${nombres[id]}: terminó en ${trabajos[id]?.result ?? 'nada'} y se esperaba ${resultado}.`);
 }

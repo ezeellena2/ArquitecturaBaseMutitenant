@@ -30,7 +30,8 @@ Parte de la [arquitectura del backend](backend.md). El módulo quitable de Whats
 | Trabajo | Qué hace |
 |---|---|
 | Verificar formato | `dotnet format --verify-no-changes` |
-| Compilar y tests rápidos | los tests de los scripts, las reglas del cambio, el detector `realinear-docs` (informativo: no frena), `dotnet build` en Release, la comparación de `docs/contracts/openapi.json` y `assistant-actions.json` con los generados, y los tests de Domain, Application y Architecture |
+| Compilar y tests rápidos | los tests de los scripts, las reglas del cambio, el detector `realinear-docs` (informativo: no frena), `dotnet build` en Release, la comparación de `docs/contracts/openapi.json` y `assistant-actions.json` con los generados, y los tests de Domain y Application |
+| Reglas de arquitectura | los tests de ArchitectureTests |
 | Integración N de M | las clases elegidas, con el Docker del runner para Testcontainers |
 | `build-and-test` | junta el resultado de los anteriores en un solo check. Un trabajo salteado solo vale si se eligió saltearlo |
 | Avisar si main queda en rojo | si falla una subida a `main` o una pasada completa, abre el issue «main en rojo». Lo cierra el verde que vuelve a probar lo que falló: tras una pasada completa en rojo, otra pasada completa |

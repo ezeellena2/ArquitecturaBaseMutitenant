@@ -88,7 +88,7 @@ Trabajá con los dos commits de `corte.json`. Verificá el origen antes de copia
 | [Stryker del back](../../.github/workflows/mutantes.yml) y `mutantes.yml` del front | Informe de mutantes, sobrevivientes y casos sin cobertura | Se programan semanalmente y bajo demanda. Confirmar commit y alcance de Domain y `src/shared/lib` |
 | Auditorías de paquetes y secretos de ambos repos | Avisos de NuGet, npm y controles existentes de secretos | Conservar identificadores y ubicación, nunca los valores detectados |
 | [Carga con k6](../../scripts/carga/README.md) | Latencia por operación, tasa de error, comprobaciones y volumen | Distinguir escenario, perfil y estado de las cuotas. Un p95 general oculta operaciones lentas |
-| [Recorrido automático](../manual/pruebas/recorrido-automatico.mdx), E2E real y `tamano.yml` del front | Casos por perfil, resultados de Playwright y peso por entrada | Confirmar anchos, idioma, versión y si el proveedor fue simulado |
+| [Recorrido automático](../manual/pruebas/recorrido-automatico.mdx), E2E real y `tamano.mjs` del front | Casos por perfil, resultados de Playwright y peso por entrada | Confirmar anchos, idioma, versión y si el proveedor fue simulado |
 
 ## Conectar las fuentes previstas
 

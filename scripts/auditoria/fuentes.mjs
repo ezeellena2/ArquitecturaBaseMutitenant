@@ -207,6 +207,21 @@ export function integracion(resultados, fuente) {
   return filas;
 }
 
+/** El peso de cada entrada del front, como lo imprime scripts/tamano.mjs. */
+export function entradasDe(log) {
+  return [...log.matchAll(/^\S+Z bien\s+(Portada pública|Ingreso|App de la organización): ([\d.]+) kB de (\d+) kB\s*$/gm)]
+    .map(([,nombre,kb,tope])=>({nombre,kb:Number(kb),tope:Number(tope)}));
+}
+
+/** Los casos de Vitest sumados entre los trabajos. Si falta el resumen de alguno, no hay total. */
+export function vitestDe(logs) {
+  const partes = logs.map(log=>log.replace(/\x1B\[[0-9;]*m/g,''))
+    .map(texto=>/Test Files\s+(?:\d+ failed \| )?\d+ passed/.test(texto) && texto.match(/\bTests\s+(?:(\d+) failed \| )?(\d+) passed[^\r\n]*?\((\d+)\)/));
+  if (!partes.length || partes.some(p=>!p)) return undefined;
+  const suma = i=>partes.reduce((n,p)=>n+Number(p[i]??0),0);
+  return { fallos:suma(1), aprobados:suma(2), total:suma(3) };
+}
+
 export function controlesCI(b,f) {
   const filas = [];
   function aprobar(id, origen, motivo) {
@@ -214,7 +229,8 @@ export function controlesCI(b,f) {
   }
   const ok = (origen,...pasos) => pasos.every(p=>origen.pasos[p]==='success');
   if (ok(b,'Compilar') && b.sinAdvertencias) aprobar('A01.1',b,'Build Release de la solución con cero advertencias.');
-  if (ok(b,'Probar Domain, Application y Architecture') && b.arquitectura) {
+  const viejo = 'Probar Domain, Application y Architecture';
+  if ((ok(b,viejo) || ok(b,'Probar la arquitectura')) && b.arquitectura) {
     aprobar('A01.2',b,'ArchitectureTests · LayerDependencyTests y ModuleIsolationTests.');
     if (ok(b,'Compilar')) aprobar('A01.3',b,'DuplicateCodeTests y compilación con CA1502.');
   }
@@ -234,10 +250,10 @@ export function controlesCI(b,f) {
   }
   if (b.secretos && f.secretos) aprobar('A04.1',{fuente:b.secretos+' · '+f.secretos},
     'Gitleaks finalizó sin detectar secretos en los dos repositorios.');
-  if (b.pasos['Probar Domain, Application y Architecture']==='failure')
+  if ([viejo,'Probar Domain y Application','Probar la arquitectura'].some(p=>b.pasos[p]==='failure'))
     filas.push({id:'A03.1',estado:'falla',fuente:b.fuente,gravedad:'Alta',
       motivo:'Falló el paso de pruebas rápidas del back.',
-      propuesta:'Revisar las clases fallidas del trabajo de Domain, Application y Architecture.'});
+      propuesta:'Revisar las clases fallidas de Domain, Application y ArchitectureTests en el resumen de la corrida.'});
   if (f.pasos.Probar==='failure')
     filas.push({id:'A03.1',estado:'falla',fuente:f.fuente,gravedad:'Alta',
       motivo:'Falló el paso de pruebas de Vitest.',propuesta:'Revisar los casos fallidos del front en CI.'});
