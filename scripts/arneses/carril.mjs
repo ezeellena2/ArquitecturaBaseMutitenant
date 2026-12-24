@@ -6,7 +6,7 @@
  *   node scripts/arneses/carril.mjs preparar <copia>     clona main en la copia, o la pone al día si ya existe
  *   node scripts/arneses/carril.mjs actualizar <copia>   trae a la copia lo último de main (solo avanza)
  *   node scripts/arneses/carril.mjs entregar <copia>     pone los commits de la copia encima de main, de a un carril por vez
- *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] "<comando>"
+ *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] "<comando>"
  *   node scripts/arneses/carril.mjs estado-fila         muestra turnos activos y pendientes
  *   node scripts/arneses/carril.mjs limpiar <prefijo>    borra las copias que empiezan así y ya entregaron todo
  *
@@ -16,9 +16,10 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { conTurno, copiaDe, estadoFila, tipoDeComando, vivo } from './fila.mjs';
+import { capacidad, conTurno, copiaDe, estadoFila, tipoDeComando, vivo } from './fila.mjs';
 
 const DISCO_MINIMO = 15 * 1024 ** 3;
 const CONFIG_QUE_SE_COPIA = /^(user\.name|user\.email|core\.autocrlf|core\.eol|core\.safecrlf|core\.longpaths|core\.hookspath)=/i;
@@ -177,11 +178,14 @@ export async function entregar(copia, { verificar = VERIFICAR, avisar = () => {}
   }, { esperaMaxima: 30 * 60_000, vence: 30 * 60_000, avisar });
 }
 
-export function enFila(main, comando, { cwd = process.cwd(), ...opciones } = {}) {
-  const tipo = tipoDeComando(comando);
+// Los pasos rápidos que coinciden se reparten los núcleos. Sin tope, cada Vitest los pide todos y las pruebas vencen.
+const REPARTO = { VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(availableParallelism() / capacidad.rapida))) };
+
+export function enFila(main, comando, { cwd = process.cwd(), tipo = tipoDeComando(comando), ...opciones } = {}) {
   const turno = { ...opciones, copia: copiaDe(cwd), tipo };
+  const env = tipo === 'rapida' ? { ...REPARTO, ...process.env } : process.env;
   const correr = registrar => new Promise((res, rechazar) => {
-    const p = spawn(comando, { cwd, shell: true, stdio: 'inherit', windowsHide: true });
+    const p = spawn(comando, { cwd, env, shell: true, stdio: 'inherit', windowsHide: true });
     p.once('error', rechazar);
     p.once('close', (codigo) => res(codigo ?? 1));
     if (p.pid) registrar(p.pid);
@@ -252,6 +256,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
           if (!valor || !existsSync(resolve(cwd, valor))) throw new ErrorDeCarril(1, 'No existe la carpeta de --dir: '+(valor || '(falta)'));
           opciones.cwd = resolve(cwd, valor);
         } else if (opcion === '--prioridad' && ['alta', 'normal'].includes(valor)) opciones.alta = valor === 'alta';
+        else if (opcion === '--tipo' && valor === 'visual') opciones.tipo = valor;
         else if (opcion === '--espera-ms' && /^[1-9]\d*$/.test(valor) && Number.isSafeInteger(Number(valor))) opciones.esperaMaxima = Number(valor);
         else throw new ErrorDeCarril(1, 'Opción de fila inválida: '+opcion);
       }
@@ -262,7 +267,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
       escribir(`Borradas: ${r.borradas.join(', ') || 'ninguna'}.${r.quedan.length ? `\nQuedan:\n${r.quedan.join('\n')}` : ''}`);
       return r.quedan.length ? 2 : 0;
     } else {
-      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] "<comando>" · estado-fila · limpiar <prefijo> [--forzar]');
+      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] "<comando>" · estado-fila · limpiar <prefijo> [--forzar]');
       return 1;
     }
     return 0;

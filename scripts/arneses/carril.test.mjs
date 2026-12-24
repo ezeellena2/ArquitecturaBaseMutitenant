@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { actualizar, conCandado, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
@@ -181,6 +181,25 @@ test('carril: muestra una espera con prioridad sin exponer el comando y respeta 
   assert.equal(mensajes.at(-1),'Sin turnos.');
   for(const opt of [['--prioridad','otra'],['--espera-ms','-1'],['--espera-ms','0']])
     assert.equal(await cli('fila',...opt,OK),1);
+});
+
+test('carril: reparte los núcleos entre los pasos rápidos y admite pedir el turno visual', async () => {
+  const r = repoMain();
+  try {
+    const salida = [];
+    const escribir = (s) => salida.push(s);
+    writeFileSync(join(r.main, 'reparto.mjs'),
+      "import { writeFileSync } from 'node:fs'; writeFileSync('reparto.txt', process.env.VITEST_MAX_WORKERS ?? 'sin tope');");
+    writeFileSync(join(r.main, 'package.json'), JSON.stringify({ scripts: { lint: 'node reparto.mjs' } }));
+    assert.equal(await ejecutar(['fila', 'npm run lint'], { cwd: r.main, escribir }), 0);
+    const tope = Number(readFileSync(join(r.main, 'reparto.txt'), 'utf8'));
+    assert.ok(tope >= 2 && tope * 4 <= Math.max(8, availableParallelism()), `tope ${tope}`);
+    assert.equal(await ejecutar(['fila', '--tipo', 'visual', OK], { cwd: r.main, escribir }), 0);
+    assert.equal(await ejecutar(['fila', '--tipo', 'rapida', OK], { cwd: r.main, escribir }), 1);
+    assert.match(salida.at(-1), /Opción de fila inválida: --tipo/);
+  } finally {
+    r.borrar();
+  }
 });
 
 test('carril: la fila corre el comando en --dir con el candado de main, e ignora un -- adelante', async () => {

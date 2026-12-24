@@ -4,7 +4,7 @@ import { resumir } from '../cobertura/resumen.mjs';
 const patrones = {
   'cobertura-front': /^coverage-summary\.json$/,
   'cobertura-back': /^(Domain|Application)\.UnitTests\.cobertura\.xml$/,
-  integracion: /^integracion-[1-4]\.xml$/,
+  integracion: /^integracion-\d+\.xml$/,
 };
 
 export function extraer(bytes, tipo) {
@@ -242,6 +242,6 @@ export function controlesCI(b,f) {
     filas.push({id:'A03.1',estado:'falla',fuente:f.fuente,gravedad:'Alta',
       motivo:'Falló el paso de pruebas de Vitest.',propuesta:'Revisar los casos fallidos del front en CI.'});
   if (b.conclusion==='success' && f.pareja && ok(f,'Probar') && b.integracionCompleta)
-    aprobar('A03.1',b,'Suite de CI del back, cuatro partes de integración y suite de Vitest.');
+    aprobar('A03.1',b,'Suite de CI del back, todas las partes de integración y suite de Vitest.');
   return filas;
 }
