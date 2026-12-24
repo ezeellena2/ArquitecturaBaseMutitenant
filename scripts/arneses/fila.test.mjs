@@ -31,6 +31,14 @@ test('reconoce los comandos reales y conserva exclusión para comandos compuesto
     ['node visor.mjs && dotnet build', 'exclusiva'],
     ['node visor.mjs | npm test', 'exclusiva'],
     ['npm test -- --coverage', 'pesada'],
+    ['npx --yes vitest run src/a.test.tsx --reporter=dot', 'rapida'],
+    ['npx --yes vitest run src/modules/integrations', 'rapida'],
+    ['npx vitest run src/modules/forms/pages/CatalogEditor src/modules/forms/composition', 'rapida'],
+    ['npx vitest run src/modules', 'pesada'],
+    ['npx vitest run src src/modules/forms', 'pesada'],
+    ['npx vitest run --maxWorkers=3', 'pesada'],
+    ['npx vitest run src/modules/forms --coverage', 'pesada'],
+    ['node --test scripts/arneses/coordinador', 'pesada'],
     ['npx tsc -b', 'rapida'],
     ['npx --yes oxlint src/modules/forms', 'rapida'],
     ['npm run lint', 'rapida'],
@@ -74,11 +82,13 @@ test('mismo turno de llegada aunque el último consulte más seguido, y exclusi�
   assert.deepEqual(orden,[1,4,2,3]);
 });
 
-test('en una misma copia solo coinciden los pasos rápidos, y la captura del manual no coincide con otra', () => {
+test('en una misma copia coinciden los pasos rápidos y una captura, y la del manual no coincide con otra', () => {
   const turno = (id, tipo, copia, inicio = null) => ({ id, tipo, copia, alta: 0, desde: id, inicio });
   const rapida = turno(1, 'rapida', 'A', 5);
   assert.equal(fila.puedeEntrar([rapida, turno(2, 'rapida', 'A')], 2, 10), true);
-  for (const tipo of ['pesada', 'visual', 'recorrido', 'exclusiva'])
+  assert.equal(fila.puedeEntrar([rapida, turno(2, 'visual', 'A')], 2, 10), true);
+  assert.equal(fila.puedeEntrar([turno(1, 'visual', 'A', 5), turno(2, 'visual', 'A')], 2, 10), false);
+  for (const tipo of ['pesada', 'recorrido', 'exclusiva'])
     assert.equal(fila.puedeEntrar([rapida, turno(2, tipo, 'A')], 2, 10), false, tipo);
   assert.equal(fila.puedeEntrar([turno(1, 'pesada', 'A', 5), turno(2, 'rapida', 'A')], 2, 10), false);
   const manual = turno(1, 'manual', 'A', 5);

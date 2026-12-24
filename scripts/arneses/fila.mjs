@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as pausa } from 'node:timers/promises';
 
-const capacidad = { pesada: 1, recorrido: 1, visual: 2, manual: 1, rapida: 4 };
+export const capacidad = { pesada: 1, recorrido: 1, visual: 2, manual: 1, rapida: 4 };
 // La captura del manual abre un puerto fijo: usa un lugar visual y no coincide con otra igual.
 const compuestos = { exclusiva: ['pesada', 'recorrido'], manual: ['visual', 'manual'] };
 const recursos = tipo => compuestos[tipo] ?? [tipo];
@@ -25,10 +25,13 @@ export function tipoDeComando(comando) {
   if (/^node (?:\.\/)?scripts\/capturas-manual-funciones\.mjs(?: |$)/.test(cmd)) return 'manual';
   if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|visor)\.mjs(?: |$)/.test(cmd)) return 'visual';
   // Tipos y lint del front leen el código y no publican archivos que use otro paso.
-  if (/^(?:npm run lint|npx (?:--yes )?(?:oxlint|tsc (?:-b|-p|--noEmit)))(?: |$)/.test(cmd)) return 'rapida';
-  if (/^(?:npm (?:run )?test|npx vitest run|node --test)(?: |$)/.test(cmd)) {
+  if (/^(?:npm run lint|npx (?:--yes |-y )?(?:oxlint|tsc (?:-b|-p|--noEmit)))(?: |$)/.test(cmd)) return 'rapida';
+  if (/^(?:npm (?:run )?test|npx (?:--yes |-y )?vitest run|node --test)(?: |$)/.test(cmd)) {
     const dirigida = /(?:^| )["']?[^ ]+\.(?:test|spec)\.[cm]?[jt]sx?["']?(?: |$)/.test(cmd);
-    return dirigida && !/[?*]/.test(cmd) ? 'rapida' : 'pesada';
+    // Vitest también admite la carpeta de un módulo o de una página, nunca `src` ni `src/modules` enteros.
+    const carpeta = !cmd.startsWith('node') && /(?:^| )["']?(?:\.\/)?src(?:\/[^/ "']+){2,}\/?["']?(?: |$)/.test(cmd);
+    const amplia = /[?*]|(?:^| )(?:--coverage|["']?(?:\.\/)?src(?:\/[^/. "']+)?\/?["']?)(?: |$)/.test(cmd);
+    return (dirigida || carpeta) && !amplia ? 'rapida' : 'pesada';
   }
   if (/^dotnet test /.test(cmd) && /UnitTests\.csproj/.test(cmd) && / --no-build /.test(cmd)
       && / --filter-(?:class|method) [^\s*]+/.test(cmd)) return 'rapida';
@@ -55,8 +58,8 @@ export function puedeEntrar(turnos, id, ahora) {
   const antes = turnos.filter(t => t.id !== id && (t.inicio !== null ||
     prioridad(t, ahora) < prioridad(turno, ahora) ||
     (prioridad(t, ahora) === prioridad(turno, ahora) && t.id < id)));
-  // Los pasos rápidos de una misma copia solo la leen. Cualquier otro turno la necesita entera.
-  const compatible = t => t.tipo === 'rapida' && turno.tipo === 'rapida';
+  // Los pasos rápidos de una misma copia solo la leen y pueden acompañar una captura. Otro turno la necesita entera.
+  const compatible = t => [t.tipo, turno.tipo].sort().join() === 'rapida,visual' || (t.tipo === 'rapida' && turno.tipo === 'rapida');
   if (turno.copia && antes.some(t => t.copia === turno.copia && !compatible(t))) return false;
   return recursos(turno.tipo).every(r =>
     antes.filter(t => recursos(t.tipo).includes(r)).length < capacidad[r]);
