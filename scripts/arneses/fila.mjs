@@ -11,6 +11,8 @@ const promocion = 120_000;
 export function tipoDeComando(comando) {
   const cmd = comando.trim().replaceAll('\\', '/');
   if (/[&|;<>\r\n]/.test(cmd)) return 'exclusiva';
+  // Compila y prueba solo lo tocado (tocado.mjs): un par de minutos con un turno pesado, sin frenar los recorridos.
+  if (/^node (?:\.\/)?scripts\/tocado\.mjs(?: |$)/.test(cmd)) return / --plan(?: |$)/.test(cmd) ? 'rapida' : 'pesada';
   if (/^node (?:\.\/)?scripts\/recorrido-usuario\.mjs(?: |$)/.test(cmd))
     return /(?:^| )--no-build(?: |$)/.test(cmd) ? 'recorrido' : 'exclusiva';
   if (/^node (?:\.\/)?(?:scripts\/capturar-etapa|scripts\/capturas-manual-funciones|visor)\.mjs(?: |$)/.test(cmd))

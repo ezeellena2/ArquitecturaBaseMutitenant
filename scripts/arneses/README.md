@@ -145,13 +145,13 @@ node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- Photo
 
 | Turno | Simultáneos | Uso |
 |---|---:|---|
-| Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET. |
+| Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET y `node scripts/tocado.mjs`. |
 | Recorrido | 1 | `recorrido-usuario.mjs --no-build` con su propio entorno. Pedí un turno por ancho para conservar la sesión y liberar el entorno entre pasadas. |
 | Visual | 1 | Galerías aisladas (`capturar-etapa.mjs`, `capturas-manual-funciones.mjs`, `visor.mjs`). Usá un puerto distinto de Aspire. |
 | Rápida | 2 | Archivos de prueba explícitos de Node o Vitest, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |
 | Exclusiva | 1 | E2E real, comandos encadenados o sin clasificar. Ocupan pesada y recorrido juntos. |
 
-Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas. El back y front hermanos de la misma aplicación cuentan como una sola copia. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar.
+Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas. El back y front hermanos de la misma aplicación cuentan como una sola copia. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar, y `scripts/tocado.mjs` del back también: corrélo directo desde tu copia.
 
 El orden es el de llegada para cada recurso. Usá `fila --prioridad alta` para un bloqueo puntual. A los dos minutos, un turno normal obtiene la misma prioridad y conserva su orden original. `--espera-ms 600000` permite limitar la espera a diez minutos. Por defecto son tres horas para la consola y diez minutos para un ticket. El vencimiento solo retira al que espera. Si un proceso termina, el próximo solicitante recupera su lugar una vez que también terminó el hijo registrado.
 

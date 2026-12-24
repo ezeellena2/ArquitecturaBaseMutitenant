@@ -1,6 +1,6 @@
 # Tests
 
-**Regla:** TDD donde hay lógica. Cada conducta con reglas propias tiene un test en el proyecto y la carpeta equivalentes; los DTO, la documentación y las delegaciones simples no necesitan un test que repita su implementación. Cuándo corre cada suite lo dice la «Forma de trabajo» del [AGENTS.md raíz](../../AGENTS.md).
+**Regla:** TDD donde hay lógica. Cada conducta con reglas propias tiene un test en el proyecto y la carpeta equivalentes; los DTO, la documentación y las delegaciones simples no necesitan un test que repita su implementación. Antes de subir, `node scripts/tocado.mjs` corre las que toca el cambio; cuándo corre cada suite lo dice la «Forma de trabajo» del [AGENTS.md raíz](../../AGENTS.md).
 
 ## Cómo se hace
 **Al crear o modificar una regla**, revisá qué test fallaría si se incumple. Reutilizalo o completá la cobertura que falte. En el mismo cambio, creá o actualizá el arnés y sus pruebas para que actúe solo sobre lo tocado. En «Lo verifica» indicá qué se comprueba y qué requiere revisión manual.
@@ -11,8 +11,9 @@
 4. **Una acción nueva del asistente** suma sus casos y su escenario en `TestFeatures/AssistantActions/`; la batería genérica prueba sola permisos, aislamiento, validación, que no escriba y el guardado único ([receta](../guides/agregar-una-accion-al-asistente.md)).
 5. **Datos de integración.** Para preparar escrituras usá `IUnitOfWork.ExecuteInTransactionAsync` desde un scope de la fábrica. Los adaptadores exclusivos de prueba van en `TestFeatures/`. Las utilidades de la suite van en `Support/` y los dobles unitarios en el proyecto que los usa.
 6. **Cancelación.** Propagá `TestContext.Current.CancellationToken` a las llamadas que espera el test. El [arnés del cambio](../guides/reglas-del-cambio.md) avisa si encuentra `CancellationToken.None` en una llamada directa con `await`. Una expresión que solo describe un trabajo o un doble sin contexto de xUnit puede necesitar otro token.
-7. **Cobertura:** el resumen del job «Compilar y tests rápidos» trae la tabla de líneas por proyecto y el artefacto `cobertura-back`, el detalle. Mide solo Domain y Application con sus tests unitarios ([`cobertura.config`](../../tests/cobertura.config)): lo que cubre la integración figura sin cubrir. No hay umbral.
-8. **Mutantes:** `node scripts/mutantes.mjs` (Stryker sobre Domain; en CI, `mutantes.yml`, semanal o a pedido) deja el informe HTML en `.local/mutantes/reports/`. Un mutante que **sobrevive** es un cambio de conducta que ningún test notó: se agrega o se afina el test, salvo que el cambio no altere nada que importe. No lo corras junto con otro build del mismo checkout.
+7. **Una carpeta nueva en `src/`** declara qué pruebas le corresponden en [`destinos.mjs`](../../scripts/tocado/destinos.mjs). Hasta entonces cada cambio ahí corre toda la integración, y `destinos.test.mjs` falla.
+8. **Cobertura:** en la pasada completa, el resumen del job «Compilar y tests rápidos» trae la tabla de líneas por proyecto y el artefacto `cobertura-back`, el detalle. Mide solo Domain y Application con sus tests unitarios ([`cobertura.config`](../../tests/cobertura.config)): lo que cubre la integración figura sin cubrir. No hay umbral.
+9. **Mutantes:** `node scripts/mutantes.mjs` (Stryker sobre Domain; en CI, `mutantes.yml`, semanal o a pedido) deja el informe HTML en `.local/mutantes/reports/`. Un mutante que **sobrevive** es un cambio de conducta que ningún test notó: se agrega o se afina el test, salvo que el cambio no altere nada que importe. No lo corras junto con otro build del mismo checkout.
 
 | Qué | Dónde | Con qué |
 |---|---|---|
@@ -40,6 +41,7 @@
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
+- `destinos.test.mjs`: toda carpeta de `src/` tiene sus pruebas de integración asignadas.
 - El arnés del cambio recuerda revisar la cobertura cuando se agrega una ficha o cambian sus criterios. Quien hace el cambio comprueba que el test y el arnés detecten el incumplimiento.
 - `BuildConfigurationTests` (E10): el CI publica la cobertura y los mutantes corren solo por semana o a pedido.
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
