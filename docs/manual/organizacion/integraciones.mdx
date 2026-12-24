@@ -10,11 +10,19 @@ Una **integración** es un acceso para que otro sistema (por ejemplo, un agente 
 
 ## Dónde está
 
-**Configuración → Integraciones**.
+**Configuración → Integraciones**. Configuración dice cuántas hay y cuántas vencieron. Tocá esa fila para abrir la lista.
 
-<Frame caption="Revisá el vencimiento y el último uso de cada integración.">
-  <img src="/manual/organizacion/img/integraciones.jpg" alt="Revisá el vencimiento y el último uso de cada integración." />
+<Frame caption="Cada sistema externo con su estado. Las pestañas separan las activas, las vencidas y las dadas de baja.">
+  <img src="/manual/organizacion/img/integraciones.jpg" alt="Lista de integraciones con pestañas por estado, buscador y el estado de cada sistema externo." />
 </Frame>
+
+En la lista podés:
+
+- Elegir **Todas**, **Activas**, **Vencidas** o **De baja**, y buscar por nombre.
+- Tocar el nombre para ver roles, vencimiento y último uso sin salir de la lista. **Abrir la ficha** lleva a los datos que se editan y a los comentarios del agente.
+- Usar **⋮** para ver el detalle, editar, rotar el secreto o dar de baja. Una integración dada de baja solo se consulta.
+
+**Vence pronto** marca las activas a las que les quedan siete días o menos.
 
 ## Antes de empezar
 
@@ -25,38 +33,44 @@ Una **integración** es un acceso para que otro sistema (por ejemplo, un agente 
 ## Paso a paso
 
 <Steps>
-  <Step title="Creala">
-    Tocá **Nueva integración**. Completá **Nombre**, **Descripción** y **Vence en** (30, 90, 180 o 365 días). Elegí los **Roles de la organización** o una **Empresa** y sus **Roles en la empresa**. Tocá **Crear integración**.
+  <Step title="Cargá los datos y los roles">
+    Tocá **Nueva**. Completá **Nombre**, **Descripción** y **Vence en** (30, 90, 180 o 365 días). Elegí los **Roles de la organización** o una **Empresa** y sus **Roles en la empresa**. Tocá **Revisar**.
+  </Step>
+  <Step title="Revisá el acceso">
+    Vas a ver el sistema, para qué es, los roles por organización y por empresa, y cuándo vence. Todavía no se creó nada. **Volver** conserva lo que cargaste. Si está bien, tocá **Crear integración**.
   </Step>
   <Step title="Copiá el secreto">
-    Aparece «Creamos «*Nombre*»: copiá el secreto». Tocá **Copiar** y guardalo en el sistema que se conecta: no lo vas a volver a ver. Evitá pegarlo en mensajes o capturas.
-  </Step>
-  <Step title="Configurá el cliente">
-    En el mismo cuadro, el botón **Copiar** de cada fila copia la **Dirección del servidor MCP** y el **Encabezado** que el cliente manda en cada pedido.
+    En **Entrega del secreto**, tocá **Copiar** y guardalo en el sistema que se conecta: no lo vas a volver a ver. También están la **Dirección del servidor MCP** y el **Encabezado** que el cliente manda en cada pedido, cada uno con su botón **Copiar**. Evitá pegar el secreto en mensajes o capturas. Al terminar, tocá **Listo**.
   </Step>
   <Step title="Comprobá que anda">
-    Hacé una consulta permitida desde el sistema externo ([ejemplos por cliente](/manual/organizacion/conectar-un-cliente-mcp)). En el listado, revisá **Último uso** y **Vence**.
+    Hacé una consulta permitida desde el sistema externo ([ejemplos por cliente](/manual/organizacion/conectar-un-cliente-mcp)). En la lista, tocá el nombre de la integración y revisá **Último uso** y **Vence**.
   </Step>
 </Steps>
 
 ## Qué cambia
 
-El sistema opera con los permisos de sus roles, en las empresas que le diste, con las mismas reglas que la web. Lo que cambia queda en la auditoría a nombre de la integración. En la ficha de la integración, **Comentarios del agente** muestra lo que el sistema externo avisó que le faltó o no entendió.
+El sistema opera con los permisos de sus roles, en las empresas que le diste, con las mismas reglas que la web. Lo que cambia queda en la auditoría a nombre de la integración. En la ficha de la integración, **Comentarios del agente** muestra lo que el sistema externo avisó que le faltó o no entendió. Tocá un comentario para leerlo completo. Es solo texto: no ejecuta acciones ni cambia permisos.
 
 ## Comportamientos no obvios
 
 <AccordionGroup>
+  <Accordion title="Si salís antes de copiar el secreto">
+    Salir de la entrega, volver atrás o recargar la página borra el secreto de la pantalla. La integración ya existe: abrí su menú **⋮** y elegí **Rotar el secreto** para generar otro.
+  </Accordion>
+  <Accordion title="Si se cortó la conexión al crear">
+    Volvé a tocar **Crear integración**: no se crea dos veces. Si ya estaba creada, vas a ver «El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.». Tocá **Ver integraciones** y rotá su secreto.
+  </Accordion>
   <Accordion title="Rotar el secreto">
-    En el menú de la fila, **Rotar el secreto** genera uno nuevo con un vencimiento nuevo. «El secreto de ahora deja de andar en el acto: el sistema que la usa tiene que cargar el nuevo.» Coordiná el cambio con quien administra el sistema.
+    En el menú **⋮**, **Rotar el secreto** muestra cuándo vence el actual y te deja elegir el plazo del nuevo. «El secreto de ahora deja de andar en el acto: el sistema que lo usa tiene que cargar el nuevo.» Coordiná el cambio con quien administra el sistema.
   </Accordion>
   <Accordion title="Vencimiento">
     Siete días antes de vencer, la campana avisa a quienes administran integraciones. Vencida, deja de andar hasta que rotes el secreto.
   </Accordion>
   <Accordion title="Dar de baja">
-    **Dar de baja** es definitivo: «Deja de andar en el acto y no se puede reactivar». Para volver a conectar ese sistema, creá otra integración. Las invitaciones que haya mandado siguen vigentes.
+    **Dar de baja** es definitivo: «Deja de andar en el acto y no se puede reactivar». Para volver a conectar ese sistema, creá otra integración. Los comentarios del agente quedan hasta que se borren solos, y las invitaciones que haya mandado siguen vigentes.
   </Accordion>
   <Accordion title="Lo que puede hacer Plataforma">
-    A pedido de la organización, un operador de Plataforma puede ver el listado, crear, rotar y dar de baja integraciones, siempre con un motivo que queda en el historial. No puede editarlas ni leer los comentarios del agente.
+    A pedido de la organización, un operador de Plataforma puede ver el listado, filtrarlo por estado, crear, rotar y dar de baja integraciones, siempre con un motivo que queda en el historial. No puede editarlas ni leer los comentarios del agente.
   </Accordion>
   <Accordion title="Un rol en uso">
     Mientras una integración tenga un rol, ese rol no se puede borrar ni cambiar dónde vale. Quitáselo o dala de baja primero.
@@ -67,7 +81,7 @@ El sistema opera con los permisos de sus roles, en las empresas que le diste, co
 
 | Mensaje | Qué hacer |
 |---|---|
-| «Ya hay una integración activa con ese nombre.» | Buscala antes de crear otra o usá otro nombre. |
+| «Ya hay una integración activa con ese nombre.» | Volvés al nombre con lo demás cargado. Usá otro o buscá la que ya existe. |
 | «Una integración no puede tener el rol Dueño.» | Elegí otro rol. |
 | «Elegí al menos un rol.» | La integración necesita al menos un rol. |
 | «Otra persona cambió esta integración mientras la editabas. Revisá los valores actuales.» | Tocá **Revisar valores actuales** antes de guardar. |
@@ -75,7 +89,17 @@ El sistema opera con los permisos de sus roles, en las empresas que le diste, co
 
 ## Para probar
 
-Creá una integración de prueba con un rol limitado a la empresa Centro. Desde el cliente, consultá Centro y después Norte: solo la primera tiene que devolver datos. Rotá el secreto: la conexión con el secreto anterior tiene que dejar de andar y la nueva tiene que conservar el mismo alcance.
+Usá datos ficticios en un entorno de prueba.
+
+**Alta con revisión.** Tocá **Nueva** y después **Revisar** sin completar nada: tiene que marcar el nombre y los roles. Cargá un nombre, un rol limitado a la empresa Centro y otro limitado a Norte. En la revisión tienen que figurar los dos, cada uno con su empresa. Tocá **Volver**, comprobá que todo siga cargado y sacá el rol de Norte. Creala.
+
+**El secreto se ve una sola vez.** Copialo y tocá **Listo**. Volvé con el botón Atrás del navegador: el secreto no tiene que aparecer. Repetí recargando la página durante la entrega: vuelve al formulario vacío.
+
+**Nombre repetido.** Creá otra integración con el mismo nombre. Tiene que volver al primer paso, con el cursor en **Nombre** y los roles cargados.
+
+**Alcance y rotación.** Desde el cliente, consultá Centro y después Norte: solo la primera tiene que devolver datos. Rotá el secreto: la conexión con el secreto anterior tiene que dejar de andar y la nueva tiene que conservar el mismo alcance.
+
+**Lista.** Elegí **Activas**, buscá por nombre, abrí la ficha y volvé: la pestaña y la búsqueda tienen que seguir. Dala de baja: pasa a **De baja**, sin menú **⋮**. Repetí el alta y la lista en el celular.
 
 ## Seguí con
 
