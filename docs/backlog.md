@@ -521,7 +521,6 @@ La revisión de arquitectura y la integral E12–E25 cerraron localmente (KAN-27
 ## De la revisión del plan de la Etapa 10 contra el código (2026-12-12)
 
 - **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisar mensajes comunes vigentes, vencer los demás con motivo y registrar una sola vez los Flows aceptados con derecho vigente que sigan siendo válidos. Sin respuesta automática retroactiva. [Criterios en Módulos](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) · [Pares aprobados de la decisión 323](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22).
-- **Las alertas de presupuesto del Asistente no miran si el módulo sigue prendido.** Un reintento podría avisar a una organización que ya lo apagó; es menor, porque el gasto ya ocurrió. Dónde: `AssistantBudgetNotifier.cs` y `AssistantBudgetAlertService.cs`.
 - **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
 
 ## Controles con Meta real pendientes
