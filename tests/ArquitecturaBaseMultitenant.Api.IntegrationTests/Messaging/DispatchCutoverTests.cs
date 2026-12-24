@@ -725,7 +725,12 @@ public sealed partial class DispatchCutoverTests
             await AssertFileAsync(services, delayed, false, token);
             Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch.files", token));
         }
-        Assert.Equal(0u, await channel.ConsumerCountAsync("dispatch.files", ct));
+        // El host ya cerró su conexión, pero el broker saca al consumidor de la cola un instante después de confirmar ese
+        // cierre. Si el host la hubiera dejado abierta, el consumidor no se iría y esta espera vencería.
+        using var removal = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        removal.CancelAfter(TimeSpan.FromSeconds(30));
+        while (await channel.ConsumerCountAsync("dispatch.files", removal.Token) != 0)
+            await Task.Delay(50, removal.Token);
         Assert.Equal(0u, await channel.MessageCountAsync("failed.files", ct));
     }
 

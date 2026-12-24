@@ -49,8 +49,9 @@ public sealed class QueuedMessageCopySwitchTests(ApiFactory factory) : IClassFix
         await using var receiver = CreateHost(on, true);
         using var worker = receiver.CreateClient();
         await UntilAsync(async token => await CountAsync("f.status='done' AND f.attempts=1", token) == 2);
-        Assert.Equal(1u, await channel.ConsumerCountAsync("dispatch.files", ct));
-        Assert.Equal(2u, await channel.ConsumerCountAsync("dispatch.work", ct));
+        // La copia toma lo que esperaba en las rutas propias antes de terminar de suscribirse a «work» y a los archivos.
+        await UntilAsync(async token => await channel.ConsumerCountAsync("dispatch.files", token) == 1
+            && await channel.ConsumerCountAsync("dispatch.work", token) == 2);
 
         // Repetir los mismos punteros y además generar trabajo nuevo mientras ambas escuchan.
         await using (var command = db.CreateCommand("""

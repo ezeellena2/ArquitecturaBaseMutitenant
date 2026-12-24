@@ -553,7 +553,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
-| [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real o pasar `CancellationToken.None` directamente en una llamada con `await` |
+| [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real, afirmar enseguida cuántos consumidores tiene una cola o pasar `CancellationToken.None` directamente en una llamada con `await` |
 | [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
 
 ## Cómo corregir una prueba y su explicación
