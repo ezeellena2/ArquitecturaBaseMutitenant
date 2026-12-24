@@ -15,12 +15,21 @@ async function obtener(repo, ruta, binario = false) {
   return binario ? stdout : JSON.parse(stdout.toString());
 }
 
+// La pasada completa (de noche o a mano) trae toda la suite y la cobertura. Una noche sin cambios termina en verde sin
+// probar nada, y siempre después de una completa: por eso vale la más vieja en verde. Sin ninguna, queda la de la subida.
+export function corridaDelCI(corridas, sha) {
+  const deMain = corridas.filter(r=>r.head_sha===sha && r.head_branch==='main' && r.path==='.github/workflows/ci.yml')
+    .sort((a,b)=>a.created_at<b.created_at?-1:1);
+  const completas = deMain.filter(r=>['schedule','workflow_dispatch'].includes(r.event));
+  return completas.find(r=>r.conclusion==='success') ?? completas.at(-1) ?? deMain.findLast(r=>r.event==='push');
+}
+
 async function leerRepo(sha, front, carpeta) {
   const repo = base+(front?'Front':'');
-  const {workflow_runs} = await obtener(repo,'runs?event=push&head_sha='+sha+'&per_page=100');
+  const {workflow_runs} = await obtener(repo,'runs?head_sha='+sha+'&per_page=100');
   const buscar = nombre => workflow_runs.find(r=>r.head_sha===sha && r.head_branch==='main'
     && r.event==='push' && r.path==='.github/workflows/'+nombre+'.yml');
-  const ci = buscar('ci');
+  const ci = corridaDelCI(workflow_runs,sha);
   const secretos = buscar('secretos');
   const tamano = buscar('tamano');
   const origen = { repo, sha, pasos:{}, fuente:ci?.html_url ?? '', conclusion:ci?.conclusion,
@@ -89,10 +98,13 @@ async function leerRepo(sha, front, carpeta) {
       origen.avisos.push('No se pudo verificar o leer '+a.name+' ('+(e.killed?'tiempo agotado':e.code??'formato o integridad')+')');
     }
   }
+  // Al subir a main solo se prueba lo que cambió. Sin una pasada completa no hay suite entera ni cobertura.
+  const parcial = ci.event==='push' && jobs.some(j=>j.name==='Elegir qué se prueba');
+  if (parcial) origen.avisos.push('Este commit no tiene una pasada completa. Corré gh workflow run ci.yml --ref main o usá el corte de la última noche.');
   // El total sale del nombre de los trabajos: cambiar el reparto del CI no toca la auditoría.
   const partes = jobs.map(j=>/^Integración (\d+) de (\d+)$/.exec(j.name)).filter(Boolean);
   origen.partesTotal = Math.max(0,...partes.map(([,,total])=>Number(total)));
-  origen.integracionCompleta = origen.partesTotal>0 && origen.xml.length===origen.partesTotal &&
+  origen.integracionCompleta = !parcial && origen.partesTotal>0 && origen.xml.length===origen.partesTotal &&
     Array.from({length:origen.partesTotal},(_,i)=>i+1).every(i=>jobs.some(j=>
       j.name==='Integración '+i+' de '+origen.partesTotal && j.conclusion==='success'));
   return origen;

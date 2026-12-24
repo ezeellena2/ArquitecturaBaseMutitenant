@@ -16,15 +16,26 @@ Parte de la [arquitectura del backend](backend.md). El módulo quitable de Whats
 
 ## 22. Qué corre el CI
 
-`.github/workflows/ci.yml` corre en cada PR y en cada push a `main`; un push nuevo a un PR corta la corrida vieja de ese PR. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). Los trabajos corren a la vez:
+`.github/workflows/ci.yml` prueba lo que toca el cambio, no todo el código. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). El trabajo «Elegir qué se prueba» decide con [`alcance-ci.mjs`](../../scripts/arneses/reglas/alcance-ci.mjs) y lo deja escrito en el resumen de la corrida:
+
+| Cuándo | Qué corre |
+|---|---|
+| Un PR | formato de los `.cs` tocados, compilación, tests rápidos, contrato, reglas y las clases de integración elegidas. Un push nuevo corta la corrida vieja del PR |
+| Un PR solo del manual, sobre un `main` en verde | reglas, dependencias y el sitio |
+| Una subida a `main` | nada más si ese contenido ya pasó en su PR (compara el árbol de git, y el resumen enlaza esa corrida). Si no, la misma selección contra el commit anterior o, con `main` en rojo, contra el último verde |
+| De noche, si `main` cambió, y a mano con `gh workflow run ci.yml` | todo, con la cobertura |
+
+**Cómo se eligen las clases de integración** ([`scripts/tocado/`](../../scripts/tocado/destinos.mjs)): la carpeta de cada archivo dice su área o módulo, y se suman las clases que nombran los tipos cambiados y las que corren siempre (aislamiento, permisos, rutas, arranque y modelo). Una migración suma todas las de migraciones. Lo que usan todas las áreas (guardado, tenant, permisos, puertos entre módulos) corre un conjunto representativo. Los paquetes, los proyectos y la base de las pruebas corren todo. Las clases se reparten en trabajos de unos 4 minutos según `Support/api-test-durations.json`.
 
 | Trabajo | Qué hace |
 |---|---|
-| Verificar formato | `dotnet format --verify-no-changes` sobre la solución |
-| Compilar y tests rápidos | los tests del generador de datos de referencia, los `*.test.mjs` de los arneses y del reparto de la integración, el detector `realinear-docs` (informativo: no frena), `dotnet build` en Release, la comparación de `docs/contracts/openapi.json` y `assistant-actions.json` con los generados, y los tests de Domain, Application y Architecture |
-| Integración, en cuatro partes | cada parte compila los tests de integración y corre un cuarto de las clases, repartidas según lo que tardaron en la última medición (`Support/repartir-clases.mjs`), con el Docker del runner para Testcontainers |
-| `build-and-test` | junta el resultado de los anteriores en un solo check |
-| Avisar si main queda en rojo | solo en un push a `main`: abre el issue «main en rojo» si falla, y lo cierra cuando el último commit de `main` vuelve a verde |
+| Verificar formato | `dotnet format --verify-no-changes` |
+| Compilar y tests rápidos | los tests de los scripts, las reglas del cambio, el detector `realinear-docs` (informativo: no frena), `dotnet build` en Release, la comparación de `docs/contracts/openapi.json` y `assistant-actions.json` con los generados, y los tests de Domain, Application y Architecture |
+| Integración N de M | las clases elegidas, con el Docker del runner para Testcontainers |
+| `build-and-test` | junta el resultado de los anteriores en un solo check. Un trabajo salteado solo vale si se eligió saltearlo |
+| Avisar si main queda en rojo | si falla una subida a `main` o una pasada completa, abre el issue «main en rojo». Lo cierra el verde que vuelve a probar lo que falló: tras una pasada completa en rojo, otra pasada completa |
+
+Cada trabajo en rojo escribe en su resumen qué falló y el comando para repetirlo en la PC.
 
 Los tests corren con `--hangdump`: si ninguno avanza en 10 minutos, se corta la corrida y queda el volcado como artefacto.
 

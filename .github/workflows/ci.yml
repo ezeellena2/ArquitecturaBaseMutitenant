@@ -1,53 +1,57 @@
 name: Compilar y probar
 
-# Una corrida por cambio: cada PR corre en `pull_request` y main en `push`. Antes corría dos veces por push de un PR.
+# Al subir se prueba lo que toca el cambio; todo entero, una vez por noche y a mano (docs/architecture/backend-hosting.md).
+# Qué corre lo decide el trabajo «alcance», con scripts/arneses/reglas/alcance-ci.mjs y scripts/tocado.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # 04:17 en Argentina, sobre la punta de main.
+    - cron: '17 7 * * *'
+  workflow_dispatch:
 
-# Un push nuevo a un PR corta la corrida vieja de ese PR; en main cada commit tiene su grupo y se verifica entero.
+# Un push nuevo a un PR corta la corrida vieja de ese PR; en main cada commit y cada pasada completa tienen su grupo.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-# El manual solo evita las suites de producto sobre un main ya comprobado.
 jobs:
   alcance:
+    name: Elegir qué se prueba
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
       contents: read
       actions: read
+      issues: read
     outputs:
       tipo: ${{ steps.cambio.outputs.tipo }}
+      base: ${{ steps.cambio.outputs.base }}
+      arbol: ${{ steps.cambio.outputs.arbol }}
+      formato: ${{ steps.cambio.outputs.formato }}
+      partes: ${{ steps.cambio.outputs.partes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Comprobar el cambio completo y el estado de la base
+      - name: Elegir según lo que cambió
         id: cambio
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ANTES: ${{ github.event.before }}
+          BASE_DEL_PR: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tipo=$(node scripts/arneses/reglas/alcance-ci.mjs)
-          if [[ "$tipo" == manual ]]; then
-            estado=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$BASE&per_page=1" --jq '.workflow_runs[0].conclusion' || true)
-            if [[ "$estado" != success ]]; then tipo=completo; fi
-          fi
-          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
-          echo "Alcance: $tipo" >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/arneses/reglas/alcance-ci.mjs
 
       - name: Revisar el manual y comprobar la selección
         if: steps.cambio.outputs.tipo == 'manual'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.cambio.outputs.base }}
         run: |
           node --test scripts/arneses/reglas/alcance-ci.test.mjs
           node scripts/arneses/reglas/cambio.mjs --desde "$BASE"
@@ -76,7 +80,7 @@ jobs:
 
   formato:
     needs: alcance
-    if: needs.alcance.outputs.tipo == 'completo'
+    if: contains(fromJSON('["cambio", "completo"]'), needs.alcance.outputs.tipo) && needs.alcance.outputs.formato != 'nada'
     name: Verificar formato
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -90,13 +94,26 @@ jobs:
       - name: Restaurar
         run: dotnet restore ArquitecturaBaseMultitenant.slnx
 
-      # E9: el formato es parte del build; un archivo sin formatear rompe el CI.
+      # E9: el formato es parte del build; un archivo sin formatear rompe el CI. En un cambio, solo los .cs tocados.
       - name: Verificar formato
-        run: dotnet format ArquitecturaBaseMultitenant.slnx --verify-no-changes --no-restore
+        id: formato
+        env:
+          ARCHIVOS: ${{ needs.alcance.outputs.formato }}
+        run: |
+          incluir=()
+          if [[ -n "$ARCHIVOS" ]]; then mapfile -t archivos <<< "$ARCHIVOS"; incluir=(--include "${archivos[@]}"); fi
+          dotnet format ArquitecturaBaseMultitenant.slnx --verify-no-changes --no-restore "${incluir[@]}"
+
+      - name: Explicar cómo repetirlo en la PC
+        if: failure()
+        env:
+          PASOS: ${{ toJSON(steps) }}
+          ARCHIVOS: ${{ needs.alcance.outputs.formato }}
+        run: node scripts/tocado/reproducir.mjs
 
   compilar:
     needs: alcance
-    if: needs.alcance.outputs.tipo == 'completo'
+    if: contains(fromJSON('["cambio", "completo"]'), needs.alcance.outputs.tipo)
     name: Compilar y tests rápidos
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -118,8 +135,9 @@ jobs:
 
       # En un PR el primer padre del merge es la base. También cubre commits hechos sin hooks.
       - name: Revisar reglas del cambio
+        id: reglas
         env:
-          BASE: ${{ github.event.before }}
+          BASE: ${{ needs.alcance.outputs.base }}
         run: |
           if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
             git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE"
@@ -129,14 +147,16 @@ jobs:
           fi
 
       - name: Probar generador de datos de referencia
+        id: generador
         working-directory: scripts/datos-de-referencia
         run: |
           npm ci
           npm test
 
       # La lógica pura de la prueba de carga; la carga con k6 es manual y nunca corre en CI (KAN-728).
-      - name: Probar arneses ejecutables y el reparto de la integración (sin red ni modelo)
-        run: node --test "scripts/arneses/**/*.test.mjs" "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs"
+      - name: Probar arneses ejecutables y la selección de pruebas (sin red ni modelo)
+        id: arneses
+        run: node --test "scripts/arneses/**/*.test.mjs" "scripts/tocado/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs"
 
       # Informativo: sale 2 si hay desvíos entre la documentación y el código; no frena el build.
       - name: Detectar desvíos de documentación
@@ -144,12 +164,15 @@ jobs:
         run: node scripts/arneses/arnes.mjs realinear-docs --detectar --repo back
 
       - name: Restaurar
+        id: restaurar
         run: dotnet restore ArquitecturaBaseMultitenant.slnx
 
       - name: Compilar
+        id: compilar
         run: dotnet build ArquitecturaBaseMultitenant.slnx --configuration Release --no-restore
 
       - name: Verificar contrato OpenAPI versionado
+        id: contrato
         run: |
           test -f docs/contracts/openapi.json
           git diff --exit-code -- docs/contracts/openapi.json
@@ -157,26 +180,31 @@ jobs:
           git diff --exit-code -- docs/contracts/assistant-actions.json
 
       # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
-      # KAN-686: Domain y Application miden además la cobertura. ArchitectureTests no: lee los ensamblados, no los ejecuta.
+      # KAN-686: en la pasada completa, Domain y Application miden además la cobertura, que lee la auditoría.
+      # ArchitectureTests no: lee los ensamblados, no los ejecuta.
       - name: Probar Domain, Application y Architecture
+        id: rapidos
+        env:
+          TIPO: ${{ needs.alcance.outputs.tipo }}
         run: |
           for proyecto in Domain.UnitTests Application.UnitTests ArchitectureTests; do
             cobertura=()
-            if [ "$proyecto" != ArchitectureTests ]; then
+            if [ "$TIPO" = completo ] && [ "$proyecto" != ArchitectureTests ]; then
               cobertura=(--coverage --coverage-settings "$GITHUB_WORKSPACE/tests/cobertura.config" --coverage-output-format cobertura --coverage-output "$GITHUB_WORKSPACE/TestResults/cobertura/$proyecto.cobertura.xml")
             fi
             dotnet test --project "tests/ArquitecturaBaseMultitenant.$proyecto/ArquitecturaBaseMultitenant.$proyecto.csproj" \
-              --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini "${cobertura[@]}"
+              --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini \
+              --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit-xml --report-xunit-xml-filename "$proyecto.xml" "${cobertura[@]}"
           done
 
       # Informativo y sin umbral: ni el resumen ni la subida pueden tumbar el trabajo.
       - name: Resumir la cobertura
-        if: always()
+        if: always() && needs.alcance.outputs.tipo == 'completo'
         continue-on-error: true
         run: node scripts/cobertura/resumen.mjs TestResults/cobertura >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar la cobertura
-        if: always()
+        if: always() && needs.alcance.outputs.tipo == 'completo'
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -202,22 +230,29 @@ jobs:
       # KAN-683: NuGet ya corta el restore ante una falla conocida (NuGetAudit); npm no, así que se audita acá.
       - name: Buscar dependencias con fallas conocidas del generador de datos
         # Corre aunque falle un paso anterior: un rojo de los tests no tapa un aviso nuevo.
+        id: dependencias
         if: ${{ !cancelled() }}
         working-directory: scripts/datos-de-referencia
         run: npm audit --audit-level=high
 
-  # Cada parte corre un cuarto de las clases según lo que tardaron en la última medición (api-test-durations.json);
-  # la última corre además las clases que la medición todavía no tiene. Ver Support/repartir-clases.mjs.
+      - name: Explicar cómo repetirlo en la PC
+        if: failure()
+        env:
+          PASOS: ${{ toJSON(steps) }}
+        run: node scripts/tocado/reproducir.mjs
+
+  # Las clases y el reparto los arma «alcance» con lo que tardó cada una en la última medición (scripts/tocado/partes.mjs):
+  # unos 4 minutos de pruebas por trabajo. En la pasada completa el último corre «todo menos lo de los otros».
   integracion:
     needs: alcance
-    if: needs.alcance.outputs.tipo == 'completo'
-    name: Integración ${{ matrix.parte }} de 4
+    if: contains(fromJSON('["cambio", "completo"]'), needs.alcance.outputs.tipo) && needs.alcance.outputs.partes != '[]'
+    name: Integración ${{ matrix.parte }} de ${{ matrix.de }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4]
+        include: ${{ fromJSON(needs.alcance.outputs.partes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -225,7 +260,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Docker Hub rechazó la descarga de Ryuk en las cuatro partes (401/429). Docker consulta primero
+      # Docker Hub rechazó la descarga de Ryuk en todas las partes (401/429). Docker consulta primero
       # la caché pública de Google y recurre a Hub si falta la imagen. Testcontainers conserva sus referencias.
       - name: Configurar y verificar Docker para la integración
         run: |
@@ -244,14 +279,21 @@ jobs:
           sudo systemctl restart docker
           docker info
 
+      # Los analizadores y el contrato los controla «Compilar y tests rápidos» sobre el mismo código: acá no se repiten.
       - name: Compilar la integración
-        run: dotnet build tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj --configuration Release
+        id: compilar
+        run: >-
+          dotnet build tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj
+          --configuration Release -p:RunAnalyzers=false -p:OpenApiGenerateDocuments=false
 
       # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
       - name: Probar la parte ${{ matrix.parte }}
+        id: integracion
+        env:
+          FILTROS: ${{ matrix.filtros }}
         run: |
-          node tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/repartir-clases.mjs ${{ matrix.parte }} 4 > "$RUNNER_TEMP/filtros.txt"
-          mapfile -t filtros < "$RUNNER_TEMP/filtros.txt"
+          filtros=()
+          if [[ -n "$FILTROS" ]]; then mapfile -t filtros <<< "$FILTROS"; fi
           dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj \
             --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini \
             --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit-xml --report-xunit-xml-filename integracion-${{ matrix.parte }}.xml \
@@ -283,60 +325,61 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Explicar cómo repetirlo en la PC
+        if: failure()
+        env:
+          PASOS: ${{ toJSON(steps) }}
+        run: node scripts/tocado/reproducir.mjs
+
   build-and-test:
     needs: [alcance, formato, compilar, integracion]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Confirmar que pasaron todos los trabajos
         env:
-          TIPO: ${{ needs.alcance.outputs.tipo }}
-          ALCANCE: ${{ needs.alcance.result }}
-          FORMATO: ${{ needs.formato.result }}
-          COMPILAR: ${{ needs.compilar.result }}
-          INTEGRACION: ${{ needs.integracion.result }}
-        run: |
-          case "$TIPO:$ALCANCE:$FORMATO:$COMPILAR:$INTEGRACION" in
-            manual:success:skipped:skipped:skipped|completo:success:success:success:success) ;;
-            *) exit 1 ;;
-          esac
+          TRABAJOS: ${{ toJSON(needs) }}
+        run: node scripts/tocado/final.mjs "$RUNNER_TEMP/verificado.json"
 
-  # Main en rojo no se tiene que pasar por alto (13/12: estuvo días roto sin que nadie lo viera). Si el CI de un push a
-  # main falla, abre el issue «main en rojo» (o le suma la corrida nueva); cuando main vuelve a verde, lo cierra. Una
-  # corrida vieja que termina tarde no cierra el aviso: solo cuenta la del último commit de main.
+      # Con esto, integrar el PR no repite nada si main queda con este mismo contenido. Nunca desde un fork.
+      - name: Anotar el contenido verificado
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        # Si no se puede anotar, main lo vuelve a probar.
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verificado-${{ needs.alcance.outputs.arbol }}
+          path: ${{ runner.temp }}/verificado.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
+
+  # Main en rojo no se tiene que pasar por alto (13/12: estuvo días roto sin que nadie lo viera). Si falla una subida a
+  # main o una pasada completa, abre el issue «main en rojo» (o le suma la corrida). Se cierra cuando vuelve a pasar lo que
+  # había fallado: qué cuenta como verde lo decide scripts/tocado/aviso-main.mjs.
   aviso-main:
     name: Avisar si main queda en rojo
-    needs: build-and-test
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [alcance, build-and-test]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Abrir o cerrar el aviso de main en rojo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Abrir, actualizar o cerrar el aviso de main en rojo
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           RESULTADO: ${{ needs.build-and-test.result }}
-          CORRIDA: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT: ${{ github.sha }}
-        run: |
-          titulo="main en rojo"
-          abierto=$(gh issue list --state open --search "in:title \"$titulo\"" --json number,title \
-            --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")
-          ultimo=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-          if [ "$RESULTADO" = success ]; then
-            if [ -n "$abierto" ] && [ "$ultimo" = "$COMMIT" ]; then
-              gh issue close "$abierto" --comment "main volvió a verde en ${COMMIT:0:9}: $CORRIDA"
-            fi
-            exit 0
-          fi
-          cuerpo="El CI de main falló en ${COMMIT:0:9} ($RESULTADO): $CORRIDA
-
-          Lo arregla la sesión que commiteó lo que lo rompió; mientras tanto, cada PR hereda el rojo."
-          if [ -n "$abierto" ]; then
-            gh issue comment "$abierto" --body "$cuerpo"
-          else
-            gh issue create --title "$titulo" --body "$cuerpo"
-          fi
+          TIPO: ${{ needs.alcance.outputs.tipo }}
+          BASE: ${{ needs.alcance.outputs.base || github.event.before }}
+        run: node scripts/tocado/aviso-main.mjs

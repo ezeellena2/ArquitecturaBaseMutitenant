@@ -73,20 +73,21 @@ Para un ticket individual, antes del push ejecutá desde el back `node scripts/a
 
 Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela solo la corrida anterior de ese PR. El control obligatorio sigue siendo `build-and-test`.
 
-- **Back.** Alcance compara todos los archivos con la base. Si solo cambian páginas MDX y capturas JPG de `docs/manual/` y la base ya pasó el CI de main, verifica las reglas, dependencias y el sitio. Manual y QA y secretos siguen activos. En main publica y valida el sitio. Ante cambios mixtos, una base desconocida o un resultado distinto de verde, corren además formato, compilación, pruebas rápidas y cuatro partes de integración. Solo el recorrido del manual admite esas omisiones.
+- **Antes de abrirlo,** corré `node scripts/tocado.mjs` en cada repo: prueba lo que cambió y dice qué queda para GitHub.
+- **Back.** El PR corre lo que toca el cambio, y su resumen dice qué eligió y por qué. Al integrar no se repite nada si `main` queda con el mismo contenido que pasó en el PR, así que conviene integrar cuando el PR está al día con `main`. Todo entero corre de noche y a mano ([qué corre el CI](../../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci)). Manual y QA y secretos corren siempre.
 - **Front.** El PR reparte Vitest en tres grupos sobre una misma revisión del back. Deben pasar los tres. En main queda el resultado consolidado para auditoría y la cobertura separada. Se conservan contratos, compilación, lint, dependencias, tamaño, secretos y Manual y QA.
 - **Etapas.** Agrupá las pantallas relacionadas con sus pruebas y manual en una entrega coherente por repo. En local corré las dirigidas y el build de cada cambio. La suite completa local y la verificación de la etapa siguen los hitos de AGENTS.md. Reutilizá las comprobaciones que siguen vigentes y repetí lo afectado. Antes de integrar comprobá la base, los cruces, los resultados del commit final y el manual correspondiente. Los tickets individuales conservan su circuito.
 
 | Paso | Qué mira | Si falla |
 |---|---|---|
 | Probar generador de datos de referencia | los scripts de `scripts/datos-de-referencia` | un cambio en los datos de referencia: correr `npm test` en esa carpeta |
-| Probar arneses y el reparto de la integración | `node --test` de `scripts/arneses` y de `Support/repartir-clases.test.mjs`, por ejemplo que cada skill tenga `name` y `description` | correr ese mismo comando; casi siempre es una skill o un arnés mal formado |
+| Probar arneses ejecutables y la selección de pruebas | `node --test` de `scripts/arneses` y de `scripts/tocado`, por ejemplo que cada skill tenga `name` y `description`, o que una carpeta nueva de `src/` tenga sus pruebas asignadas | correr ese mismo comando; casi siempre es una skill mal formada o una carpeta sin destino en `scripts/tocado/destinos.mjs` |
 | Detectar desvíos de documentación | `realinear-docs --detectar` | es informativo y no frena |
-| Verificar formato | `dotnet format --verify-no-changes` de toda la solución | correr `dotnet format` sobre los archivos del PR y commitear |
+| Verificar formato | `dotnet format --verify-no-changes` de los `.cs` del PR | correr `dotnet format` sobre los archivos del PR y commitear |
 | Compilar | build Release con `TreatWarningsAsErrors` | una advertencia ya es un error: arreglarla, nunca silenciarla |
 | Verificar contrato OpenAPI versionado | que el build no cambie `docs/contracts/openapi.json` | el PR cambió el contrato y no trae el archivo regenerado: sumarlo desde la copia |
 | Probar Domain, Application y Architecture | los tests rápidos, en «Compilar y tests rápidos» | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
-| Probar la parte N | la integración con Docker, repartida en cuatro trabajos por `Support/repartir-clases.mjs` según `api-test-durations.json`; la parte 4 corre además las clases que la medición no tiene | igual que el anterior; el informe de xUnit de cada parte queda en el artefacto `informes-integracion-<n>` |
+| Probar la parte N | las clases de integración elegidas, repartidas en trabajos de unos 4 minutos | el resumen del trabajo trae el caso que falló y su comando; el informe de xUnit queda en el artefacto `informes-integracion-<n>` |
 | Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue-<trabajo>`) | arreglar ese test; nunca subir el tope |
 
 - **Los comentarios de bots no son revisiones.** Codex sin cupo o CodeRabbit con «fewer than 10 stars» no piden ningún cambio: se avisa en una línea y no se toca nada.

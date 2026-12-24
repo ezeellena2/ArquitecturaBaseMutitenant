@@ -39,7 +39,8 @@ public sealed partial class BuildConfigurationTests
 
     /// <summary>
     /// El CI reparte los tests en trabajos paralelos (2/12): los rápidos corren en un lazo de proyectos y la integración en
-    /// partes. Cada proyecto de tests de la solución tiene que correr en alguno, para que uno nuevo no quede afuera.
+    /// las partes que arma <c>scripts/tocado</c> según lo que cambió. Cada proyecto de tests de la solución tiene que correr
+    /// en alguno, para que uno nuevo no quede afuera.
     /// </summary>
     [Fact]
     public void Backend_ci_tests_every_test_project_of_the_solution_and_pins_official_action_commits()
@@ -60,7 +61,8 @@ public sealed partial class BuildConfigurationTests
         Assert.Equal(testProjects, fastLoop.Groups["projects"].Value.Split(' ').Append(Integration).Order(StringComparer.Ordinal));
         Assert.Contains($"dotnet test --project \"tests/{Prefix}$proyecto/{Prefix}$proyecto.csproj\"", workflow, StringComparison.Ordinal);
         Assert.Contains($"dotnet test --project tests/{Prefix}{Integration}/{Prefix}{Integration}.csproj", workflow, StringComparison.Ordinal);
-        Assert.Contains($"tests/{Prefix}{Integration}/Support/repartir-clases.mjs", workflow, StringComparison.Ordinal);
+        Assert.Contains("include: ${{ fromJSON(needs.alcance.outputs.partes) }}", workflow, StringComparison.Ordinal);
+        Assert.Contains("run: node scripts/arneses/reglas/alcance-ci.mjs", workflow, StringComparison.Ordinal);
         AssertActionPins(workflow, ["checkout", "setup-dotnet", "setup-node", "upload-artifact"]);
     }
 
