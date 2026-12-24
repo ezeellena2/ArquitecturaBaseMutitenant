@@ -87,6 +87,47 @@ public sealed class AssistantUploadLimiterTests
         second.Dispose();
     }
 
+    [Fact]
+    public async Task Lowering_capacity_keeps_existing_uploads_and_waits_until_the_new_limit_allows_a_start()
+    {
+        using var limiter = Limiter(concurrency: 2, queue: 2, perOrganization: 2);
+        var first = await limiter.TryAcquireAsync(Guid.NewGuid(), Ct);
+        var second = await limiter.TryAcquireAsync(Guid.NewGuid(), Ct);
+        limiter.Configure(1, 2, 2);
+        var waiting = limiter.TryAcquireAsync(Guid.NewGuid(), Ct).AsTask();
+        first!.Dispose();
+        Assert.False(waiting.IsCompleted);
+        second!.Dispose();
+        (await waiting.WaitAsync(Soon, Ct))!.Dispose();
+    }
+
+    [Fact]
+    public async Task Increasing_capacity_wakes_existing_waiters_without_creating_a_second_queue()
+    {
+        using var limiter = Limiter(concurrency: 1, queue: 2, perOrganization: 2);
+        var first = await limiter.TryAcquireAsync(Guid.NewGuid(), Ct);
+        var waiting = limiter.TryAcquireAsync(Guid.NewGuid(), Ct).AsTask();
+        Assert.False(waiting.IsCompleted);
+        limiter.Configure(2, 2, 2);
+        var second = await waiting.WaitAsync(Soon, Ct);
+        Assert.NotNull(second);
+        first!.Dispose();
+        second.Dispose();
+    }
+
+    [Fact]
+    public async Task An_older_request_cannot_restore_capacity_after_a_newer_policy_lowered_it()
+    {
+        using var limiter = Limiter(concurrency: 2, queue: 2, perOrganization: 2);
+        limiter.Configure(1, 2, 2, version: 20);
+        limiter.Configure(2, 2, 2, version: 19);
+        var active = await limiter.TryAcquireAsync(Guid.NewGuid(), Ct);
+        var waiting = limiter.TryAcquireAsync(Guid.NewGuid(), Ct).AsTask();
+        Assert.False(waiting.IsCompleted);
+        active!.Dispose();
+        (await waiting.WaitAsync(Soon, Ct))!.Dispose();
+    }
+
     private static AssistantUploadLimiter Limiter(int concurrency, int queue, int perOrganization) =>
         new(Options.Create(new AssistantOptions
         {

@@ -20,6 +20,10 @@ internal sealed class AssistantPlatformSettingsConfiguration : IEntityTypeConfig
         builder.Property(value => value.MaxConcurrentPlatformKeyTurns).HasDefaultValue(AssistantTurnPlaces.DefaultPlatformKey);
         builder.Property(value => value.Effort).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.MaskedKeySuffix).HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.Operations).HasColumnType("jsonb")
+            .HasConversion(value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),
+                stored => System.Text.Json.JsonSerializer.Deserialize<AssistantOperationPolicy>(stored, (System.Text.Json.JsonSerializerOptions?)null));
+        builder.Property(value => value.MaskedSpeechKeySuffix).HasMaxLength(TextLimits.ProviderKeySuffix);
         builder.OwnsOne(value => value.MonthlyOrganizationBudget, money =>
         {
             money.Property(value => value.Amount).HasColumnName("MonthlyOrganizationBudgetAmount").HasPrecision(18, 6);

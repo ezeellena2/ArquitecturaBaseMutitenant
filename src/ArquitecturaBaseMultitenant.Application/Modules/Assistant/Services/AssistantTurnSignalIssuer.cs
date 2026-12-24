@@ -11,8 +11,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Encola los turnos y sus guardias durables y registra las invalidaciones de la sesión que los inició.</summary>
 internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOptions<AssistantOptions> options,
-    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns, IAssistantTurnPlacesReader places)
+    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns, IAssistantTurnPlacesReader places, IAssistantOperationsReader? operations = null)
 {
+    internal async Task<TimeSpan> TurnTimeoutAsync(CancellationToken ct) => operations is null ? options.Value.TurnTimeout
+        : TimeSpan.FromSeconds((await operations.ReadAsync(ct)).TurnTimeoutSeconds);
+
     public TimeSpan LeaseDuration => options.Value.LeaseDuration;
 
     /// <summary>
@@ -102,8 +105,12 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
         }
     }
 
-    internal Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct) =>
-        messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), options.Value.TurnTimeout, ct);
+    internal async Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct)
+    {
+        var timeout = operations is null ? options.Value.TurnTimeout
+            : TimeSpan.FromSeconds((await operations.ReadAsync(ct)).TurnTimeoutSeconds);
+        await messageQueue.SendAsync(new ExecuteAssistantTurn(turnId), timeout, ct);
+    }
 
     public void StageNotice(Guid userId, Guid turnId) =>
         liveNotices.Add(LiveNoticeAddress.User(userId), new LiveNotice(LiveNoticeKind.Assistant, turnId));

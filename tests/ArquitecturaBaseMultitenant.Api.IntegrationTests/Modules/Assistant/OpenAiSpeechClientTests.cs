@@ -1,6 +1,9 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Speech;
 using Microsoft.Extensions.Options;
@@ -58,8 +61,47 @@ public sealed class OpenAiSpeechClientTests
         var result = await Client(handler).TranscribeAsync(audio, "audio/ogg", TestContext.Current.CancellationToken);
         Assert.Equal(code, result.FailureCode);
         Assert.Null(result.Text);
-        Assert.Null(result.Usage);
+        // La clave rechazada o sin cupo no procesó el audio: consumo cero, la reserva vuelve. Lo demás queda incierto.
+        Assert.Equal(status is HttpStatusCode.Unauthorized or HttpStatusCode.TooManyRequests, result.Usage is { InputTokens: 0, OutputTokens: 0 });
         Assert.Equal(1, handler.Requests);
+    }
+
+    [Fact]
+    public async Task An_unreadable_saved_key_fails_without_calling_the_provider_and_consumes_nothing()
+    {
+        var handler = new FakeOpenAi((_, _) => throw new InvalidOperationException("The provider must not be called."));
+        var client = new OpenAiSpeechClient(new ProviderFactory(handler),
+            Options.Create(new AssistantSpeechOptions { ApiKey = "test-speech-key" }), new UnreadableKey());
+        await using var audio = new MemoryStream("fake-audio"u8.ToArray());
+
+        var result = await client.TranscribeAsync(audio, "audio/ogg", TestContext.Current.CancellationToken);
+
+        Assert.Equal(AssistantErrors.ProviderKeyUnreadableCode, result.FailureCode);
+        Assert.Null(result.Text);
+        Assert.Equal(new AssistantCallUsage(0, 0, 0, 0, 0, 0, 0, CacheBreakdownComplete: true), result.Usage);
+        Assert.Equal(0, handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_key_that_cannot_travel_in_the_header_fails_without_a_request()
+    {
+        var handler = new FakeOpenAi((_, _) => throw new InvalidOperationException("The provider must not be called."));
+        var client = new OpenAiSpeechClient(new ProviderFactory(handler), Options.Create(new AssistantSpeechOptions { ApiKey = "test\nspeech…key" }));
+        await using var audio = new MemoryStream("fake-audio"u8.ToArray());
+
+        var result = await client.TranscribeAsync(audio, "audio/ogg", TestContext.Current.CancellationToken);
+
+        Assert.Equal(AssistantErrors.ProviderCredentialRejectedCode, result.FailureCode);
+        Assert.Equal(0, result.Usage?.InputTokens);
+        Assert.Equal(0, handler.Requests);
+    }
+
+    private sealed class UnreadableKey : IAssistantOperationsReader
+    {
+        public Task<AssistantOperationsResponse> ReadAsync(CancellationToken ct) => Task.FromResult(new AssistantOperationsResponse { HasSpeechKey = true });
+        public Task<string?> ReadSpeechKeyAsync(CancellationToken ct) => throw new CryptographicException("isolated");
+        public Task<bool> IsSpeechKeyUnreadableAsync(CancellationToken ct) => Task.FromResult(true);
+        public void Invalidate() { }
     }
 
     private static OpenAiSpeechClient Client(FakeOpenAi handler) =>

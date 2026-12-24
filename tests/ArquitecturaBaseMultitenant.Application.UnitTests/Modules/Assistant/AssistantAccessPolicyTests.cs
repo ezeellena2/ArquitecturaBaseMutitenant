@@ -232,6 +232,56 @@ public sealed class AssistantAccessPolicyTests
         Assert.DoesNotContain(AssistantAuthoringTools.ProposeCatalog, keys);
     }
 
+    [Theory]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, false, true, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, true)]
+    public async Task Home_authoring_keeps_the_startup_choice_until_the_first_save_and_then_follows_the_model_in_force(
+        bool stored, bool startup, bool resolves, bool offered)
+    {
+        var current = new AssistantOperationsResponse { HasStoredPolicy = stored };
+        var policy = Home(() => current, () => resolves, startup);
+
+        var keys = await policy.OfferAsync(new(UserId, Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires"), Ct);
+
+        Assert.Equal(offered, keys.Contains(AssistantAuthoringTools.ProposeForm));
+    }
+
+    [Fact]
+    public async Task New_authoring_offers_observe_the_first_save_and_later_changes_without_reconstructing_options()
+    {
+        var current = AssistantOperationsResponse.Default;
+        var resolves = true;
+        var policy = Home(() => current, () => resolves, startup: false);
+        var actor = new ExecutionActor(UserId, Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
+        Assert.Empty(await policy.OfferAsync(actor, Ct));
+
+        current = new() { HasStoredPolicy = true };
+        Assert.Contains(AssistantAuthoringTools.ProposeForm, await policy.OfferAsync(actor, Ct));
+
+        resolves = false;
+        Assert.Empty(await policy.OfferAsync(actor, Ct));
+    }
+
+    private static AssistantHomeAuthoringPolicy Home(Func<AssistantOperationsResponse> current, Func<bool> resolves, bool startup)
+    {
+        var permissions = new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Forms.Manage], new Dictionary<Guid, IReadOnlyList<string>>());
+        var configuration = Stub.Of<IAssistantConfigurationPolicy>(new()
+        {
+            ["ResolveAuthoringAsync"] = _ => Task.FromResult(resolves()
+                ? Result.Success(new AssistantRuntimeConfiguration(default, null!, null!, default, 1, null, 1))
+                : AssistantErrors.ModelNotAllowed),
+        });
+        var reader = Stub.Of<IAssistantOperationsReader>(new()
+        {
+            [nameof(IAssistantOperationsReader.ReadAsync)] = _ => Task.FromResult(current()),
+        });
+        var authoring = startup ? new AssistantAuthoringOptions { HomeHandoffWritesEnabled = true, ProviderModelId = "qualified" } : new();
+        return new(new AssistantAuthoringTools(null!, Policy(permissions)), configuration, null!, null!,
+            Options.Create(new AssistantOptions { Authoring = authoring }), operations: reader);
+    }
+
     [Fact]
     public async Task A_change_request_uses_the_latest_sealed_draft_and_stops_if_access_to_it_is_revoked()
     {

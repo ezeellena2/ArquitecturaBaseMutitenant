@@ -9,11 +9,12 @@ icon: "settings"
 ## Dónde está
 
 - **En la organización:** **Asistente → Configuración**, con el permiso **Configurar el asistente** (lo tiene el Dueño).
-- **En Plataforma:** **Asistente → Configuración**, con **Configurar el asistente de Plataforma**. Tiene dos pestañas: **General** y **Catálogo de modelos**.
+- **En Plataforma:** **Asistente → Configuración**, con **Configurar el asistente de Plataforma**. Tiene seis secciones: **General**, **Modelos permitidos**, **Topes**, **WhatsApp y retención**, **Funcionamiento** y **Catálogo**.
+- **Ver uso**, en la banda de arriba, abre el gasto del mes si tenés permiso para verlo.
 - **Si una organización puede usar su propia clave** lo decide Plataforma en la ficha de esa organización, sección **Asistente**.
 
-<Frame caption="La configuración del Asistente parte del mismo inicio del chat.">
-  <img src="/manual/asistente/img/configurar.jpg" alt="El Asistente, cuya configuración se abre desde Asistente y Configuración." />
+<Frame caption="La configuración de una organización que usa su propia clave.">
+  <img src="/manual/asistente/img/configurar.jpg" alt="Configuración del Asistente, con la clave y el modelo a la izquierda y los topes y el costo a la derecha." />
 </Frame>
 
 ## Antes de empezar
@@ -25,36 +26,41 @@ icon: "settings"
 
 <Steps>
   <Step title="Elegí qué clave usa">
-    En **Clave y modelo**, en **Qué clave usa**, elegí **La de la plataforma** o **La nuestra**.
-  </Step>
-  <Step title="Cargá la clave si es la propia">
-    Pegá la **Clave de Anthropic**. Para cambiarla después, tocá **Reemplazar clave**.
+    En **Clave y modelo**, en **Qué clave usa**, elegí **La de la plataforma** (Plataforma paga y fija los topes) o **La nuestra** (la organización paga al proveedor y fija sus topes).
   </Step>
   <Step title="Elegí el modelo y el esfuerzo">
-    En **Modelo** aparecen los que habilitó la plataforma, con su precio de entrada y de salida por millón de tokens. Elegí también el **Esfuerzo**.
+    En **Modelo** aparecen los que habilitó la plataforma, con sus precios. **Costo del modelo** muestra los del elegido. En **Esfuerzo** elegí **Bajo**, **Medio** o **Alto**: con más esfuerzo tarda y gasta más. Si el modelo no admite uno, aparece apagado con el motivo.
   </Step>
   <Step title="Ajustá los topes">
-    Con la clave propia, en **Topes** fijá **Consultas por persona por día** y **Tope del mes**. Con la de la plataforma dicen «Los fija la plataforma.»
+    Con la clave propia, en **Topes** fijá **Consultas por persona por día** y **Tope del mes**. Con la de la plataforma se leen y dicen «Los topes los fija Plataforma.»
+  </Step>
+  <Step title="Cargá la clave si es la propia">
+    Tocá **Agregar**, o **Cambiar** si ya hay una. Se abre un diálogo: pegá la **Clave de Anthropic** y tocá **Guardar cambios**. Guarda también lo demás que cambiaste en la pantalla.
   </Step>
   <Step title="Guardá">
-    Tocá **Guardar cambios**. Vas a ver «Se guardó la configuración.»
+    Si no cambiaste la clave, tocá **Guardar cambios** al pie. Vas a ver «Se guardó la configuración.»
   </Step>
 </Steps>
 
 ## En Plataforma
 
+**General**, **Modelos permitidos**, **Topes** y **WhatsApp y retención** son un mismo formulario: podés pasar de una a otra sin perder lo escrito y se guardan juntas. Si algo está mal, **Guardar cambios** te lleva al campo por corregir. Para ir a **Funcionamiento** o **Catálogo** con cambios sin guardar, la pantalla pregunta antes.
+
 <Steps>
   <Step title="General">
-    Cargá la **Clave de la plataforma**, el **Modelo por defecto** y los **Modelos que pueden elegir las organizaciones**. En **Topes**: **Consultas por persona por día**, **Tope del mes por organización** y **Tope del mes de todas las personas**.
+    Cargá la **Clave de la plataforma**. **Modelo y topes** resume el modelo, el esfuerzo y los topes; tocá uno para ir a cambiarlo.
   </Step>
-  <Step title="Personas y conversaciones">
-    Marcá **Las personas pueden usar el asistente** para prenderlo en el espacio personal, y fijá **Días sin actividad para borrar una conversación**.
+  <Step title="Modelos permitidos">
+    Elegí los **Modelos que pueden elegir las organizaciones**, el **Modelo por defecto** y el **Esfuerzo**.
   </Step>
-  <Step title="Consultas a la vez">
-    **Por organización** y **Con la clave de Plataforma, entre todas**: las que pasan el tope esperan su turno.
+  <Step title="Topes">
+    En **Presupuestos**: **Consultas por persona por día**, **Tope del mes por organización** y **Tope del mes de todas las personas**. En **Consultas a la vez**: **Por organización** y **Con la clave de Plataforma, entre todas**; las que pasan el tope esperan su turno.
   </Step>
-  <Step title="Catálogo de modelos">
-    **Agregar modelo** o **Editar modelo** con su nombre, su ID, los precios por millón y los **Datos técnicos**. Un modelo no se borra: se pone **De baja**.
+  <Step title="WhatsApp y retención">
+    Fijá los máximos del asistente de WhatsApp. Marcá **Las personas pueden usar el asistente** para prenderlo en el espacio personal, y fijá **Días sin actividad para borrar una conversación**.
+  </Step>
+  <Step title="Catálogo">
+    Buscá por nombre o ID y filtrá por **Activo** o **De baja**. **Agregar modelo**, o tocar el nombre de uno, abre sus tres partes: **Modelo** (nombre, ID, precios y estado), **Capacidades** y **Límites**. Un modelo no se borra: se pone **De baja**.
   </Step>
   <Step title="Clave propia de una organización">
     En la ficha de la organización, sección **Asistente**, tocá **Permitir su propia clave** o **Solo con la clave de la plataforma** y confirmá.
@@ -63,13 +69,40 @@ icon: "settings"
 
 ## Qué cambia
 
-Las consultas nuevas usan la clave, el modelo y los topes guardados. Las que ya estaban en curso terminan con lo que tenían al empezar, y cambiar un precio del catálogo no recalcula lo que ya se gastó.
+Las consultas nuevas usan la clave, el modelo y los topes guardados, sin reiniciar. Las subidas y llamadas al proveedor ya iniciadas conservan sus valores; los pasos posteriores vuelven a comprobar modelos, claves y permisos vigentes. Cambiar un precio del catálogo no recalcula lo que ya se gastó.
+
+## Funcionamiento
+
+Esta sección de Plataforma se guarda aparte, con un **Motivo del cambio**.
+
+<Frame caption="Funcionamiento, en la configuración de Plataforma.">
+  <img src="/manual/asistente/img/configurar-funcionamiento.jpg" alt="Funcionamiento, con los modelos por tarea, la transcripción de audios, los ajustes avanzados y el motivo del cambio." />
+</Frame>
+
+- **Modelos por tarea.** Elegí qué modelo prepara formularios y catálogos, atiende WhatsApp (también cuando arma formularios desde ahí) y lee documentos. Con **Usar el modelo configurado**, la tarea usa el modelo de la organización o, si no eligió, el de Plataforma. El modelo tiene que admitir la tarea.
+- **Transcripción de audios.** Elegí el modelo de OpenAI (**gpt-4o-transcribe** o **gpt-4o-mini-transcribe**) y, en **Clave de OpenAI**, agregá la clave o conservá, reemplazá o quitá la que ya está. Se pega una vez y después solo se ve su final. Guardarla no la prueba: se usa por primera vez con el próximo audio.
+- **Ajustes avanzados.** Tocá **Mostrar** para cambiar la duración máxima de un turno, la espera del proveedor y las subidas de archivos. La duración del turno es también el tiempo máximo para transcribir un audio; en WhatsApp, cada respuesta o audio espera como mucho 5 minutos.
+
+<Warning>
+  Hasta el primer guardado, WhatsApp, la lectura de documentos y el armado de formularios siguen como venían. Desde ese guardado, las tareas en **Usar el modelo configurado** empiezan a usarlo, y eso puede sumar gasto.
+</Warning>
+
+Si otra persona cambió la configuración mientras editabas, se conserva tu borrador y podés **Ver lo nuevo** antes de volver a guardar.
 
 ## Comportamientos no obvios
 
 <AccordionGroup>
+  <Accordion title="Si volvés a la clave de la plataforma">
+    Desde que guardás rigen los topes de Plataforma. Tu clave queda guardada: si más adelante volvés a **La nuestra**, se usa la misma, salvo que cargues otra.
+  </Accordion>
+  <Accordion title="Si falla el guardado de una clave">
+    La clave no queda en la pantalla. Aparece «La clave no se guardó. Volvé a cargarla.» y, si guardás otra cosa, la pantalla te la vuelve a pedir. **Cancelar** en el diálogo deja la que estaba.
+  </Accordion>
+  <Accordion title="Si cambiás el modelo de transcripción">
+    Los audios que ya estaban esperando no se transcriben: hay que grabarlos de nuevo.
+  </Accordion>
   <Accordion title="Problemas con el proveedor">
-    Si el proveedor rechaza la clave o el modelo, la configuración lo muestra arriba, por ejemplo «El proveedor rechazó la clave. Reemplazala.» El aviso se va cuando el proveedor vuelve a responder o cuando guardás.
+    Si el proveedor rechaza la clave, lo ves debajo de ella: «El proveedor rechazó la clave. Reemplazala.» Si no acepta el modelo, lo ves en **Modelo** (en Plataforma, también en **General**). Un problema de conexión o de cupo aparece arriba. El aviso se va cuando el proveedor vuelve a responder o cuando guardás.
   </Accordion>
   <Accordion title="Con la clave de la plataforma no ves el detalle">
     Si la falla es de la clave de la plataforma, la organización ve «El asistente no está disponible por ahora. Lo está resolviendo la plataforma.» y lo arregla un operador.
@@ -86,12 +119,22 @@ Las consultas nuevas usan la clave, el modelo y los topes guardados. Las que ya 
 | «Para usar la clave de *Organización*, algún Dueño tiene que tener un correo verificado.» | Tocá **Agregar un correo** y verificalo en Mi cuenta. |
 | «La plataforma no habilitó una clave propia para *Organización*.» | Pedile a Plataforma que lo permita, o usá **La de la plataforma**. |
 | «Anthropic rechazó la clave.» | Revisá que la clave esté completa y vigente. |
+| «El modelo elegido no admite este esfuerzo.» | Elegí otro **Esfuerzo** u otro modelo. |
+| «Este modelo ya no está activo o no admite la tarea. Elegí otro.» | En **Funcionamiento**, cambiá el modelo de esa tarea o elegí **Usar el modelo configurado**. |
 | «Elegí un modelo activo permitido.» | El modelo elegido ya no está habilitado: elegí otro. |
 | «No pudimos leer la clave guardada: reemplazala.» | Tocá **Reemplazar clave** y pegala de nuevo. |
+| «No pudimos leer la clave guardada. Reemplazala para volver a transcribir audios.» | En **Funcionamiento**, en **Clave de OpenAI**, elegí **Reemplazar**. |
 
 ## Para probar
 
-En una organización de prueba con la clave propia permitida, elegí **La nuestra**, pegá una clave inválida y guardá: tiene que aparecer «Anthropic rechazó la clave.» y la configuración anterior queda como estaba. Después elegí **La de la plataforma** y guardá: los topes tienen que decir «Los fija la plataforma.»
+Usá una organización y una Plataforma de prueba. Ninguno de estos pasos necesita una clave real.
+
+- **Clave rechazada.** En una organización con la clave propia permitida, elegí **La nuestra**, tocá **Agregar**, pegá una clave inválida y guardá: el diálogo tiene que decir «Anthropic rechazó la clave.» y la configuración anterior queda como estaba.
+- **Topes compartidos.** Elegí **La de la plataforma** y guardá: los topes tienen que decir «Los topes los fija Plataforma.»
+- **Secciones.** En Plataforma, cambiá **Consultas por persona por día** en **Topes** y pasá a **WhatsApp y retención**: no tiene que preguntar nada. Borrá los días sin actividad, volvé a **Topes** y guardá: tiene que llevarte al campo vacío. Con cambios sin guardar, tocá **Catálogo**: ahí sí tiene que preguntar.
+- **Catálogo.** Buscá parte de un nombre y filtrá **De baja**: la lista se achica y **Limpiar** la devuelve.
+- **Funcionamiento.** Antes del primer guardado tiene que avisar qué cambia. Abrí **Ajustes avanzados**, poné en la espera del proveedor un valor mayor que la duración del turno, ocultalos y guardá con un motivo: se tienen que volver a abrir con el error marcado. Corregilo y guardá: el cambio vale sin reiniciar y el aviso del primer guardado desaparece.
+- **Dos personas a la vez.** Abrí **Funcionamiento** en dos ventanas y guardá en las dos: la segunda tiene que conservar lo escrito y ofrecer **Ver lo nuevo**.
 
 ## Seguí con
 

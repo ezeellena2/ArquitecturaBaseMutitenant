@@ -90,7 +90,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantNoticeService, AssistantNoticeService>();
         services.AddScoped<AssistantNoticePolicy>();
         services.AddScoped<AssistantNoticeWriter>();
-        services.AddScoped<IAssistantSettingsService, AssistantSettingsService>();
+        AddSettingsServices(services);
         services.AddScoped<IAssistantAgentService, AssistantAgentService>();
         services.AddScoped<AssistantAgentActionResolver>();
         services.AddScoped<IConversationAgentActionReader>(provider => provider.GetRequiredService<AssistantAgentActionResolver>());
@@ -126,7 +126,6 @@ public static class AssistantModule
         services.AddScoped<AssistantUsageBuilder>();
         services.AddScoped<IAssistantModelService, AssistantModelService>();
         services.AddScoped<IAssistantPolicyService, AssistantPolicyService>();
-        services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSessionPolicy>();
         services.AddScoped<AssistantAccessPolicy>();
         // ADR 0074: la persona del chat es quien llama a las capacidades; el invocador es el del núcleo, el mismo que usa el MCP.
@@ -145,9 +144,6 @@ public static class AssistantModule
         services.AddSingleton(_ => Actions.AssistantActionQualifications.Load());
         services.AddScoped<Actions.AssistantActionCatalog>();
         services.AddScoped<Actions.AssistantActionTools>();
-        services.AddScoped<AssistantSettingsSelectionPolicy>();
-        services.AddScoped<AssistantSettingsWriter>();
-        services.AddScoped<AssistantSettingsAuditWriter>();
         services.AddScoped<AssistantModelWriter>();
         services.AddScoped<AssistantLimitGuard>();
         services.AddScoped<AssistantQuotaDayResolver>();
@@ -164,6 +160,18 @@ public static class AssistantModule
         services.AddScoped<IModuleCapabilityContributor, AssistantCapabilityContributor>();
         services.AddSingleton<IErrorTextSource, AssistantErrorTextSource>();
         return services;
+    }
+
+    private static void AddSettingsServices(IServiceCollection services)
+    {
+        services.AddScoped<IAssistantSettingsService, AssistantSettingsService>();
+        services.AddScoped<IAssistantOperationsService, AssistantOperationsService>();
+        services.AddScoped<AssistantOperationsWriter>();
+        services.AddScoped<AssistantRuntimePolicy>();
+        services.AddScoped<AssistantSettingsBuilder>();
+        services.AddScoped<AssistantSettingsSelectionPolicy>();
+        services.AddScoped<AssistantSettingsWriter>();
+        services.AddScoped<AssistantSettingsAuditWriter>();
     }
 
     /// <summary>Las piezas que preparan, admiten y avisan cada turno del Inicio (KAN-708: sus lugares).</summary>

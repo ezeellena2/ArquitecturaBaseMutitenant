@@ -9,6 +9,7 @@ public static class TextLimits
     public const int PersonDisplayName = FirstName + 1 + LastName;
     public const int OrganizationName = 120;
     public const int ShortName = 60;
+    public const int ProviderKeySuffix = 4;
     public const int Description = 500;
     public const int LongText = 4000;
     public const int AssistantMessage = 8000;

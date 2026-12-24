@@ -29,7 +29,11 @@ El catálogo de modelos y precios vive en la base y se edita en la pestaña de c
 
 ### La transcripción
 
-`Speech:OpenAI:ApiKey` (secreto, en user-secrets o `Speech__OpenAI__ApiKey`) y `Speech:OpenAI:Model` (por defecto `gpt-4o-mini-transcribe`). El precio del modelo sale del catálogo y su costo cuenta en el tope mensual de la organización. Esta clave no tiene pantalla.
+La clave y el modelo se administran en `/plataforma/asistente/configuracion?tab=operations`, sección Transcripción. La clave se guarda cifrada y se muestra solo su presencia y sufijo. El precio del modelo sale del catálogo y su costo cuenta en el tope mensual de la organización. `Speech:OpenAI:ApiKey` y `Speech:OpenAI:Model` quedan como respaldos de compatibilidad; reemplazar o quitar la clave desde pantalla tiene prioridad y el modelo guardado manda sobre el respaldo. No hace falta reiniciar para aplicar cambios a operaciones nuevas. La presencia de clave no acredita una conexión probada con el proveedor.
+
+### Funcionamiento sin despliegues
+
+En la misma pestaña se seleccionan modelos del catálogo para autoría, canal y documentos. Los ajustes avanzados reúnen el plazo del turno, espera del proveedor y capacidad y plazo de subidas. Los demás tiempos de coordinación son internos. Se guarda con motivo, auditoría y revisión; un cambio concurrente conserva el borrador y exige revisar la versión nueva. Las llamadas y subidas iniciadas conservan sus valores; los pasos posteriores vuelven a comprobar la configuración vigente.
 
 ### El anillo de claves
 

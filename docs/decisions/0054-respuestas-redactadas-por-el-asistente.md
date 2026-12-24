@@ -41,3 +41,5 @@ Sigue vigente lo demás de la 0048: el modelo lee o propone, y ejecuta el módul
 ## Enmiendas
 
 **2026-11-18.** Solo hechos confirmados, los controles antes de encolar con el motivo de derivar, qué pasa cuando la IA no contesta, «Probar» con hasta cinco mensajes y los temas revisados. Las reglas de toda la IA están en la [0064](0064-reglas-de-toda-la-ia.md).
+
+**2026-12-24.** Plataforma elige el modelo de cada tarea en **Funcionamiento**, y esa elección reemplaza a la calificación por configuración de arranque. Una tarea sin modelo propio usa el modelo general, de la organización o de Plataforma, desde el primer guardado; hasta entonces sigue como estaba. Se exige que el modelo admita la tarea, no que haya pasado los casos de evaluación. Está en [Configuración y topes](../features/asistente-configuracion.md).

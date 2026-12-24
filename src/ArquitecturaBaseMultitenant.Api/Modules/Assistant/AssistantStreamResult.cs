@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -34,6 +35,9 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
         var notifier = http.RequestServices.GetService<IAssistantTurnNotifier>();
         var clock = http.RequestServices.GetRequiredService<TimeProvider>();
         var options = http.RequestServices.GetRequiredService<IOptions<AssistantOptions>>().Value;
+        var operations = http.RequestServices.GetService<IAssistantOperationsReader>();
+        var turnTimeout = operations is null ? options.TurnTimeout
+            : TimeSpan.FromSeconds((await operations.ReadAsync(ct)).TurnTimeoutSeconds);
         var lastHeartbeat = clock.GetTimestamp();
         long? started = lastHeartbeat;
         var sequence = -1;
@@ -42,7 +46,7 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
         while (!ct.IsCancellationRequested)
         {
             // Una lectura al plazo recupera una última señal perdida. La espera en cola puede superar ese plazo.
-            if (started is { } since && clock.GetElapsedTime(since) >= options.TurnTimeout + options.FinalizationTimeout)
+            if (started is { } since && clock.GetElapsedTime(since) >= turnTimeout + options.FinalizationTimeout)
                 started = null;
             var read = await service.ReadAsync(admission.TurnId, sequence, ct);
             if (read.IsFailure)
@@ -75,20 +79,20 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
                 await http.Response.Body.FlushAsync(ct);
                 lastHeartbeat = clock.GetTimestamp();
             }
-            lastHeartbeat = await WaitForUpdateAsync(http, subscription, clock, options, started, lastHeartbeat, ct);
+            lastHeartbeat = await WaitForUpdateAsync(http, subscription, clock, options, turnTimeout, started, lastHeartbeat, ct);
         }
     }
 
     // Un latido mantiene abierta la conexión HTTP. Con Redis disponible no provoca lecturas de PostgreSQL.
     private static async Task<long> WaitForUpdateAsync(HttpContext http, IAssistantTurnSignalSubscription? subscription,
-        TimeProvider clock, AssistantOptions options, long? started, long lastHeartbeat, CancellationToken ct)
+        TimeProvider clock, AssistantOptions options, TimeSpan turnTimeout, long? started, long lastHeartbeat, CancellationToken ct)
     {
         while (true)
         {
             var wait = options.StreamHeartbeatInterval - clock.GetElapsedTime(lastHeartbeat);
             if (started is { } since)
             {
-                var remaining = options.TurnTimeout + options.FinalizationTimeout - clock.GetElapsedTime(since);
+                var remaining = turnTimeout + options.FinalizationTimeout - clock.GetElapsedTime(since);
                 if (remaining <= TimeSpan.Zero) return lastHeartbeat;
                 if (wait > remaining) wait = remaining;
             }

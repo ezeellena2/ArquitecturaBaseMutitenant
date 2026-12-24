@@ -1,10 +1,20 @@
 # Configuración y topes
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-24
 
 Cuándo el asistente está configurado, las dos claves, el catálogo de modelos, el cupo diario, los topes del mes, sus avisos y la pantalla de uso. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
 ## Estado y configuración
+
+- **Funcionamiento de Plataforma:** `/plataforma/asistente/configuracion?tab=operations` administra modelos por tarea, clave y modelo de transcripción y ajustes avanzados de duración y subidas. `GET/PUT /api/platform/assistant/operations` exige `platform.assistant.configure`. Guardar exige motivo y revisión; una revisión vieja da 409. La política queda en `AssistantPlatformSettings.Operations`; la clave de transcripción tiene un propósito de Data Protection independiente y nunca sale por HTTP.
+- **Aplicación de cambios:** cada pedido o fase de trabajo lee una instantánea de PostgreSQL dentro de su alcance. La llamada al proveedor y la subida ya iniciadas conservan sus parámetros; los siguientes pasos revalidan modelo, clave y permisos vigentes. Los plazos de turnos admitidos quedan sellados. La cola de subidas conserva reservas y espera existentes al bajar capacidad; un pedido atrasado no puede reponer límites de una revisión anterior.
+- **Primer guardado:** mientras no haya política guardada (`hasStoredPolicy: false`) mandan los valores de arranque, y una tarea sin modelo de arranque (WhatsApp, documentos o armado) sigue apagada: instalar no cambia la conducta ni el gasto. Desde el primer guardado manda la base y una tarea en `null` usa el modelo general. La pantalla lo avisa antes de guardar y la auditoría compara contra lo que regía. Quitar la clave de transcripción desde pantalla impide reactivarla mediante el respaldo de arranque. Reservas, renovaciones, cierre, latidos y gracia de adjuntos son valores internos, no variables de entorno editables.
+
+- **Clave de transcripción ilegible:** el intento falla con `Assistant.Provider.KeyUnreadable` sin llamar al proveedor, se cierra y devuelve su reserva. `isSpeechKeyUnreadable` la señala en la lectura para que la pantalla pida reemplazarla. Guardar una clave no la prueba, pero se rechaza la que no puede viajar en el encabezado. Si OpenAI rechaza la clave o no tiene cupo, el audio falla sin cobrarle a la organización.
+- **Modelos de transcripción:** solo los que informan su consumo en tokens (`gpt-4o-transcribe`, `gpt-4o-mini-transcribe`), lo único que se sabe cobrar.
+- **Armar por WhatsApp** usa el modelo de «Conversaciones de WhatsApp», no el de «Preparar formularios y catálogos».
+- **Esperas:** `turnTimeoutSeconds` (30 a 900) limita también la transcripción de un audio y las pruebas del asistente de WhatsApp; en WhatsApp, cada respuesta o audio tiene además el tope de 5 minutos de su cola; `providerTimeoutSeconds` (5 a 300), cada llamada al modelo. Los transportes HTTP esperan más que esos máximos, así no cortan antes.
+- **Un solo formulario:** en Plataforma, General, Modelos permitidos, Topes y WhatsApp y retención comparten versión y guardado (`?tab=`); Funcionamiento y Catálogo se guardan aparte.
 
 - **`configured`** exige clave, un modelo activo compatible con el esfuerzo y, con la clave propia, la política y un Dueño con correo verificado. Sin eso, el chat responde `Assistant.Settings.NotConfigured` y las consultas rápidas siguen andando. `canConfigure` mide su propio permiso. Leer el estado no acepta el aviso ni crea períodos.
 - **Dos claves por organización** (`mode`): `PlatformKey` paga Plataforma con sus topes; `OwnKey` usa la clave de Anthropic de la organización, si su política lo permite (`Assistant.Settings.OwnKeyNotAllowed`), y entonces la organización fija sus topes. Con la de Plataforma, tocar los topes da `Assistant.Settings.PlatformLimitsReadOnly`. Guardar `OwnKey` exige un Dueño activo con correo verificado (`Assistant.Settings.AlertRecipientRequired`), porque a él van los avisos del tope.
