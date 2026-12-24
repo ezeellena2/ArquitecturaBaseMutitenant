@@ -49,9 +49,11 @@ internal static class SharedPostgres
 
     private static async Task<PostgreSqlContainer> StartAsync()
     {
-        // Todas las fábricas que corren en paralelo comparten este servidor: el tope de 100 conexiones no alcanza.
+        // Todas las fábricas que corren en paralelo comparten este servidor: el tope de 100 conexiones no alcanza. Sin
+        // autovacuum, porque juntaba estadísticas en cualquier momento y a veces cambiaba el plan que una prueba estaba por
+        // comprobar (AssistantListQueryCountTests): la que las necesita corre su ANALYZE.
         var container = new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres")
-            .WithCommand("-c", "max_connections=1000").Build();
+            .WithCommand("-c", "max_connections=1000", "-c", "autovacuum=off").Build();
         await container.StartAsync();
         var server = container.GetConnectionString();
         // Sin pool: CREATE DATABASE … TEMPLATE falla si queda una sola conexión abierta a la plantilla.
