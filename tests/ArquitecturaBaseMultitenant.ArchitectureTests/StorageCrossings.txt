@@ -1,0 +1,164 @@
+# Lo que hoy cruza entre la base central y la operativa de cada organización (ADR 0081, H01 de E10-H). Lo lee StorageLocationTests.
+# tipo | dependencia | corte de docs/plans/almacenamiento/10-almacenamiento-hibrido/inventario.md que la separa.
+# Solo baja: un cruce nuevo se rediseña o se suma con su corte, y el que se corta se saca. «aparente» no cruza de verdad.
+
+# Claves foráneas. Todas las tablas de una organización apuntan a platform.Tenants: es un solo corte.
+clave foránea | * -> platform.Tenants | ancla
+clave foránea | engagement.WhatsAppConversationLinks -> tenant.WhatsAppChats | copia-personal
+clave foránea | tenant.FormDocuments -> tenant.Companies | empresa-y-miembro
+clave foránea | tenant.FormPersonDataValues -> tenant.Members | empresa-y-miembro
+clave foránea | tenant.WhatsAppBots -> identity.WhatsAppChannels | numero
+clave foránea | tenant.WhatsAppChats -> identity.WhatsAppChannels | numero
+
+# Consultas: el tipo de Infrastructure que las arma y la tabla que le queda en la otra base.
+consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantPlatformKeyDailyQuotas | baja-de-cuenta
+consulta | AssistantUsageReader -> platform.AssistantBudgetMonths | gasto-total
+consulta | AssistantUsageReader -> platform.AssistantFinancialCalls | gasto-total
+consulta | AssistantUsageReader -> platform.AssistantFinancialOperations | gasto-total
+consulta | CompanyMembershipReader -> platform.OutboxMessages | aparente
+consulta | FormApprovalReader -> tenant.Roles | nombres
+consulta | FormCatalogReader -> tenant.Companies | orden-y-filtro
+consulta | FormCatalogReader -> tenant.Roles | orden-y-filtro
+consulta | FormDocumentReader -> tenant.Companies | nombres
+consulta | FormPersonDataReader -> tenant.Invitations | orden-y-filtro
+consulta | FormPersonDataReader -> tenant.Members | orden-y-filtro
+consulta | FormPersonDataReader -> tenant.RoleAssignments | orden-y-filtro
+consulta | FormPersonDataReader -> tenant.Roles | orden-y-filtro
+consulta | FormPublicationRepository -> platform.TenantFeatures | descubrimiento
+consulta | FormsAccountDeletionCleanupRepository -> tenant.Members | baja-de-cuenta
+consulta | OrganizationAuditReader -> tenant.AuditEntries | auditoria
+consulta | OrganizationUserReader -> platform.OutboxMessages | aparente
+consulta | OutboxRetentionRepository -> platform.OutboxMessages | purga-de-envios
+consulta | PlatformAccountReader -> platform.OutboxMessages | aparente
+consulta | WhatsAppAssistantTurnReader -> identity.WhatsAppChannels | numero
+consulta | WhatsAppBroadcastReader -> identity.WhatsAppChannels | numero
+consulta | WhatsAppBroadcastReader -> identity.WhatsAppMessages | estado-de-difusion
+consulta | WhatsAppChatFileReader -> identity.WhatsAppChannels | numero
+consulta | WhatsAppChatRetentionRepository -> identity.WhatsAppContacts | respuesta-en-cola
+consulta | WhatsAppChatRetentionRepository -> identity.WhatsAppMessages | respuesta-en-cola
+consulta | WhatsAppContactReader -> engagement.WhatsAppConversationLinks | copia-personal
+consulta | WhatsAppContactReader -> tenant.Members | nombres
+consulta | WhatsAppConversationLinkRepository -> engagement.WhatsAppConversationLinks | quitar-telefono
+consulta | WhatsAppConversationReader -> engagement.WhatsAppConversationLinks | copia-personal
+consulta | WhatsAppConversationReader -> identity.WhatsAppChannels | numero
+consulta | WhatsAppConversationReader -> identity.WhatsAppMessages | respuesta-en-cola
+consulta | WhatsAppConversationReader -> tenant.Members | nombres
+consulta | WhatsAppFlowSessionQueryFilters -> identity.WhatsAppContacts | respuesta-en-cola
+consulta | WhatsAppFlowSessionQueryFilters -> identity.WhatsAppMessages | respuesta-en-cola
+consulta | WhatsAppFlowSessionReader -> identity.WhatsAppContacts | respuesta-en-cola
+consulta | WhatsAppFlowSessionReader -> identity.WhatsAppMessages | respuesta-en-cola
+consulta | WhatsAppFlowSessionRepository -> identity.WhatsAppContacts | respuesta-en-cola
+consulta | WhatsAppFlowSessionRepository -> identity.WhatsAppMessages | respuesta-en-cola
+consulta | WhatsAppFormActionReader -> identity.WhatsAppChannels | numero
+consulta | WhatsAppFormDocumentReader -> identity.WhatsAppChannels | numero
+
+# Funciones de la base, con la tabla del trigger que las llama.
+función | engagement.whatsapp_link_cutoffs -> engagement.WhatsAppConversationLinks | copia-personal
+función | engagement.whatsapp_link_cutoffs -> platform.WhatsAppPlatformSettings | copia-personal
+función | platform.purge_outbox_messages -> platform.OutboxMessages | purga-de-envios
+función | tenant.list_organizations_with_due_form_actions -> platform.TenantFeatures | descubrimiento
+función | tenant.list_organizations_with_due_form_actions -> platform.Tenants | descubrimiento
+función | tenant.list_organizations_with_due_form_documents -> platform.FormPlatformSettings | descubrimiento
+función | tenant.list_organizations_with_due_form_documents -> platform.Tenants | descubrimiento
+función | tenant.list_organizations_with_pending_form_actions -> platform.TenantFeatures | descubrimiento
+función | tenant.list_organizations_with_pending_form_actions -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_broadcasts -> identity.WhatsAppChannels | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_broadcasts -> platform.TenantFeatures | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_flow_deprecations -> identity.WhatsAppChannels | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_flow_deprecations -> platform.TenantFeatures | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_waiting_notices -> identity.WhatsAppChannels | descubrimiento
+función | tenant.list_whatsapp_organizations_with_due_waiting_notices -> platform.TenantFeatures | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_assistant_actions -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_assistant_actions -> platform.WhatsAppPlatformSettings | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_chat_audio -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_chat_audio -> platform.WhatsAppPlatformSettings | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_chats -> engagement.WhatsAppConversationLinks | copia-personal
+función | tenant.list_whatsapp_organizations_with_expired_chats -> engagement.WhatsAppLinkedMessages | copia-personal
+función | tenant.list_whatsapp_organizations_with_expired_chats -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_chats -> platform.WhatsAppPlatformSettings | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_flow_offers -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.Tenants | descubrimiento
+función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.WhatsAppPlatformSettings | descubrimiento
+
+# Transacciones que escriben en las dos bases.
+transacción | AccountDeletionProcessingService.CompleteAsync | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync | baja-de-cuenta
+transacción | AssistantSettingsService.RecordProviderOutcomeAsync | aparente
+transacción | FormDocumentAuthoringService.CreateAsync | usar-plantilla
+transacción | FormDocumentOfferService.TryOfferCoreAsync | copia-personal
+transacción | FormDocumentReadStateService.BeginAsync | copia-personal
+transacción | FormDocumentReadStateService.SaveClassificationAsync | copia-personal
+transacción | FormDocumentReadStateService.SaveExtractionAsync | copia-personal
+transacción | FormDocumentReadStateService.SaveSpreadsheetAsync | copia-personal
+transacción | FormDocumentReadStateService.StopAsync | copia-personal
+transacción | FormTemplateUseService.UseAsync | usar-plantilla
+transacción | OrganizationUserService.ChangeStatusAsync | cambio-de-acceso
+transacción | OrganizationUserService.InviteAsync | aparente
+transacción | OrganizationUserService.RemoveAsync | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync | fin-de-membresia
+transacción | OrganizationUserService.UpdateAsync | cambio-de-acceso
+transacción | OutboxDispatchService.CompleteAsync | acuse-de-envio
+transacción | OutboxDispatchService.RecordExpiredAsync | copia-personal
+transacción | OutboxDispatchService.RecordSettlementAsync | copia-personal
+transacción | PlatformAccountStateService.ChangeAsync | aparente
+transacción | PlatformFeatureService.UpdateAsync | activar-modulo
+transacción | PlatformOperatorService.ChangePermissionsAsync | aparente
+transacción | PlatformOperatorService.RemoveAsync | aparente
+transacción | PlatformWhatsAppConversationService.SendAsync | aparente
+transacción | PlatformWhatsAppConversationService.SendTemplateAsync | aparente
+transacción | PlatformWhatsAppTeamService.DeleteAsync | aparente
+transacción | RoleService.UpdateAsync | cambio-de-acceso
+transacción | WhatsAppAssistantTurnService.StoreAsync | copia-personal
+transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync | frenar-difusion
+transacción | WhatsAppChatAudioService.RecordRetryAsync | copia-personal
+transacción | WhatsAppChatAudioService.WriteAsync | copia-personal
+transacción | WhatsAppChatUploadService.SendAsync | copia-personal
+transacción | WhatsAppConversationAuthoringService.RunAsync | copia-personal
+transacción | WhatsAppConversationService.SendAsync | copia-personal
+transacción | WhatsAppConversationService.SendTemplateAsync | copia-personal
+transacción | WhatsAppDocumentCaseService.ApplyAsync | copia-personal
+transacción | WhatsAppFlowReplyLossService.ConsumeAsync | respuesta-perdida
+transacción | WhatsAppFlowReplyService.ClaimAsync | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.CompleteAsync | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.FailAsync | respuesta-de-flow
+transacción | WhatsAppFormActionMirrorService.CopyAsync | copia-personal
+transacción | WhatsAppFormSendService.SendFormAsync | copia-personal
+transacción | WhatsAppInboundService.ProcessAsync | entrada-whatsapp
+transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync | copia-personal
+transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync | aparente
+transacción | WhatsAppPhoneImportService.ImportAsync | aparente
+transacción | WhatsAppSuggestionService.SendAsync | copia-personal
+
+# Transacciones que escriben en una base con una fila de la otra bloqueada.
+bloqueo | AccountDeletionProcessingService.ProcessTenantAsync -> identity.AspNetUsers | baja-de-cuenta
+bloqueo | AssistantAttachmentService.DeleteAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantAudioAttemptService.BeginAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantAudioAttemptService.FinishAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantAudioService.UploadCoreAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantChannelLedgerService.BeginPreviewAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantConversationService.CreateAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantConversationService.QuickAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantConversationService.SendAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.BeginCallAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.BeginTitleAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.CheckpointAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.CompleteAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.ExecuteToolCoreAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormActionRetryService.RetryRecipientAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormActionService.CommitAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormApprovalService.DecideAsync -> identity.AspNetUsers | aprobar
+bloqueo | FormAutoLoadRowService.TryLoadAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormDocumentAuthoringService.CreateAsync -> platform.FormTemplates | usar-plantilla
+bloqueo | FormDocumentRecordService.RecordAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormEntrySubmitService.SubmitAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormRecordCorrectionService.CorrectCoreAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormRecordService.CaptureAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormRecordVoidService.VoidAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | FormTemplateUseService.UseAsync -> platform.FormTemplates | usar-plantilla
+bloqueo | OrganizationUserService.InviteAsync -> tenant.Roles | aparente
+bloqueo | OrganizationUserService.UpdateAsync -> tenant.Roles | cambio-de-acceso
+bloqueo | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAppConversationLinks | autoria-por-chat
+bloqueo | WhatsAppFlowReplyLossService.ConsumeAsync -> identity.WhatsAppMessages | respuesta-perdida
+bloqueo | WhatsAppInboundService.ProcessAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | WhatsAppPhoneImportService.ImportAsync -> tenant.Roles | aparente
