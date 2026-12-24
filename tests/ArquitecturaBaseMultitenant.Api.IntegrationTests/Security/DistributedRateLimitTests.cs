@@ -612,7 +612,15 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
     private static string RandomIp() =>
         string.Join('.', [10, .. RandomNumberGenerator.GetBytes(3).Select(part => (int)part)]);
 
-    private Task SetLimitsAsync(PlatformRateLimits limits) => TestRateLimits.SetAsync(factory.Services, limits, Ct);
+    private async Task SetLimitsAsync(PlatformRateLimits limits)
+    {
+        await TestRateLimits.SetAsync(factory.Services, limits, Ct);
+        // Las ventanas van con el reloj real y empiezan en hora redonda. El caso que cruza de una a otra reparte lo gastado en
+        // las dos y nunca llega al tope: si a la de 15 minutos le queda menos de uno, arranca en la próxima.
+        var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var left = RateLimitWindow.Of(nowUtc, new RateLimitQuota(1, 900)).EndUtc - nowUtc;
+        if (left < TimeSpan.FromMinutes(1)) await Task.Delay(left + TimeSpan.FromSeconds(1), Ct);
+    }
 
     private async Task<int> DurableCountAsync(string partition)
     {
