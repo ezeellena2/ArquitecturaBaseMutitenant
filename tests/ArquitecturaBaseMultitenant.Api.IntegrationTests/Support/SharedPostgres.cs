@@ -53,19 +53,15 @@ internal static class SharedPostgres
         var saved = TemplateImage.Name();
         var migrated = saved is not null && await TemplateImage.ExistsAsync(saved, CancellationToken.None);
         // Todas las fábricas que corren en paralelo comparten este servidor: el tope de 100 conexiones no alcanza.
-        // Se borra al terminar, así que no espera al disco: abrir la plantilla guardada con fsync tarda más de 15 segundos.
         var builder = new PostgreSqlBuilder(migrated ? saved! : "postgres:18.3").WithDatabase("postgres")
-            .WithCommand("-c", "max_connections=1000", "-c", "fsync=off");
-        var container = (saved is null ? builder : builder.WithEnvironment("PGDATA", TemplateImage.DataDirectory)).Build();
+            .WithCommand("-c", "max_connections=1000");
+        var container = (migrated ? builder.WithEntrypoint(TemplateImage.Entrypoint) : builder).Build();
         await container.StartAsync();
         var server = container.GetConnectionString();
         if (migrated) await UseCurrentPasswordsAsync(server);
         else await MigrateTemplateAsync(server);
         if (saved is not null && !migrated)
-        {
-            await ExecuteAsync(server, "CHECKPOINT", CancellationToken.None);
             await TemplateImage.SaveAsync(container.Id, saved, CancellationToken.None);
-        }
 
         await ExecuteAsync(server, $"""ALTER DATABASE "{Template}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false""",
             CancellationToken.None);

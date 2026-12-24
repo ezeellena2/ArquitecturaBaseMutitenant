@@ -12,8 +12,17 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// </summary>
 internal static class TemplateImage
 {
-    /// <summary>Fuera del volumen que declara la imagen de PostgreSQL: lo que está en un volumen no entra en la copia.</summary>
-    internal const string DataDirectory = "/plantilla/datos";
+    // Fuera del volumen que declara la imagen de PostgreSQL: lo que está en un volumen no entra en la imagen.
+    private const string Backup = "/plantilla";
+
+    /// <summary>
+    /// Antes de arrancar pasa la copia al volumen. PostgreSQL no puede trabajar sobre los archivos de la imagen: Docker los
+    /// duplica recién al escribirlos y, con muchas conexiones a la vez, abrirlos falla con «Interrupted system call».
+    /// </summary>
+    internal static readonly string[] Entrypoint =
+    [
+        "sh", "-c", $"mkdir -p \"$(dirname \"$PGDATA\")\" && cp -a {Backup} \"$PGDATA\" && exec docker-entrypoint.sh \"$@\"", "sh",
+    ];
 
     private const string Repository = "abmt-plantilla-de-pruebas";
     private const int Kept = 3;
@@ -79,6 +88,12 @@ internal static class TemplateImage
     /// </summary>
     internal static async Task SaveAsync(string containerId, string image, CancellationToken ct)
     {
+        if (await DockerAsync(ct, "exec", "--user", "root", containerId, "install", "-d", "-o", "postgres", "-m", "700", Backup) is null
+            || await DockerAsync(ct, "exec", "--user", "postgres", containerId, "pg_basebackup", "-D", Backup, "-X", "stream", "-c", "fast") is null)
+        {
+            return;
+        }
+
         await DockerAsync(ct, "commit",
             "--change", "LABEL org.testcontainers=false org.testcontainers.session-id=ninguna org.testcontainers.resource-reaper-session=ninguna", containerId, image);
         var saved = await DockerAsync(ct, "images", Repository, "--format", "{{.Repository}}:{{.Tag}}");

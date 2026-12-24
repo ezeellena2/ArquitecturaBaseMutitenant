@@ -12,6 +12,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { conCandado, raizDe } from './arneses/carril.mjs';
@@ -25,6 +26,8 @@ import { paraLaPc, seleccionar } from './tocado/seleccion.mjs';
 const SOLUCION = 'ArquitecturaBaseMultitenant.slnx';
 const CONTRATOS = ['docs/contracts/openapi.json', 'docs/contracts/assistant-actions.json'];
 const proyecto = (nombre) => `tests/ArquitecturaBaseMultitenant.${nombre}/ArquitecturaBaseMultitenant.${nombre}.csproj`;
+// El CI corre la arquitectura con cuatro hilos, los que tiene. Acá sobran, y es lo que más procesador pide.
+const HILOS = ['--max-threads', String(Math.max(4, Math.min(8, Math.floor(availableParallelism() / 2))))];
 const prueba = (nombre, filtros = []) => ['dotnet', 'test', '--project', proyecto(nombre), '--no-build', ...(filtros.length ? ['--', ...filtros] : [])];
 
 /** Las pruebas de los scripts tocados: las de su carpeta. Las de arneses también miran las skills y las guías. */
@@ -56,9 +59,9 @@ export function planDe({ cambios, base, foto, clases, deDocumentos, scripts }) {
   const despues = [];
   if (deCodigo) {
     despues.push({ nombre: 'Domain', comando: prueba('Domain.UnitTests') }, { nombre: 'Application', comando: prueba('Application.UnitTests') },
-      { nombre: 'Arquitectura', comando: prueba('ArchitectureTests') });
+      { nombre: 'Arquitectura', comando: prueba('ArchitectureTests', HILOS) });
   } else if (cambios.some((c) => /^(?:docs|\.github|scripts|\.agents)\/|\.md$/.test(c.ruta))) {
-    despues.push({ nombre: 'Arquitectura', comando: prueba('ArchitectureTests', deDocumentos.flatMap((c) => ['--filter-class', c])) });
+    despues.push({ nombre: 'Arquitectura', comando: prueba('ArchitectureTests', [...HILOS, '--filter-class', ...deDocumentos]) });
   }
   if (clases.length) despues.push({ nombre: 'Integración', docker: true, comando: prueba('Api.IntegrationTests', ['--filter-class', ...clases.map((c) => PREFIJO + c)]) });
   return { antes, compilar: despues.length ? { nombre: 'Compilar', comando: ['dotnet', 'build', SOLUCION, '-nologo', '-v', 'q', '-clp:NoSummary'] } : null, despues };
