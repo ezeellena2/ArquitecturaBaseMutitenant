@@ -6,6 +6,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Cuatro hilos, los mismos que da el CI. Con uno por núcleo, en una PC de 20 la suite tardó más (134 s contra 103) y usó más CPU (358 s contra 217): son lecturas grandes de IL y todas pagan las pausas del recolector. -->
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ArquitecturaBaseMultitenant.Domain\ArquitecturaBaseMultitenant.Domain.csproj" />
     <ProjectReference Include="..\..\src\ArquitecturaBaseMultitenant.Application\ArquitecturaBaseMultitenant.Application.csproj" />
     <ProjectReference Include="..\..\src\ArquitecturaBaseMultitenant.Infrastructure\ArquitecturaBaseMultitenant.Infrastructure.csproj" />

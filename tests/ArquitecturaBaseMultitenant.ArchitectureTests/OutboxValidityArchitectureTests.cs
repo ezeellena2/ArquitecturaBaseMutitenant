@@ -63,7 +63,7 @@ public sealed class OutboxValidityArchitectureTests
     private static List<string> CollectViolations(Assembly assembly, string? filterType)
     {
         using var resolver = CallSites.CreateResolver(assembly);
-        using var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+        using var module = CallSites.OpenModule(assembly, resolver);
 
         var violations = new List<string>();
         foreach (var type in module.GetTypes())
@@ -82,7 +82,7 @@ public sealed class OutboxValidityArchitectureTests
             }
 
             var ownerLabel = filterType ?? outermost.FullName;
-            foreach (var method in type.Methods.Where(candidate => candidate.HasBody))
+            foreach (var method in CallSites.MethodsWithBody(type))
             {
                 InspectMethod(ownerLabel, method, violations);
             }

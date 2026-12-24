@@ -164,7 +164,7 @@ for (const m of datos.indicadores) {
   barra(fila,100*m.cubiertas/m.lineas,'Cobertura');
 }
 if(!datos.indicadores.length) crear(el('lineas'),'p','Sin artefactos de cobertura válidos en este corte.');
-el('xml').textContent=datos.partes+' de 4 informes XML disponibles. '+datos.pruebas.aprobados+' de '+
+el('xml').textContent=datos.partes+' de '+(datos.partesTotal??4)+' informes XML disponibles. '+datos.pruebas.aprobados+' de '+
   datos.pruebas.metodos+' métodos identificados con todas sus variantes aprobadas.';
 if (datos.vitest) {
   const v=datos.vitest;

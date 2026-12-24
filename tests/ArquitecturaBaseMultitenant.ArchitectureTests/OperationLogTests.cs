@@ -30,8 +30,7 @@ public sealed class OperationLogTests
             .ToArray();
 
         Assert.NotEmpty(methods);
-        Assert.Empty(methods.Where(method => !CallsOperationLog(method))
-            .Select(method => $"{method.DeclaringType!.FullName}.{method.Name}"));
+        Assert.Empty(OutsideOperationLog(methods).Select(method => $"{method.DeclaringType!.FullName}.{method.Name}"));
     }
 
     [Fact]
@@ -45,12 +44,25 @@ public sealed class OperationLogTests
         Assert.True(CallsOperationLog(typeof(LoggedProbe).GetMethod(nameof(LoggedProbe.DelegatedAsync))!));
     }
 
-    private static bool CallsOperationLog(MethodInfo method)
+    // Cada ensamblado se abre una sola vez para todos sus métodos: abrirlo de nuevo por cada uno tardaba diez segundos.
+    private static IEnumerable<MethodInfo> OutsideOperationLog(IEnumerable<MethodInfo> methods)
     {
-        using var module = ModuleDefinition.ReadModule(method.Module.FullyQualifiedName);
-        return module.LookupToken(method.MetadataToken) is MethodDefinition definition
-            && CallsOperationLog(definition, definition.DeclaringType, []);
+        foreach (var group in methods.GroupBy(method => method.Module.Assembly))
+        {
+            using var resolver = CallSites.CreateResolver(group.Key);
+            using var module = CallSites.OpenModule(group.Key, resolver);
+            foreach (var method in group)
+            {
+                if (module.LookupToken(method.MetadataToken) is not MethodDefinition definition
+                    || !CallsOperationLog(definition, definition.DeclaringType, []))
+                {
+                    yield return method;
+                }
+            }
+        }
     }
+
+    private static bool CallsOperationLog(MethodInfo method) => !OutsideOperationLog([method]).Any();
 
     private static bool CallsOperationLog(MethodDefinition method, TypeDefinition service, HashSet<MethodDefinition> visited) =>
         visited.Add(method) && Bodies(method).SelectMany(body => body.Body.Instructions)

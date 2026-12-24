@@ -39,7 +39,7 @@ internal static class MethodCallReachability
         ArgumentNullException.ThrowIfNull(isTargetCall);
 
         using var resolver = CallSites.CreateResolver(assembly);
-        using var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+        using var module = CallSites.OpenModule(assembly, resolver);
         var scanner = new Scanner(module, isTargetCall);
         var results = new Dictionary<MethodInfo, int>();
 

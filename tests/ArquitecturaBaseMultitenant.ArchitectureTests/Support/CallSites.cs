@@ -29,6 +29,11 @@ internal static class CallSites
     // un hilo, porque Cecil completa lo que lee recién cuando se lo pide.
     private static readonly ConcurrentDictionary<Assembly, Lazy<ModuleDefinition>> FactoryModules = new();
 
+    // El IL de un ensamblado no cambia mientras corren las pruebas: se recorre una sola vez y todas comparten lo leído.
+    // Infrastructure trae cientos de migraciones, cada una con el modelo entero (más de dos millones de llamadas). Cuando
+    // cada prueba lo releía, la suite tardaba más de ocho minutos en el CI y con 20 hilos llegaba a 33 GB de memoria.
+    private static readonly ConcurrentDictionary<Assembly, Lazy<Reading>> Readings = new();
+
     public sealed record Call(
         string Owner,
         string DeclaringType,
@@ -38,40 +43,14 @@ internal static class CallSites
         IReadOnlyList<string>? GenericArguments = null,
         IReadOnlyList<string>? ConstantStringListArgument = null);
 
-    public sealed record Literal(string Owner, string Value);
+    public readonly record struct Literal(string Owner, string Value);
 
     /// <summary>Un tipo que nombra una instrucción de <paramref name="Owner"/>.</summary>
     public sealed record TypeUse(string Owner, string Type);
 
-    public static IReadOnlyList<Call> Calls(Assembly assembly) =>
-        ReadMethods(assembly, (owner, method) =>
-        {
-            var instructions = method.Body.Instructions;
-            var results = new List<Call>();
-            HashSet<Instruction>? jumpTargets = null;
-            for (var index = 0; index < instructions.Count; index++)
-            {
-                if (instructions[index].Operand is not MethodReference called)
-                {
-                    continue;
-                }
+    private sealed record Reading(IReadOnlyList<Call> Calls, IReadOnlyList<TypeUse> TypeUses, IReadOnlyList<Literal> Literals);
 
-                results.Add(new Call(
-                    owner,
-                    called.DeclaringType.FullName,
-                    called.Name,
-                    called.Parameters.Count,
-                    method.Name,
-                    called is GenericInstanceMethod generic
-                        ? [.. generic.GenericArguments.Select(argument => argument.FullName)]
-                        : [],
-                    called.Parameters.Count >= 1
-                        ? TryReadLastConstantStringCollection(instructions, index, jumpTargets ??= JumpTargets(method.Body))
-                        : null));
-            }
-
-            return results;
-        });
+    public static IReadOnlyList<Call> Calls(Assembly assembly) => Read(assembly).Calls;
 
     /// <summary>
     /// El cuerpo que corre de verdad un método con máquina de estados (async, iterador o iterador async): el
@@ -92,18 +71,14 @@ internal static class CallSites
             .FirstOrDefault(candidate => candidate.Name == "MoveNext" && candidate.Parameters.Count == 0);
     }
 
-    public static IReadOnlyList<Literal> Literals(Assembly assembly) =>
-        Read<Literal>(assembly, (owner, instruction) => instruction.Operand is string value ? [new Literal(owner, value)] : []);
+    public static IReadOnlyList<Literal> Literals(Assembly assembly) => Read(assembly).Literals;
 
     /// <summary>
     /// Cada tipo que nombra una instrucción: el que declara el método o el campo que usa, los de su firma, los argumentos
     /// genéricos de la llamada y del tipo, y el operando de un typeof, un cast o un new[]. Así aparece quien construye,
     /// resuelve o llama a una clase aunque la nombre solo como argumento genérico (<c>AddScoped&lt;IX, X&gt;()</c>).
     /// </summary>
-    public static IReadOnlyList<TypeUse> TypeUses(Assembly assembly) =>
-        Read<TypeUse>(assembly, (owner, instruction) => NamedBy(instruction.Operand)
-            .Distinct(StringComparer.Ordinal)
-            .Select(type => new TypeUse(owner, type)));
+    public static IReadOnlyList<TypeUse> TypeUses(Assembly assembly) => Read(assembly).TypeUses;
 
     /// <summary>
     /// Las llamadas a <paramref name="methods"/> que pueden terminar en un tipo que hereda de <paramref name="baseType"/>:
@@ -117,11 +92,13 @@ internal static class CallSites
         ArgumentNullException.ThrowIfNull(baseType);
         ArgumentNullException.ThrowIfNull(methods);
 
-        return ReadMethods(assembly, (owner, method) => method.Body.Instructions
+        var calls = new List<Call>();
+        ReadMethods(assembly, (owner, method) => calls.AddRange(method.Body.Instructions
             .Where(instruction => instruction.Operand is MethodReference)
             .Select(instruction => (MethodReference)instruction.Operand)
             .Where(called => methods.Contains(called.Name, StringComparer.Ordinal) && CanReach(called, baseType.FullName!))
-            .Select(called => new Call(owner, called.DeclaringType.FullName, called.Name, called.Parameters.Count, method.Name)));
+            .Select(called => new Call(owner, called.DeclaringType.FullName, called.Name, called.Parameters.Count, method.Name))));
+        return calls;
     }
 
     /// <summary>
@@ -175,11 +152,7 @@ internal static class CallSites
         }
 
         var module = FactoryModules.GetOrAdd(assembly, static key => new Lazy<ModuleDefinition>(() =>
-            ModuleDefinition.ReadModule(key.Location, new ReaderParameters
-            {
-                AssemblyResolver = CreateResolver(key),
-                InMemory = true,
-            }))).Value;
+            OpenModule(key, CreateResolver(key)))).Value;
 
         lock (module)
         {
@@ -210,30 +183,130 @@ internal static class CallSites
         return resolver;
     }
 
+    /// <summary>
+    /// El ensamblado, leído entero a memoria: Cecil salta por el archivo para leer cada cuerpo, y recorrer Infrastructure
+    /// desde el disco tarda casi el triple.
+    /// </summary>
+    internal static ModuleDefinition OpenModule(Assembly assembly, IAssemblyResolver resolver) =>
+        ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver, InMemory = true });
+
+    /// <summary>
+    /// Los métodos con cuerpo de un tipo, de a uno: al pedir el siguiente se suelta el IL del anterior. Cecil retiene cada
+    /// cuerpo que leyó mientras viva el módulo, y recorrer Infrastructure sin soltarlos ocupa 2 GB. Si después se vuelve a
+    /// pedir un cuerpo soltado, Cecil lo lee de nuevo.
+    /// </summary>
+    internal static IEnumerable<MethodDefinition> MethodsWithBody(TypeDefinition type)
+    {
+        foreach (var method in type.Methods.Where(method => method.HasBody))
+        {
+            yield return method;
+            method.Body = null;
+        }
+    }
+
     private static string NormalizeReflectionName(string cecilFullName) =>
         cecilFullName.Replace('/', '+');
 
+    private static Reading Read(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        return Readings.GetOrAdd(assembly, static key => new Lazy<Reading>(() => ReadOnce(key))).Value;
+    }
+
+    // Lo repetido se arma y se guarda una sola vez: un método llama muchas veces a lo mismo, y Cecil hace un texto nuevo
+    // cada vez que se le pide el nombre de un tipo genérico.
+    private static Reading ReadOnce(Assembly assembly)
+    {
+        var calls = new List<Call>();
+        var typeUses = new List<TypeUse>();
+        var literals = new List<Literal>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var usesByToken = new Dictionary<(string Owner, MetadataToken Token), TypeUse[]>();
+
+        ReadMethods(assembly, (owner, method) =>
+        {
+            // Por método, no por ensamblado: el mismo token puede nombrar la T de un método o la de otro.
+            var callsByToken = new Dictionary<MetadataToken, Call>();
+            HashSet<Instruction>? jumpTargets = null;
+            var instructions = method.Body.Instructions;
+            for (var index = 0; index < instructions.Count; index++)
+            {
+                if (instructions[index].Operand is string value)
+                {
+                    literals.Add(new Literal(owner, value));
+                }
+
+                if (instructions[index].Operand is MethodReference called)
+                {
+                    if (!callsByToken.TryGetValue(called.MetadataToken, out var call))
+                    {
+                        call = new Call(
+                            owner,
+                            Shared(names, called.DeclaringType.FullName),
+                            called.Name,
+                            called.Parameters.Count,
+                            method.Name,
+                            called is GenericInstanceMethod generic
+                                ? [.. generic.GenericArguments.Select(argument => Shared(names, argument.FullName))]
+                                : []);
+                        callsByToken.Add(called.MetadataToken, call);
+                    }
+
+                    var constants = call.ParameterCount >= 1
+                        ? TryReadLastConstantStringCollection(instructions, index, jumpTargets ??= JumpTargets(method.Body))
+                        : null;
+                    calls.Add(constants is null ? call : call with { ConstantStringListArgument = constants });
+                }
+
+                if (instructions[index].Operand is MemberReference member)
+                {
+                    // Por ensamblado sí se puede: un parámetro genérico no nombra ningún tipo.
+                    if (!usesByToken.TryGetValue((owner, member.MetadataToken), out var uses))
+                    {
+                        uses = [.. NamedBy(member).Distinct(StringComparer.Ordinal).Select(type => new TypeUse(owner, type))];
+                        usesByToken.Add((owner, member.MetadataToken), uses);
+                    }
+
+                    typeUses.AddRange(uses);
+                }
+            }
+        });
+
+        return new Reading([.. calls], [.. typeUses], [.. literals]);
+    }
+
+    private static string Shared(HashSet<string> known, string text)
+    {
+        if (known.TryGetValue(text, out var same))
+        {
+            return same;
+        }
+
+        known.Add(text);
+        return text;
+    }
+
     // Se pasa todo a texto antes de soltar el módulo: Cecil lee algunas cosas recién cuando se las pide, y resuelve las
     // referencias con el resolver, que busca las dependencias (EF Core, Identity) al lado del ensamblado.
-    private static List<T> Read<T>(Assembly assembly, Func<string, Instruction, IEnumerable<T>> select) =>
-        ReadMethods(assembly, (owner, method) => method.Body.Instructions
-            .SelectMany(instruction => select(owner, instruction)));
-
-    private static List<T> ReadMethods<T>(Assembly assembly, Func<string, MethodDefinition, IEnumerable<T>> select)
+    private static void ReadMethods(Assembly assembly, Action<string, MethodDefinition> read)
     {
         ArgumentNullException.ThrowIfNull(assembly);
 
         using var resolver = CreateResolver(assembly);
-        using var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+        using var module = OpenModule(assembly, resolver);
+        foreach (var type in module.GetTypes())
+        {
+            var outermost = Outermost(type);
+            if (IsEmittedByGenerator(outermost))
+            {
+                continue;
+            }
 
-        return
-        [
-            .. module.GetTypes()
-                .Where(type => !IsEmittedByGenerator(Outermost(type)))
-                .SelectMany(type => type.Methods
-                    .Where(method => method.HasBody)
-                    .SelectMany(method => select(Outermost(type).FullName, method))),
-        ];
+            foreach (var method in MethodsWithBody(type))
+            {
+                read(outermost.FullName, method);
+            }
+        }
     }
 
     /// <summary>

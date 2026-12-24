@@ -73,7 +73,7 @@ public sealed class NoSyncOverAsyncTests
         bool applyFrameworkExclusions)
     {
         using var resolver = CallSites.CreateResolver(assembly);
-        using var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+        using var module = CallSites.OpenModule(assembly, resolver);
 
         var violations = new List<string>();
         foreach (var type in EnumerateAllTypes(module.Types))
@@ -91,7 +91,7 @@ public sealed class NoSyncOverAsyncTests
             }
 
             var isAsyncStateMachine = ImplementsAsyncStateMachine(type);
-            foreach (var method in type.Methods.Where(candidate => candidate.HasBody))
+            foreach (var method in CallSites.MethodsWithBody(type))
             {
                 // El wrapper síncrono <Main>(string[]) que sintetiza Roslyn para top-level statements no es código propio.
                 if (method == module.EntryPoint)
