@@ -222,7 +222,8 @@ public sealed partial class MePrimaryPhoneTests(ApiFactory factory)
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<ApplicationDbContext>();
-        var phone = "+549115555" + RandomNumberGenerator.GetInt32(1000, 9999);
+        // Un teléfono verificado es único en toda la base: con cuatro dígitos al azar, a veces ya lo tenía otra cuenta.
+        var phone = "+54911" + RandomNumberGenerator.GetInt32(30_000_000, 60_000_000);
         var phoneMethod = LoginMethod.CreatePhone(account.UserId, PhoneNumber.Create(phone).Value);
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         if (identity != "Pending") Assert.True(phoneMethod.Verify(nowUtc).IsSuccess);
