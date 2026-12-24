@@ -80,55 +80,125 @@ función | tenant.list_whatsapp_organizations_with_expired_flow_offers -> platfo
 función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.Tenants | descubrimiento
 función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.WhatsAppPlatformSettings | descubrimiento
 
-# Transacciones que escriben en las dos bases.
-transacción | AccountDeletionProcessingService.CompleteAsync | baja-de-cuenta
-transacción | AccountDeletionProcessingService.ProcessTenantAsync | baja-de-cuenta
-transacción | AssistantSettingsService.RecordProviderOutcomeAsync | aparente
-transacción | FormDocumentAuthoringService.CreateAsync | usar-plantilla
-transacción | FormDocumentOfferService.TryOfferCoreAsync | copia-personal
-transacción | FormDocumentReadStateService.BeginAsync | copia-personal
-transacción | FormDocumentReadStateService.SaveClassificationAsync | copia-personal
-transacción | FormDocumentReadStateService.SaveExtractionAsync | copia-personal
-transacción | FormDocumentReadStateService.SaveSpreadsheetAsync | copia-personal
-transacción | FormDocumentReadStateService.StopAsync | copia-personal
-transacción | FormTemplateUseService.UseAsync | usar-plantilla
-transacción | OrganizationUserService.ChangeStatusAsync | cambio-de-acceso
-transacción | OrganizationUserService.InviteAsync | aparente
-transacción | OrganizationUserService.RemoveAsync | fin-de-membresia
-transacción | OrganizationUserService.RevokeCompanyInvitationAsync | fin-de-membresia
-transacción | OrganizationUserService.RevokeInvitationAsync | fin-de-membresia
-transacción | OrganizationUserService.UpdateAsync | cambio-de-acceso
-transacción | OutboxDispatchService.CompleteAsync | acuse-de-envio
-transacción | OutboxDispatchService.RecordExpiredAsync | copia-personal
-transacción | OutboxDispatchService.RecordSettlementAsync | copia-personal
-transacción | PlatformAccountStateService.ChangeAsync | aparente
-transacción | PlatformFeatureService.UpdateAsync | activar-modulo
-transacción | PlatformOperatorService.ChangePermissionsAsync | aparente
-transacción | PlatformOperatorService.RemoveAsync | aparente
-transacción | PlatformWhatsAppConversationService.SendAsync | aparente
-transacción | PlatformWhatsAppConversationService.SendTemplateAsync | aparente
-transacción | PlatformWhatsAppTeamService.DeleteAsync | aparente
-transacción | RoleService.UpdateAsync | cambio-de-acceso
-transacción | WhatsAppAssistantTurnService.StoreAsync | copia-personal
-transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync | frenar-difusion
-transacción | WhatsAppChatAudioService.RecordRetryAsync | copia-personal
-transacción | WhatsAppChatAudioService.WriteAsync | copia-personal
-transacción | WhatsAppChatUploadService.SendAsync | copia-personal
-transacción | WhatsAppConversationAuthoringService.RunAsync | copia-personal
-transacción | WhatsAppConversationService.SendAsync | copia-personal
-transacción | WhatsAppConversationService.SendTemplateAsync | copia-personal
-transacción | WhatsAppDocumentCaseService.ApplyAsync | copia-personal
-transacción | WhatsAppFlowReplyLossService.ConsumeAsync | respuesta-perdida
-transacción | WhatsAppFlowReplyService.ClaimAsync | respuesta-de-flow
-transacción | WhatsAppFlowReplyService.CompleteAsync | respuesta-de-flow
-transacción | WhatsAppFlowReplyService.FailAsync | respuesta-de-flow
-transacción | WhatsAppFormActionMirrorService.CopyAsync | copia-personal
-transacción | WhatsAppFormSendService.SendFormAsync | copia-personal
-transacción | WhatsAppInboundService.ProcessAsync | entrada-whatsapp
-transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync | copia-personal
-transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync | aparente
-transacción | WhatsAppPhoneImportService.ImportAsync | aparente
-transacción | WhatsAppSuggestionService.SendAsync | copia-personal
+# Transacciones que escriben en las dos bases, con cada tabla del lado que no manda: otra de ese lado es un cruce nuevo.
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantAudios | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantDurableOperations | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantFileCleanups | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantOwnKeyDailyQuotas | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormActionRecipients | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormAuthoringOutcomes | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormDocuments | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormPersonDataValues | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecordDocuments | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecordRowValues | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecordValues | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecords | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFileLinks | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFiles | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChatMessages | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChatModeChanges | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChats | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppFlowSessions | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppInboxAttention | aparente
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantAudios | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantDurableOperations | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantFileCleanups | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantOwnKeyDailyQuotas | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormActionRecipients | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormAuthoringOutcomes | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormDocuments | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormPersonDataValues | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecordDocuments | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecordRowValues | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecordValues | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecords | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFileLinks | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFiles | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChatMessages | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChatModeChanges | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChats | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppFlowSessions | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppInboxAttention | baja-de-cuenta
+transacción | AssistantSettingsService.RecordProviderOutcomeAsync -> tenant.AssistantOrganizationProviderIssues | aparente
+transacción | FormDocumentAuthoringService.CreateAsync -> platform.FormTemplateUsages | usar-plantilla
+transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormDocumentReadStateService.BeginAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentReadStateService.BeginAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormDocumentReadStateService.SaveClassificationAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentReadStateService.SaveClassificationAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormDocumentReadStateService.SaveExtractionAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentReadStateService.SaveExtractionAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormDocumentReadStateService.SaveSpreadsheetAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentReadStateService.SaveSpreadsheetAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | FormTemplateUseService.UseAsync -> platform.FormTemplateUsages | usar-plantilla
+transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
+transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
+transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.WhatsAppChats | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
+transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio
+transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppMessages | acuse-de-envio
+transacción | OutboxDispatchService.CompleteAsync -> platform.SecurityEvents | acuse-de-envio
+transacción | OutboxDispatchService.RecordExpiredAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | OutboxDispatchService.RecordExpiredAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | PlatformAccountStateService.ChangeAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformFeatureService.UpdateAsync -> tenant.FormActionExecutions | activar-modulo
+transacción | PlatformOperatorService.ChangePermissionsAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformOperatorService.RemoveAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformWhatsAppConversationService.SendAsync -> tenant.WhatsAppChatMessages | aparente
+transacción | PlatformWhatsAppConversationService.SendAsync -> tenant.WhatsAppChatModeChanges | aparente
+transacción | PlatformWhatsAppConversationService.SendAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformWhatsAppConversationService.SendTemplateAsync -> tenant.WhatsAppChatMessages | aparente
+transacción | PlatformWhatsAppConversationService.SendTemplateAsync -> tenant.WhatsAppChatModeChanges | aparente
+transacción | PlatformWhatsAppConversationService.SendTemplateAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformWhatsAppTeamService.DeleteAsync -> tenant.WhatsAppBots | aparente
+transacción | PlatformWhatsAppTeamService.DeleteAsync -> tenant.WhatsAppChats | aparente
+transacción | PlatformWhatsAppTeamService.DeleteAsync -> tenant.WhatsAppTeams | aparente
+transacción | RoleService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
+transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync -> identity.WhatsAppChannels | frenar-difusion
+transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync -> platform.SecurityEvents | frenar-difusion
+transacción | WhatsAppChatAudioService.RecordRetryAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppChatAudioService.RecordRetryAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppChatAudioService.WriteAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppChatAudioService.WriteAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppChatUploadService.SendAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppChatUploadService.SendAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppConversationAuthoringService.RunAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppConversationAuthoringService.RunAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppConversationService.SendAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppConversationService.SendAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppConversationService.SendTemplateAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppConversationService.SendTemplateAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppDocumentCaseService.ApplyAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppDocumentCaseService.ApplyAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppFlowReplyLossService.ConsumeAsync -> engagement.WhatsAppConversationLinks | respuesta-perdida
+transacción | WhatsAppFlowReplyLossService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | respuesta-perdida
+transacción | WhatsAppFlowReplyService.ClaimAsync -> identity.WhatsAppMessages | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.CompleteAsync -> engagement.WhatsAppConversationLinks | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.CompleteAsync -> engagement.WhatsAppLinkedMessages | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.CompleteAsync -> identity.WhatsAppMessages | respuesta-de-flow
+transacción | WhatsAppFlowReplyService.FailAsync -> identity.WhatsAppMessages | respuesta-de-flow
+transacción | WhatsAppFormActionMirrorService.CopyAsync -> tenant.WhatsAppChatMessages | copia-personal
+transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppConversationLinks | entrada-whatsapp
+transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppLinkedMessages | entrada-whatsapp
+transacción | WhatsAppInboundService.ProcessAsync -> identity.WhatsAppMessages | entrada-whatsapp
+transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.StoredFiles | aparente
+transacción | WhatsAppPhoneImportService.ImportAsync -> tenant.WhatsAppChats | aparente
+transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 
 # Transacciones que escriben en una base con una fila de la otra bloqueada.
 bloqueo | AccountDeletionProcessingService.ProcessTenantAsync -> identity.AspNetUsers | baja-de-cuenta
