@@ -41,7 +41,10 @@ public sealed class RedisHealthCheckTests(ApiFactory factory)
             builder.UseSetting("ConnectionStrings:cache", redis.GetConnectionString());
             builder.UseSetting("Cache:Environment", "oom-" + Guid.NewGuid().ToString("N")[..10]);
             builder.ConfigureTestServices(services =>
-                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+            {
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.KeepOnlyHealthCheck("cache");
+            });
         });
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions
         {
