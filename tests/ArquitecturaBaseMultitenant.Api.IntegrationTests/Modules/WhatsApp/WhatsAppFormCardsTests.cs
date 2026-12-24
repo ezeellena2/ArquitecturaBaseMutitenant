@@ -146,6 +146,7 @@ public sealed class WhatsAppFormCardsTests
         await ReceiveTextAndDrainAsync(host, anonymous, phoneId, linkedPhone, "Hola, quiero vincular", clock.NextWebhookSecond());
         await ClickLinkAccountButtonAsync(host, anonymous, phoneId, linkedPhone, clock.NextWebhookSecond());
         var mainChatId = await FindChatIdAsync(ownerClient, CustomersInbox, linkedPhone);
+        await SeparateBotRepliesAsync(host.Services, tenantId, mainChatId);
 
         // 1) Envío de formulario -> lastForm: { formName, state: "Sent" }, lastMessagePreview: null, y en el hilo state: "Waiting".
         clock.AdvanceSeconds(2);
@@ -620,6 +621,7 @@ public sealed class WhatsAppFormCardsTests
         await ClickLinkAccountButtonAsync(host, anonymous, phoneNumber, phone, clock.NextWebhookSecond());
         await ReceiveTextAndDrainAsync(host, anonymous, phoneNumber, phone, "Mensaje común", clock.NextWebhookSecond());
         var chatId = await FindChatIdAsync(owner, CustomersInbox, phone);
+        await SeparateBotRepliesAsync(host.Services, tenant, chatId);
 
         clock.AdvanceSeconds(2);
         var (_, _, token) = await SendFormAndExtractTokenAsync(owner, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
@@ -1305,6 +1307,25 @@ public sealed class WhatsAppFormCardsTests
             session.AttachResponse(msg.Id);
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    /// <summary>
+    /// El bot guarda con la misma hora la bienvenida y el ofrecimiento de vincular la cuenta. Con la hora repetida el hilo ordena
+    /// por Id, que es al azar si los dos nacieron en el mismo milisegundo, y el ejemplo grabado los traía a veces al revés. Acá
+    /// cada respuesta pasa a la hora de su envío en la cola, que con el reloj de esta prueba nunca se repite.
+    /// </summary>
+    private static async Task SeparateBotRepliesAsync(IServiceProvider root, Guid tenantId, Guid chatId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        using var _ = sp.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = sp.GetRequiredService<ApplicationDbContext>();
+        var separated = await sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct => Result.Success(
+            await db.Set<WhatsAppChatMessage>().Where(message => message.ChatId == chatId && message.OutboxMessageId != null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(message => message.CreatedAtUtc, message => db.OutboxMessages
+                    .Where(queued => queued.Id == message.OutboxMessageId).Select(queued => queued.CreatedAtUtc).Single()), ct)),
+            CommitPolicy.OnSuccess, Ct);
+        Assert.Equal(3, separated.Value);
     }
 
     private static async Task AgeChatMessagesForRetentionAsync(string adminConnectionString, Guid tenantId, Guid chatId, int days)
