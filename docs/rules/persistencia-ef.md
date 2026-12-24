@@ -3,7 +3,7 @@
 **Regla:** EF Core vive en Infrastructure. El repositorio carga la entidad que se va a modificar y registra los cambios. El reader proyecta datos de consulta sin seguimiento. Cada entidad tiene su configuración.
 
 ## Cómo se hace
-- **Ubicación (E10).** Para cada entidad nueva o modificada, indicá en el diseño del área si queda central o se traslada con la organización, además de su aislamiento. Identificá las escrituras que deben confirmarse juntas, sus FK, triggers, SQL directo y trabajos. Mantené esas garantías en una base y definí cómo probar traslado y recuperación. Hoy se usa una sola base. Ver [ADR 0081](../decisions/0081-almacenamiento-hibrido.md).
+- **Ubicación (E10).** Sumá cada tabla nueva al [inventario](../plans/almacenamiento/10-almacenamiento-hibrido/inventario.md#tablas) con el motivo y la base donde va a vivir: `central`, `operativa`, `quien confirma` o `referencia`. Lo que se confirma junto queda en una sola base, y ninguna clave foránea, consulta, función, trigger ni transacción une la central con la operativa. Si algo tiene que cruzar, sumalo a `StorageCrossings.txt` con el corte del inventario que lo va a separar, y definí cómo se recupera. Hoy se usa una sola base. Ver [ADR 0081](../decisions/0081-almacenamiento-hibrido.md).
 - Las configuraciones aportadas por un módulo pueden declarar una FK a `ApplicationUser` únicamente si implementan `IEntityTypeConfiguration<T>`, pertenecen al namespace declarado por su contribuidor y `T` figura explícitamente como entidad global `identity`. Esto no habilita repositorios, readers ni servicios a acceder a Identity; lo comprueba `IdentityAccessTests` (E2).
 - **Entidad:**
   - hereda de `Entity` (Id Guid v7). El Guid v7 no ordena lo creado en el mismo milisegundo: el `Id` es solo el último desempate;
@@ -52,6 +52,7 @@
 - `RuntimeRoleTableGrantsTests` (E12): cada tabla que mapea el modelo, ya migrada, tiene su `GRANT SELECT` a `mt_app`; los catálogos (las entidades de `Domain.ReferenceData` del modelo), sin `DELETE`, y las tablas append-only (las del trigger `prevent_update_delete` y `SecurityEvents`), sin `UPDATE` ni `DELETE`
 - `ModelSnapshotTests` (E12): el modelo de EF, con el núcleo y los módulos, no tiene cambios fuera de una migración, y el snapshot es el modelo de la última. Dos migraciones generadas en paralelo se regeneran una encima de la otra
 - `TableRetentionTests` (E0, KAN-681): toda tabla dice qué trabajo la limpia o por qué se conserva (con datos personales, en `PersonalDataPurgeTests`; las demás, en `TableRetention.txt`); las «pendiente» solo bajan.
+- `StorageLocationTests` (E10): cada tabla tiene una ubicación en el inventario, y falla ante una dependencia nueva entre la base central y la operativa aunque hoy compartan base. Las conocidas están en `StorageCrossings.txt` y solo bajan. No ve bloqueos consultivos ni lecturas sueltas: eso se revisa a mano
 - `BannedSymbols.txt`: `FromSqlRaw`, `ExecuteSqlRaw` y `SqlQueryRaw` rompen el build (RS0030), también en los tests
 
 ## Detalle
