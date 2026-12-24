@@ -137,8 +137,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         if (_external is null && _postgres is null)
         {
+            var dispatches = !ManualDispatch && OmittedModuleDataSeed is null;
+            if (dispatches) SharedRabbit.Warm();
             _sharedDatabase ??= await SharedPostgres.CreateDatabaseAsync(ct);
-            if (!ManualDispatch && OmittedModuleDataSeed is null)
+            if (dispatches)
                 _dispatch ??= await SharedRabbit.CreateAsync(this, ct);
             return;
         }

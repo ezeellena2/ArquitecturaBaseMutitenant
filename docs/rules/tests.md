@@ -23,7 +23,7 @@
 | Regla de arquitectura | `ArchitectureTests/` | NetArchTest + Mono.Cecil. Las llamadas, los tipos que nombra el código y sus textos salen de `CallSites`, que recorre cada ensamblado una sola vez por corrida. Quien necesita el IL lo abre con `CallSites.OpenModule` y lo recorre con `MethodsWithBody`, que suelta cada cuerpo: retenidos, los de Infrastructure ocupan 2 GB. Por lo mismo, una regla de NetArchTest que la incluye va con `GroupedTypes` |
 ### La suite de integración
 - `ApiFactory` arranca con `ValidateOnBuild`: una clase que pide algo sin registrar rompe el arranque de toda la suite. Su configuración base apaga los transportes externos (correo a un pickup `.eml`, WhatsApp y Google); una fixture los sobrescribe solo de forma explícita.
-- **PostgreSQL compartido.** Cada `ApiFactory` recibe una copia de una plantilla ya migrada. En el servidor compartido usá `factory.DatabaseName` y filtrá por la base al consultar `pg_stat_activity` o `pg_locks`. Las pruebas de servidor propio tienen excepciones explícitas en `SharedPostgresRulesTests`.
+- **PostgreSQL compartido.** Cada `ApiFactory` recibe una copia de una plantilla ya migrada. En la PC la plantilla queda guardada en Docker (`TemplateImage`) y se vuelve a armar si cambia lo que la forma; el CI migra siempre. En el servidor compartido usá `factory.DatabaseName` y filtrá por la base al consultar `pg_stat_activity` o `pg_locks`. Las pruebas de servidor propio tienen excepciones explícitas en `SharedPostgresRulesTests`.
 - La prueba que cambia roles del servidor o corre el bootstrap usa `ApiFactory.WithOwnServer()` u `OwnServerFixture`, y va en `DevelopmentHostTestGroup`, en serie.
 - Las clases de `ApiTestGroup` corren en colecciones paralelas (`ApiTestCollectionFactory`): no comparten datos, pero sí el proceso, así que una escucha de trazas o métricas elige lo suyo por un id del escenario.
 - Los códigos de los correos se leen con `Support/PickupCodeReader`, por destinatario. Las tablas de prueba del aislamiento (`Widget`, `Poster`, `Deal`) las crea `TestFeatures/Isolation/IsolationSchema.cs` con las plantillas de `RlsSql`.
@@ -41,7 +41,7 @@
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
-- `destinos.test.mjs`: toda carpeta de `src/` tiene sus pruebas de integración asignadas.
+- `destinos.test.mjs` (E10): toda carpeta de `src/` tiene sus pruebas de integración asignadas.
 - El arnés del cambio recuerda revisar la cobertura cuando se agrega una ficha o cambian sus criterios. Quien hace el cambio comprueba que el test y el arnés detecten el incumplimiento.
 - `BuildConfigurationTests` (E10): el CI publica la cobertura y los mutantes corren solo por semana o a pedido.
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
