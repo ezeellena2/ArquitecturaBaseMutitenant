@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -25,7 +26,9 @@ public sealed class AssistantOperationsTests
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
-        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("Speech:OpenAI:ApiKey", "fixture-startup-key-1111"));
+        var evaluated = factory.Services.GetRequiredService<IAssistantProviderCatalog>().InitialModels[0].ProviderModelId;
+        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("Speech:OpenAI:ApiKey", "fixture-startup-key-1111")
+            .UseSetting("Assistant:Channel:ProviderModelId", evaluated));
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
         await PlatformOperators.GrantAsync(factory.Services, account.UserId, PlatformOperators.All, Ct);
@@ -34,6 +37,10 @@ public sealed class AssistantOperationsTests
         Assert.NotNull(original);
         Assert.True(original.HasSpeechKey);
         Assert.False(original.HasStoredPolicy);
+        // Evaluado por tarea: solo WhatsApp tiene un modelo calificado en el arranque de esta prueba.
+        Assert.NotNull(original.EvaluatedChannelModelId);
+        Assert.Null(original.EvaluatedAuthoringModelId);
+        Assert.Null(original.EvaluatedDocumentModelId);
         const string key = "fixture-transcription-secret-7890";
         var body = Body(original) with { SpeechKeyAction = AssistantKeyAction.Replace, SpeechApiKey = key, TurnTimeoutSeconds = 240 };
         using var response = await client.PutAsJsonAsync("/api/platform/assistant/operations", body, AssistantTestData.HttpJson, Ct);
@@ -43,6 +50,7 @@ public sealed class AssistantOperationsTests
         var saved = JsonSerializer.Deserialize<AssistantOperationsResponse>(text, AssistantTestData.HttpJson)!;
         Assert.True(saved.HasSpeechKey);
         Assert.True(saved.HasStoredPolicy);
+        Assert.Equal(original.EvaluatedChannelModelId, saved.EvaluatedChannelModelId);
         Assert.False(saved.IsSpeechKeyUnreadable);
         Assert.Equal("7890", saved.MaskedSpeechKeySuffix);
         Assert.Equal(240, saved.TurnTimeoutSeconds);

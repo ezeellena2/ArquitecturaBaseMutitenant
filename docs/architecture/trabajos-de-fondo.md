@@ -80,7 +80,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `forms.extract-document` | `forms` | 2 min | extraer los datos de un documento leído |
 | `forms.auto-load-document` | `forms` | 60 s | la propuesta de la lectura inicial de un documento |
 | `forms.prepare-published-document-rereads` | `forms` | 60 s | publicar una versión que cambia la lectura de documentos |
-| `assistant.execute-turn` | `assistant` | `TurnTimeout` más dos cierres (3 min 30 s por defecto) | cada mensaje al Asistente |
+| `assistant.execute-turn` | `assistant` | 15 min 30 s: la duración máxima que se puede elegir para un turno, más dos cierres | cada mensaje al Asistente |
 | `assistant.transcribe-audio` | `assistant` | el mismo del turno | cada audio que recibe el Asistente |
 
 ## 3. Trabajos por reloj

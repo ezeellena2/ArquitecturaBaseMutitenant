@@ -12,6 +12,7 @@ Cuándo el asistente está configurado, las dos claves, el catálogo de modelos,
 
 - **Clave de transcripción ilegible:** el intento falla con `Assistant.Provider.KeyUnreadable` sin llamar al proveedor, se cierra y devuelve su reserva. `isSpeechKeyUnreadable` la señala en la lectura para que la pantalla pida reemplazarla. Guardar una clave no la prueba, pero se rechaza la que no puede viajar en el encabezado. Si OpenAI rechaza la clave o no tiene cupo, el audio falla sin cobrarle a la organización.
 - **Modelos de transcripción:** solo los que informan su consumo en tokens (`gpt-4o-transcribe`, `gpt-4o-mini-transcribe`), lo único que se sabe cobrar.
+- **Sin evaluar:** `evaluated*ModelId` dice qué modelo pasó los casos de evaluación de cada tarea (los de la configuración de arranque). La pantalla marca los demás como «Sin evaluar» y deja elegirlos.
 - **Armar por WhatsApp** usa el modelo de «Conversaciones de WhatsApp», no el de «Preparar formularios y catálogos».
 - **Esperas:** `turnTimeoutSeconds` (30 a 900) limita también la transcripción de un audio y las pruebas del asistente de WhatsApp; en WhatsApp, cada respuesta o audio tiene además el tope de 5 minutos de su cola; `providerTimeoutSeconds` (5 a 300), cada llamada al modelo. Los transportes HTTP esperan más que esos máximos, así no cortan antes.
 - **Un solo formulario:** en Plataforma, General, Modelos permitidos, Topes y WhatsApp y retención comparten versión y guardado (`?tab=`); Funcionamiento y Catálogo se guardan aparte.

@@ -51,6 +51,8 @@ public sealed class AssistantTurnPlacesMigrationTests
             Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
             Assert.Contains(migrations[index], await db.Database.GetAppliedMigrationsAsync(ct));
             Assert.Equal(2L, await ColumnsAsync());
+            // Las migraciones posteriores sí volvieron atrás: se suben otra vez para seguir con el modelo actual.
+            await migrator.MigrateAsync(cancellationToken: ct);
         }
 
         // Las columnas de la migración siguen: la guarda se niega con las tablas bloqueadas, antes de borrarlas.

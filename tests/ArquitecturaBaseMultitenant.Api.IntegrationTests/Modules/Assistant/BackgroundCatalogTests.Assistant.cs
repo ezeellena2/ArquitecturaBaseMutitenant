@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -25,13 +26,13 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             runsAsPlatform: false,
             queue: "assistant",
-            executionTimeout: options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout,
+            executionTimeout: TimeSpan.FromSeconds(AssistantOperationPolicy.MaxTurnTimeoutSeconds) + options.FinalizationTimeout + options.FinalizationTimeout,
             resolvesTenantKind: true));
         messages.Add(ExpectedQueuedMessage.For<ExecuteAssistantTurn>(
             "assistant.execute-turn",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "assistant",
-            executionTimeout: options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout));
+            executionTimeout: TimeSpan.FromSeconds(AssistantOperationPolicy.MaxTurnTimeoutSeconds) + options.FinalizationTimeout + options.FinalizationTimeout));
     }
 
     /// <summary>

@@ -17,6 +17,10 @@ public sealed record AssistantOperationsResponse
     public string? MaskedSpeechKeySuffix { get; init; }
     /// <summary>La clave guardada no se puede descifrar en esta copia: hay que reemplazarla. Solo lo mira la pantalla.</summary>
     public bool IsSpeechKeyUnreadable { get; init; }
+    /// <summary>El modelo que pasó los casos de evaluación de cada tarea, según el arranque. Elegir otro se permite; la pantalla lo avisa.</summary>
+    public Guid? EvaluatedAuthoringModelId { get; init; }
+    public Guid? EvaluatedChannelModelId { get; init; }
+    public Guid? EvaluatedDocumentModelId { get; init; }
     public int TurnTimeoutSeconds { get; init; } = 180;
     public int ProviderTimeoutSeconds { get; init; } = 30;
     public int UploadConcurrencyLimit { get; init; } = 4;

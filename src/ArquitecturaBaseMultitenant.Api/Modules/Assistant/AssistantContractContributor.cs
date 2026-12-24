@@ -107,7 +107,8 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
     private static bool IsReport(string path) => path.StartsWith("/api/organization/assistant/reports/", StringComparison.Ordinal);
 
     private static bool IsChat(string path) => !path.Contains("/settings", StringComparison.Ordinal)
-        && !path.Contains("/usage", StringComparison.Ordinal) && !path.Contains("/models", StringComparison.Ordinal) && !path.Contains("/policy", StringComparison.Ordinal);
+        && !path.Contains("/usage", StringComparison.Ordinal) && !path.Contains("/models", StringComparison.Ordinal) && !path.Contains("/policy", StringComparison.Ordinal)
+        && !IsOperations(path);
 
     private static JsonArray Permissions(string path, HttpMethod method)
     {

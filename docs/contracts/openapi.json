@@ -150430,7 +150430,7 @@
         "tags": [
           "Assistant Platform management"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
         "responses": {
           "200": {
             "description": "OK",
@@ -150451,6 +150451,9 @@
                       "hasSpeechKey": false,
                       "maskedSpeechKeySuffix": "example",
                       "isSpeechKeyUnreadable": false,
+                      "evaluatedAuthoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedChannelModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedDocumentModelId": "10000000-0000-0000-0000-000000000001",
                       "turnTimeoutSeconds": 1,
                       "providerTimeoutSeconds": 1,
                       "uploadConcurrencyLimit": 1,
@@ -150744,15 +150747,15 @@
         ],
         "x-access": "platform",
         "x-permissions": [
-          "platform.assistant.use"
+          "platform.assistant.configure"
         ],
-        "x-module-gate": "installed-and-chat-available"
+        "x-module-gate": "installed-management"
       },
       "put": {
         "tags": [
           "Assistant Platform management"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -150802,6 +150805,9 @@
                       "hasSpeechKey": false,
                       "maskedSpeechKeySuffix": "example",
                       "isSpeechKeyUnreadable": false,
+                      "evaluatedAuthoringModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedChannelModelId": "10000000-0000-0000-0000-000000000001",
+                      "evaluatedDocumentModelId": "10000000-0000-0000-0000-000000000001",
                       "turnTimeoutSeconds": 1,
                       "providerTimeoutSeconds": 1,
                       "uploadConcurrencyLimit": 1,
@@ -150815,7 +150821,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Assistant.Notice.AcceptanceRequired; Validation.Failed",
+            "description": "Bad Request; Validation.Failed; Assistant.Model.NotAllowed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -150827,12 +150833,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "La versión es obligatoria.",
+                      "detail": "Completá este campo.",
                       "code": "Validation.Failed",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "version": [
-                          "La versión es obligatoria."
+                        "reason": [
+                          "Completá este campo."
                         ]
                       }
                     }
@@ -150842,42 +150848,42 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "The version is required.",
+                      "detail": "Complete this field.",
                       "code": "Validation.Failed",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "version": [
-                          "The version is required."
+                        "reason": [
+                          "Complete this field."
                         ]
                       }
                     }
                   },
-                  "Assistant.Notice.AcceptanceRequired.es": {
+                  "Assistant.Model.NotAllowed.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Leé el aviso antes de tu primera consulta.",
-                      "code": "Assistant.Notice.AcceptanceRequired",
+                      "detail": "Elegí un modelo habilitado.",
+                      "code": "Assistant.Model.NotAllowed",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "noticeVersion": [
-                          "Leé el aviso antes de tu primera consulta."
+                        "modelId": [
+                          "Elegí un modelo habilitado."
                         ]
                       }
                     }
                   },
-                  "Assistant.Notice.AcceptanceRequired.en": {
+                  "Assistant.Model.NotAllowed.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Read the notice before your first query.",
-                      "code": "Assistant.Notice.AcceptanceRequired",
+                      "detail": "Choose an enabled model.",
+                      "code": "Assistant.Model.NotAllowed",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "noticeVersion": [
-                          "Read the notice before your first query."
+                        "modelId": [
+                          "Choose an enabled model."
                         ]
                       }
                     }
@@ -151196,10 +151202,10 @@
           },
           {
             "status": 400,
-            "code": "Assistant.Notice.AcceptanceRequired",
-            "field": "noticeVersion",
-            "es": "Leé el aviso antes de tu primera consulta.",
-            "en": "Read the notice before your first query."
+            "code": "Assistant.Model.NotAllowed",
+            "field": "modelId",
+            "es": "Elegí un modelo habilitado.",
+            "en": "Choose an enabled model."
           },
           {
             "status": 400,
@@ -151207,6 +151213,118 @@
             "field": "version",
             "es": "La versión es obligatoria.",
             "en": "The version is required."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "authoringModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "channelModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "documentModelId",
+            "es": "Elegí identificadores válidos y sin repetir.",
+            "en": "Choose valid, unique identifiers."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechModel",
+            "es": "Completá este campo.",
+            "en": "Complete this field."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechModel",
+            "es": "Elegí un modelo de transcripción que informe su consumo en tokens, como gpt-4o-transcribe o gpt-4o-mini-transcribe.",
+            "en": "Choose a transcription model that reports its usage in tokens, such as gpt-4o-transcribe or gpt-4o-mini-transcribe."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "turnTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "providerTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadConcurrencyLimit",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadQueueLimit",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadQueuePerOrganization",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "uploadBodyTimeoutSeconds",
+            "es": "Ingresá un tope válido.",
+            "en": "Enter a valid limit."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechKeyAction",
+            "es": "Elegí una opción válida.",
+            "en": "Choose a valid option."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "La clave solo se envía al reemplazarla.",
+            "en": "Only send the key when replacing it."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "La clave es demasiado larga.",
+            "en": "The key is too long."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "speechApiKey",
+            "es": "Pegá la clave completa, sin espacios.",
+            "en": "Paste the full key, without spaces."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "reason",
+            "es": "Completá este campo.",
+            "en": "Complete this field."
           },
           {
             "status": 429,
@@ -151225,9 +151343,9 @@
         ],
         "x-access": "platform",
         "x-permissions": [
-          "platform.assistant.use"
+          "platform.assistant.configure"
         ],
-        "x-module-gate": "installed-and-chat-available",
+        "x-module-gate": "installed-management",
         "x-recent-authentication": true
       }
     },
@@ -187942,6 +188060,28 @@
           "isSpeechKeyUnreadable": {
             "type": "boolean",
             "description": "La clave guardada no se puede descifrar en esta copia: hay que reemplazarla. Solo lo mira la pantalla."
+          },
+          "evaluatedAuthoringModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El modelo que pasó los casos de evaluación de cada tarea, según el arranque. Elegir otro se permite; la pantalla lo avisa.",
+            "format": "uuid"
+          },
+          "evaluatedChannelModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "evaluatedDocumentModelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "turnTimeoutSeconds": {
             "type": "integer",

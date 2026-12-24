@@ -11,18 +11,18 @@ public sealed class AssistantOptions
     public bool UseFakeChatClient { get; set; }
     public bool IsolatedE2E { get; set; }
     public TimeSpan TurnTimeout { get; set; } = TimeSpan.FromMinutes(3);
-    public TimeSpan LeaseDuration { get; } = TimeSpan.FromSeconds(45);
+    public TimeSpan LeaseDuration { get; internal set; } = TimeSpan.FromSeconds(45);
     /// <summary>
     /// Lo que la reserva del descubrimiento retiene un turno hasta que el claim de la misma copia lo extiende a
     /// <see cref="LeaseDuration"/> (KAN-120): si la copia falla antes del claim (una caída breve de la base, un deploy), otra vuelta
     /// lo retoma a los pocos segundos.
     /// </summary>
-    public TimeSpan ReservationLeaseDuration { get; } = TimeSpan.FromSeconds(10);
-    public TimeSpan LeaseHeartbeatInterval { get; } = TimeSpan.FromSeconds(10);
-    public TimeSpan FinalizationTimeout { get; } = TimeSpan.FromSeconds(15);
+    public TimeSpan ReservationLeaseDuration { get; internal set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan LeaseHeartbeatInterval { get; internal set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan FinalizationTimeout { get; internal set; } = TimeSpan.FromSeconds(15);
     public TimeSpan ProviderTimeout { get; set; } = TimeSpan.FromSeconds(30);
-    public TimeSpan StreamHeartbeatInterval { get; } = TimeSpan.FromSeconds(15);
-    public TimeSpan UnconfirmedFileGrace { get; } = TimeSpan.FromHours(24);
+    public TimeSpan StreamHeartbeatInterval { get; internal set; } = TimeSpan.FromSeconds(15);
+    public TimeSpan UnconfirmedFileGrace { get; internal set; } = TimeSpan.FromHours(24);
     public AssistantUploadOptions Uploads { get; set; } = new();
     public override string ToString() => "AssistantOptions { [REDACTED] }";
 }
