@@ -8,6 +8,8 @@ const APOYO_GENERAL = 200;
 // Con más de esto elegido, el resto no cambia la espera: corre todo y se deja de adivinar.
 const CASI_TODO = 0.7;
 export const SEGUNDOS_SIN_MEDIR = 14;
+// La medición redondea a cero las clases cortas, pero en la PC cada una carga su parte del arranque.
+const MINIMO_EN_LA_PC = 2;
 
 // Qué tan cerca está una clase del cambio. En la PC se corre desde la más cercana hasta llenar el tiempo.
 export const CERCANIA = { cambiada: 0, nombra: 1, parecida: 2, siempre: 3, area: 4, comun: 5 };
@@ -104,7 +106,7 @@ export function paraLaPc(seleccion, duraciones, { presupuesto = 300, porClase = 
   let suma = 0;
   for (const clase of orden) {
     const entra = clase.cercania === CERCANIA.cambiada || (clase.segundos <= porClase && suma + clase.segundos <= presupuesto);
-    if (entra) { suma += clase.segundos; corre.push(clase); } else quedan.push(clase);
+    if (entra) { suma += Math.max(clase.segundos, MINIMO_EN_LA_PC); corre.push(clase); } else quedan.push(clase);
   }
   return { corre, quedan, segundos: suma };
 }

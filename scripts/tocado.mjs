@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { conCandado, raizDe } from './arneses/carril.mjs';
 import { copiaDe, estadoFila } from './arneses/fila.mjs';
-import { informe } from './arneses/verificar.mjs';
+import { fallosDeTests, informe } from './arneses/verificar.mjs';
 import { baseDe, cambiosDesde, fotoDe } from './tocado/cambios.mjs';
 import { PREFIJO, leerClases } from './tocado/clases.mjs';
 import { MEDICION, armarPartes } from './tocado/partes.mjs';
@@ -26,15 +26,22 @@ import { paraLaPc, seleccionar } from './tocado/seleccion.mjs';
 const SOLUCION = 'ArquitecturaBaseMultitenant.slnx';
 const CONTRATOS = ['docs/contracts/openapi.json', 'docs/contracts/assistant-actions.json'];
 const proyecto = (nombre) => `tests/ArquitecturaBaseMultitenant.${nombre}/ArquitecturaBaseMultitenant.${nombre}.csproj`;
-// El CI corre la arquitectura con cuatro hilos, los que tiene. Acá sobran, y es lo que más procesador pide.
-const HILOS = ['--max-threads', String(Math.max(4, Math.min(8, Math.floor(availableParallelism() / 2))))];
+// La arquitectura y la integración corren a la vez: entre las dos no piden más hilos que los que hay. Con más, vencen
+// esperas de pruebas sanas.
+const hilos = (tope) => ['--max-threads', String(Math.max(4, Math.min(tope, Math.floor(availableParallelism() / 2))))];
 const prueba = (nombre, filtros = []) => ['dotnet', 'test', '--project', proyecto(nombre), '--no-build', ...(filtros.length ? ['--', ...filtros] : [])];
 
-/** Las pruebas de los scripts tocados: las de su carpeta. Las de arneses también miran las skills y las guías. */
+const deIntegracion = (clases) => prueba('Api.IntegrationTests', [...hilos(12), '--filter-class', ...clases]);
+
+/** Las pruebas de los scripts tocados: las de su carpeta. Las del coordinador tardan minutos y no corren por otra cosa. */
 export function pruebasDeScripts(rutas, hay) {
   const patrones = new Set();
   for (const ruta of rutas) {
-    if (/^(?:scripts\/arneses\/|\.agents\/|\.claude\/|docs\/plans\/)/.test(ruta)) patrones.add('scripts/arneses/**/*.test.mjs');
+    const arnes = /^scripts\/arneses\/(?:([^/]+)\/)?/.exec(ruta);
+    if (arnes) patrones.add(arnes[1] === 'comun' ? 'scripts/arneses/**/*.test.mjs' : `scripts/arneses/${arnes[1] ? `${arnes[1]}/**/` : ''}*.test.mjs`);
+    // Las skills las revisa arnes.test.mjs, y los planes, sus detectores.
+    if (/^\.(?:agents|claude)\//.test(ruta)) patrones.add('scripts/arneses/arnes.test.mjs');
+    if (ruta.startsWith('docs/plans/')) patrones.add('scripts/arneses/alinear-etapas/**/*.test.mjs');
     if (/^(?:scripts\/tocado|\.github\/workflows\/|src\/|tests\/)/.test(ruta)) patrones.add('scripts/tocado/*.test.mjs');
     if (ruta.startsWith('.github/bot/')) patrones.add('.github/bot/tests/*.test.mjs');
     // Las que usan paquetes de npm propios, sin instalarlos, quedan para GitHub.
@@ -59,11 +66,11 @@ export function planDe({ cambios, base, foto, clases, deDocumentos, scripts }) {
   const despues = [];
   if (deCodigo) {
     despues.push({ nombre: 'Domain', comando: prueba('Domain.UnitTests') }, { nombre: 'Application', comando: prueba('Application.UnitTests') },
-      { nombre: 'Arquitectura', comando: prueba('ArchitectureTests', HILOS) });
+      { nombre: 'Arquitectura', comando: prueba('ArchitectureTests', hilos(8)) });
   } else if (cambios.some((c) => /^(?:docs|\.github|scripts|\.agents)\/|\.md$/.test(c.ruta))) {
-    despues.push({ nombre: 'Arquitectura', comando: prueba('ArchitectureTests', [...HILOS, '--filter-class', ...deDocumentos]) });
+    despues.push({ nombre: 'Arquitectura', comando: prueba('ArchitectureTests', [...hilos(8), '--filter-class', ...deDocumentos]) });
   }
-  if (clases.length) despues.push({ nombre: 'Integración', docker: true, comando: prueba('Api.IntegrationTests', ['--filter-class', ...clases.map((c) => PREFIJO + c)]) });
+  if (clases.length) despues.push({ nombre: 'Integración', docker: true, comando: deIntegracion(clases.map((c) => PREFIJO + c)) });
   return { antes, compilar: despues.length ? { nombre: 'Compilar', comando: ['dotnet', 'build', SOLUCION, '-nologo', '-v', 'q', '-clp:NoSummary'] } : null, despues };
 }
 
@@ -98,6 +105,12 @@ export function mostrar(paso, { codigo, texto, log, segundos }) {
     : texto.trim().split(/\r?\n/).filter((l) => l.trim()).slice(-25).map((l) => `  ${l}`);
   return [`  FALLA  ${paso.nombre} (${segundos} s)`, ...detalle.map((l) => `       ${l}`), `         Registro: ${log}`,
     ...(paso.arreglo ? [`         Se arregla con: ${entreComillas(paso.arreglo)}`] : [])];
+}
+
+/** Las clases que fallaron, si son pocas como para repetirlas solas (docs/rules/tests.md): con la PC cargada vencen esperas. */
+export function paraRepetir(texto, maximo = 5) {
+  const clases = [...new Set(fallosDeTests(texto).map((f) => f.test.replace(/\(.*$/s, '').replace(/\.[^.]+$/, '')))];
+  return clases.length <= maximo && clases.every((c) => c.startsWith(PREFIJO)) ? clases : [];
 }
 
 /** La fila de pruebas vive en el checkout principal: en una copia, es su origin. */
@@ -156,7 +169,15 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
   const fallaron = [];
   let probado = 0;
   const paso = async (p) => {
-    const r = await correr(p, raiz, logs);
+    let r = await correr(p, raiz, logs);
+    const repetir = p.docker && r.codigo !== 0 ? paraRepetir(r.texto) : [];
+    if (repetir.length) {
+      const sola = await correr({ nombre: `${p.nombre} repetida`, comando: deIntegracion(repetir) }, raiz, logs);
+      if (sola.codigo === 0) {
+        escribir(`  ojo    ${repetir.map((c) => c.split('.').at(-1)).join(', ')} falló con la PC cargada y pasó al repetirla sola. Registro: ${r.log}`);
+        r = { ...r, codigo: 0, segundos: r.segundos + sola.segundos };
+      }
+    }
     for (const l of mostrar(p, r)) escribir(l);
     if (r.codigo !== 0) fallaron.push(p.nombre);
     return r.codigo === 0;

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { mostrar, planDe, pruebasDeScripts, yaTieneTurno } from '../tocado.mjs';
+import { mostrar, paraRepetir, planDe, pruebasDeScripts, yaTieneTurno } from '../tocado.mjs';
 import { cambiosDesde, fotoDe } from './cambios.mjs';
 
 const planear = (cambios, resto = {}) => planDe({ cambios, base: 'b', foto: 'f', clases: [], deDocumentos: ['HarnessTests'], scripts: [], ...resto });
@@ -27,7 +27,9 @@ test('un cambio de código compila y prueba; uno de documentación, solo sus reg
 test('los scripts tocados corren las pruebas de su carpeta', () => {
   const hay = (carpeta) => carpeta === 'carga';
   assert.deepEqual(pruebasDeScripts(['scripts/carga/lib/x.mjs', 'scripts/datos-de-referencia/x.mjs'], hay), ['scripts/carga/*.test.mjs']);
-  assert.deepEqual(pruebasDeScripts(['.agents/skills/pr/SKILL.md'], hay), ['scripts/arneses/**/*.test.mjs']);
+  assert.deepEqual(pruebasDeScripts(['.agents/skills/pr/SKILL.md'], hay), ['scripts/arneses/arnes.test.mjs']);
+  assert.deepEqual(pruebasDeScripts(['scripts/arneses/fila.mjs', 'scripts/arneses/reglas/http.mjs'], hay), ['scripts/arneses/*.test.mjs', 'scripts/arneses/reglas/**/*.test.mjs']);
+  assert.deepEqual(pruebasDeScripts(['scripts/arneses/comun/git.mjs'], hay), ['scripts/arneses/**/*.test.mjs']);
   assert.deepEqual(pruebasDeScripts(['scripts/tocado.mjs', '.github/workflows/ci.yml'], hay), ['scripts/tocado/*.test.mjs']);
 });
 
@@ -43,6 +45,13 @@ test('un paso que pasa ocupa un renglón y uno que falla dice qué, dónde y có
   assert.deepEqual(mostrar(paso, { codigo: 0, texto: '', log: 'x.log', segundos: 9 }), ['  bien   Formato (9 s)']);
   const falla = mostrar(paso, { codigo: 2, texto: 'src/A.cs(3,1): error WHITESPACE\n', log: 'x.log', segundos: 9 }).join('\n');
   assert.match(falla, /FALLA {2}Formato[\s\S]*A\.cs\(3,1\)[\s\S]*x\.log[\s\S]*Se arregla con: dotnet format --include src\/A\.cs/);
+});
+
+test('repite solas las clases que fallaron, si son pocas', () => {
+  const falla = (clase) => `con errores ArquitecturaBaseMultitenant.Api.IntegrationTests.${clase}.Un_caso(valor: "a.b") (5s 894ms)\n  Assert.False() Failure\n`;
+  assert.deepEqual(paraRepetir(falla('Messaging.OutboxTests') + falla('Messaging.OutboxTests')), ['ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging.OutboxTests']);
+  assert.deepEqual(paraRepetir([1, 2, 3, 4, 5, 6].map((n) => falla(`Legal.L${n}Tests`)).join('')), []);
+  assert.deepEqual(paraRepetir('se cortó'), []);
 });
 
 test('la foto incluye lo que no se commiteó y deja el índice como estaba', () => {
