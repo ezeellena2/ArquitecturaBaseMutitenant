@@ -6,8 +6,9 @@ import { SEGUNDOS_SIN_MEDIR } from './seleccion.mjs';
 
 export const MEDICION = `${PRUEBAS}Support/api-test-durations.json`;
 
-// Un runner corre cuatro clases a la vez: 9.665 segundos sumados tardaron 2.775 de reloj (24/12). 700 son unos 4 minutos.
-export const SEGUNDOS_POR_PARTE = 700;
+// Un runner corre cuatro clases a la vez: 9.665 segundos sumados tardaron 2.775 de reloj (24/12). 600 son unos 3 minutos,
+// 4 en la parte más despareja; con la compilación, el trabajo no llega a 7.
+export const SEGUNDOS_POR_PARTE = 600;
 // La cuenta gratuita corre 20 trabajos a la vez, entre todos los PR y los dos repositorios.
 export const MAXIMO_DE_PARTES = 12;
 // Una clase corre sus casos de a uno: si sola pasa los 4 minutos, se parte por método.
