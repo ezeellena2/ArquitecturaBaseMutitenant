@@ -42,27 +42,39 @@ export function tipoDeComando(comando) {
 
 export function copiaDe(dir) {
   const real = realpathSync.native(dir);
-  // Ambos repos de un entorno E2E comparten AppHost, archivos de build y puertos.
-  const ruta = /^(?:ArquitecturaBaseMul?titenant(?:Front)?|back|front)$/i.test(basename(real)) ? dirname(real) : real;
-  return process.platform === 'win32' ? ruta.toLowerCase() : ruta;
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
+// El back y el front hermanos forman un entorno. Solo una corrida con la app levantada, o desconocida, usa los dos.
+const entorno = copia => /^(?:ArquitecturaBaseMul?titenant(?:Front)?|back|front)$/i.test(basename(copia)) ? dirname(copia) : copia;
+const usaLosDos = turno => ['exclusiva', 'recorrido'].includes(turno.tipo);
+// Los pasos rápidos de una misma copia solo la leen y pueden acompañar una captura. Otro turno la necesita entera.
+const soloLeen = (a, b) => [a.tipo, b.tipo].includes('rapida') && [a.tipo, b.tipo].every(t => ['rapida', 'visual'].includes(t));
+
+function chocan(a, b) {
+  if (!a.copia || !b.copia || entorno(a.copia) !== entorno(b.copia)) return false;
+  return (a.copia === b.copia || usaLosDos(a) || usaLosDos(b)) && !soloLeen(a, b);
 }
 
 function prioridad(t, ahora) {
   return t.alta || ahora - t.desde >= promocion ? 0 : 1;
 }
 
-// Un turno reserva su lugar en cada recurso que necesita. Los trabajos de
-// copias y recursos independientes pueden entrar aunque el primero siga esperando.
+// Recorre la fila en orden: primero lo que ya corre, después por prioridad y llegada. Quien espera un recurso
+// conserva su lugar. Quien espera a su propia copia no lo reserva, así no frena a las demás.
 export function puedeEntrar(turnos, id, ahora) {
-  const turno = turnos.find(t => t.id === id);
-  const antes = turnos.filter(t => t.id !== id && (t.inicio !== null ||
-    prioridad(t, ahora) < prioridad(turno, ahora) ||
-    (prioridad(t, ahora) === prioridad(turno, ahora) && t.id < id)));
-  // Los pasos rápidos de una misma copia solo la leen y pueden acompañar una captura. Otro turno la necesita entera.
-  const compatible = t => [t.tipo, turno.tipo].sort().join() === 'rapida,visual' || (t.tipo === 'rapida' && turno.tipo === 'rapida');
-  if (turno.copia && antes.some(t => t.copia === turno.copia && !compatible(t))) return false;
-  return recursos(turno.tipo).every(r =>
-    antes.filter(t => recursos(t.tipo).includes(r)).length < capacidad[r]);
+  const fila = [...turnos].sort((a, b) => (a.inicio === null) - (b.inicio === null)
+    || prioridad(a, ahora) - prioridad(b, ahora) || a.id - b.id);
+  const uso = {};
+  const antes = [];
+  for (const turno of fila) {
+    const libre = turno.inicio !== null || !antes.some(t => chocan(t, turno));
+    const pide = recursos(turno.tipo);
+    if (turno.id === id) return libre && pide.every(r => (uso[r] ?? 0) < capacidad[r]);
+    if (libre) for (const r of pide) uso[r] = (uso[r] ?? 0) + 1;
+    antes.push(turno);
+  }
+  return false;
 }
 
 export function vivo(pid) {

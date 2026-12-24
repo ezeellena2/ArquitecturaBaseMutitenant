@@ -72,13 +72,13 @@ test('coexisten una pesada, un recorrido, dos visuales y cuatro dirigidas en cop
   assert.deepEqual(fila.estadoFila(main), []);
 });
 
-test('mismo turno de llegada aunque el último consulte más seguido, y exclusión por copia', async t => {
+test('mismo turno de llegada aunque el último consulte más seguido', async t => {
   const main = entorno(t);
   const orden = [];
   const ejecutar = (tipo, copia, cadaCuanto, n) => fila.conTurno(main, tipo,
     async () => { orden.push(n); await pausa(25); }, { copia, cadaCuanto });
-  await Promise.all([ejecutar('pesada','A',2,1), ejecutar('recorrido','A',50,2),
-    ejecutar('recorrido','B',2,3), ejecutar('rapida','C',2,4)]);
+  await Promise.all([ejecutar('recorrido','A',2,1), ejecutar('recorrido','B',50,2),
+    ejecutar('recorrido','C',2,3), ejecutar('rapida','D',2,4)]);
   assert.deepEqual(orden,[1,4,2,3]);
 });
 
@@ -127,16 +127,40 @@ test('un candado anterior vivo bloquea otra pesada aunque sea antiguo, pero perm
   assert.equal(await fila.conTurno(main,'visual',async () => 42),42);
 });
 
-test('la copia del front y la del back se protegen como un solo entorno', t => {
+test('quien espera a su propia copia no les quita el lugar a las demás', () => {
+  const turno = (id, tipo, copia, inicio = null) => ({ id, tipo, copia, alta: 0, desde: id, inicio });
+  const corre = turno(1, 'exclusiva', 'A', 1);
+  const deA = [2, 3, 4, 5].map(id => turno(id, 'rapida', 'A'));
+  const deB = turno(6, 'rapida', 'B');
+  const fila1 = [corre, ...deA, deB];
+  for (const t of deA) assert.equal(fila.puedeEntrar(fila1, t.id, 10), false);
+  assert.equal(fila.puedeEntrar(fila1, deB.id, 10), true);
+  // Cuando termina la exclusiva entran las cuatro que esperaban, por orden de llegada.
+  const fila2 = [...deA, deB];
+  assert.deepEqual(fila2.map(t => fila.puedeEntrar(fila2, t.id, 10)), [true, true, true, true, false]);
+  // La segunda exclusiva de A no corta la fila: pasa la de otra copia.
+  const fila3 = [corre, turno(2, 'rapida', 'A'), turno(3, 'pesada', 'A'), turno(4, 'pesada', 'B'), turno(5, 'pesada', 'C')];
+  assert.equal(fila.puedeEntrar(fila3.slice(1), 4, 10), true);
+  assert.equal(fila.puedeEntrar(fila3.slice(1), 5, 10), false);
+});
+
+test('el back y el front de una copia solo se excluyen cuando una corrida puede usar los dos', t => {
   const main=entorno(t);
-  const rutas=['ArquitecturaBaseMutitenant','ArquitecturaBaseMutitenantFront','otra'];
-  const [back, front, otra] = rutas.map(ruta => {
+  const [back, front, otra] = ['ArquitecturaBaseMutitenant','ArquitecturaBaseMutitenantFront','otra'].map(ruta => {
     const dir=join(main,ruta);
     mkdirSync(dir);
     return fila.copiaDe(dir);
   });
-  assert.equal(back,front);
-  assert.notEqual(front,otra);
+  const raiz = fila.copiaDe(main);
+  const puede = (enCurso, dondeCorre, tipo, donde) => fila.puedeEntrar([
+    { id:1, tipo:enCurso, copia:dondeCorre, alta:0, desde:1, inicio:1 },
+    { id:2, tipo, copia:donde, alta:0, desde:2, inicio:null }], 2, 10);
+  assert.equal(puede('pesada', back, 'rapida', front), true);
+  assert.equal(puede('pesada', back, 'rapida', back), false);
+  assert.equal(puede('exclusiva', back, 'rapida', front), false);
+  assert.equal(puede('exclusiva', raiz, 'rapida', front), false);
+  assert.equal(puede('recorrido', front, 'pesada', back), false);
+  assert.equal(puede('exclusiva', back, 'rapida', otra), true);
 });
 
 test('procesos independientes: dos cupos, orden de llegada, salida abrupta y limpieza', async t => {
