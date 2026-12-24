@@ -493,7 +493,7 @@ public sealed partial class DispatchCutoverTests
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var ct = stop.Token;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
         await using var replica = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
@@ -690,7 +690,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Api_hosts_file_transport_and_drains_after_pause_until_shutdown()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
@@ -744,7 +744,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Empty_replacement_broker_recovers_only_selected_open_file_events_after_reversal()
     {
         var test = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(ApiFactory.RemoveHostedServices));
         var services = host.Services;
@@ -976,17 +976,14 @@ public sealed partial class DispatchCutoverTests
         Assert.Equal(true, await state.ExecuteScalarAsync(ct));
     }
 
+    // Los roles son del servidor. Los permisos y las políticas, solo de la base de esta prueba.
     private static async Task<(string Publisher, string Receiver)> CreateRolesAsync(ApiFactory app, CancellationToken ct)
     {
-        var publisher = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        var receiver = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        var roles = await SharedRabbit.EnsureRolesAsync(app, ct);
         var database = new NpgsqlConnectionStringBuilder(app.BootstrapConnectionString) { Database = app.DatabaseName };
         await using var setup = new NpgsqlConnection(database.ConnectionString);
         await setup.OpenAsync(ct);
-        // Solo en el contenedor propio. Los secretos son cadenas hexadecimales generadas para esta prueba.
-        await using var command = new NpgsqlCommand($"""
-            CREATE ROLE file_publisher LOGIN PASSWORD '{publisher}';
-            CREATE ROLE file_receiver LOGIN PASSWORD '{receiver}';
+        await using var command = new NpgsqlCommand("""
             GRANT USAGE ON SCHEMA dispatch TO file_publisher, file_receiver;
             GRANT SELECT ON dispatch.dispatch_owner TO file_publisher, file_receiver;
             GRANT SELECT ON dispatch.dispatch_events TO file_receiver;
@@ -1010,9 +1007,7 @@ public sealed partial class DispatchCutoverTests
             CREATE POLICY locks ON dispatch.dispatch_events FOR UPDATE TO file_receiver USING (true) WITH CHECK (false);
             """, setup);
         await command.ExecuteNonQueryAsync(ct);
-        string Login(string name, string password) =>
-            new NpgsqlConnectionStringBuilder(app.AdminConnectionString) { Username = name, Password = password }.ConnectionString;
-        return (Login("file_publisher", publisher), Login("file_receiver", receiver));
+        return roles;
     }
 
     private static async Task<int> SwitchAsync(NpgsqlDataSource admin, int generation, CancellationToken ct)
