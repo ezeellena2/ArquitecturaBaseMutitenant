@@ -62,6 +62,12 @@ test('solo puntúa los pasos ejecutados y el contrato de los dos commits verific
     .some(c=>c.id==='A02.4' && c.estado==='falla'));
 });
 
+test('lee los informes de todas las partes de la integración y nada más', () => {
+  const zip = zipSync({'integracion-1.xml':strToU8('uno'),'integracion-12.xml':strToU8('doce'),
+    'integracion.xml':strToU8('sin parte'),'../integracion-2.xml':strToU8('otra ruta')});
+  assert.deepEqual(extraer(zip,'integracion'),['uno','doce']);
+});
+
 test('cobertura exige un informe con totales válidos y no extrae rutas de un zip', () => {
   const zip = zipSync({'coverage-summary.json':strToU8('{"total":{"lines":{"covered":3,"total":4}}}'),'../cosa':strToU8('otro')});
   const archivos = extraer(zip,'cobertura-front');

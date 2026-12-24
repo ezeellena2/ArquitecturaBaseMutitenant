@@ -170,7 +170,7 @@ public sealed class ClosedStageNo501ContractTests
         IEnumerable<MethodInfo> actions)
     {
         using var resolver = CallSites.CreateResolver(assembly);
-        using var module = ModuleDefinition.ReadModule(assembly.Location, new ReaderParameters { AssemblyResolver = resolver });
+        using var module = CallSites.OpenModule(assembly, resolver);
 
         var reached = new HashSet<MethodInfo>();
         foreach (var action in actions)
