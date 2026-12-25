@@ -518,6 +518,14 @@ La revisión de arquitectura y la integral E12–E25 cerraron localmente (KAN-27
 - **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisar mensajes comunes vigentes, vencer los demás con motivo y registrar una sola vez los Flows aceptados con derecho vigente que sigan siendo válidos. Sin respuesta automática retroactiva. [Criterios en Módulos](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) · [Pares aprobados de la decisión 323](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22).
 - **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias, y hasta N consultas del tope por hora con el cupo lleno) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
 
+## De la revisión de los trabajos automáticos 10 a 12 (PR 201)
+
+Los tres ya pasaban antes de ese PR.
+
+- **Si Plataforma cambia su número por otro de la misma cuenta de Meta, sus plantillas quedan pendientes para siempre.** El número nuevo no retoma lo que esperaba en el anterior. Dónde: `WhatsAppChannelCreator.cs`, `ConnectPlatformAsync`.
+- **Reconectar un número sobre otra cuenta de Meta deja bloqueadas las plantillas de la cuenta anterior.** Dónde: `WhatsAppChannelCreator.cs`, donde reconecta un número activo.
+- **El correo «Chats esperando» le llega también a quien ya no puede atender la bandeja,** incluido un ex operador de Plataforma: mira que la cuenta esté activa, no sus permisos. Dónde: `WhatsAppWaitingNotifier.cs`.
+
 ## Controles con Meta real pendientes
 
 Para la prueba con Meta real del despliegue (I1 de la E10), con el número de una organización de prueba y abriendo cada variante en un celular. La referencia está en [Lo que exige Meta en un Flow](features/whatsapp.md#lo-que-exige-meta-en-un-flow).
