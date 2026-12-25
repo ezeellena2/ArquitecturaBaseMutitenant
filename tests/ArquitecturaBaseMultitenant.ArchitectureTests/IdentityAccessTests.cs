@@ -92,6 +92,8 @@ public sealed partial class IdentityAccessTests
             || relative == "Persistence/Rls/TenantIsolationModelValidator.cs"
             // Un cambio de estado de la cuenta avanza la generación de su etiqueta de caché (ADR 0052).
             || relative == "Caching/CacheTags.cs"
+            // Una cuenta que vuelve a estar activa pasa a poder recibir los avisos que la esperaban.
+            || relative == "Persistence/Interceptors/NoticeRecipientCollector.cs"
             || IsContributedIdentityConfiguration(relative);
     }
 

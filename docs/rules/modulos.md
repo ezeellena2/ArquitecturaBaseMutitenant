@@ -14,13 +14,13 @@
 | `IFeatureDefinitionContributor`, `IModuleLimitContributor` | su módulo y sus topes ([modulos-habilitados](modulos-habilitados.md)) |
 | `IPersistenceModelContributor` | su modelo EF, solo con las configuraciones de su namespace |
 | `IQueuedMessageContributor`, `IFileUseContributor`, `IAccountDeletionParticipant`, `IMembershipRetentionParticipant`, `IMembershipEndParticipant` | sus mensajes de cola, sus usos de archivos y su parte de la baja, con las organizaciones a las que tiene que entrar. También a quién conservar aunque venza su invitación y qué borra cuando termina una membresía ([datos personales](datos-personales.md)) |
+| `INoticeRecipientObserver`, `IModuleActivationObserver` | qué hace su aviso que esperaba a quién mandárselo, cuando alguien pasa a poder recibirlo o Plataforma prende el módulo. Corre en la transacción de ese cambio: solo deja mensajes, sin mirar si hay avisos ([trabajos de fondo](trabajos-de-fondo.md)) |
 | `IContentSecurityPolicySource` | orígenes https para `script-src`, `frame-src` o `connect-src`; el núcleo rechaza `'unsafe-*'`, `data:` y comodines sueltos |
 
 3. **Correos propios** (las alertas del Asistente, «Chats esperando»): el módulo arma sus textos y los pasa a `IEmailTemplateRenderer.RenderNoticeAsync`, el armado común, sin plantilla propia.
 4. **Canales:** el núcleo emite sin saber qué canal es. El canal declara su `AuditMethod` para los éxitos y fallos de código, y un módulo aporta sus canales a `GET /api/auth/methods`.
 5. **Tests del módulo:** las referencias, los inventarios exclusivos y su parte de `RouteIsolationMatrixTests` viven en su carpeta de tests, y los archivos partial aportan solo sus entradas. Las guardas mixtas conservan su parte del núcleo y sus controles sintéticos.
 6. **Su guía de retiro:** [WhatsApp](../guides/quitar-whatsapp.md), [Asistente](../guides/quitar-asistente.md), [Formularios](../guides/quitar-formularios.md) e [Integraciones](../guides/quitar-integraciones.md). Nombra lo que queda afuera de las carpetas del módulo y lo usa (un test, su grupo de permisos, un `EmbeddedResource` con la ruta literal), con qué hacer.
-
 7. **Matriz de cada módulo.** Completá en la spec y mantené en la ficha la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación). Implementá acciones del Asistente, consultas, reportes y capacidades MCP con la misma autorización del servicio. Justificá por operación las exclusiones. Probá descubrimiento y ejecución directa con permiso revocado, otra organización y módulo apagado. Al retirar el módulo, sus capacidades salen del catálogo sin afectar las demás.
 
 ### Cuándo cambia algo

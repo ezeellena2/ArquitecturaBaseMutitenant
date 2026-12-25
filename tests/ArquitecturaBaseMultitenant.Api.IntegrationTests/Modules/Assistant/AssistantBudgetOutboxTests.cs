@@ -11,11 +11,11 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,23 +133,23 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         var clock = new FakeTimeProvider(new DateTimeOffset(start));
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));
-        var job = ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(host.Services);
-        await job.RunAsync(Ct);
+        Assert.True((await RetryAsync(host.Services, alert.Id)).IsSuccess);
         using var read = factory.Services.CreateScope();
         var alerts = read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantBudgetAlert>().AsNoTracking();
         var pending = await alerts.SingleAsync(row => row.Id == alert.Id, Ct);
         Assert.Null(pending.EnqueuedAtUtc);
         Assert.Null(pending.ExpiredAtUtc);
         clock.Advance(month.EndUtc - start);
-        await job.RunAsync(Ct);
+        Assert.True((await RetryAsync(host.Services, alert.Id)).IsSuccess);
         var closed = await alerts.SingleAsync(row => row.Id == alert.Id, Ct);
         Assert.Null(closed.EnqueuedAtUtc);
         Assert.Equal(month.EndUtc, closed.ExpiredAtUtc);
     }
 
     /// <summary>
-    /// KAN-826: con el Asistente apagado o vencido, el reintento no genera el aviso de esa organización ni frena los de las
-    /// demás. Si lo recupera en el mismo mes, cada aviso sale una sola vez, con su clave o con la de la plataforma.
+    /// KAN-826: con el Asistente apagado o vencido, mirar los pendientes no genera el aviso de esa organización ni frena los de las
+    /// demás. Si lo recupera en el mismo mes, cada aviso sale una sola vez, con su clave o con la de la plataforma. Que prenderlo los
+    /// despierte solo lo prueba <see cref="AssistantBudgetSignalTests"/>.
     /// </summary>
     [Fact]
     public async Task A_pending_alert_waits_while_the_assistant_is_off_or_expired_and_goes_out_once_after_reactivation()
@@ -160,7 +160,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         var owner = await AccountJourney.RegisterAsync(isolated, client, Ct);
         using var operatorClient = AssistantTestData.Client(isolated);
         await RegisterOperatorWithSupportEmailAsync(isolated, operatorClient);
-        // Un mes futuro, para que el trabajo programado del host, que usa el reloj real, no toque estas alertas.
+        // Un mes futuro, para que las señales del host, que usa el reloj real, no toquen estas alertas.
         var startUtc = new DateTime(2035, 5, 1, 3, 0, 0, DateTimeKind.Utc);
         var clock = new FakeTimeProvider(new DateTimeOffset(startUtc.AddDays(10)));
         var names = new Dictionary<Guid, string>();
@@ -175,14 +175,13 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         clock.Advance(TimeSpan.FromHours(1));
         using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));
-        var job = ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(host.Services);
-        await job.RunAsync(Ct);
+        await RetryPendingAsync();
         Assert.Equal(["Beta OwnKey", "Beta PlatformKey"], await ListNoticesAsync());
 
         await SetAssistantAsync(operatorClient, acmeId, enabled: true);
         await SetAssistantAsync(operatorClient, deltaId, enabled: true);
-        await job.RunAsync(Ct);
-        await job.RunAsync(Ct);
+        await RetryPendingAsync();
+        await RetryPendingAsync();
         Assert.Equal(["Acme OwnKey", "Acme PlatformKey", "Beta OwnKey", "Beta PlatformKey", "Delta OwnKey", "Delta PlatformKey"],
             await ListNoticesAsync());
 
@@ -202,6 +201,14 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
             return organizationId;
+        }
+
+        async Task RetryPendingAsync()
+        {
+            await using var scope = isolated.Services.CreateAsyncScope();
+            var pending = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantBudgetAlert>().AsNoTracking()
+                .Where(alert => alert.EnqueuedAtUtc == null).Select(alert => alert.Id).ToArrayAsync(Ct);
+            foreach (var id in pending) Assert.True((await RetryAsync(host.Services, id)).IsSuccess);
         }
 
         async Task<string[]> ListNoticesAsync()
@@ -258,49 +265,6 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         Assert.Contains("El espacio personal de todas las cuentas", email.TextBody, StringComparison.Ordinal);
         Assert.DoesNotContain("clave de la plataforma", email.TextBody, StringComparison.Ordinal);
         Assert.Contains("/plataforma/asistente/uso", email.TextBody, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_failed_historical_row_does_not_block_the_next_page_or_another_pass()
-    {
-        var startUtc = new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc);
-        var months = Enumerable.Range(0, 103).Select(_ => AssistantBudgetMonth.Create(Guid.NewGuid(),
-            new DateOnly(2025, 2, 1), "UTC", startUtc, startUtc.AddMonths(1))).ToArray();
-        var rows = months.Select(month => AssistantBudgetAlert.Create(month.OrganizationId, month.Id,
-            AssistantKeyFunding.OwnKey, 80, Usd(8), Usd(10))).ToArray();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var work = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        Assert.True((await work.ExecuteInTransactionAsync(_ =>
-        {
-            db.AddRange(months);
-            db.AddRange(rows);
-            return Task.FromResult(Result.Success());
-        }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
-        var ids = rows.Select(row => row.Id).Order().ToArray();
-        var retry = new FailingRetry(ids[0]);
-        using var replica = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.Replace(ServiceDescriptor.Singleton<IAssistantBudgetAlertService>(retry))));
-        var job = ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(replica.Services);
-        using var cancelled = new CancellationTokenSource();
-        cancelled.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => job.RunAsync(cancelled.Token));
-        Assert.Empty(retry.Seen);
-        await job.RunAsync(Ct);
-        Assert.Equal(ids, retry.Seen.Where(ids.Contains));
-        await ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(factory.Services).RunAsync(Ct);
-        Assert.Equal(ids.Length, await db.Set<AssistantBudgetAlert>().AsNoTracking()
-            .CountAsync(row => ids.Contains(row.Id) && row.EnqueuedAtUtc == null && row.ExpiredAtUtc == startUtc.AddMonths(1), Ct));
-    }
-
-    private sealed class FailingRetry(Guid id) : IAssistantBudgetAlertService
-    {
-        public List<Guid> Seen { get; } = [];
-        public Task<Result> RetryAsync(Guid alertId, CancellationToken ct)
-        {
-            Seen.Add(alertId);
-            return id == alertId ? throw new InvalidOperationException() : Task.FromResult(Result.Success());
-        }
     }
 
     [Fact]
@@ -388,6 +352,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
     private static async Task<Result> RetryAsync(IServiceProvider provider, Guid id)
     {
         using var scope = provider.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(id, Ct);
+        return await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>()
+            .ConsumeAsync(new(AssistantBudgetRecheck.Alert, id), Ct);
     }
 }

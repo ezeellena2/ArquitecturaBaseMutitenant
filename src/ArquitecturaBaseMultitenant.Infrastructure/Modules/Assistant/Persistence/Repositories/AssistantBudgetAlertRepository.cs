@@ -19,13 +19,21 @@ internal sealed class AssistantBudgetAlertRepository(ApplicationDbContext db, Ou
         if (row is not null && db.Entry(row).State == EntityState.Unchanged) await db.Entry(row).ReloadAsync(ct);
         return row;
     }
-    public async Task<IReadOnlyList<Guid>> ListPendingAsync(DateTime nowUtc, Guid? after, int limit, CancellationToken ct) =>
-        await (from row in db.Set<AssistantBudgetAlert>().AsNoTracking()
-               join month in db.Set<AssistantBudgetMonth>() on row.MonthId equals month.Id
-               where row.EnqueuedAtUtc == null && row.ExpiredAtUtc == null && month.StartUtc <= nowUtc
-                   && (after == null || row.Id.CompareTo(after.GetValueOrDefault()) > 0)
-               orderby row.Id
-               select row.Id).Take(limit).ToArrayAsync(ct);
+
+    // Con el índice parcial de los pendientes: son los de las organizaciones que hoy no tienen a quién avisar.
+    public async Task<IReadOnlyList<Guid>> ListPendingAsync(IReadOnlyCollection<Guid>? organizationIds, AssistantKeyFunding? funding,
+        DateTime nowUtc, Guid? after, int limit, CancellationToken ct)
+    {
+        var pending = db.Set<AssistantBudgetAlert>().AsNoTracking().Where(row => row.EnqueuedAtUtc == null && row.ExpiredAtUtc == null);
+        if (organizationIds is not null) pending = pending.Where(row => organizationIds.Contains(row.OrganizationId));
+        if (funding is not null) pending = pending.Where(row => row.Funding == funding);
+        if (after is { } last) pending = pending.Where(row => row.Id.CompareTo(last) > 0);
+        return await (from row in pending
+                      join month in db.Set<AssistantBudgetMonth>() on row.MonthId equals month.Id
+                      where month.StartUtc <= nowUtc
+                      orderby row.Id
+                      select row.Id).Take(limit).ToArrayAsync(ct);
+    }
 
     public void TrackDelivery(Guid alertId, Guid messageId, Guid? userId, string address)
     {

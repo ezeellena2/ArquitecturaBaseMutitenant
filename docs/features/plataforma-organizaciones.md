@@ -68,6 +68,7 @@ El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y D
 - **Edición** (`PUT /{id}/features/{featureKey}`, `platform.tenants.manage`): pide motivo y versión (0 si no hay fila), sin Idempotency-Key. Lee y edita solo la fila de Plataforma; una Approved o Subscription al lado no se muestra ni se toca.
 - **Fecha de la prueba:** `expiresOn` es una fecha civil. El fin exclusivo de ese día, en la zona de la organización, se convierte a UTC con `ITimeZoneService.GetDayRangeUtc`. Se guardan las dos.
 - **Al prender:** `IModuleActivationObserver` encola los trabajos pendientes del módulo en la misma transacción.
+- **Al reactivar una organización o cargar el correo de soporte:** `INoticeRecipientObserver` despierta, en la misma transacción, los avisos de los módulos que esperaban a quién mandárselos.
 - **Errores:** `Features.Module.InvalidKey`, `Features.Module.InvalidSource`, `Features.Module.ExpiryRequired`, `Features.Module.InvalidExpiry` (campo `expiresOn`), `Features.Module.InvalidScope` y 404 `Features.Module.NotFound`.
 - **Gate:** con el módulo apagado, sus rutas responden 404 antes de mirar permisos. `GET /api/me` trae en `features` solo las claves efectivas del acceso activo ([modulos-habilitados](../rules/modulos-habilitados.md)).
 

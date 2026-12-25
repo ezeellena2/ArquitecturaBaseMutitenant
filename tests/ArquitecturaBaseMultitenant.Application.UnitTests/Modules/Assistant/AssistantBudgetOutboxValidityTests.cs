@@ -102,6 +102,7 @@ public sealed class AssistantBudgetOutboxValidityTests
             outbox,
             renderer,
             OutboxValidityPolicy.Default,
+            InterfaceStub.Of<IMessageQueue>([]),
             clock);
 
         await notifier.EnqueueAsync(alert, Ct);

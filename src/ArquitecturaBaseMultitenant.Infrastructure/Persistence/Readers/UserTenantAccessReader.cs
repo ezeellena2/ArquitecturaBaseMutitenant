@@ -78,6 +78,22 @@ internal sealed class UserTenantAccessReader(ApplicationDbContext context, IUser
             .Distinct().Order().ToArrayAsync(ct);
     }
 
+    // Desde los miembros de quien gestiona, que tienen índice: de cada uno, su correo y las organizaciones de las que es Dueño.
+    public async Task<IReadOnlyList<Guid>> ListOwnedWithEmailManagedByAsync(Guid managerTenantId, CancellationToken ct)
+    {
+        if (managerTenantId == Guid.Empty) throw new ArgumentException("A tenant id is required.", nameof(managerTenantId));
+        return await (from managed in context.UserTenantAccesses.AsNoTracking()
+                      join method in context.LoginMethods.AsNoTracking() on managed.UserId equals method.UserId
+                      join owned in context.UserTenantAccesses.AsNoTracking() on managed.UserId equals owned.UserId
+                      join tenant in context.Tenants.AsNoTracking() on owned.TenantId equals tenant.Id
+                      where managed.TenantId == managerTenantId && managed.Status == MemberStatus.Active
+                          && method.ManagedByTenantId == managerTenantId && method.Type == LoginMethodType.Email && method.VerifiedAtUtc != null
+                          && owned.TenantId != managerTenantId && owned.RoleName == SystemRoles.TenantAdmin && owned.Status == MemberStatus.Active
+                          && tenant.Kind == TenantKind.Business && tenant.Status != TenantStatus.Closed
+                      select tenant.Id)
+            .Distinct().Order().ToArrayAsync(ct);
+    }
+
     public async Task<int> CountOtherActiveOwnersAsync(Guid tenantId, Guid userId, CancellationToken ct)
     {
         if (tenantId == Guid.Empty) throw new ArgumentException("A tenant id is required.", nameof(tenantId));

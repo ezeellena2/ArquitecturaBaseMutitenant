@@ -51,7 +51,7 @@ Fuente de los modos aprobados por ID para JP1, JP2, B13 y F8. Las tareas instala
 | `forms.document-retention` (17) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el reparto por organización del job 17. |
 | `assistant.retention` (19) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el borrado de archivos liberados por RabbitMQ en todas las copias. |
 | `assistant.snapshot-retention` (20) | Cada hora | Intervalo de 1 a 24 horas enteras, minuto y zona | Desactivación con advertencia y reactivación | Sí | JP3, corrección de permisos, vigencia al leer y verificación del procesamiento por lotes. |
-| `whatsapp.flow-deprecation` (13) y `assistant.budget-alerts` (18) | Barrido actual | No | No | No | Solo lectura mientras el barrido siga protegido. Tras el corte salen del calendario. |
+| `whatsapp.flow-deprecation` (13) | Barrido actual | No | No | No | Solo lectura mientras el barrido siga protegido. Tras el corte sale del calendario, como ya salió `assistant.budget-alerts` (18). |
 
 **Para toda tarea configurable.**
 - Política versionada y persistida con modo, frecuencia, días, hora, minuto o intervalo según la fila, zona, pausa con su fecha y revisión. Guardar no ejecuta y devuelve la próxima ejecución.

@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
@@ -162,7 +163,7 @@ public sealed class AssistantFileBridge
             _fixtures.GetValueOrDefault(binding), ct);
         _fixtures[binding] = alerts.OperationId;
         foreach (var alertId in alerts.Alerts)
-            if ((await services.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(alertId, ct)).IsFailure)
+            if ((await services.GetRequiredService<IAssistantBudgetAlertService>().ConsumeAsync(new(AssistantBudgetRecheck.Alert, alertId), ct)).IsFailure)
                 throw new InvalidOperationException("Alert failed.");
         return request.Args.TryGetProperty("notify", out var notify) && notify.GetBoolean()
             ? new { alertQueued = alerts.Alerts.Length > 0 } : (object)new { };

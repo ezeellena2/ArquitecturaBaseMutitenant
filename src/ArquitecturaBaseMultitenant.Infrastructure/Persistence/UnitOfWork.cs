@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -21,7 +22,9 @@ internal sealed partial class UnitOfWork(
     IRecentPlatformProofContext recentProofs,
     TimeProvider clock,
     ILogger<UnitOfWork> logger,
-    Lazy<IMessageQueue?>? messageQueue = null) : IUnitOfWork
+    Lazy<IMessageQueue?>? messageQueue = null,
+    NoticeRecipientCollector? recipients = null,
+    Lazy<IEnumerable<INoticeRecipientObserver>>? recipientObservers = null) : IUnitOfWork
 {
     private IDbContextTransaction? _transaction;
 
@@ -47,6 +50,7 @@ internal sealed partial class UnitOfWork(
         var transaction = await dbContext.Database.BeginTransactionAsync(
             IsolationLevel.ReadCommitted, cancellationToken);
         _transaction = transaction;
+        recipients?.Clear();
 
         try
         {
@@ -68,6 +72,7 @@ internal sealed partial class UnitOfWork(
             await EnqueueOutboxSignalsAsync(cancellationToken);
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            await NotifyRecipientsAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return result;
         }
@@ -109,7 +114,7 @@ internal sealed partial class UnitOfWork(
                 (dueDates ??= []).Add(dueUtc);
         }
         if (!immediate && dueDates is null) return;
-        if (messageQueue?.Value is not { } queue || queue is DisabledMessageQueue) return;
+        if (EnabledQueue() is not { } queue) return;
         if (dueDates is not null)
         {
             foreach (var dueUtc in dueDates)
@@ -121,6 +126,15 @@ internal sealed partial class UnitOfWork(
         }
         if (immediate) await queue.SendAsync(new DrainOutbox(null), ct);
     }
+
+    // El aviso de un módulo que nació sin a quién mandárselo espera este cambio: la señal que lo despierta se confirma con él.
+    private async Task NotifyRecipientsAsync(CancellationToken ct)
+    {
+        if (recipients?.Take() is not { } change || recipientObservers is null || EnabledQueue() is null) return;
+        foreach (var observer in recipientObservers.Value) await observer.OnRecipientsChangedAsync(change, ct);
+    }
+
+    private IMessageQueue? EnabledQueue() => messageQueue?.Value is { } queue and not DisabledMessageQueue ? queue : null;
 
     /// <summary>
     /// E9: una acción sensible de Plataforma vuelve a exigir, dentro de la transacción que escribe, la sesión vigente con

@@ -189,6 +189,10 @@ public static class AssistantModule
         services.AddScoped<AssistantBudgetAlertNoticeBuilder>();
         services.AddScoped<AssistantBudgetNotifier>();
         services.AddScoped<IAssistantBudgetAlertService, AssistantBudgetAlertService>();
+        services.AddScoped<IQueuedMessageConsumer<RecheckAssistantBudgetAlerts>>(provider => provider.GetRequiredService<IAssistantBudgetAlertService>());
+        services.AddScoped<AssistantBudgetRecipientObserver>();
+        services.AddScoped<INoticeRecipientObserver>(provider => provider.GetRequiredService<AssistantBudgetRecipientObserver>());
+        services.AddScoped<IModuleActivationObserver>(provider => provider.GetRequiredService<AssistantBudgetRecipientObserver>());
         services.AddScoped<AssistantBudgetDeliveryPolicy>();
         services.AddScoped<IEmailDispatchPolicy>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
         services.AddScoped<IOutboxDeliveryObserver>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());

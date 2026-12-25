@@ -1,6 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +17,6 @@ public sealed partial class BackgroundCatalogTests
         IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptions<AssistantOptions>>().Value;
-        jobs.Add(new(AssistantBudgetAlertJob.Id, AssistantBudgetAlertJob.Cron, typeof(AssistantBudgetAlertJob)));
         jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
         jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
 
@@ -33,6 +32,9 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             queue: "assistant",
             executionTimeout: TimeSpan.FromSeconds(AssistantOperationPolicy.MaxTurnTimeoutSeconds) + options.FinalizationTimeout + options.FinalizationTimeout));
+        messages.Add(ExpectedQueuedMessage.For<RecheckAssistantBudgetAlerts>(
+            "assistant.recheck-budget-alerts",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1))));
     }
 
     /// <summary>
