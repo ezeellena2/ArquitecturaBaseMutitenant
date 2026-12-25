@@ -129,6 +129,31 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.Equal(posts, app.Meta.Total);
     }
 
+    /// <summary>
+    /// Meta pausa la plantilla con la cola llena: lo encolado se frena antes de llamarla, así que no ocupa el límite. Otra difusión, con su
+    /// plantilla aprobada, sale en la vuelta siguiente.
+    /// </summary>
+    [Fact]
+    public async Task A_template_paused_with_the_queue_full_leaves_the_daily_limit_to_another_broadcast()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 2);
+        var (tenantId, _) = await app.OrganizationAsync();
+        var paused = await app.AddAsync(tenantId, contacts: 2);
+        await app.RunAsync();
+        Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Queued, Queued"), await app.StateAsync(tenantId, paused));
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var other = await app.AddAsync(tenantId, contacts: 2);
+
+        await app.PauseTemplateAsync(tenantId, paused);
+        await app.DeliverAsync();
+        Assert.Equal((0, "Failed, Failed"), (app.Meta.Total, (await app.StateAsync(tenantId, paused)).Recipients));
+        await app.RunAsync();
+        await app.DeliverAsync();
+
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await app.StateAsync(tenantId, other));
+        Assert.Equal(2, app.Meta.Total);
+    }
+
     [Theory]
     [InlineData(131048)]
     [InlineData(368)]
@@ -211,15 +236,26 @@ public sealed partial class WhatsAppBroadcastTests
             return (row.CustomerId, row.WaId);
         }
 
-        internal async Task WithdrawConsentAsync(Guid tenantId, Guid customerId)
+        internal Task WithdrawConsentAsync(Guid tenantId, Guid customerId) => ChangeAsync(tenantId, async (context, ct) =>
+            (await context.Set<WhatsAppCustomer>().SingleAsync(value => value.Id == customerId, ct))
+                .ChangeConsent(WhatsAppConsent.Declined, WhatsAppConsentSource.Manual, Clock.GetUtcNow().UtcDateTime));
+
+        /// <summary>Meta avisa que pausó la plantilla de esa difusión.</summary>
+        internal Task PauseTemplateAsync(Guid tenantId, Guid broadcastId) => ChangeAsync(tenantId, async (context, ct) =>
+        {
+            var template = await context.Set<WhatsAppTemplate>().SingleAsync(value => context.Set<WhatsAppBroadcast>()
+                .Any(broadcast => broadcast.Id == broadcastId && broadcast.TemplateId == value.Id), ct);
+            var state = await context.Set<WhatsAppTemplateState>().SingleAsync(value => value.MetaName == template.MetaName, ct);
+            Assert.True(state.Apply(null, WhatsAppTemplateStatus.Paused, WhatsAppTemplateCategory.Marketing, null, Clock.GetUtcNow().UtcDateTime));
+        });
+
+        private async Task ChangeAsync(Guid tenantId, Func<ApplicationDbContext, CancellationToken, Task> change)
         {
             await using var scope = _host.Services.CreateAsyncScope();
             using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
-                var customer = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppCustomer>()
-                    .SingleAsync(value => value.Id == customerId, ct);
-                customer.ChangeConsent(WhatsAppConsent.Declined, WhatsAppConsentSource.Manual, Clock.GetUtcNow().UtcDateTime);
+                await change(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }

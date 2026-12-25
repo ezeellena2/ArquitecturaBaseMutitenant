@@ -23,6 +23,12 @@ public static class WhatsAppSendFailures
     /// no nos pudimos comunicar con WhatsApp.
     /// </summary>
     public const string FailedAfterAccepted = "WhatsApp.Send.FailedAfterAccepted";
+    /// <summary>
+    /// La plantilla de una difusión dejó de servir con el mensaje ya en la cola: Meta la pausó, la rechazó o la pasó a otra categoría. Se
+    /// frena antes de llamar a Meta, que no recibió nada. No está en <see cref="All"/>: no lo da el transporte ni lo lleva un mensaje de
+    /// un chat.
+    /// </summary>
+    public const string TemplateUnavailable = "WhatsApp.Send.TemplateUnavailable";
 
     /// <summary>Los motivos que da el transporte y el webhook, más los dos que ya se responden al enviar.</summary>
     public static IReadOnlyList<string> All { get; } =

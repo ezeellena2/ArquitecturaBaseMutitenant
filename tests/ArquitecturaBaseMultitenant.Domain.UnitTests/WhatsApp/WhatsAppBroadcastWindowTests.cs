@@ -194,6 +194,7 @@ public sealed class WhatsAppBroadcastWindowTests
     [InlineData(OutboxMessage.ExpiredCode)]
     [InlineData(OutboxMessage.WithdrawnCode)]
     [InlineData(WhatsAppSendFailures.ReadOnly)]
+    [InlineData(WhatsAppSendFailures.TemplateUnavailable)]
     public void A_recipient_that_never_reached_meta_gives_back_its_place_in_the_daily_limit(string? failure)
     {
         var recipient = Recipient(Campaign(null));

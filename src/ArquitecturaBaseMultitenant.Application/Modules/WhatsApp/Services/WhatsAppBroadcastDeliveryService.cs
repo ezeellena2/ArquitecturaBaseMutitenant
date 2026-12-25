@@ -40,9 +40,9 @@ internal sealed class WhatsAppBroadcastDeliveryService(IWhatsAppBroadcastReposit
                 var resolution = await channels.ResolveAsync(campaign.TemplateId, token);
                 if (resolution.Channel is not { } channel || channel.Id != message.ChannelId || channel.PhoneNumberId != message.PhoneNumberId)
                     return Denied(resolution.PauseReason is null && resolution.Channel is null
-                        ? WhatsAppSendFailures.Rejected : WhatsAppBroadcastPermit.ChannelBlocked);
+                        ? WhatsAppSendFailures.TemplateUnavailable : WhatsAppBroadcastPermit.ChannelBlocked);
                 if (resolution.Template is not { } template || template.MetaName != message.TemplateName || template.MetaLanguage != message.Language)
-                    return Denied(WhatsAppSendFailures.Rejected);
+                    return Denied(WhatsAppSendFailures.TemplateUnavailable);
                 var consents = await contacts.ListConsentsAsync([row.CustomerId], token);
                 if (!consents.TryGetValue(row.CustomerId, out var consent) || consent != WhatsAppConsent.Accepted)
                     return Denied(WhatsAppBroadcastPermit.ConsentWithdrawn);

@@ -411,12 +411,13 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     }
 
     /// <summary>
-    /// Los motivos que prueban que no se llamó a Meta: venció, su número ya no estaba o salió de la cola. Lo que Meta rechaza en el
-    /// momento conserva su lugar: con la cuenta bloqueada rechaza a todos, y devolverlo mandaría otra tanda en cada vuelta hasta
-    /// terminar la audiencia.
+    /// Los motivos que prueban que no se llamó a Meta: venció, su número ya no estaba, su plantilla dejó de servir o salió de la cola. Lo
+    /// que Meta rechaza en el momento conserva su lugar: con la cuenta bloqueada rechaza a todos, y devolverlo mandaría otra tanda en cada
+    /// vuelta hasta terminar la audiencia.
     /// </summary>
     private static bool FailedBeforeReachingMeta(string? reason) =>
-        reason is OutboxMessage.ExpiredCode or OutboxMessage.WithdrawnCode or WhatsAppSendFailures.ReadOnly;
+        reason is OutboxMessage.ExpiredCode or OutboxMessage.WithdrawnCode or WhatsAppSendFailures.ReadOnly
+            or WhatsAppSendFailures.TemplateUnavailable;
 
     /// <summary>
     /// Lo que todavía estaba en la cola deja libre su lugar del cupo diario. Lo aceptado y lo «Sin confirmar» ya no están en la cola y
