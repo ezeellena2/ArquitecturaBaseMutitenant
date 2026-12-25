@@ -22,4 +22,8 @@ internal sealed class NotificationReadDeletionParticipant(INotificationReadRepos
         if (context.TenantId is not null) return;
         await reads.DeleteForAccountAsync(context.UserId, ct);
     }
+
+    // Lo que abrió en la campana es global.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

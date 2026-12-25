@@ -266,6 +266,7 @@ public sealed partial class AccountDeletionTests(ApiFactory factory)
             Task.FromResult<IReadOnlyList<Error>>([Domain.Legal.AccountDeletionErrors.Blocked]);
         public Task OnRequestedAsync(AccountDeletionContext context, CancellationToken ct) => throw new InvalidOperationException();
         public Task OnCancelledAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([]);
         public Task ExecuteAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
     }
 }

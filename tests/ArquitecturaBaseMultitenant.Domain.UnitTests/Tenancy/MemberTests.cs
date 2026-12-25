@@ -80,6 +80,26 @@ public sealed class MemberTests
         Assert.True(activeMember.PrepareForInvitation().IsFailure);
     }
 
+    // ADR 0062: el contacto enmascarado de una invitación purgada nombra en la auditoría a quien no tiene cuenta. A quien tiene, la
+    // nombra su cuenta, y al salir o borrarla no queda nada de su contacto.
+    [Theory]
+    [InlineData(false, null, "ca•••@example.test")]
+    [InlineData(true, null, null)]
+    [InlineData(true, MemberRemovalReason.AccountDeleted, null)]
+    public void A_removed_member_keeps_its_masked_contact_only_without_an_account(bool hasAccount, MemberRemovalReason? reason,
+        string? expected)
+    {
+        var member = hasAccount ? Member.Invite(Guid.CreateVersion7()) : Member.Invite();
+        Assert.Null(member.InvitedContact);
+        Assert.Throws<ArgumentException>(() => member.KeepInvitedContact(" "));
+        member.KeepInvitedContact("ca•••@example.test");
+        Assert.Equal("ca•••@example.test", member.InvitedContact);
+
+        Assert.True(member.Remove(reason).IsSuccess);
+
+        Assert.Equal(expected, member.InvitedContact);
+    }
+
     [Fact]
     public void Member_has_no_ownership_flag()
     {

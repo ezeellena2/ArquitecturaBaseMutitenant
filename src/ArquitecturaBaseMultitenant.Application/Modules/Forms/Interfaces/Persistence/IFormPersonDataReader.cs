@@ -73,6 +73,12 @@ public interface IFormPersonDataReader
     Task<IReadOnlyDictionary<Guid, string>> ListMemberValuesAsync(Guid memberId, CancellationToken ct);
 
     /// <summary>
+    /// De <paramref name="memberIds"/>, las personas que tienen algún valor cargado, también el de un dato dado de baja, que lo conserva
+    /// para cuando vuelva. La fila sin ninguno que queda al vaciarle los datos no cuenta.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListMembersWithValuesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct);
+
+    /// <summary>
     /// Cuenta las opciones de una pregunta filtrada en SQL (B9, precisión 7), la misma cuenta que los avisos de publicar: sin campos
     /// según quien lo recibe, cuántas opciones activas dejan los filtros fijos; con ellos, el máximo por persona entre las combinaciones
     /// de valores que tienen las personas activas con <c>formrecords.create</c>, y cuántas de esas personas no tienen cada dato. No

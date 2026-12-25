@@ -30,6 +30,13 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
 
     public DateTime? JoinedAtUtc { get; private set; }
 
+    /// <summary>
+    /// El correo o el teléfono, enmascarado, de la última invitación suya que se purgó (ADR 0062): con él la auditoría sigue
+    /// nombrando a quien no tiene nombre. Es técnico, no se audita.
+    /// </summary>
+    [NotAudited]
+    public string? InvitedContact { get; private set; }
+
     public uint Version { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public Guid? CreatedBy { get; private set; }
@@ -96,6 +103,15 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
 
         Status = MemberStatus.Removed;
         RemovalReason = reason;
+        // A quien tiene cuenta la nombra su cuenta: así, al borrarla, no queda nada de su contacto.
+        if (UserId is not null) InvitedContact = null;
         return Result.Success();
+    }
+
+    /// <summary>Guarda el contacto, ya enmascarado, de la invitación que se está purgando.</summary>
+    public void KeepInvitedContact(string maskedContact)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(maskedContact);
+        InvitedContact = maskedContact;
     }
 }

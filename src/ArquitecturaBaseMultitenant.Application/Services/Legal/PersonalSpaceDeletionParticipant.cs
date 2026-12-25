@@ -26,4 +26,8 @@ internal sealed class PersonalSpaceDeletionParticipant(IAccountDeletionCleanupRe
             throw new InvalidOperationException("The personal space could not be closed.");
         await cleanup.RemovePersonalDataAsync(ct);
     }
+
+    // Actúa solo en el espacio personal de la cuenta.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

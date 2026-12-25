@@ -324,7 +324,7 @@ public sealed class AssistantSnapshotClaimRaceTests
     {
         using var scope = root.CreateScope();
         var services = scope.ServiceProvider;
-        return (await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync<Result<AccountDeletionWork?>>(async ct =>
+        var claim = (await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync<Result<AccountDeletionClaim?>>(async ct =>
         {
             var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var candidates = await services.GetRequiredService<ApplicationDbContext>().Users.AsNoTracking()
@@ -334,11 +334,14 @@ public sealed class AssistantSnapshotClaimRaceTests
             var lease = Guid.CreateVersion7();
             var claimed = await services.GetRequiredService<IAccountDeletionRepository>().ClaimAsync(lease, now,
                 now.AddMinutes(expiredLease ? -1 : 15), ct);
-            if (claimed is null) return Result.Success<AccountDeletionWork?>(null);
+            if (claimed is null) return Result.Success<AccountDeletionClaim?>(null);
             Assert.Equal(targetId, claimed.Value);
-            return new AccountDeletionWork(claimed.Value, lease,
-                await services.GetRequiredService<IAccountDeletionTenantReader>().ListAsync(claimed.Value, ct));
+            return new AccountDeletionClaim(claimed.Value, lease);
         }, CommitPolicy.OnSuccess, Ct)).Value;
+        if (claim is null) return null;
+        // Con la reserva ya vencida no hay plan: la cuenta la toma otro reclamo.
+        if (expiredLease) return new AccountDeletionWork(claim.UserId, claim.LeaseId, []);
+        return (await services.GetRequiredService<IAccountDeletionProcessingService>().PlanAsync(claim, Ct)).Value;
     }
 
     private static async Task ProcessAsync(IServiceProvider root, AccountDeletionWork work)

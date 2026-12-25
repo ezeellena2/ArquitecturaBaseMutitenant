@@ -356,6 +356,10 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Null(withCheck);
                 break;
 
+            case ("tenant.FormRecords", "account_deletion_discovery"):
+            case ("tenant.WhatsAppChatMessages", "account_deletion_discovery"):
+            case ("tenant.WhatsAppFlowSessions", "account_deletion_discovery"):
+            case ("tenant.AssistantDurableOperations", "account_deletion_discovery"):
             case ("tenant.FormWorkLeases", "form_work_lease_capacity"):
             case ("tenant.FormActionExecutions", "form_action_wakeup_discovery"):
             case ("tenant.FormActionRecipients", "form_action_wakeup_discovery"):

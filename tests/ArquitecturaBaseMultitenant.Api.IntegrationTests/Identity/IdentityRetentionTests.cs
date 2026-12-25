@@ -1,10 +1,14 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Identity.OpenIddict;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,8 +19,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Identity;
 
 /// <summary>
 /// ADR 0062: la retención de los datos globales del ingreso. Los códigos se borran a los 30 días; los ingresos, a los 12
-/// meses, salvo el último de cada cuenta; y las autorizaciones y los tokens de OpenIddict, a los 14 días de vencidos o
-/// revocados. Corre por lotes, en el scope global, y una segunda corrida no encuentra nada.
+/// meses, salvo el último de cada cuenta; las autorizaciones y los tokens de OpenIddict, a los 14 días de vencidos o
+/// revocados; y los comprobantes para cancelar una baja, al vencer. Corre por lotes, en el scope global, y una segunda corrida
+/// no encuentra nada.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class IdentityRetentionTests(ApiFactory factory)
@@ -117,6 +122,88 @@ public sealed class IdentityRetentionTests(ApiFactory factory)
         Assert.True(await ExistsAsync<OpenIddictEntityFrameworkCoreAuthorization<Guid>>(current));
     }
 
+    /// <summary>
+    /// Un día con muchos ingresos no se poda en una sola transacción: cada tramo toma como mucho
+    /// <see cref="OpenIddictPruner.TrancheRows"/> tokens y otras tantas autorizaciones que ya no tenían ninguno, además de las que
+    /// quedan sin tokens con ese tramo. Las creadas en el mismo instante van juntas, así la poda siempre avanza.
+    /// </summary>
+    [Fact]
+    public async Task A_day_with_many_sessions_is_pruned_in_bounded_tranches_that_always_advance()
+    {
+        using var client = factory.CreateClient();
+        var nowUtc = Now();
+        var subject = Guid.NewGuid().ToString("D");
+        var stillValid = await TokenAsync(subject, createdAtUtc: nowUtc.AddDays(-1), expiresAtUtc: nowUtc.AddDays(29));
+        // Fechas que ningún otro test usa: un día de autorizaciones que ya no tenían tokens, otro de sesiones enteras y una tanda de
+        // tokens creados en el mismo instante.
+        var emptied = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var (busy, atOnce) = (emptied.AddMonths(1), emptied.AddMonths(2));
+        const int rows = 12_000;
+        const int simultaneous = OpenIddictPruner.TrancheRows + 1_000;
+        await SqlAsync($"""
+            INSERT INTO platform."OpenIddictAuthorizations" ("Id", "Subject", "Type", "Status", "CreationDate")
+            SELECT gen_random_uuid(), {subject}, 'ad-hoc', 'valid', {emptied} + series * interval '1 second' FROM generate_series(1, {rows}) AS series;
+            WITH sessions AS (
+                INSERT INTO platform."OpenIddictAuthorizations" ("Id", "Subject", "Type", "Status", "CreationDate")
+                SELECT gen_random_uuid(), {subject}, 'ad-hoc', 'valid', {busy} + series * interval '1 second' FROM generate_series(1, {rows}) AS series
+                RETURNING "Id", "CreationDate")
+            INSERT INTO platform."OpenIddictTokens" ("Id", "AuthorizationId", "Subject", "Type", "Status", "CreationDate", "ExpirationDate")
+            SELECT gen_random_uuid(), "Id", {subject}, 'refresh_token', 'valid', "CreationDate", "CreationDate" + interval '30 days' FROM sessions;
+            INSERT INTO platform."OpenIddictTokens" ("Id", "Subject", "Type", "Status", "CreationDate", "ExpirationDate")
+            SELECT gen_random_uuid(), {subject}, 'refresh_token', 'valid', {atOnce}, {atOnce} + interval '30 days' FROM generate_series(1, {simultaneous});
+            """);
+
+        var tranches = new List<OpenIddictPruneTranche>();
+        DateTime? from = null;
+        do
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var tranche = (await scope.ServiceProvider.GetRequiredService<IIdentityRetentionService>().PruneSessionsAsync(from, Ct)).Value;
+            Assert.True(tranche.NextFromUtc is not { } next || from is null || next > from, $"The tranche from {from:O} did not advance.");
+            tranches.Add(tranche);
+            from = tranche.NextFromUtc;
+        }
+        while (from is not null);
+
+        Assert.All(tranches, tranche => Assert.InRange(tranche.Authorizations, 0, 2 * OpenIddictPruner.TrancheRows));
+        Assert.All(tranches, tranche => Assert.True(tranche.Tokens is <= OpenIddictPruner.TrancheRows or simultaneous,
+            $"One tranche removed {tranche.Tokens} tokens."));
+        await using var check = factory.Services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal([stillValid], await db.Set<OpenIddictEntityFrameworkCoreToken<Guid>>().AsNoTracking()
+            .Where(token => token.Subject == subject).Select(token => token.Id).ToArrayAsync(Ct));
+        Assert.False(await db.Set<OpenIddictEntityFrameworkCoreAuthorization<Guid>>().AnyAsync(row => row.Subject == subject, Ct));
+    }
+
+    /// <summary>
+    /// El comprobante para cancelar una baja dura cinco minutos. El vencido se borra aunque la baja no se haya completado: si no,
+    /// los de quien canceló o volvió a entrar quedaban para siempre. El vigente no se toca.
+    /// </summary>
+    [Fact]
+    public async Task Expired_deletion_cancel_tickets_are_removed_in_batches_and_the_current_one_stays()
+    {
+        using var client = factory.CreateClient();
+        var nowUtc = Now();
+        var userId = await CreateUserAsync();
+        var hashPrefix = userId.ToString("N") + "-";
+        await SqlAsync($"""
+            INSERT INTO identity."AccountDeletionCancelTickets" ("Id", "UserId", "TokenHash", "IssuedAtUtc", "ExpiresAtUtc", "ReturnUrl")
+            SELECT gen_random_uuid(), {userId}, {hashPrefix} || series, {nowUtc.AddMinutes(-6)}, {nowUtc.AddMinutes(-1)}, '/'
+            FROM generate_series(1, 10000) AS series
+            """);
+        var current = AccountDeletionCancelTicket.Issue(userId, "current-" + Guid.NewGuid().ToString("N"), nowUtc, "/");
+        await WriteAsync(services => services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(current));
+
+        // De a lotes: cada uno es una transacción corta.
+        await using (var first = factory.Services.CreateAsyncScope())
+            Assert.Equal(500, (await first.ServiceProvider.GetRequiredService<IIdentityRetentionService>().PurgeCancelTicketsAsync(Ct)).Value);
+        await RunAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.Equal([current.Id], await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AccountDeletionCancelTickets
+            .AsNoTracking().Where(ticket => ticket.UserId == userId).Select(ticket => ticket.Id).Take(3).ToArrayAsync(Ct));
+    }
+
     [Fact]
     public async Task Message_quota_counters_are_removed_once_they_left_their_24_hour_window()
     {
@@ -166,6 +253,12 @@ public sealed class IdentityRetentionTests(ApiFactory factory)
 
         Assert.False(await ExistsAsync<ClosedBrowserSession>(old.Id));
         Assert.True(await ExistsAsync<ClosedBrowserSession>(recent.Id));
+    }
+
+    private async Task SqlAsync(FormattableString sql)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync(sql, Ct);
     }
 
     private async Task RunAsync() =>

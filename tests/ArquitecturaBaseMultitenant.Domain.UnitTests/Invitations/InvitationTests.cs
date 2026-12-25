@@ -127,9 +127,12 @@ public sealed class InvitationTests
     public void Its_expiry_is_recorded_once_and_only_if_it_expired_while_pending()
     {
         var pending = Issue();
+        Assert.False(pending.HasUnrecordedExpiry(IssuedAtUtc.AddDays(7).AddTicks(-1)));
         Assert.False(pending.RecordExpiry(IssuedAtUtc.AddDays(6)));
+        Assert.True(pending.HasUnrecordedExpiry(IssuedAtUtc.AddDays(7)));
         Assert.True(pending.RecordExpiry(IssuedAtUtc.AddDays(8)));
         Assert.Equal(IssuedAtUtc.AddDays(8), pending.ExpiryRecordedAtUtc);
+        Assert.False(pending.HasUnrecordedExpiry(IssuedAtUtc.AddDays(9)));
         Assert.False(pending.RecordExpiry(IssuedAtUtc.AddDays(9)));
         Assert.Equal(InvitationStatus.Pending, pending.Status);
 

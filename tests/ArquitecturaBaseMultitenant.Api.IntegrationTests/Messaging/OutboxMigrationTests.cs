@@ -252,6 +252,58 @@ public sealed class OutboxMigrationTests
     }
 
     /// <summary>
+    /// ADR 0062: el Up suma la hora del cierre sin inventarla en lo que ya había terminado, y la purga y su índice pasan a contar
+    /// desde ahí. El Down vuelve a la fecha y a los índices anteriores, también el de las bajas de cuenta vencidas.
+    /// </summary>
+    [Fact]
+    public async Task The_closing_date_its_index_and_the_purge_function_go_up_and_down()
+    {
+        const string before = "20261224202053_AssistantOperationSettings";
+        const string retention = "IX_OutboxMessages_Retention";
+        const string closedRetention = "IX_OutboxMessages_ClosedRetention";
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory { ManualDispatch = true };
+        await isolated.InitializeAsync();
+        await using var context = AdminContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+        var up = await OutboxIndexesAsync(isolated, ct);
+        Assert.Contains(closedRetention, up.Keys);
+        Assert.DoesNotContain(retention, up.Keys);
+        Assert.Equal(["IX_AspNetUsers_DeletionDue"], await DeletionIndexesAsync());
+
+        await migrator.MigrateAsync(before, ct);
+        var down = await OutboxIndexesAsync(isolated, ct);
+        Assert.Contains(retention, down.Keys);
+        Assert.DoesNotContain(closedRetention, down.Keys);
+        Assert.Equal(["IX_AspNetUsers_DeletionScheduledForUtc"], await DeletionIndexesAsync());
+        // Lo cerró la versión anterior: se encoló hace 40 días y venció hace 5.
+        var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var closed = Guid.CreateVersion7();
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO platform."OutboxMessages" ("Id", "Channel", "EncryptedPayload", "Status", "Attempts", "CreatedAtUtc", "DiscardAfterUtc")
+            VALUES ({closed}, 'email', '', 'Uncertain', 1, {nowUtc.AddDays(-40)}, {nowUtc.AddDays(-5)});
+            """, ct);
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Equal(up, await OutboxIndexesAsync(isolated, ct));
+        Assert.Null(await context.OutboxMessages.AsNoTracking().Where(row => row.Id == closed).Select(row => row.ClosedAtUtc).SingleAsync(ct));
+        Assert.Equal(0, await PurgeAsync());
+        Assert.False(context.Database.HasPendingModelChanges());
+
+        await migrator.MigrateAsync(before, ct);
+        Assert.Equal(1, await PurgeAsync());
+        await migrator.MigrateAsync(cancellationToken: ct);
+
+        async Task<int> PurgeAsync() => await context.Database.SqlQuery<int>(
+            $"""SELECT platform.purge_outbox_messages({new[] { closed }}, {nowUtc.AddDays(-30)}) AS "Value" """).SingleAsync(ct);
+
+        async Task<string[]> DeletionIndexesAsync() => await context.Database.SqlQuery<string>($"""
+            SELECT indexname::text AS "Value" FROM pg_indexes
+            WHERE schemaname = 'identity' AND tablename = 'AspNetUsers' AND indexname LIKE '%Deletion%'
+            """).ToArrayAsync(ct);
+    }
+
+    /// <summary>
     /// Un contexto con <c>mt_owner</c>, el rol que migra; <paramref name="serverOptions"/> suma opciones de la sesión
     /// (<c>-c clave=valor</c>), como un <c>statement_timeout</c> que corta.
     /// </summary>

@@ -72,6 +72,28 @@ public sealed class WhatsAppChannelsTests
         Assert.Equal([NowUtc.AddMinutes(10), invitationNotice.ExpiresAtUtc, NowUtc.AddHours(72)], outbox.Options.Select(value => value.DiscardAfterUtc));
     }
 
+    /// <summary>
+    /// Los avisos de la baja son de la cuenta, aunque la pida con una organización activa: van a la cola sin ninguna, para que cancelarla
+    /// los encuentre. El aviso de algo que hizo una organización conserva la suya.
+    /// </summary>
+    [Fact]
+    public async Task Only_the_notices_about_the_deletion_leave_the_active_organization_out()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
+        var outbox = new Outbox();
+        var channel = new WhatsAppAccountNoticeChannel(new WhatsAppCodeQuotaTests.Settings(), new Templates(), outbox, OutboxValidityPolicy.Default, clock);
+        AccountNotice[] notices =
+        [
+            new AccountNotice.DeletionRequested(NowUtc, NowUtc.AddDays(30), "UTC", "https://example.test/login"),
+            new AccountNotice.DeletionCancelled(NowUtc, "UTC", "https://example.test/cuenta"),
+            new AccountNotice.AccountDeleted(),
+            new AccountNotice.ReviewLoginMethods("Delta", "https://example.test/cuenta"),
+        ];
+        foreach (var notice in notices)
+            await channel.EnqueueAsync(Guid.NewGuid(), "+14155552671", notice, null!, TestContext.Current.CancellationToken);
+        Assert.Equal([true, true, true, false], outbox.Options.Select(value => value.SuppressAmbientTenant));
+    }
+
     [Fact]
     public void A_different_number_or_destination_is_another_chat()
     {

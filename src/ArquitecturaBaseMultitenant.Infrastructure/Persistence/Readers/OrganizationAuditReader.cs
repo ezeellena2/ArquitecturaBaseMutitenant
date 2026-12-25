@@ -192,7 +192,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         var members = memberIds.Length == 0
             ? []
             : await context.Members.AsNoTracking().Where(member => memberIds.Contains(member.Id))
-                .Select(member => new { member.Id, member.UserId }).ToArrayAsync(cancellationToken);
+                .Select(member => new { member.Id, member.UserId, member.InvitedContact }).ToArrayAsync(cancellationToken);
         var userIds = members.Where(member => member.UserId.HasValue).Select(member => member.UserId!.Value)
             .Distinct().ToArray();
         var userNames = userIds.Length == 0
@@ -203,19 +203,9 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
                     ? FormattingTexts.DeletedAccount : user.DisplayName, cancellationToken);
         var memberNames = members.ToDictionary(member => member.Id,
             member => member.UserId is { } userId ? userNames.GetValueOrDefault(userId) : null);
-        // Quien todavía no tiene cuenta ni nombre se nombra por el correo de su última invitación, enmascarado.
-        var unnamedMemberIds = memberNames.Where(pair => string.IsNullOrWhiteSpace(pair.Value))
-            .Select(pair => pair.Key).ToArray();
-        if (unnamedMemberIds.Length > 0)
-        {
-            var destinations = await context.Invitations.AsNoTracking()
-                .Where(invitation => unnamedMemberIds.Contains(invitation.MemberId))
-                .OrderByDescending(invitation => invitation.IssuedAtUtc)
-                .Select(invitation => new { invitation.MemberId, invitation.Destination })
-                .ToArrayAsync(cancellationToken);
-            foreach (var invited in destinations.GroupBy(invitation => invitation.MemberId))
-                memberNames[invited.Key] = Masked(invited.First().Destination);
-        }
+        var unnamed = members.Where(member => string.IsNullOrWhiteSpace(memberNames[member.Id]))
+            .ToDictionary(member => member.Id, member => member.InvitedContact);
+        await NameByInvitationAsync(memberNames, unnamed, cancellationToken);
 
         // Sin nombre ni invitación, por su correo verificado (primero el principal), enmascarado, como lo muestra
         // Usuarios: por ejemplo, quien registró la organización y todavía no puso su nombre.
@@ -293,7 +283,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
                 affectedName = role?.Name;
             if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Invitation) &&
                 invitations.TryGetValue(entry.EntityId, out var invitation))
-                affectedName = Masked(invitation.Destination);
+                affectedName = PersonalDataMask.Invitation(invitation.Destination);
 
             // Una invitación a empresas va en esas empresas, por nombre y en orden.
             var companyName = companyId is { } companyGuid
@@ -309,7 +299,26 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
     }
 
     /// <summary>
-    /// ADR 0062: una invitación cerrada se purga a los 30 días, y su revocación o su vencimiento no guardan de quién era.
+    /// Nombra a quien todavía no tiene cuenta ni nombre por el correo o el teléfono de su última invitación, enmascarado. Si ya se
+    /// purgó (ADR 0062), por el contacto que esa invitación le dejó al miembro.
+    /// </summary>
+    private async Task NameByInvitationAsync(Dictionary<Guid, string?> memberNames, Dictionary<Guid, string?> keptContacts,
+        CancellationToken cancellationToken)
+    {
+        if (keptContacts.Count == 0) return;
+        Guid[] memberIds = [.. keptContacts.Keys];
+        var destinations = await context.Invitations.AsNoTracking()
+            .Where(invitation => memberIds.Contains(invitation.MemberId))
+            .OrderByDescending(invitation => invitation.IssuedAtUtc)
+            .Select(invitation => new { invitation.MemberId, invitation.Destination })
+            .ToArrayAsync(cancellationToken);
+        foreach (var (memberId, contact) in keptContacts) memberNames[memberId] = contact;
+        foreach (var invited in destinations.GroupBy(invitation => invitation.MemberId))
+            memberNames[invited.Key] = PersonalDataMask.Invitation(invited.First().Destination);
+    }
+
+    /// <summary>
+    /// ADR 0062: una invitación cerrada o vencida se purga a los 30 días, y su revocación o su vencimiento no guardan de quién era.
     /// Su alta en la auditoría sí: de ahí sale la persona, para seguir nombrándola como antes de la purga.
     /// </summary>
     private async Task<Dictionary<Guid, Guid>> PurgedInvitationMembersAsync(AuditEntry[] entries,
@@ -421,10 +430,6 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
 
         return entries;
     }
-
-    private static string Masked(InvitationIdentity destination) => destination.Email is { } email
-        ? PersonalDataMask.Email(email.DisplayValue)
-        : PersonalDataMask.Phone(destination.Value);
 
     private static Guid? ReadGuid(string changes, string propertyName)
     {

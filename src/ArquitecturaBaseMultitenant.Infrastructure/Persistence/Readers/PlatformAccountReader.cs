@@ -113,8 +113,9 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
                                                           && context.Tenants.Any(tenant => tenant.Id == access.TenantId && tenant.Status == TenantStatus.Active))))
                                                   // Una invitación de operador pendiente, vigente o vencida: Invited o InvitationExpired.
                                                   let invitation = user.Status == UserStatus.Active && user.OperatorInvitationExpiresAtUtc != null
-                                                  let outboxStatus = context.OutboxMessages.Where(outbox => outbox.Id == user.OperatorInvitationOutboxMessageId)
-                                                      .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()
+                                                  let outboxStatus = InvitationDeliveryProjection.MessageStatus(user.OperatorInvitationOutboxMessageId,
+                                                      context.OutboxMessages.Where(outbox => outbox.Id == user.OperatorInvitationOutboxMessageId)
+                                                          .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
                                                   select new AccountProjection
                                                   {
                                                       Id = user.Id,
@@ -191,9 +192,9 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
                 .Select(method => method.Value).FirstOrDefault(),
             // B6: solo una invitación de operador pendiente, vigente o vencida, con el estado que da la cola.
             account.State == PlatformAccountState.Invited || account.State == PlatformAccountState.InvitationExpired
-                ? InvitationDeliveryProjection.FromOutbox(context.OutboxMessages
-                    .Where(outbox => outbox.Id == account.InvitationOutboxMessageId)
-                    .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
+                ? InvitationDeliveryProjection.FromOutbox(InvitationDeliveryProjection.MessageStatus(account.InvitationOutboxMessageId,
+                    context.OutboxMessages.Where(outbox => outbox.Id == account.InvitationOutboxMessageId)
+                        .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()))
                 : null);
 
     private sealed class AccountProjection

@@ -32,4 +32,8 @@ internal sealed class FormDocumentAccountDeletionParticipant(IFormDocumentReposi
             }
         }
     }
+
+    // La cuenta que mandó un documento es la de un miembro; si escribió un cliente, queda como contacto.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

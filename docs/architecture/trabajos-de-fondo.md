@@ -87,11 +87,11 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 
 | Trabajo | Cron (UTC) | Qué hace | Clase |
 |---|---|---|---|
-| `messaging.outbox-retention` | `30 3 * * *` | borra los envíos viejos del outbox | `OutboxRetentionJob` |
-| `identity.account-deletion` | `5 * * * *` | borra las cuentas cuya baja venció | `AccountDeletionJob` |
-| `identity.retention` | `10 3 * * *` | borra códigos, ingresos y tokens vencidos | `IdentityRetentionJob` |
-| `invitations.expiry` | `15 * * * *` | vence las invitaciones | `InvitationExpiryJob` |
-| `invitations.retention` | `20 3 * * *` | borra las invitaciones viejas | `InvitationRetentionJob` |
+| `messaging.outbox-retention` | `30 3 * * *` | borra los envíos del outbox a los 30 días de terminados | `OutboxRetentionJob` |
+| `identity.account-deletion` | `5 * * * *` | borra las cuentas cuya baja venció y reemplaza las copias compartidas cuya retención terminó | `AccountDeletionJob` |
+| `identity.retention` | `10 3 * * *` | borra códigos, ingresos, tokens y comprobantes para cancelar una baja vencidos | `IdentityRetentionJob` |
+| `invitations.expiry` | `15 * * * *` | registra en la auditoría de cada organización, en cualquier estado, las invitaciones que vencieron | `InvitationExpiryJob` |
+| `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
 | `notifications.read-cleanup` | `25 * * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |

@@ -5,8 +5,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -299,17 +301,22 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         Assert.Equal(["Estado: Activo → De baja", "Roles en la empresa: Solo lectura, Ventas → "], Rows(entry));
     }
 
-    [Fact]
-    public async Task Revoking_an_invitation_leaves_one_entry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Revoking_an_invitation_leaves_one_entry(bool withAccount)
     {
         using var client = Client();
-        var company = await StageCompanyMemberAsync(client, "Auditoría revocar");
-        await InviteToCompanyAsync(client, company, "valentina.ruiz@example.test");
-        var invited = (await JsonAsync(client, "/api/users/paged?pageSize=50&search=valentina")).GetProperty("items")
-            .EnumerateArray().Single();
+        var company = await StageCompanyMemberAsync(client, "Auditoría revocar " + withAccount);
+        var email = Email.Create($"valentina-{Guid.NewGuid():N}@example.test").Value;
+        using var invitedClient = Client();
+        if (withAccount) await AccountJourney.RegisterAsync(factory, invitedClient, Ct, email);
+        await InviteToCompanyAsync(client, company, email.Value, await CreateOrganizationRoleAsync(client, "Recursos humanos"));
+        var invited = await InvitedAsync(client, email.Value);
         var before = await EntryIdsAsync(client);
 
-        // «Revocar invitación» de Usuarios: la persona invitada sale también de la organización y de sus empresas.
+        // «Revocar invitación» de Usuarios: la persona invitada pierde también sus roles y sus empresas y, sin cuenta, sale de la
+        // organización.
         using (var revoked = await client.DeleteAsync(
                    $"/api/users/invitations/{invited.GetProperty("invitationId").GetGuid():D}", Ct))
             Assert.True(revoked.StatusCode == HttpStatusCode.NoContent, await revoked.Content.ReadAsStringAsync(Ct));
@@ -375,18 +382,225 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         Assert.Equal(["Estado: Invitación pendiente → Invitación vencida"], Rows(entry));
     }
 
-    /// <summary>Deja la invitación vencida hace dos días, en segundos enteros, como si hubiera pasado el tiempo.</summary>
-    private async Task<DateTime> ExpireInvitationAsync(Guid tenantId, Guid invitationId)
+    /// <summary>
+    /// El registro horario todavía no pasó: quien cierra una invitación ya vencida deja antes su vencimiento, por el Sistema, con su
+    /// fecha y con las empresas que cerrarla le saca a la persona. El registro horario, después, no suma otra entrada.
+    /// </summary>
+    [Theory]
+    [InlineData("revoke")]
+    [InlineData("resend")]
+    [InlineData("remove")]
+    [InlineData("account")]
+    public async Task Closing_an_expired_invitation_records_first_its_expiry_with_its_companies(string action)
+    {
+        using var client = Client();
+        var company = await StageCompanyMemberAsync(client, "Auditoría cierre de vencida " + action);
+        var email = Email.Create($"carla-{Guid.NewGuid():N}@example.test").Value;
+        await InviteToCompanyAsync(client, company, email.Value);
+        var invited = await InvitedAsync(client, email.Value);
+        var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid());
+        var before = await EntryIdsAsync(client);
+
+        await CloseInvitationAsync(action, client, company.TenantId, invited, email);
+        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+
+        var entries = await NewEntriesAsync(client, before);
+        var expiry = Assert.Single(entries, IsExpiry);
+        Assert.Equal("Delta S.A.", expiry.GetProperty("whereText").GetString());
+        Assert.Equal("Sistema", expiry.GetProperty("actorText").GetString());
+        Assert.Equal(expiredAtUtc, expiry.GetProperty("occurredAtUtc").GetDateTime().ToUniversalTime());
+        Assert.Equal(["Estado: Invitación pendiente → Invitación vencida"], Rows(expiry));
+        // Cerrarla sigue a nombre de quien la cerró, con su propia entrada.
+        var closing = Assert.Single(entries, entry =>
+            entry.GetProperty("actionText").GetString() == "Cambió la invitación de ca•••@example.test");
+        Assert.Equal(action == "account" ? "System" : "User", closing.GetProperty("actorKind").GetString());
+        Assert.Equal(["Estado: Invitación pendiente → Invitación revocada"], Rows(closing));
+    }
+
+    /// <summary>
+    /// La persona revoca en el mismo momento en que corre el registro horario: gane quien gane, el vencimiento queda una sola vez y
+    /// con sus empresas, y la invitación queda revocada.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Revoking_while_the_hourly_run_records_the_expiry_leaves_it_once_with_its_companies(bool revokesFirst)
+    {
+        var tenantId = Guid.Empty;
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<AuditEntry>().Any(entry => entry.Entity.TenantId == tenantId));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var company = await StageCompanyMemberAsync(client, "Auditoría a la vez " + revokesFirst);
+        await InviteToCompanyAsync(client, company, "carla.bianchi@example.test");
+        var invited = await InvitedAsync(client, "carla");
+        var invitationId = invited.GetProperty("invitationId").GetGuid();
+        await ExpireInvitationAsync(company.TenantId, invitationId);
+        var before = await EntryIdsAsync(client);
+        tenantId = company.TenantId;
+
+        var (first, second) = await hold.RaceAsync<bool>(host.Services, revokesFirst ? RevokeAsync : RecordAsync,
+            revokesFirst ? RecordAsync : RevokeAsync, Ct);
+
+        Assert.True(await first);
+        Assert.True(await second);
+        // Lo que el registro haya dejado para después sale en la vuelta siguiente, sin repetirse.
+        Assert.True(await RecordAsync());
+        var entries = await NewEntriesAsync(client, before);
+        var expiry = Assert.Single(entries, IsExpiry);
+        Assert.Equal("Delta S.A.", expiry.GetProperty("whereText").GetString());
+        Assert.Equal("System", expiry.GetProperty("actorKind").GetString());
+        Assert.Single(entries, entry => entry.GetProperty("actionText").GetString() == "Cambió la invitación de ca•••@example.test");
+        Assert.Equal(2, entries.Length);
+
+        async Task<bool> RevokeAsync()
+        {
+            using var revoked = await client.DeleteAsync($"/api/users/invitations/{invitationId:D}", Ct);
+            return revoked.StatusCode == HttpStatusCode.NoContent;
+        }
+
+        async Task<bool> RecordAsync()
+        {
+            await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(host.Services).RunAsync(Ct);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// ADR 0062: a los 30 días de vencida, la invitación se borra y quien no tiene cuenta sale de Usuarios y de su empresa, como al
+    /// revocarla. La salida queda en la auditoría por el Sistema, y todas las entradas siguen nombrando a la persona.
+    /// </summary>
+    [Fact]
+    public async Task Purging_an_expired_invitation_leaves_the_exit_and_every_entry_keeps_naming_the_person()
+    {
+        using var client = Client();
+        var company = await StageCompanyMemberAsync(client, "Auditoría purga de vencida");
+        await InviteToCompanyAsync(client, company, "carla.bianchi@example.test");
+        var invited = await InvitedAsync(client, "carla");
+        var memberId = invited.GetProperty("memberId").GetGuid();
+        using (var saved = await client.PutAsJsonAsync($"/api/users/{memberId:D}", new
+        {
+            roleIds = Array.Empty<Guid>(),
+            companies = new[] { new { companyId = company.CompanyId, roleIds = new[] { company.ReadOnly, company.Purchases } } },
+            version = invited.GetProperty("version").GetUInt32(),
+        }, Ct))
+            Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
+        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        var before = await EntryIdsAsync(client);
+        var texts = await TextsAsync();
+        Assert.Contains("Invitó a ca•••@example.test", texts);
+        Assert.Contains("Cambió los roles de ca•••@example.test", texts);
+        Assert.Contains("Venció la invitación a ca•••@example.test", texts);
+
+        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
+
+        Assert.Equal(0, (await JsonAsync(client, "/api/users/paged?pageSize=50&search=carla")).GetProperty("totalCount").GetInt32());
+        using (var detail = await client.GetAsync($"/api/users/{memberId:D}", Ct))
+            Assert.Equal(HttpStatusCode.NotFound, detail.StatusCode);
+        // En la empresa tampoco queda una fila «De baja» sin nombre ni correo.
+        Assert.DoesNotContain((await JsonAsync(client, $"/api/companies/{company.CompanyId:D}/members/paged?pageSize=50"))
+            .GetProperty("items").EnumerateArray(), row => row.GetProperty("memberId").GetGuid() == memberId);
+        var exit = Assert.Single(await NewEntriesAsync(client, before));
+        Assert.Equal("Quitó a ca•••@example.test", exit.GetProperty("actionText").GetString());
+        Assert.Equal("Sistema", exit.GetProperty("actorText").GetString());
+        Assert.Equal(["Roles en la empresa: Compras, Solo lectura → "], Rows(exit));
+        string[] expected = ["Quitó a ca•••@example.test", .. texts];
+        Assert.Equal(expected, await TextsAsync());
+
+        async Task<string[]> TextsAsync() =>
+        [
+            .. (await JsonAsync(client, "/api/organization/audit?period=all&limit=50")).GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("actionText").GetString()!),
+        ];
+    }
+
+    /// <summary>
+    /// Quien tiene cuenta no sale de la organización: la purga deja por el Sistema lo que perdió, una entrada por cada empresa y otra
+    /// por sus roles de la organización.
+    /// </summary>
+    [Fact]
+    public async Task Purging_an_expired_invitation_of_someone_with_an_account_leaves_the_access_they_lost()
+    {
+        using var client = Client();
+        var company = await StageCompanyMemberAsync(client, "Auditoría purga con cuenta");
+        var email = Email.Create($"carla-{Guid.NewGuid():N}@example.test").Value;
+        using var invitedClient = Client();
+        await AccountJourney.RegisterAsync(factory, invitedClient, Ct, email);
+        await InviteToCompanyAsync(client, company, email.Value, await CreateOrganizationRoleAsync(client, "Recursos humanos"));
+        var invited = await InvitedAsync(client, email.Value);
+        await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
+        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        var before = await EntryIdsAsync(client);
+
+        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
+
+        var entries = await NewEntriesAsync(client, before);
+        Assert.All(entries, entry => Assert.Equal("Sistema", entry.GetProperty("actorText").GetString()));
+        Assert.Equal(
+            [
+                "Cambió el acceso de ca•••@example.test · Delta S.A. · Estado: Activo → De baja · Roles en la empresa: Solo lectura → ",
+                "Cambió los roles de ca•••@example.test · Toda la organización · Roles de la organización: Recursos humanos → Sin roles",
+            ],
+            entries.Select(entry => string.Join(" · ",
+                    [entry.GetProperty("actionText").GetString()!, entry.GetProperty("whereText").GetString()!, .. Rows(entry)]))
+                .Order(StringComparer.Ordinal));
+    }
+
+    private static bool IsExpiry(JsonElement entry) =>
+        entry.GetProperty("actionText").GetString() == "Venció la invitación a ca•••@example.test";
+
+    private static async Task<JsonElement> InvitedAsync(HttpClient client, string search) =>
+        Assert.Single((await JsonAsync(client, $"/api/users/paged?pageSize=50&search={Uri.EscapeDataString(search)}"))
+            .GetProperty("items").EnumerateArray());
+
+    /// <summary>Las cuatro formas de cerrar la invitación de alguien que no entró: por la Api o, la última, con la baja de su cuenta.</summary>
+    private async Task CloseInvitationAsync(string action, HttpClient client, Guid tenantId, JsonElement invited, Email email)
+    {
+        var invitationId = invited.GetProperty("invitationId").GetGuid();
+        if (action == "account")
+        {
+            // Se registró después de que la invitaran, sin aceptar, y borra su cuenta.
+            using var invitedClient = Client();
+            var account = await AccountJourney.RegisterAsync(factory, invitedClient, Ct, email);
+            await using var scope = factory.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var membership = Assert.Single(services.GetServices<IAccountDeletionParticipant>(),
+                candidate => candidate.GetType().Name == "MembershipDeletionParticipant");
+            var context = new AccountDeletionContext(account.UserId,
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, tenantId, TenantKind.Business);
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await membership.ExecuteAsync(context, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+            return;
+        }
+
+        using var response = action switch
+        {
+            "revoke" => await client.DeleteAsync($"/api/users/invitations/{invitationId:D}", Ct),
+            "resend" => await AccountJourney.PostAsync(client, $"/api/users/invitations/{invitationId:D}/resend", new { }, Ct),
+            _ => await client.DeleteAsync(
+                $"/api/users/{invited.GetProperty("memberId").GetGuid():D}?version={invited.GetProperty("version").GetUInt32()}", Ct),
+        };
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>Deja la invitación vencida hace esos días, en segundos enteros, como si hubiera pasado el tiempo.</summary>
+    private async Task<DateTime> ExpireInvitationAsync(Guid tenantId, Guid invitationId, int days = 2)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var expiredAtUtc = new DateTime(nowUtc.Ticks - nowUtc.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc)
-            .AddDays(-2);
+            .AddDays(-days);
         using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         Assert.Equal(1, await services.GetRequiredService<ApplicationDbContext>().Invitations
             .Where(invitation => invitation.Id == invitationId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.ExpiresAtUtc, expiredAtUtc), Ct));
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(invitation => invitation.IssuedAtUtc, expiredAtUtc.AddDays(-7))
+                .SetProperty(invitation => invitation.ExpiresAtUtc, expiredAtUtc), Ct));
         return expiredAtUtc;
     }
 
@@ -644,12 +858,12 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         Assert.True(added.StatusCode == HttpStatusCode.NoContent, await added.Content.ReadAsStringAsync(Ct));
     }
 
-    private static async Task InviteToCompanyAsync(HttpClient client, AuditedCompany company, string email)
+    private static async Task InviteToCompanyAsync(HttpClient client, AuditedCompany company, string email, params Guid[] roleIds)
     {
         using var invited = await AccountJourney.PostAsync(client, "/api/users/invitations", new
         {
             email,
-            roleIds = Array.Empty<Guid>(),
+            roleIds,
             companies = new[] { new { companyId = company.CompanyId, roleIds = new[] { company.ReadOnly } } },
         }, Ct);
         Assert.True(invited.StatusCode == HttpStatusCode.Created, await invited.Content.ReadAsStringAsync(Ct));

@@ -149,8 +149,11 @@ public sealed class AssistantSnapshotConcurrentDeletionTests
         async Task<AccountDeletionWork> ClaimAsync()
         {
             using var scope = host.Services.CreateScope();
-            var claimed = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(ct);
-            Assert.True(claimed.IsSuccess); Assert.NotNull(claimed.Value); return claimed.Value;
+            var deletions = scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
+            var claimed = await deletions.ClaimNextAsync(ct);
+            Assert.True(claimed.IsSuccess); Assert.NotNull(claimed.Value);
+            var planned = await deletions.PlanAsync(claimed.Value, ct);
+            Assert.True(planned.IsSuccess); return planned.Value;
         }
         async Task FinishAsync(AccountDeletionWork work)
         {
@@ -180,6 +183,7 @@ public sealed class AssistantSnapshotConcurrentDeletionTests
         public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<Error>>([]);
         public Task OnRequestedAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
         public Task OnCancelledAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([]);
         public async Task ExecuteAsync(AccountDeletionContext context, CancellationToken ct)
         {
             if (context.TenantId != tenant) return;

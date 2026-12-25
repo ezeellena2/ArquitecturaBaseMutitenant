@@ -100,7 +100,7 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
         Assert.Equal(OutboxStatus.Pending, (await context.OutboxMessages.AsNoTracking().SingleAsync(value => value.Id == id, Ct)).Status);
         await InTransactionAsync(async (provider, ct) =>
         {
-            (await provider.GetRequiredService<ApplicationDbContext>().OutboxMessages.SingleAsync(value => value.Id == id, ct)).Cancel();
+            (await provider.GetRequiredService<ApplicationDbContext>().OutboxMessages.SingleAsync(value => value.Id == id, ct)).Cancel(_clock.GetUtcNow().UtcDateTime);
         });
         observer.Fail = false;
         await Dispatch(first.ServiceProvider, observer).CompleteAsync(id, claim.LeaseId, OutboxDeliveryReceipt.Accepted("late"), Ct);

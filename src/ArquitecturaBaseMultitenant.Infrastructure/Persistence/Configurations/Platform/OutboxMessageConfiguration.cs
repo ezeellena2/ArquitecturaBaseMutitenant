@@ -34,7 +34,8 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
             .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo").HasFilter(StillToGo);
         builder.HasIndex(message => new { message.DiscardAfterUtc, message.Id })
             .HasDatabaseName("IX_OutboxMessages_Expiration").HasFilter(UnclaimedExpirable);
-        // La migración de retención (KAN-63) mantiene por SQL el índice parcial IX_OutboxMessages_Retention sobre COALESCE("SentAtUtc", "CreatedAtUtc").
+        // OutboxClosedRetentionIndex mantiene por SQL el índice parcial de la purga (KAN-63), IX_OutboxMessages_ClosedRetention: su primera
+        // columna es una expresión, la fecha desde la que cuenta el plazo (OutboxRetentionRepository), y EF no la modela.
     }
 
     private const string StillToGo = "\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL";

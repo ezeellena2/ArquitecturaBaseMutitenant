@@ -1,8 +1,14 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
@@ -15,10 +21,12 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity.Deletion;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Legal;
@@ -207,7 +215,7 @@ public sealed partial class AccountDeletionTests
         await setup.DeleteAsync();
         setup.Clock.Advance(TimeSpan.FromDays(1));
         var retention = Assert.Single(await setup.RetentionsAsync());
-        var work = new ConsumerDataRetentionWork(retention.Id, setup.Journey.PersonalId);
+        var work = new ConsumerDataRetentionRow(retention.Id, setup.Journey.PersonalId, retention.RetainUntilUtc);
         var locked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var holding = HoldRetentionAsync();
@@ -239,20 +247,149 @@ public sealed partial class AccountDeletionTests
         }
     }
 
-    [Fact]
-    public async Task Each_worker_run_replaces_at_most_one_hundred_expired_copies()
+    /// <summary>
+    /// Las retenciones se recorren en páginas de cien hasta terminarlas. El tope de cuentas por corrida no las corta, y uno más
+    /// grande que la página tampoco las frena.
+    /// </summary>
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(101, 100)]
+    [InlineData(101, 101)]
+    [InlineData(101, 10_000)]
+    public async Task Each_worker_run_replaces_every_expired_copy_whatever_the_account_batch_size(int copies, int batchSize)
     {
         await using var setup = await SharedDeletionSetup.CreateAsync(factory,
+            services => services.AddSingleton(Options.Create(new AccountDeletionOptions { BatchSize = batchSize })),
             new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
+        await setup.AddDealsAsync(copies);
+        await setup.DeleteAsync();
+        setup.Clock.Advance(TimeSpan.FromDays(1));
+
+        await setup.RunWorkerAsync();
+
+        var retentions = await setup.RetentionsAsync();
+        Assert.Equal(copies, retentions.Count);
+        Assert.All(retentions, row => Assert.NotNull(row.CopyReplacedAtUtc));
+    }
+
+    /// <summary>
+    /// Una copia que no se puede reemplazar se deshace sola: las demás siguen, también las de la página que viene, y ella se
+    /// intenta una vez por corrida.
+    /// </summary>
+    [Fact]
+    public async Task A_copy_that_reverts_is_tried_once_per_run_and_never_stops_the_others()
+    {
+        var failing = new FailingCopies();
+        await using var setup = await SharedDeletionSetup.CreateAsync(factory, services =>
+        {
+            services.RemoveAll<IConsumerCopyDeletion>();
+            services.AddScoped<IConsumerCopyDeletion>(provider =>
+                new FailingCopyDeletion(provider.GetRequiredService<EngagementCopyDeletion>(), failing));
+        }, new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
         await setup.AddDealsAsync(101);
         await setup.DeleteAsync();
         setup.Clock.Advance(TimeSpan.FromDays(1));
+        failing.EntityId = (await setup.RetentionsAsync())[0].EntityId;
+
         await setup.RunWorkerAsync();
-        var first = await setup.RetentionsAsync();
-        Assert.Equal(100, first.Count(row => row.CopyReplacedAtUtc is not null));
-        Assert.Single(first, row => row.CopyReplacedAtUtc is null);
+
+        Assert.Equal(1, failing.Attempts);
+        Assert.Equal(failing.EntityId, Assert.Single(await setup.RetentionsAsync(), row => row.CopyReplacedAtUtc is null).EntityId);
+        Assert.False((await setup.StoredDealAsync(failing.EntityId)).ConsumerCopyDeleted);
+        failing.EntityId = Guid.Empty;
         await setup.RunWorkerAsync();
-        Assert.Equal(101, (await setup.RetentionsAsync()).Count(row => row.CopyReplacedAtUtc is not null));
+        Assert.All(await setup.RetentionsAsync(), row => Assert.NotNull(row.CopyReplacedAtUtc));
+    }
+
+    /// <summary>
+    /// El reclamo de cuentas y las retenciones son dos trabajos: que uno falle no deja al otro sin correr, y la corrida figura fallida.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_that_fails_does_not_stop_the_expired_retentions_and_leaves_the_run_failed()
+    {
+        await using var setup = await SharedDeletionSetup.CreateAsync(factory,
+            new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
+        var id = await setup.AddDealAsync();
+        await setup.DeleteAsync();
+        setup.Clock.Advance(TimeSpan.FromDays(1));
+        await using var broken = setup.Factory.Host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IAccountDeletionRepository>();
+            services.AddScoped(_ => DispatchProxy.Create<IAccountDeletionRepository, BrokenClaims>());
+        }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ActivatorUtilities.CreateInstance<AccountDeletionJob>(broken.Services).RunAsync(Ct));
+
+        Assert.True((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
+        Assert.Equal(setup.Clock.GetUtcNow().UtcDateTime, Assert.Single(await setup.RetentionsAsync()).CopyReplacedAtUtc);
+    }
+
+    /// <summary>
+    /// Dos ingresos durante la misma baja dejan dos pruebas de cancelación. Cancelar con una revoca la otra, aunque la baja
+    /// siguiente se pida en el mismo instante. La que igual haya quedado, porque canceló una copia de la versión anterior, es de
+    /// antes del pedido vigente y tampoco sirve.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_proof_from_a_cancelled_deletion_cannot_cancel_the_next_one(bool survivesTheCancellation)
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(clock);
+        }));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        client.DefaultRequestHeaders.Authorization = null;
+        var tokens = host.Services.GetRequiredService<ISecureTokenGenerator>();
+        var (used, other) = (tokens.Generate(), tokens.Generate());
+        var issuedAtUtc = clock.GetUtcNow().UtcDateTime;
+        await RequestAsync();
+        await AddProofsAsync(used, other);
+        using (var cancelled = await CancelAsync(used)) Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        if (survivesTheCancellation)
+        {
+            await AddProofsAsync(other);
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await RequestAsync();
+        using var rejected = await CancelAsync(other);
+
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        using var problem = await rejected.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        Assert.Equal(AccountDeletionErrors.CancelProofInvalid.Code, problem!.RootElement.GetProperty("code").GetString());
+        await using var check = host.Services.CreateAsyncScope();
+        Assert.Equal(UserStatus.PendingDeletion,
+            (await check.ServiceProvider.GetRequiredService<IUserRepository>().GetByIdAsync(account.UserId, Ct))!.Status);
+
+        Task<HttpResponseMessage> CancelAsync(string proof) =>
+            AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = proof }, Ct);
+
+        Task RequestAsync() => InTransactionAsync(async (services, ct) => Assert.True((await services
+            .GetRequiredService<IUserRepository>().RequestDeletionAsync(account.UserId, "Prueba", clock.GetUtcNow().UtcDateTime, 30, ct)).IsSuccess));
+
+        Task AddProofsAsync(params string[] proofs) => InTransactionAsync(async (services, ct) =>
+        {
+            var tickets = services.GetRequiredService<IAccountDeletionCancelTicketRepository>();
+            foreach (var hash in proofs.Select(tokens.Hash))
+                if (await tickets.GetByHashAsync(hash, ct) is null)
+                    tickets.Add(AccountDeletionCancelTicket.Issue(account.UserId, hash, issuedAtUtc, "/connect/authorize?client_id=web&access=consumer"));
+        });
+
+        async Task InTransactionAsync(Func<IServiceProvider, CancellationToken, Task> work)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await work(scope.ServiceProvider, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
     }
 
     [Fact]
@@ -276,6 +413,28 @@ public sealed partial class AccountDeletionTests
     private sealed record SharedRetentionPolicy(Type EntityType, TimeSpan RetentionPeriod,
         string Reason = "Test.LegalRetention") : IRetainedOnConsumerDeletion;
 
+    private sealed class FailingCopies
+    {
+        internal Guid EntityId { get; set; }
+        internal int Attempts { get; set; }
+    }
+
+    private sealed class FailingCopyDeletion(IConsumerCopyDeletion real, FailingCopies failing) : IConsumerCopyDeletion
+    {
+        public Task ReplaceAsync(string entityTypeKey, Guid entityId, Guid consumerTenantId, Guid businessTenantId, CancellationToken cancellationToken)
+        {
+            if (entityId != failing.EntityId) return real.ReplaceAsync(entityTypeKey, entityId, consumerTenantId, businessTenantId, cancellationToken);
+            failing.Attempts++;
+            throw new InvalidOperationException("Simulated copy failure.");
+        }
+    }
+
+    public class BrokenClaims : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new InvalidOperationException("Simulated claim failure.");
+    }
+
     private sealed class SharedDeletionSetup(EngagementFactory engagement, EngagementJourney journey,
         FakeTimeProvider clock) : IAsyncDisposable
     {
@@ -284,7 +443,11 @@ public sealed partial class AccountDeletionTests
         internal EngagementJourney Journey => journey;
         internal FakeTimeProvider Clock => clock;
 
-        internal static async Task<SharedDeletionSetup> CreateAsync(ApiFactory database, params SharedRetentionPolicy[] policies)
+        internal static Task<SharedDeletionSetup> CreateAsync(ApiFactory database, params SharedRetentionPolicy[] policies) =>
+            CreateAsync(database, _ => { }, policies);
+
+        internal static async Task<SharedDeletionSetup> CreateAsync(ApiFactory database, Action<IServiceCollection> configure,
+            params SharedRetentionPolicy[] policies)
         {
             var now = database.Services.GetRequiredService<TimeProvider>().GetUtcNow();
             var clock = new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)));
@@ -295,6 +458,7 @@ public sealed partial class AccountDeletionTests
                     services.RemoveAll<TimeProvider>();
                     services.AddSingleton<TimeProvider>(clock);
                     foreach (var policy in policies) services.AddSingleton<IRetainedOnConsumerDeletion>(policy);
+                    configure(services);
                 },
             };
             try
@@ -401,7 +565,7 @@ public sealed partial class AccountDeletionTests
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        internal async Task ProcessRetentionAsync(ConsumerDataRetentionWork work)
+        internal async Task ProcessRetentionAsync(ConsumerDataRetentionRow work)
         {
             await using var scope = engagement.Services.CreateAsyncScope();
             Assert.True((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>()

@@ -62,5 +62,11 @@ internal sealed class IdentityRetentionService(
                     NowUtc(), IdentityRetentionPolicy.BatchSize, ct)),
                 CommitPolicy.OnSuccess, cancellationToken));
 
+    public Task<Result<int>> PurgeCancelTicketsAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, timeProvider, "PurgeCancelTickets", () =>
+            unitOfWork.ExecuteInTransactionAsync(async ct => Result.Success(await retention.DeleteExpiredCancelTicketsAsync(
+                    NowUtc(), IdentityRetentionPolicy.BatchSize, ct)),
+                CommitPolicy.OnSuccess, cancellationToken));
+
     private DateTime NowUtc() => timeProvider.GetUtcNow().UtcDateTime;
 }

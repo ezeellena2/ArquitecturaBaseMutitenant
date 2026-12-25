@@ -98,8 +98,9 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
                 .Select(invitation => new PendingInvitation(invitation.Id, invitation.MemberId,
                     invitation.Destination, invitation.ExpiresAtUtc,
                     // B6: el estado de entrega sale de la cola, por el mensaje que la lleva.
-                    context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
-                        .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()))
+                    InvitationDeliveryProjection.MessageStatus(invitation.OutboxMessageId,
+                        context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
+                            .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())))
                 .ToArrayAsync(cancellationToken))
             .GroupBy(item => item.MemberId)
             .ToDictionary(group => group.Key, group => group.First());
@@ -276,13 +277,17 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
             ? states.Where(row => row.State == state) : states;
     }
 
-    // Lee una sola vez lo que decide el estado y el orden, y le aplica la expresión del estado.
+    // Lee una sola vez lo que decide el estado y el orden, y le aplica la expresión del estado. Sin quien no entró y ya no tiene
+    // invitación, porque se revocó o se purgó: sin cuenta no tendría nombre ni correo, y con cuenta quedaría invitado para siempre.
+    // Usuarios tampoco lo muestra (OrganizationUserReader.ListedMembers).
     private IQueryable<StateRow> States(IQueryable<CompanyMembership> memberships, Guid tenantId) =>
-        MemberContactProjection.InSql(
+        InvitationDeliveryProjection.InSql(MemberContactProjection.InSql(
             from membership in memberships
             join member in context.Members.AsNoTracking()
                 on new { membership.TenantId, membership.MemberId } equals new { member.TenantId, MemberId = member.Id }
-            where member.TenantId == tenantId
+            where member.TenantId == tenantId && (member.Status != MemberStatus.Removed || member.UserId != null)
+                && (member.Status != MemberStatus.Invited || context.Invitations.Any(invitation => invitation.TenantId == tenantId
+                    && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending))
             select new StateInput
             {
                 MemberId = membership.MemberId,
@@ -300,10 +305,11 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
                 InvitationOutboxStatus = context.Invitations.Where(invitation => invitation.TenantId == tenantId
                         && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending)
                     .OrderByDescending(invitation => invitation.IssuedAtUtc)
-                    .Select(invitation => context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
-                        .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
+                    .Select(invitation => InvitationDeliveryProjection.MessageStatus(invitation.OutboxMessageId,
+                        context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
+                            .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()))
                     .FirstOrDefault(),
-            })
+            }))
         .Select(WithState);
 
     private async Task<MemberProjection[]> ProjectAsync(Guid tenantId, Guid companyId, Guid[] memberIds,

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace ArquitecturaBaseMultitenant.Application.Configuration.Security;
 
 /// <summary>
-/// El proceso de bajas vencidas (E9), en AccountDeletion: hasta 100 cuentas por corrida recurrente, como siempre.
+/// El proceso de bajas vencidas (E9), en AccountDeletion: el tope de cuentas de cada corrida. Las retenciones vencidas no lo usan.
 /// </summary>
 public sealed class AccountDeletionOptions
 {

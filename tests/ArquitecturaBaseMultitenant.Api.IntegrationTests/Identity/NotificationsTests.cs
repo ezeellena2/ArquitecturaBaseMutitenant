@@ -276,7 +276,7 @@ public sealed class NotificationsTests(ApiFactory factory)
             Assert.True(user.RequestDeletion("Prueba de baja", nowUtc.AddDays(-31), 30).IsSuccess);
         });
         var cleaned = -1;
-        race.Arm(leaving.UserId, async () =>
+        race.Arm("NotificationReads", leaving.UserId, async () =>
         {
             await using var scope = host.Services.CreateAsyncScope();
             var cleanup = await scope.ServiceProvider.GetRequiredService<INotificationService>().CleanupExpiredReadsAsync(Ct);
@@ -389,47 +389,6 @@ public sealed class NotificationsTests(ApiFactory factory)
         // La comprobación de la marca (un EXISTS con la cuenta), no la lista de la campana.
         private bool IsCheck(DbCommand command) => _userId is { } userId
             && command.CommandText.Contains("EXISTS", StringComparison.Ordinal)
-            && command.CommandText.Contains("\"NotificationReads\"", StringComparison.Ordinal)
-            && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is Guid value && value == userId);
-    }
-
-    /// <summary>
-    /// Corre la limpieza una vez en el medio de la baja de la cuenta armada: después de que la baja lee sus lecturas para
-    /// borrarlas, o justo antes de que las borre por condición, lo que haga primero.
-    /// </summary>
-    private sealed class CleanupRace : DbCommandInterceptor
-    {
-        private Guid? _userId;
-        private Func<Task>? _during;
-
-        public void Arm(Guid userId, Func<Task> during)
-        {
-            _userId = userId;
-            _during = during;
-        }
-
-        public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
-            DbDataReader result, CancellationToken cancellationToken = default)
-        {
-            if (command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && IsDeletion(command))
-                await RunOnceAsync();
-            return result;
-        }
-
-        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (IsDeletion(command)) await RunOnceAsync();
-            return result;
-        }
-
-        private async Task RunOnceAsync()
-        {
-            if (Interlocked.Exchange(ref _during, null) is { } during) await during();
-        }
-
-        // Lo que hace la baja con las lecturas de la cuenta; la limpieza filtra por fecha, sin la cuenta.
-        private bool IsDeletion(DbCommand command) => _userId is { } userId
             && command.CommandText.Contains("\"NotificationReads\"", StringComparison.Ordinal)
             && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is Guid value && value == userId);
     }

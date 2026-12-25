@@ -6,6 +6,6 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 /// <summary>Bloquea y relee una retención vencida dentro de la transacción del servicio.</summary>
 public interface IConsumerDataRetentionRepository
 {
-    Task<ConsumerDataRetention?> GetForProcessingAsync(ConsumerDataRetentionWork work, DateTime nowUtc,
+    Task<ConsumerDataRetention?> GetForProcessingAsync(ConsumerDataRetentionRow expired, DateTime nowUtc,
         CancellationToken cancellationToken);
 }

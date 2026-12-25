@@ -1,26 +1,31 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 
+/// <summary>
+/// Elige, bloquea y borra con la misma fecha y las mismas condiciones, que repiten <c>platform.purge_outbox_messages</c> y el
+/// índice <c>IX_OutboxMessages_ClosedRetention</c>: la fecha sale de <c>closed</c> y cambia en los cuatro lugares a la vez.
+/// </summary>
 internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : IOutboxRetentionRepository
 {
-    public async Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
+    public async Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, RetentionCursor? after, int limit,
         CancellationToken cancellationToken)
     {
-        var excluded = excludedIds.ToArray();
+        var (afterAtUtc, afterId) = IdentityRetentionRepository.Start(after);
         var rows = await context.Database.SqlQuery<OutboxRetentionRow>($"""
-            SELECT o."Id", o."Channel", o."Status", o."LastErrorCode", o."TenantId",
-                   COALESCE(o."SentAtUtc", o."CreatedAtUtc") AS "SentOrCreatedAtUtc"
+            SELECT o."Id", o."Channel", o."Status", o."LastErrorCode", o."TenantId", closed."AtUtc" AS "ClosedAtUtc"
             FROM platform."OutboxMessages" o
+            CROSS JOIN LATERAL (SELECT COALESCE(o."ClosedAtUtc", o."SentAtUtc", GREATEST(o."CreatedAtUtc", o."DiscardAfterUtc")) AS "AtUtc") closed
             WHERE (o."Status" IN ('Sent', 'Cancelled', 'Uncertain') OR (o."Status" = 'Failed' AND o."NextAttemptAtUtc" IS NULL))
               AND o."LeaseId" IS NULL
-              AND COALESCE(o."SentAtUtc", o."CreatedAtUtc") < {cutoffUtc}
-              AND NOT (o."Id" = ANY({excluded}))
+              AND closed."AtUtc" < {cutoffUtc} AND (closed."AtUtc", o."Id") > ({afterAtUtc}, {afterId})
               AND NOT EXISTS (
                   SELECT 1 FROM identity."LoginInvitations" li
                   WHERE li."OutboxMessageId" = o."Id"
@@ -31,7 +36,7 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
                     AND u."Status" = 'Active'
                     AND u."OperatorInvitationExpiresAtUtc" IS NOT NULL
               )
-            ORDER BY COALESCE(o."SentAtUtc", o."CreatedAtUtc"), o."Id"
+            ORDER BY closed."AtUtc", o."Id"
             LIMIT {limit}
             """).ToArrayAsync(cancellationToken);
         return [.. rows.Select(Map)];
@@ -44,13 +49,13 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
         if (ids.Count == 0) return [];
         var idArray = ids.ToArray();
         var rows = await context.Database.SqlQuery<OutboxRetentionRow>($"""
-            SELECT o."Id", o."Channel", o."Status", o."LastErrorCode", o."TenantId",
-                   COALESCE(o."SentAtUtc", o."CreatedAtUtc") AS "SentOrCreatedAtUtc"
+            SELECT o."Id", o."Channel", o."Status", o."LastErrorCode", o."TenantId", closed."AtUtc" AS "ClosedAtUtc"
             FROM platform."OutboxMessages" o
+            CROSS JOIN LATERAL (SELECT COALESCE(o."ClosedAtUtc", o."SentAtUtc", GREATEST(o."CreatedAtUtc", o."DiscardAfterUtc")) AS "AtUtc") closed
             WHERE o."Id" = ANY({idArray})
               AND (o."Status" IN ('Sent', 'Cancelled', 'Uncertain') OR (o."Status" = 'Failed' AND o."NextAttemptAtUtc" IS NULL))
               AND o."LeaseId" IS NULL
-              AND COALESCE(o."SentAtUtc", o."CreatedAtUtc") < {cutoffUtc}
+              AND closed."AtUtc" < {cutoffUtc}
               AND NOT EXISTS (
                   SELECT 1 FROM identity."LoginInvitations" li
                   WHERE li."OutboxMessageId" = o."Id"
@@ -79,7 +84,7 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
     }
 
     private static OutboxRetentionItem Map(OutboxRetentionRow row) =>
-        new(row.Id, row.Channel, Enum.Parse<OutboxStatus>(row.Status), row.LastErrorCode, row.TenantId, row.SentOrCreatedAtUtc);
+        new(row.Id, row.Channel, Enum.Parse<OutboxStatus>(row.Status), row.LastErrorCode, row.TenantId, row.ClosedAtUtc);
 
     private sealed record OutboxRetentionRow(
         Guid Id,
@@ -87,5 +92,5 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
         string Status,
         string? LastErrorCode,
         Guid? TenantId,
-        DateTime SentOrCreatedAtUtc);
+        DateTime ClosedAtUtc);
 }

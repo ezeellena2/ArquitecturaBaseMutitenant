@@ -42,6 +42,11 @@ public interface IWhatsAppChatRepository
     Task<IReadOnlyList<WhatsAppChatMessage>> ListAuthoredByAsync(Guid userId, CancellationToken ct);
 
     Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct);
+    /// <summary>
+    /// Las organizaciones con una ubicación o una tarjeta que mandó la cuenta, en un mensaje o en un formulario abierto, en todos los
+    /// alcances (función de la base). La retención vacía cada uno por su lado, así que ninguno cubre al otro.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithLocationsAsync(Guid userId, CancellationToken ct);
     void Add(WhatsAppChat chat);
     void Add(WhatsAppChatModeChange change);
     void Add(WhatsAppChatMessage message);

@@ -108,6 +108,19 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         var expirySingle = probe.Disarm();
         Assert.Equal([dueExpiryTenant], expirySingle.EnteredTenants);
         Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, dueExpiryTenant, expiredInvitationId));
+        // La tanda vino incompleta: no hay una segunda vuelta que solo confirme que no queda nada.
+        Assert.Single(expirySingle.Commands, IsExpiryListing);
+
+        // El vencimiento se registra también en una organización cerrada (trabajo 4), y sigue entrando solo a la que lo tiene.
+        var closedTenant = businessTenants[7];
+        var expiredInClosedId = await SeedDuePendingInvitationAsync(host.Services, closedTenant, ownerUserId, nowUtc);
+        await CloseAsync(host.Services, closedTenant);
+
+        probe.Arm();
+        await RunJobAsync<InvitationExpiryJob>(host);
+        var expiryClosed = probe.Disarm();
+        Assert.Equal([closedTenant], expiryClosed.EnteredTenants);
+        Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, closedTenant, expiredInClosedId));
 
         var dueRetentionTenant = businessTenants[15];
         var (olderClosedId, newerClosedId) = await SeedPurgeableAndLatestClosedInvitationsAsync(
@@ -119,6 +132,25 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         Assert.Equal([dueRetentionTenant], retentionSingle.EnteredTenants);
         Assert.False(await InvitationExistsAsync(host.Services, dueRetentionTenant, olderClosedId));
         Assert.True(await InvitationExistsAsync(host.Services, dueRetentionTenant, newerClosedId));
+
+        // La que venció sin aceptarse se purga a los 30 días de vencida (trabajo 5): hace entrar a su organización. La del Dueño que
+        // Plataforma invitó no, mientras la organización siga abierta, ni la que todavía no está en la auditoría.
+        var expiredTenant = businessTenants[18];
+        var expiredLongAgoId = await SeedDuePendingInvitationAsync(host.Services, expiredTenant, ownerUserId, nowUtc.AddDays(-30));
+        var pendingOwnerTenant = businessTenants[19];
+        var pendingOwnerId = await SeedDuePendingInvitationAsync(host.Services, pendingOwnerTenant, ownerUserId, nowUtc.AddDays(-30));
+        await AddPendingOwnerAsync(host.Services, pendingOwnerTenant, pendingOwnerId);
+        await RunJobAsync<InvitationExpiryJob>(host);
+        var unrecordedTenant = businessTenants[20];
+        var unrecordedId = await SeedDuePendingInvitationAsync(host.Services, unrecordedTenant, ownerUserId, nowUtc.AddDays(-30));
+
+        probe.Arm();
+        await RunJobAsync<InvitationRetentionJob>(host);
+        var expiredPurge = probe.Disarm();
+        Assert.Equal([expiredTenant], expiredPurge.EnteredTenants);
+        Assert.False(await InvitationExistsAsync(host.Services, expiredTenant, expiredLongAgoId));
+        Assert.True(await InvitationExistsAsync(host.Services, pendingOwnerTenant, pendingOwnerId));
+        Assert.True(await InvitationExistsAsync(host.Services, unrecordedTenant, unrecordedId));
 
         var moduleChecks = new List<Func<Task>>();
         AssertAssistantDiscovery(host, probe, ownerUserId, businessTenants, personalTenants, nowUtc, moduleChecks);
@@ -204,6 +236,34 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
             probe.Entered(tenantId);
             return inner.Enter(tenantId, kind);
         }
+    }
+
+    /// <summary>La lista de una tanda del vencimiento: va por fecha y con tope.</summary>
+    private static bool IsExpiryListing(string sql) => sql.Contains("\"ExpiryRecordedAtUtc\" IS NULL", StringComparison.Ordinal)
+        && sql.Contains("\"ExpiresAtUtc\"", StringComparison.Ordinal) && sql.Contains("LIMIT", StringComparison.Ordinal);
+
+    private static async Task CloseAsync(IServiceProvider services, Guid tenantId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var closed = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var tenant = (await scope.ServiceProvider.GetRequiredService<ITenantRepository>().GetByIdAsync(tenantId, ct))!;
+            Assert.True(tenant.Suspend().IsSuccess);
+            return tenant.Close();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(closed.IsSuccess);
+    }
+
+    private static async Task AddPendingOwnerAsync(IServiceProvider services, Guid tenantId, Guid invitationId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(__ =>
+        {
+            scope.ServiceProvider.GetRequiredService<IPendingTenantOwnerRepository>()
+                .Add(tenantId, invitationId, Email.Create("dueno-pendiente@example.test").Value);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
     }
 
     internal static async Task RunJobAsync<TJob>(WebApplicationFactory<Program> host) where TJob : IScheduledJob

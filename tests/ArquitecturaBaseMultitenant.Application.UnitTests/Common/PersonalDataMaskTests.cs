@@ -1,5 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Invitations;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Common;
 
@@ -47,6 +50,16 @@ public sealed class PersonalDataMaskTests
     public void Phone_shows_only_the_last_four_digits(string phone, string masked)
     {
         Assert.Equal(masked, PersonalDataMask.Phone(phone));
+    }
+
+    [Fact]
+    public void An_invitation_is_masked_by_its_email_or_its_phone_and_fits_where_the_member_keeps_it()
+    {
+        Assert.Equal("ca•••@example.test", PersonalDataMask.Invitation(Email.Create("carla@example.test").Value));
+        Assert.Equal("•••• 4521", PersonalDataMask.Invitation(InvitationIdentity.ForPhone(PhoneNumber.Create("+5491143214521").Value)));
+
+        var longest = Email.Create("a@" + string.Join('.', Enumerable.Repeat(new string('d', 62), 4))).Value;
+        Assert.InRange(PersonalDataMask.Invitation(longest).Length, longest.DisplayValue.Length + 1, TextLimits.MaskedContact);
     }
 
     [Theory]

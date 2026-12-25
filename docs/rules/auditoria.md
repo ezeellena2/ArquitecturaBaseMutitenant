@@ -5,7 +5,7 @@
 ## Cómo se hace
 1. La entidad implementa `IAuditable` (y `ISoftDeletable` si se borra lógicamente). Nada más: `AuditableEntityInterceptor` completa las marcas y `AuditTrailInterceptor`, el diff.
 2. Un dato sensible (un token, un hash) o un valor técnico que maneja el servidor (la `Position` de una opción de catálogo) lleva `[NotAudited]`: sale del diff, pero la fila igual recibe `ModifiedAtUtc` y `ModifiedBy`.
-3. Un hecho que no es un cambio de entidad (una exportación, reenviar una invitación) va con `IAuditLog.Record(action, entityType, entityId, data)` **dentro** del límite, con su fecha real (`occurredAtUtc`) si pasó antes.
+3. Un hecho que no es un cambio de entidad (una exportación, reenviar una invitación) va con `IAuditLog.Record(action, entityType, entityId, data)` **dentro** del límite, con su fecha real (`occurredAtUtc`) si pasó antes y a nombre del Sistema (`bySystem`) si pasó solo, aunque lo registre el pedido de una persona.
 4. Una acción de un operador sobre una organización: `PlatformActionGuard` exige el motivo y registra el `SecurityEvent` **antes** de `Enter`.
 5. Los textos: la acción, con `AuditAction.<código>` en `Audit.resx`; el «Qué», con `AuditSummary.<Entidad>.<variante>`, después `.<acción>` y después `AuditSummary.<Entidad>` (`AuditTexts.Summary`).
 
@@ -38,6 +38,7 @@
 ## Lo verifica
 - `AuditTrailTests` (E2): las entradas y el diff al crear o editar, con los datos sensibles ocultos y sin lo `[NotAudited]`.
 - `AuditTrailRlsTests` (E2): la política RLS de las contrapartes y el rollback junto con el caso de uso.
+- `OrganizationAuditTests` (E6): un vencimiento que registra el pedido de una persona queda a nombre del Sistema, con la fecha en que pasó, y su cierre, a nombre de quien lo pidió.
 - `WhatsAppPhoneLinkObserverTests` (E8): al retirar el teléfono se comprueban el rollback y el historial de ambas partes sin el texto del mensaje.
 - `TenantColumnsImmutabilityTests` (E2): ni la aplicación ni el dueño de la tabla pueden cambiar o borrar un `AuditEntry`.
 - `RuntimeRoleTableGrantsTests` (E12): `mt_app` no tiene `UPDATE` ni `DELETE` sobre ninguna tabla de solo agregar.

@@ -1,7 +1,9 @@
+using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -11,7 +13,9 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -39,17 +43,17 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         foreach (var item in oldSentBatch) item.MarkSent(nowUtc.AddDays(-34));
 
         var oldCancelled = EnqueueTest("email", "old-cancelled", nowUtc.AddDays(-31));
-        Assert.True(oldCancelled.TryWithdraw());
+        Assert.True(oldCancelled.TryWithdraw(nowUtc.AddDays(-31)));
 
         var oldUncertain = EnqueueTest("email", "old-uncertain", nowUtc.AddDays(-31));
         var oldFailedTerminal = EnqueueTest("email", "old-failed-terminal", nowUtc.AddDays(-31));
 
-        // Creada hace 40 días pero enviada hace 29 días: COALESCE(SentAtUtc, CreatedAtUtc) la conserva.
+        // Creada hace 40 días pero enviada hace 29: todavía no cumple el plazo.
         var createdOldSentRecent = EnqueueTest("email", "sent-recent", nowUtc.AddDays(-40));
         createdOldSentRecent.MarkSent(nowUtc.AddDays(-29));
 
         var recentCancelled = EnqueueTest("email", "recent-cancelled", nowUtc.AddDays(-29));
-        Assert.True(recentCancelled.TryWithdraw());
+        Assert.True(recentCancelled.TryWithdraw(nowUtc.AddDays(-29)));
 
         var oldPending = EnqueueTest("email", "old-pending", nowUtc.AddDays(-60));
         var oldRetriableFailed = EnqueueTest("email", "old-retriable", nowUtc.AddDays(-60));
@@ -69,10 +73,11 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.ExecuteSqlAsync($"""
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Uncertain', "NextAttemptAtUtc" = NULL, "LeaseId" = NULL
+                SET "Status" = 'Uncertain', "NextAttemptAtUtc" = NULL, "LeaseId" = NULL, "ClosedAtUtc" = {nowUtc.AddDays(-31)}
                 WHERE "Id" = {oldUncertain.Id};
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = 'Delivery.Rejected', "LeaseId" = NULL
+                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = 'Delivery.Rejected', "LeaseId" = NULL,
+                    "ClosedAtUtc" = {nowUtc.AddDays(-31)}
                 WHERE "Id" = {oldFailedTerminal.Id};
                 UPDATE platform."OutboxMessages"
                 SET "Status" = 'Failed', "NextAttemptAtUtc" = {nowUtc.AddMinutes(5)}, "LastErrorCode" = 'Temp', "LeaseId" = NULL
@@ -87,9 +92,10 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var service = scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>();
-            var plan = await service.PlanExpiredBatchAsync([], Ct);
+            var plan = await service.PlanExpiredBatchAsync(null, Ct);
             Assert.True(plan.IsSuccess);
             Assert.Equal(100, plan.Value.Items.Count);
+            Assert.Equal(new RetentionCursor(plan.Value.Items[^1].ClosedAtUtc, plan.Value.Items[^1].Id), plan.Value.Next);
         }
 
         var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
@@ -105,6 +111,65 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         Assert.Equal(0, await readDb.OutboxMessages.AsNoTracking().CountAsync(x => mustBeDeleted.Contains(x.Id), Ct));
         var survivors = await readDb.OutboxMessages.AsNoTracking().Where(x => mustSurvive.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(Ct);
         Assert.Equal(mustSurvive.Order(), survivors.Order());
+    }
+
+    /// <summary>
+    /// Los 30 días cuentan desde el cierre: lo que quedó «Sin confirmar» o falló hace poco no se purga porque se encoló hace más.
+    /// Lo que cerró una versión anterior no guarda esa hora y cuenta desde el envío o, sin envío, desde lo último entre el alta y
+    /// el vencimiento. La selección, el bloqueo y el borrado dicen lo mismo.
+    /// </summary>
+    [Fact]
+    public async Task The_thirty_days_count_from_when_a_message_closed_and_not_from_when_it_was_enqueued()
+    {
+        await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var createdAtUtc = nowUtc.AddDays(-40);
+        var lateUncertain = Uncertain(Enqueue(createdAtUtc.AddDays(1)), nowUtc.AddDays(-5));
+        var oldUncertain = Uncertain(Enqueue(createdAtUtc.AddDays(1)), nowUtc.AddDays(-31));
+        var legacyLate = Enqueue(nowUtc.AddDays(-5));
+        var legacyOld = Enqueue(nowUtc.AddDays(-35));
+        var legacySent = Sent(Enqueue(nowUtc.AddDays(5)), nowUtc.AddDays(-31));
+        Guid[] legacy = [legacyLate.Id, legacyOld.Id, legacySent.Id];
+        Guid[] kept = [lateUncertain.Id, legacyLate.Id];
+        Guid[] expired = [oldUncertain.Id, legacyOld.Id, legacySent.Id];
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(lateUncertain, oldUncertain, legacyLate, legacyOld, legacySent);
+            return Task.CompletedTask;
+        }, Ct);
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE platform."OutboxMessages" SET "ClosedAtUtc" = NULL,
+                    "Status" = CASE WHEN "SentAtUtc" IS NULL THEN 'Uncertain' ELSE "Status" END, "NextAttemptAtUtc" = NULL
+                WHERE "Id" = ANY({legacy})
+                """, Ct);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var retention = scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>();
+            Assert.Equal(0, (await retention.PurgeBatchAsync(kept, Ct)).Value);
+            Assert.Equal(0, await PurgeFunctionAsync(kept, nowUtc.AddDays(-30)));
+        }
+        Assert.True(await ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services).PurgeOnceAsync(Ct) >= expired.Length);
+
+        await using var check = host.Services.CreateAsyncScope();
+        Guid[] all = [.. kept, .. expired];
+        var left = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .Where(row => all.Contains(row.Id)).ToDictionaryAsync(row => row.Id, Ct);
+        Assert.Equal(kept.Order(), left.Keys.Order());
+        // Conservarlo no es reintentarlo: lo que no se sabe si salió no vuelve a la cola.
+        Assert.All(left.Values, row => Assert.Equal((OutboxStatus.Uncertain, (DateTime?)null), (row.Status, row.NextAttemptAtUtc)));
+
+        OutboxMessage Enqueue(DateTime discardAfterUtc) =>
+            OutboxMessage.Enqueue("email", "closing", createdAtUtc, discardAfterUtc: discardAfterUtc);
+
+        static OutboxMessage Uncertain(OutboxMessage message, DateTime closedAtUtc)
+        {
+            var lease = Guid.NewGuid();
+            Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, message.CreatedAtUtc, TimeSpan.FromMinutes(1), 3));
+            Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Uncertain, null, "Email.Smtp.Timeout", closedAtUtc, TimeSpan.FromSeconds(30), 3));
+            return message;
+        }
     }
 
     [Fact]
@@ -148,7 +213,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.ExecuteSqlAsync($"""
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = 'Bounce'
+                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = 'Bounce', "ClosedAtUtc" = {oldAtUtc}
                 WHERE "Id" = ANY({new[] { orgOutbox.Id, opOutbox.Id }});
                 UPDATE identity."AspNetUsers"
                 SET "OperatorInvitationOutboxMessageId" = {opOutbox.Id}
@@ -262,8 +327,12 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     public async Task An_organization_that_cannot_consolidate_retains_only_its_rows_and_does_not_hold_back_the_next_batch()
     {
         var participant = new OrganizationRowsParticipant { FailingOrganizationId = Guid.CreateVersion7(), WorkingOrganizationId = Guid.CreateVersion7() };
-        await using var host = fixture.Factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<IOutboxRetentionParticipant>(participant)));
+        var sent = new LargestIdList();
+        await using var host = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IOutboxRetentionParticipant>(participant);
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sent));
+        }));
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
         // Las de la organización que falla son las más viejas y llenan el primer lote entero, y algunas más.
@@ -284,6 +353,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
 
         var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
         Assert.True(await worker.PurgeOnceAsync(Ct) >= working.Length + platform.Length);
+        // Lo retenido queda atrás del cursor: ninguna consulta de la vuelta lleva más ids que los de un lote.
+        Assert.InRange(sent.Largest, 1, 100);
 
         Guid[] failingIds = [.. failing.Select(row => row.Id)];
         Guid[] othersIds = [.. working.Select(row => row.Id), .. platform.Select(row => row.Id)];
@@ -334,7 +405,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             await using var scope = host.Services.CreateAsyncScope();
             var purged = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
                 .PurgeBatchAsync([locked.Id, free.Id], Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
-            Assert.Equal([free.Id], purged.Value);
+            Assert.Equal(1, purged.Value);
             await lockTransaction.RollbackAsync(Ct);
         }
 
@@ -345,7 +416,38 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
                 .Where(row => row.Id == locked.Id || row.Id == free.Id).Select(row => row.Id).ToArrayAsync(Ct));
         }
         await using var retry = host.Services.CreateAsyncScope();
-        Assert.Equal([locked.Id], (await retry.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([locked.Id], Ct)).Value);
+        Assert.Equal(1, (await retry.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([locked.Id], Ct)).Value);
+    }
+
+    /// <summary>
+    /// Entre el bloqueo del lote y el borrado puede aparecer una invitación que usa un envío: la función no lo borra, y la purga
+    /// informa solo lo que de verdad borró.
+    /// </summary>
+    [Fact]
+    public async Task The_purge_reports_only_what_the_retention_function_really_deleted()
+    {
+        var late = new LateOperatorInvitation(fixture.Factory.AdminConnectionString);
+        await using var host = fixture.Factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IOutboxRetentionParticipant>(late)));
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var needed = Sent(EnqueueTest("email", "needed", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        var free = Sent(EnqueueTest("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            var invited = ApplicationUser.Create("Operadora", "es-AR", "America/Argentina/Buenos_Aires").Value;
+            invited.InvitePlatformOperator(nowUtc.AddDays(7));
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.Users.Add(invited);
+            db.OutboxMessages.AddRange(needed, free);
+            (late.AccountId, late.MessageId) = (invited.Id, needed.Id);
+            return Task.CompletedTask;
+        }, Ct);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var purged = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([needed.Id, free.Id], Ct);
+
+        Assert.Equal(1, purged.Value);
+        Assert.Equal((1, 0), (await CountAsync(host.Services, [needed.Id]), await CountAsync(host.Services, [free.Id])));
     }
 
     [Fact]
@@ -415,12 +517,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }
         // La función de la retención vuelve a exigir sus condiciones: aunque se le pida con un corte en el futuro, no borra lo
         // que la cola todavía tiene que mandar.
-        await using (var purge = new NpgsqlCommand("SELECT platform.purge_outbox_messages(@ids, @cutoff)", connection))
-        {
-            purge.Parameters.AddWithValue("ids", new[] { pending.Id, sent.Id });
-            purge.Parameters.AddWithValue("cutoff", nowUtc.AddDays(1));
-            Assert.Equal(1, await purge.ExecuteScalarAsync(Ct));
-        }
+        Assert.Equal(1, await PurgeFunctionAsync([pending.Id, sent.Id], nowUtc.AddDays(1)));
         Assert.Equal((1, 0), (await CountAsync(host.Services, [pending.Id]), await CountAsync(host.Services, [sent.Id])));
     }
 
@@ -483,9 +580,9 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     /// <summary>La retención de siempre, salvo los primeros planes, que devuelven una falla (por ejemplo, la base no respondió).</summary>
     private sealed class FailingPlanRetentionService(IOutboxRetentionService inner, FailingPlans failures) : IOutboxRetentionService
     {
-        public Task<Result<OutboxRetentionPlan>> PlanExpiredBatchAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken cancellationToken)
+        public Task<Result<OutboxRetentionPlan>> PlanExpiredBatchAsync(RetentionCursor? after, CancellationToken cancellationToken)
         {
-            if (failures.Remaining <= 0) return inner.PlanExpiredBatchAsync(excludedIds, cancellationToken);
+            if (failures.Remaining <= 0) return inner.PlanExpiredBatchAsync(after, cancellationToken);
             failures.Remaining--;
             return Task.FromResult(Result.Failure<OutboxRetentionPlan>(Error.Failure("Test.OutboxRetention.Unavailable", "Simulated failure.")));
         }
@@ -493,7 +590,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         public Task<Result> ConsolidateOrganizationBatchAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> items,
             CancellationToken cancellationToken) => inner.ConsolidateOrganizationBatchAsync(organizationId, items, cancellationToken);
 
-        public Task<Result<IReadOnlyList<Guid>>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        public Task<Result<int>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
             inner.PurgeBatchAsync(ids, cancellationToken);
     }
 
@@ -501,6 +598,17 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     {
         message.MarkSent(sentAtUtc);
         return message;
+    }
+
+    /// <summary>La función con el rol de la Api, que es lo único con lo que puede borrar de la cola.</summary>
+    private async Task<int> PurgeFunctionAsync(Guid[] ids, DateTime cutoffUtc)
+    {
+        await using var connection = new NpgsqlConnection(fixture.Factory.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var purge = new NpgsqlCommand("SELECT platform.purge_outbox_messages(@ids, @cutoff)", connection);
+        purge.Parameters.AddWithValue("ids", ids);
+        purge.Parameters.AddWithValue("cutoff", cutoffUtc);
+        return (int)(await purge.ExecuteScalarAsync(Ct))!;
     }
 
     private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)
@@ -539,6 +647,46 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }
 
         public Task ConsolidateGlobalAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    /// <summary>La lista de ids más larga que viajó en una consulta sobre la cola.</summary>
+    private sealed class LargestIdList : DbCommandInterceptor
+    {
+        public int Largest { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("OutboxMessages", StringComparison.Ordinal))
+                Largest = command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).OfType<Guid[]>()
+                    .Select(ids => ids.Length).Append(Largest).Max();
+            return new(result);
+        }
+    }
+
+    /// <summary>Mientras la purga consolida, con el lote ya bloqueado, otra copia anota que una invitación usa uno de los envíos.</summary>
+    private sealed class LateOperatorInvitation(string connectionString) : IOutboxRetentionParticipant
+    {
+        public Guid AccountId { get; set; }
+        public Guid MessageId { get; set; }
+
+        public Task<IReadOnlyList<OutboxRetentionOrganization>> ResolveOrganizationsAsync(IReadOnlyList<OutboxRetentionItem> batch,
+            CancellationToken ct) => Task.FromResult<IReadOnlyList<OutboxRetentionOrganization>>([]);
+
+        public Task ConsolidateOrganizationAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) =>
+            Task.CompletedTask;
+
+        public async Task ConsolidateGlobalAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct)
+        {
+            await using var connection = new NpgsqlConnection(connectionString);
+            await connection.OpenAsync(ct);
+            await using var attach = new NpgsqlCommand("""
+                UPDATE identity."AspNetUsers" SET "OperatorInvitationOutboxMessageId" = @message WHERE "Id" = @account
+                """, connection);
+            attach.Parameters.AddWithValue("message", MessageId);
+            attach.Parameters.AddWithValue("account", AccountId);
+            Assert.Equal(1, await attach.ExecuteNonQueryAsync(ct));
+        }
     }
 
     private static OutboxMessage EnqueueTest(string channel, string payload, DateTime createdAtUtc, Guid? tenantId = null) =>

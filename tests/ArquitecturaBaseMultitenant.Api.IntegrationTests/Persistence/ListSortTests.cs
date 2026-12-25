@@ -130,11 +130,12 @@ public sealed class ListSortTests(ApiFactory factory)
         var ana = User("Ana");
         var anaMember = ActiveMember(ana);
         var company = Company.Create("Alfa", null, "UTC").Value;
-        // Cómo salió cada invitación y en cuántos días vence. Beto y Dani vencen juntos y siguen el nombre; Dani no tiene
-        // fila en la cola (enviada). Ana ya entró: no tiene invitación y va al final.
-        var invited = new (string Name, OutboxStatus? Status, int Days)[]
+        // Cómo salió cada invitación y en cuántos días vence. Beto y Dani vencen juntos y siguen el nombre; Dani no apunta a
+        // un mensaje (enviada) y el de Fede ya se purgó (sin confirmar). Ana ya entró: no tiene invitación y va al final.
+        var invited = new (string Name, OutboxStatus? Status, int Days, bool Purged)[]
         {
-            ("Beto", OutboxStatus.Uncertain, 1), ("Carla", OutboxStatus.Pending, 3), ("Dani", null, 1), ("Eva", OutboxStatus.Failed, 2),
+            ("Beto", OutboxStatus.Uncertain, 1, false), ("Carla", OutboxStatus.Pending, 3, false), ("Dani", null, 1, false),
+            ("Eva", OutboxStatus.Failed, 2, false), ("Fede", null, 4, true),
         }.Select(item =>
         {
             var user = User(item.Name);
@@ -142,7 +143,7 @@ public sealed class ListSortTests(ApiFactory factory)
             var invitation = Invitation.Issue(member.Id, ana.Id, Email.Create($"{item.Name}.{Guid.NewGuid():N}@example.test").Value,
                 "email", "hash-" + Guid.NewGuid().ToString("N"), NowUtc, TimeSpan.FromDays(item.Days));
             var outbox = item.Status is null ? null : OutboxMessage.Enqueue("email", "payload", NowUtc, discardAfterUtc: NowUtc.AddDays(7));
-            if (outbox is not null) invitation.AttachOutboxMessage(outbox.Id);
+            if (outbox is not null || item.Purged) invitation.AttachOutboxMessage(outbox?.Id ?? Guid.CreateVersion7());
             return (User: user, Member: member, Invitation: invitation, Outbox: outbox, item.Status);
         }).ToArray();
         await WriteAsync(tenantId, context =>
@@ -172,31 +173,34 @@ public sealed class ListSortTests(ApiFactory factory)
         foreach (var names in new Func<string, Task<string[]>>[] { UserNames, MemberNames })
         {
             // La entrega sigue su circuito: en la cola, enviada, sin confirmar, no salió.
-            Assert.Equal(["Carla", "Dani", "Beto", "Eva", "Ana"], await names("invitationDelivery"));
-            Assert.Equal(["Eva", "Beto", "Dani", "Carla", "Ana"], await names("-invitationDelivery"));
-            Assert.Equal(["Beto", "Dani", "Eva", "Carla", "Ana"], await names("invitationExpiresAtUtc"));
-            Assert.Equal(["Carla", "Eva", "Beto", "Dani", "Ana"], await names("-invitationExpiresAtUtc"));
+            Assert.Equal(["Carla", "Dani", "Beto", "Fede", "Eva", "Ana"], await names("invitationDelivery"));
+            Assert.Equal(["Eva", "Beto", "Fede", "Dani", "Carla", "Ana"], await names("-invitationDelivery"));
+            Assert.Equal(["Beto", "Dani", "Eva", "Carla", "Fede", "Ana"], await names("invitationExpiresAtUtc"));
+            Assert.Equal(["Fede", "Carla", "Eva", "Beto", "Dani", "Ana"], await names("-invitationExpiresAtUtc"));
         }
 
         foreach (var sort in ListOrganizationUsersRequest.SortableFields.SelectMany(field => new[] { field, "-" + field }))
-            Assert.Equal(5, (await UserNames(sort)).Length);
+            Assert.Equal(6, (await UserNames(sort)).Length);
         foreach (var sort in ListCompanyMembersRequest.SortableFields.SelectMany(field => new[] { field, "-" + field }))
-            Assert.Equal(5, (await MemberNames(sort)).Length);
+            Assert.Equal(6, (await MemberNames(sort)).Length);
     }
 
     [Fact]
     public async Task Platform_accounts_and_recoveries_sort_by_their_shown_values_with_empty_values_last()
     {
         var token = "ordencta" + Guid.NewGuid().ToString("N")[..10];
-        var (ana, beto, ceci, dani) = (User("Ana " + token), User("Beto " + token), User("Ceci " + token), User("Dani " + token));
+        var (ana, beto, ceci, dani, eva) = (User("Ana " + token), User("Beto " + token), User("Ceci " + token), User("Dani " + token),
+            User("Eva " + token));
         // Ana: correo verificado, entró ayer. Beto: suspendido, con su teléfono principal, entró hace dos días. Ceci: invitada
-        // como operadora, «Sin confirmar», con un ingreso que la fila no muestra. Dani: invitación vencida, sin fila en la
-        // cola (enviada) y sin contacto.
+        // como operadora, «Sin confirmar», con un ingreso que la fila no muestra. Dani: invitación vencida, sin apuntar a un
+        // mensaje (enviada) y sin contacto. Eva: invitada, con su mensaje ya purgado (sin confirmar) y sin contacto.
         ana.Email = $"c-{token}@example.test";
         ceci.Email = $"a-{token}@example.test";
         Assert.True(beto.Suspend().IsSuccess);
         ceci.InvitePlatformOperator(NowUtc.AddDays(1));
         dani.InvitePlatformOperator(NowUtc.AddDays(-1));
+        eva.InvitePlatformOperator(NowUtc.AddDays(1));
+        eva.RecordOperatorInvitationDelivery(Guid.CreateVersion7());
         var invitation = OutboxMessage.Enqueue("email", "payload", NowUtc, discardAfterUtc: NowUtc.AddDays(7));
         ceci.RecordOperatorInvitationDelivery(invitation.Id);
         var anaEmail = LoginMethod.CreateEmail(ana.Id, Email.Create(ana.Email).Value);
@@ -210,7 +214,7 @@ public sealed class ListSortTests(ApiFactory factory)
             Guid.CreateVersion7(), LoginMethodType.Email, $"old-{token}@example.test", newEmail, userId, NowUtc)).ToArray();
         await WriteAsync(null, context =>
         {
-            context.Users.AddRange(ana, beto, ceci, dani);
+            context.Users.AddRange(ana, beto, ceci, dani, eva);
             context.LoginMethods.AddRange(anaEmail, betoPhone);
             context.OutboxMessages.Add(invitation);
             context.LoginAudits.AddRange(LoginAudit.Success(ana.Id, LoginAuditMethod.Code, NowUtc.AddDays(-1)),
@@ -231,20 +235,20 @@ public sealed class ListSortTests(ApiFactory factory)
             new ListPlatformRecoveriesRequest { Search = token, Sort = sort }, Ct)).Items.Select(recovery => recovery.AccountId)];
 
         // El teléfono («+54…») va antes que los correos.
-        Assert.Equal([beto.Id, ceci.Id, ana.Id, dani.Id], await AccountIds("contact"));
-        Assert.Equal([ana.Id, ceci.Id, beto.Id, dani.Id], await AccountIds("-contact"));
-        Assert.Equal([beto.Id, ana.Id, ceci.Id, dani.Id], await AccountIds("lastSignInAtUtc"));
-        Assert.Equal([ana.Id, beto.Id, ceci.Id, dani.Id], await AccountIds("-lastSignInAtUtc"));
+        Assert.Equal([beto.Id, ceci.Id, ana.Id, dani.Id, eva.Id], await AccountIds("contact"));
+        Assert.Equal([ana.Id, ceci.Id, beto.Id, dani.Id, eva.Id], await AccountIds("-contact"));
+        Assert.Equal([beto.Id, ana.Id, ceci.Id, dani.Id, eva.Id], await AccountIds("lastSignInAtUtc"));
+        Assert.Equal([ana.Id, beto.Id, ceci.Id, dani.Id, eva.Id], await AccountIds("-lastSignInAtUtc"));
         // Activa, suspendida, invitada, invitación vencida: el orden del circuito.
-        Assert.Equal([ana.Id, beto.Id, ceci.Id, dani.Id], await AccountIds("state"));
-        Assert.Equal([dani.Id, ceci.Id, beto.Id, ana.Id], await AccountIds("-state"));
-        Assert.Equal([dani.Id, ceci.Id, ana.Id, beto.Id], await AccountIds("invitationDelivery"));
-        Assert.Equal([ceci.Id, dani.Id, ana.Id, beto.Id], await AccountIds("-invitationDelivery"));
+        Assert.Equal([ana.Id, beto.Id, ceci.Id, eva.Id, dani.Id], await AccountIds("state"));
+        Assert.Equal([dani.Id, ceci.Id, eva.Id, beto.Id, ana.Id], await AccountIds("-state"));
+        Assert.Equal([dani.Id, ceci.Id, eva.Id, ana.Id, beto.Id], await AccountIds("invitationDelivery"));
+        Assert.Equal([ceci.Id, eva.Id, dani.Id, ana.Id, beto.Id], await AccountIds("-invitationDelivery"));
         Assert.Equal([ana.Id, beto.Id, null], await RecoveryAccounts("accountName"));
         Assert.Equal([beto.Id, ana.Id, null], await RecoveryAccounts("-accountName"));
 
         foreach (var sort in ListPlatformAccountsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field }))
-            Assert.Equal(4, (await AccountIds(sort)).Length);
+            Assert.Equal(5, (await AccountIds(sort)).Length);
         foreach (var sort in ListPlatformRecoveriesRequest.SortableFields.SelectMany(field => new[] { field, "-" + field }))
             Assert.Equal(3, (await RecoveryAccounts(sort)).Length);
     }

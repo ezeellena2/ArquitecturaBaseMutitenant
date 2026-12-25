@@ -8,6 +8,12 @@ public abstract record AccountNotice
 
     public string? RecipientName { get; init; }
 
+    /// <summary>
+    /// Avisa que se pidió, se canceló o terminó la baja. Va a la cola sin la organización activa, aunque se la pida desde una: así
+    /// cancelarla encuentra el que la anunció y no toca lo que mandó una organización.
+    /// </summary>
+    public virtual bool IsAboutDeletion => false;
+
     public sealed record LoginMethodChanged(LoginMethodChange Change,
         ArquitecturaBaseMultitenant.Domain.Authentication.LoginMethodType MethodType,
         string MaskedMethod, DateTime OccurredAtUtc, string TimeZoneId, string ActionUrl)
@@ -27,15 +33,22 @@ public abstract record AccountNotice
     public sealed record DeletionRequested(DateTime RequestedAtUtc, DateTime ScheduledForUtc,
         string TimeZoneId, string ActionUrl) : AccountNotice
     {
+        public override bool IsAboutDeletion => true;
         public bool RequestedByPlatform { get; init; }
         public bool CanCancel { get; init; } = true;
         public ArquitecturaBaseMultitenant.Domain.ValueObjects.Email? SupportEmail { get; init; }
     }
 
     public sealed record DeletionCancelled(DateTime OccurredAtUtc, string TimeZoneId,
-        string ActionUrl) : AccountNotice;
+        string ActionUrl) : AccountNotice
+    {
+        public override bool IsAboutDeletion => true;
+    }
 
-    public sealed record AccountDeleted : AccountNotice;
+    public sealed record AccountDeleted : AccountNotice
+    {
+        public override bool IsAboutDeletion => true;
+    }
 
     /// <summary>Al método nuevo de «Recuperar mi cuenta»: no revela si había una cuenta.</summary>
     public sealed record RecoveryReceived : AccountNotice;

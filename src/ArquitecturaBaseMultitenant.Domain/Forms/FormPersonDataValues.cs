@@ -12,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// </summary>
 public sealed class FormPersonDataValues : Entity, ITenantOwned, IAuditable, IVersioned, IGrowsWithoutBound
 {
-    private const string EmptyValues = "{}";
+    /// <summary>La columna de una fila sin ningún valor: la de quien se los vaciaron todos.</summary>
+    public const string EmptyValues = "{}";
 
     private FormPersonDataValues() { }
     public Guid TenantId { get; private set; }

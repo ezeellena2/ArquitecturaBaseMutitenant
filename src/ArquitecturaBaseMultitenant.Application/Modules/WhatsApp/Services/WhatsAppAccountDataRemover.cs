@@ -10,6 +10,9 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
     IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions, WhatsAppLiveNoticeIssuer liveNotices,
     IWhatsAppAttentionRepository attention, IWhatsAppUnansweredTopicRepository topics)
 {
+    internal Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        chats.ListOrganizationIdsWithLocationsAsync(userId, ct);
+
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
         // El mismo lock de la persona que «Pasar» (KAN-286): un pase en curso termina antes de esta lectura, y uno posterior

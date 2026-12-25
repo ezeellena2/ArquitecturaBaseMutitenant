@@ -112,10 +112,11 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.ExecuteSqlAsync($"""
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Uncertain', "NextAttemptAtUtc" = NULL, "LeaseId" = NULL
+                SET "Status" = 'Uncertain', "NextAttemptAtUtc" = NULL, "LeaseId" = NULL, "ClosedAtUtc" = {oldAtUtc}
                 WHERE "Id" = ANY({uncertainOutboxIds});
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = {WhatsAppSendFailures.Undeliverable}, "LeaseId" = NULL
+                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = {WhatsAppSendFailures.Undeliverable}, "LeaseId" = NULL,
+                    "ClosedAtUtc" = {oldAtUtc}
                 WHERE "Id" = ANY({failedOutboxIds});
                 """, Ct);
         }
@@ -252,14 +253,15 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         {
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
                 UPDATE platform."OutboxMessages"
-                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = {WhatsAppSendFailures.Rejected}, "LeaseId" = NULL
+                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = {WhatsAppSendFailures.Rejected}, "LeaseId" = NULL,
+                    "ClosedAtUtc" = {nowUtc.AddDays(-4000)}
                 WHERE "Id" = {unscoped.Id}
                 """, Ct);
         }
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
-            var plan = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PlanExpiredBatchAsync([], Ct);
+            var plan = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PlanExpiredBatchAsync(null, Ct);
             Assert.True(plan.IsSuccess);
             var item = Assert.Single(plan.Value.Items, row => row.Id == unscoped.Id);
             Assert.DoesNotContain(plan.Value.Organizations, organization => organization.ItemIds.Contains(unscoped.Id));

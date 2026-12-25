@@ -55,7 +55,7 @@ En `appsettings` (o fijo en el código) queda solo lo secreto, lo que fija un pr
 | Nombres de las plantillas de Meta | `WhatsApp:Templates` | los fija el proveedor al aprobarlas |
 | Versión de Graph, esperas y reintentos de la entrada y de la cola de salida | `WhatsApp:GraphApiVersion`, `InboundLeaseSeconds`, `InboundMaxAttempts`, `Messaging:Outbox` | técnico |
 | Copia global de la entrada de WhatsApp y sus estados de entrega (90 días) | fijo en `WhatsAppMessageRetentionService` | técnico: descarta un webhook repetido y une cada estado con su mensaje; nadie la ve, y el texto se borra al pasar a la organización |
-| Filas terminadas de la cola de salida (30 días) | fijo en `OutboxRetentionPolicy` | técnico: es una cola, no un historial; conserva la de una invitación pendiente |
+| Filas de la cola de salida (30 días desde que terminan) | fijo en `OutboxRetentionPolicy` | técnico: es una cola, no un historial; conserva la de una invitación pendiente |
 | Lote de la baja de cuentas y vigencia de la idempotencia | `AccountDeletion`, `Idempotency` | técnico |
 | Reservas, renovaciones, cierre, latidos y gracia de adjuntos del asistente | valores internos | coordinación técnica; no se editan como variables de entorno |
 

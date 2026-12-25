@@ -307,7 +307,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
     {
         var leaseId = await StartDeletionAsync(userId);
         await using var scope = factory.Services.CreateAsyncScope();
-        var tenant = new AccountDeletionTenant(tenantId, TenantKind.Business);
+        var tenant = new AccountDeletionTenantRow(tenantId, TenantKind.Business);
         var work = new AccountDeletionWork(userId, leaseId, [tenant]);
         Assert.True((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>()
             .ProcessTenantAsync(work, tenant, Ct)).IsSuccess);

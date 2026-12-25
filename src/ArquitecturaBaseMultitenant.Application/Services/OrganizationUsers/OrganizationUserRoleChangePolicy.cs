@@ -8,8 +8,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 /// <item>Se quita lo guardado que no se pide, salvo en una empresa inactiva: una edición general no la reactiva ni borra
 /// sus roles.</item>
 /// <item>Vuelve lo guardado en una empresa inactiva que el cambio reactiva.</item>
-/// <item>Se da lo pedido que no estaba; a un invitado, todo lo pedido: lo que tiene guardado no vale hasta que acepte (pudo
-/// quedar de una invitación revocada).</item>
+/// <item>Se da lo pedido que no estaba; a un invitado, todo lo pedido: lo que tiene guardado se lo ofreció una invitación y no
+/// vale hasta que acepte.</item>
 /// </list>
 /// </summary>
 internal static class OrganizationUserRoleChangePolicy
