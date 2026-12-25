@@ -114,7 +114,6 @@ src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs | Email.HasValidFor
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppFlowSession.cs | WhatsAppFlowSession.CreateCore(WhatsAppInbox, Guid, Guid?, Guid?, Guid?, Guid, int, Guid, string, string, string, DateTime, DateTime, string?, string?) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 97
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs | FileIntake.IntakeAsync(string, Stream, DeclaredFile, long, CancellationToken) | 26 | -
-src/ArquitecturaBaseMultitenant.Infrastructure/Idempotency/IdempotencyStore.cs | IdempotencyStore.ReserveAsync(Guid?, Guid, Guid, string, string, CancellationToken) | - | 90
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRenderer.cs | EmailTemplateRenderer.RenderAccountNoticeAsync(string, AccountNotice, CultureProfile, CancellationToken) | - | 74

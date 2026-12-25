@@ -14,11 +14,12 @@ internal sealed class WindowQuotaCounter(IWindowQuotaCounterRepository repositor
         foreach (var bucket in buckets)
             bucket.Validate();
 
-        var counts = await repository.LockAsync(buckets, ct);
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var counts = await repository.LockAsync(buckets, nowUtc, ct);
         var full = buckets.Where((bucket, index) => counts[index] > bucket.Limit - amount).ToArray();
         if (full.Length > 0)
         {
-            var remaining = (full.Max(bucket => bucket.ExpiresAtUtc) - timeProvider.GetUtcNow().UtcDateTime).TotalSeconds;
+            var remaining = (full.Max(bucket => bucket.ExpiresAtUtc) - nowUtc).TotalSeconds;
             return new WindowQuotaTally([.. full.Select(bucket => bucket.Key)], (int)Math.Clamp(Math.Ceiling(remaining), 1, int.MaxValue));
         }
 

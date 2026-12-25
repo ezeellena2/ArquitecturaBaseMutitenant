@@ -5,7 +5,7 @@ Los archivos que suben las personas (adjuntos del asistente, fotos y documentos 
 ## Cómo funciona hoy
 
 - **Dónde quedan:** en la carpeta `Files:RootPath`, que por defecto es `.local/private-files` dentro de la carpeta de la Api. Cada archivo se guarda con una clave opaca al azar, nunca con su nombre original, y fuera de la carpeta web.
-- **El diario de no confirmados:** al subir, se anota el archivo como pendiente al lado de sus bytes. El trabajo programado de rescate de archivos (cada hora, en el minuto 8) revisa los pendientes viejos: si la base los nombra, los confirma, y si no, los borra.
+- **El diario de no confirmados:** al subir, se anota el archivo como pendiente al lado de sus bytes. El trabajo programado de rescate de archivos (cada hora, en el minuto 8) revisa los pendientes de más de 24 horas: si la base los nombra, los confirma, y si no, los borra. También borra la anotación que una caída dejó a medio escribir.
 - **El temporal de las subidas:** mientras llega el cuerpo de un pedido, los bytes pasan por un archivo en la carpeta temporal del sistema, que se borra al terminar.
 - **El aviso de que hay almacenamiento:** la Api solo considera configurado el almacenamiento en Development y Testing. En cualquier otro ambiente, Formularios no deja publicar preguntas con archivos (error `Forms.Publication.FilesUnavailable`) y no ofrece esa capacidad. Los adjuntos del asistente y de WhatsApp, en cambio, se siguen guardando en el disco.
 

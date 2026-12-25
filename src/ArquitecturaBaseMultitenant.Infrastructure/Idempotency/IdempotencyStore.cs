@@ -10,7 +10,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 public sealed class IdempotencyStore : IIdempotencyStore
 {
     internal const int CleanupBatchSize = 5_000;
-    internal const int MaxCleanupBatches = 100;
 
     private readonly TimeSpan _validity;
     private readonly string _connectionString;
@@ -48,87 +47,98 @@ public sealed class IdempotencyStore : IIdempotencyStore
             throw new ArgumentException("An idempotency key cannot be empty.", nameof(key));
         }
 
+        // Otra petición puede liberar la clave, o vencer, entre el INSERT que la encuentra tomada y la lectura: se intenta una
+        // vez más y, si vuelve a pasar, la clave está en disputa y el pedido responde como uno en curso.
+        return await TryReserveAsync(tenantId, userId, key, bodyHash, route, cancellationToken)
+            ?? await TryReserveAsync(tenantId, userId, key, bodyHash, route, cancellationToken)
+            ?? new IdempotencyReservation(Guid.Empty, IdempotencyReservationState.InProgress);
+    }
+
+    /// <summary>Un intento en su propia transacción; null si la fila que impidió reservar ya no estaba al leerla.</summary>
+    private async Task<IdempotencyReservation?> TryReserveAsync(
+        Guid? tenantId,
+        Guid userId,
+        Guid key,
+        string bodyHash,
+        string route,
+        CancellationToken cancellationToken)
+    {
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        await using (var expired = connection.CreateCommand())
-        {
-            expired.Transaction = transaction;
-            expired.CommandText = """
-                DELETE FROM platform."IdempotencyKeys"
-                WHERE "TenantId" IS NOT DISTINCT FROM @tenant
-                  AND "UserId" = @user AND "Key" = @key AND "ExpiresAtUtc" <= @now
-                """;
-            AddScope(expired, tenantId, userId, key);
-            expired.Parameters.AddWithValue("now", nowUtc);
-            await expired.ExecuteNonQueryAsync(cancellationToken);
-        }
-
-        var id = Guid.NewGuid();
-        await using (var insert = connection.CreateCommand())
-        {
-            insert.Transaction = transaction;
-            insert.CommandText = """
-                INSERT INTO platform."IdempotencyKeys"
-                  ("Id", "TenantId", "UserId", "Key", "BodyHash", "Route", "CreatedAtUtc", "ExpiresAtUtc")
-                VALUES (@id, @tenant, @user, @key, @bodyHash, @route, @now, @expires)
-                ON CONFLICT ("TenantId", "UserId", "Key") DO NOTHING
-                RETURNING "Id"
-                """;
-            insert.Parameters.AddWithValue("id", id);
-            AddScope(insert, tenantId, userId, key);
-            insert.Parameters.AddWithValue("bodyHash", bodyHash);
-            insert.Parameters.AddWithValue("route", route);
-            insert.Parameters.AddWithValue("now", nowUtc);
-            insert.Parameters.AddWithValue("expires", nowUtc.Add(_validity));
-            if (await insert.ExecuteScalarAsync(cancellationToken) is Guid insertedId)
-            {
-                await transaction.CommitAsync(cancellationToken);
-                return new IdempotencyReservation(insertedId, IdempotencyReservationState.Reserved);
-            }
-        }
-
-        Guid existingId;
-        bool sameRequest;
-        int? responseStatusCode;
-        string? responseBody;
-        string? responseLocation;
-        IdempotentReference? reference;
-        await using (var existing = connection.CreateCommand())
-        {
-            existing.Transaction = transaction;
-            existing.CommandText = """
-                SELECT "Id", "BodyHash", "Route", "ResponseStatusCode", "ResponseBody", "ReferenceKind", "ReferenceId", "ResponseLocation"
-                FROM platform."IdempotencyKeys"
-                WHERE "TenantId" IS NOT DISTINCT FROM @tenant AND "UserId" = @user AND "Key" = @key
-                """;
-            AddScope(existing, tenantId, userId, key);
-            await using var reader = await existing.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken))
-            {
-                throw new InvalidOperationException("An idempotency reservation disappeared during conflict resolution.");
-            }
-
-            existingId = reader.GetGuid(0);
-            sameRequest = string.Equals(reader.GetString(1), bodyHash, StringComparison.Ordinal)
-                && string.Equals(reader.GetString(2), route, StringComparison.Ordinal);
-            responseStatusCode = reader.IsDBNull(3) ? null : reader.GetInt32(3);
-            responseBody = reader.IsDBNull(4) ? null : reader.GetString(4);
-            responseLocation = reader.IsDBNull(7) ? null : reader.GetString(7);
-            reference = reader.IsDBNull(5) || reader.IsDBNull(6) || responseStatusCode is null ? null
-                : new IdempotentReference(reader.GetString(5), reader.GetGuid(6), responseStatusCode.Value,
-                    responseLocation);
-        }
+        await DeleteExpiredKeyAsync(transaction, tenantId, userId, key, nowUtc, cancellationToken);
+        var reservation = await InsertAsync(transaction, tenantId, userId, key, bodyHash, route, nowUtc, cancellationToken)
+            ?? await ReadExistingAsync(transaction, tenantId, userId, key, bodyHash, route, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+        return reservation;
+    }
 
-        return sameRequest
-            ? responseStatusCode is { } completedStatus
-                ? new IdempotencyReservation(existingId, IdempotencyReservationState.Replay, completedStatus, responseBody, reference, responseLocation)
-                : new IdempotencyReservation(existingId, IdempotencyReservationState.InProgress)
-            : new IdempotencyReservation(existingId, IdempotencyReservationState.Reused);
+    private static async Task DeleteExpiredKeyAsync(NpgsqlTransaction transaction, Guid? tenantId, Guid userId, Guid key,
+        DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        await using var expired = CommandIn(transaction);
+        expired.CommandText = """
+            DELETE FROM platform."IdempotencyKeys"
+            WHERE "TenantId" IS NOT DISTINCT FROM @tenant
+              AND "UserId" = @user AND "Key" = @key AND "ExpiresAtUtc" <= @now
+            """;
+        AddScope(expired, tenantId, userId, key);
+        expired.Parameters.AddWithValue("now", nowUtc);
+        await expired.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>La reserva nueva, o null si la clave ya está tomada.</summary>
+    private async Task<IdempotencyReservation?> InsertAsync(NpgsqlTransaction transaction, Guid? tenantId, Guid userId, Guid key,
+        string bodyHash, string route, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        await using var insert = CommandIn(transaction);
+        insert.CommandText = """
+            INSERT INTO platform."IdempotencyKeys"
+              ("Id", "TenantId", "UserId", "Key", "BodyHash", "Route", "CreatedAtUtc", "ExpiresAtUtc")
+            VALUES (@id, @tenant, @user, @key, @bodyHash, @route, @now, @expires)
+            ON CONFLICT ("TenantId", "UserId", "Key") DO NOTHING
+            RETURNING "Id"
+            """;
+        insert.Parameters.AddWithValue("id", Guid.NewGuid());
+        AddScope(insert, tenantId, userId, key);
+        insert.Parameters.AddWithValue("bodyHash", bodyHash);
+        insert.Parameters.AddWithValue("route", route);
+        insert.Parameters.AddWithValue("now", nowUtc);
+        insert.Parameters.AddWithValue("expires", nowUtc.Add(_validity));
+        return await insert.ExecuteScalarAsync(cancellationToken) is Guid insertedId
+            ? new IdempotencyReservation(insertedId, IdempotencyReservationState.Reserved)
+            : null;
+    }
+
+    /// <summary>Lo que hay guardado en la clave, comparado con este pedido; null si la fila ya no está.</summary>
+    private static async Task<IdempotencyReservation?> ReadExistingAsync(NpgsqlTransaction transaction, Guid? tenantId, Guid userId,
+        Guid key, string bodyHash, string route, CancellationToken cancellationToken)
+    {
+        await using var existing = CommandIn(transaction);
+        existing.CommandText = """
+            SELECT "Id", "BodyHash", "Route", "ResponseStatusCode", "ResponseBody", "ReferenceKind", "ReferenceId", "ResponseLocation"
+            FROM platform."IdempotencyKeys"
+            WHERE "TenantId" IS NOT DISTINCT FROM @tenant AND "UserId" = @user AND "Key" = @key
+            """;
+        AddScope(existing, tenantId, userId, key);
+        await using var reader = await existing.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+
+        var existingId = reader.GetGuid(0);
+        if (!string.Equals(reader.GetString(1), bodyHash, StringComparison.Ordinal)
+            || !string.Equals(reader.GetString(2), route, StringComparison.Ordinal))
+            return new IdempotencyReservation(existingId, IdempotencyReservationState.Reused);
+        if (reader.IsDBNull(3)) return new IdempotencyReservation(existingId, IdempotencyReservationState.InProgress);
+
+        var status = reader.GetInt32(3);
+        var body = reader.IsDBNull(4) ? null : reader.GetString(4);
+        var location = reader.IsDBNull(7) ? null : reader.GetString(7);
+        var reference = reader.IsDBNull(5) || reader.IsDBNull(6) ? null
+            : new IdempotentReference(reader.GetString(5), reader.GetGuid(6), status, location);
+        return new IdempotencyReservation(existingId, IdempotencyReservationState.Replay, status, body, reference, location);
     }
 
     public async Task CompleteReferenceAsync(Guid id, IdempotentReference reference, CancellationToken cancellationToken)
@@ -221,38 +231,34 @@ public sealed class IdempotencyStore : IIdempotencyStore
     }
 
     public Task<int> CleanupExpiredAsync(CancellationToken cancellationToken) =>
-        CleanupExpiredAsync(CleanupBatchSize, MaxCleanupBatches, cancellationToken);
+        CleanupExpiredAsync(CleanupBatchSize, cancellationToken);
 
-    internal async Task<int> CleanupExpiredAsync(int batchSize, int maxBatches, CancellationToken cancellationToken)
+    internal async Task<int> CleanupExpiredAsync(int batchSize, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(batchSize, 0);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBatches, 0);
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
-        var totalDeleted = 0;
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM platform."IdempotencyKeys"
+            WHERE "Id" IN (
+                SELECT "Id" FROM platform."IdempotencyKeys"
+                WHERE "ExpiresAtUtc" <= @now
+                ORDER BY "ExpiresAtUtc"
+                LIMIT @batchSize
+                FOR UPDATE SKIP LOCKED)
+            """;
+        command.Parameters.AddWithValue("now", _timeProvider.GetUtcNow().UtcDateTime);
+        command.Parameters.AddWithValue("batchSize", batchSize);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
 
-        for (var batch = 0; batch < maxBatches; batch++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await using var command = connection.CreateCommand();
-            command.CommandText = """
-                DELETE FROM platform."IdempotencyKeys"
-                WHERE "Id" IN (
-                    SELECT "Id" FROM platform."IdempotencyKeys"
-                    WHERE "ExpiresAtUtc" <= @now
-                    ORDER BY "ExpiresAtUtc"
-                    LIMIT @batchSize
-                    FOR UPDATE SKIP LOCKED)
-                """;
-            command.Parameters.AddWithValue("now", _timeProvider.GetUtcNow().UtcDateTime);
-            command.Parameters.AddWithValue("batchSize", batchSize);
-            var deleted = await command.ExecuteNonQueryAsync(cancellationToken);
-            totalDeleted += deleted;
-            if (deleted < batchSize) break;
-        }
-
-        return totalDeleted;
+    private static NpgsqlCommand CommandIn(NpgsqlTransaction transaction)
+    {
+        var command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
+        return command;
     }
 
     private static void AddScope(NpgsqlCommand command, Guid? tenantId, Guid userId, Guid key)

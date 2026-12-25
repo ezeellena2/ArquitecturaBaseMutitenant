@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Quotas;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Quotas;
@@ -9,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 /// <summary>Serializa las reservas y devoluciones en la UoW del caso que las posee.</summary>
 internal sealed class WindowQuotaCounterRepository(ApplicationDbContext database, ITenantContext tenant) : IWindowQuotaCounterRepository
 {
-    public async Task<IReadOnlyList<int>> LockAsync(IReadOnlyList<WindowQuotaBucket> buckets, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> LockAsync(IReadOnlyList<WindowQuotaBucket> buckets, DateTime nowUtc, CancellationToken ct)
     {
         database.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
@@ -20,13 +21,26 @@ internal sealed class WindowQuotaCounterRepository(ApplicationDbContext database
             .ThenBy(index => buckets[index].Key.SubjectHash, StringComparer.Ordinal))
         {
             var bucket = buckets[index];
-            // Un cambio de zona puede mover el fin de la misma fecha civil. Nunca adelanta la limpieza de ese cubo.
+            var purpose = (int)bucket.Key.Purpose;
+            var turn = AdvisoryLockKeys.For(tenantId, "window-quota",
+                FormattableString.Invariant($"{purpose}:{bucket.Key.SubjectHash}"));
+            var otherDays = WindowQuotaWindowResolver.OtherCivilDays(bucket.Key.WindowKey, nowUtc).ToArray();
+            // Dos sentencias en un viaje. La primera toma el turno del sujeto, porque dos zonas escriben cubos distintos; la
+            // segunda lee con una foto posterior a ese turno. Un cambio de zona puede mover el fin de la misma fecha civil y
+            // nunca adelanta la limpieza de ese cubo.
             var returned = await database.Database.SqlQuery<int>($"""
                 INSERT INTO tenant."WindowQuotaCounters" AS bucket ("TenantId", "Purpose", "WindowKey", "SubjectHash", "Count", "ExpiresAtUtc")
-                VALUES ({tenantId}, {(int)bucket.Key.Purpose}, {bucket.Key.WindowKey}, {bucket.Key.SubjectHash}, 0, {bucket.ExpiresAtUtc})
+                SELECT {tenantId}, {purpose}, {bucket.Key.WindowKey}, {bucket.Key.SubjectHash}, 0, {bucket.ExpiresAtUtc}
+                FROM (SELECT pg_advisory_xact_lock(hashtextextended({turn}, 0))) AS turn
                 ON CONFLICT ("TenantId", "Purpose", "WindowKey", "SubjectHash") DO UPDATE
-                    SET "ExpiresAtUtc" = GREATEST(bucket."ExpiresAtUtc", EXCLUDED."ExpiresAtUtc")
-                RETURNING "Count" AS "Value"
+                    SET "ExpiresAtUtc" = GREATEST(bucket."ExpiresAtUtc", EXCLUDED."ExpiresAtUtc");
+                SELECT LEAST(own."Count" + COALESCE((
+                    SELECT sum(other."Count") FROM tenant."WindowQuotaCounters" AS other
+                    WHERE other."TenantId" = {tenantId} AND other."Purpose" = {purpose} AND other."WindowKey" = ANY ({otherDays})
+                        AND other."SubjectHash" = {bucket.Key.SubjectHash} AND other."ExpiresAtUtc" > {nowUtc}), 0), 2147483647)::integer AS "Value"
+                FROM tenant."WindowQuotaCounters" AS own
+                WHERE own."TenantId" = {tenantId} AND own."Purpose" = {purpose} AND own."WindowKey" = {bucket.Key.WindowKey}
+                    AND own."SubjectHash" = {bucket.Key.SubjectHash}
                 """).ToListAsync(ct);
             counts[index] = returned.Single();
         }

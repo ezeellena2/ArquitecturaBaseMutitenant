@@ -97,6 +97,9 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
             {
                 var other = Tenant.CreateBusiness($"{prefix} {index:D3}", requiresApproval: false);
                 Assert.True(other.Activate().IsSuccess);
+                var recovery = AccountRecoveryRequest.Submit(Guid.CreateVersion7(), LoginMethodType.Email,
+                    $"antes-{prefix}-{index:D3}@example.test",
+                    Email.Create($"despues-{prefix}-{index:D3}@example.test").Value, operatorId, nowUtc.AddMinutes(-index));
                 db.AddRange(other,
                     SecurityEvent.ForTenantAdministration(SecurityEventType.OrganizationSuspended, operatorId, other.Id,
                         "Prueba de consultas", nowUtc.AddHours(-1).AddSeconds(-index)),
@@ -105,9 +108,8 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
                     LoginAudit.Success(operatorId, LoginAuditMethod.Code, nowUtc.AddSeconds(-61 - (index * 2))),
                     TenantDomain.Create(main.Id, OrganizationEmailDomain.Create($"d{index:D3}-{main.Id:N}.example").Value,
                         $"token-{index:D3}", nowUtc).Value,
-                    AccountRecoveryRequest.Submit(Guid.CreateVersion7(), LoginMethodType.Email,
-                        $"antes-{prefix}-{index:D3}@example.test",
-                        Email.Create($"despues-{prefix}-{index:D3}@example.test").Value, operatorId, nowUtc.AddMinutes(-index)));
+                    // Ya avisados: la base es compartida y el aviso sale de a 50, así que dejarían sin turno al pedido de otra prueba.
+                    recovery, AccountRecoveryNotice.Complete(recovery.Id, nowUtc));
             }
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);

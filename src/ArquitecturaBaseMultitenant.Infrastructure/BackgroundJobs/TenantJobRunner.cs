@@ -91,9 +91,9 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
 
     /// <summary>
     /// El carril de una organización para <see cref="CleanupDrain"/>: cada lote en su scope propio. Una falla se registra con la
-    /// organización y cierra solo su carril.
+    /// organización y cierra solo su carril. Con <paramref name="rethrow"/> además se propaga, para quien junta las fallas.
     /// </summary>
-    internal CleanupLane Lane(Guid tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> batch)
+    internal CleanupLane Lane(Guid tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> batch, bool rethrow = false)
     {
         ArgumentNullException.ThrowIfNull(batch);
         return async ct =>
@@ -106,9 +106,32 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
             {
                 using var _ = BeginTenantScope(logger, tenantId);
                 ExceptionLog.Write(logger, nameof(TenantJobRunner), ex);
+                if (rethrow) throw;
                 return false;
             }
         };
+    }
+
+    /// <summary>
+    /// Un carril por cada organización que encuentra <paramref name="discover"/>, fuera de sus alcances, para
+    /// <see cref="CleanupDrain.RunAllAsync"/>: la falla de una se propaga. Si no se puede saber cuáles son, devuelve un carril que
+    /// falla con ese motivo: lo demás de la corrida se limpia igual y la falla queda a la vista.
+    /// </summary>
+    internal async Task<IReadOnlyList<CleanupLane>> DiscoverLanesAsync(
+        Func<IServiceProvider, CancellationToken, Task<IReadOnlyList<Guid>>> discover,
+        Func<IServiceProvider, CancellationToken, Task<bool>> batch,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(discover);
+        try
+        {
+            var tenantIds = await RunInScopeAsync(null, discover, cancellationToken);
+            return [.. tenantIds.Select(tenantId => Lane(tenantId, batch, rethrow: true))];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return [_ => Task.FromException<bool>(exception)];
+        }
     }
 
     /// <summary>Consulta el registro global antes de entrar a un ámbito que exige conocer la clase del tenant.</summary>

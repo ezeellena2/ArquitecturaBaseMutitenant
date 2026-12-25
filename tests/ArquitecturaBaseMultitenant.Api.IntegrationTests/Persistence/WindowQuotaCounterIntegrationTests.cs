@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Quotas;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -9,6 +10,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -139,6 +141,171 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
         Assert.False((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1)])).Admitted);
         clock.SetUtcNow(new DateTimeOffset(changedZone.ExpiresAtUtc));
         Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1)])).Admitted);
+    }
+
+    [Fact]
+    public async Task Changing_the_time_zone_in_the_middle_of_the_day_never_grants_more_than_the_quota()
+    {
+        var clock = new FakeTimeProvider(Now);
+        await using var host = Replica(clock);
+        var tenantId = await TenantAsync();
+        var other = await TenantAsync();
+        const string farAhead = "Pacific/Kiritimati";
+        var before = Bucket(host, 'a', 3);
+        Assert.True((await ReserveAsync(host, tenantId, [before], 2)).Admitted);
+        Assert.True((await ReserveAsync(host, other, [before])).Admitted);
+
+        // En la zona nueva ya es el día siguiente: otra clave, con lo gastado en la ventana que no terminó.
+        var after = Bucket(host, 'a', 3, timeZoneId: farAhead);
+        Assert.NotEqual(before.Key, after.Key);
+        Assert.False((await ReserveAsync(host, tenantId, [after], 2)).Admitted);
+        Assert.True((await ReserveAsync(host, tenantId, [after])).Admitted);
+        Assert.False((await ReserveAsync(host, tenantId, [after])).Admitted);
+        Assert.False((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 3)])).Admitted);
+        Assert.True((await ReserveAsync(host, other, [before], 2)).Admitted);
+
+        // Terminada la ventana vieja, queda solo lo gastado en la nueva.
+        clock.SetUtcNow(new DateTimeOffset(before.ExpiresAtUtc));
+        var next = Bucket(host, 'a', 3, timeZoneId: farAhead);
+        Assert.Equal(after.Key, next.Key);
+        Assert.True((await ReserveAsync(host, tenantId, [next], 2)).Admitted);
+        Assert.False((await ReserveAsync(host, tenantId, [next])).Admitted);
+    }
+
+    /// <summary>Hacia una zona atrasada, la fecha ya gastada se cobra hoy y otra vez cuando empieza ahí: nunca de menos.</summary>
+    [Fact]
+    public async Task Moving_to_a_zone_behind_keeps_what_was_spent_until_that_date_ends_there_too()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 23, 30, 0, TimeSpan.Zero));
+        await using var host = Replica(clock);
+        var tenantId = await TenantAsync();
+        var ahead = Bucket(host, 'a', 1, timeZoneId: "Europe/Madrid");
+        Assert.True((await ReserveAsync(host, tenantId, [ahead])).Admitted);
+
+        var today = Bucket(host, 'a', 1);
+        Assert.NotEqual(ahead.Key, today.Key);
+        Assert.False((await ReserveAsync(host, tenantId, [today])).Admitted);
+
+        clock.SetUtcNow(new DateTimeOffset(today.ExpiresAtUtc));
+        var spentDate = Bucket(host, 'a', 1);
+        Assert.Equal(ahead.Key, spentDate.Key);
+        Assert.False((await ReserveAsync(host, tenantId, [spentDate])).Admitted);
+
+        clock.SetUtcNow(new DateTimeOffset(spentDate.ExpiresAtUtc));
+        Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1)])).Admitted);
+    }
+
+    [Fact]
+    public async Task Replicas_that_see_different_time_zones_compete_for_the_same_quota()
+    {
+        await using var first = Replica(new FakeTimeProvider(Now));
+        await using var second = Replica(new FakeTimeProvider(Now));
+        for (var round = 0; round < 5; round++)
+        {
+            var tenantId = await TenantAsync();
+            var results = await Task.WhenAll(
+                ReserveAsync(first, tenantId, [Bucket(first, 'a', 1)]),
+                ReserveAsync(second, tenantId, [Bucket(second, 'a', 1, timeZoneId: "Pacific/Kiritimati")]));
+            Assert.Single(results, result => result.Admitted);
+        }
+    }
+
+    [Fact]
+    public async Task Scheduled_cleanup_drains_a_large_backlog_of_two_organizations_and_skips_a_locked_bucket()
+    {
+        await using var host = Replica(new FakeTimeProvider(Now));
+        var large = await TenantAsync();
+        var small = await TenantAsync();
+        // Las tablas fuerzan RLS también a quien las posee: cada conexión mira de a una organización.
+        await using var connection = await TenantConnectionAsync(large);
+        await using var other = await TenantConnectionAsync(small);
+        await SeedExpiredAsync(connection, large, 52000);
+        await SeedExpiredAsync(other, small, 10);
+
+        await using var locking = await TenantConnectionAsync(small);
+        await using var transaction = await locking.BeginTransactionAsync(Ct);
+        await using (var take = new NpgsqlCommand("""
+            SELECT 1 FROM tenant."WindowQuotaCounters" WHERE "TenantId" = @tenant AND "SubjectHash" = lpad(to_hex(1), 64, '0') FOR UPDATE
+            """, locking, transaction))
+        {
+            take.Parameters.AddWithValue("tenant", small);
+            Assert.NotNull(await take.ExecuteScalarAsync(Ct));
+        }
+
+        await ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services).RunAsync(Ct);
+
+        Assert.Equal((0L, 1L), (await CountAsync(connection, large), await CountAsync(other, small)));
+    }
+
+    private async Task<NpgsqlConnection> TenantConnectionAsync(Guid tenantId)
+    {
+        var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", connection);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+        await command.ExecuteScalarAsync(Ct);
+        return connection;
+    }
+
+    private static async Task SeedExpiredAsync(NpgsqlConnection connection, Guid tenantId, int rows)
+    {
+        await using var seed = new NpgsqlCommand("""
+            INSERT INTO tenant."WindowQuotaCounters" ("TenantId", "Purpose", "WindowKey", "SubjectHash", "Count", "ExpiresAtUtc")
+            SELECT @tenant, 3, 'civil:2020-01-01', lpad(to_hex(series), 64, '0'), 1, TIMESTAMPTZ '2020-01-02T00:00:00Z'
+            FROM generate_series(1, @rows) AS series
+            """, connection);
+        seed.Parameters.AddWithValue("tenant", tenantId);
+        seed.Parameters.AddWithValue("rows", rows);
+        await seed.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task<long> CountAsync(NpgsqlConnection connection, Guid tenantId)
+    {
+        await using var count = new NpgsqlCommand(
+            "SELECT count(*) FROM tenant.\"WindowQuotaCounters\" WHERE \"TenantId\" = @tenant", connection);
+        count.Parameters.AddWithValue("tenant", tenantId);
+        return (long)(await count.ExecuteScalarAsync(Ct))!;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failing_purge_does_not_stop_the_others_and_leaves_the_run_failed(bool inAnOrganization)
+    {
+        var clock = new FakeTimeProvider(Now);
+        await using var replica = Replica(clock);
+        var broken = await TenantAsync();
+        await using var host = replica.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(
+                new FailingPurge(inAnOrganization ? broken : null)))));
+        var tenantId = await TenantAsync();
+        Assert.True((await ReserveAsync(host, broken, [Bucket(host, 'a', 1, false)])).Admitted);
+        Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1, false)])).Admitted);
+        clock.Advance(TimeSpan.FromMinutes(2));
+
+        var job = ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => job.RunAsync(Ct));
+
+        Assert.Equal(inAnOrganization ? 1 : 0, await BucketsAsync(broken));
+        Assert.Equal(0, await BucketsAsync(tenantId));
+
+        async Task<int> BucketsAsync(Guid id) => (await InScopeAsync(host, id, async (services, ct) =>
+            Result.Success(await services.GetRequiredService<ApplicationDbContext>().Database
+                .SqlQuery<int>($"""SELECT count(*)::integer AS "Value" FROM tenant."WindowQuotaCounters" WHERE "TenantId" = {id}""")
+                .SingleAsync(ct)))).Value;
+    }
+
+    /// <summary>Hace fallar la purga global o, si se le da una, solo la de esa organización.</summary>
+    private sealed class FailingPurge(Guid? tenantId) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            Fails(command) ? throw new InvalidOperationException("The purge fails.") : new(result);
+
+        private bool Fails(DbCommand command) => tenantId is null
+            ? command.CommandText.Contains("DELETE FROM platform.\"RateLimitCounters\"", StringComparison.Ordinal)
+            : command.CommandText.Contains("DELETE FROM tenant.\"WindowQuotaCounters\"", StringComparison.Ordinal)
+                && command.Parameters.Cast<DbParameter>().Any(parameter => Equals(parameter.Value, tenantId));
     }
 
     [Fact]

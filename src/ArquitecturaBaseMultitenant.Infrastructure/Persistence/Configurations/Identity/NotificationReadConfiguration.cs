@@ -17,7 +17,7 @@ internal sealed class NotificationReadConfiguration : IEntityTypeConfiguration<N
         builder.Property(read => read.NotificationId).HasMaxLength(TextLimits.NotificationId).IsRequired();
         builder.HasIndex(read => new { read.UserId, read.NotificationId }).IsUnique()
             .HasDatabaseName(UniqueKeys.NotificationRead);
-        builder.HasIndex(read => read.ReadAtUtc);
+        builder.HasIndex(read => new { read.ReadAtUtc, read.Id });
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(read => read.UserId).OnDelete(DeleteBehavior.Restrict);
     }
