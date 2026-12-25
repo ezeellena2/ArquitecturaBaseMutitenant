@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Files;
@@ -329,6 +330,45 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         Assert.True((await consumer.ConsumeAsync(new(organization.Id, ids), Ct)).IsSuccess);
     }
 
+    [Fact]
+    public async Task Reconciliation_clears_uploads_cut_halfway_after_a_day_and_keeps_recent_linked_and_foreign_ones()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new LocalFileStore(Options.Create(new LocalFileStoreOptions { RootPath = root }));
+        try
+        {
+            await using var host = CreateHost(store, new TestQueue());
+            var organization = NewOrganization("Subidas cortadas");
+            var other = NewOrganization("Otra organización");
+            await AddAsync(host.Services, other, []);
+            var nowUtc = NowUtc(host.Services);
+            var overdueUtc = nowUtc.AddHours(-25);
+
+            // Una caída antes de anotar y otra con el contenido a medio escribir, en dos organizaciones y en Plataforma.
+            foreach (var ownerId in new Guid?[] { organization.Id, other.Id, null })
+            {
+                await InterruptedUpload.BeforeTheJournalAsync(store, root, FileJournal.Category, ownerId, overdueUtc, Ct);
+                await InterruptedUpload.WhileWritingAsync(store, root, FileJournal.Category, ownerId, overdueUtc, Ct);
+            }
+
+            var recent = await InterruptedUpload.BeforeTheJournalAsync(store, root, FileJournal.Category, organization.Id, nowUtc.AddHours(-23), Ct);
+            var foreign = await InterruptedUpload.BeforeTheJournalAsync(store, root, "assistant", null, overdueUtc, Ct);
+            using var content = new MemoryStream([1, 2, 3]);
+            var saved = await store.PutAsync(new FileObject(Guid.NewGuid(), FileMediaTypes.Pdf, 3, FileJournal.Category, organization.Id), content, Ct);
+            await AddAsync(host.Services, organization, [new VerifiedFile("forms:record", saved.StorageKey, null, "adjunto.pdf",
+                FileMediaTypes.Pdf, 3, new string('a', 64), null, null, organization.Id)]);
+            var linked = Path.Combine(root, saved.StorageKey);
+            File.SetLastWriteTimeUtc(Assert.Single(Directory.GetFiles(root, saved.StorageKey + ".*"), path => path != linked), overdueUtc);
+
+            await RunSafetyNetAsync(host.Services);
+
+            Assert.Equal(new[] { foreign, linked, recent }.Order(StringComparer.Ordinal), Directory.GetFiles(root).Order(StringComparer.Ordinal));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    private static DateTime NowUtc(IServiceProvider services) => services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+
     private static async Task RunSafetyNetAsync(IServiceProvider root)
     {
         await using var scope = root.CreateAsyncScope();
@@ -337,7 +377,8 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
     private static int Requeued(TestQueue queue, Guid tenantId) => queue.Messages.Count(message => message.TenantId == tenantId);
 
-    private WebApplicationFactory<Program> CreateHost(TestStore store, TestQueue queue) =>
+    private WebApplicationFactory<Program> CreateHost<TStore>(TStore store, TestQueue queue)
+        where TStore : class, IFileStore, IFileStoreMaintenance =>
         fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IFileStore>();
@@ -507,6 +548,12 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         {
             Assert.Equal(FileJournal.Category, category);
             Confirmed.Add(storageKey);
+            return Task.CompletedTask;
+        }
+
+        public Task DiscardInterruptedAsync(string category, DateTime cutoffUtc, CancellationToken ct)
+        {
+            Assert.Equal(FileJournal.Category, category);
             return Task.CompletedTask;
         }
     }

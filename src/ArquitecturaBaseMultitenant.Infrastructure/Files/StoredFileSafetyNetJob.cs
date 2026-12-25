@@ -45,6 +45,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
                 return ReconcileKeysAsync(services, byOwner[tenant.RequiredTenantId], token);
             }, ct);
         }
+
+        await journal.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, ct);
     }
 
     private async Task ReconcileKeysAsync(IServiceProvider services, string[] keys, CancellationToken ct)

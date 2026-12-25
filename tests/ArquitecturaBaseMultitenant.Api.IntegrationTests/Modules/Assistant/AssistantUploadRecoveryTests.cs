@@ -58,4 +58,30 @@ public sealed class AssistantUploadRecoveryTests(ManualJobsFixture fixture)
         Assert.NotNull(preserved);
         Assert.Empty(await maintenance.ListUnconfirmedAsync("assistant", now.AddHours(-24), Ct));
     }
+
+    [Fact]
+    public async Task An_upload_cut_before_its_journal_is_discarded_after_the_grace_without_touching_the_core_journal()
+    {
+        var files = factory.Services.GetRequiredService<IFileStore>();
+        var root = factory.Services.GetRequiredService<IOptions<LocalFileStoreOptions>>().Value.RootPath;
+        var now = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var abandoned = await CutAsync("assistant", now.AddHours(-25));
+        var recent = await CutAsync("assistant", now.AddHours(-23));
+        var core = await CutAsync(FileJournal.Category, now.AddHours(-25));
+        try
+        {
+            await ActivatorUtilities.CreateInstance<AssistantRetentionJob>(factory.Services).RunAsync(Ct);
+
+            Assert.False(File.Exists(abandoned));
+            Assert.True(File.Exists(recent));
+            Assert.True(File.Exists(core));
+        }
+        finally
+        {
+            foreach (var path in new[] { abandoned, recent, core }) File.Delete(path);
+        }
+
+        Task<string> CutAsync(string category, DateTime atUtc) =>
+            InterruptedUpload.BeforeTheJournalAsync(files, root, category, null, atUtc, Ct);
+    }
 }
