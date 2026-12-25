@@ -49,6 +49,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
         var sheet = await spreadsheet.ReadAsync(fileName, content, limits, ct);
         if (sheet.Status != FormCatalogSheetStatus.Read)
             return FormCatalogImportErrors.FileInvalid(overLimits: sheet.Status == FormCatalogSheetStatus.OverLimits);
+        if (sheet.Rows.Count == 0) return FormCatalogImportErrors.FileEmpty;
 
         var active = fields.Where(field => field.IsActive).ToArray();
         if (mapping is not null && !IsValidMapping(mapping, sheet.Headers.Count, valueType, active))

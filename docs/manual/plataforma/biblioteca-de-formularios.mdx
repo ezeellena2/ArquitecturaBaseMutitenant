@@ -50,7 +50,11 @@ La biblioteca son los formularios listos que Plataforma ofrece a todas las organ
     Tocá **Guardar borrador**. Ves «Se guardó el borrador.». Nada llega todavía a las organizaciones.
   </Step>
   <Step title="Publicala">
-    Tocá **Publicar**. La app revisa la plantilla y muestra **Problemas**, si hay, y **Qué se publica**: lo **Agregada**, **Cambiada** o **Quitada**. Escribí el **Motivo** y tocá **Publicar versión N**. Ves «Se publicó la plantilla.».
+    Tocá **Publicar**. La app revisa la plantilla y muestra **Qué se publica**: lo **Agregada**, **Cambiada** o **Quitada**. Si falta algo, **Problemas** nombra cada dato en su renglón, y no se puede publicar hasta completarlos. Escribí el **Motivo** y tocá **Publicar versión N**. Ves «Se publicó la plantilla.».
+
+    <Frame caption="Problemas nombra cada dato que falta, uno por renglón.">
+      <img src="/manual/plataforma/img/biblioteca-problemas.jpg" alt="Publicar una plantilla con cinco problemas: Texto del botón final, Urgencia · Opción 2, Pregunta 3, el título Entrega sin preguntas debajo y Prefijo sugerido." />
+    </Frame>
   </Step>
 </Steps>
 
@@ -74,7 +78,7 @@ Una plantilla **Publicada** aparece en la biblioteca de cada organización con F
 
 <AccordionGroup>
   <Accordion title="Puede pedirte confirmar que sos vos">
-    Publicar o retirar una plantilla es un cambio de gestión: si pasó un rato desde que entraste, aparece **Confirmá que sos vos**. Ver [Entrar a Plataforma](/manual/plataforma/entrar).
+    Publicar o retirar una plantilla, o cambiar una categoría, es un cambio de gestión: si pasó un rato desde que entraste, aparece **Confirmá que sos vos**. El cuadro dice para qué es el código, por ejemplo «Para publicar la plantilla, escribí el código de tu app de autenticación.». Ver [Entrar a Plataforma](/manual/plataforma/entrar).
   </Accordion>
   <Accordion title="Una versión publicada no se toca">
     Lo publicado queda fijo. Los cambios viven en el borrador hasta la próxima publicación; sin cambios no hay nada para publicar.
@@ -100,7 +104,8 @@ Una plantilla **Publicada** aparece en la biblioteca de cada organización con F
 
 | Mensaje | Qué hacer |
 |---|---|
-| «Completá este dato para publicar.» | Completá el dato que nombra **Problemas**. |
+| «Completá este dato para publicar.» | Completá el dato que nombra **Problemas**. Lo que no tiene texto va con su número: «Pregunta 3» es la tercera, y «Urgencia · Opción 2», la segunda opción de «Urgencia». |
+| «No tiene preguntas debajo.» | Sumale una pregunta a ese título o quitalo. |
 | «Este dato no cumple las reglas de la plantilla.» | Corregí el dato que nombra **Problemas**. |
 | «La comprobación tiene que quedar sin problemas.» | Resolvé los **Problemas** antes de publicar. |
 | «No hay cambios para publicar.» | Guardá un cambio antes de volver a publicar. |
@@ -112,6 +117,12 @@ Una plantilla **Publicada** aparece en la biblioteca de cada organización con F
 ## Para probar
 
 Publicá una plantilla y, con una cuenta de una organización con Formularios, abrí **Gestión de formularios › Biblioteca**: tiene que aparecer. Usala, volvé a Plataforma y retirala: en la organización ya no está en la biblioteca, pero el formulario creado sigue igual, y en Plataforma **La usaron** marca 1.
+
+En una plantilla de prueba, borrá el **Prefijo sugerido** y el **Texto del botón final**, y dejá una pregunta sin texto y otra con una opción vacía. Guardá el borrador y tocá **Publicar**: **Problemas** tiene que nombrar los cuatro, cada uno en su renglón, y **Publicar versión N** queda apagado. Copiá la lista: cada dato queda separado de su mensaje. Completalos y publicala.
+
+En una plantilla con dos catálogos, achicá la ventana a unos 1000 píxeles y abrí **Catálogos**: cada uno es una tarjeta, y **Ordenar por** los acomoda por nombre, origen, pregunta u opciones.
+
+Con más de 10 minutos desde el último código, tocá **Publicar versión N**: **Confirmá que sos vos** tiene que decir que es para publicar la plantilla. Cancelá y repetí al retirar una plantilla y al subir una categoría: cada vez nombra lo que estás haciendo.
 
 En el celular, abrí una plantilla con cambios guardados y tocá **Publicar**. Escribí el motivo y, si aparece **Confirmá que sos vos**, cancelá: el motivo sigue escrito. Repetí, confirmá y comprobá que se publicó una sola versión. Los campos de la plantilla siguen sin poder editarse.
 

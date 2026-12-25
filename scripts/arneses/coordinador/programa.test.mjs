@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { incidencia } from './fixtures/corte.mjs';
 import { preparar, ordenar } from './cola.mjs';
@@ -156,93 +156,48 @@ test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no 
   assert.deepEqual(filas.find(f=>f.id==='S1').faltan,['N12']);
 });
 
-test('V7B parte de la base y del diseño aprobado, sin acreditar la entrega de código', () => {
-  const plan = 'docs/plans/modernizacion-visual/etapas/v7b-usuarios/plan.md';
-  const spec = 'docs/plans/modernizacion-visual/etapas/v7b-usuarios/spec.md';
-  const fase = porPlan(plan);
-  assert.equal(fase?.id, 'V7B');
-  assert.equal(porSpec(spec)?.id, fase.id);
-  assert.deepEqual(fase.requiere, ['BASE12', 'V7A']);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
-  assert.equal(comprobarPlan(plan), 'V7B');
-  assert.equal(porSpec('docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md'), undefined);
+// V7B a V7G cerraron con el código integrado y sus planes se retiraron. Se controla lo que el registro sigue diciendo.
+const rediseno = {
+  V7B: { carpeta: 'v7b-usuarios', requiere: ['BASE12', 'V7A'] },
+  V7C: { carpeta: 'v7c-accesos', requiere: ['V7B-INTEGRADO'] },
+  V7D: { carpeta: 'v7d-inicio-configuracion', requiere: ['V7C-INTEGRADO'] },
+  V7E: { carpeta: 'v7e-identidad-cuenta', requiere: ['V7D-INTEGRADO'] },
+  V7F: { carpeta: 'v7f-comunicaciones', requiere: ['V7E-INTEGRADO'] },
+  V7G: { carpeta: 'v7g-formularios', requiere: ['V7E-INTEGRADO'] },
+};
+
+test('V7B a V7G quedan con el código listo, sin dar por hecha la verificación física', () => {
+  const filas = evaluar(programa);
+  for (const [id, { requiere }] of Object.entries(rediseno)) {
+    const fase = filas.find(f => f.id === id);
+    assert.equal(fase?.estado, 'código listo', id);
+    assert.deepEqual(fase.requiere, requiere, id);
+    assert.deepEqual(fase.faltan, [], id);
+  }
 });
 
-test('V7G puede avanzar junto con V7F una vez integrada Identidad', () => {
-  const carpeta = 'docs/plans/modernizacion-visual/etapas/v7g-formularios/';
-  const plan = carpeta + 'plan.md';
-  const etapa = porPlan(plan);
-  assert.equal(etapa?.id, 'V7G');
-  assert.equal(porSpec(carpeta + 'spec.md')?.id, etapa.id);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), etapa.spec, plan).propias, true);
-  assert.equal(comprobarPlan(plan), 'V7G');
-  assert.deepEqual(etapa.requiere, ['V7E-INTEGRADO']);
-  const sinEntrega = programa.map(f => f.id === 'V7E-INTEGRADO' ? { ...f, estado: 'pendiente' } : f);
-  assert.deepEqual(evaluar(sinEntrega).find(f => f.id === 'V7G').faltan, ['V7E-INTEGRADO']);
+test('un plan retirado del rediseño no se vuelve a ejecutar y V7A sigue siendo un insumo', () => {
+  const raiz = 'docs/plans/modernizacion-visual/etapas/';
+  for (const [id, { carpeta }] of Object.entries(rediseno)) {
+    const plan = raiz + carpeta + '/plan.md';
+    assert.equal(existsSync(raiz + carpeta), false, id);
+    assert.equal(porPlan(plan), undefined, id);
+    assert.equal(porSpec(raiz + carpeta + '/spec.md'), undefined, id);
+    assert.throws(() => comprobarPlan(plan), /sin registrar/, id);
+  }
+  assert.ok(existsSync(raiz + 'v7a-modernizacion-visual/spec.md'));
+  assert.equal(porSpec(raiz + 'v7a-modernizacion-visual/spec.md'), undefined);
 });
 
-test('V7F espera la integración de Identidad, sin inferir controles físicos', () => {
-  const carpeta = 'docs/plans/modernizacion-visual/etapas/v7f-comunicaciones/';
-  const plan = carpeta + 'plan.md';
-  const etapa = porPlan(plan);
-  assert.equal(etapa?.id, 'V7F');
-  assert.equal(porSpec(carpeta + 'spec.md')?.id, etapa.id);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), etapa.spec, plan).propias, true);
-  assert.equal(comprobarPlan(plan), 'V7F');
-  assert.deepEqual(etapa.requiere, ['V7E-INTEGRADO']);
-  assert.equal(programa.find(f => f.id === 'V7E').estado, 'código listo');
-  const sinEntrega = programa.map(f => f.id === 'V7E-INTEGRADO' ? { ...f, estado: 'pendiente' } : f);
-  assert.deepEqual(evaluar(sinEntrega).find(f => f.id === 'V7F').faltan, ['V7E-INTEGRADO']);
-});
-
-test('V7E exige Inicio integrado y no acredita la prueba física de V7D', () => {
-  const root = 'docs/plans/modernizacion-visual/etapas/v7e-identidad-cuenta/';
-  const plan = root + 'plan.md';
-  const etapa = porPlan(plan);
-  assert.equal(etapa?.id, 'V7E');
-  assert.equal(porSpec(root + 'spec.md')?.id, etapa.id);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), etapa.spec, plan).propias, true);
-  assert.deepEqual(etapa.requiere, ['V7D-INTEGRADO']);
-  assert.equal(comprobarPlan(plan), 'V7E');
-  assert.equal(programa.find(f => f.id === 'V7D').estado, 'código listo');
-  const pendientes = programa.map(f => f.id === 'V7D-INTEGRADO' ? { ...f, estado: 'pendiente' } : f);
-  assert.throws(() => evaluar(pendientes), /V7E-INTEGRADO verificada con requisitos pendientes: V7D-INTEGRADO/);
-  const sinIdentidad = evaluar(pendientes.map(f => f.id === 'V7E-INTEGRADO' ? {...f, estado:'pendiente'} : f));
-  assert.deepEqual(sinIdentidad.find(f => f.id === 'V7E').faltan, ['V7D-INTEGRADO']);
-});
-
-test('V7D parte de Accesos integrado sin aprobar la verificación física', () => {
-  const raiz = 'docs/plans/modernizacion-visual/etapas/v7d-inicio-configuracion/';
-  const plan = raiz + 'plan.md';
-  const fase = porPlan(plan);
-  assert.equal(fase?.id, 'V7D');
-  assert.equal(porSpec(raiz + 'spec.md')?.id, 'V7D');
-  assert.deepEqual(fase.requiere, ['V7C-INTEGRADO']);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
-  assert.equal(comprobarPlan(plan), 'V7D');
-  const sinAccesos = programa.map(f => f.id === 'V7C-INTEGRADO' ? {...f, estado:'pendiente'} : f);
-  assert.throws(() => evaluar(sinAccesos), /V7D-INTEGRADO verificada con requisitos pendientes: V7C-INTEGRADO/);
-  const sinInicio = evaluar(sinAccesos.map(f => ['V7D-INTEGRADO', 'V7E-INTEGRADO'].includes(f.id) ? {...f, estado:'pendiente'} : f));
-  assert.deepEqual(sinInicio.find(f => f.id === 'V7D').faltan, ['V7C-INTEGRADO']);
-});
-
-test('V7C usa el piloto integrado sin dar por hecha la verificación física de Usuarios', () => {
-  const plan = 'docs/plans/modernizacion-visual/etapas/v7c-accesos/plan.md';
-  const spec = 'docs/plans/modernizacion-visual/etapas/v7c-accesos/spec.md';
-  const fase = porPlan(plan);
-  assert.equal(fase?.id, 'V7C');
-  assert.equal(fase.estado, 'código listo');
-  assert.equal(programa.find(f => f.id === 'V7B').estado, 'en curso');
-  assert.equal(porSpec(spec)?.id, fase.id);
-  assert.deepEqual(fase.requiere, ['V7B-INTEGRADO']);
-  assert.equal(declaraciones(readFileSync(plan, 'utf8'), fase.spec, plan).propias, true);
-  const integrado = programa.find(f => f.id === 'V7B-INTEGRADO');
-  if (integrado.estado === 'verificada') assert.equal(comprobarPlan(plan), 'V7C');
-  else assert.throws(() => comprobarPlan(plan), /V7C espera V7B-INTEGRADO/);
-  assert.deepEqual(evaluar(programa.map(f => f.id === integrado.id ? {...f, estado: 'verificada'} : f))
-    .find(f => f.id === 'V7C').faltan, []);
-  const sinPiloto = programa.map(f => f.id === 'V7B-INTEGRADO' ? {...f, estado: 'pendiente'} : f);
-  assert.throws(() => evaluar(sinPiloto), /V7C-INTEGRADO verificada con requisitos pendientes: V7B-INTEGRADO/);
-  const sinAccesos = evaluar(sinPiloto.map(f => ['V7C-INTEGRADO', 'V7D-INTEGRADO', 'V7E-INTEGRADO'].includes(f.id) ? {...f, estado: 'pendiente'} : f));
-  assert.deepEqual(sinAccesos.find(f => f.id === 'V7C').faltan, ['V7B-INTEGRADO']);
+test('cada entrega del rediseño espera la integración de la anterior', () => {
+  const integradas = ['V7B-INTEGRADO', 'V7C-INTEGRADO', 'V7D-INTEGRADO', 'V7E-INTEGRADO'];
+  const sin = ids => programa.map(f => ids.includes(f.id) ? { ...f, estado: 'pendiente' } : f);
+  for (const [i, integrada] of integradas.entries()) {
+    const siguiente = integradas[i + 1];
+    if (siguiente) assert.throws(() => evaluar(sin([integrada])),
+      new RegExp(siguiente + ' verificada con requisitos pendientes: ' + integrada));
+    const frenadas = evaluar(sin(integradas.slice(i))).filter(f => rediseno[f.id] && f.faltan.includes(integrada));
+    assert.deepEqual(frenadas.map(f => f.id), Object.keys(rediseno).filter(id => rediseno[id].requiere.includes(integrada)));
+    assert.ok(frenadas.length, integrada);
+  }
 });

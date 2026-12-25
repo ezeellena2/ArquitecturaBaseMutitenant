@@ -76,14 +76,14 @@ test('cada plan requiere su propia spec y la presencia de cada parte declarada',
   assert.ok(tipos(await contrastar(contexto({archivos}),etapas)).includes('falta-plan'));
 });
 
-test('V7B exige la sección Pantallas en su propia spec aunque V7A y E7 estén completos', async () => {
+test('N7 exige la sección Pantallas en su propia spec aunque V7A y E7 estén completos', async () => {
   const ctx = contexto({ cerradas: [7], archivos: {
     'docs/plans/formularios/v7a-modernizacion-visual.md': '## Pantallas',
-    'docs/plans/formularios/v7b-usuarios.md': '## Qué leer\n## Contrato\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
+    'docs/plans/formularios/n7-whatsapp.md': '## Qué leer\n## Contrato\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
   } });
-  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['V7B']);
+  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['N7']);
   const faltas = await secciones.detectar(ctx);
-  assert.deepEqual(faltas.map(f => f.clave), ['V7B']);
+  assert.deepEqual(faltas.map(f => f.clave), ['N7']);
   assert.match(faltas[0].real, /Pantallas/);
 });
 
@@ -421,13 +421,13 @@ test('propuestas de IA: acepta el programa completo y señala una familia omitid
   assert((await ia.detectar(ctx,leer)).some(h=>h.tipo==='ia-inventario'));
 });
 
-test('V7C exige contrato y pantallas propios aunque estén presentes en los antecedentes', async () => {
+test('N1 exige contrato y pantallas propios aunque estén presentes en un insumo', async () => {
   const ctx = contexto({ cerradas: [7], archivos: {
-    'docs/plans/formularios/v7a-modernizacion-visual.md': '## Pantallas',
-    'docs/plans/modernizacion-visual/etapas/v7c-accesos/spec.md': '## Qué leer\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
+    'docs/plans/modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md': '## Pantallas\n## Contrato',
+    'docs/plans/notificaciones/etapas/n01-bandeja/spec.md': '## Qué leer\n## Datos\n## Pasos\n## Acciones del asistente\n## Qué verificar al arrancar\n## Cómo se cierra',
   } });
-  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['V7C']);
+  assert.deepEqual((await leerEtapas(ctx)).map(e => e.id), ['N1']);
   const faltas = await secciones.detectar(ctx);
-  assert.deepEqual(faltas.map(f => f.clave), ['V7C']);
+  assert.deepEqual(faltas.map(f => f.clave), ['N1']);
   assert.match(faltas[0].real, /Pantallas.*Contrato/);
 });

@@ -16,7 +16,7 @@ Son 288 variantes principales en Genérico, Nexobyte, Tower Travel y Del Sud, es
 
 ## Listas compactas
 
-La [decisión 327](../modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04) del 19/12/2026 aprueba en Genérico las [consultas de 01, 05 y 11](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4c956f06a55c5698906de04e5be65c94d8930a39/docs/design/estudio/Comunicacion-Compacta/README.md?plain=1#L44-L46) y sus acciones en escritorio y celular. Compará las otras marcas. Ver [correspondencias y pruebas](spec-parte-contratos-y-pruebas.md#h9--descubrimiento-del-plan--k0).
+La [decisión 327](../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) del 19/12/2026 aprueba en Genérico las [consultas de 01, 05 y 11](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4c956f06a55c5698906de04e5be65c94d8930a39/docs/design/estudio/Comunicacion-Compacta/README.md?plain=1#L44-L46) y sus acciones en escritorio y celular. Compará las otras marcas. Ver [correspondencias y pruebas](spec-parte-contratos-y-pruebas.md#h9--descubrimiento-del-plan--k0).
 
 ## Referencias y límites
 

@@ -81,7 +81,8 @@ internal static class FormEntryAnswerPolicy
             if (!TryFieldId(answer, out var id) || !children.TryGetValue(id, out var question) || !seen.Add(id))
                 return FormEntryErrors.At(path, FormRecordErrors.RowsInvalid);
             if (!TryValue(answer, question, out var value))
-                return FormEntryErrors.At($"{path}.{id:D}", FormRecordErrors.InvalidResponse);
+                return FormEntryErrors.At($"{path}.{id:D}",
+                    question.Type == FormQuestionType.Number ? FormRecordErrors.NumberInvalid : FormRecordErrors.InvalidResponse);
             if (value is not null) values.Add(value);
         }
         return values;

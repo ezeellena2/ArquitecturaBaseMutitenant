@@ -33,7 +33,11 @@ Arriba ves a qué formulario y a qué versión corresponde la carga. **Enviar** 
     En una foto o un documento, tocá **Elegir archivo** (en una foto puede decir **Tomar foto** o **Elegir de la galería**). Al lado de cada archivo ves su tamaño, y con la cruz lo quitás. Si pide ubicación, tocá **Usar mi ubicación** y aceptá el permiso del navegador.
   </Step>
   <Step title="Enviá">
-    Tocá **Enviar** (el formulario puede tener otro texto en ese botón). Al terminar ves el número de la respuesta y, en **Enviada**, cuándo se guardó.
+    Tocá **Enviar** (el formulario puede tener otro texto en ese botón). Si falta un dato o un número no entra, se marcan todas esas preguntas juntas, cada una con lo que hay que corregir. Al terminar ves el número de la respuesta y, en **Enviada**, cuándo se guardó.
+
+    <Frame caption="Cada pregunta dice qué corregir, y lo demás sigue cargado.">
+      <img src="/manual/formularios/img/cargar-dos-errores.jpg" alt="Carga de Pedido de materiales con dos preguntas marcadas a la vez: Cantidad, con 2,5, dice Escribí un número sin decimales, y Quién lo pide dice Completá esta respuesta." />
+    </Frame>
   </Step>
 </Steps>
 
@@ -66,6 +70,8 @@ Desde la confirmación podés **Cargar otra**, **Ver en la planilla** o **Volver
 | Mensaje | Qué hacer |
 |---|---|
 | «Completá esta respuesta.» | La pregunta es obligatoria. |
+| «Escribí un número sin decimales.» o «Escribí un número con hasta N decimales.» | Sacale los decimales que sobran: una pregunta sin decimales lleva «2» o «3», no «2,5». |
+| «El número es demasiado grande: puede tener hasta 15 cifras enteras.» | Revisá si escribiste cifras de más. |
 | «Revisá el tamaño y la cantidad de archivos.» | Cada pregunta dice cuántos archivos admite y de qué tamaño. |
 | «No se pudo enviar. Revisá la conexión y volvé a tocar Enviar.» | Recuperá la conexión y tocá **Enviar** otra vez. |
 | «No hay permiso para usar tu ubicación. …» | Permitila en la configuración del sitio del navegador y volvé a tocar **Usar mi ubicación**. |
@@ -75,7 +81,9 @@ Desde la confirmación podés **Cargar otra**, **Ver en la planilla** o **Volver
 
 Con una cuenta que solo tenga **Responder formularios**, abrí el ⋮ de un formulario y tocá **Cargar**. Al volver a la lista después de enviar, **Mi última carga** muestra el número nuevo. Tocá el nombre: ves solo tus cargas.
 
-Dejá vacía una pregunta obligatoria y tocá **Enviar**: la pantalla marca esa pregunta y conserva lo demás. Completala y enviá. Actualizá la página: tiene que haber una sola respuesta con el número que te mostró.
+Dejá vacía una pregunta obligatoria, escribí «2,5» en otra que no admita decimales y tocá **Enviar**: las dos se marcan a la vez, cada una con su mensaje, y lo demás se conserva. Cambiá «2,5» por un número de 20 cifras: avisa que es demasiado grande. Corregí las dos y enviá. Actualizá la página: tiene que haber una sola respuesta con el número que te mostró. Repetilo dentro de un ítem de un bloque, donde el mensaje sale debajo del ítem, y al [corregir una respuesta](/manual/formularios/corregir-y-anular).
+
+Mandá por la API «2.5» en una pregunta sin decimales y después un número de 20 cifras. Las dos veces se rechaza en esa pregunta: primero con «El número tiene más decimales de los que admite la pregunta.» y después con «Escribí un número de hasta 15 cifras enteras, con los decimales que admite la pregunta.». Si lo pedís en inglés, los dos mensajes llegan en inglés. No se guarda ninguna respuesta.
 
 En el celular, elegí dos archivos en una pregunta de fotos: cada uno muestra su tamaño. Quitá uno, enviá y comprobá que la confirmación aparece con el número arriba, sin tener que deslizar. Repetí en una ventana angosta de la computadora, con el menú abierto: **Cancelar** y **Enviar** se ven completos.
 

@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -55,6 +56,31 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         // Nada se guardó: la misma versión y las mismas opciones.
         Assert.Equal(catalog.Version, (await GetAsync(organization, catalog.Id)).Version);
         Assert.Equal([("S", "Chico", true), ("M", "Mediano", true), ("L", "Grande", true)], await ItemsAsync(organization, catalog.Id));
+    }
+
+    [Theory]
+    [InlineData("vacio.csv", "")]
+    [InlineData("encabezado.csv", "Código;Texto\r\n")]
+    [InlineData("en blanco.csv", "Código;Texto\r\n;\r\n \r\n")]
+    [InlineData("encabezado.xlsx", null)]
+    public async Task A_file_without_options_is_rejected_before_proposing_deactivations(string fileName, string? text)
+    {
+        var organization = await OrganizationAsync();
+        var catalog = await CreateManualAsync(organization, "Tallas", [("S", "Chico"), ("M", "Mediano")]);
+        var content = text is null ? TabularSpreadsheet.WriteTextWorkbook("Opciones", ["Código", "Texto"], []) : Encoding.UTF8.GetBytes(text);
+
+        var preview = await RunAsync(organization, service => service.PreviewAsync(
+            Preview(catalog, content, FormCatalogImportMode.Replace) with { FileName = fileName }, Ct));
+        var applied = await RunAsync(organization, service => service.ApplyAsync(
+            Apply(catalog, content, FormCatalogImportMode.Replace, Sha(content)) with { FileName = fileName, ConfirmedDeactivations = 2 }, Ct));
+
+        foreach (var error in new[] { preview.Error, applied.Error })
+        {
+            var validation = Assert.IsType<ValidationError>(error);
+            Assert.Equal(FormCatalogImportErrors.FileInvalidCode, validation.Code);
+            Assert.Equal([FormCatalogImportErrors.FileEmptyMessage], validation.Errors["file"]);
+        }
+        Assert.Equal([("S", "Chico", true), ("M", "Mediano", true)], await ItemsAsync(organization, catalog.Id));
     }
 
     [Fact]

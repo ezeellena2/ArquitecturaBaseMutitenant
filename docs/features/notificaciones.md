@@ -2,7 +2,7 @@
 
 **Revisado:** 2026-12-16
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). La apertura de un aviso conserva el destino y los permisos vigentes. Separar lectura, resolución y acción sobre el recurso. La adaptación de estas listas está pendiente.
+**Diseño de las listas del Centro de avisos.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con N0–N12. Abrir un aviso conserva el destino y los permisos vigentes, y separa la lectura, la resolución y la acción sobre el recurso.
 
 La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 

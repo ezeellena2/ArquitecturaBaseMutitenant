@@ -16,7 +16,7 @@ El objetivo es una sola imagen con la Api y el front en Azure Container Apps, co
 | Dominio | Propio, con DNS en Cloudflare y el proxy prendido; certificado comodín en el origen. |
 | Correo | Servicio transaccional con dominio verificado desde el primer cliente. |
 | WhatsApp | Prendido en producción, con una app de Meta y un número propios. |
-| Repos | Públicos: `main` protegida (PR aprobado y CI en verde) y producción pide aprobación en el environment de GitHub. |
+| Repos | Públicos. Antes del primer despliegue, proteger `main` (PR aprobado y CI en verde), que hoy no lo está. Producción pide aprobación en el environment de GitHub. |
 
 ## RabbitMQ y capacidad de salida
 

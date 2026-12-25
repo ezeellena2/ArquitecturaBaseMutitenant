@@ -91,6 +91,8 @@
   <data name="Forms.Meta.TooManyCalls" xml:space="preserve"><value>We asked WhatsApp too many times in a row. Try again in a moment.</value></data>
   <data name="Forms.Preview.NotAvailable" xml:space="preserve"><value>This version has no official preview.</value></data>
   <data name="Forms.Record.InvalidResponse" xml:space="preserve"><value>The response doesn&#x27;t match.</value></data>
+  <data name="Forms.Record.NumberInvalid" xml:space="preserve"><value>Enter a number with up to 15 whole digits and no more decimals than the question allows.</value></data>
+  <data name="Forms.Record.NumberDecimals" xml:space="preserve"><value>The number has more decimals than the question allows.</value></data>
   <data name="Forms.Record.RowsInvalid" xml:space="preserve"><value>We couldn&#x27;t save the items in the response.</value></data>
   <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>The response arrived again, different.</value></data>
   <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>They can no longer answer forms.</value></data>
@@ -114,6 +116,7 @@
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>This isn't the file you reviewed. Review it again.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>The file isn't an XLSX or a UTF-8 CSV.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>The file is over the limits.</value></data>
+  <data name="Forms.CatalogImport.FileInvalid.Empty" xml:space="preserve"><value>The file has no options. Add at least one row below the header.</value></data>
   <data name="Forms.CatalogImport.ValueAmbiguous" xml:space="preserve"><value>It can be read two ways.</value></data>
   <data name="Forms.CatalogImport.CellRequired" xml:space="preserve"><value>The value is missing.</value></data>
   <data name="Forms.CatalogImport.ConfirmationRequired" xml:space="preserve"><value>Confirm the deactivations or the rows with errors before applying.</value></data>

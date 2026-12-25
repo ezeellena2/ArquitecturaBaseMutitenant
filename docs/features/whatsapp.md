@@ -4,7 +4,7 @@
 
 Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar. La publicación interna de formularios para empleados no requiere conectar un número. Consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). Abrir una conversación mantiene el contexto del hilo. Las acciones del equipo dependen de la asignación y del acceso vigente. La adaptación de estas listas está pendiente.
+**En pantalla.** En Contactos, Equipos, Plantillas, Números, Difusiones, Asistentes y Preguntas sin respuesta, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En las bandejas, elegir una conversación abre el hilo, y volver conserva la búsqueda y los filtros. Las acciones del equipo dependen de quién tiene el chat y del acceso vigente.
 
 Módulo quitable que conecta los números de WhatsApp de Plataforma y de cada organización con la API Cloud de Meta. Lo usan quienes atienden chats y difusiones en una organización, los operadores de Plataforma con sus consultas y las personas en «Mensajes»; el núcleo lo usa además como canal de códigos, invitaciones y avisos.
 
