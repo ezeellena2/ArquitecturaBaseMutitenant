@@ -5,7 +5,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 public interface IAssistantBudgetAlertRepository
 {
     Task<AssistantBudgetAlert?> FindAsync(Guid monthId, AssistantKeyFunding funding, int threshold, CancellationToken ct);
-    Task<IReadOnlyList<Guid>> ListPendingAsync(DateTime nowUtc, Guid? after, int limit, CancellationToken ct);
+
+    /// <summary>
+    /// Los avisos que siguen sin salir ni vencer, por id y desde <paramref name="after"/>: los de esas organizaciones o, sin ellas, los de
+    /// todas, y los que paga esa clave o, sin ella, los de las dos.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListPendingAsync(IReadOnlyCollection<Guid>? organizationIds, AssistantKeyFunding? funding, DateTime nowUtc,
+        Guid? after, int limit, CancellationToken ct);
+
     void TrackDelivery(Guid alertId, Guid messageId, Guid? userId, string address);
     Task<AssistantBudgetDispatch?> DispatchAsync(Guid messageId, string destination, CancellationToken ct);
     Task SettleAsync(IReadOnlyCollection<Guid> messageIds, CancellationToken ct);

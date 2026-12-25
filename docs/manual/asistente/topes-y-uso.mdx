@@ -58,7 +58,13 @@ Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que s
   <Accordion title="Los avisos por correo">
     Al llegar al 80 % y al 100 % del tope mensual hay un aviso por cada porcentaje. Con la clave propia lo reciben los Dueños activos con correo verificado. Con la clave de la plataforma lo recibe soporte.
 
-    Si falta un destinatario, el aviso puede salir durante ese mes. Al cerrar el mes se vence. Si apagás el Asistente o el destinatario pierde acceso antes del envío, el correo pendiente se cancela.
+    Si todavía no hay quién lo reciba, el aviso queda en espera y sale una sola vez, apenas haya alguien habilitado:
+
+    - **Con la clave propia:** cuando un Dueño verifica su correo, cuando alguien pasa a ser Dueño o cuando se reactiva a un Dueño que ya tenía el correo verificado.
+    - **Con la clave de la plataforma:** cuando Plataforma carga el correo de soporte.
+    - **Con el Asistente apagado o la organización suspendida:** cuando se vuelve a prender o a activar.
+
+    Al cerrar el mes se vence. Si apagás el Asistente o el destinatario pierde acceso antes del envío, el correo pendiente se cancela.
   </Accordion>
   <Accordion title="Lo intentado cuenta">
     Una consulta cuenta aunque el proveedor no llegue a confirmar la respuesta. Solo vuelve al cupo si venció sin llegar a enviarse al proveedor.
@@ -82,7 +88,7 @@ En una organización de prueba con la clave propia, poné **Consultas por person
 
 En **Uso** de una organización que pasó el 80 % del tope tiene que decir «Estás cerca del tope mensual.» y, al 100 %, «Llegaste al tope mensual. Las consultas rápidas siguen disponibles.», con el destinatario del aviso según la clave. En Plataforma, tocá un renglón con clave propia: tiene que aclarar que ese costo no lo paga Plataforma.
 
-En una organización de prueba sin destinatarios habilitados, dejá pendiente el aviso del 80 %. Verificá un correo de Dueño recién al mes siguiente y comprobá que no recibe el aviso del mes anterior.
+En una organización de prueba con la clave propia y sin ningún Dueño con correo verificado, pasá el 80 % del tope: no sale ningún correo. Verificá el correo de un Dueño dentro del mismo mes: el aviso tiene que llegarle enseguida, una sola vez, sin hacer otra consulta. Repetilo en otra organización, pero verificá el correo recién al mes siguiente, y comprobá que no recibe el aviso del mes anterior.
 
 Dejá un correo del mes en curso en la cola de prueba. Quitale el acceso a ese Dueño antes de reanudar el despacho y comprobá que se cancela el envío a su dirección.
 

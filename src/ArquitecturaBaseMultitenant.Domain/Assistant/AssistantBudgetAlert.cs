@@ -29,13 +29,16 @@ public sealed class AssistantBudgetAlert : Entity
     {
         if (organizationId == Guid.Empty) throw new ArgumentException("A reached monthly threshold is required.");
         Validate(monthId, funding, threshold, used, budget);
-        return new() { Scope = AssistantBudgetScope.Business, OrganizationId = organizationId, MonthId = monthId, Funding = funding, Threshold = threshold, Used = used, Budget = budget };
+        return new() { Scope = AssistantBudgetScope.Business, OrganizationId = organizationId, MonthId = monthId, Funding = funding, Threshold = threshold, Used = Own(used), Budget = Own(budget) };
     }
     public static AssistantBudgetAlert CreatePersonal(Guid monthId, int threshold, Money used, Money budget)
     {
         Validate(monthId, AssistantKeyFunding.PlatformKey, threshold, used, budget);
-        return new() { Scope = AssistantBudgetScope.Personal, OrganizationId = Guid.Empty, MonthId = monthId, Funding = AssistantKeyFunding.PlatformKey, Threshold = threshold, Used = used, Budget = budget };
+        return new() { Scope = AssistantBudgetScope.Personal, OrganizationId = Guid.Empty, MonthId = monthId, Funding = AssistantKeyFunding.PlatformKey, Threshold = threshold, Used = Own(used), Budget = Own(budget) };
     }
+
+    // Cada aviso guarda sus propios montos: dos umbrales cruzados por la misma consulta no comparten el objeto.
+    private static Money Own(Money value) => new(value.Amount, value.Currency);
     private static void Validate(Guid monthId, AssistantKeyFunding funding, int threshold, Money used, Money budget)
     {
         if (monthId == Guid.Empty || threshold is not (NearThreshold or ReachedThreshold)

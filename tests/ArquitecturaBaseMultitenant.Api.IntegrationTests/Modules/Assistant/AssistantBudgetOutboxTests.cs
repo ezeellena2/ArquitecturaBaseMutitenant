@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -296,8 +297,10 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
     private sealed class FailingRetry(Guid id) : IAssistantBudgetAlertService
     {
         public List<Guid> Seen { get; } = [];
-        public Task<Result> RetryAsync(Guid alertId, CancellationToken ct)
+        public Task<Result> RequestRecoveryAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result> ConsumeAsync(RecheckAssistantBudgetAlerts message, CancellationToken ct)
         {
+            var alertId = message.SubjectId!.Value;
             Seen.Add(alertId);
             return id == alertId ? throw new InvalidOperationException() : Task.FromResult(Result.Success());
         }
@@ -388,6 +391,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
     private static async Task<Result> RetryAsync(IServiceProvider provider, Guid id)
     {
         using var scope = provider.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(id, Ct);
+        return await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>()
+            .ConsumeAsync(new(AssistantBudgetRecheck.Alert, id), Ct);
     }
 }

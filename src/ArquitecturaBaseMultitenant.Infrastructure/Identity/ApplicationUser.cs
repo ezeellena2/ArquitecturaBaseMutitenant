@@ -28,6 +28,13 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IVersioned
     public string Culture { get; private set; } = string.Empty;
     public string TimeZoneId { get; private set; } = string.Empty;
     public UserStatus Status { get; private set; } = UserStatus.Active;
+
+    /// <summary>
+    /// Si en esta unidad de trabajo la cuenta volvió a estar activa. No se guarda: <c>UserStore.Update</c> vuelve a adjuntar la fila y
+    /// pierde el estado anterior, así que el seguimiento de EF no alcanza para saberlo.
+    /// </summary>
+    internal bool BecameActive { get; private set; }
+
     public bool IsPlatformOperator { get; private set; }
     public Guid? LastBusinessTenantId { get; private set; }
     public DateTime? DeletionRequestedAtUtc { get; private set; }
@@ -223,6 +230,7 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IVersioned
     {
         if (result.IsFailure) return result.Error;
         var lifecycle = result.Value;
+        BecameActive = Status != UserStatus.Active && lifecycle.Status == UserStatus.Active;
         Status = lifecycle.Status;
         DeletionRequestedAtUtc = lifecycle.DeletionRequestedAtUtc;
         DeletionScheduledForUtc = lifecycle.DeletionScheduledForUtc;

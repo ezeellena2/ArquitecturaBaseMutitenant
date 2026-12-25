@@ -74,9 +74,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantModelRepository, AssistantModelRepository>();
         services.AddScoped<IAssistantModelReader, AssistantModelReader>();
         services.AddScoped<IAssistantFinanceRepository, AssistantFinanceRepository>();
-        services.AddScoped<IAssistantBudgetAlertRepository, AssistantBudgetAlertRepository>();
-        services.AddScheduledJob<AssistantBudgetAlertJob>();
-        services.AddScoped<IAssistantBudgetEmailRenderer, Email.AssistantBudgetEmailRenderer>();
+        AddBudgetNotices(services);
         services.AddScoped<IAssistantFinanceReader, AssistantFinanceReader>();
         services.AddScoped<IAssistantUsageReader, AssistantUsageReader>();
         services.AddSingleton<IAssistantProviderCatalog, AssistantProviderCatalog>();
@@ -104,6 +102,14 @@ public static class AssistantModule
             Help.RepositoryHelpArticleReader>();
         services.AddScoped<IModuleDataSeedContributor, AssistantReferenceDataSeed>();
         return services;
+    }
+
+    private static void AddBudgetNotices(IServiceCollection services)
+    {
+        services.AddScoped<IAssistantBudgetAlertRepository, AssistantBudgetAlertRepository>();
+        services.AddScoped<IAssistantBudgetEmailRenderer, Email.AssistantBudgetEmailRenderer>();
+        services.AddScheduledJob<AssistantBudgetAlertJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, AssistantBudgetSafetyNetParticipant>();
     }
 
     private static void AddProviderTransports(IServiceCollection services)

@@ -11,10 +11,13 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
-/// <summary>Los avisos del 80 % y del tope del mes (D23): una vez por organización, financiación y mes, por el outbox.</summary>
+/// <summary>
+/// Los avisos del 80 % y del tope del mes (D23): una vez por organización, financiación y mes, por el outbox. El que no tiene a quién
+/// mandárselo queda pendiente hasta el cambio que le da un destinatario (<see cref="AssistantBudgetRecipientObserver"/>).
+/// </summary>
 internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository alerts, IAssistantFinanceRepository finance,
     AssistantBudgetAlertNoticeBuilder notices, IOutbox outbox, IAssistantBudgetEmailRenderer renderer,
-    IOutboxValidityPolicy validity, TimeProvider clock)
+    IOutboxValidityPolicy validity, IMessageQueue queue, TimeProvider clock)
 {
     internal async Task StageAsync(AssistantFinancialOperation operation, CancellationToken ct)
     {
@@ -24,6 +27,7 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
         {
             if (used.Amount < budget.Amount * threshold / 100m) continue;
             var alert = await alerts.FindAsync(monthId, operation.Funding, threshold, ct);
+            var created = alert is null;
             if (alert is null)
             {
                 alert = operation.Access == Access.Consumer
@@ -31,22 +35,27 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
                     : AssistantBudgetAlert.Create(operation.ScopeTenantId!.Value, monthId, operation.Funding, threshold, used, budget);
                 alerts.Add(alert);
             }
-            await EnqueueAsync(alert, ct);
+            // Quien pasó a recibirlo mientras este aviso se guardaba ya dejó su señal, que todavía no lo veía: por eso se vuelve a mirar una
+            // vez apenas se confirma. Desde ahí lo despierta el próximo cambio.
+            if (!await EnqueueAsync(alert, ct) && created)
+                await queue.SendAsync(new RecheckAssistantBudgetAlerts(AssistantBudgetRecheck.Alert, alert.Id), ct);
         }
     }
-    internal async Task EnqueueAsync(AssistantBudgetAlert alert, CancellationToken ct)
+
+    /// <summary>Lo manda o lo cierra con su mes; falso si sigue esperando a quién mandárselo.</summary>
+    internal async Task<bool> EnqueueAsync(AssistantBudgetAlert alert, CancellationToken ct)
     {
-        if (alert.EnqueuedAtUtc is not null || alert.ExpiredAtUtc is not null) return;
+        if (alert.EnqueuedAtUtc is not null || alert.ExpiredAtUtc is not null) return true;
         var month = await finance.GetMonthAsync(alert.MonthId, ct);
-        if (month is null) return;
+        if (month is null) return false;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (month.EndUtc <= nowUtc)
         {
             alert.Close(month.EndUtc);
-            return;
+            return true;
         }
         var recipients = await notices.BuildAsync(alert, month, nowUtc, ct);
-        if (recipients.Count == 0) return;
+        if (recipients.Count == 0) return false;
         var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
             OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct, capAtUtc: month.EndUtc);
         var personal = month.Scope == AssistantBudgetScope.Personal;
@@ -65,5 +74,6 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
             alerts.TrackDelivery(alert.Id, messageId, userId, notice.Recipient);
         }
         alert.MarkEnqueued(nowUtc);
+        return true;
     }
 }

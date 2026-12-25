@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,14 +26,15 @@ internal sealed partial class AssistantBudgetAlertJob(IServiceScopeFactory scope
         {
             await using var scope = scopes.CreateAsyncScope();
             var pending = await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertRepository>()
-                .ListPendingAsync(clock.GetUtcNow().UtcDateTime, after, pageSize, token);
+                .ListPendingAsync(null, null, clock.GetUtcNow().UtcDateTime, after, pageSize, token);
             foreach (var id in pending)
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
                     await using var item = scopes.CreateAsyncScope();
-                    var result = await item.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RetryAsync(id, token);
+                    var result = await item.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>()
+                        .ConsumeAsync(new(AssistantBudgetRecheck.Alert, id), token);
                     if (result.IsFailure) LogPending(logger, id);
                 }
                 catch (Exception error) when (error is not OperationCanceledException || !token.IsCancellationRequested)

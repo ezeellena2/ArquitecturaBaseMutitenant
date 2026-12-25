@@ -71,6 +71,8 @@ internal static class PersistenceRegistration
         // Últimos: ven las filas ya selladas y avanzan sus generaciones en la transacción (ADR 0052).
         provider.GetRequiredService<CacheTagCollector>(),
         provider.GetRequiredService<CacheGenerationInterceptor>(),
+        // Quién pudo empezar a recibir avisos: lo toma la unidad de trabajo antes de confirmar.
+        provider.GetRequiredService<NoticeRecipientCollector>(),
         // Lo que un helper dejó para después del commit (AGENTS.md, regla 2).
         provider.GetRequiredService<AfterCommitInterceptor>(),
     ];
@@ -122,8 +124,7 @@ internal static class PersistenceRegistration
         });
         services.AddScoped<RecentPlatformProofContext>();
         services.AddScoped<IRecentPlatformProofContext>(provider => provider.GetRequiredService<RecentPlatformProofContext>());
-        services.AddScoped(provider => new Lazy<IMessageQueue?>(provider.GetService<IMessageQueue>));
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddUnitOfWork();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IPlatformTenantRepository, PlatformTenantRepository>();
         services.AddScoped<IPlatformReader, PlatformReader>();
@@ -230,6 +231,15 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    // Con lo que deja antes de confirmar: la señal de la salida y la de los avisos que esperaban a quién mandárselos.
+    private static void AddUnitOfWork(this IServiceCollection services)
+    {
+        services.AddScoped<NoticeRecipientCollector>();
+        services.AddScoped(provider => new Lazy<IMessageQueue?>(provider.GetService<IMessageQueue>));
+        services.AddScoped(provider => new Lazy<IEnumerable<INoticeRecipientObserver>>(provider.GetServices<INoticeRecipientObserver>));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+    }
 
     private static void AddAccessAndSessionStores(this IServiceCollection services)
     {
