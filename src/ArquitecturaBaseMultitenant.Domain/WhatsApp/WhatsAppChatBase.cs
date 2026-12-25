@@ -142,6 +142,12 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
 
     protected virtual bool InAssistantMode => false;
 
+    /// <summary>
+    /// Una persona lo dio por resuelto y la otra parte no volvió a escribir: no espera a nadie, aunque su último mensaje siga sin
+    /// respuesta.
+    /// </summary>
+    protected virtual bool IsResolved => false;
+
     /// <summary>Desde cuándo lo derivó el asistente y nadie lo atendió: espera aunque el último mensaje sea la despedida.</summary>
     protected virtual DateTime? DerivedAtUtc => null;
 
@@ -190,7 +196,10 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         return Result.Success();
     }
 
-    /// <summary>Pasa la conversación a un equipo (sin tomar) o a una persona (tomada por ella).</summary>
+    /// <summary>
+    /// Pasa la conversación a un equipo (sin tomar) o a una persona (tomada por ella), o la suelta. Sin tomar vuelve a esperar, salvo que
+    /// ya esté resuelta.
+    /// </summary>
     public void Transfer(Guid? teamId, Guid? userId, DateTime nowUtc)
     {
         if (teamId == Guid.Empty || userId == Guid.Empty) throw new ArgumentException("Empty identifiers are invalid.");
@@ -198,7 +207,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         if (teamId is not null) TeamId = teamId;
         AssigneeUserId = userId;
         TakenAtUtc = userId is null ? null : nowUtc;
-        WaitingSinceUtc = userId is not null ? null : AwaitingReply ? LastInboundAtUtc ?? nowUtc : DerivedAtUtc;
+        WaitingSinceUtc = userId is not null || IsResolved ? null : AwaitingReply ? LastInboundAtUtc ?? nowUtc : DerivedAtUtc;
     }
 
     /// <summary>El bot la deriva a un equipo; no cambia a quién la tomó.</summary>

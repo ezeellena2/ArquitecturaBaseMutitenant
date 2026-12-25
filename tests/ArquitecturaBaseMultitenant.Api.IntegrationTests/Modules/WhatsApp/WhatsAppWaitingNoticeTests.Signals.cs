@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -245,15 +246,57 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await world.DeliverAsync(Ct);
         Assert.Single(await desk.EmailsAsync(Ct));
 
-        using (var resolved = await WhatsAppAttentionJourney.PostAsync(desk.Client, $"{desk.Conversations}/{chat}/resolve",
-            new { version = await desk.VersionAsync(chat, Ct) }, Ct))
-            Assert.True(resolved.StatusCode == HttpStatusCode.OK, await resolved.Content.ReadAsStringAsync(Ct));
+        await ResolveAsync(desk, chat);
 
         // Nadie lo tomó, pero ya no cuenta: el que entra después vuelve a avisar, y es el único.
         await desk.WaitAsync(team, minutesAgo: 14, Ct);
         await world.DeliverAsync(Ct);
         Assert.Equal([$"Tenés 1 chat esperando en {team.Name}", $"Tenés 1 chat esperando en {team.Name}"],
             (await desk.EmailsAsync(Ct)).Select(email => email.Subject));
+    }
+
+    /// <summary>
+    /// Un chat resuelto no espera a nadie, aunque su último mensaje siga sin respuesta: ni al pasarlo a otro equipo, ni al soltarlo porque
+    /// quien lo tenía perdió el acceso. Vuelve a esperar cuando la otra parte escribe.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_resolved_chat_does_not_wait_again_when_it_is_moved_or_released(bool released)
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var desk = await world.OrganizationAsync(Ct);
+        var team = await desk.TeamAsync(10, Ct);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        var chat = await desk.ReceiveAsync(minutesAgo: 3, Ct, phone);
+        await desk.TransferAsync(chat, Ct, teamId: team.Id);
+        if (released)
+        {
+            using var client = WhatsAppAttentionJourney.Client(world.Host);
+            var leaving = await AccountJourney.RegisterAsync(world.Host, client, Ct);
+            await WhatsAppFormSendTests.AddMemberWithPermissionsAsync(factory, desk.TenantId, leaving.UserId, Permissions.WhatsApp.Customers);
+            var memberId = await world.MemberIdAsync(desk.TenantId, leaving.UserId, Ct);
+            await desk.TransferAsync(chat, Ct, memberId: memberId);
+            await ResolveAsync(desk, chat);
+            var version = (await WhatsAppAttentionJourney.JsonAsync(await desk.Client.GetAsync($"/api/users/{memberId}", Ct), Ct))
+                .GetProperty("version").GetUInt32();
+            using var suspended = await desk.Client.PutAsJsonAsync($"/api/users/{memberId}/status", new { isActive = false, version }, Ct);
+            Assert.True(suspended.StatusCode == HttpStatusCode.OK, await suspended.Content.ReadAsStringAsync(Ct));
+        }
+        else
+        {
+            await ResolveAsync(desk, chat);
+            team = await desk.TeamAsync(10, Ct);
+            await desk.TransferAsync(chat, Ct, teamId: team.Id);
+        }
+
+        await world.AdvanceAsync(TimeSpan.FromMinutes(11), Ct);
+        Assert.Empty(await desk.EmailsAsync(Ct));
+        Assert.False((await ChatAsync(desk, chat)).IsTaken);
+
+        await desk.ReceiveAsync(minutesAgo: 0, Ct, phone, "Otra consulta");
+        await world.AdvanceAsync(TimeSpan.FromMinutes(11), Ct);
+        Assert.Equal($"Tenés 1 chat esperando en {team.Name}", Assert.Single(await desk.EmailsAsync(Ct)).Subject);
     }
 
     [Fact]
@@ -472,6 +515,14 @@ public sealed partial class WhatsAppWaitingNoticeTests
             .OrderByDescending(message => message.CreatedAtUtc).Select(message => message.EncryptedPayload).FirstAsync(Ct));
         return JsonSerializer.Deserialize<WhatsAppOutboundMessage>(
             scope.ServiceProvider.GetRequiredService<IPayloadProtector>().Unprotect(payload))!.Flow!.FlowToken;
+    }
+
+    /// <summary>«Marcar como resuelta», desde el menú del chat.</summary>
+    private static async Task ResolveAsync(WaitingNoticeWorld.Desk desk, Guid chatId)
+    {
+        using var resolved = await WhatsAppAttentionJourney.PostAsync(desk.Client, $"{desk.Conversations}/{chatId}/resolve",
+            new { version = await desk.VersionAsync(chatId, Ct) }, Ct);
+        Assert.True(resolved.StatusCode == HttpStatusCode.OK, await resolved.Content.ReadAsStringAsync(Ct));
     }
 
     private static Task<WhatsAppChat> ChatAsync(WaitingNoticeWorld.Desk desk, Guid chatId) =>

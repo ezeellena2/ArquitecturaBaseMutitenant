@@ -16,7 +16,9 @@ public sealed partial class WhatsAppChat
     protected override bool InAssistantMode => AttentionMode == WhatsAppAttentionMode.Assistant;
 
     // Marcarlo como resuelto también cierra la derivación, aunque nadie lo haya tomado.
-    protected override DateTime? DerivedAtUtc => ResolvedAtUtc is null ? NeedsPersonAtUtc : null;
+    protected override DateTime? DerivedAtUtc => NeedsPersonAtUtc;
+
+    protected override bool IsResolved => ResolvedAtUtc is not null;
 
     protected override void OnAnsweredFromPhone() => ClearNeedsPerson();
 

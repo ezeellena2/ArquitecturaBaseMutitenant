@@ -151,14 +151,29 @@ public sealed class WhatsAppChatAttentionTests
 
         chat.ResolveAttention(StartUtc.AddMinutes(5));
         Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
-        if (handedOff)
-        {
-            // Como al atenderlo, pasarlo después a otro equipo no revive la espera de la derivación.
-            chat.Transfer(Guid.NewGuid(), userId: null, StartUtc.AddMinutes(6));
-            Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
-        }
+        // Como al atenderlo, pasarlo después a otro equipo no revive la espera, aunque su último mensaje siga sin respuesta.
+        chat.Transfer(Guid.NewGuid(), userId: null, StartUtc.AddMinutes(6));
+        Assert.Equal((!handedOff, null), (chat.AwaitingReply, chat.WaitsForPersonSince(assistantAttends: true)));
 
         // Lo próximo que escriba empieza otra espera, no sigue la de antes.
+        chat.ObserveAttentionInbound(StartUtc.AddMinutes(10));
+        chat.RecordInbound(StartUtc.AddMinutes(10), "Otra consulta");
+        Assert.Equal(StartUtc.AddMinutes(10), chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    [Fact]
+    public void Releasing_a_resolved_chat_does_not_make_it_wait_again()
+    {
+        var chat = Open();
+        chat.RouteToTeam(Guid.NewGuid());
+        chat.RecordInbound(StartUtc, "Consulta");
+        Assert.True(chat.Take(Guid.NewGuid(), StartUtc.AddMinutes(1)).IsSuccess);
+        chat.ResolveAttention(StartUtc.AddMinutes(5));
+
+        // Quien lo tenía perdió el acceso a la bandeja.
+        chat.Transfer(null, null, StartUtc.AddMinutes(6));
+
+        Assert.Equal((false, true, null), (chat.IsTaken, chat.AwaitingReply, chat.WaitsForPersonSince(assistantAttends: true)));
         chat.ObserveAttentionInbound(StartUtc.AddMinutes(10));
         chat.RecordInbound(StartUtc.AddMinutes(10), "Otra consulta");
         Assert.Equal(StartUtc.AddMinutes(10), chat.WaitsForPersonSince(assistantAttends: true));
