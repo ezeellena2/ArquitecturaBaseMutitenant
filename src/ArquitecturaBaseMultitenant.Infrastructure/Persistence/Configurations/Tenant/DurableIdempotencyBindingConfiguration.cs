@@ -21,6 +21,9 @@ internal sealed class DurableIdempotencyBindingConfiguration : IEntityTypeConfig
             .HasDatabaseName(UniqueKeys.DurableIdempotencyBinding);
         builder.HasIndex(row => new { row.CreatedAtUtc, row.TenantId, row.Id })
             .HasDatabaseName("IX_DurableIdempotencyBindings_CreatedAtUtc");
+        // El de la purga de cada organización, por antigüedad.
+        builder.HasIndex(row => new { row.TenantId, row.CreatedAtUtc, row.Id })
+            .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_CreatedAtUtc");
     }
 }
 
