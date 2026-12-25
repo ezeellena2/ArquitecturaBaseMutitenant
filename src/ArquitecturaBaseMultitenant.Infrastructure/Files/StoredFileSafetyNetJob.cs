@@ -45,6 +45,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
                 return ReconcileKeysAsync(services, byOwner[tenant.RequiredTenantId], token);
             }, ct);
         }
+
+        await journal.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, ct);
     }
 
     private async Task ReconcileKeysAsync(IServiceProvider services, string[] keys, CancellationToken ct)
@@ -67,12 +69,12 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
 
     private async Task RequeueReleasedAsync(DateTime cutoffUtc, CancellationToken ct)
     {
-        var ownerIds = await scopes.RunInScopeAsync(null, (services, token) => services
+        var owners = await scopes.RunInScopeAsync(null, (services, token) => services
             .GetRequiredService<IStoredFileCleanupReader>()
-            .ListOrganizationsWithReleasedFilesAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);
+            .FindReleasedFileOwnersAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);
 
-        await RunPlatformAsync(EnqueueScopeAsync, ct);
-        await scopes.RunAsync(ownerIds, EnqueueScopeAsync, ct);
+        if (owners.PlatformDue) await RunPlatformAsync(EnqueueScopeAsync, ct);
+        await scopes.RunAsync(owners.OrganizationIds, EnqueueScopeAsync, ct);
 
         async Task EnqueueScopeAsync(IServiceProvider services, CancellationToken token)
         {

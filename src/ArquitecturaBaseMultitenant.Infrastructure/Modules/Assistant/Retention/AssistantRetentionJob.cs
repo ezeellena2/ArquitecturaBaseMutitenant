@@ -26,7 +26,14 @@ internal sealed class AssistantRetentionJob(
 
     public static string Cron => "2,17,32,47 * * * *";
 
-    public async Task RunAsync(CancellationToken ct) => await RunOnceAsync(ct);
+    public async Task RunAsync(CancellationToken ct)
+    {
+        await RunOnceAsync(ct);
+        // Lo que se cortó antes de anotarse no tiene contenido, y el diario que revisa la pasada no lo devuelve.
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>().DiscardInterruptedAsync(
+            "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+    }
 
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {

@@ -121,8 +121,18 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
         if (page.Count > 0) yield return page;
     }
 
-    private static IEnumerable<string> OldJournalPaths(string root, string category, DateTime cutoffUtc) =>
-        Directory.EnumerateFiles(root, "*." + category + ".unconfirmed")
+    public Task DiscardInterruptedAsync(string category, DateTime cutoffUtc, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var root = Path.GetDirectoryName(Journal(Guid.Empty.ToString("N"), category))!;
+        if (!Directory.Exists(root)) return Task.CompletedTask;
+        // Se borra por su ruta, nunca por la clave: si una subida lo renombra justo ahora, no hay nada que borrar y sigue.
+        foreach (var path in OldJournalPaths(root, category, cutoffUtc, ".pending")) File.Delete(path);
+        return Task.CompletedTask;
+    }
+
+    private static IEnumerable<string> OldJournalPaths(string root, string category, DateTime cutoffUtc, string suffix = "") =>
+        Directory.EnumerateFiles(root, "*." + category + ".unconfirmed" + suffix)
             .Where(path => File.GetLastWriteTimeUtc(path) <= cutoffUtc);
 
     private static async Task<string?> ReadOwnerAsync(string path, CancellationToken ct)

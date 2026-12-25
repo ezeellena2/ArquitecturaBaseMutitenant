@@ -177,5 +177,11 @@ public sealed class AssistantRetentionIsolationTests
         public IAsyncEnumerable<IReadOnlyList<UnconfirmedFile>> ReadUnconfirmedFilePagesAsync(DateTime cutoffUtc, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task ConfirmAsync(string storageKey, string category, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task DiscardInterruptedAsync(string category, DateTime cutoffUtc, CancellationToken ct)
+        {
+            Assert.Equal("assistant", category);
+            return Task.CompletedTask;
+        }
     }
 }

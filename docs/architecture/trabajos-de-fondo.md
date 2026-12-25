@@ -95,7 +95,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `notifications.read-cleanup` | `25 * * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
-| `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a encolar el borrado de los archivos liberados | `StoredFileSafetyNetJob` |
+| `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a pedir los borrados que fallaron, quedaron en revisión o tienen la reserva vencida | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos y avanza por tandas | `WhatsAppBroadcastJob` |
