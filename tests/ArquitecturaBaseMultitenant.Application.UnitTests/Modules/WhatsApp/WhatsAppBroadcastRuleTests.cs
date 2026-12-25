@@ -52,9 +52,23 @@ public sealed class WhatsAppBroadcastRuleTests
     }
 
     [Fact]
-    public void A_template_not_approved_in_every_account_fails_its_recipients_without_a_pause()
+    public void A_template_that_meta_is_still_reviewing_pauses_as_unavailable()
     {
         var resolution = WhatsAppBroadcastChannelResolver.Decide(Template(WhatsAppTemplateStatus.Pending),
+            [Channel(WhatsAppNumberStatus.Connected)], NowUtc);
+
+        Assert.Null(resolution.Channel);
+        Assert.Equal(WhatsAppBroadcastPauseReason.ChannelUnavailable, resolution.PauseReason);
+        Assert.Equal(WhatsAppErrors.TemplateNotApprovedCode, resolution.Error?.Code);
+    }
+
+    [Theory]
+    [InlineData(WhatsAppTemplateStatus.Rejected)]
+    [InlineData(WhatsAppTemplateStatus.Paused)]
+    [InlineData(null)]
+    public void A_template_that_was_rejected_paused_or_deleted_fails_its_recipients_without_a_pause(WhatsAppTemplateStatus? status)
+    {
+        var resolution = WhatsAppBroadcastChannelResolver.Decide(status is { } known ? Template(known) : null,
             [Channel(WhatsAppNumberStatus.Connected)], NowUtc);
 
         Assert.Null(resolution.Channel);
@@ -63,16 +77,26 @@ public sealed class WhatsAppBroadcastRuleTests
     }
 
     [Fact]
-    public void A_template_that_is_no_longer_marketing_or_an_organization_without_numbers_pauses_as_unavailable()
+    public void A_template_that_is_no_longer_marketing_pauses_as_unavailable()
     {
         var recategorized = WhatsAppBroadcastChannelResolver.Decide(Template(category: WhatsAppTemplateCategory.Utility),
             [Channel(WhatsAppNumberStatus.Connected)], NowUtc);
-        var withoutNumbers = WhatsAppBroadcastChannelResolver.Decide(Template(), [], NowUtc);
 
         Assert.Null(recategorized.Channel);
         Assert.Equal(WhatsAppBroadcastPauseReason.ChannelUnavailable, recategorized.PauseReason);
-        Assert.Null(withoutNumbers.Channel);
-        Assert.Equal(WhatsAppBroadcastPauseReason.ChannelUnavailable, withoutNumbers.PauseReason);
+    }
+
+    [Theory]
+    [InlineData(WhatsAppTemplateStatus.Approved)]
+    [InlineData(WhatsAppTemplateStatus.Pending)]
+    public void An_organization_without_numbers_pauses_whatever_the_template_says(WhatsAppTemplateStatus status)
+    {
+        // Sin una cuenta vigente la plantilla no figura aprobada en ninguna: lo que falta es el número, no la aprobación.
+        var resolution = WhatsAppBroadcastChannelResolver.Decide(Template(status), [], NowUtc);
+
+        Assert.Null(resolution.Channel);
+        Assert.Equal(WhatsAppBroadcastPauseReason.ChannelUnavailable, resolution.PauseReason);
+        Assert.Equal(WhatsAppErrors.TemplateNotApprovedCode, resolution.Error?.Code);
     }
 
     [Fact]

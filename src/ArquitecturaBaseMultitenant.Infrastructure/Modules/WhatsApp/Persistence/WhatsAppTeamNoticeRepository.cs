@@ -11,8 +11,34 @@ internal sealed class WhatsAppTeamNoticeRepository(ApplicationDbContext context,
 {
     private const string PlatformLock = "module:whatsapp:platform-team-notices";
 
-    public Task LockAsync(bool platform, CancellationToken ct) => context.AcquireAdvisoryLocksAsync(
-        [platform ? PlatformLock : AdvisoryLockKeys.For(tenant.RequiredTenantId, "whatsapp-team-notices", "all")], ct);
+    public Task LockAsync(bool platform, CancellationToken ct) => context.AcquireAdvisoryLocksAsync([Key(platform)], ct);
+
+    public Task LockChatAsync(bool platform, Guid chatId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (platform)
+            return context.Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM platform."PlatformWhatsAppChats" WHERE "Id" = {chatId} FOR NO KEY UPDATE""", ct);
+        var tenantId = tenant.RequiredTenantId;
+        return context.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM tenant."WhatsAppChats" WHERE "TenantId" = {tenantId} AND "Id" = {chatId} FOR NO KEY UPDATE""", ct);
+    }
+
+    public Task LockSharedAsync(bool platform, CancellationToken ct) => context.AcquireSharedAdvisoryLockAsync(Key(platform), ct);
+
+    public async Task<WhatsAppTeamNoticeBase?> GetForUpdateAsync(bool platform, Guid teamId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        // Una sola fila: el índice único es por equipo.
+        if (platform)
+            return (await context.Set<PlatformWhatsAppTeamNotice>().FromSqlInterpolated($"""
+                SELECT * FROM platform."PlatformWhatsAppTeamNotices" WHERE "TeamId" = {teamId} FOR UPDATE
+                """).ToArrayAsync(ct)).SingleOrDefault();
+        var tenantId = tenant.RequiredTenantId;
+        return (await context.Set<WhatsAppTeamNotice>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppTeamNotices" WHERE "TenantId" = {tenantId} AND "TeamId" = {teamId} FOR UPDATE
+            """).ToArrayAsync(ct)).SingleOrDefault();
+    }
 
     public async Task<IReadOnlyList<WhatsAppTeamNoticeBase>> ListAsync(bool platform, CancellationToken ct)
     {
@@ -24,4 +50,7 @@ internal sealed class WhatsAppTeamNoticeRepository(ApplicationDbContext context,
 
     public void Add(WhatsAppTeamNoticeBase notice) { context.RequireTransaction(); context.Add(notice); }
     public void Remove(WhatsAppTeamNoticeBase notice) { context.RequireTransaction(); context.Remove(notice); }
+
+    private string Key(bool platform) =>
+        platform ? PlatformLock : AdvisoryLockKeys.For(tenant.RequiredTenantId, "whatsapp-team-notices", "all");
 }

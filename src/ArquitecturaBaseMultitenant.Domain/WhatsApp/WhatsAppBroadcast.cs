@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
@@ -272,6 +273,7 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     public WhatsAppRecipientStatus Status { get; private set; }
     public Guid? OutboxMessageId { get; private set; }
     public string? FailureReason { get; private set; }
+    /// <summary>Cuándo tomó su lugar en el cupo diario. Lo devuelve lo que termina en la cola sin haber llegado a Meta.</summary>
     public DateTime? QueuedAtUtc { get; private set; }
     public int ScheduleRevision { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
@@ -342,6 +344,7 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
     public void MarkUnsubscribed(DateTime nowUtc)
     {
         if (Status is WhatsAppRecipientStatus.Unsubscribed or WhatsAppRecipientStatus.Failed) return;
+        ReleaseUnsentPlace();
         Status = WhatsAppRecipientStatus.Unsubscribed; ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
     }
 
@@ -400,8 +403,29 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
             return true;
         }
         if (status == WhatsAppRecipientStatus.Failed)
+        {
+            if (FailedBeforeReachingMeta(failureReason)) ReleaseUnsentPlace();
             return TryFail(string.IsNullOrWhiteSpace(failureReason) ? WhatsAppSendFailures.Rejected : failureReason, changedAtUtc);
+        }
         return ApplyDelivery(status, changedAtUtc);
+    }
+
+    /// <summary>
+    /// Los motivos que prueban que no se llamó a Meta: venció, su número ya no estaba, su plantilla dejó de servir o salió de la cola. Lo
+    /// que Meta rechaza en el momento conserva su lugar: con la cuenta bloqueada rechaza a todos, y devolverlo mandaría otra tanda en cada
+    /// vuelta hasta terminar la audiencia.
+    /// </summary>
+    private static bool FailedBeforeReachingMeta(string? reason) =>
+        reason is OutboxMessage.ExpiredCode or OutboxMessage.WithdrawnCode or WhatsAppSendFailures.ReadOnly
+            or WhatsAppSendFailures.TemplateUnavailable;
+
+    /// <summary>
+    /// Lo que todavía estaba en la cola deja libre su lugar del cupo diario. Lo aceptado y lo «Sin confirmar» ya no están en la cola y
+    /// lo conservan, igual que la falla que avisa Meta, que antes tuvo que recibirlo.
+    /// </summary>
+    private void ReleaseUnsentPlace()
+    {
+        if (Status == WhatsAppRecipientStatus.Queued) QueuedAtUtc = null;
     }
 
     /// <summary>La falla de Meta solo se aplica mientras no haya entrega confirmada.</summary>

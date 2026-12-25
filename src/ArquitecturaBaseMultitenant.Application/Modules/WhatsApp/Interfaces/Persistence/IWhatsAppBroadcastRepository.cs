@@ -20,8 +20,10 @@ public interface IWhatsAppBroadcastRepository
     /// Los primeros destinatarios cuyo mensaje sigue en la cola sin reservar, después de <paramref name="afterRecipientId"/>: los
     /// que una difusión en pausa o cancelada le saca. Quien los saca de verdad es la cola, bajo su lock; lo que saca no se ve
     /// hasta el commit, así que una segunda tanda en la misma transacción sigue desde el último destinatario de la anterior.
+    /// Con <paramref name="onlyHeldByNumber"/>, solo los que la cola retuvo porque su número no es el que manda ahora.
     /// </summary>
-    Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, Guid? afterRecipientId, int limit, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, Guid? afterRecipientId, int limit, CancellationToken ct,
+        bool onlyHeldByNumber = false);
     /// <summary>El último destinatario de ese contacto al que le salió una difusión (o que ya respondió) desde esa fecha.</summary>
     Task<WhatsAppBroadcastRecipient?> FindLatestSentAsync(Guid customerId, DateTime sinceUtc, CancellationToken ct);
     /// <summary>

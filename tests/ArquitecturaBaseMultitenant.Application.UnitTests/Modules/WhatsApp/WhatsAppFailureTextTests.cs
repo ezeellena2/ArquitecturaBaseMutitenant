@@ -25,9 +25,13 @@ public sealed class WhatsAppFailureTextTests
             // Una tanda de difusión que no salió guarda el código de su error y muestra su texto (KAN-45).
             Assert.Equal("Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode));
+            Assert.Equal("La plantilla dejó de servir para difusiones antes de que le tocara salir. Revisala en Plantillas.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.TemplateUnavailable));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Assert.Equal("WhatsApp couldn't deliver it to that number.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
             Assert.Equal("Expired before it could be sent.", WhatsAppConversationResponseBuilder.FailureText(OutboxMessage.ExpiredCode));
+            Assert.Equal("The template could no longer be used for broadcasts when it was this contact's turn. Check it in Templates.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.TemplateUnavailable));
             Assert.Equal("WhatsApp held back this promotion because of its marketing message limit per person. Try again later.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
         }

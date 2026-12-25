@@ -249,6 +249,8 @@ public sealed partial class WhatsAppIndexQueryPlanTests(ITestOutputHelper output
             Assert.Equal(broadcastId, await broadcasts.FindNextQueuedAsync(Ct));
             var queued = Assert.Single(await broadcasts.ListQueuedAsync(Ct));
             Assert.Equal((broadcastId, WhatsAppBroadcastStatus.Sending), (queued.BroadcastId, queued.Status));
+            // La de cada vuelta con los números sanos: nada frenado ni retenido.
+            Assert.Empty(await broadcasts.ListQueuedAsync(Ct, onlyStopped: true));
             queuedReads = capture.TakeSelects("OutboxMessages");
         }
 

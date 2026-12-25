@@ -138,14 +138,15 @@ public sealed class WhatsAppOutboxValidityTests
                     [new WhatsAppWaitingRow(teamId, 2, NowUtc.AddMinutes(-20))]),
             }),
             waitingNotifier,
-            EnabledModulePolicy(clock, Guid.CreateVersion7()),
-            new FakeTenantContext(),
+            new WhatsAppWaitingNoticePolicy(EnabledModulePolicy(clock, Guid.CreateVersion7()), InterfaceStub.Of<ITenantReader>([]),
+                new FakeTenantContext()),
+            triggers: null!,
             OutboxValidityPolicy.Default,
             new FakeUnitOfWork(),
             clock,
             NullLogger<WhatsAppWaitingNoticeService>.Instance);
 
-        var waitingResult = await waitingService.NotifyPlatformAsync(Ct);
+        var waitingResult = await waitingService.NotifyPlatformAsync(signal: null, Ct);
         Assert.True(waitingResult.IsSuccess);
         Assert.Equal(NowUtc.AddHours(24), Assert.Single(outbox.Options).DiscardAfterUtc);
     }
@@ -448,7 +449,9 @@ public sealed class WhatsAppOutboxValidityTests
                 InterfaceStub.Of<IUserTenantAccessReader>([]),
                 InterfaceStub.Of<ITenantSettingsReader>([]),
                 InterfaceStub.Of<IWhatsAppChannelRepository>([]),
-                InterfaceStub.Of<IUserLookup>([]), flowNotices), flowNotices, null!),
+                InterfaceStub.Of<IUserLookup>([]), flowNotices), flowNotices, null!,
+                // El chat no tiene equipo: tomarlo no mira la espera de nadie.
+                new WhatsAppWaitingNoticeTriggerIssuer(tenantContext, null!, null!, null!, null!, null!, flowNotices, clock)),
             outbox);
 
         var version = new StructuredFormVersion(

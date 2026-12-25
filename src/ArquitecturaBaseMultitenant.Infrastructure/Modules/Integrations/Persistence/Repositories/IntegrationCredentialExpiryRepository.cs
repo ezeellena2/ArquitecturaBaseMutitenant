@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
@@ -9,18 +10,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persistence.Repositories;
 
-internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext context, ITenantContext tenantContext)
-    : IIntegrationCredentialExpiryRepository
+internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext context, ITenantContext tenantContext,
+    IFeatureCatalog catalog) : IIntegrationCredentialExpiryRepository
 {
     public async Task<IReadOnlyList<Guid>> ListOrganizationsAsync(DateTime nowUtc, DateTime cutoffUtc,
-        CancellationToken cancellationToken) =>
-        await (from secret in context.Set<IntegrationCredentialSecret>().AsNoTracking()
-               where secret.RevokedAtUtc == null && secret.ExpiresAtUtc > nowUtc && secret.ExpiresAtUtc <= cutoffUtc
-                   && secret.ExpiryNoticeForUtc != secret.ExpiresAtUtc
-               join tenant in context.Tenants.AsNoTracking() on secret.TenantId equals tenant.Id
-               where tenant.Kind == TenantKind.Business && tenant.Status == TenantStatus.Active
-               select secret.TenantId)
+        CancellationToken cancellationToken)
+    {
+        // Con el módulo apagado no se avisa ni se marca nada: entrar la volvería a traer todas las noches.
+        var organizations = context.Tenants.AsNoTracking()
+            .Where(tenant => tenant.Kind == TenantKind.Business && tenant.Status == TenantStatus.Active)
+            .WithModule(context, catalog.All.Single(module => module.Key == IntegrationsFeature.Key), nowUtc);
+        return await (from secret in context.Set<IntegrationCredentialSecret>().AsNoTracking()
+                      where secret.RevokedAtUtc == null && secret.ExpiresAtUtc > nowUtc && secret.ExpiresAtUtc <= cutoffUtc
+                          && secret.ExpiryNoticeForUtc != secret.ExpiresAtUtc
+                      join tenant in organizations on secret.TenantId equals tenant.Id
+                      select secret.TenantId)
             .Distinct().OrderBy(id => id).ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<IntegrationCredentialExpiryRow>> ListWindowAsync(DateTime nowUtc, DateTime cutoffUtc,
         int limit, CancellationToken cancellationToken)

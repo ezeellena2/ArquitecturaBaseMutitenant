@@ -5,8 +5,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
@@ -28,6 +30,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppMinuteJobsDiscoveryTests
 {
+    private const string WaitingDiscovery = "list_whatsapp_organizations_with_due_person_waits";
     private static readonly DateTimeOffset Start = new(2046, 5, 20, 12, 0, 0, TimeSpan.Zero);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -43,28 +46,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         var templates = new FakeTemplates();
         var probe = new DiscoverySqlProbe(clock);
 
-        await using var host = WhatsAppAttentionJourney.Host(
-                isolated,
-                new FakeGraph(),
-                settings: new Dictionary<string, string>
-                {
-                    ["WhatsApp:ProcessInboundInBackground"] = "true",
-                },
-                templates: templates)
-            .WithFakeCloud()
-            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            {
-                foreach (var hosted in services.Where(descriptor =>
-                    descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
-                    && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
-                {
-                    services.Remove(hosted);
-                }
-
-                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-                WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta);
-                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
-            }));
+        await using var host = Host(isolated, clock, probe, services => WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta), templates);
 
         using var _ = host.CreateClient();
 
@@ -75,25 +57,20 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
             organizations[i] = await SeedOrganizationAsync(isolated, host, i, nowUtc);
         }
 
-        // El anillo de claves se comprueba una vez por proceso, con el primer trabajo que lo pide: se comprueba antes, para que la
-        // sonda cuente solo la pre-consulta de cada trabajo.
-        foreach (var keyRing in host.Services.GetServices<IKeyRingReadiness>())
-        {
-            Assert.True(await keyRing.MatchesAsync(Ct));
-        }
+        await CheckKeyRingAsync(host);
 
         // 1) 50 organizaciones con WhatsApp y datos futuros (nada vencido): 0 entradas a organizaciones y 1 consulta por trabajo.
         probe.Arm();
         await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
         var waitingIdle = probe.Disarm();
         Assert.Empty(waitingIdle.EnteredTenants);
-        Assert.Contains("list_whatsapp_organizations_with_due_waiting_notices", Assert.Single(waitingIdle.Commands), StringComparison.Ordinal);
+        Assert.Contains(WaitingDiscovery, Assert.Single(waitingIdle.Commands), StringComparison.Ordinal);
 
         probe.Arm();
         await RunJobAsync<WhatsAppBroadcastJob>(host);
         var broadcastIdle = probe.Disarm();
         Assert.Empty(broadcastIdle.EnteredTenants);
-        Assert.Contains("list_whatsapp_organizations_with_due_broadcasts", Assert.Single(broadcastIdle.Commands), StringComparison.Ordinal);
+        Assert.Contains("list_whatsapp_organizations_with_broadcast_work", Assert.Single(broadcastIdle.Commands), StringComparison.Ordinal);
 
         probe.Arm();
         await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
@@ -128,7 +105,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         var baseUtc = clock.GetUtcNow().UtcDateTime;
         await SetChatWaitingSinceAsync(host, organizations[11], baseUtc.AddMinutes(-15));
         await SetChatWaitingSinceAsync(host, organizations[12], baseUtc.AddMinutes(-10).AddSeconds(20));
-        probe.ArmAdvanceAfterDiscovery("list_whatsapp_organizations_with_due_waiting_notices", TimeSpan.FromSeconds(30));
+        probe.ArmAdvanceAfterDiscovery(WaitingDiscovery, TimeSpan.FromSeconds(30));
         await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
         var waitingRaceFirst = probe.Disarm();
         Assert.Equal([organizations[11].TenantId], waitingRaceFirst.EnteredTenants);
@@ -143,7 +120,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         baseUtc = clock.GetUtcNow().UtcDateTime;
         await SetBroadcastScheduledAtAsync(host, organizations[21], baseUtc.AddSeconds(-5));
         await SetBroadcastScheduledAtAsync(host, organizations[22], baseUtc.AddSeconds(20));
-        probe.ArmAdvanceAfterDiscovery("list_whatsapp_organizations_with_due_broadcasts", TimeSpan.FromSeconds(30));
+        probe.ArmAdvanceAfterDiscovery("list_whatsapp_organizations_with_broadcast_work", TimeSpan.FromSeconds(30));
         await RunJobAsync<WhatsAppBroadcastJob>(host);
         var broadcastRaceFirst = probe.Disarm();
         Assert.Equal([organizations[21].TenantId], broadcastRaceFirst.EnteredTenants);
@@ -171,6 +148,108 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, await ReadDeprecationStateAsync(host, organizations[32]));
     }
 
+    /// <summary>
+    /// «Chats esperando» cuenta solo a quien espera a una persona, en organizaciones activas: lo que contesta el asistente no, salvo que
+    /// su módulo esté apagado. También entra a borrar la marca de un equipo que ya no avisa.
+    /// </summary>
+    [Fact]
+    public async Task Only_active_organizations_with_a_chat_waiting_for_a_person_are_entered()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var clock = new FakeTimeProvider(Start);
+        var probe = new DiscoverySqlProbe(clock);
+        await using var host = Host(isolated, clock, probe);
+        using var _ = host.CreateClient();
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var organizations = new SeededOrg[5];
+        for (var i = 0; i < organizations.Length; i++)
+        {
+            organizations[i] = await SeedOrganizationAsync(isolated, host, i, nowUtc);
+            await SetChatWaitingSinceAsync(host, organizations[i], nowUtc.AddMinutes(-15));
+        }
+
+        var (waiting, suspended, attended, unattended, silent) =
+            (organizations[0], organizations[1], organizations[2], organizations[3], organizations[4]);
+        await ChangeOrganizationAsync(host, suspended, organization => organization.Suspend());
+        await WhatsAppAssistantTurnTests.EnableAssistantAsync(host.Services, attended.TenantId);
+        await SqlAsync(host, attended, $"""UPDATE tenant."WhatsAppChats" SET "AttentionMode" = 'Assistant' WHERE "Id" = {attended.ChatId}""");
+        await SqlAsync(host, unattended, $"""UPDATE tenant."WhatsAppChats" SET "AttentionMode" = 'Assistant' WHERE "Id" = {unattended.ChatId}""");
+        await SqlAsync(host, silent, $"""UPDATE tenant."WhatsAppTeams" SET "NotifyAfterMinutes" = NULL WHERE "Id" = {silent.TeamId}""");
+        await SqlAsync(host, silent, $"""
+            INSERT INTO tenant."WhatsAppTeamNotices" ("TenantId", "Id", "TeamId", "SentAtUtc")
+            VALUES ({silent.TenantId}, {Guid.CreateVersion7()}, {silent.TeamId}, {nowUtc})
+            """);
+        await CheckKeyRingAsync(host);
+
+        probe.Arm();
+        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        Assert.Equal(new[] { waiting.TenantId, unattended.TenantId, silent.TenantId }.Order(), probe.Disarm().EnteredTenants.Order());
+        Assert.True(await HasTeamNoticeAsync(host, waiting));
+        Assert.True(await HasTeamNoticeAsync(host, unattended));
+        Assert.False(await HasTeamNoticeAsync(host, silent));
+        Assert.False(await HasTeamNoticeAsync(host, suspended));
+        Assert.False(await HasTeamNoticeAsync(host, attended));
+
+        // Al reactivarla, la vuelta siguiente retoma lo que quedó esperando.
+        await ChangeOrganizationAsync(host, suspended, organization => organization.Activate());
+        probe.Arm();
+        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        Assert.Equal([suspended.TenantId], probe.Disarm().EnteredTenants);
+        Assert.True(await HasTeamNoticeAsync(host, suspended));
+    }
+
+    private static WebApplicationFactory<Program> Host(ApiFactory isolated, FakeTimeProvider clock, DiscoverySqlProbe probe,
+        Action<IServiceCollection>? configure = null, FakeTemplates? templates = null) => WhatsAppAttentionJourney.Host(
+            isolated,
+            new FakeGraph(),
+            settings: new Dictionary<string, string>
+            {
+                ["WhatsApp:ProcessInboundInBackground"] = "true",
+            },
+            templates: templates)
+        .WithFakeCloud()
+        .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            foreach (var hosted in services.Where(descriptor =>
+                descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+            {
+                services.Remove(hosted);
+            }
+
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            configure?.Invoke(services);
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+        }));
+
+    /// <summary>
+    /// El anillo de claves se comprueba una vez por proceso, con el primer trabajo que lo pide: se comprueba antes, para que la sonda
+    /// cuente solo lo de cada trabajo.
+    /// </summary>
+    private static async Task CheckKeyRingAsync(WebApplicationFactory<Program> host)
+    {
+        foreach (var keyRing in host.Services.GetServices<IKeyRingReadiness>())
+        {
+            Assert.True(await keyRing.MatchesAsync(Ct));
+        }
+    }
+
+    private static async Task ChangeOrganizationAsync(WebApplicationFactory<Program> host, SeededOrg org, Func<Tenant, Result> change)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            change((await services.GetRequiredService<ITenantRepository>().GetByIdAsync(org.TenantId, ct))!), CommitPolicy.OnSuccess, Ct)).IsSuccess);
+    }
+
+    private static async Task SqlAsync(WebApplicationFactory<Program> host, SeededOrg org, FormattableString sql)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(org.TenantId);
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync(sql, Ct));
+    }
+
     private static async Task RunJobAsync<TJob>(WebApplicationFactory<Program> host) where TJob : Infrastructure.Scheduling.IScheduledJob
     {
         await using var scope = host.Services.CreateAsyncScope();
@@ -190,6 +269,11 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
             var user = await services.GetRequiredService<IUserRepository>()
                 .CreateAsync($"Dueña {index:D2}", "es-AR", "America/Argentina/Buenos_Aires", ct);
             ownerId = user.Id;
+            // Con su correo: sin nadie a quien escribirle, el aviso de espera no se marca.
+            var method = LoginMethod.CreateEmail(ownerId, email);
+            method.Verify(nowUtc);
+            services.GetRequiredService<ILoginMethodRepository>().Add(method);
+            await services.GetRequiredService<IUserRepository>().SetPrimaryEmailAsync(ownerId, email, ct);
         }, Ct);
 
         var owner = new AccountJourney(ownerId, email);

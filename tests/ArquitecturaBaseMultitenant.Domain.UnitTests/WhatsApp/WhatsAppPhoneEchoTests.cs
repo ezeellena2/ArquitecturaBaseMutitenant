@@ -103,6 +103,30 @@ public sealed class WhatsAppPhoneEchoTests
         Assert.Equal("Te respondo en el acto", chat.LastMessagePreview);
     }
 
+    [Fact]
+    public void Phone_echo_ends_the_wait_that_a_handoff_started_even_if_the_chat_changes_team_later()
+    {
+        var chat = WhatsAppChat.ForCustomer(Guid.NewGuid(), PhoneNumber.Create("+5491134567895").Value, Guid.NewGuid(), BaseTime);
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        chat.RouteToTeam(Guid.NewGuid());
+        chat.RecordInbound(BaseTime.AddMinutes(1), "Quiero hablar con alguien");
+        chat.HandoffAttention(WhatsAppNeedsPersonReason.RequestedPerson, BaseTime.AddMinutes(2));
+        chat.RecordOutbound(BaseTime.AddMinutes(2), "Te paso con una persona");
+
+        // Un eco anterior a su último mensaje no le contesta: sigue esperando.
+        chat.RecordPhoneEcho(BaseTime, "Eco atrasado");
+        Assert.Equal(BaseTime.AddMinutes(2), chat.WaitsForPersonSince(assistantAttends: true));
+
+        chat.RecordPhoneEcho(BaseTime.AddMinutes(3), "Hola, soy Ana");
+        Assert.Null(chat.NeedsPersonAtUtc);
+        chat.Transfer(Guid.NewGuid(), userId: null, BaseTime.AddMinutes(30));
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+
+        // Lo próximo que escriba empieza otra espera.
+        chat.RecordInbound(BaseTime.AddMinutes(40), "¿Siguen ahí?");
+        Assert.Equal(BaseTime.AddMinutes(40), chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
     /// <summary>KAN-44: el mensaje que llega después del eco que lo responde abre la ventana, pero no vuelve a esperar.</summary>
     [Fact]
     public void Inbound_already_answered_from_the_phone_opens_the_window_without_waiting()

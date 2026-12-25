@@ -5,13 +5,20 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal readonly record struct WhatsAppAssistantOutgoingReceipt(Guid MessageId, Guid OutboxMessageId);
 
-internal sealed class WhatsAppHandoffWriter(IWhatsAppChatRepository chats, WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages)
+/// <summary>
+/// El asistente deriva el chat a una persona: cambia el modo, avisa a la otra parte si puede y, con un equipo, empieza la espera que
+/// cuenta «Chats esperando».
+/// </summary>
+internal sealed class WhatsAppHandoffWriter(IWhatsAppChatRepository chats, WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNotices)
 {
     internal async Task<WhatsAppAssistantOutgoingReceipt?> WriteAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
         CancellationToken ct, int? replyLimit = null)
     {
         if (chat.HandoffAttention(reason, nowUtc, replyLimit) is not { } changed) return null;
         chats.Add(changed);
+        // Lo atendía el asistente: hasta acá no esperaba a una persona.
+        await waitingNotices.ScheduleForChangeAsync(platform: false, chat, chat.TeamId, previousWaitingSinceUtc: null, ct);
         if (string.IsNullOrWhiteSpace(text) || !chat.IsWindowOpen(nowUtc) ||
             await replies.PrepareAssistantAsync(chat, ct) is not { IsSuccess: true } prepared)
         {

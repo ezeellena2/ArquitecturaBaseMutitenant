@@ -170,7 +170,7 @@ public sealed class WhatsAppAttentionParityUnitTests
         var stagedNotices = new RecordingWhatsAppLiveNoticeOutbox();
         var notices = new WhatsAppLiveNoticeIssuer(stagedNotices, null!, reader);
         var messageWriter = new WhatsAppConversationMessageWriter(null!, platformChats, null!, notices,
-            new WhatsAppFormActionSettlementWriter(null!, []));
+            new WhatsAppFormActionSettlementWriter(null!, []), waitingNotices: null!);
         var editor = new WhatsAppConversationEditor(null!, platformChats, teamGuard, responses, null!,
             messageWriter, attendance, new FixedUser(actorId), fixture.TimeProvider);
         var service = new PlatformWhatsAppConversationService(editor, null!, responses, unitOfWork, fixture.Validator,
@@ -511,7 +511,9 @@ public sealed class WhatsAppAttentionParityUnitTests
             CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, int>> ListTakenCountsAsync(WhatsAppInbox? inbox, IReadOnlyCollection<Guid> userIds,
             CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct) =>
+        public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, bool assistantAttends, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<bool> ExistsOtherWaitingAsync(bool platform, Guid teamId, Guid chatId, bool assistantAttends, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct) => Task.FromResult(false);
         public Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct) =>

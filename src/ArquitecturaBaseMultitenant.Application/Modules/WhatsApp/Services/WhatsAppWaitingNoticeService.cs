@@ -1,9 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
@@ -11,37 +11,49 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Un correo por equipo cuando la conversación sin tomar más vieja pasa el tiempo elegido; no se repite hasta que la
-/// bandeja del equipo se vacía y vuelve a llenarse (D6). «No avisar» deja el equipo afuera.
+/// Un correo por equipo cuando la conversación que hace más espera a una persona pasa el tiempo elegido; no se repite hasta que la
+/// bandeja del equipo se vacía y vuelve a llenarse (D6). «No avisar» deja el equipo afuera. La marca y los correos se confirman
+/// juntos bajo el lock de la vuelta: repetirla no manda otro.
 /// </summary>
 internal sealed class WhatsAppWaitingNoticeService(IWhatsAppTeamNoticeRepository notices, IWhatsAppTeamReader teams,
-    IWhatsAppConversationReader conversations, WhatsAppWaitingNotifier notifier, WhatsAppModulePolicy module, ITenantContext tenant,
-    IOutboxValidityPolicy validity, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppWaitingNoticeService> logger) : IWhatsAppWaitingNoticeService
+    IWhatsAppConversationReader conversations, WhatsAppWaitingNotifier notifier, WhatsAppWaitingNoticePolicy policy,
+    WhatsAppWaitingNoticeTriggerIssuer triggers, IOutboxValidityPolicy validity, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<WhatsAppWaitingNoticeService> logger) : IWhatsAppWaitingNoticeService
 {
-    public Task<Result> NotifyOrganizationAsync(CancellationToken cancellationToken) =>
+    public Task<Result> NotifyOrganizationAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticeOrganization", async () =>
-            await module.IsEnabledAsync(tenant.RequiredTenantId, cancellationToken)
-                ? await NotifyAsync(platform: false, cancellationToken) : Result.Success());
+            await policy.CanNotifyOrganizationAsync(cancellationToken)
+                ? await NotifyAsync(platform: false, signal, cancellationToken) : Result.Success());
 
-    public Task<Result> NotifyPlatformAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticePlatform", () => NotifyAsync(platform: true, cancellationToken));
+    public Task<Result> NotifyPlatformAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticePlatform", () => NotifyAsync(platform: true, signal, cancellationToken));
 
-    private Task<Result> NotifyAsync(bool platform, CancellationToken cancellationToken) =>
+    private Task<Result> NotifyAsync(bool platform, CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await notices.LockAsync(platform, ct);
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var waiting = (await conversations.ListWaitingAsync(platform, ct)).ToDictionary(row => row.TeamId);
+            var waiting = (await conversations.ListWaitingAsync(platform, await policy.AssistantAttendsAsync(platform, ct), ct))
+                .ToDictionary(row => row.TeamId);
+            var notifying = await teams.ListNotifyingAsync(platform, ct);
             var sent = (await notices.ListAsync(platform, ct)).ToDictionary(notice => notice.TeamId);
-            // Una bandeja que se vació (o un equipo que ya no avisa) vuelve a poder avisar.
-            foreach (var notice in sent.Values.Where(notice => !waiting.ContainsKey(notice.TeamId))) notices.Remove(notice);
+            // Una bandeja que se vació, o un equipo que ya no avisa, vuelve a poder avisar.
+            foreach (var notice in sent.Values.Where(notice => !waiting.ContainsKey(notice.TeamId)
+                || !notifying.Any(team => team.Id == notice.TeamId))) notices.Remove(notice);
             DateTime? discardAfterUtc = null;
-            foreach (var team in await teams.ListNotifyingAsync(platform, ct))
+            foreach (var team in notifying)
             {
-                if (!waiting.TryGetValue(team.Id, out var row) || sent.ContainsKey(team.Id)
-                    || row.OldestWaitingSinceUtc.AddMinutes(team.NotifyAfterMinutes!.Value) > nowUtc) continue;
+                if (!waiting.TryGetValue(team.Id, out var row) || sent.ContainsKey(team.Id)) continue;
+                var minutes = team.NotifyAfterMinutes!.Value;
+                if (row.OldestWaitingSinceUtc.AddMinutes(minutes) > nowUtc)
+                {
+                    if (signal is not null) await triggers.DeferAsync(signal, row, minutes, ct);
+                    continue;
+                }
                 discardAfterUtc ??= await validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct);
-                await notifier.EnqueueAsync(team, row.Count, nowUtc - row.OldestWaitingSinceUtc, platform, discardAfterUtc.Value, ct);
+                // Sin nadie a quien escribirle no hay aviso que recordar: sale en cuanto el equipo tenga a alguien que lo reciba.
+                if (await notifier.EnqueueAsync(team, row.Count, nowUtc - row.OldestWaitingSinceUtc, platform, discardAfterUtc.Value, ct) == 0)
+                    continue;
                 notices.Add(platform ? PlatformWhatsAppTeamNotice.Create(team.Id, nowUtc) : WhatsAppTeamNotice.Create(team.Id, nowUtc));
             }
             return Result.Success();

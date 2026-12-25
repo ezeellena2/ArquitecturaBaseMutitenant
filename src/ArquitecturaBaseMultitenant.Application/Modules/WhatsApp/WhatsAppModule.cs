@@ -217,14 +217,10 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppAssistantFormOfferIssuer>(provider => provider.GetRequiredService<WhatsAppAssistantFormOfferIssuer>());
         services.AddScoped<WhatsAppSuggestionWriter>();
         services.AddScoped<IWhatsAppSuggestionService, WhatsAppSuggestionService>();
-        services.AddScoped<WhatsAppFlowReplyCompletionWriter>();
         AddFormSending(services);
-        services.AddScoped<WhatsAppFlowReplyClaimWriter>();
-        services.AddScoped<WhatsAppFlowReplyRetryWriter>();
-        services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
+        AddFlowReplies(services);
         services.AddScoped<PlatformWhatsAppOperatorResolver>();
         services.AddScoped<PlatformWhatsAppAuditWriter>();
-        services.AddScoped<WhatsAppWaitingNotifier>();
         services.AddScoped<WhatsAppContactImportResolver>();
         services.AddScoped<WhatsAppConversationLinkWriter>();
         services.AddScoped<WhatsAppAuthoringInputResolver>();
@@ -235,11 +231,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAuthoringNoticeWriter>();
         services.AddScoped<IWhatsAppConversationAuthoringService, WhatsAppConversationAuthoringService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Engagement.IConsumerInteractionSource, WhatsAppConsumerInteractionSource>();
-        services.AddScoped<IWhatsAppWaitingNoticeService, WhatsAppWaitingNoticeService>();
-        services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();
-        services.AddScoped<IWhatsAppWaitingNoticeTriggerService, WhatsAppWaitingNoticeTriggerService>();
-        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppWaitingNotices>>(provider =>
-            provider.GetRequiredService<IWhatsAppWaitingNoticeTriggerService>());
+        AddWaitingNotices(services);
         services.AddScoped<IWhatsAppContactService, WhatsAppContactService>();
         services.AddScoped<IWhatsAppTemplateService, WhatsAppTemplateService>();
         services.AddScoped<IPlatformWhatsAppTemplateService, PlatformWhatsAppTemplateService>();
@@ -289,6 +281,28 @@ public static class WhatsAppModule
     {
         services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
         services.AddScoped<IWhatsAppFlowDeliveryService, WhatsAppFlowDeliveryService>();
+    }
+
+    private static void AddFlowReplies(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppFlowReplyCompletionWriter>();
+        services.AddScoped<WhatsAppFlowReplyChatWriter>();
+        services.AddScoped<WhatsAppFlowReplyClaimWriter>();
+        services.AddScoped<WhatsAppFlowReplyRetryWriter>();
+        services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
+    }
+
+    /// <summary>El correo «Chats esperando»: quién cuenta, la señal de cada espera, su consumidor y la marca que evita repetirlo.</summary>
+    private static void AddWaitingNotices(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppWaitingNoticePolicy>();
+        services.AddScoped<WhatsAppWaitingNoticeWriter>();
+        services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();
+        services.AddScoped<WhatsAppWaitingNotifier>();
+        services.AddScoped<IWhatsAppWaitingNoticeService, WhatsAppWaitingNoticeService>();
+        services.AddScoped<IWhatsAppWaitingNoticeTriggerService, WhatsAppWaitingNoticeTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppWaitingNotices>>(provider =>
+            provider.GetRequiredService<IWhatsAppWaitingNoticeTriggerService>());
     }
 
     private static void AddBroadcasts(IServiceCollection services)

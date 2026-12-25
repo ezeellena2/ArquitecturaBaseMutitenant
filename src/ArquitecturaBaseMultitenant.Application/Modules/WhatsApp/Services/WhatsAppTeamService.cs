@@ -106,7 +106,7 @@ internal sealed class WhatsAppTeamService(WhatsAppTeamWriter writer, WhatsAppTea
             {
                 var changed = await work(innerCt);
                 if (changed.IsSuccess && waitingNoticeTriggers is not null)
-                    await waitingNoticeTriggers.ScheduleForTeamAsync(platform: false, changed.Value.Id, notifyAfterMinutes, innerCt);
+                    await waitingNoticeTriggers.ScheduleForTeamAsync(platform: false, changed.Value, notifyAfterMinutes, innerCt);
                 return changed;
             }, CommitPolicy.OnSuccess, ct);
         }

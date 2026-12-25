@@ -28,6 +28,8 @@ public sealed class SharedMemoryStateTests
     {
         ["WhatsAppBroadcastLimitGuard._failures"] =
             "cuenta por copia las vueltas sin tope de Meta; otra copia empieza de cero y la pausa llega unas vueltas más tarde (KAN-109).",
+        ["WhatsAppBroadcastLimitGuard._limits"] =
+            "el último tope que Meta le dijo a esta copia, para no volver a pedirlo con el cupo lleno; otra copia lo pide una vez más.",
         ["ScheduledJobLocks._active"] = "los advisory locks de sesión que esta copia tiene tomados, para soltarlos al apagarse.",
         ["SchedulingRegistration._serializerConfigured"] = "la configuración global del serializador de Hangfire, una vez por proceso.",
         ["QueryableExtensions.MemberAccessors"] = "caché de metadatos del código (accesores por miembro), igual en toda copia.",

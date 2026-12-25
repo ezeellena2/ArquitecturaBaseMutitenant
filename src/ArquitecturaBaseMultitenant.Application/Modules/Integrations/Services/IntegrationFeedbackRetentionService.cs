@@ -11,18 +11,16 @@ internal sealed class IntegrationFeedbackRetentionService(IIntegrationFeedbackRe
     IIntegrationFeedbackRepository repository, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<IntegrationFeedbackRetentionService> logger) : IIntegrationFeedbackRetentionService
 {
-    private const int BatchSize = 1000;
-
     public Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken cancellationToken) =>
         OperationLog.RunQuietValueAsync(logger, clock, "ListOrganizationsWithExpiredIntegrationFeedback", async () =>
             await reader.ListOrganizationsWithExpiredAsync(await CutoffAsync(cancellationToken), cancellationToken));
 
-    public Task<Result<int>> PurgeExpiredAsync(CancellationToken cancellationToken) =>
+    public Task<Result<int>> PurgeExpiredAsync(int batchSize, CancellationToken cancellationToken) =>
         OperationLog.RunQuietAsync<int>(logger, clock, "PurgeExpiredIntegrationFeedback", async () =>
         {
             var beforeUtc = await CutoffAsync(cancellationToken);
             return await unitOfWork.ExecuteInTransactionAsync<Result<int>>(
-                async ct => await repository.RemoveExpiredBatchAsync(beforeUtc, BatchSize, ct),
+                async ct => await repository.RemoveExpiredBatchAsync(beforeUtc, batchSize, ct),
                 CommitPolicy.OnSuccess, cancellationToken);
         });
 

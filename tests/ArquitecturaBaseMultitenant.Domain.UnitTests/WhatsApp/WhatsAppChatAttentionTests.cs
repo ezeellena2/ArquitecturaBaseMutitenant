@@ -104,6 +104,81 @@ public sealed class WhatsAppChatAttentionTests
         Assert.Null(chat.ReturnAttention(settings, StartUtc.AddMinutes(40)));
     }
 
+    [Fact]
+    public void A_chat_waits_for_a_person_from_the_handoff_and_not_while_the_assistant_attends_it()
+    {
+        var chat = Open();
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        chat.RecordInbound(StartUtc, "Consulta");
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+        // Con el módulo del asistente apagado nadie lo contesta: espera desde que escribió.
+        Assert.Equal(StartUtc, chat.WaitsForPersonSince(assistantAttends: false));
+
+        chat.RecordOutbound(StartUtc.AddMinutes(1), "Respuesta del asistente");
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: false));
+        chat.RecordInbound(StartUtc.AddMinutes(20), "Otra consulta");
+        Assert.Equal(StartUtc.AddMinutes(20), chat.WaitsForPersonSince(assistantAttends: false));
+
+        chat.HandoffAttention(WhatsAppNeedsPersonReason.RequestedPerson, StartUtc.AddMinutes(21));
+        chat.RecordOutbound(StartUtc.AddMinutes(21), "Te paso con una persona");
+        Assert.Equal(StartUtc.AddMinutes(21), chat.WaitsForPersonSince(assistantAttends: true));
+        // Pasarlo a otro equipo no lo atiende, aunque el último mensaje sea la despedida del asistente.
+        chat.Transfer(Guid.NewGuid(), userId: null, StartUtc.AddMinutes(23));
+        Assert.Equal(StartUtc.AddMinutes(21), chat.WaitsForPersonSince(assistantAttends: true));
+
+        var owner = Guid.NewGuid();
+        Assert.True(chat.Take(owner, StartUtc.AddMinutes(25)).IsSuccess);
+        chat.BeginManualAttention(owner, StartUtc.AddMinutes(25));
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+        chat.Transfer(Guid.NewGuid(), userId: null, StartUtc.AddMinutes(26));
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resolving_a_chat_that_nobody_took_ends_its_wait(bool handedOff)
+    {
+        var chat = Open();
+        if (handedOff) chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        chat.RouteToTeam(Guid.NewGuid());
+        chat.RecordInbound(StartUtc, "Consulta");
+        if (handedOff)
+        {
+            chat.HandoffAttention(WhatsAppNeedsPersonReason.RequestedPerson, StartUtc.AddMinutes(1));
+            chat.RecordOutbound(StartUtc.AddMinutes(1), "Te paso con una persona");
+        }
+
+        chat.ResolveAttention(StartUtc.AddMinutes(5));
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+        // Como al atenderlo, pasarlo después a otro equipo no revive la espera, aunque su último mensaje siga sin respuesta.
+        chat.Transfer(Guid.NewGuid(), userId: null, StartUtc.AddMinutes(6));
+        Assert.Equal((!handedOff, null), (chat.AwaitingReply, chat.WaitsForPersonSince(assistantAttends: true)));
+
+        // Lo próximo que escriba empieza otra espera, no sigue la de antes.
+        chat.ObserveAttentionInbound(StartUtc.AddMinutes(10));
+        chat.RecordInbound(StartUtc.AddMinutes(10), "Otra consulta");
+        Assert.Equal(StartUtc.AddMinutes(10), chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    [Fact]
+    public void Releasing_a_resolved_chat_does_not_make_it_wait_again()
+    {
+        var chat = Open();
+        chat.RouteToTeam(Guid.NewGuid());
+        chat.RecordInbound(StartUtc, "Consulta");
+        Assert.True(chat.Take(Guid.NewGuid(), StartUtc.AddMinutes(1)).IsSuccess);
+        chat.ResolveAttention(StartUtc.AddMinutes(5));
+
+        // Quien lo tenía perdió el acceso a la bandeja.
+        chat.Transfer(null, null, StartUtc.AddMinutes(6));
+
+        Assert.Equal((false, true, null), (chat.IsTaken, chat.AwaitingReply, chat.WaitsForPersonSince(assistantAttends: true)));
+        chat.ObserveAttentionInbound(StartUtc.AddMinutes(10));
+        chat.RecordInbound(StartUtc.AddMinutes(10), "Otra consulta");
+        Assert.Equal(StartUtc.AddMinutes(10), chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
     [Theory]
     [InlineData(WhatsAppNeedsPersonReason.DailyReplyLimit, 20, 20)]
     [InlineData(WhatsAppNeedsPersonReason.DailyOfferLimit, 2, 2)]

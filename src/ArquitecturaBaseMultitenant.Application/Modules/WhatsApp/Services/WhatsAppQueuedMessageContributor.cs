@@ -133,7 +133,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.check-waiting-notices",
             DefaultRetries,
             requiresKeyRing: true,
-            fairness: QueuedMessageFairness.Bounded("Una señal por organización, agendada una vez por vencimiento; los avisos salen por el outbox.")),
+            fairness: QueuedMessageFairness.Bounded("Una señal por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente; los avisos salen por el outbox."))
+            // Repetirla no manda otro correo: la marca del equipo y sus correos se confirman juntos.
+            with { OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CopyWhatsAppFormActionNotices>(
             "whatsapp.copy-form-action-notices", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
             fairness: QueuedMessageFairness.PerOrganizationTurn(NoticesPerTurn, NoticeTurnDuration, DefaultRetries,

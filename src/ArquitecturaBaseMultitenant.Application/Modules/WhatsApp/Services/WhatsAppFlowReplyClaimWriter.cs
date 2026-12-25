@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -50,8 +49,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     IWhatsAppFlowSessionRepository sessions,
     IWhatsAppFlowBindingReader bindings,
     IWhatsAppChatRepository chats,
-    IWhatsAppCustomerRepository customers,
-    IActiveMemberPhoneReader members,
+    WhatsAppFlowReplyChatWriter conversation,
     IPayloadProtector protector,
     ISecureTokenGenerator tokens,
     TimeProvider clock)
@@ -59,7 +57,6 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     public async Task<Result<WhatsAppFlowReplyClaimResult>> WriteClaimAsync(
         WhatsAppInboundClaim claim,
         Guid organizationId,
-        WhatsAppLiveNoticeIssuer liveNotices,
         WhatsAppInboundRetryWriter inbound,
         WhatsAppFlowReplyCompletionWriter completion,
         CancellationToken ct)
@@ -87,7 +84,6 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         await chats.LockAsync(channel.Id, waId.Value, ct);
 
         var (session, sessionChat) = await FindMatchingSessionAsync(rawJson, channel.Id, waId, ct);
-        var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
         var existingChatMessage = await chats.GetByWamidAsync(message.Wamid, ct);
         if (session is null && await FindReceivingSessionAsync(existingChatMessage, ct) is not null)
             return ReplyUnavailable;
@@ -104,14 +100,14 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         // Sin sesión vigente o cuando llega un segundo nfm_reply con otro wamid sobre una sesión ya consumida: entra como no reconocido.
         if (session is null || !CanAttach(session, existingChatMessage))
         {
-            await WriteUnrecognizedReplyAsync(channel, waId, message, existingChatMessage, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
+            await conversation.WriteUnrecognizedAsync(channel, waId, message, existingChatMessage, nowUtc, ct);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
         var alreadyAttached = existingChatMessage is not null && existingChatMessage.FlowSessionId == session.Id
             && session.ResponseMessageId == existingChatMessage.Id;
-        var (chatMessage, effectiveOccurredAtUtc) = await AttachReplyAsync(session, sessionChat!, existingChatMessage,
-            waId, message, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
+        var (chatMessage, effectiveOccurredAtUtc) = await conversation.AttachAsync(session, sessionChat!, existingChatMessage,
+            waId, message, nowUtc, ct);
         var reply = new AttachedReply(claim, organizationId, channel, message, session, chatMessage, effectiveOccurredAtUtc, nowUtc);
         if (session.Inbox == WhatsAppInbox.Internal)
             return await VerifyInternalAsync(reply, rawJson, context.OriginalMethodOwned, alreadyAttached, inbound, completion, ct);
@@ -157,37 +153,6 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         if (chat is null || chat.ChannelId != channelId || !string.Equals(chat.WaId, waId.Value, StringComparison.Ordinal))
             return (null, null);
         return (session, chat);
-    }
-
-    private async Task<(WhatsAppChatMessage Message, DateTime OccurredAtUtc)> AttachReplyAsync(
-        WhatsAppFlowSession session, WhatsAppChat sessionChat, WhatsAppChatMessage? existingChatMessage,
-        PhoneNumber waId, WhatsAppMessage message, DateTime clampedOccurredAtUtc, DateTime nowUtc,
-        WhatsAppLiveNoticeIssuer liveNotices, CancellationToken ct)
-    {
-        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, sessionChat.LastMessageAtUtc);
-
-        if (session.Inbox == WhatsAppInbox.Customers)
-        {
-            var customer = await EnsureCustomerAsync(waId, nowUtc, ct);
-            customer.TakeProfileName(ProfileName(message), nowUtc);
-
-            customer.RecordConversation(effectiveOccurredAtUtc);
-        }
-
-        message.ClearProfileName();
-
-        var chatMessage = existingChatMessage;
-        if (chatMessage is null)
-        {
-            chatMessage = WhatsAppChatMessage.InboundForm(sessionChat.Id, message.Wamid, session.Id, effectiveOccurredAtUtc);
-            chats.Add(chatMessage);
-            sessionChat.RecordInboundForm(effectiveOccurredAtUtc, chatMessage.Id);
-        }
-
-        session.AttachResponse(chatMessage.Id);
-        await liveNotices.OrganizationAsync([sessionChat.Id], ct);
-
-        return (chatMessage, effectiveOccurredAtUtc);
     }
 
     private sealed record AttachedReply(
@@ -375,83 +340,9 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var chat = await chats.GetByIdForUpdateAsync(session.ConversationId, ct);
         if (chat is null) return null;
 
-        var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
-        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, chat.LastMessageAtUtc);
-        var chatMessage = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, session.Id, effectiveOccurredAtUtc);
-        chats.Add(chatMessage);
-        chat.RecordInboundForm(effectiveOccurredAtUtc, chatMessage.Id);
+        var chatMessage = await conversation.RecordExhaustedAsync(session, chat, message, nowUtc, ct);
         session.Reject(chatMessage.Id, WhatsAppErrors.FlowProviderRejectedCode);
         return chat.Id;
-    }
-
-    private async Task WriteUnrecognizedReplyAsync(
-        WhatsAppInboundChannel channel,
-        PhoneNumber waId,
-        WhatsAppMessage message,
-        WhatsAppChatMessage? existingChatMessage,
-        DateTime occurredAtUtc,
-        DateTime nowUtc,
-        WhatsAppLiveNoticeIssuer liveNotices,
-        CancellationToken ct)
-    {
-        var memberUserId = await members.FindMemberUserIdAsync(waId, ct);
-        var inbox = memberUserId is null ? WhatsAppInbox.Customers : WhatsAppInbox.Internal;
-        var customer = memberUserId is null ? await EnsureCustomerAsync(waId, nowUtc, ct) : null;
-
-        customer?.TakeProfileName(ProfileName(message), nowUtc);
-
-        message.ClearProfileName();
-
-        var chat = await chats.GetAsync(channel.Id, waId.Value, inbox, ct);
-        if (chat is null)
-        {
-            chat = customer is null
-                ? WhatsAppChat.ForMember(channel.Id, waId, memberUserId!.Value, nowUtc)
-                : WhatsAppChat.ForCustomer(channel.Id, waId, customer.Id, nowUtc);
-            chats.Add(chat);
-        }
-
-        var effectiveOccurredAtUtc = AlignSameSecond(occurredAtUtc, chat.LastMessageAtUtc);
-        customer?.RecordConversation(effectiveOccurredAtUtc);
-        if (existingChatMessage is null)
-        {
-            var unrecognized = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, flowSessionId: null, effectiveOccurredAtUtc);
-            chats.Add(unrecognized);
-            chat.RecordInboundForm(effectiveOccurredAtUtc, unrecognized.Id);
-            liveNotices.Inbound(chat, channel);
-        }
-    }
-
-    /// <summary>
-    /// El nombre del perfil que llegó con la respuesta. El que el anillo ya no abre se toma como ausente (ADR 0065 §6): si no, la
-    /// transacción caería en cada reintento y, al agotarlos, la respuesta se perdería sin dejar nada en el chat.
-    /// </summary>
-    private string? ProfileName(WhatsAppMessage message) =>
-        message.EncryptedProfileName is { } encryptedProfile ? protector.TryUnprotect(encryptedProfile) : null;
-
-    /// <summary>
-    /// Meta entrega <c>timestamp</c> truncado a segundos enteros: una respuesta a una sesión no puede quedar fechada antes de su envío ni,
-    /// dentro del mismo segundo entero, detrás del último mensaje ya asentado en el chat.
-    /// </summary>
-    private static DateTime AlignReplyTimestamp(DateTime occurredAtUtc, DateTime sessionSentAtUtc, DateTime chatLastMessageAtUtc)
-    {
-        var aligned = occurredAtUtc < sessionSentAtUtc ? sessionSentAtUtc : occurredAtUtc;
-        return AlignSameSecond(aligned, chatLastMessageAtUtc);
-    }
-
-    private static DateTime AlignSameSecond(DateTime occurredAtUtc, DateTime chatLastMessageAtUtc) =>
-        occurredAtUtc < chatLastMessageAtUtc && (chatLastMessageAtUtc - occurredAtUtc) < TimeSpan.FromSeconds(1)
-            ? chatLastMessageAtUtc
-            : occurredAtUtc;
-
-    private async Task<WhatsAppCustomer> EnsureCustomerAsync(PhoneNumber waId, DateTime nowUtc, CancellationToken ct)
-    {
-        if (await customers.GetByWaIdForUpdateAsync(waId.Value, ct) is { } existing) return existing;
-        await customers.LockAsync(ct);
-        if (await customers.GetByWaIdForUpdateAsync(waId.Value, ct) is { } concurrent) return concurrent;
-        var created = WhatsAppCustomer.Create(waId, nowUtc);
-        customers.Add(created);
-        return created;
     }
 
     private static Result<WhatsAppFlowReplyClaimResult> CompleteMessageOrExpire(

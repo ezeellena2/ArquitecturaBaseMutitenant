@@ -15,10 +15,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// mande, la difusión queda en <c>Paused</c> con su motivo (<c>ChannelReconnectRequired</c>, <c>ChannelRestricted</c>,
 /// <c>ChannelPaymentMissing</c> o <c>ChannelUnavailable</c>) y el número que la frena; <see cref="PauseNextAsync"/> retira lo
 /// que tenía en la cola (mientras tanto la cola no lo manda: cada mensaje lleva su difusión y se mira al salir), y sigue cuando
-/// alguien toca «Reanudar». Solo si la plantilla dejó de estar aprobada en las cuentas de
-/// la organización sus destinatarios quedan como no enviados, con el motivo. Respeta el tope de Meta por 24 horas
-/// (<see cref="WhatsAppBroadcastBudgetResolver"/>): lo que no entra sale en otra vuelta; si Meta no lo dice, esa difusión espera
-/// y las demás siguen, y tras varias vueltas seguidas se pausa con <c>ChannelUnavailable</c>; un token rechazado marca el número
+/// alguien toca «Reanudar». Si dejó de mandar el número que la encoló, lo que quedó atado a él vuelve a pendiente: con otro que
+/// la pueda mandar sale por ese y no se pausa. Solo si Meta rechazó, pausó o dio de baja la plantilla en una cuenta de la
+/// organización sus destinatarios quedan como no enviados, con el motivo. Respeta el tope de Meta por 24 horas
+/// (<see cref="WhatsAppBroadcastBudgetResolver"/>): lo que no entra sale cuando se libera lugar y, si antes termina su plazo,
+/// queda en pausa para que alguien la reprograme; si Meta no dice el tope, esa difusión espera y las demás siguen, y tras
+/// varias vueltas seguidas se pausa con <c>ChannelUnavailable</c>; un token rechazado marca el número
 /// para reconectar y la pausa con <c>ChannelReconnectRequired</c>. Al salir vuelve a mirar el consentimiento: quien ya no acepta
 /// promociones no recibe. Con el módulo apagado no encola nada y <see cref="PauseNextAsync"/> saca de la cola todo lo que no
 /// salió: la difusión no se pausa, sigue cuando el módulo vuelve.
@@ -65,6 +67,8 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         var target = trigger?.ScheduleRevision is null ? null : (Guid?)trigger.BroadcastId;
         while (await reader.FindNextDueAsync(nowUtc, budgets.Waiting, ct, target) is { } due)
         {
+            // Terminado su plazo solo falta cerrarla: no hace falta un número ni preguntarle el tope a Meta.
+            if (due.WindowEnded) return new(due.Id, default, new(WhatsAppBroadcastBudgetKind.WindowEnded, 0));
             var resolution = await channels.ResolveAsync(due.TemplateId, ct);
             var budget = resolution.Channel is { } channel
                 ? await budgets.ResolveAsync(due.Id, channel, BatchSize, nowUtc, ct)
@@ -102,7 +106,7 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
             broadcast.ExpireWindow(nowUtc);
             return true;
         }
-        if (!broadcast.IsDue(nowUtc)) return false;
+        if (budget.Kind == WhatsAppBroadcastBudgetKind.WindowEnded || !broadcast.IsDue(nowUtc)) return false;
         if (PauseOf(resolution, budget) is { } pause)
         {
             broadcast.Pause(pause.ChannelId, pause.Reason, nowUtc);
@@ -136,8 +140,9 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         resolution.PauseReason is { } reason ? (resolution.Blocker?.Id, reason) : null;
 
     /// <summary>
-    /// Primero concilia los cierres omitidos, incluso si el outbox ya venció. Con números sanos, de la cola activa
-    /// solo interesan las pausadas o canceladas. La decisión se vuelve a tomar bajo el bloqueo de la difusión.
+    /// Primero concilia los cierres omitidos, incluso si el outbox ya venció. Con números sanos, de la cola activa solo
+    /// interesan las pausadas o canceladas y las que tienen algo atado a un número que ya no es el que manda. La decisión se
+    /// vuelve a tomar bajo el bloqueo de la difusión.
     /// </summary>
     private async Task<Guid?> FindNextStoppedAsync(CancellationToken ct)
     {
@@ -149,7 +154,7 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
             if (IsHalted(queued.Status)) return queued.BroadcastId;
             if (!resolutions.TryGetValue(queued.TemplateId, out var resolution))
                 resolutions[queued.TemplateId] = resolution = await channels.ResolveAsync(queued.TemplateId, ct);
-            if (StopOf(resolution) is not null) return queued.BroadcastId;
+            if (queued.HeldByNumber || StopOf(resolution) is not null) return queued.BroadcastId;
         }
         return null;
     }
@@ -157,7 +162,8 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     /// <summary>
     /// Saca de la cola una tanda de la difusión. Lo que se decidió antes del lock se vuelve a mirar bajo el lock: alguien pudo
     /// reanudarla, o su número volver, y entonces no se toca. Una pausada o cancelada queda como está; una que la regla frena se
-    /// pausa con lo que la frena ahora, no con lo que la frenaba antes del lock.
+    /// pausa con lo que la frena ahora, no con lo que la frenaba antes del lock; y de las demás vuelve solo lo que la cola retuvo
+    /// por su número: la tanda siguiente lo manda por el que corresponde o, si ninguno la puede mandar, queda en pausa.
     /// </summary>
     private async Task<Result<bool>> WithdrawAsync(Guid broadcastId, bool enabled, TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
     {
@@ -169,25 +175,31 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         broadcast.TightenWindow(validity);
         if (await queue.ReconcileAsync(broadcast, BatchSize, nowUtc, validity, trigger, ct)) return true;
         if (trigger is { Closing: true } && !broadcast.IsWindowExpired(nowUtc, validity)) return false;
-        var halted = IsHalted(broadcast.Status);
-        var stop = enabled && !halted ? StopOf(await channels.ResolveAsync(broadcast.TemplateId, ct)) : null;
-        if (enabled && !halted && stop is null) return false;
-        var queued = await broadcasts.ListQueuedAsync(broadcast.Id, null, BatchSize, ct);
+        var running = enabled && !IsHalted(broadcast.Status);
+        var resolution = running ? await channels.ResolveAsync(broadcast.TemplateId, ct) : default;
+        var stop = StopOf(resolution);
+        // Lo retenido por su número lo encuentra la vuelta. Un aviso dirigido no recorre la cola de la difusión para buscarlo.
+        var onlyHeld = running && stop is null;
+        if (onlyHeld && trigger?.ScheduleRevision is not null) return false;
+        var queued = await broadcasts.ListQueuedAsync(broadcast.Id, null, BatchSize, ct, onlyHeldByNumber: onlyHeld);
         if (queued.Count == 0)
         {
             if (stop is { } idle) broadcast.Pause(idle.ChannelId, idle.Reason, nowUtc);
             return false;
         }
+        // Lo retenido no tiene otro número por donde salir (la plantilla no está aprobada en su cuenta): se pausa como sin ninguno.
+        if (onlyHeld && resolution.Channel is null) stop = (null, WhatsAppBroadcastPauseReason.ChannelUnavailable);
         var withdrawn = await queue.WithdrawAsync(queued, nowUtc, ct);
         if (withdrawn > 0)
         {
             broadcast.ClearWindowFull();
-            // Con el módulo apagado la difusión no se pausa: vuelve a salir cuando se prenda.
-            if (!enabled) broadcast.Reopen();
-            else if (stop is { } current) broadcast.Pause(current.ChannelId, current.Reason, nowUtc);
+            // Con el módulo apagado no se pausa: vuelve a salir cuando se prenda. Tampoco si lo retenido sale por otro número.
+            if (stop is { } current) broadcast.Pause(current.ChannelId, current.Reason, nowUtc);
+            else broadcast.Reopen();
         }
-        // Lo que otra copia está reservando no sale (la cola lo posterga) y vuelve en la próxima vuelta.
-        return withdrawn > 0 && queued.Count == BatchSize;
+        // Lo que otra copia está reservando no sale (la cola lo posterga) y vuelve en la próxima vuelta. Lo retenido no espera
+        // otra: la misma vuelta sigue con lo que quede y lo manda por el que corresponde.
+        return withdrawn > 0 && (onlyHeld || queued.Count == BatchSize);
     }
 
     [LoggerMessage(Level = LogLevel.Warning,

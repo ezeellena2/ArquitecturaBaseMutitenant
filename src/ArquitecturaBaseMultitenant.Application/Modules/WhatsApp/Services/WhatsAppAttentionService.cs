@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository settings, IWhatsAppChatRepository chats,
-    WhatsAppAttendancePolicy attendance, WhatsAppLiveNoticeIssuer notices, ICurrentUser user, IPermissionService permissions,
+    WhatsAppAttendancePolicy attendance, WhatsAppWaitingNoticeTriggerIssuer notices, ICurrentUser user, IPermissionService permissions,
     IUnitOfWork unitOfWork, IConversationAgentReader agent, IConversationAgentSettings agentSettings,
     TimeProvider clock, ILogger<WhatsAppAttentionService> logger) : IWhatsAppAttentionService
 {
@@ -87,8 +87,9 @@ internal sealed class WhatsAppAttentionService(IWhatsAppAttentionRepository sett
             if (await chats.GetForUpdateAsync(id, inbox, version, inner) is not { } chat) return WhatsAppErrors.ConversationNotFound;
             if (assistantMode && await agent.CheckCanTakeChatAsync((StructuredConversationInbox)inbox, inner) is { IsFailure: true } unavailable)
                 return unavailable.Error;
+            var (previousTeamId, previousWaitingSinceUtc) = (chat.TeamId, chat.WaitingSinceUtc);
             update(chat, member, clock.GetUtcNow().UtcDateTime);
-            await notices.ChatAsync(chat, inner);
+            await notices.PublishChangeAsync(chat, previousTeamId, previousWaitingSinceUtc, inner);
             return chat;
         }, CommitPolicy.OnSuccess, ct);
         return VersionResponse.Of(saved);

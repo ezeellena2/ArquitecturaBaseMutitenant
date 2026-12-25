@@ -6,5 +6,6 @@ public interface IIntegrationFeedbackRetentionService
 {
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken cancellationToken);
 
-    Task<Result<int>> PurgeExpiredAsync(CancellationToken cancellationToken);
+    /// <summary>Borra hasta <paramref name="batchSize"/> comentarios vencidos y devuelve cuántos: menos que los pedidos, no queda otra tanda.</summary>
+    Task<Result<int>> PurgeExpiredAsync(int batchSize, CancellationToken cancellationToken);
 }

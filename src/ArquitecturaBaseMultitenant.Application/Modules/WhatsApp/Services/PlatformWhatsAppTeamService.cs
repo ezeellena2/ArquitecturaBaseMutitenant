@@ -91,7 +91,7 @@ internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, Wha
                 {
                     Record(reason, changed.Value.Before, changed.Value.After);
                     if (waitingNoticeTriggers is not null)
-                        await waitingNoticeTriggers.ScheduleForTeamAsync(platform: true, changed.Value.Id, notifyAfterMinutes, innerCt);
+                        await waitingNoticeTriggers.ScheduleForTeamAsync(platform: true, changed.Value, notifyAfterMinutes, innerCt);
                 }
                 return changed;
             }, CommitPolicy.OnSuccess, ct);

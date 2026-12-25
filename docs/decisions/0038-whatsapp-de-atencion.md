@@ -91,7 +91,7 @@ La Etapa 11 deja de ser «canales por organización» y pasa a ser el módulo de
 - **Vínculo con la cuenta:** se confirma con un botón del bot, que solo se ofrece si el número es un teléfono verificado de una cuenta. «Mensajes» muestra la conversación desde que se vinculó; un número reciclado nunca muestra mensajes del dueño anterior.
 - **Permisos:** son de organización, no por empresa. Solo el Dueño los recibe de entrada. «Atender clientes» incluye ver, editar e importar contactos y cambiar el consentimiento a mano.
 - **Retención:** el texto de los chats se guarda mientras exista el contacto (en Plataforma, la conversación) y se borra con él. Apagar el módulo no borra. *(Enmendada el 2026-11-23 por la decisión 272: ver abajo y [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad).)*
-- **Aviso por correo:** uno por equipo cuando el chat más viejo sin tomar pasa el tiempo elegido; no se repite hasta que la bandeja se vacía y vuelve a llenarse. Se puede elegir «No avisar».
+- **Aviso por correo:** uno por equipo cuando el chat más viejo sin tomar pasa el tiempo elegido; no se repite hasta que la bandeja se vacía y vuelve a llenarse. Se puede elegir «No avisar». *(Quién cuenta, enmendado el 2026-12-20: ver abajo.)*
 - **Bot:** no se apaga; con un número conectado siempre responde.
 - **Archivos de los clientes:** en la Etapa 11 se ve «Mandó una foto/audio/documento», sin descarga, que llega con la Etapa 14. Desconectar un número deja sus chats para leer, sin responder.
 
@@ -108,3 +108,5 @@ La Etapa 11 deja de ser «canales por organización» y pasa a ser el módulo de
 - En cada bandeja de una organización se elige si los chats nuevos se atienden manualmente o con el Asistente y cuándo vuelven al modo configurado. La regla se evalúa al llegar un mensaje. Una conversación fijada conserva su modo.
 - El Asistente atiende con Casos conforme a la [0070](0070-motor-que-contesta-whatsapp.md). El bot de menú queda en Clientes con atención manual. Internos conserva su derivación al equipo cuando corresponde. Tomar o responder desde la bandeja pasa la conversación a atención manual y deja sin efecto el turno pendiente.
 - WhatsApp registra cada cambio de modo con su fecha y la cuenta que lo hizo, cuando intervino una persona. La baja de una cuenta conserva el hecho y quita su atribución.
+
+**2026-12-20.** **Aviso por correo:** cuenta solo a quien espera a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva, y su espera empieza ahí. Lo decidió el dueño del producto; el detalle está en [atención](../features/whatsapp-atencion.md#equipos-y-atención).

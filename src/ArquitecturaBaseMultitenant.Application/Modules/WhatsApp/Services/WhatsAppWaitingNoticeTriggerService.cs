@@ -20,7 +20,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
         {
             ArgumentNullException.ThrowIfNull(message);
             return message.TenantId is not null
-                ? waitingNotices.NotifyOrganizationAsync(cancellationToken)
-                : waitingNotices.NotifyPlatformAsync(cancellationToken);
+                ? waitingNotices.NotifyOrganizationAsync(message, cancellationToken)
+                : waitingNotices.NotifyPlatformAsync(message, cancellationToken);
         });
 }

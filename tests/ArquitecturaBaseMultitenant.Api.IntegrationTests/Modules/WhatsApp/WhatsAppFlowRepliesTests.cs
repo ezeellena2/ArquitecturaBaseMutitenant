@@ -1217,7 +1217,7 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         return (sessionId, token);
     }
 
-    private static async Task SendNfmReplyWebhookAsync(
+    internal static async Task SendNfmReplyWebhookAsync(
         WebApplicationFactory<Program> host,
         HttpClient anonymous,
         string phoneNumberId,

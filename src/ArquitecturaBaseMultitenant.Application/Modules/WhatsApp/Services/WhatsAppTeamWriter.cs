@@ -38,8 +38,9 @@ internal sealed class WhatsAppTeamWriter(IWhatsAppTeamRepository teams, IPlatfor
         if (!await ValidateMembersAsync(platform, request.MemberIds!, ct))
             return FieldErrors.Validation("memberIds", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
         var before = team.MemberIds.Count;
+        var previousNotifyAfterMinutes = team.NotifyAfterMinutes;
         team.Update(request.Name!, request.NotifyAfterMinutes, request.MemberIds!);
-        return new WhatsAppTeamChange(team.Id, before, team.MemberIds.Count);
+        return new WhatsAppTeamChange(team.Id, before, team.MemberIds.Count) { PreviousNotifyAfterMinutes = previousNotifyAfterMinutes };
     }
 
     internal async Task<Result<WhatsAppTeamChange>> DeleteAsync(bool platform, Guid id, DeleteWhatsAppTeamRequest request, CancellationToken ct)
@@ -86,5 +87,11 @@ internal sealed class WhatsAppTeamWriter(IWhatsAppTeamRepository teams, IPlatfor
     }
 }
 
-/// <summary>Lo que cambió un equipo: su id y cuántos integrantes tenía antes y después, para el evento de seguridad de Plataforma.</summary>
-internal sealed record WhatsAppTeamChange(Guid Id, int? Before, int? After);
+/// <summary>
+/// Lo que cambió un equipo: su id, cuántos integrantes tenía antes y después, para el evento de seguridad de Plataforma, y el plazo
+/// de aviso que tenía, para su espera.
+/// </summary>
+internal sealed record WhatsAppTeamChange(Guid Id, int? Before, int? After)
+{
+    internal int? PreviousNotifyAfterMinutes { get; init; }
+}

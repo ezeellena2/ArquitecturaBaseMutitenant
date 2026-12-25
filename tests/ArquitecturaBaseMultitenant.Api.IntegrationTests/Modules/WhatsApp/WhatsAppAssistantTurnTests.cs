@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -382,6 +383,8 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
                 new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null)
             { Identity = Retirement is null ? null : new(agentId ?? PrimaryId, "Asistente", agentId != SecondaryId, IsActive: true) });
         }
+
+        public Task<Result> CheckCanTakeChatAsync(StructuredConversationInbox inbox, CancellationToken ct) => Task.FromResult(Result.Success());
 
         public Task<bool> HasMultipleActiveAsync(CancellationToken ct) => Task.FromResult(false);
 

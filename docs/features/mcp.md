@@ -40,7 +40,7 @@ La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) descr
 
 - **Los roles** son de organización o de empresa, como los de una persona. Desde la organización solo se dan permisos que quien pide tiene ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)). Una credencial nunca recibe el rol Dueño (`Integrations.Credential.OwnerRoleNotAllowed`) ni ejerce `integrations.manage`, aunque un rol lo traiga (`Permissions.IntegrationEffective`).
 - **El nombre** es único entre las credenciales activas (`Integrations.Credential.NameTaken`).
-- **El vencimiento** se elige al crear y al rotar entre 30, 90, 180 y 365 días (`IntegrationCredentialRequestValidators`). La campana avisa a quienes administran integraciones `IntegrationCredential.ExpiryNoticeDays` días antes, una sola vez aunque corran varias copias. Vencida, deja de autenticar hasta rotarla.
+- **El vencimiento** se elige al crear y al rotar entre 30, 90, 180 y 365 días (`IntegrationCredentialRequestValidators`). La campana avisa a quienes administran integraciones `IntegrationCredential.ExpiryNoticeDays` días antes, una sola vez aunque corran varias copias. Con el módulo apagado no avisa; al prenderlo, el aviso en vivo sale esa noche. Vencida, deja de autenticar hasta rotarla.
 - **El secreto** se muestra una sola vez y se guarda solo su huella. Repetir el pedido con la misma clave de idempotencia no lo vuelve a mostrar: responde `Integrations.Credential.SecretAlreadyIssued`.
 - **La baja** es definitiva (`Integrations.Credential.AlreadyRevoked` si ya estaba dada de baja).
 - **Un rol que todavía usa una credencial**, también vencida, no se borra ni cambia dónde vale: ver [Roles](roles.md).

@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>La intención y su aviso se confirman junto al cambio local. Una fila por cuenta, nombre e idioma.</summary>
 internal sealed class WhatsAppTemplateOperationWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels,
-    IWhatsAppSystemTemplates system, IWhatsAppInboundSettings settings, ITenantContext tenant, IMessageQueue queue, TimeProvider clock)
+    IWhatsAppTemplateReader templates, IWhatsAppSystemTemplates system, IWhatsAppInboundSettings settings, ITenantContext tenant,
+    IMessageQueue queue, TimeProvider clock)
 {
     internal static readonly TimeSpan RecoveryDelay = TimeSpan.FromMinutes(3);
 
@@ -90,9 +91,28 @@ internal sealed class WhatsAppTemplateOperationWriter(IWhatsAppTemplateStateRepo
         foreach (var row in await states.ListAsync(number.WabaId, ct))
         {
             if (row.SourceOrganizationId != tenant.RequiredTenantId || row.SourceChannelId != number.Id) continue;
-            if (next is null) row.RequireReview("account_disconnected", nowUtc);
-            else row.MoveToChannel(next.ChannelId);
+            if (next is not null) row.MoveToChannel(next.ChannelId);
+            // Lo que ya estaba en revisión conserva su motivo: reconectar la cuenta no lo resuelve.
+            else if (row.ReviewReason is null) row.RequireReview(WhatsAppTemplateState.AccountDisconnected, nowUtc);
         }
+    }
+
+    /// <summary>
+    /// La organización volvió a conectar la cuenta: retoma por este número lo que frenó la desconexión, y nada más. Una plantilla que
+    /// borró mientras tanto sigue en revisión: ya no está en la app, y conectar un número no la borra de Meta.
+    /// </summary>
+    internal async Task ReconnectAsync(WhatsAppChannel number, CancellationToken ct)
+    {
+        await states.LockAsync(number.WabaId, ct);
+        var stopped = (await states.ListAsync(number.WabaId, ct)).Where(row => row.SourceOrganizationId == tenant.RequiredTenantId
+            && row.ReviewReason == WhatsAppTemplateState.AccountDisconnected).ToArray();
+        if (stopped.Length == 0) return;
+        var kept = (await templates.ListOrganizationByIdsAsync([.. stopped.Select(row => row.SourceTemplateId).OfType<Guid>()], ct))
+            .Select(template => template.Id).ToHashSet();
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        foreach (var row in stopped)
+            if (row.RemovalRequestedAtUtc is not null || row.SourceTemplateId is { } id && kept.Contains(id))
+                row.ResumeAfterReconnection(number.Id, nowUtc);
     }
 
     internal async Task<bool> CurrentAsync(WhatsAppTemplateAccountRow account, CancellationToken ct) =>

@@ -30,7 +30,8 @@ internal sealed partial class WhatsAppCloudClient
                     ? OutboxDeliveryReceipt.Deferred(code) : Definitive(code);
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            if (permit.LeaseEndUtc is not { } lease || lease <= nowUtc) return OutboxDeliveryReceipt.Uncertain(UncertainCode);
+            // Todavía no se llamó a Meta, así que no salió nada: vuelve a la cola. Si otra copia ya la vio vencida, vale lo que anotó.
+            if (permit.LeaseEndUtc is not { } lease || lease <= nowUtc) return OutboxDeliveryReceipt.Deferred(ReservationEndedCode);
             if (permit.UntilUtc is not { } end || end <= nowUtc || HasExpired(message, nowUtc))
                 return Definitive(OutboxMessage.ExpiredCode);
             return null;

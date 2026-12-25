@@ -68,10 +68,13 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
             Result<WhatsAppConnectedChannel> saved;
             try
             {
-                saved = await unitOfWork.ExecuteInTransactionAsync(
-                    async ct => await refresh.ConnectedAsync(await creator.ConnectOrganizationAsync(
-                        request.CompanyId, step.Value.Input, step.Value.Connected!, ct, step.Value.FromSelection), platform: false, ct),
-                    CommitPolicy.OnSuccess, cancellationToken);
+                saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+                {
+                    var connected = await creator.ConnectOrganizationAsync(request.CompanyId, step.Value.Input, step.Value.Connected!, ct,
+                        step.Value.FromSelection);
+                    if (connected.IsSuccess) await templateOperations.ReconnectAsync(connected.Value.Channel, ct);
+                    return await refresh.ConnectedAsync(connected, platform: false, ct);
+                }, CommitPolicy.OnSuccess, cancellationToken);
             }
             catch (UniqueConstraintViolationException exception) when (WhatsAppChannelCreator.ConflictFor(exception) is { } conflict)
             { return conflict; }

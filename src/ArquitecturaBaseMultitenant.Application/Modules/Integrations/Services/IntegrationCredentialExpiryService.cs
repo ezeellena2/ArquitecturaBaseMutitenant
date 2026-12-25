@@ -16,9 +16,7 @@ internal sealed class IntegrationCredentialExpiryService(IIntegrationCredentialE
     IPlatformTenantFeatureAvailability features, ITenantContext tenant, ILiveNoticeOutbox liveNotices, IUnitOfWork unitOfWork,
     TimeProvider timeProvider, ILogger<IntegrationCredentialExpiryService> logger) : IIntegrationCredentialExpiryService
 {
-    private const int BatchSize = 100;
-
-    public Task<Result<int>> NotifyAsync(CancellationToken cancellationToken) =>
+    public Task<Result<int>> NotifyAsync(int batchSize, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<int>(logger, timeProvider, "NotifyExpiringIntegrationCredentials", async () =>
         {
             var tenantId = tenant.RequiredTenantId;
@@ -28,7 +26,7 @@ internal sealed class IntegrationCredentialExpiryService(IIntegrationCredentialE
             var cutoffUtc = nowUtc.AddDays(IntegrationCredential.ExpiryNoticeDays);
             return await unitOfWork.ExecuteInTransactionAsync<Result<int>>(async ct =>
             {
-                var due = await expiries.LockUnreportedAsync(nowUtc, cutoffUtc, BatchSize, ct);
+                var due = await expiries.LockUnreportedAsync(nowUtc, cutoffUtc, batchSize, ct);
                 var address = LiveNoticeAddress.Tenant(tenantId);
                 var notified = 0;
                 foreach (var secret in due)

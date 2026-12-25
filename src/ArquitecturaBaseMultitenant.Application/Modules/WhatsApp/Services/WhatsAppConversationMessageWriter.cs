@@ -1,17 +1,35 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Guarda mensajes dentro de la UoW del chat, actualiza su vista y avisa a las conexiones autorizadas.</summary>
+/// <summary>
+/// Guarda mensajes dentro de la UoW del chat, actualiza su vista y avisa a las conexiones autorizadas. Quien escribe se queda con el
+/// chat, siempre por <see cref="TakeAsync"/>.
+/// </summary>
 internal sealed class WhatsAppConversationMessageWriter(
     IWhatsAppChatRepository chats,
     IPlatformWhatsAppChatRepository platformChats,
     WhatsAppConversationLinkWriter links,
     WhatsAppLiveNoticeIssuer liveNotices,
-    WhatsAppFormActionSettlementWriter formNotices)
+    WhatsAppFormActionSettlementWriter formNotices,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNotices)
 {
     internal Task NoticeAsync(WhatsAppChatBase chat, CancellationToken ct) => liveNotices.ChatAsync(chat, ct);
+
+    /// <summary>
+    /// El chat pasa a la persona y a atención manual, y sale de la espera de su equipo. Falla sin cambiar nada si ya lo tomó otra.
+    /// </summary>
+    internal async Task<Result> TakeAsync(WhatsAppChatBase chat, Guid userId, DateTime nowUtc, CancellationToken ct)
+    {
+        var previousWaitingSinceUtc = chat.WaitingSinceUtc;
+        var taken = chat.Take(userId, nowUtc);
+        if (taken.IsFailure) return taken;
+        if (chat is WhatsAppChat organization && organization.BeginManualAttention(userId, nowUtc) is { } change) chats.Add(change);
+        await waitingNotices.ScheduleForChangeAsync(chat is PlatformWhatsAppChat, chat, chat.TeamId, previousWaitingSinceUtc, ct);
+        return Result.Success();
+    }
 
     internal async Task MarkReviewedAsync(WhatsAppChatBase chat, WhatsAppChatMessageBase message, Guid reviewerId,
         string? reviewerName, DateTime reviewedAtUtc, CancellationToken ct)
