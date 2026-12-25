@@ -45,11 +45,18 @@ public sealed class IdempotencyCleanupJob(
         [
             keys,
             platform,
-            .. (await FindTenantsAsync(cancellationToken)).Select(tenantId => runner.Lane(tenantId, PurgeBatchAsync)),
+            .. await runner.DiscoverLanesAsync(FindTenantsAsync, PurgeBatchAsync, cancellationToken),
         ];
 
-        await CleanupDrain.RunAsync(clock, lanes, cancellationToken, Log);
+        await CleanupDrain.RunAllAsync(clock, lanes,
+            exception => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception), cancellationToken);
         return deleted;
+
+        static async Task<IReadOnlyList<Guid>> FindTenantsAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var found = await services.GetRequiredService<IDurableIdempotencyService>().ListTenantsWithExpiredAsync(ct);
+            return found.IsSuccess ? found.Value : [];
+        }
 
         async Task<bool> PurgeBatchAsync(IServiceProvider services, CancellationToken ct)
         {
@@ -60,22 +67,4 @@ public sealed class IdempotencyCleanupJob(
             return purged.Value == IdempotencyStore.CleanupBatchSize;
         }
     }
-
-    // Si no se puede saber cuáles tienen vencidos, las claves y Plataforma se limpian igual.
-    private async Task<IReadOnlyList<Guid>> FindTenantsAsync(CancellationToken ct)
-    {
-        try
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            var found = await scope.ServiceProvider.GetRequiredService<IDurableIdempotencyService>().ListTenantsWithExpiredAsync(ct);
-            return found.IsSuccess ? found.Value : [];
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            Log(exception);
-            return [];
-        }
-    }
-
-    private void Log(Exception exception) => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception);
 }

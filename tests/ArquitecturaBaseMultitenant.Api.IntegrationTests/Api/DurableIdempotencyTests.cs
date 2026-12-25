@@ -388,7 +388,8 @@ public sealed class DurableIdempotencyTests(ApiFactory factory)
             }
         }
 
-        // Un vencido de A tomado por otra transacción se saltea, y que el almacén de claves falle no frena a los demás carriles.
+        // Un vencido de A tomado por otra transacción se saltea. Que el almacén de claves falle no frena a los demás carriles, y la
+        // corrida igual queda fallida.
         var lockedKey = Guid.CreateVersion7();
         var expiredOfB = Guid.CreateVersion7();
         await InsertExpiredBindingAsync(tenantA, ownerAUserId, lockedKey, expiredUtc);
@@ -410,7 +411,7 @@ public sealed class DurableIdempotencyTests(ApiFactory factory)
 
             var unreachable = new IdempotencyStore("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2", TimeProvider.System);
             var job = ActivatorUtilities.CreateInstance<IdempotencyCleanupJob>(factory.Services, unreachable);
-            await job.RunAsync(Ct);
+            await Assert.ThrowsAnyAsync<NpgsqlException>(() => job.RunAsync(Ct));
         }
 
         Assert.Equal(1L, await CountTenantBindingsByKeyAsync(tenantA, lockedKey));

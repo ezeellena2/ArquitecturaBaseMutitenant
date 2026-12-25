@@ -35,32 +35,18 @@ internal sealed class RateLimitCounterCleanupJob(
         CleanupLane[] lanes =
         [
             global,
-            .. (await FindTenantsAsync(nowUtc, ct)).Select(tenantId => runner.Lane(tenantId, async (services, token) =>
-            {
-                var removed = await services.GetRequiredService<IRateLimitService>()
-                    .DeleteTenantExpiredBatchAsync(nowUtc, BatchSize, token);
-                return removed.IsSuccess && removed.Value == BatchSize;
-            })),
+            .. await runner.DiscoverLanesAsync(
+                (services, token) => services.GetRequiredService<IWindowQuotaCounterRepository>()
+                    .ListOrganizationsWithExpiredAsync(nowUtc, token),
+                async (services, token) =>
+                {
+                    var removed = await services.GetRequiredService<IRateLimitService>()
+                        .DeleteTenantExpiredBatchAsync(nowUtc, BatchSize, token);
+                    return removed.IsSuccess && removed.Value == BatchSize;
+                }, ct),
         ];
 
-        await CleanupDrain.RunAsync(clock, lanes, ct, Log);
+        await CleanupDrain.RunAllAsync(clock, lanes,
+            exception => ExceptionLog.Write(logger, nameof(RateLimitCounterCleanupJob), exception), ct);
     }
-
-    // Si no se puede saber cuáles tienen vencidos, los globales se limpian igual.
-    private async Task<IReadOnlyList<Guid>> FindTenantsAsync(DateTime nowUtc, CancellationToken ct)
-    {
-        try
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<IWindowQuotaCounterRepository>()
-                .ListOrganizationsWithExpiredAsync(nowUtc, ct);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            Log(exception);
-            return [];
-        }
-    }
-
-    private void Log(Exception exception) => ExceptionLog.Write(logger, nameof(RateLimitCounterCleanupJob), exception);
 }

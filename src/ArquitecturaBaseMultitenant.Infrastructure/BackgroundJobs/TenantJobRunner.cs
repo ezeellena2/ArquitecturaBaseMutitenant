@@ -111,6 +111,27 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         };
     }
 
+    /// <summary>
+    /// Un carril por cada organización que encuentra <paramref name="discover"/>, fuera de sus alcances. Si no se puede saber cuáles
+    /// son, devuelve un carril que falla con ese motivo: lo demás de la corrida se limpia igual y la falla queda a la vista.
+    /// </summary>
+    internal async Task<IReadOnlyList<CleanupLane>> DiscoverLanesAsync(
+        Func<IServiceProvider, CancellationToken, Task<IReadOnlyList<Guid>>> discover,
+        Func<IServiceProvider, CancellationToken, Task<bool>> batch,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(discover);
+        try
+        {
+            var tenantIds = await RunInScopeAsync(null, discover, cancellationToken);
+            return [.. tenantIds.Select(tenantId => Lane(tenantId, batch))];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return [_ => Task.FromException<bool>(exception)];
+        }
+    }
+
     /// <summary>Consulta el registro global antes de entrar a un ámbito que exige conocer la clase del tenant.</summary>
     internal async Task<Result> RunInResolvedScopeAsync(Guid? tenantId, Func<IServiceProvider, CancellationToken, Task<Result>> job,
         CancellationToken cancellationToken)

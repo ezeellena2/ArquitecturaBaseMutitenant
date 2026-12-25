@@ -245,7 +245,7 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task A_failing_global_purge_does_not_stop_the_purge_of_the_organizations()
+    public async Task A_failing_global_purge_still_purges_the_organizations_and_leaves_the_run_failed()
     {
         var clock = new FakeTimeProvider(Now);
         await using var replica = Replica(clock);
@@ -255,7 +255,8 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
         Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1, false)])).Admitted);
         clock.Advance(TimeSpan.FromMinutes(2));
 
-        await ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services).RunAsync(Ct);
+        var job = ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => job.RunAsync(Ct));
 
         await InScopeAsync(host, tenantId, async (services, ct) =>
         {
