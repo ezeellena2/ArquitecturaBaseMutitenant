@@ -271,6 +271,18 @@ public sealed class OutboxMessageTests
     }
 
     [Fact]
+    public void Cancelling_a_claimed_message_releases_the_claim()
+    {
+        var message = EnqueueDefault("email", "encrypted");
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(Guid.NewGuid(), NowUtc, TimeSpan.FromMinutes(5), 3));
+
+        message.Cancel();
+
+        Assert.Equal((OutboxStatus.Cancelled, (Guid?)null, (DateTime?)null),
+            (message.Status, message.LeaseId, message.LeaseExpiresAtUtc));
+    }
+
+    [Fact]
     public void Enqueue_with_future_not_before_defers_due_time_and_clamps_past_values()
     {
         var future = NowUtc.AddSeconds(3);
