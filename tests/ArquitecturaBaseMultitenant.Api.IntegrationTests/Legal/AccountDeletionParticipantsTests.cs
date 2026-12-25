@@ -19,6 +19,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Legal;
 
@@ -57,6 +58,33 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
+    }
+
+    /// <summary>
+    /// Cada función busca la cuenta por su índice con la RLS de su dueño puesta: una condición en la política la haría recorrer la tabla.
+    /// </summary>
+    [Theory]
+    [InlineData("Forms", "tenant.list_form_organizations_with_account_locations(uuid)", "IX_FormRecords_LocationAccountId_TenantId")]
+    [InlineData("WhatsApp", "tenant.list_whatsapp_organizations_with_account_locations(uuid)",
+        "IX_WhatsAppChatMessages_LocationAccountId_TenantId", "IX_WhatsAppFlowSessions_LocationAccountId_TenantId")]
+    [InlineData("Assistant", "tenant.list_assistant_tenants_citing_account(uuid)", "IX_AssistantDurableOperations_SubjectUserIds")]
+    public async Task Each_discovery_function_finds_the_account_by_its_index(string module, string function, params string[] indexes)
+    {
+        Assert.SkipUnless(InstalledModules.IsInstalled(module), "The module is not installed.");
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var source = new NpgsqlCommand("SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure(@function)", connection);
+        source.Parameters.AddWithValue("function", function);
+        var body = Assert.IsType<string>(await source.ExecuteScalarAsync(Ct));
+        await using (var planner = new NpgsqlCommand("SET enable_seqscan = off", connection)) await planner.ExecuteNonQueryAsync(Ct);
+        await using var explain = new NpgsqlCommand(
+            "EXPLAIN " + body.Replace("account_id", $"'{Guid.NewGuid():D}'::uuid", StringComparison.Ordinal), connection);
+        var plan = new List<string>();
+        await using (var reader = await explain.ExecuteReaderAsync(Ct))
+            while (await reader.ReadAsync(Ct)) plan.Add(reader.GetString(0));
+
+        Assert.All(indexes, index => Assert.Contains(plan, line => line.Contains(index, StringComparison.Ordinal)));
+        Assert.DoesNotContain(plan, line => line.Contains("Seq Scan", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -141,7 +169,9 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
         Assert.Equal(OutboxStatus.Cancelled, ownedMessage.Status);
         Assert.Equal(OutboxStatus.Pending, otherMessage.Status);
-        var targets = await services.GetRequiredService<IAccountDeletionTenantReader>().ListAsync(account.UserId, Ct);
+        // Un miembro no le agrega organizaciones a nadie: lo suyo sale de sus accesos, y las funciones responden con el rol de la Api.
+        foreach (var participant in participants) Assert.Empty(await participant.ListOrganizationsAsync(account.UserId, Ct));
+        var targets = await services.GetRequiredService<IAccountDeletionTenantReader>().ListAsync(account.UserId, [], [], Ct);
         Assert.Contains(targets, target => target.Kind == TenantKind.Personal);
         Assert.Contains(targets, target => target.TenantId == business.Id && target.Kind == TenantKind.Business);
         foreach (var target in targets.Where(target => target.Kind == TenantKind.Personal || target.TenantId == business.Id))

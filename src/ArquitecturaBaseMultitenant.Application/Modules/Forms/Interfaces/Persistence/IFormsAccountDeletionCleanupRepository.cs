@@ -7,6 +7,9 @@ public interface IFormsAccountDeletionCleanupRepository
 {
     void RequireTransaction();
 
+    /// <summary>Las organizaciones con una ubicación atribuida a la cuenta, en todos los alcances (función de la base).</summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithLocationsAsync(Guid userId, CancellationToken ct);
+
     Task<IReadOnlyList<FormRecord>> ListRecordsInvolvingUserForUpdateAsync(Guid userId, CancellationToken ct);
 
     Task<IReadOnlyList<FormActionRecipient>> ListWorkflowRecipientsForDeletionAsync(Guid userId, CancellationToken ct);

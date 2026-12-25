@@ -74,6 +74,7 @@ public sealed class GoogleAccountGuardTests
         public Task<AccountDeletionCancelTicket?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public void Add(AccountDeletionCancelTicket ticket) => throw new NotSupportedException();
+        public Task RemoveOthersAsync(Guid userId, Guid usedTicketId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class NoSecrets : ISecureTokenGenerator

@@ -30,7 +30,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/2026121518
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216010328_QueueDispatchRoutes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261217113055_BroadcastDispatchRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216012125_DispatchTurnReservations.cs | 1
-src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountDeletionRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ConsumerDataRetentionRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/PlatformFactorRepository.cs | 1

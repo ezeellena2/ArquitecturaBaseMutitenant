@@ -12,8 +12,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
 /// <summary>
 /// B6 (ADR 0066 §4): cada invitación guarda el mensaje de la cola que la lleva, y Usuarios, Usuario y los miembros de una
-/// empresa derivan de la cola su estado de entrega: en la cola, enviada, «Sin confirmar» o no salió; sin fila, enviada.
-/// Reenviar sigue al mensaje nuevo, y una organización nunca ve el estado de las invitaciones de otra.
+/// empresa derivan de la cola su estado de entrega: en la cola, enviada, «Sin confirmar» o no salió. Si ese mensaje ya se purgó,
+/// «Sin confirmar»: no queda cómo saberlo. Reenviar sigue al mensaje nuevo, y una organización nunca ve el estado de las
+/// invitaciones de otra.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class InvitationDeliveryTests(ApiFactory factory)
@@ -48,8 +49,14 @@ public sealed class InvitationDeliveryTests(ApiFactory factory)
             await AssertDeliveryAsync(client, invitation.MemberId, companyId, expected);
         }
 
-        // Sin fila en la cola (purgada), enviada.
+        // Su mensaje ya se purgó: no se sabe cómo terminó, tampoco al ordenar la lista por la entrega.
         await OutboxRows.DeleteAsync(factory, outboxId, Ct);
+        await AssertDeliveryAsync(client, invitation.MemberId, companyId, "Uncertain");
+        Assert.Contains(await RowsAsync(client, "/api/users/paged?pageSize=50&sort=-invitationDelivery"),
+            row => row.GetProperty("memberId").GetGuid() == invitation.MemberId && row.GetProperty("invitationDelivery").GetString() == "Uncertain");
+
+        // Una anterior a guardar el mensaje no apunta a ninguno: se lee como enviada.
+        await ForgetMessageAsync(tenantId, invitationId);
         await AssertDeliveryAsync(client, invitation.MemberId, companyId, "Sent");
 
         // Quien no tiene invitación pendiente no tiene estado de entrega.
@@ -134,6 +141,15 @@ public sealed class InvitationDeliveryTests(ApiFactory factory)
         using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Invitations.AsNoTracking()
             .SingleAsync(invitation => invitation.Id == invitationId, Ct);
+    }
+
+    private async Task ForgetMessageAsync(Guid tenantId, Guid invitationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Invitations
+            .Where(invitation => invitation.Id == invitationId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.OutboxMessageId, (Guid?)null), Ct));
     }
 
     private static async Task<Guid> CompanyAdminRoleIdAsync(HttpClient client, Guid companyId)

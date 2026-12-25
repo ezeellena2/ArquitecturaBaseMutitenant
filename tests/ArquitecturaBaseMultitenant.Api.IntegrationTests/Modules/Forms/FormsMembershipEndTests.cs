@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// en la auditoría y espera a quien guarda los valores de esa persona; sin el módulo, el núcleo termina la membresía sin tocarlos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormsMembershipEndTests(ApiFactory factory)
+public sealed partial class FormsMembershipEndTests(ApiFactory factory)
 {
     private const string InsertValues = """
         INSERT INTO tenant."FormPersonDataValues" ("Id", "TenantId", "CreatedAtUtc", "MemberId", "Values")
@@ -171,14 +172,24 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
     public async Task Without_the_module_ending_a_membership_works_and_leaves_the_values_alone()
     {
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.RemoveAll<IMembershipEndParticipant>()));
+        {
+            services.RemoveAll<IMembershipEndParticipant>();
+            services.RemoveAll<IMembershipRetentionParticipant>();
+        }));
         var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Sin el módulo");
         using var client = owner;
         var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+        var expired = await InviteAsync(client, tenantId, NewEmail("vencida"));
         await SeedValuesAsync(tenantId, ana);
+        await SeedValuesAsync(tenantId, expired.MemberId);
+        await ExpireLongAgoAsync(tenantId, expired.InvitationId);
 
         await RemoveAsync(client, ana);
+        await RunAsync<InvitationRetentionJob>(host.Services);
 
+        // Tampoco queda quien conserve a la persona con la invitación vencida.
+        Assert.Equal(nameof(MemberStatus.Removed), await StatusAsync(tenantId, expired.MemberId));
+        Assert.True(await HasValuesAsync(tenantId, expired.MemberId));
         Assert.True(await HasValuesAsync(tenantId, ana));
     }
 
@@ -191,9 +202,10 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
     }
 
     /// <summary>Corre en el alcance de la organización y en una UoW que confirma o descarta lo hecho, como el paso de la baja.</summary>
-    private async Task RunInTenantAsync(Guid tenantId, bool commit, Func<IServiceProvider, CancellationToken, Task> work)
+    private async Task RunInTenantAsync(Guid tenantId, bool commit, Func<IServiceProvider, CancellationToken, Task> work,
+        IServiceProvider? host = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (host ?? factory.Services).CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
@@ -204,10 +216,11 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
         Assert.Equal(commit, result.IsSuccess);
     }
 
-    private async Task<(Guid InvitationId, Guid MemberId)> InviteAsync(HttpClient client, Guid tenantId, string email)
+    private async Task<(Guid InvitationId, Guid MemberId)> InviteAsync(HttpClient client, Guid tenantId, string email,
+        Guid[]? roleIds = null, object[]? companies = null)
     {
         using var issued = await AccountJourney.PostAsync(client, "/api/users/invitations",
-            new { email, roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct);
+            new { email, roleIds = roleIds ?? [], companies = companies ?? [] }, Ct);
         Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Ct));
         var invitationId = (await issued.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("invitationId").GetGuid();
         var memberId = (Guid)(await ScalarAsync(tenantId, """SELECT "MemberId" FROM tenant."Invitations" WHERE "Id" = @id""",

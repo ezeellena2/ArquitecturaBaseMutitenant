@@ -21,7 +21,7 @@ public sealed record OutboxEnqueueOptions(
     DateTime? NotBeforeUtc = null,
     Guid? ContinuationOf = null)
 {
-    /// <summary>Un mensaje de Plataforma sin organización, aun cuando haya un espacio personal activo.</summary>
+    /// <summary>Un mensaje de Plataforma o de la propia cuenta: va sin organización, aunque haya una o un espacio personal activo.</summary>
     public bool SuppressAmbientTenant { get; init; }
     public override string ToString() => $"OutboxEnqueueOptions ({Priority})";
 }

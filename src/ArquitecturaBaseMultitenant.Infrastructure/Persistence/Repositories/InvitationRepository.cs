@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -10,11 +11,31 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 internal sealed class InvitationRepository(ApplicationDbContext context, ITenantContext tenantContext) : IInvitationRepository
 {
     public Task LockAsync(Guid invitationId, CancellationToken cancellationToken) =>
-        context.AcquireAdvisoryLocksAsync(
-            [AdvisoryLockKeys.For(tenantContext.RequiredTenantId, "invitation", invitationId)], cancellationToken);
+        context.AcquireAdvisoryLocksAsync([InvitationKey(tenantContext.RequiredTenantId, invitationId)], cancellationToken);
 
     public Task LockDestinationAsync(InvitationIdentity destination, CancellationToken cancellationToken) =>
         context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.LoginCode(destination)], cancellationToken);
+
+    public Task<InvitationTargetRow?> FindTargetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        return context.Invitations.AsNoTracking().Where(invitation => invitation.Id == id)
+            .Select(invitation => new InvitationTargetRow(invitation.Destination, invitation.MemberId))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListPendingMemberIdsAsync(IReadOnlyCollection<InvitationIdentity> destinations,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destinations);
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        if (destinations.Count == 0) return [];
+        return await context.Invitations.AsNoTracking().Where(invitation => invitation.Status == InvitationStatus.Pending
+            && destinations.Contains(invitation.Destination)).Select(invitation => invitation.MemberId).Distinct()
+            .ToArrayAsync(cancellationToken);
+    }
 
     public Task<Invitation?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -56,16 +77,41 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        var tenantId = tenantContext.RequiredTenantId;
-        await context.AcquireAdvisoryLocksAsync(
-            [AdvisoryLockKeys.For(tenantId, "invitation-expiry", tenantId)], cancellationToken);
-        // La regla de Invitation.RecordExpiry: pendiente al vencer, aunque después se la haya revocado.
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        // La regla de Invitation.HasUnrecordedExpiry, la misma de IX_Invitations_ExpiryToRecord: pendiente al vencer, aunque
+        // después se la haya revocado.
         return await context.Invitations.Where(invitation => invitation.ExpiryRecordedAtUtc == null
                 && invitation.ExpiresAtUtc <= nowUtc
                 && (invitation.Status == InvitationStatus.Pending || invitation.Status == InvitationStatus.Revoked
                     && invitation.RevokedAtUtc >= invitation.ExpiresAtUtc))
             .OrderBy(invitation => invitation.ExpiresAtUtc).ThenBy(invitation => invitation.Id)
             .Take(limit).ToArrayAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ClaimUnrecordedExpiriesAsync(IReadOnlyCollection<Guid> invitationIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(invitationIds);
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] ids = [.. invitationIds.Distinct().Order()];
+        string[] keys = [.. ids.Select(id => InvitationKey(tenantId, id))];
+        // Primero el lock de la invitación, que tiene quien la está aceptando, revocando o registrando, y recién después la fila, solo de
+        // las que consiguió: con la fila y sin el lock, quien lo tiene la saltearía y no la registraría nadie. El orden lo fija el CTE: con
+        // el lock en el filtro de una subconsulta lo decidiría el optimizador. La fila hace releer lo último que se confirmó. Ninguno de
+        // los dos espera: así no se cruza con quien ya tiene tomadas otras.
+        return await context.Database.SqlQuery<Guid>($"""
+            WITH attempts AS MATERIALIZED (
+                SELECT wanted.id, pg_try_advisory_xact_lock(hashtextextended(wanted.key, 0)) AS locked
+                FROM unnest({ids}, {keys}) WITH ORDINALITY AS wanted(id, key, position) ORDER BY wanted.position
+            )
+            SELECT invitation."Id" AS "Value" FROM tenant."Invitations" invitation
+            JOIN attempts ON attempts.id = invitation."Id" AND attempts.locked
+            WHERE invitation."TenantId" = {tenantId} AND invitation."ExpiryRecordedAtUtc" IS NULL
+              AND (invitation."Status" = 'Pending' OR invitation."RevokedAtUtc" >= invitation."ExpiresAtUtc")
+            ORDER BY invitation."Id" FOR UPDATE OF invitation SKIP LOCKED
+            """).ToArrayAsync(cancellationToken);
     }
 
     public void Add(Invitation invitation)
@@ -75,4 +121,7 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
         _ = tenantContext.RequiredTenantId;
         context.Invitations.Add(invitation);
     }
+
+    private static string InvitationKey(Guid tenantId, Guid invitationId) =>
+        AdvisoryLockKeys.For(tenantId, "invitation", invitationId);
 }

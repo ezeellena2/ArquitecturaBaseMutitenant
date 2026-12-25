@@ -13,7 +13,7 @@
 | `IPendingItemSource` | lo que suma a «Para resolver» ([ADR 0040](../decisions/0040-para-resolver.md)) |
 | `IFeatureDefinitionContributor`, `IModuleLimitContributor` | su módulo y sus topes ([modulos-habilitados](modulos-habilitados.md)) |
 | `IPersistenceModelContributor` | su modelo EF, solo con las configuraciones de su namespace |
-| `IQueuedMessageContributor`, `IFileUseContributor`, `IAccountDeletionParticipant` | sus mensajes de cola, sus usos de archivos y su parte de la baja |
+| `IQueuedMessageContributor`, `IFileUseContributor`, `IAccountDeletionParticipant`, `IMembershipRetentionParticipant`, `IMembershipEndParticipant` | sus mensajes de cola, sus usos de archivos y su parte de la baja, con las organizaciones a las que tiene que entrar. También a quién conservar aunque venza su invitación y qué borra cuando termina una membresía ([datos personales](datos-personales.md)) |
 | `IContentSecurityPolicySource` | orígenes https para `script-src`, `frame-src` o `connect-src`; el núcleo rechaza `'unsafe-*'`, `data:` y comodines sueltos |
 
 3. **Correos propios** (las alertas del Asistente, «Chats esperando»): el módulo arma sus textos y los pasa a `IEmailTemplateRenderer.RenderNoticeAsync`, el armado común, sin plantilla propia.

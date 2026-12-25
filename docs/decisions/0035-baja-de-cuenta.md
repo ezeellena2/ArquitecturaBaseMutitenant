@@ -41,3 +41,10 @@ Una persona tiene una sola cuenta con dos accesos y puede ser Dueña de organiza
 **2026-10-03.** «No cerrada» incluye las organizaciones suspendidas, tanto en la baja que pide la persona como en la que inicia la plataforma.
 
 **2026-10-06.** La [0045](0045-mi-cuenta-sin-codigo-de-confirmacion.md) cambia el requisito para pedir la baja: alcanza con la sesión iniciada, sin reautenticarse.
+
+**2026-12-25.** Precisiones de la ejecución y la cancelación:
+
+- **Dónde entra:** no recorre todas las organizaciones de la instalación, solo las que tienen algo de la cuenta. Son las de sus membresías, también las quitadas, las que tienen pendiente una invitación a un correo o teléfono suyo y las que declara cada participante con `ListOrganizationsAsync`, que es obligatorio. Lo que solo puede dejar un miembro no se declara: en una organización, la fila de `tenant.Members` se conserva al quitarlo. Recorrerlas todas cumplía lo mismo, pero con muchas organizaciones la reserva vencía antes de terminar. Recorrer solo las de sus membresías dejaría sin limpiar lo que mandó como cliente.
+- **La reserva** de 15 minutos se renueva con lo que confirma cada paso.
+- **Las retenciones vencidas** se recorren en páginas de 100 hasta terminarlas o agotar los cinco minutos de la corrida, sin el tope de cuentas.
+- **Cancelar** revoca las demás pruebas de cancelación de la cuenta. Una prueba anterior al pedido vigente no sirve.

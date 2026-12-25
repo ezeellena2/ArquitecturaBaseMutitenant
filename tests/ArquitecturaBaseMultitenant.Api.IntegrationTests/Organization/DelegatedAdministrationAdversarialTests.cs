@@ -8,8 +8,8 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
 /// <summary>
-/// Revisión adversarial de la B1 (ADR 0061): caminos que la guarda no cubre. Una invitación nueva da sus roles aunque la
-/// persona invitada conserve los de una invitación revocada, y una empresa no dice nada de quien no está en ella.
+/// Revisión adversarial de la B1 (ADR 0061): caminos que la guarda no cubre. Una invitación nueva pide tener los roles que da, y
+/// nada por los de una revocada, y una empresa no dice nada de quien no está en ella.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class DelegatedAdministrationAdversarialTests(ApiFactory factory)
@@ -24,7 +24,7 @@ public sealed class DelegatedAdministrationAdversarialTests(ApiFactory factory)
         var helpDeskRole = await CreateRoleAsync(owner, "Mesa", "Organization", null, [Permissions.Users.Invite]);
         var (helpDesk, _, _) = await MemberAsync(owner, tenant, [helpDeskRole]);
 
-        // Una cuenta que ya existe: al revocar su invitación, su miembro queda invitado con los roles que traía.
+        // Una cuenta que ya existe: al revocar su invitación, su miembro queda invitado y sin los roles que se le ofrecían.
         using var inviteeClient = Client();
         var invitee = await AccountJourney.RegisterAsync(factory, inviteeClient, Ct);
         using var issued = await AccountJourney.PostAsync(owner, "/api/users/invitations",
@@ -39,6 +39,10 @@ public sealed class DelegatedAdministrationAdversarialTests(ApiFactory factory)
         using var reissued = await AccountJourney.PostAsync(helpDesk, "/api/users/invitations",
             new { email = invitee.Email.Value, roleIds = new[] { ownerRole }, companies = Array.Empty<object>() }, Ct);
         await AssertProblemAsync(reissued, HttpStatusCode.Forbidden, MemberErrors.RolesNotHeldCode);
+        // Sin el Dueño la puede invitar: el que se le había ofrecido ya no cuenta.
+        using var plain = await AccountJourney.PostAsync(helpDesk, "/api/users/invitations",
+            new { email = invitee.Email.Value, roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct);
+        Assert.True(plain.StatusCode == HttpStatusCode.Created, await plain.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]
@@ -62,7 +66,7 @@ public sealed class DelegatedAdministrationAdversarialTests(ApiFactory factory)
         using (var revoked = await owner.DeleteAsync($"/api/users/invitations/{invitationId:D}", Ct))
             Assert.True(revoked.StatusCode == HttpStatusCode.NoContent, await revoked.Content.ReadAsStringAsync(Ct));
 
-        // El rol de Norte que quedó guardado no vale todavía: la invitación nueva lo da, y quien invita no lo tiene.
+        // La invitación nueva da el rol de Norte, y quien invita no lo tiene.
         using var reissued = await AccountJourney.PostAsync(helpDesk, "/api/users/invitations",
             new { email = invitee.Email.Value, roleIds = Array.Empty<Guid>(), companies }, Ct);
         await AssertProblemAsync(reissued, HttpStatusCode.Forbidden, MemberErrors.RolesNotHeldCode);

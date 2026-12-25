@@ -70,6 +70,11 @@ public sealed class ModuleIsolationTests
             "ArquitecturaBaseMultitenant.Domain.Forms.FormPersonDataValues")));
         Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormsMembershipEndParticipant",
             "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant")));
+        // ADR 0062: a quién conserva la purga de las invitaciones vencidas lo contesta Forms por el puerto del núcleo.
+        Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Services.Invitations.ExpiredInvitationRemover",
+            "ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormsMembershipRetentionParticipant")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormsMembershipRetentionParticipant",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipRetentionParticipant")));
     }
     private static readonly string[] OptionalDomainPrefixes = InstalledModules.Names
         .Select(module => "ArquitecturaBaseMultitenant.Domain." + module + ".").ToArray();

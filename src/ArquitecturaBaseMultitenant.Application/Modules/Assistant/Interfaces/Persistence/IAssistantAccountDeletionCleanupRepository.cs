@@ -6,6 +6,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 public interface IAssistantAccountDeletionCleanupRepository
 {
     void RequireTransaction();
+    /// <summary>Scopes with a live snapshot that cites the account, across tenants (database function).</summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsCitingAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<AssistantTurnWork>> ListActiveWorksAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<AssistantTurnWork>> LockWorksAsync(Guid userId, Guid? tenantId, CancellationToken ct);
     Task LockFinanceAsync(Guid userId, Guid? tenantId, CancellationToken ct);

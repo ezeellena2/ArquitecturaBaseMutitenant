@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-20
+**Revisado:** 2026-12-25
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
 
@@ -34,7 +34,7 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 
 | Estado | En pantalla | Cuándo |
 |---|---|---|
-| `Expired` | Invitación vencida | invitada, con la invitación pendiente y vencida |
+| `Expired` | Invitación vencida | invitada, con la invitación pendiente y vencida, hasta que se purga o alguien la resuelve |
 | `Invited` | Invitación pendiente | invitada, con la invitación pendiente vigente |
 | `PendingDeletion` | Por borrar | activa, y pidió borrar su cuenta |
 | `Active` | Activo | membresía y cuenta activas |
@@ -48,10 +48,15 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 - **Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md), regla en [permisos](../rules/permisos.md)): dar o quitar un rol con permisos que quien pide no tiene responde 403 `Tenancy.Member.RolesNotHeld`; cambiarle los roles, dar de baja, reactivar o quitar a quien tiene más permisos, 403 `Tenancy.Member.HasMorePermissions`. Sobre uno mismo siempre pasa; reenviar, revocar o quitar a un invitado no pide nada. Lo decide `OrganizationDelegationGuard`.
 - **Invitar:** la emisión y el encolado son de `InvitationIssuer`, compartido con Plataforma. Cada invitación vence a los `InvitationOptions.LifetimeDays` y da los roles que pide recién cuando la persona acepta ([aceptar una invitación](identidad.md#invitaciones)). Ya invitado ese correo: 409 `Invitations.Invitation.AlreadyPending`.
 - **Topes de correo** ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md)): por persona que invita, por organización y global, en 24 horas móviles. Al llegar responde 429 `Messaging.Email.DailyLimit` con `retryAfter` y no guarda nada. Los valores están en `EmailQuotaOptions`. Las invitaciones por teléfono son del módulo [WhatsApp](whatsapp.md).
-- **Estado de entrega** ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)): no se guarda; `InvitationDeliveryProjection` lo deriva de la cola al leer: `Pending`, `Sent`, `Uncertain` («Sin confirmar») o `Failed`. Sin invitación pendiente, `null`.
+- **Estado de entrega** ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)): no se guarda; `InvitationDeliveryProjection` lo deriva de la cola al leer: `Pending`, `Sent`, `Uncertain` («Sin confirmar») o `Failed`. Si su mensaje ya se purgó, `Uncertain`: no queda cómo saber si salió. Una anterior a guardar el mensaje, `Sent`. Sin invitación pendiente, `null`.
 - Reenviar o revocar una invitación que no existe, o de otra organización, responde 404 `Invitations.Invitation.NotFound`; una propia que ya no está pendiente, 400 `Invitations.Invitation.Invalid`.
-- **Retención y vencimiento:** las invitaciones cerradas se borran a los días que fija Plataforma (`closedInvitationRetentionDays`), salvo la última de cada destino de cada persona, con `InvitationRetentionService` ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)). «Vencida» no se guarda: sale de la fecha.
-- **El fin de una membresía** (quitar a alguien, revocar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`.
+- **Retención y vencimiento** ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)): «vencida» no se guarda, sale de la fecha. `InvitationRetentionService` borra a los días que fija Plataforma (`closedInvitationRetentionDays`), en cualquier estado de la organización:
+  - las aceptadas y las revocadas, contados desde que se cerraron, salvo la última de cada destino de cada persona;
+  - las que vencieron sin aceptarse, contados desde que vencieron y con su vencimiento ya en la auditoría. Pasa lo mismo que al revocarla (`ExpiredInvitationRemover`). La del Dueño de una organización creada por Plataforma se conserva mientras no esté cerrada.
+- **Quien tiene datos que guarda un módulo no sale solo.** Antes de purgar la invitación vencida de quien no entró, se le pregunta a cada `IMembershipRetentionParticipant`. Hoy contesta Formularios, por los [datos de las personas](formularios-personas.md). La que se conserva sigue como «Invitación vencida», con sus roles y sus empresas, hasta que alguien la revoque, la quite o la reenvíe, o hasta que le vacíen los datos.
+- **Cómo recorre la purga.** `InvitationRetentionJob` lee las vencidas de a páginas de 100, le pregunta a cada módulo por la página entera y purga de a una las que quedan. El cursor pasa también por las que se conservan. Purgar una toma, en este orden, el destino (la identidad, las cuentas dueñas y el destino), la invitación, el miembro y el bloqueo de cada módulo. Ahí vuelve a preguntar, y recién después borra la fila. Revocar y reenviar siguen el mismo orden y leen la invitación recién con esos bloqueos: si alguien acaba de quitar a la persona, reenviar responde 400 `Invitations.Invitation.Invalid` y no la vuelve a invitar. La baja de una cuenta toma sus destinos, las personas invitadas a ellos y después sus invitaciones. «Quitar» toma la cuenta, el miembro y el bloqueo de cada módulo, y guarda la fila al final.
+- **Al revocar o purgar la última invitación de quien no entró**, sin cuenta sale de la organización y con cuenta queda invitado, sin ninguna pendiente. En los dos casos pierde sus roles y sus empresas y no figura más en Usuarios ni entre los miembros de una empresa: el rol queda libre para borrarlo o cambiar dónde vale. Volver a invitarlo le da solo lo de la invitación nueva. Reenviar una invitación, o reemplazarla desde «Cargar teléfonos», no pasa por ahí.
+- **El fin de una membresía** (quitar a alguien, revocar o purgar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`.
 - Dar de baja, quitar o cambiarle los roles a alguien avisa a los `IMemberAccessObserver` igual que editar un rol ([roles](roles.md#escrituras)).
 - La ficha suma las pestañas que aporta un módulo (`userDetailTabs`), como «Datos» de Formularios.
 
@@ -71,7 +76,7 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 - El número fiscal se valida con `TaxId` y el tipo de empresas del país de la organización (`organizationCountryCode` de `/api/me`); uno inválido da 400 `TaxIds.TaxId.Invalid`, y repetido en la organización, 409 `Tenancy.Company.TaxIdAlreadyUsed` (`UniqueKeys.CompanyTaxId`) ([identificación fiscal](../rules/identificacion-fiscal.md)).
 - Sin zona elegida, la empresa toma la de la organización. Dar de baja una empresa conserva datos y miembros; administrar sus miembros pide reactivarla (409 `Tenancy.Company.Inactive`).
 - Quien crea una empresa queda como su Administrador (`CompanyAdmin`).
-- Estados de un miembro (`CompanyMemberStatePolicy`): `Invited`, `Active`, `PendingDeletion` e `Inactive`. A diferencia de Usuarios, una invitación vencida sigue como `Invited`; el filtro `state=Expired` trae solo las vencidas, con el reloj UTC del servidor.
+- Estados de un miembro (`CompanyMemberStatePolicy`): `Invited`, `Active`, `PendingDeletion` e `Inactive`. A diferencia de Usuarios, una invitación vencida sigue como `Invited`; el filtro `state=Expired` trae solo las vencidas, con el reloj UTC del servidor. Como en Usuarios, quien no entró y ya no tiene una invitación pendiente no figura.
 - No se puede quitar ni dar de baja al último Administrador activo: 409 `Companies.Membership.LastCompanyAdmin` (`LastCompanyAdminGuard`).
 - Sumar a quien ya es miembro da 409 `Companies.Membership.AlreadyExists`; a quien no está activo en la organización, 409 `Companies.Membership.MemberInactive`; una membresía que no existe, 404 `Companies.Membership.NotFound`.
 - Por la ADR 0061, en una empresa: 403 `Companies.Membership.RolesNotHeld` y `Companies.Membership.HasMorePermissions` (cuenta también lo que dan los roles de organización). Lo decide `CompanyDelegationGuard`.
@@ -127,17 +132,18 @@ Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el 
 |---|---|
 | invitar | «Invitó a …» con el correo enmascarado, las empresas y sus roles |
 | sumar a una empresa | «Agregó a …» con «Roles en la empresa» |
-| revocar una invitación | solo la invitación: «Estado: Invitación pendiente → Invitación revocada» |
+| revocar una invitación | solo la invitación, tenga o no cuenta la persona: «Estado: Invitación pendiente → Invitación revocada» |
 | reenviar | la invitación revocada y la nueva |
-| quitar de la organización, también por la baja de su cuenta | «Quitó a …» con los «Roles de la organización» y los «Roles en la empresa» que tenía |
+| quitar de la organización, también por la baja de su cuenta o al purgar la invitación vencida de quien no tiene cuenta (por el Sistema) | «Quitó a …» con los «Roles de la organización» y los «Roles en la empresa» que tenía |
+| purgar la invitación vencida de quien tiene cuenta y no entró (por el Sistema) | «Cambió el acceso de …» por cada empresa, con los «Roles en la empresa» que tenía, y «Cambió los roles de …» si tenía «Roles de la organización» |
 | crear una empresa | «Creó la empresa …» con «Nombre» |
 | cambiar los roles en un lugar | una sola entrada, ver [roles](roles.md#auditoría) |
-| vencer una invitación | «Venció la invitación a …», por el Sistema, con la fecha en que venció |
+| vencer una invitación | «Venció la invitación a …», por el Sistema, con la fecha en que venció y las empresas que tenía |
 
 - Lo arma `AccessChangeTrail`: el miembro, las membresías y los roles de esa persona en el mismo guardado no dejan entrada propia. `OrganizationAuditEntryBuilder` fija el orden de los cambios y nunca muestra un identificador interno.
 - Un campo se muestra solo si tiene su nombre en `Field.*` de `Audit.resx` y un valor que se puede mostrar, en el idioma de quien mira ([auditoría](../rules/auditoria.md)).
-- Quien no tiene nombre se nombra por el correo de su invitación, o por su correo verificado, enmascarado.
-- El vencimiento lo registra una sola vez `InvitationExpiryJob` (trabajo programado cada hora, una vez entre copias y por organización con `TenantJobRunner`), también si la invitación se revocó o reenvió ya vencida.
+- Quien no tiene nombre se nombra por el correo o el teléfono de su última invitación, enmascarado. Si ya se purgó, por el que guardó su miembro (`InvitedContact`), y si no, por su correo verificado.
+- El vencimiento lo registra una sola vez `InvitationExpiryWriter`. Lo llama cada hora `InvitationExpiryJob`, en cualquier estado de la organización, y quien cierra una invitación ya vencida (revocar, reenviar, reemplazarla desde «Cargar teléfonos», quitar a la persona o borrar su cuenta), antes de sacarle las empresas.
 
 ## Lo que propone y lee el asistente
 
@@ -166,7 +172,7 @@ Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el 
 | `src/ArquitecturaBaseMultitenant.Api/Contracts/Organization` | entradas y salidas HTTP |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Configurations/Tenant` | esquema privado y RLS |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers` | listados, estados y auditoría |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs` | vencimiento de invitaciones |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs` | vencimiento y retención de invitaciones |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Tenancy` | reglas puras |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/OrganizationUsers` | casos de uso de Usuarios |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Companies` | casos de uso de Empresas |
@@ -175,7 +181,7 @@ Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el 
 ## Lo verifica
 
 - Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos).
-- Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador).
+- Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador), e `InvitationExpiryServiceTests` (las tandas del vencimiento y qué lleva cada entrada).
 - API (Docker): `OrganizationUsersTests` (rutas, la última Dueña, 404 ajeno), `MemberStateParityTests` (el SQL y la política dan el mismo estado), `CompaniesTests` y `CompanyAdminTests` (empresas, miembros e invitaciones de empresa) y `DelegatedAdministrationTests` (los 403 de delegación).
-- API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` (qué se borra y qué queda), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).
+- API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` e `InvitationRetentionAdversarialTests` (qué se borra, qué queda, a quién conserva un módulo y qué roles se liberan, también sin estar activa), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).
 - Asistente: `OrganizationUserActionSourceTests` y `AssistantActionContractTests`.

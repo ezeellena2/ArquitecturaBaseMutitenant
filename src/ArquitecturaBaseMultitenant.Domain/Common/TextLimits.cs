@@ -20,6 +20,8 @@ public static class TextLimits
     public const int TaxIdType = 16;
     public const int TaxIdNumber = 32;
     public const int PhoneNumber = 100;
+    /// <summary>Un correo o un teléfono enmascarados: tapar un correo de una sola letra le suma tres caracteres.</summary>
+    public const int MaskedContact = ValueObjects.Email.MaxLength + 3;
     public const int WebAddress = 2048;
     public const int ShortCode = 20;
     public const int IpAddress = 45;

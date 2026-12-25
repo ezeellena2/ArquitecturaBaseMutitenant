@@ -21,4 +21,8 @@ internal sealed class RecoveryDeletionParticipant(IAccountDeletionCleanupReposit
         if (context.TenantId is not null) return;
         await cleanup.RemoveRecoveryRequestsAsync(context.UserId, ct);
     }
+
+    // Los pedidos de recuperación son globales.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

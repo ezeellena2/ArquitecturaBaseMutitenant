@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Registra en la auditoría de cada organización activa las invitaciones que vencieron pendientes, una sola vez y con
-/// la fecha en que vencieron. Descubre primero qué organizaciones tienen filas vencidas sin registrar (KAN-456) y entra
-/// con <see cref="TenantJobRunner"/> solo a esas; cada tanda va en su transacción y una falla no frena a las demás.
+/// Registra en la auditoría de cada organización, también de una suspendida o cerrada, las invitaciones que vencieron pendientes,
+/// una sola vez y con la fecha en que vencieron. Descubre primero qué organizaciones tienen filas vencidas sin registrar (KAN-456) y
+/// entra con <see cref="TenantJobRunner"/> solo a esas; cada tanda va en su transacción y una falla no frena a las demás.
 /// </summary>
 internal sealed partial class InvitationExpiryJob(
     IServiceScopeFactory scopes,
@@ -33,9 +33,9 @@ internal sealed partial class InvitationExpiryJob(
 
         await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId => runner.Lane(tenantId, async (services, token) =>
         {
-            var recorded = await services.GetRequiredService<IInvitationExpiryService>().RecordExpiredAsync(token);
-            if (recorded.IsSuccess) return recorded.Value != 0;
-            LogFailed(logger, recorded.Error.Code);
+            var mayHaveMore = await services.GetRequiredService<IInvitationExpiryService>().RecordExpiredAsync(token);
+            if (mayHaveMore.IsSuccess) return mayHaveMore.Value;
+            LogFailed(logger, mayHaveMore.Error.Code);
             return false;
         }))], ct);
     }

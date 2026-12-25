@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
@@ -56,9 +57,7 @@ public static class FormsModule
         services.AddScoped<FormTemplateAuditWriter>();
         services.AddScoped<FormTemplateDraftBuilder>();
         services.AddScoped<FormTemplatePublicationPolicy>();
-        services.AddScoped<IFormPersonDataService, FormPersonDataService>();
-        services.AddScoped<FormPersonDataEditor>();
-        services.AddScoped<FormPersonDataValueEditor>();
+        AddPersonData(services);
         services.AddScoped<FormCatalogFileResolver>();
         services.AddScoped<FormCatalogImportAuthoringPolicy>();
         services.AddScoped<FormCatalogSpreadsheetAuthoringBuilder>();
@@ -208,9 +207,17 @@ public static class FormsModule
             FormsAccountDeletionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
             FormDocumentAccountDeletionParticipant>();
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant,
-            FormsMembershipEndParticipant>();
         return services;
+    }
+
+    /// <summary>Los datos de las personas (E16), con lo que pasa con ellos cuando termina una membresía o vence una invitación.</summary>
+    private static void AddPersonData(IServiceCollection services)
+    {
+        services.AddScoped<IFormPersonDataService, FormPersonDataService>();
+        services.AddScoped<FormPersonDataEditor>();
+        services.AddScoped<FormPersonDataValueEditor>();
+        services.AddScoped<IMembershipEndParticipant, FormsMembershipEndParticipant>();
+        services.AddScoped<IMembershipRetentionParticipant, FormsMembershipRetentionParticipant>();
     }
 
     private static void AddRecordQueries(IServiceCollection services)

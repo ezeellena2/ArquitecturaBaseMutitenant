@@ -210,7 +210,7 @@ internal sealed class WhatsAppOutboxRetentionWriter(
             };
         }
         return outbox is null || outbox.Status == OutboxStatus.Pending ? null
-            : WhatsAppConsolidatedOutcome.FromOutbox(outbox.Status, outbox.LastErrorCode, outbox.SentOrCreatedAtUtc);
+            : WhatsAppConsolidatedOutcome.FromOutbox(outbox.Status, outbox.LastErrorCode, outbox.ClosedAtUtc);
     }
 
     private static int DeliveryScore(WhatsAppMessage row)

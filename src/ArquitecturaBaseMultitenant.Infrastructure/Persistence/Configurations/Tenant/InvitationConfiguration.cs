@@ -26,11 +26,16 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         builder.HasIndex(invitation => new { invitation.TenantId, invitation.IssuedAtUtc, invitation.Id })
             .HasDatabaseName("IX_Invitations_Closed").HasFilter("\"Status\" <> 'Pending'");
         // KAN-456: descubrimiento global de vencimientos sin registrar y de cerradas elegibles para retención; CONCURRENTLY en migración.
+        // El primero sigue a Invitation.HasUnrecordedExpiry: sin las que se revocaron antes de vencer, que no se registran nunca.
         builder.HasIndex(invitation => new { invitation.ExpiresAtUtc, invitation.TenantId, invitation.Id })
-            .HasDatabaseName("IX_Invitations_UnrecordedExpiry")
-            .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND \"Status\" IN ('Pending', 'Revoked')");
+            .HasDatabaseName("IX_Invitations_ExpiryToRecord")
+            .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND (\"Status\" = 'Pending' OR (\"Status\" = 'Revoked' AND \"RevokedAtUtc\" >= \"ExpiresAtUtc\"))");
         builder.HasIndex(invitation => new { invitation.IssuedAtUtc, invitation.TenantId, invitation.Id })
             .HasDatabaseName("IX_Invitations_ClosedDiscovery").HasFilter("\"Status\" <> 'Pending'");
+        // ADR 0062: las que vencieron sin aceptarse y esperan su plazo, por organización y fecha de vencimiento.
+        builder.HasIndex(invitation => new { invitation.TenantId, invitation.ExpiresAtUtc, invitation.Id })
+            .HasDatabaseName("IX_Invitations_ExpiredToPurge")
+            .HasFilter("\"Status\" = 'Pending' AND \"ExpiryRecordedAtUtc\" IS NOT NULL");
         builder.HasIndex(invitation => new { invitation.TenantId, invitation.MemberId });
         builder.HasIndex(invitation => new
         {

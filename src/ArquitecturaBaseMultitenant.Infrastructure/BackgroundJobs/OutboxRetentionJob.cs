@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -9,8 +10,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Purga física diaria de los mensajes terminados del outbox vencidos (30 días), consolidando antes su estado en cada
 /// organización con <see cref="TenantJobRunner"/> y en Plataforma (KAN-63 y ADR 0076 §5). Hangfire la ejecuta una vez
-/// entre copias, y repetir un borrado con <c>SKIP LOCKED</c> durante la convivencia de versiones no hace daño. Una
-/// organización que no puede consolidar retiene solo sus filas por el resto de la vuelta, y el lote siguiente sigue sin ellas.
+/// entre copias, y repetir un borrado con <c>SKIP LOCKED</c> durante la convivencia de versiones no hace daño. El cursor avanza
+/// lote a lote: lo que una organización no pudo consolidar, o tiene tomado otra transacción, queda atrás sin frenar al resto y
+/// se vuelve a ver en la corrida siguiente.
 /// </summary>
 internal sealed partial class OutboxRetentionJob(
     IServiceScopeFactory scopeFactory,
@@ -27,7 +29,7 @@ internal sealed partial class OutboxRetentionJob(
     {
         var removed = 0;
         var failedOrganizations = new HashSet<Guid>();
-        var retained = new HashSet<Guid>();
+        RetentionCursor? after = null;
         TimeProvider clock;
         await using (var clockScope = scopeFactory.CreateAsyncScope())
             clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
@@ -39,7 +41,7 @@ internal sealed partial class OutboxRetentionJob(
             await using (var planScope = scopeFactory.CreateAsyncScope())
             {
                 var result = await planScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
-                    .PlanExpiredBatchAsync(retained, token);
+                    .PlanExpiredBatchAsync(after, token);
                 if (result.IsFailure)
                 {
                     LogFailed(logger, result.Error.Code);
@@ -47,35 +49,36 @@ internal sealed partial class OutboxRetentionJob(
                 }
                 plan = result.Value;
             }
-            if (plan.Items.Count == 0) return false;
+            after = plan.Next;
 
-            await ConsolidateOrganizationsAsync(plan, failedOrganizations, retained, token);
+            var retained = await ConsolidateOrganizationsAsync(plan, failedOrganizations, token);
             Guid[] eligibleIds = [.. plan.Items.Select(item => item.Id).Where(id => !retained.Contains(id))];
-            // Todo el lote quedó retenido: el plan siguiente ya no lo trae.
-            if (eligibleIds.Length == 0) return true;
-
-            await using var purgeScope = scopeFactory.CreateAsyncScope();
-            var purged = await purgeScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
-                .PurgeBatchAsync(eligibleIds, token);
-            if (purged.IsFailure)
+            if (eligibleIds.Length > 0)
             {
-                LogFailed(logger, purged.Error.Code);
-                return false;
+                await using var purgeScope = scopeFactory.CreateAsyncScope();
+                var purged = await purgeScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
+                    .PurgeBatchAsync(eligibleIds, token);
+                if (purged.IsFailure)
+                {
+                    LogFailed(logger, purged.Error.Code);
+                    return false;
+                }
+                removed += purged.Value;
             }
-            removed += purged.Value.Count;
-            // Las que otra transacción tiene tomadas quedan para la vuelta siguiente; el plan sigue sin ellas.
-            retained.UnionWith(eligibleIds.Except(purged.Value));
-            return true;
+            return after is not null;
         };
         await CleanupDrain.RunAsync(clock, [batch], ct);
         if (removed > 0) LogRemoved(logger, removed);
         return removed;
     }
 
-    /// <summary>Consolida cada organización del lote; las filas de una que falla, o que ya falló en la vuelta, quedan retenidas.</summary>
-    private async Task ConsolidateOrganizationsAsync(OutboxRetentionPlan plan, HashSet<Guid> failedOrganizations, HashSet<Guid> retained,
+    /// <summary>
+    /// Consolida cada organización del lote y devuelve las filas que no se borran: las de una que falla, o que ya falló en la vuelta.
+    /// </summary>
+    private async Task<HashSet<Guid>> ConsolidateOrganizationsAsync(OutboxRetentionPlan plan, HashSet<Guid> failedOrganizations,
         CancellationToken ct)
     {
+        var retained = new HashSet<Guid>();
         foreach (var organization in plan.Organizations)
         {
             if (!failedOrganizations.Contains(organization.OrganizationId) && await TryConsolidateAsync(organization, plan.Items, ct))
@@ -83,6 +86,7 @@ internal sealed partial class OutboxRetentionJob(
             failedOrganizations.Add(organization.OrganizationId);
             retained.UnionWith(organization.ItemIds);
         }
+        return retained;
     }
 
     private async Task<bool> TryConsolidateAsync(OutboxRetentionOrganization organization, IReadOnlyList<OutboxRetentionItem> batch,

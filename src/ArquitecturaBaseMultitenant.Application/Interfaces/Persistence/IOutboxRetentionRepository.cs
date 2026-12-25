@@ -1,18 +1,20 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 
 /// <summary>
 /// Borrado físico por lotes del outbox vencido (30 días), excluyendo invitaciones pendientes (organización y operador)
-/// y filas en tránsito o con reintentos vigentes.
+/// y filas en tránsito o con reintentos vigentes. El plazo cuenta desde el cierre (<c>OutboxMessage.ClosedAtUtc</c>); lo que cerró
+/// una versión anterior no lo tiene y cuenta desde el envío o, sin envío, desde lo último entre el alta y el vencimiento.
 /// </summary>
 public interface IOutboxRetentionRepository
 {
     /// <summary>
-    /// Devuelve hasta <paramref name="limit"/> filas terminadas elegibles anteriores a <paramref name="cutoffUtc"/>, sin las de
-    /// <paramref name="excludedIds"/> (las retenidas en la vuelta porque su organización no pudo consolidar).
+    /// Devuelve hasta <paramref name="limit"/> filas terminadas elegibles cerradas antes de <paramref name="cutoffUtc"/>, por su
+    /// cierre y su Id, después de <paramref name="after"/>.
     /// </summary>
-    Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
+    Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, RetentionCursor? after, int limit,
         CancellationToken cancellationToken);
 
     /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen siendo elegibles.</summary>

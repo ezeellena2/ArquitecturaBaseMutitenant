@@ -20,6 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 /// </summary>
 internal sealed class OrganizationUserInvitationWriter(
     IInvitationRepository invitations,
+    IMemberRepository members,
     InvitationIssuer issuer,
     InvitationIssuingGuard destinations,
     ICurrentUser currentUser,
@@ -69,7 +70,7 @@ internal sealed class OrganizationUserInvitationWriter(
         if (pending is not null)
         {
             await invitations.LockAsync(pending.Id, ct);
-            var revoked = pending.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+            var revoked = await accessCleaner.RevokeAsync([pending], timeProvider.GetUtcNow().UtcDateTime, ct);
             if (revoked.IsFailure) return revoked.Error;
         }
         var issued = await issuer.IssueWithMemberAsync(new IssueInvitationRequest(destination, inviterId, channel,
@@ -95,7 +96,7 @@ internal sealed class OrganizationUserInvitationWriter(
         if (locked.IsFailure) return locked.Error;
         var invitation = locked.Value;
         if (invitation.Status != InvitationStatus.Pending) return InvitationErrors.Invalid;
-        var revoked = invitation.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+        var revoked = await accessCleaner.RevokeAsync([invitation], timeProvider.GetUtcNow().UtcDateTime, ct);
         if (revoked.IsFailure) return revoked.Error;
         if (currentUser.UserId is not { } inviterId || inviterId == Guid.Empty) return AccessErrors.NotMember;
         // Reenviar no vuelve a preguntar: la invitación nueva conserva el consentimiento de la que reemplaza (179).
@@ -107,12 +108,13 @@ internal sealed class OrganizationUserInvitationWriter(
     {
         var locked = await LockInvitationAsync(invitationId, company, ct);
         if (locked.IsFailure) return locked.Error;
-        var revoked = locked.Value.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+        var revoked = await accessCleaner.RevokeAsync([locked.Value], timeProvider.GetUtcNow().UtcDateTime, ct);
         if (revoked.IsFailure) return revoked;
         return await accessCleaner.RemoveUnacceptedMemberIfOrphanedAsync(invitationId, locked.Value.MemberId, ct);
     }
 
-    // Toma los locks del destino y de la invitación, y la relee. La que no existe, o es de otra organización, responde
+    // Toma los locks del destino, de la invitación y de su persona, y recién ahí la lee: ve lo que confirmó quien los tenía, como quitar a
+    // la persona, y reenviar no la vuelve a invitar. La que no existe, o es de otra organización, responde
     // NotFound (E9, CC1); desde una empresa, también la que no se puede resolver desde ella. Los del destino van en el
     // orden del emisor (identidad, cuentas dueñas, invitaciones), que reenviar vuelve a tomar: tomar la cuenta después de las
     // invitaciones del destino se cruzaría con la baja de esa cuenta (KAN-301). Solo los locks: a qué cuenta se ata lo decide
@@ -121,10 +123,12 @@ internal sealed class OrganizationUserInvitationWriter(
         CancellationToken ct)
     {
         var missing = InvitationErrors.NotFound;
-        var firstRead = await invitations.GetByIdAsync(invitationId, ct);
-        if (firstRead is null) return missing;
-        await destinations.LockDestinationAsync(firstRead.Destination, ct);
+        if (await invitations.FindTargetAsync(invitationId, ct) is not { } target) return missing;
+        await destinations.LockDestinationAsync(target.Destination, ct);
         await invitations.LockAsync(invitationId, ct);
+        // Es el de quitar a la persona. Si la invitación venció sin registrarse, revocarla toma la fila antes que el bloqueo de sus datos,
+        // y quitarla, al revés: sin esperarse acá se cruzarían (40P01).
+        await members.LockAsync(target.MemberId, ct);
         var invitation = await invitations.GetByIdAsync(invitationId, ct);
         if (invitation is null) return missing;
         if (company is not null && !await CanResolveAsync(company, invitation.MemberId, ct)) return missing;

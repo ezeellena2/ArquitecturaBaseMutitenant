@@ -18,6 +18,7 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
         foreach (var work in await cleanup.ListActiveWorksAsync(context.UserId, ct)) work.RequestStop();
     }
     public Task OnCancelledAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
+
     public async Task ExecuteAsync(AccountDeletionContext context, CancellationToken ct)
     {
         cleanup.RequireTransaction();
@@ -47,4 +48,9 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
         }
         await retention.PurgeAccountAsync(context.UserId, ct);
     }
+
+    // La consulta de otra persona puede citarla sin que sea miembro, por ejemplo como quien hizo un cambio del historial. Las consultas
+    // propias de una organización, con su gasto y sus audios, son de un miembro.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        cleanup.ListOrganizationIdsCitingAsync(userId, ct);
 }

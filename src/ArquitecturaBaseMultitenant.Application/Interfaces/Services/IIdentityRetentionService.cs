@@ -33,4 +33,10 @@ public interface IIdentityRetentionService
     /// lote, ya no quedan.
     /// </summary>
     Task<Result<int>> PurgeClosedBrowserSessionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Borra un lote de comprobantes vencidos para cancelar una baja y devuelve cuántos; menos que el lote, ya no quedan. Duran
+    /// cinco minutos, y uno vencido se rechaza igual que uno que no existe.
+    /// </summary>
+    Task<Result<int>> PurgeCancelTicketsAsync(CancellationToken cancellationToken);
 }

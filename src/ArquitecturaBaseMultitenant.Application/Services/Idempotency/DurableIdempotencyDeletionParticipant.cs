@@ -31,4 +31,8 @@ internal sealed class DurableIdempotencyDeletionParticipant(
 
         return repository.RemoveByOwnerAsync(context.UserId, ct);
     }
+
+    // En una organización los deja un miembro o una credencial de integración; los de un operador quedan en Plataforma.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

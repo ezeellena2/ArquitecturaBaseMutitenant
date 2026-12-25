@@ -18,6 +18,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -137,6 +138,47 @@ public sealed class WhatsAppPhoneInvitationTests(ApiFactory factory) : IClassFix
             (replacement.ConsentConfirmedByUserId, replacement.ConsentConfirmedAtUtc));
     }
 
+    /// <summary>
+    /// Cargar otra vez un número cuya invitación ya venció la reemplaza, con la empresa de ahora: el vencimiento de la anterior queda
+    /// antes en la auditoría, con la empresa que tenía.
+    /// </summary>
+    [Fact]
+    public async Task Loading_again_a_phone_whose_invitation_expired_records_its_expiry_with_the_company_it_had()
+    {
+        await using var host = Host();
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        var previousCompany = await OrganizationJourney.CreateCompanyAsync(client, "Delta Norte S.A.", Ct);
+        var currentCompany = await OrganizationJourney.CreateCompanyAsync(client, "Delta Sur S.A.", Ct);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await ImportAsync(previousCompany);
+        var expired = Assert.Single(await InvitationsAsync(host.Services, tenantId));
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var expiredAtUtc = expired.IssuedAtUtc.AddMinutes(-1);
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Invitations
+                .Where(invitation => invitation.Id == expired.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.ExpiresAtUtc, expiredAtUtc), Ct));
+        }
+
+        await ImportAsync(currentCompany);
+        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(host.Services).RunAsync(Ct);
+
+        var audit = await WhatsAppAttentionJourney.JsonAsync(await client.GetAsync("/api/organization/audit?period=all&limit=50", Ct), Ct);
+        var expiry = Assert.Single(audit.GetProperty("items").EnumerateArray(),
+            entry => entry.GetProperty("actionText").GetString() == $"Venció la invitación a •••• {phone[^4..]}");
+        Assert.Equal("Delta Norte S.A.", expiry.GetProperty("whereText").GetString());
+        Assert.Equal("System", expiry.GetProperty("actorKind").GetString());
+
+        async Task ImportAsync(Guid companyId)
+        {
+            using var imported = await WhatsAppAttentionJourney.PostAsync(client, Imports,
+                new { phones = new[] { Input(phone) }, companyId, roleIds = Array.Empty<Guid>(), consentConfirmed = true }, Ct);
+            Assert.True(imported.StatusCode == HttpStatusCode.OK, await imported.Content.ReadAsStringAsync(Ct));
+        }
+    }
+
     /// <summary>B6 (ADR 0066 §4): la invitación por WhatsApp sigue en Usuarios el estado de su mensaje en la cola.</summary>
     [Fact]
     public async Task A_phone_invitation_shows_each_queue_state_of_its_whatsapp_message_in_users()
@@ -164,8 +206,9 @@ public sealed class WhatsAppPhoneInvitationTests(ApiFactory factory) : IClassFix
             await OutboxRows.SetStatusAsync(host.Services, outboxId, status, Ct);
             await AssertDeliveryAsync(expected);
         }
+        // Su mensaje ya se purgó: no queda cómo saber si le llegó.
         await OutboxRows.DeleteAsync(factory, outboxId, Ct);
-        await AssertDeliveryAsync("Sent");
+        await AssertDeliveryAsync("Uncertain");
 
         async Task AssertDeliveryAsync(string expected)
         {

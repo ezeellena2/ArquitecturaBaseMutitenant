@@ -98,6 +98,8 @@ public sealed partial class OutboxExpirationTests(ApiFactory factory)
             Assert.Equal(OutboxMessage.ExpiredCode, row.LastErrorCode);
             Assert.Null(row.NextAttemptAtUtc);
             Assert.Empty(row.EncryptedPayload);
+            // El vencimiento en bloque va por SQL: anota el cierre igual que el dominio.
+            Assert.Equal(clock.GetUtcNow().UtcDateTime, row.ClosedAtUtc);
             Assert.Equal(InvitationDeliveryStatus.Failed, InvitationDeliveryProjection.FromOutbox(row.Status));
         });
 

@@ -11,15 +11,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 internal sealed class ConsumerDataRetentionRepository(ApplicationDbContext database, ITenantContext tenant)
     : IConsumerDataRetentionRepository
 {
-    public async Task<ConsumerDataRetention?> GetForProcessingAsync(ConsumerDataRetentionWork work, DateTime nowUtc,
+    public async Task<ConsumerDataRetention?> GetForProcessingAsync(ConsumerDataRetentionRow expired, DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         database.RequireTransaction();
-        if (tenant.RequiredTenantId != work.ConsumerTenantId)
+        if (tenant.RequiredTenantId != expired.ConsumerTenantId)
             throw new InvalidOperationException("Retention processing needs the consumer tenant scope.");
         var rows = await database.ConsumerDataRetentions.FromSqlInterpolated($"""
             SELECT * FROM identity."ConsumerDataRetentions"
-            WHERE "Id" = {work.RetentionId} AND "ConsumerTenantId" = {work.ConsumerTenantId}
+            WHERE "Id" = {expired.RetentionId} AND "ConsumerTenantId" = {expired.ConsumerTenantId}
               AND "CopyReplacedAtUtc" IS NULL AND "RetainUntilUtc" <= {nowUtc}
             FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(cancellationToken);

@@ -1,11 +1,15 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +44,86 @@ public sealed class InvitationRetentionAdversarialTests(ApiFactory factory)
         await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
 
         Assert.Equal([last], await RemainingAsync(tenantId, [old, last]));
+    }
+
+    /// <summary>
+    /// Trabajos 4 y 5: el vencimiento se registra en cualquier estado de la organización, una sola vez, con su fecha y sus empresas,
+    /// y recién después se purga, a los 30 días de vencida. Vale también para la que se revocó ya vencida y para lo que dejó la
+    /// versión anterior, que no lo registraba al revocar.
+    /// </summary>
+    [Theory]
+    [InlineData(TenantStatus.Suspended)]
+    [InlineData(TenantStatus.Closed)]
+    public async Task An_organization_that_is_not_active_records_each_expiry_once_with_its_companies_and_then_purges_it(TenantStatus status)
+    {
+        using var client = factory.CreateClient();
+        var nowUtc = Now();
+        var (tenantId, ownerId) = await OrganizationAsync();
+        var (unansweredMember, unanswered) = await InviteAsync(tenantId, ownerId, null, Mail("sin-responder"));
+        var resentTo = Mail("reenviada-vencida");
+        var (resentMember, replaced) = await InviteAsync(tenantId, ownerId, null, resentTo);
+        await RevokeAsync(tenantId, replaced);
+        var (_, resent) = await InviteAsync(tenantId, ownerId, resentMember, resentTo);
+        await MoveAsync(tenantId, unanswered, issuedAtUtc: nowUtc.AddDays(-38), revokedAtUtc: null);
+        await MoveAsync(tenantId, replaced, issuedAtUtc: nowUtc.AddDays(-46), revokedAtUtc: nowUtc.AddDays(-38));
+        await MoveAsync(tenantId, resent, issuedAtUtc: nowUtc.AddDays(-38), revokedAtUtc: null);
+        await JoinCompanyAsync(tenantId, "Delta S.A.", unansweredMember, resentMember);
+        await ChangeStatusAsync(tenantId, status);
+        Guid[] all = [unanswered, replaced, resent];
+
+        // La purga no se adelanta: hasta que su vencimiento está en la auditoría, quedan todas.
+        await RunAsync<InvitationRetentionJob>();
+        Assert.Equal(all, await RemainingAsync(tenantId, all));
+
+        await RunAsync<InvitationExpiryJob>();
+        await RunAsync<InvitationExpiryJob>();
+        await AssertRecordedOnceAsync();
+
+        await RunAsync<InvitationRetentionJob>();
+        Assert.Empty(await RemainingAsync(tenantId, all));
+        await AssertRecordedOnceAsync();
+
+        async Task AssertRecordedOnceAsync()
+        {
+            var expiries = (await AuditAsync(tenantId)).Where(row => row.EntityType == nameof(Invitation)
+                && row.Changes.Contains(AuditChangeKeys.ExpiredInvitationStatus, StringComparison.Ordinal)).ToArray();
+            Assert.Equal(all.Order(), expiries.Select(row => row.EntityId).Order());
+            Assert.All(expiries, row =>
+            {
+                Assert.Equal((AuditActorKind.System, "Delta S.A."), (row.ActorKind, row.CompanyName));
+                var expiredAtUtc = nowUtc.AddDays(row.EntityId == replaced ? -39 : -31);
+                Assert.InRange(row.OccurredAtUtc, expiredAtUtc.AddMilliseconds(-1), expiredAtUtc.AddMilliseconds(1));
+                Assert.EndsWith("•••@example.test", row.AffectedDisplayName, StringComparison.Ordinal);
+            });
+        }
+    }
+
+    private Task RunAsync<TJob>() where TJob : IScheduledJob =>
+        ActivatorUtilities.CreateInstance<TJob>(factory.Services).RunAsync(Ct);
+
+    private static Email Mail(string name) => Email.Create($"{name}-{Guid.NewGuid():N}@example.test").Value;
+
+    private async Task JoinCompanyAsync(Guid tenantId, string name, params Guid[] memberIds)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var company = Company.Create(name, null, "America/Argentina/Buenos_Aires").Value;
+            var context = services.GetRequiredService<ApplicationDbContext>();
+            context.Add(company);
+            foreach (var memberId in memberIds) context.Add(CompanyMembership.Create(company.Id, memberId).Value);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private async Task<IReadOnlyList<OrganizationAuditRow>> AuditAsync(Guid tenantId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return (await scope.ServiceProvider.GetRequiredService<IOrganizationAuditReader>().ListAsync(
+            new ListOrganizationAuditRequest { Period = "all", Limit = CursorRequest.MaxLimit }, null, null, Ct)).Items;
     }
 
     private DateTime Now() => factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
@@ -115,7 +199,7 @@ public sealed class InvitationRetentionAdversarialTests(ApiFactory factory)
         Assert.True(result.IsSuccess);
     }
 
-    private async Task MoveAsync(Guid tenantId, Guid invitationId, DateTime issuedAtUtc, DateTime revokedAtUtc)
+    private async Task MoveAsync(Guid tenantId, Guid invitationId, DateTime issuedAtUtc, DateTime? revokedAtUtc)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

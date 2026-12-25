@@ -57,7 +57,14 @@ public sealed class PlatformOperatorInvitationDeliveryTests(ApiFactory factory)
         var renewed = Assert.IsType<Guid>(await OutboxIdAsync(id));
         Assert.NotEqual(outboxId, renewed);
         await AssertDeliveryAsync(manager, id, email, "Pending");
+        // La invitación apunta a un mensaje que ya no está: no queda cómo saber si le llegó.
         await OutboxRows.DeleteAsync(factory, renewed, Ct);
+        await AssertDeliveryAsync(manager, id, email, "Uncertain");
+        // Una anterior a guardar el mensaje no apunta a ninguno: se lee como enviada.
+        await using (var scope = factory.Services.CreateAsyncScope())
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
+                .Where(user => user.Id == id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.OperatorInvitationOutboxMessageId, (Guid?)null), Ct));
         await AssertDeliveryAsync(manager, id, email, "Sent");
 
         // Quien no tiene una invitación de operador pendiente no tiene estado de entrega.

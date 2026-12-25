@@ -59,7 +59,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 42 | 69
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantUsageBuilder.cs | AssistantUsageBuilder.BuildAsync(string, AssistantUsageReadPage, bool, CancellationToken) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 189
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 185
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 32 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.ReadRow(FormCatalogValueType, Dictionary<string, ActionField>, JsonElement, string, bool, Dictionary<string, string[]>, List<RecordValue>) | 44 | 75
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportService.cs | FormCatalogImportService.ApplyCoreAsync(ApplyFormCatalogImportRequest, Guid, IReadOnlyList<FormCatalogField>, (FormCatalogFile File, FormCatalogAuthoringOrigin? Origin), CancellationToken) | 33 | 67
@@ -141,7 +141,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsV
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs | AuditTrailInterceptor.PrepareAuditEntries(DbContext, IReadOnlyCollection<RoleAssignmentTrail.RoleSetChange>, IReadOnlyDictionary<Guid, string>) | - | 63
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/PersistenceRegistration.cs | PersistenceRegistration.AddPersistence(IServiceCollection, IConfiguration) | - | 139
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/CompanyMembershipReader.cs | CompanyMembershipReader.Memberships(Guid, Guid, ListCompanyMembersRequest) | 28 | -
-src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/OrganizationAuditReader.cs | OrganizationAuditReader.ResolveDisplayDataAsync(AuditEntry[], CancellationToken) | 54 | 129
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/OrganizationAuditReader.cs | OrganizationAuditReader.ResolveDisplayDataAsync(AuditEntry[], CancellationToken) | 52 | 120
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/OrganizationUserReader.cs | OrganizationUserReader.HydrateAsync(Guid, IReadOnlyList<StateRow>, CancellationToken) | - | 100
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/PlatformAccountReader.cs | PlatformAccountReader.Accounts(IReadOnlyCollection<LoginMethodType>, DateTime) | 30 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Rls/RuntimeRoleValidator.cs | RuntimeRoleValidator.ValidateAsync(string, CancellationToken) | - | 71
