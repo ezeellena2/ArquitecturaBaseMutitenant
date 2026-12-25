@@ -74,6 +74,7 @@ internal static class FormRecordLogicPolicy
     {
         FormQuestionType.Location => FormRecordErrors.LocationInvalid,
         FormQuestionType.Email => EmailErrors.Invalid,
+        FormQuestionType.Number => FormRecordErrors.NumberInvalid,
         _ => FormRecordErrors.InvalidResponse,
     };
 

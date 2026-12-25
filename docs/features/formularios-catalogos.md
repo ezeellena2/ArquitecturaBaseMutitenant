@@ -11,7 +11,7 @@ Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, im
 - Los topes son constantes de `FormCatalogLimits` y `SpreadsheetScanner`.
 - **Guardar** es un solo `PUT` con la versión y solo lo que cambió (C3); sin cambios toca solo la fila del catálogo (409 común), sin auditar opciones. Dar de baja y reactivar usan el mismo `PUT`.
 - Una opción que algo usa no se borra: `Forms.Catalog.ItemInUse`, con sus motivos en `uses` (`options`, `records`, `forms`, `people`, `calculations`). Un catálogo fuente de campos activos no se da de baja (`Forms.Catalog.SourceInUse`).
-- **Importar y exportar** (C7–C11): pegar agrega y un archivo reemplaza; aplicar relee el mismo archivo (`sha256`) con la misma versión, y muchas bajas o errores piden confirmación (`Forms.CatalogImport.ConfirmationRequired`). Cada persona trabaja de a un archivo (`IFormWorkLease`, `Busy`), con topes por organización y de la instalación (`Forms:CatalogFiles`, `TooManyAtOnce`).
+- **Importar y exportar** (C7–C11): pegar agrega y un archivo reemplaza; aplicar relee el mismo archivo (`sha256`) con la misma versión, y muchas bajas o errores piden confirmación (`Forms.CatalogImport.ConfirmationRequired`). Un archivo sin filas de datos da `Forms.CatalogImport.FileInvalid` en `file`, antes de proponer bajas. Cada persona trabaja de a un archivo (`IFormWorkLease`, `Busy`), con topes por organización y de la instalación (`Forms:CatalogFiles`, `TooManyAtOnce`).
 - **Vista previa y ejemplos:** `POST previews` arma las opciones sin escribir. Las listas de ejemplo (`sample-members`, `sample-contacts`) y la muestra del detalle aplican `FormCatalogFiltersPolicy`:
 
 | Origen | Sin el permiso | Qué llega |

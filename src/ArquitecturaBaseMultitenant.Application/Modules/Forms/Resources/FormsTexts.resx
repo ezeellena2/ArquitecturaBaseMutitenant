@@ -91,6 +91,8 @@
   <data name="Forms.Meta.TooManyCalls" xml:space="preserve"><value>Consultamos a WhatsApp muchas veces seguidas. Probá en un momento.</value></data>
   <data name="Forms.Preview.NotAvailable" xml:space="preserve"><value>Esta versión no tiene vista oficial.</value></data>
   <data name="Forms.Record.InvalidResponse" xml:space="preserve"><value>La respuesta no coincide.</value></data>
+  <data name="Forms.Record.NumberInvalid" xml:space="preserve"><value>Escribí un número de hasta 15 cifras enteras, con los decimales que admite la pregunta.</value></data>
+  <data name="Forms.Record.NumberDecimals" xml:space="preserve"><value>El número tiene más decimales de los que admite la pregunta.</value></data>
   <data name="Forms.Record.RowsInvalid" xml:space="preserve"><value>No pudimos guardar los ítems de la respuesta.</value></data>
   <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>La respuesta llegó otra vez, distinta.</value></data>
   <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>Ya no puede responder formularios.</value></data>
@@ -114,6 +116,7 @@
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>El archivo no es el que se revisó. Revisá de nuevo.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>El archivo no es un XLSX ni un CSV en UTF-8.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>El archivo pasa los topes.</value></data>
+  <data name="Forms.CatalogImport.FileInvalid.Empty" xml:space="preserve"><value>El archivo no tiene opciones. Agregá al menos una fila debajo del encabezado.</value></data>
   <data name="Forms.CatalogImport.ValueAmbiguous" xml:space="preserve"><value>Se lee de dos formas.</value></data>
   <data name="Forms.CatalogImport.CellRequired" xml:space="preserve"><value>Falta el dato.</value></data>
   <data name="Forms.CatalogImport.ConfirmationRequired" xml:space="preserve"><value>Confirmá las bajas o las filas con errores antes de aplicar.</value></data>

@@ -10251,7 +10251,7 @@
         "code": "Forms.Entry.AnswersInvalid",
         "errors": {
           "questions.00000000-0000-4000-8000-000000000139.0.00000000-0000-4000-8000-000000000140": [
-            "La respuesta no coincide."
+            "Escribí un número de hasta 15 cifras enteras, con los decimales que admite la pregunta."
           ]
         }
       }

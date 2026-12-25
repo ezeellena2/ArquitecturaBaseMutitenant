@@ -50,11 +50,15 @@ internal static class FormRecordValuesBuilder
             byFieldId.TryGetValue(question.FieldId, out var captured);
             var step = PrepareQuestionValues(question, captured, catalogContext, factories, sealedCatalogFields);
             if (step.IsFailure)
-                return fieldPath is null ? step.Error : FormEntryErrors.At($"{fieldPath}.{question.FieldId:D}", step.Error);
+                return fieldPath is null ? ChannelError(step.Error) : FormEntryErrors.At($"{fieldPath}.{question.FieldId:D}", step.Error);
         }
 
         return new FormRecordPreparedValues(factories, sealedCatalogFields);
     }
+
+    /// <summary>Sin campo donde mostrarlo, un número se rechaza con el código que ya usa el canal que recibió la respuesta.</summary>
+    private static Error ChannelError(Error error) =>
+        error.Code is FormRecordErrors.NumberInvalidCode or FormRecordErrors.NumberDecimalsCode ? FormRecordErrors.InvalidResponse : error;
 
     private static Result PrepareQuestionValues(
         FormDraftQuestion question,
@@ -164,10 +168,8 @@ internal static class FormRecordValuesBuilder
         var decPart = dot < 0 ? string.Empty : unsigned[(dot + 1)..];
         var allowedDecimals = question.Decimals ?? 0;
 
-        if (intPart.TrimStart('0').Length > StructuredAnswerRules.MaxNumberIntegerDigits || decPart.TrimEnd('0').Length > allowedDecimals)
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
+        if (intPart.TrimStart('0').Length > StructuredAnswerRules.MaxNumberIntegerDigits) return FormRecordErrors.NumberInvalid;
+        if (decPart.TrimEnd('0').Length > allowedDecimals) return FormRecordErrors.NumberDecimals;
 
         var fieldId = question.FieldId;
         factories.Add(recordId => FormRecordValue.ForNumber(recordId, fieldId, number));

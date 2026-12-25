@@ -17,6 +17,12 @@ public static class FormRecordErrors
     public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
     public static readonly Error InvalidResponse = Error.Validation(InvalidResponseCode, "The response doesn't match.");
 
+    /// <summary>No es un número, o tiene más cifras o decimales de los que se pueden guardar.</summary>
+    public const string NumberInvalidCode = "Forms.Record.NumberInvalid";
+    public static readonly Error NumberInvalid = Error.Validation(NumberInvalidCode, "The number isn't valid or has too many digits.");
+    public const string NumberDecimalsCode = "Forms.Record.NumberDecimals";
+    public static readonly Error NumberDecimals = Error.Validation(NumberDecimalsCode, "The number has more decimals than the question allows.");
+
     public const string RowsInvalidCode = "Forms.Record.RowsInvalid";
     public static readonly Error RowsInvalid = Error.Validation(RowsInvalidCode, "We couldn't save the items in the response.");
 

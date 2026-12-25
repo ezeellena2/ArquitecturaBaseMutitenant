@@ -66,6 +66,8 @@ Desde la confirmación podés **Cargar otra**, **Ver en la planilla** o **Volver
 | Mensaje | Qué hacer |
 |---|---|
 | «Completá esta respuesta.» | La pregunta es obligatoria. |
+| «El número tiene más decimales de los que admite la pregunta.» | Sacale decimales: una pregunta sin decimales lleva «2» o «3», no «2,5». |
+| «Escribí un número de hasta 15 cifras enteras, con los decimales que admite la pregunta.» | Revisá si sobran cifras o si hay algo que no es un número. |
 | «Revisá el tamaño y la cantidad de archivos.» | Cada pregunta dice cuántos archivos admite y de qué tamaño. |
 | «No se pudo enviar. Revisá la conexión y volvé a tocar Enviar.» | Recuperá la conexión y tocá **Enviar** otra vez. |
 | «No hay permiso para usar tu ubicación. …» | Permitila en la configuración del sitio del navegador y volvé a tocar **Usar mi ubicación**. |
@@ -76,6 +78,8 @@ Desde la confirmación podés **Cargar otra**, **Ver en la planilla** o **Volver
 Con una cuenta que solo tenga **Responder formularios**, abrí el ⋮ de un formulario y tocá **Cargar**. Al volver a la lista después de enviar, **Mi última carga** muestra el número nuevo. Tocá el nombre: ves solo tus cargas.
 
 Dejá vacía una pregunta obligatoria y tocá **Enviar**: la pantalla marca esa pregunta y conserva lo demás. Completala y enviá. Actualizá la página: tiene que haber una sola respuesta con el número que te mostró.
+
+Mandá por la API «2.5» en una pregunta sin decimales y después un número de 20 cifras. Las dos veces se rechaza en esa pregunta: primero por los decimales y después por la cantidad de cifras. No se guarda ninguna respuesta.
 
 En el celular, elegí dos archivos en una pregunta de fotos: cada uno muestra su tamaño. Quitá uno, enviá y comprobá que la confirmación aparece con el número arriba, sin tener que deslizar. Repetí en una ventana angosta de la computadora, con el menú abierto: **Cancelar** y **Enviar** se ven completos.
 

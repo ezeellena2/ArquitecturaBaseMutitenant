@@ -66,6 +66,51 @@ public sealed class FormRecordLogicPolicyTests
         Assert.Equal(FormRecordErrors.LocationInvalidCode, result.Error.Code);
     }
 
+    [Theory]
+    [InlineData("2.5", 0, FormRecordErrors.NumberDecimalsCode)]
+    [InlineData("2.555", 2, FormRecordErrors.NumberDecimalsCode)]
+    [InlineData("1234567890123456", 0, FormRecordErrors.NumberInvalidCode)]
+    [InlineData("12345678901234567890", 0, FormRecordErrors.NumberInvalidCode)]
+    [InlineData("dos", 0, FormRecordErrors.NumberInvalidCode)]
+    public void A_number_that_does_not_fit_says_why_at_its_question_and_in_an_item(string value, int decimals, string expected)
+    {
+        var question = Question(FormQuestionType.Number) with { Decimals = decimals };
+        var block = Question(FormQuestionType.Rows) with { Rows = new FormRowsRange(1, 2) };
+        var child = question with { FieldId = Guid.NewGuid(), RowsOf = block.FieldId };
+
+        var single = Submit([question], $$"""[{"fieldId":"{{question.FieldId:D}}","value":"{{value}}"}]""");
+        var item = Submit([block, child], $$"""[{"fieldId":"{{block.FieldId:D}}","rows":[[{"fieldId":"{{child.FieldId:D}}","value":"{{value}}"}]]}]""");
+
+        Assert.Equal([$"questions.{question.FieldId:D}:{expected}"], Fields(single));
+        Assert.Equal([$"questions.{block.FieldId:D}.0.{child.FieldId:D}:{expected}"], Fields(item));
+
+        static Error Submit(FormDraftQuestion[] questions, string answers)
+        {
+            var capture = Capture();
+            var parsed = FormEntryAnswerPolicy.Parse(answers, capture.DefinitionId, capture.VersionId, capture.Respondent, questions);
+            if (parsed.IsFailure) return parsed.Error;
+            var plan = FormRecordLogicPolicy.Prepare(questions, parsed.Value, FormRecord.WebChannel);
+            return plan.IsFailure ? plan.Error
+                : FormRecordLogicPolicy.Seal(plan.Value, FormRecordCatalogContext.Empty, FormRecord.WebChannel).Error;
+        }
+
+        static string[] Fields(Error error)
+        {
+            var validation = Assert.IsType<ValidationError>(error);
+            Assert.Equal(FormEntryErrors.AnswersInvalid.Code, validation.Code);
+            return [.. validation.Errors.Select(entry => $"{entry.Key}:{Assert.Single(entry.Value)}")];
+        }
+    }
+
+    [Fact]
+    public void A_number_that_does_not_fit_keeps_the_code_of_the_channel_that_has_no_field()
+    {
+        var question = Question(FormQuestionType.Number);
+        var plan = FormRecordLogicPolicy.Prepare([question], Capture(new StructuredCapturedValue(question.FieldId, Number: 2.5m))).Value;
+
+        Assert.Equal(FormRecordErrors.InvalidResponseCode, FormRecordLogicPolicy.Seal(plan, FormRecordCatalogContext.Empty).Error.Code);
+    }
+
     [Fact]
     public void A_list_whose_source_is_hidden_is_also_hidden_and_its_value_is_discarded()
     {
