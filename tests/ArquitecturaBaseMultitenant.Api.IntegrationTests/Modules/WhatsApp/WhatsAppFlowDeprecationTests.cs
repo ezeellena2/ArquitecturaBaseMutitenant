@@ -28,8 +28,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// E17 (B9): la deprecación en fases. Una sesión vigente o una respuesta recibida a tiempo sin capturar la frena hasta el último
 /// vencimiento; cada WABA usa el token de su propio número, y sin ninguno es un rechazo; rotar el token no cambia la identidad y lo
 /// incierto se consulta antes de repetir; los Flows publicados de una publicación descartada (225) se retiran y un binding marcado ya
-/// no se manda. E17 (B11): el worker depreca al vencer el último envío, una organización que falla no frena a las demás, dos copias a
-/// la vez llaman a Meta una sola vez y una copia con otro anillo no toma nada; con WhatsApp apagado, en WhatsAppModuleOffKeepsDataTests.
+/// no se manda. E17 (B11): sus señales deprecan al vencer el último envío, una organización que falla no frena a las demás y dos a la vez
+/// llaman a Meta una sola vez; con WhatsApp apagado, en WhatsAppModuleOffKeepsDataTests.
 /// E17 (B12): lo que el canal le dice a Forms de cada versión, sumado entre sus WABA: los envíos abiertos, el último vencimiento y en
 /// qué va su deprecación. Las señales que lo retoman sin trabajo por reloj, en <see cref="WhatsAppFlowRetirementSignalTests"/>.
 /// </summary>

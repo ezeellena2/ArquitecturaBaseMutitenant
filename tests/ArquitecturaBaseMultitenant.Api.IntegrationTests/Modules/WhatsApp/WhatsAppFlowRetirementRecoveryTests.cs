@@ -180,15 +180,22 @@ public sealed class WhatsAppFlowRetirementRecoveryTests
         Assert.All(later, signal => Assert.InRange(Assert.NotNull(signal.DeliveryAtUtc),
             FlowRetirementWorld.UtcNow.AddMinutes(55), FlowRetirementWorld.UtcNow.AddMinutes(61)));
 
-        // Mientras se desplegaba, una copia vieja cerró otro turno sin dejar señal.
-        var late = await world.FlowAsync(old, oldForm, prepare: binding =>
+        // Mientras se desplegaba, una copia vieja cerró otro turno sin dejar señal. Es lo único pendiente de su organización, que no tiene ninguna
+        // propia: solo la puede encontrar la vuelta de una hora después.
+        var deploying = await world.OrganizationAsync("Durante el despliegue");
+        var late = await world.FlowAsync(deploying, Guid.CreateVersion7(), prepare: binding =>
         {
             Assert.True(binding.MarkRetired(FlowRetirementWorld.UtcNow).IsSuccess);
             Assert.True(binding.DeferDeprecationCheck(FlowRetirementWorld.UtcNow.AddMinutes(30), FlowRetirementWorld.UtcNow).IsSuccess);
         });
+        Assert.DoesNotContain(await world.SignalsAsync(), signal => signal.Message.TenantId == deploying.Id);
         await world.AdvanceAsync(TimeSpan.FromMinutes(61));
         await world.AssertRetiredOnceAsync(late, marked, expired, unmarked);
         Assert.Equal(0, world.AskedFor(open));
+        Assert.Equal(2L, await world.ScalarAsync<long>($"""
+            SELECT count(*) FROM dispatch.dispatch_effects f JOIN dispatch.dispatch_events e USING (origin, effect_key, revision)
+            WHERE e.contract = '{FlowRetirementWorld.Contract}' AND e.tenant_id IS NULL AND f.status = 'done'
+            """));
 
         // El que esperaba a que venciera su envío también recuperó su señal.
         await world.AdvanceAsync(TimeSpan.FromHours(2));
