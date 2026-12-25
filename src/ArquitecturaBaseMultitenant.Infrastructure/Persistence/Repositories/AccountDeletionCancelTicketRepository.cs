@@ -23,10 +23,16 @@ internal sealed class AccountDeletionCancelTicketRepository(ApplicationDbContext
         context.RequireTransaction();
         context.AccountDeletionCancelTickets.Add(ticket);
     }
-    public async Task RemoveOthersAsync(Guid userId, Guid usedTicketId, CancellationToken cancellationToken)
+
+    /// <summary>
+    /// Por condición: si la purga diaria de los vencidos (<c>IdentityRetentionJob</c>) se lleva uno a la vez, lo saltea. Cargarlos para
+    /// borrarlos al guardar chocaría con el que ya no está, y la persona recibiría un 409 al cancelar.
+    /// </summary>
+    public Task RemoveOthersAsync(Guid userId, Guid usedTicketId, CancellationToken cancellationToken)
     {
         context.RequireTransaction();
-        context.AccountDeletionCancelTickets.RemoveRange(await context.AccountDeletionCancelTickets
-            .Where(ticket => ticket.UserId == userId && ticket.Id != usedTicketId).ToArrayAsync(cancellationToken));
+        return context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."AccountDeletionCancelTickets" WHERE "UserId" = {userId} AND "Id" <> {usedTicketId}
+            """, cancellationToken);
     }
 }

@@ -73,19 +73,22 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
         ArgumentNullException.ThrowIfNull(invitationIds);
         context.RequireTransaction();
         var tenantId = tenantContext.RequiredTenantId;
-        Guid[] ids = [.. invitationIds.Distinct()];
+        Guid[] ids = [.. invitationIds.Distinct().Order()];
         string[] keys = [.. ids.Select(id => InvitationKey(tenantId, id))];
-        // La fila frena a otro registro del mismo vencimiento, y el lock de la invitación, a quien la está aceptando o revocando,
-        // que recién toca la fila al confirmar. Ninguno de los dos espera: así no se cruza con quien ya tiene tomadas otras.
+        // Primero el lock de la invitación, que tiene quien la está aceptando, revocando o registrando, y recién después la fila, solo de
+        // las que consiguió: con la fila y sin el lock, quien lo tiene la saltearía y no la registraría nadie. El orden lo fija el CTE: con
+        // el lock en el filtro de una subconsulta lo decidiría el optimizador. La fila hace releer lo último que se confirmó. Ninguno de
+        // los dos espera: así no se cruza con quien ya tiene tomadas otras.
         return await context.Database.SqlQuery<Guid>($"""
-            SELECT unrecorded."Id" AS "Value" FROM (
-                SELECT invitation."Id", wanted.key FROM tenant."Invitations" invitation
-                JOIN unnest({ids}, {keys}) AS wanted(id, key) ON wanted.id = invitation."Id"
-                WHERE invitation."TenantId" = {tenantId} AND invitation."ExpiryRecordedAtUtc" IS NULL
-                  AND (invitation."Status" = 'Pending' OR invitation."RevokedAtUtc" >= invitation."ExpiresAtUtc")
-                ORDER BY invitation."Id" FOR UPDATE OF invitation SKIP LOCKED
-            ) unrecorded
-            WHERE pg_try_advisory_xact_lock(hashtextextended(unrecorded.key, 0))
+            WITH attempts AS MATERIALIZED (
+                SELECT wanted.id, pg_try_advisory_xact_lock(hashtextextended(wanted.key, 0)) AS locked
+                FROM unnest({ids}, {keys}) WITH ORDINALITY AS wanted(id, key, position) ORDER BY wanted.position
+            )
+            SELECT invitation."Id" AS "Value" FROM tenant."Invitations" invitation
+            JOIN attempts ON attempts.id = invitation."Id" AND attempts.locked
+            WHERE invitation."TenantId" = {tenantId} AND invitation."ExpiryRecordedAtUtc" IS NULL
+              AND (invitation."Status" = 'Pending' OR invitation."RevokedAtUtc" >= invitation."ExpiresAtUtc")
+            ORDER BY invitation."Id" FOR UPDATE OF invitation SKIP LOCKED
             """).ToArrayAsync(cancellationToken);
     }
 

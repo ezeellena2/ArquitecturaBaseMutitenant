@@ -45,3 +45,5 @@ La 80 lo había aceptado («la cola del núcleo no suma un estado incierto»), y
 **2026-12-07.** La [0076](0076-mensajeria-y-trabajos-programados.md) la precisa: `OutboxMessage` sigue siendo el registro de lo que sale a una persona, y Wolverine solo despierta el despacho (punto 8).
 
 **2026-12-08.** Todo envío del outbox lleva un vencimiento (`DiscardAfterUtc`), contado desde que puede salir: los códigos, a los 10 minutos; las invitaciones y los Flows, con su propio vencimiento, y los demás canales, con los plazos que se configuran en Plataforma. Lo que vence antes de salir queda «No se pudo enviar» con `Outbox.Delivery.Expired`, sin reintento.
+
+**2026-12-25.** Los avisos de la baja de una cuenta van siempre sin organización, aunque la persona la pida desde una, y comparten el turno de lo que no la tiene (punto 6). Por esa columna, cancelar la baja distingue los avisos de la cuenta de lo que le mandó una organización, que sigue en la cola. En el despacho la columna sigue sirviendo solo para ordenar. El número y el remitente no cambian: los avisos de una cuenta salen por los de Plataforma.

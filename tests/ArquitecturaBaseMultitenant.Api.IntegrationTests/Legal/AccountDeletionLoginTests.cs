@@ -110,18 +110,20 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
 
     /// <summary>
     /// El correo «Pediste borrar tu cuenta» que quedó en reintento ya no dice la verdad cuando se cancela la baja: se retira antes
-    /// de encolar el de la cancelación. El que está saliendo en ese momento puede llegar, pero no se reintenta después.
+    /// de encolar el de la cancelación, la haya pedido la persona con cualquiera de sus accesos o la haya iniciado Plataforma. El que
+    /// está saliendo en ese momento puede llegar, pero no se reintenta después.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Cancelling_withdraws_the_deletion_notice_still_waiting_and_only_the_cancellation_goes_out(bool beingSent)
+    [InlineData("consumer", false)]
+    [InlineData("consumer", true)]
+    [InlineData("business", false)]
+    [InlineData("platform", false)]
+    public async Task Cancelling_withdraws_the_deletion_notice_still_waiting_and_only_the_cancellation_goes_out(string access, bool beingSent)
     {
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
-        using (var requested = await AccountJourney.PostAsync(client, "/api/me/deletion", new { reason = "Prueba de avisos" }, Ct))
-            Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
+        await RequestDeletionAsync(access, client, account);
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<ApplicationDbContext>();
@@ -155,6 +157,82 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
             .Where(message => message.UserId == account.UserId && message.NextAttemptAtUtc != null).ToArrayAsync(Ct));
         var email = JsonSerializer.Deserialize<EmailMessage>(services.GetRequiredService<IPayloadProtector>().Unprotect(waiting.EncryptedPayload))!;
         Assert.Equal("Cancelaste el borrado de tu cuenta", email.Subject);
+    }
+
+    /// <summary>
+    /// La cuenta que se queda no pierde lo que le llegó durante la gracia y todavía no salió: la invitación de una organización y el
+    /// código que pidió desde otro dispositivo.
+    /// </summary>
+    [Fact]
+    public async Task Cancelling_keeps_the_invitation_and_the_code_that_are_still_waiting()
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var ownerClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var owner = await AccountJourney.RegisterAsync(factory, ownerClient, Ct);
+        var organization = await OrganizationJourney.StageAsync(factory, owner, "Invita durante la gracia", Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct, organization);
+        await RequestDeletionAsync("consumer", client, account);
+        using (var invited = await AccountJourney.PostAsync(ownerClient, "/api/users/invitations",
+            new { email = account.Email.Value, roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct))
+            Assert.True(invited.StatusCode == HttpStatusCode.Created, await invited.Content.ReadAsStringAsync(Ct));
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var secrets = services.GetRequiredService<ISecureTokenGenerator>();
+        var secret = secrets.Generate();
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var invitation = await db.OutboxMessages.AsNoTracking().SingleAsync(message => message.UserId == account.UserId
+            && message.TenantId == organization, Ct);
+        // En un canal que nadie despacha: otra prueba de la misma base no lo toma.
+        var code = OutboxMessage.Enqueue("test", "code", nowUtc, account.UserId, priority: OutboxPriority.Reply,
+            discardAfterUtc: nowUtc.AddMinutes(10));
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            db.OutboxMessages.Add(code);
+            services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(
+                AccountDeletionCancelTicket.Issue(account.UserId, secrets.Hash(secret), nowUtc, "/invitacion"));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        using (var cancelled = await AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = secret }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        var kept = await db.OutboxMessages.AsNoTracking().Where(message => message.Id == invitation.Id || message.Id == code.Id)
+            .ToDictionaryAsync(message => message.Id, message => (message.Status, message.EncryptedPayload), Ct);
+        Assert.Equal((OutboxStatus.Pending, invitation.EncryptedPayload), kept[invitation.Id]);
+        Assert.Equal((OutboxStatus.Pending, code.EncryptedPayload), kept[code.Id]);
+    }
+
+    /// <summary>La baja que pide la persona con ese acceso, o la que inicia un operador.</summary>
+    private async Task RequestDeletionAsync(string access, HttpClient client, AccountJourney account)
+    {
+        using var otherClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        if (access == "platform")
+        {
+            var operatorAccount = await AccountJourney.RegisterAsync(factory, otherClient, Ct);
+            await PlatformOperators.GrantAsync(factory.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+            await AccountJourney.AuthorizeAsync(otherClient, access, Ct);
+            using var started = await PlatformJourney.PostAsync(otherClient, $"/api/platform/accounts/{account.UserId:D}/deletion",
+                new { reason = "Pedido legal" }, Ct);
+            Assert.Equal(HttpStatusCode.NoContent, started.StatusCode);
+            return;
+        }
+
+        if (access == "business")
+        {
+            var owner = await AccountJourney.RegisterAsync(factory, otherClient, Ct);
+            var organization = await OrganizationJourney.StageAsync(factory, owner, "Pide la baja desde acá", Ct);
+            await OrganizationJourney.AddActiveMemberAsync(factory, organization, account.UserId, Ct);
+            await AccountJourney.AuthorizeAsync(client, access, Ct, organization);
+        }
+
+        using var requested = await AccountJourney.PostAsync(client, "/api/me/deletion", new { reason = "Prueba de avisos" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
     }
 
     [Theory]

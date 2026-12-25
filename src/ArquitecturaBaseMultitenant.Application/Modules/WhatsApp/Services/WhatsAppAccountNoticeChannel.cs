@@ -18,6 +18,7 @@ internal sealed class WhatsAppAccountNoticeChannel(IWhatsAppChannelSettings sett
         var message = await templates.RenderNoticeAsync(destination, notice, culture, cancellationToken);
         if (message is null) return null;
         var discardAfterUtc = await validity.ResolveNoticeDeadlineUtcAsync(notice, clock.GetUtcNow().UtcDateTime, cancellationToken);
-        return outbox.Enqueue(Key, JsonSerializer.Serialize(message), userId, message.QueueOptions(OutboxPriority.Notice, discardAfterUtc));
+        return outbox.Enqueue(Key, JsonSerializer.Serialize(message), userId,
+            message.QueueOptions(OutboxPriority.Notice, discardAfterUtc) with { SuppressAmbientTenant = notice.IsAboutDeletion });
     }
 }

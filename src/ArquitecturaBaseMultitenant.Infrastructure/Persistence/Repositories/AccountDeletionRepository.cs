@@ -2,7 +2,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
-using OpenIddict.EntityFrameworkCore.Models;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
@@ -39,20 +38,34 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
         return renewed.Length == 1;
     }
 
+    /// <summary>
+    /// Los códigos, los comprobantes y las sesiones de OpenIddict también los borra la purga diaria (<c>IdentityRetentionJob</c>): van por
+    /// condición, así el que se lleva a la vez se saltea. Cargarlos para borrarlos al guardar chocaría con el que ya no está y la baja
+    /// perdería este paso. Lo demás lo borra solo la baja, con el seguimiento de cambios.
+    /// </summary>
     public async Task PurgeCredentialsAsync(Guid userId, CancellationToken ct)
     {
         context.RequireTransaction();
         var destinations = await context.LoginMethods.Where(row => row.UserId == userId
             && (row.Type == LoginMethodType.Email || row.Type == LoginMethodType.Phone))
             .Select(row => row.Value).ToArrayAsync(ct);
-        context.LoginCodes.RemoveRange(await context.LoginCodes.Where(row => row.RequestedByUserId == userId || destinations.Contains(row.Destination)).ToArrayAsync(ct));
-        context.AccountDeletionCancelTickets.RemoveRange(await context.AccountDeletionCancelTickets.Where(row => row.UserId == userId).ToArrayAsync(ct));
+        var subject = userId.ToString("D");
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."LoginCodes" WHERE "RequestedByUserId" = {userId} OR "Destination" = ANY({destinations})
+            """, ct);
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."AccountDeletionCancelTickets" WHERE "UserId" = {userId}
+            """, ct);
+        // Los tokens van primero: apuntan a su autorización.
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM platform."OpenIddictTokens" WHERE "Subject" = {subject}
+            """, ct);
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM platform."OpenIddictAuthorizations" WHERE "Subject" = {subject}
+            """, ct);
         context.LoginMethods.RemoveRange(await context.LoginMethods.Where(row => row.UserId == userId).ToArrayAsync(ct));
         context.UserClaims.RemoveRange(await context.UserClaims.Where(row => row.UserId == userId).ToArrayAsync(ct));
         context.UserLogins.RemoveRange(await context.UserLogins.Where(row => row.UserId == userId).ToArrayAsync(ct));
         context.UserTokens.RemoveRange(await context.UserTokens.Where(row => row.UserId == userId).ToArrayAsync(ct));
-        var subject = userId.ToString("D");
-        context.RemoveRange(await context.Set<OpenIddictEntityFrameworkCoreToken<Guid>>().Where(row => row.Subject == subject).ToArrayAsync(ct));
-        context.RemoveRange(await context.Set<OpenIddictEntityFrameworkCoreAuthorization<Guid>>().Where(row => row.Subject == subject).ToArrayAsync(ct));
     }
 }
