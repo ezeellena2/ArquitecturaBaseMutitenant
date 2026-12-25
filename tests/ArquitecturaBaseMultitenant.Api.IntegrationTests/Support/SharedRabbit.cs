@@ -20,6 +20,9 @@ internal sealed class SharedRabbit(string name, RabbitMqDispatchSettings setting
     private static readonly string ReceiverPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private static readonly Lazy<Task<IContainer>> Server = new(StartAsync);
 
+    /// <summary>Arranca el broker sin esperarlo, mientras se prepara la base. Si falla, lo dice quien lo espera.</summary>
+    internal static void Warm() => _ = Server.Value;
+
     private static async Task<IContainer> StartAsync()
     {
         var server = new ContainerBuilder("rabbitmq:4.4-management")

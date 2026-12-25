@@ -11,6 +11,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// El PostgreSQL de toda la corrida. La plantilla se migra una sola vez, con el bootstrap real y el esquema de aislamiento,
 /// y cada <see cref="ApiFactory"/> recibe una copia propia con <c>CREATE DATABASE … TEMPLATE</c>, que tarda menos de un
 /// segundo. Antes cada fábrica levantaba su contenedor y corría las migraciones, y eso se llevaba casi toda la suite.
+/// En la PC la plantilla queda guardada entre corridas (<see cref="TemplateImage"/>); en el CI se migra siempre.
 /// Los roles <c>mt_owner</c> y <c>mt_app</c> son del servidor y tienen una sola clave por corrida; la prueba que cambia
 /// roles o crea bases sueltas usa <see cref="ApiFactory.WithOwnServer"/>. Testcontainers lo borra al terminar el proceso.
 /// </summary>
@@ -49,25 +50,43 @@ internal static class SharedPostgres
 
     private static async Task<PostgreSqlContainer> StartAsync()
     {
+        var saved = TemplateImage.Name();
+        var migrated = saved is not null && await TemplateImage.ExistsAsync(saved, CancellationToken.None);
         // Todas las fábricas que corren en paralelo comparten este servidor: el tope de 100 conexiones no alcanza. Sin
         // autovacuum, porque juntaba estadísticas en cualquier momento y a veces cambiaba el plan que una prueba estaba por
         // comprobar (AssistantListQueryCountTests): la que las necesita corre su ANALYZE.
-        var container = new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres")
-            .WithCommand("-c", "max_connections=1000", "-c", "autovacuum=off").Build();
+        var builder = new PostgreSqlBuilder(migrated ? saved! : "postgres:18.3").WithDatabase("postgres")
+            .WithCommand("-c", "max_connections=1000", "-c", "autovacuum=off");
+        var container = (migrated ? builder.WithEntrypoint(TemplateImage.Entrypoint) : builder).Build();
         await container.StartAsync();
         var server = container.GetConnectionString();
-        // Sin pool: CREATE DATABASE … TEMPLATE falla si queda una sola conexión abierta a la plantilla.
-        var admin = TemplateConnectionString(server, "mt_owner", OwnerPassword);
-        var runtime = TemplateConnectionString(server, "mt_app", RuntimePassword);
-        await DatabaseBootstrapExtensions.BootstrapAsync(ForDatabase(server, "postgres"), admin, runtime, CancellationToken.None);
-        await using (var connection = new NpgsqlConnection(admin))
-        {
-            await IsolationSchema.ApplyAsync(connection, CancellationToken.None);
-        }
+        if (migrated) await UseCurrentPasswordsAsync(server);
+        else await MigrateTemplateAsync(server);
+        if (saved is not null && !migrated)
+            await TemplateImage.SaveAsync(container.Id, saved, CancellationToken.None);
 
         await ExecuteAsync(server, $"""ALTER DATABASE "{Template}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false""",
             CancellationToken.None);
         return container;
+    }
+
+    /// <summary>Los roles vienen en la plantilla guardada, con las claves de la corrida que la armó.</summary>
+    private static async Task UseCurrentPasswordsAsync(string server)
+    {
+        await using var connection = new NpgsqlConnection(ForDatabase(server, "postgres"));
+        await connection.OpenAsync();
+        await DatabaseBootstrapExtensions.EnsureRoleAsync(connection, "mt_owner", OwnerPassword, CancellationToken.None);
+        await DatabaseBootstrapExtensions.EnsureRoleAsync(connection, "mt_app", RuntimePassword, CancellationToken.None);
+    }
+
+    private static async Task MigrateTemplateAsync(string server)
+    {
+        // Sin pool: CREATE DATABASE … TEMPLATE falla si queda una sola conexión abierta a la plantilla.
+        var admin = TemplateConnectionString(server, "mt_owner", OwnerPassword);
+        var runtime = TemplateConnectionString(server, "mt_app", RuntimePassword);
+        await DatabaseBootstrapExtensions.BootstrapAsync(ForDatabase(server, "postgres"), admin, runtime, CancellationToken.None);
+        await using var connection = new NpgsqlConnection(admin);
+        await IsolationSchema.ApplyAsync(connection, CancellationToken.None);
     }
 
     private static string TemplateConnectionString(string server, string role, string password) =>

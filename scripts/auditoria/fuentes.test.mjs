@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leerPruebas, controlesCI, integracion, cobertura, extraer, sumarEnsayos } from './fuentes.mjs';
+import { leerPruebas, controlesCI, entradasDe, integracion, cobertura, extraer, sumarEnsayos, vitestDe } from './fuentes.mjs';
 import { zipSync, strToU8 } from 'fflate';
 
 test('el teclado de portada complementa el primer foco sin aprobar la interfaz privada', () => {
@@ -60,6 +60,20 @@ test('solo puntúa los pasos ejecutados y el contrato de los dos commits verific
   assert.ok(controlesCI(b,{...f,pareja:true}).some(c=>c.id==='A02.4'));
   assert.ok(controlesCI(b,{...f,pareja:true,obsoleto:'validation.ts',pasos:{'Verificar contratos generados':'failure'}})
     .some(c=>c.id==='A02.4' && c.estado==='falla'));
+});
+
+test('suma Vitest entre los trabajos y no inventa un total si falta uno', () => {
+  const parte = (archivos,casos)=>'2026-12-24T07:00:00Z  \x1B[2m Test Files \x1B[22m '+archivos+'\n2026-12-24T07:00:00Z       Tests  '+casos+'\n';
+  assert.deepEqual(vitestDe([parte('10 passed (10)','80 passed (80)'),parte('1 failed | 9 passed (10)','2 failed | 70 passed (72)')]),{fallos:2,aprobados:150,total:152});
+  assert.equal(vitestDe([parte('10 passed (10)','80 passed (80)'),'se cortó']),undefined);
+  assert.equal(vitestDe([]),undefined);
+  assert.deepEqual(entradasDe('2026-12-24T07:00:00Z bien  Ingreso: 120.5 kB de 130 kB\n'),[{nombre:'Ingreso',kb:120.5,tope:130}]);
+});
+
+test('la arquitectura cuenta desde su trabajo propio', () => {
+  const back = {pasos:{'Probar la arquitectura':'success',Compilar:'success'},arquitectura:true,fuente:'u'};
+  assert.ok(controlesCI(back,{pasos:{}}).some(c=>c.id==='A01.2' && c.estado==='cumple'));
+  assert.ok(controlesCI({...back,pasos:{'Probar la arquitectura':'failure'}},{pasos:{}}).some(c=>c.id==='A03.1' && c.estado==='falla'));
 });
 
 test('lee los informes de todas las partes de la integración y nada más', () => {

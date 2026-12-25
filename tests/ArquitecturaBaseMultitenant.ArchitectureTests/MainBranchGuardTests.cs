@@ -43,11 +43,10 @@ public sealed class MainBranchGuardTests
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
         var job = workflow[workflow.IndexOf("  aviso-main:", StringComparison.Ordinal)..];
 
-        Assert.Contains("needs: build-and-test", job, StringComparison.Ordinal);
-        Assert.Contains("github.ref == 'refs/heads/main'", job, StringComparison.Ordinal);
+        Assert.Contains("needs: [alcance, build-and-test]", job, StringComparison.Ordinal);
+        Assert.Contains("if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'", job, StringComparison.Ordinal);
         Assert.Contains("issues: write", job, StringComparison.Ordinal);
-        Assert.Contains("titulo=\"main en rojo\"", job, StringComparison.Ordinal);
-        Assert.Contains("gh issue create", job, StringComparison.Ordinal);
-        Assert.Contains("gh issue close", job, StringComparison.Ordinal);
+        // Cuándo se abre y qué verde lo cierra lo prueba scripts/tocado/ci.test.mjs.
+        Assert.Contains("run: node scripts/tocado/aviso-main.mjs", job, StringComparison.Ordinal);
     }
 }

@@ -83,12 +83,12 @@ Trabajá con los dos commits de `corte.json`. Verificá el origen antes de copia
 
 | Fuente | Qué recuperar | Qué comprobar antes de usarla |
 |---|---|---|
-| [CI del back](../../.github/workflows/ci.yml) | Compilación, pruebas rápidas, integración, contratos y cobertura Cobertura XML | Domain y Application miden líneas con sus unitarios. No atribuir esa cobertura a la API |
+| [CI del back](../../.github/workflows/ci.yml) | Compilación, pruebas rápidas, integración, contratos y cobertura Cobertura XML | La suite entera y la cobertura salen de una pasada completa (de noche o `gh workflow run ci.yml --ref main`): una subida a `main` trae solo lo que cambió. Domain y Application miden líneas con sus unitarios. No atribuir esa cobertura a la API |
 | CI del front | TypeScript, lint, Vitest con cobertura V8 y verificación de contratos | La cobertura de componentes no prueba el recorrido completo |
 | [Stryker del back](../../.github/workflows/mutantes.yml) y `mutantes.yml` del front | Informe de mutantes, sobrevivientes y casos sin cobertura | Se programan semanalmente y bajo demanda. Confirmar commit y alcance de Domain y `src/shared/lib` |
 | Auditorías de paquetes y secretos de ambos repos | Avisos de NuGet, npm y controles existentes de secretos | Conservar identificadores y ubicación, nunca los valores detectados |
 | [Carga con k6](../../scripts/carga/README.md) | Latencia por operación, tasa de error, comprobaciones y volumen | Distinguir escenario, perfil y estado de las cuotas. Un p95 general oculta operaciones lentas |
-| [Recorrido automático](../manual/pruebas/recorrido-automatico.mdx), E2E real y `tamano.yml` del front | Casos por perfil, resultados de Playwright y peso por entrada | Confirmar anchos, idioma, versión y si el proveedor fue simulado |
+| [Recorrido automático](../manual/pruebas/recorrido-automatico.mdx), E2E real y `tamano.mjs` del front | Casos por perfil, resultados de Playwright y peso por entrada | Confirmar anchos, idioma, versión y si el proveedor fue simulado |
 
 ## Conectar las fuentes previstas
 

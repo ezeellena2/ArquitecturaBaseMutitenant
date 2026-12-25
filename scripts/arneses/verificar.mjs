@@ -61,7 +61,8 @@ export function erroresDeBuild(texto) {
   return [...vistos];
 }
 
-const LINEA_DE_FALLO = /^\s*(?:failed|con errores)\s+(\S+)\s+\(([^)]*)\)\s*$/i;
+// El nombre de un caso con datos trae espacios: Un_caso(estado: Suspended) (12ms).
+const LINEA_DE_FALLO = /^\s*(?:failed|con errores)\s+([^\s(]+(?:\(.*\))?)\s+\(([^()]*)\)\s*$/i;
 
 export function fallosDeTests(texto) {
   const lineas = texto.split(/\r?\n/);

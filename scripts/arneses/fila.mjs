@@ -20,6 +20,8 @@ export function tipoDeComando(comando) {
     return tipos.every(t => ['rapida', 'pesada'].includes(t)) ? 'pesada' : 'exclusiva';
   }
   if (/[&|;<>\r\n]/.test(cmd)) return 'exclusiva';
+  // Compila y prueba solo lo tocado (tocado.mjs): un par de minutos con un turno pesado, sin frenar los recorridos.
+  if (/^node (?:\.\/)?scripts\/tocado\.mjs(?: |$)/.test(cmd)) return / --plan(?: |$)/.test(cmd) ? 'rapida' : 'pesada';
   if (/^node (?:\.\/)?scripts\/recorrido-usuario\.mjs(?: |$)/.test(cmd))
     return /(?:^| )--no-build(?: |$)/.test(cmd) ? 'recorrido' : 'exclusiva';
   if (/^node (?:\.\/)?scripts\/capturas-manual-funciones\.mjs(?: |$)/.test(cmd)) return 'manual';
