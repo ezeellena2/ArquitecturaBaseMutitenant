@@ -195,11 +195,14 @@ public sealed partial class FormsMembershipEndTests
     }
 
     /// <summary>
-    /// «Revocar» y «Quitar» a la vez sobre una invitación que acaba de vencer. Revocarla registra antes el vencimiento, con la fila
-    /// tomada, y se frena ahí, sin el bloqueo de los datos de la persona: es donde se cruzaba con quien la quita (40P01).
+    /// Cerrar una invitación que acaba de vencer y «Quitar» a la vez: la cierra quien la revoca o la baja de la cuenta de ese correo. Las
+    /// dos registran antes el vencimiento, con la fila tomada, y se frenan ahí, sin el bloqueo de los datos de la persona: es donde se
+    /// cruzaban con quien la quita (40P01).
     /// </summary>
-    [Fact]
-    public async Task Removing_a_person_while_their_expired_invitation_is_being_revoked_waits_for_it()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Removing_a_person_while_their_expired_invitation_is_being_closed_waits_for_it(bool byAccountDeletion)
     {
         var memberId = Guid.Empty;
         var hold = new CommitHold(context => context.ChangeTracker.Entries<Member>().Any(entry => entry.Entity.Id == memberId
@@ -211,19 +214,34 @@ public sealed partial class FormsMembershipEndTests
             builder.ConfigureTestServices(services => services.Insert(0, ServiceDescriptor.Scoped<IMembershipEndParticipant>(
                 provider => new Held(hold, provider.GetRequiredService<ApplicationDbContext>()))));
         });
-        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Revocar y quitar");
+        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Cerrar y quitar");
         using var client = owner;
-        (var invitationId, memberId) = await InviteAsync(client, tenantId, NewEmail("a-la-vez"));
+        var email = Email.Create(NewEmail("a-la-vez")).Value;
+        (var invitationId, memberId) = await InviteAsync(client, tenantId, email.Value);
+        var userId = Guid.Empty;
+        if (byAccountDeletion)
+        {
+            // Creó su cuenta después: la invitación no está atada a ella, y su baja la revoca igual por el correo.
+            using var invitedClient = FormsTestData.Client(factory);
+            userId = (await AccountJourney.RegisterAsync(factory, invitedClient, Ct, email)).UserId;
+        }
+
         await ExpireLongAgoAsync(tenantId, invitationId, recorded: false);
         var version = await VersionOfAsync(client, memberId);
 
-        var (revoked, removed) = await hold.RaceAsync(host.Services,
-            () => DeleteAsync(client, $"/api/users/invitations/{invitationId}"), () => RemoveByHandAsync(client, memberId, version), Ct);
+        var (closed, removed) = await hold.RaceAsync(host.Services, CloseAsync, () => RemoveByHandAsync(client, memberId, version), Ct);
 
-        Assert.True(hold.SecondWaited, "Quitar no esperó a quien revoca.");
-        await Task.WhenAll(revoked, removed);
-        Assert.Equal(("204", "409 Tenancy.Member.InvalidTransition"), (await revoked, await removed));
+        Assert.True(hold.SecondWaited, "Quitar no esperó a quien cierra la invitación.");
+        await Task.WhenAll(closed, removed);
+        Assert.Equal(("204", "409 Tenancy.Member.InvalidTransition"), (await closed, await removed));
         Assert.Equal(nameof(MemberStatus.Removed), await StatusAsync(tenantId, memberId));
+
+        async Task<string> CloseAsync()
+        {
+            if (!byAccountDeletion) return await DeleteAsync(client, $"/api/users/invitations/{invitationId}");
+            await RunInTenantAsync(tenantId, commit: true, (services, ct) => DeleteAccountAsync(services, tenantId, userId, ct), host.Services);
+            return "204";
+        }
     }
 
     [Fact]

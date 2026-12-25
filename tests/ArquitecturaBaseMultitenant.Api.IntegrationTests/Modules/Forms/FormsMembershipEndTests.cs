@@ -202,9 +202,10 @@ public sealed partial class FormsMembershipEndTests(ApiFactory factory)
     }
 
     /// <summary>Corre en el alcance de la organización y en una UoW que confirma o descarta lo hecho, como el paso de la baja.</summary>
-    private async Task RunInTenantAsync(Guid tenantId, bool commit, Func<IServiceProvider, CancellationToken, Task> work)
+    private async Task RunInTenantAsync(Guid tenantId, bool commit, Func<IServiceProvider, CancellationToken, Task> work,
+        IServiceProvider? host = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (host ?? factory.Services).CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>

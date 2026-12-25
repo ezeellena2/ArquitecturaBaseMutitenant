@@ -10,7 +10,7 @@ public abstract record AccountNotice
 
     /// <summary>
     /// Avisa que se pidió, se canceló o terminó la baja. Va a la cola sin la organización activa, aunque se la pida desde una: así
-    /// cancelarla retira estos avisos y no lo que mandó una organización.
+    /// cancelarla encuentra el que la anunció y no toca lo que mandó una organización.
     /// </summary>
     public virtual bool IsAboutDeletion => false;
 

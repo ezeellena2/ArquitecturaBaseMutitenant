@@ -51,7 +51,7 @@ internal sealed class AccountDeletionCanceller(IAccountDeletionCancelTicketRepos
             }
         }
         foreach (var participant in participants)
-            await participant.OnCancelledAsync(new AccountDeletionContext(userId.Value, nowUtc), ct);
+            await participant.OnCancelledAsync(new AccountDeletionContext(userId.Value, nowUtc) { RequestedAtUtc = account.DeletionRequestedAtUtc }, ct);
         await notifier.CancelledAsync(account, await methods.ListByUserIdAsync(userId.Value, ct), nowUtc, ct);
         return new CancelAccountDeletionResponse(userId.Value, ticket.ReturnUrl!);
     }

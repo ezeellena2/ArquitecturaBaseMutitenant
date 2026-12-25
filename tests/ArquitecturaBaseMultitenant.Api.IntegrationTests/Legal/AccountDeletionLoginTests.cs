@@ -181,30 +181,63 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<ApplicationDbContext>();
-        var secrets = services.GetRequiredService<ISecureTokenGenerator>();
-        var secret = secrets.Generate();
-        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var invitation = await db.OutboxMessages.AsNoTracking().SingleAsync(message => message.UserId == account.UserId
             && message.TenantId == organization, Ct);
-        // En un canal que nadie despacha: otra prueba de la misma base no lo toma.
-        var code = OutboxMessage.Enqueue("test", "code", nowUtc, account.UserId, priority: OutboxPriority.Reply,
-            discardAfterUtc: nowUtc.AddMinutes(10));
-        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
-        {
-            db.OutboxMessages.Add(code);
-            services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(
-                AccountDeletionCancelTicket.Issue(account.UserId, secrets.Hash(secret), nowUtc, "/invitacion"));
-            return Task.FromResult(Result.Success());
-        }, CommitPolicy.OnSuccess, Ct);
 
-        client.DefaultRequestHeaders.Authorization = null;
-        using (var cancelled = await AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = secret }, Ct))
-            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        var code = await CancelWithWaitingAsync(services, client, account.UserId, OutboxPriority.Reply);
 
         var kept = await db.OutboxMessages.AsNoTracking().Where(message => message.Id == invitation.Id || message.Id == code.Id)
             .ToDictionaryAsync(message => message.Id, message => (message.Status, message.EncryptedPayload), Ct);
         Assert.Equal((OutboxStatus.Pending, invitation.EncryptedPayload), kept[invitation.Id]);
         Assert.Equal((OutboxStatus.Pending, code.EncryptedPayload), kept[code.Id]);
+    }
+
+    /// <summary>
+    /// Un aviso de «Recuperar mi cuenta» también es de la cuenta y va sin organización, pero no anuncia la baja: si quedó en reintento
+    /// durante la gracia, sale igual.
+    /// </summary>
+    [Fact]
+    public async Task Cancelling_keeps_a_security_notice_that_came_after_the_request()
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await RequestDeletionAsync("consumer", client, account);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // La pidió ayer.
+        Assert.Equal(1, await db.Users.Where(user => user.Id == account.UserId).ExecuteUpdateAsync(set => set.SetProperty(
+            user => user.DeletionRequestedAtUtc, user => user.DeletionRequestedAtUtc!.Value.AddDays(-1)), Ct));
+
+        var notice = await CancelWithWaitingAsync(scope.ServiceProvider, client, account.UserId, OutboxPriority.Notice);
+
+        var kept = await db.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == notice.Id, Ct);
+        Assert.Equal((OutboxStatus.Pending, notice.EncryptedPayload), (kept.Status, kept.EncryptedPayload));
+    }
+
+    /// <summary>
+    /// Cancela la baja con un mensaje de la cuenta en la cola, sin organización. Va por un canal que nadie despacha: otra prueba de la
+    /// misma base no lo toma.
+    /// </summary>
+    private static async Task<OutboxMessage> CancelWithWaitingAsync(IServiceProvider services, HttpClient client, Guid userId,
+        OutboxPriority priority)
+    {
+        var secrets = services.GetRequiredService<ISecureTokenGenerator>();
+        var secret = secrets.Generate();
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var waiting = OutboxMessage.Enqueue("test", "waiting", nowUtc, userId, priority: priority, discardAfterUtc: nowUtc.AddMinutes(10));
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(waiting);
+            services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(
+                AccountDeletionCancelTicket.Issue(userId, secrets.Hash(secret), nowUtc, "/invitacion"));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        using var cancelled = await AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = secret }, Ct);
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        return waiting;
     }
 
     /// <summary>La baja que pide la persona con ese acceso, o la que inicia un operador.</summary>

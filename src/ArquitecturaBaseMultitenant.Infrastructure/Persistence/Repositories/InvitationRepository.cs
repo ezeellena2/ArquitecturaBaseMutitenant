@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,27 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
 
     public Task LockDestinationAsync(InvitationIdentity destination, CancellationToken cancellationToken) =>
         context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.LoginCode(destination)], cancellationToken);
+
+    public Task<InvitationTargetRow?> FindTargetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        return context.Invitations.AsNoTracking().Where(invitation => invitation.Id == id)
+            .Select(invitation => new InvitationTargetRow(invitation.Destination, invitation.MemberId))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListPendingMemberIdsAsync(IReadOnlyCollection<InvitationIdentity> destinations,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destinations);
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        if (destinations.Count == 0) return [];
+        return await context.Invitations.AsNoTracking().Where(invitation => invitation.Status == InvitationStatus.Pending
+            && destinations.Contains(invitation.Destination)).Select(invitation => invitation.MemberId).Distinct()
+            .ToArrayAsync(cancellationToken);
+    }
 
     public Task<Invitation?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {

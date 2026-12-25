@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -7,6 +8,16 @@ public interface IInvitationRepository
 {
     Task LockAsync(Guid invitationId, CancellationToken cancellationToken);
     Task LockDestinationAsync(InvitationIdentity destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Para tomar los bloqueos de esa invitación antes de leerla. No la deja en seguimiento: si no, <see cref="GetByIdAsync"/> devolvería
+    /// esa misma copia y no lo que confirmó quien tenía los bloqueos.
+    /// </summary>
+    Task<InvitationTargetRow?> FindTargetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Las personas con una invitación pendiente a esos destinos, para tomar sus bloqueos. Tampoco las deja en seguimiento.</summary>
+    Task<IReadOnlyList<Guid>> ListPendingMemberIdsAsync(IReadOnlyCollection<InvitationIdentity> destinations,
+        CancellationToken cancellationToken);
     Task<Invitation?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Invitation?> GetPendingByDestinationAsync(InvitationIdentity destination, CancellationToken cancellationToken);
     Task<IReadOnlyList<Invitation>> ListPendingByDestinationsAsync(IReadOnlyCollection<InvitationIdentity> destinations,
