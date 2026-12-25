@@ -9,7 +9,7 @@ public static class StoredFileCleanupPolicy
 
     /// <summary>
     /// Cuántas veces vuelve el rescate sobre un archivo antes de dejarlo para revisar (unos cinco días con la espera).
-    /// La consulta del reclamo repite el número como literal.
+    /// Las consultas del reclamo y del descubrimiento repiten el número como literal.
     /// </summary>
     public const int MaxRescueAttempts = 10;
 
@@ -18,4 +18,7 @@ public static class StoredFileCleanupPolicy
 
     public static readonly TimeSpan JournalGrace = TimeSpan.FromHours(24);
     public static readonly TimeSpan ReleasedGrace = TimeSpan.FromHours(1);
+
+    /// <summary>Lo que tiene un lote cortado para guardar lo que ya borró, cuando su plazo venció o la copia se apaga.</summary>
+    public static readonly TimeSpan ProgressGrace = TimeSpan.FromSeconds(5);
 }

@@ -1,42 +1,26 @@
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Retira una vez por hora las reservas idempotentes vencidas de <c>platform."IdempotencyKeys"</c> y los vínculos durables
 /// vencidos de <c>tenant."DurableIdempotencyBindings"</c> (previo descubrimiento <c>SECURITY DEFINER</c>) y
-/// <c>platform."PlatformDurableIdempotencyBindings"</c>, por lotes con <c>FOR UPDATE SKIP LOCKED</c> (ADR 0077 §3, KAN-457).
+/// <c>platform."PlatformDurableIdempotencyBindings"</c>, por lotes con <c>FOR UPDATE SKIP LOCKED</c> (ADR 0077 §3, KAN-457):
+/// un carril de <see cref="CleanupDrain"/> para las claves, uno para Plataforma y uno por organización.
 /// </summary>
-public sealed class IdempotencyCleanupJob : IScheduledJob
+public sealed class IdempotencyCleanupJob(
+    IIdempotencyStore store,
+    IServiceScopeFactory scopes,
+    TenantJobRunner runner,
+    TimeProvider clock,
+    ILogger<IdempotencyCleanupJob> logger) : IScheduledJob
 {
-    private readonly IIdempotencyStore store;
-    private readonly IServiceScopeFactory? scopes;
-    private readonly TenantJobRunner? runner;
-
-    public IdempotencyCleanupJob(IIdempotencyStore store)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        this.store = store;
-    }
-
-    [ActivatorUtilitiesConstructor]
-    public IdempotencyCleanupJob(
-        IIdempotencyStore store,
-        IServiceScopeFactory scopes,
-        TenantJobRunner runner)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(runner);
-        this.store = store;
-        this.scopes = scopes;
-        this.runner = runner;
-    }
-
     public static string Id => "idempotency.cleanup";
 
     public static string Cron => "40 * * * *";
@@ -45,65 +29,42 @@ public sealed class IdempotencyCleanupJob : IScheduledJob
 
     internal async Task<int> CleanupOnceAsync(CancellationToken cancellationToken)
     {
-        var deleted = await store.CleanupExpiredAsync(cancellationToken);
-        if (scopes is null || runner is null)
+        var deleted = 0;
+        CleanupLane keys = async ct =>
         {
-            return deleted;
-        }
-
-        IReadOnlyList<Guid> tenantIds;
-        await using (var discovery = scopes.CreateAsyncScope())
+            var removed = await store.CleanupExpiredAsync(ct);
+            deleted += removed;
+            return removed != 0;
+        };
+        CleanupLane platform = async ct =>
         {
-            var discovered = await discovery.ServiceProvider
-                .GetRequiredService<IDurableIdempotencyService>()
-                .ListTenantsWithExpiredAsync(cancellationToken);
-            tenantIds = discovered.IsSuccess ? discovered.Value : [];
-        }
+            await using var scope = scopes.CreateAsyncScope();
+            return await PurgeBatchAsync(scope.ServiceProvider, ct);
+        };
+        CleanupLane[] lanes =
+        [
+            keys,
+            platform,
+            .. await runner.DiscoverLanesAsync(FindTenantsAsync, PurgeBatchAsync, cancellationToken),
+        ];
 
-        if (tenantIds.Count > 0)
-        {
-            await runner.RunAsync(
-                tenantIds,
-                async (services, ct) =>
-                {
-                    deleted += await PurgeScopeBatchesAsync(
-                        services.GetRequiredService<IDurableIdempotencyService>(),
-                        ct);
-                },
-                cancellationToken);
-        }
-
-        await using (var platformScope = scopes.CreateAsyncScope())
-        {
-            deleted += await PurgeScopeBatchesAsync(
-                platformScope.ServiceProvider.GetRequiredService<IDurableIdempotencyService>(),
-                cancellationToken);
-        }
-
+        await CleanupDrain.RunAllAsync(clock, lanes,
+            exception => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception), cancellationToken);
         return deleted;
-    }
 
-    private static async Task<int> PurgeScopeBatchesAsync(
-        IDurableIdempotencyService service,
-        CancellationToken cancellationToken)
-    {
-        var total = 0;
-        for (var batch = 0; batch < IdempotencyStore.MaxCleanupBatches; batch++)
+        static async Task<IReadOnlyList<Guid>> FindTenantsAsync(IServiceProvider services, CancellationToken ct)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var purged = await service.PurgeExpiredBatchAsync(IdempotencyStore.CleanupBatchSize, cancellationToken);
-            if (purged.IsFailure)
-            {
-                break;
-            }
-
-            total += purged.Value;
-            if (purged.Value < IdempotencyStore.CleanupBatchSize)
-            {
-                break;
-            }
+            var found = await services.GetRequiredService<IDurableIdempotencyService>().ListTenantsWithExpiredAsync(ct);
+            return found.IsSuccess ? found.Value : [];
         }
 
-        return total;
+        async Task<bool> PurgeBatchAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var purged = await services.GetRequiredService<IDurableIdempotencyService>()
+                .PurgeExpiredBatchAsync(IdempotencyStore.CleanupBatchSize, ct);
+            if (purged.IsFailure) return false;
+            deleted += purged.Value;
+            return purged.Value == IdempotencyStore.CleanupBatchSize;
+        }
     }
 }

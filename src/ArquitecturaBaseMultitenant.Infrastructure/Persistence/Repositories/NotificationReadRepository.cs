@@ -36,7 +36,7 @@ internal sealed class NotificationReadRepository(ApplicationDbContext context) :
         return context.Database.ExecuteSqlAsync($"""
             DELETE FROM identity."NotificationReads" WHERE "Id" IN (
                 SELECT "Id" FROM identity."NotificationReads" WHERE "ReadAtUtc" < {beforeUtc}
-                ORDER BY "ReadAtUtc" LIMIT {batchSize})
+                ORDER BY "ReadAtUtc", "Id" LIMIT {batchSize})
             """, cancellationToken);
     }
 }

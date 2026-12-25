@@ -9,4 +9,10 @@ public interface IFileStoreMaintenance
     Task<IReadOnlyList<UnconfirmedFile>> ListUnconfirmedFilesAsync(DateTime cutoffUtc, CancellationToken ct);
     IAsyncEnumerable<IReadOnlyList<UnconfirmedFile>> ReadUnconfirmedFilePagesAsync(DateTime cutoffUtc, CancellationToken ct);
     Task ConfirmAsync(string storageKey, string category, CancellationToken ct);
+
+    /// <summary>
+    /// Borra lo que una caída dejó antes del corte a medio anotar en esa categoría. Todavía no tenía contenido ni vínculo, por
+    /// eso ninguna lista lo devuelve.
+    /// </summary>
+    Task DiscardInterruptedAsync(string category, DateTime cutoffUtc, CancellationToken ct);
 }
