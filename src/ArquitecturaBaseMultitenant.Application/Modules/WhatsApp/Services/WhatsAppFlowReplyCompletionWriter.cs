@@ -22,20 +22,21 @@ internal sealed class WhatsAppFlowReplyCompletionWriter(WhatsAppConversationLink
     internal async Task ReleaseAsync(Guid messageId, DateTime nowUtc, CancellationToken ct)
     {
         var reply = await messages.GetProcessingHintAsync(messageId, ct);
-        // Sin el contacto, porque se borró la cuenta, no se sabe a qué envíos retenía: se mira todo lo vencido.
-        if (reply is not { WaId: { } waId, ChannelId: { } channelId })
-        {
-            await triggers.DueAsync(null, ct);
-            return;
-        }
-
         // Con envíos vigentes ya tiene su señal para el último vencimiento. Uno que vence dentro del margen cuenta como vencido, porque otra
         // copia lo pudo mirar así y quedarse esperando solo esta respuesta.
         var dueUtc = nowUtc + ClockMargin;
+        // Sin el contacto, porque se borró la cuenta, no se sabe a qué envíos retenía: se mira todo lo que venza hasta ahí.
+        if (reply is not { WaId: { } waId, ChannelId: { } channelId })
+        {
+            await triggers.DueAsync(dueUtc, ct);
+            return;
+        }
+
         var waiting = await bindings.LockWaitingForReplyAsync(channelId, waId, reply.OccurredAtUtc, dueUtc, ct);
         if (waiting.Count == 0) return;
-        var held = await sessions.ListHeldWithoutReplyAsync(waiting, messageId, dueUtc, ct);
-        if (waiting.Except(held).Any()) await triggers.DueAsync(null, ct);
+        var held = await sessions.ListHeldWithoutReplyAsync([.. waiting.Keys], messageId, dueUtc, ct);
+        DateTime[] released = [.. waiting.Where(flow => !held.Contains(flow.Key)).Select(flow => flow.Value)];
+        if (released.Length > 0) await triggers.DueAsync(released.Max(), ct);
     }
 
     internal async Task<Result> RecoverAsync(WhatsAppPendingFlowCapture pending, WhatsAppFlowSession session, CancellationToken ct)

@@ -50,12 +50,10 @@ internal sealed partial class WhatsAppFlowDeprecationService(
 
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                var (marked, busy) = await MarkAsync(page, ct);
+                var (markedAtUtc, busy) = await MarkAsync(page, ct);
                 // Lo que ya estaba marcado pudo quedarse sin su señal: la versión anterior no las deja, y una cola se puede perder. Si la
                 // página va a volver, se dejan esa vez, para no repetirlas.
-                var dates = busy ? [] : PendingDates(page.Rows).ToHashSet();
-                if (marked) dates.Add(null);
-                foreach (var dueUtc in dates) await triggers.DueAsync(dueUtc, ct);
+                foreach (var dueUtc in DatesToWatch(busy ? [] : page.Rows, markedAtUtc)) await triggers.DueAsync(dueUtc, ct);
 
                 // Que otra transacción lo tenga tomado no quiere decir que no esté: la página vuelve, y recién después sigue la próxima.
                 if (busy) await triggers.RetryPageAsync(signal, ct);
@@ -84,7 +82,8 @@ internal sealed partial class WhatsAppFlowDeprecationService(
         OperationLog.RunAsync(logger, clock, "ContinueWhatsAppFlowDeprecation", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             ArgumentNullException.ThrowIfNull(seen);
-            if (await repository.HasDeprecationDueAsync(clock.GetUtcNow().UtcDateTime, [.. seen], ct)) await triggers.NextTurnAsync(ct);
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            if (await repository.HasDeprecationDueAsync(nowUtc, [.. seen], ct)) await triggers.NextTurnAsync(nowUtc, ct);
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken));
 
@@ -146,18 +145,18 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     }
 
     /// <summary>
-    /// Marca lo que ya no se usa y le saca la fecha a lo que sigue en uso, que la dejaba la versión anterior. Dice si marcó algo y si otra
-    /// transacción tenía tomado algo por marcar.
+    /// Marca lo que ya no se usa y le saca la fecha a lo que sigue en uso, que la dejaba la versión anterior. Dice con qué fecha marcó, si
+    /// marcó algo, y si otra transacción tenía tomado algo por marcar.
     /// </summary>
-    private async Task<(bool Marked, bool Busy)> MarkAsync(Page page, CancellationToken ct)
+    private async Task<(DateTime? MarkedAtUtc, bool Busy)> MarkAsync(Page page, CancellationToken ct)
     {
         WhatsAppFlowRetirementCheckRow[] rows = [.. page.Rows.Where(row => row.State is null
             && (page.Retired.Contains(row.VersionId) || row.NextCheckAtUtc is not null))];
-        if (rows.Length == 0) return (false, false);
+        if (rows.Length == 0) return (null, false);
 
         var bindings = await repository.ListForUpdateAsync([.. rows.Select(row => row.BindingId)], ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var marked = false;
+        DateTime? markedAtUtc = null;
         foreach (var binding in bindings)
         {
             // Otra copia pudo marcarlo entre la lectura y el bloqueo: dejó su propia señal.
@@ -166,19 +165,24 @@ internal sealed partial class WhatsAppFlowDeprecationService(
             else if (binding.MarkRetired(nowUtc).IsSuccess)
             {
                 LogBindingRetired(logger, binding.Id);
-                marked = true;
+                markedAtUtc = nowUtc;
             }
         }
 
         var taken = bindings.Select(binding => binding.Id).ToHashSet();
-        return (marked, rows.Any(row => page.Retired.Contains(row.VersionId) && !taken.Contains(row.BindingId)));
+        return (markedAtUtc, rows.Any(row => page.Retired.Contains(row.VersionId) && !taken.Contains(row.BindingId)));
     }
 
-    /// <summary>Cuándo le toca a lo ya marcado; null es enseguida.</summary>
-    private IEnumerable<DateTime?> PendingDates(IEnumerable<WhatsAppFlowRetirementCheckRow> rows)
+    /// <summary>
+    /// Cuándo mirar lo que ya estaba marcado y lo que se acaba de marcar: cada fecha que falta, y de las que pasaron solo la última, porque
+    /// su señal mira todo lo vencido.
+    /// </summary>
+    private IEnumerable<DateTime> DatesToWatch(IEnumerable<WhatsAppFlowRetirementCheckRow> rows, DateTime? markedAtUtc)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        return rows.Where(row => row.State is not null).Select(row => row.NextCheckAtUtc > nowUtc ? row.NextCheckAtUtc : null);
+        var dates = rows.Where(row => row.State is not null).Select(row => row.NextCheckAtUtc).Append(markedAtUtc).OfType<DateTime>().ToHashSet();
+        DateTime[] past = [.. dates.Where(date => date <= nowUtc)];
+        return past.Length == 0 ? dates : dates.Where(date => date > nowUtc).Append(past.Max());
     }
 
     private async Task<WhatsAppFlowDeprecationWork?> ReserveNextAsync(ISet<Guid> seen, CancellationToken ct)
@@ -187,7 +191,7 @@ internal sealed partial class WhatsAppFlowDeprecationService(
         var candidates = await repository.ListDeprecationDueForUpdateAsync(nowUtc, [.. seen], ReserveCandidates, ct);
         if (candidates.Count == 0)
         {
-            if (await repository.HasDeprecationDueAsync(nowUtc, [.. seen], ct)) await triggers.RetryDueAsync(ct);
+            if (await repository.HasDeprecationDueAsync(nowUtc, [.. seen], ct)) await triggers.RetryDueAsync(nowUtc, ct);
             return null;
         }
 
@@ -208,7 +212,7 @@ internal sealed partial class WhatsAppFlowDeprecationService(
             if (reserved.IsFailure) continue;
 
             // Si esta copia se cae con el turno tomado, lo retoma la señal de su vencimiento.
-            await triggers.DueAsync(binding.DeprecationNextCheckAtUtc, ct);
+            await triggers.DueAsync(binding.DeprecationNextCheckAtUtc!.Value, ct);
             LogDeprecationReserved(logger, binding.Id, reserved.Value);
             return new WhatsAppFlowDeprecationWork(
                 binding.Id,

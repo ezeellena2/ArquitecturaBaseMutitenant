@@ -25,12 +25,12 @@ public interface IWhatsAppFlowBindingRepository
     Task<bool> HasDeprecationDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
 
     /// <summary>
-    /// Los vínculos de los envíos que esa persona pudo contestar a esa hora por ese número, si se están retirando y ya les tocaba en
+    /// Los vínculos de los envíos que esa persona pudo contestar a esa hora por ese número, con su fecha, si se están retirando y ya les tocaba en
     /// <paramref name="dueUtc"/>: solo pueden estar esperando una respuesta. Los bloquea para compartir, marcados o no, y recién entonces los
     /// mira; a los que esperan los toma además de a uno por vez. Quien registra la espera toma el vínculo para escribir y después lee los
     /// envíos: así, en los dos órdenes, uno ve lo que hizo el otro.
     /// </summary>
-    Task<IReadOnlyList<Guid>> LockWaitingForReplyAsync(Guid channelId, string waId, DateTime occurredAtUtc, DateTime dueUtc, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, DateTime>> LockWaitingForReplyAsync(Guid channelId, string waId, DateTime occurredAtUtc, DateTime dueUtc, CancellationToken ct);
 
     void Add(WhatsAppFlowBinding binding);
 }

@@ -24,12 +24,14 @@ internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, 
     internal Task FormAsync(Guid formId, CancellationToken ct) =>
         queue.SendAsync(new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Form, formId), ct);
 
-    /// <summary>Mirar lo vencido a esa hora, o enseguida si es null o ya pasó.</summary>
-    internal Task DueAsync(DateTime? dueUtc, CancellationToken ct)
+    /// <summary>
+    /// Mirar lo que vence a esa hora, o enseguida si ya pasó. La señal lleva siempre la fecha: quien la deja y quien la toma son copias
+    /// distintas, y con el reloj apenas atrasado la segunda no vería nada vencido y la daría por hecha.
+    /// </summary>
+    internal Task DueAsync(DateTime dueUtc, CancellationToken ct)
     {
-        var due = new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Due);
         var wait = dueUtc - clock.GetUtcNow().UtcDateTime;
-        return wait > TimeSpan.Zero ? queue.SendAsync(due with { DueUtc = dueUtc }, wait.Value + ClockMargin, ct) : queue.SendAsync(due, ct);
+        return SendDueAsync(dueUtc, wait > TimeSpan.Zero ? wait + ClockMargin : TimeSpan.Zero, ct);
     }
 
     /// <summary>
@@ -42,11 +44,11 @@ internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, 
         return DueAsync(dueUtc > earliestUtc ? dueUtc : earliestUtc, ct);
     }
 
-    /// <summary>Queda más por retirar de lo que entra en un mensaje.</summary>
-    internal Task NextTurnAsync(CancellationToken ct) => SendDueAfterAsync(TurnPause, ct);
+    /// <summary>Queda más por retirar, vencido a esa hora, de lo que entra en un mensaje.</summary>
+    internal Task NextTurnAsync(DateTime dueUtc, CancellationToken ct) => SendDueAsync(dueUtc, TurnPause, ct);
 
-    /// <summary>Otra transacción tenía tomado algo vencido.</summary>
-    internal Task RetryDueAsync(CancellationToken ct) => SendDueAfterAsync(RetryWait, ct);
+    /// <summary>Otra transacción tenía tomado algo vencido a esa hora.</summary>
+    internal Task RetryDueAsync(DateTime dueUtc, CancellationToken ct) => SendDueAsync(dueUtc, RetryWait, ct);
 
     /// <summary>La misma página, porque otra transacción tenía tomado algo por marcar.</summary>
     internal Task RetryPageAsync(CheckWhatsAppFlowDeprecation page, CancellationToken ct) => queue.SendAsync(page, RetryWait, ct);
@@ -57,6 +59,6 @@ internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, 
     /// <summary>Desde Plataforma, buscar las organizaciones con algo abierto.</summary>
     internal Task PlatformAsync(TimeSpan delay, CancellationToken ct) => queue.SendAsync(new CheckWhatsAppFlowDeprecation(null), delay, ct);
 
-    private Task SendDueAfterAsync(TimeSpan delay, CancellationToken ct) =>
-        queue.SendAsync(new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Due), delay, ct);
+    private Task SendDueAsync(DateTime dueUtc, TimeSpan delay, CancellationToken ct) =>
+        queue.SendAsync(new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Due, DueUtc: dueUtc), delay, ct);
 }

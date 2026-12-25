@@ -193,6 +193,8 @@ public sealed class WhatsAppFlowRetirementSignalTests
         }
 
         await world.SettleRepliesAsync();
+        // Sin el contacto no se sabe a qué envíos retenía: se mira al minuto, lo que venció y lo que otra copia pudo ver vencido.
+        if (ending == "de una cuenta borrada") await world.AdvanceAsync(TimeSpan.FromMinutes(2));
 
         await world.AssertRetiredOnceAsync(flow);
         Assert.Equal(0L, await world.ScalarAsync<long>($"""
@@ -202,6 +204,7 @@ public sealed class WhatsAppFlowRetirementSignalTests
 
     [Theory]
     [InlineData("se borró la cuenta")]
+    [InlineData("se borró la cuenta con los archivos a medio bajar")]
     [InlineData("se quitó el teléfono")]
     [InlineData("ya no se puede abrir")]
     public async Task A_reply_being_received_that_can_no_longer_be_saved_does_not_hold_the_version_forever(string reason)
@@ -222,6 +225,14 @@ public sealed class WhatsAppFlowRetirementSignalTests
         switch (reason)
         {
             case "se borró la cuenta":
+            case "se borró la cuenta con los archivos a medio bajar":
+                if (reason != "se borró la cuenta")
+                {
+                    await world.ExecuteAsync($"""
+                        UPDATE tenant."WhatsAppFlowSessions" SET "State" = 'Receiving', "ExpectedFileCount" = 1 WHERE "Id" = '{send.SessionId}'
+                        """);
+                }
+
                 await world.SaveAsync(null, (services, ct) =>
                     services.GetRequiredService<WhatsAppContactRemover>().RemoveAccountAsync(organization.OwnerId, ct));
                 break;
@@ -235,6 +246,8 @@ public sealed class WhatsAppFlowRetirementSignalTests
         }
 
         await world.AdvanceAsync(TimeSpan.FromMinutes(61));
+        // La que perdió su contacto deja la señal para el minuto siguiente.
+        await world.AdvanceAsync(TimeSpan.FromMinutes(2));
 
         await world.AssertRetiredOnceAsync(flow);
         Assert.Equal("Rejected", await world.ScalarAsync<string>($"""SELECT "State" FROM tenant."WhatsAppFlowSessions" WHERE "Id" = '{send.SessionId}' """));
@@ -288,14 +301,17 @@ public sealed class WhatsAppFlowRetirementSignalTests
         await FlowRetirementWorld.ConsumeAsync(world.Host, due.Message);
         Assert.Equal(20, world.Meta.Deprecations.Count);
         // Una de cada turno, que lo cuida, y la que sigue en unos segundos para no tapar la cola.
-        var next = Assert.Single(await world.SignalsAsync(), signal => signal is { DeliveryAtUtc: not null, Message.DueUtc: null });
+        var next = Assert.Single(await ContinuationsAsync());
         Assert.InRange(Assert.NotNull(next.DeliveryAtUtc), FlowRetirementWorld.UtcNow.AddSeconds(-1), FlowRetirementWorld.UtcNow.AddSeconds(15));
 
-        var before = (await world.SignalsAsync()).Count(signal => signal.Message.DueUtc is null);
         await FlowRetirementWorld.ConsumeAsync(world.Host, next.Message);
         Assert.Equal(25, world.Meta.Deprecations.Select(call => call.MetaFlowId).Distinct().Count());
         Assert.Equal(25, world.Meta.Deprecations.Count);
-        Assert.Equal(before, (await world.SignalsAsync()).Count(signal => signal.Message.DueUtc is null));
+        Assert.Equal([next], await ContinuationsAsync());
+
+        // Las de cada turno salen a los cinco minutos.
+        async Task<FlowRetirementWorld.Signal[]> ContinuationsAsync() => [.. (await world.SignalsAsync())
+            .Where(signal => signal.DeliveryAtUtc < FlowRetirementWorld.UtcNow.AddMinutes(1))];
     }
 
     [Fact]
@@ -334,12 +350,12 @@ public sealed class WhatsAppFlowRetirementSignalTests
         var send = await world.SendAsync(organization, flow, TimeSpan.FromMinutes(10));
         await FlowRetirementWorld.ConsumeAsync(world.Host, new(organization.Id, WhatsAppFlowDeprecationSignal.Form, form));
         await FlowRetirementWorld.ConsumeAsync(world.Host, Assert.Single(await world.SignalsAsync()).Message);
-        var dated = Assert.Single(await world.SignalsAsync(), signal => signal.Message.DueUtc is not null);
+        var dated = Assert.Single(await world.SignalsAsync(), signal => signal.DeliveryAtUtc is not null);
 
         await FlowRetirementWorld.ConsumeAsync(world.Host, dated.Message);
 
         Assert.Empty(world.Meta.Deprecations);
-        var again = (await world.SignalsAsync()).Where(signal => signal.Message.DueUtc is not null).ToArray();
+        var again = (await world.SignalsAsync()).Where(signal => signal.DeliveryAtUtc is not null).ToArray();
         Assert.Equal([dated.Message, dated.Message], again.Select(signal => signal.Message));
         Assert.All(again, signal => Assert.InRange(Assert.NotNull(signal.DeliveryAtUtc), send.ExpiresAtUtc, send.ExpiresAtUtc.AddSeconds(15)));
     }
