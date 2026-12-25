@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Net.Http.Json;
@@ -469,9 +470,13 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
     {
         public Error? Failure { get; set; }
 
+        /// <summary>De qué envío era cada respuesta que guardó, una por vez que la guardó.</summary>
+        public ConcurrentQueue<string> Saved { get; } = new();
+
         public Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct)
         {
             if (Failure is { } failure) return Task.FromResult(Result.Failure<StructuredRecordReceipt>(failure));
+            Saved.Enqueue(capture.SourceKey);
             var recordId = Guid.CreateVersion7();
             return Task.FromResult(Result.Success(new StructuredRecordReceipt(recordId, 1, "RET-1",
                 new StructuredRecordCard(recordId, "RET-1", "Visita", CanReadValues: false, Values: null))));

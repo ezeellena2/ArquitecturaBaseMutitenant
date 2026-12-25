@@ -129,6 +129,30 @@ public sealed class WhatsAppFlowRetirementSignalTests
         }
     }
 
+    [Fact]
+    public async Task A_reply_closed_while_someone_else_can_still_answer_leaves_no_signal_of_its_own()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync();
+        var organization = await world.OrganizationAsync();
+        var form = Guid.CreateVersion7();
+        var flow = await world.FlowAsync(organization, form);
+        await world.ReplyAsync(organization, await world.SendAsync(organization, flow, TimeSpan.FromHours(1)));
+        var open = await world.SendAsync(organization, flow, TimeSpan.FromHours(2));
+        await world.ChangeFormAsync(organization, form);
+        await world.AssertWaitsUntilAsync(flow, open.ExpiresAtUtc);
+        await world.QuietAsync();
+        var before = await world.SignalCountAsync();
+
+        // Con mil personas contestando serían mil señales de más: la del último vencimiento ya está.
+        await world.SettleRepliesAsync();
+        await world.QuietAsync();
+
+        Assert.Single(world.Records.Saved);
+        Assert.Equal(before, await world.SignalCountAsync());
+        await world.AdvanceAsync(TimeSpan.FromMinutes(121));
+        await world.AssertRetiredOnceAsync(flow);
+    }
+
     [Theory]
     [InlineData("guardada")]
     [InlineData("rechazada")]

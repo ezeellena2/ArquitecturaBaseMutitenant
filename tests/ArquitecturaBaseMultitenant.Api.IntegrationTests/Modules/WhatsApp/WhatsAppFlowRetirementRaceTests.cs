@@ -54,6 +54,25 @@ public sealed class WhatsAppFlowRetirementRaceTests
     }
 
     [Fact]
+    public async Task When_the_last_two_replies_are_closed_at_once_only_the_second_wakes_it()
+    {
+        var closing = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppMessage>().Any(entry => entry.Entity.ProcessedAtUtc is not null));
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, closing.Install);
+        var (organization, flow) = await WaitingForReplyAsync(world, replies: 2);
+        var before = (await world.SignalsAsync()).Count;
+
+        var (first, second) = await closing.RaceAsync(world.Host.Services, () => SettleAsync(world), () => SettleAsync(world), Ct);
+
+        await first;
+        await second;
+        // Si no se esperaran, cada una vería abierta la otra y ninguna avisaría.
+        Assert.True(closing.SecondWaited);
+        Assert.Equal(before + 1, (await world.SignalsAsync()).Count);
+        Assert.Equal(2, world.Records.Saved.Distinct(StringComparer.Ordinal).Count());
+        await AssertTheNextCopyRetiresItAsync(world, flow);
+    }
+
+    [Fact]
     public async Task A_version_marked_and_looked_at_while_its_reply_is_being_closed_is_not_left_waiting_for_nobody()
     {
         // El que cierra la respuesta ya vio el vínculo sin marcar. Mientras confirma, lo marcan y lo miran: la respuesta todavía parece en la
@@ -155,17 +174,24 @@ public sealed class WhatsAppFlowRetirementRaceTests
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await world.ReadAsync(flow)).DeprecationState);
     }
 
-    /// <summary>Un Flow marcado cuyo último envío venció, con la respuesta de ese envío todavía en la cola de entrada.</summary>
-    private static async Task<(FlowRetirementWorld.ConnectedOrganization Organization, WhatsAppFlowBinding Flow)> WaitingForReplyAsync(FlowRetirementWorld world)
+    /// <summary>Un Flow marcado cuyos envíos vencieron, con la respuesta de cada uno todavía en la cola de entrada.</summary>
+    private static async Task<(FlowRetirementWorld.ConnectedOrganization Organization, WhatsAppFlowBinding Flow)> WaitingForReplyAsync(
+        FlowRetirementWorld world, int replies = 1)
     {
         var organization = await world.OrganizationAsync();
         var form = Guid.CreateVersion7();
         var flow = await world.FlowAsync(organization, form);
-        var send = await world.SendAsync(organization, flow, TimeSpan.FromHours(1));
-        await world.ReplyAsync(organization, send);
+        var last = DateTime.MinValue;
+        for (var reply = 0; reply < replies; reply++)
+        {
+            var send = await world.SendAsync(organization, flow, TimeSpan.FromHours(1));
+            await world.ReplyAsync(organization, send);
+            last = send.ExpiresAtUtc;
+        }
+
         await FlowRetirementWorld.ConsumeAsync(world.Host, new(organization.Id, WhatsAppFlowDeprecationSignal.Form, form));
         await FlowRetirementWorld.ConsumeAsync(world.Host, new(organization.Id, WhatsAppFlowDeprecationSignal.Due));
-        await world.AssertWaitsUntilAsync(flow, send.ExpiresAtUtc);
+        await world.AssertWaitsUntilAsync(flow, last);
         await world.AdvanceAsync(TimeSpan.FromMinutes(61));
         return (organization, flow);
     }

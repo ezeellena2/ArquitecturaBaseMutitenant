@@ -78,6 +78,16 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
                 select message.Id).AnyAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListHeldWithoutReplyAsync(IReadOnlyCollection<Guid> bindingIds, Guid closingMessageId, DateTime nowUtc,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(bindingIds);
+        if (bindingIds.Count == 0) return [];
+        var ids = bindingIds.Distinct().ToArray();
+        return await WhatsAppFlowSessionQueryFilters.OpenWithout(context, tenantContext.RequiredTenantId, nowUtc, closingMessageId).AsNoTracking()
+            .Where(session => ids.Contains(session.BindingId)).Select(session => session.BindingId).Distinct().ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppFlowOpenSessionsRow>> ListOpenSessionsAsync(IReadOnlyCollection<Guid> bindingIds, DateTime nowUtc,
         CancellationToken ct)
     {

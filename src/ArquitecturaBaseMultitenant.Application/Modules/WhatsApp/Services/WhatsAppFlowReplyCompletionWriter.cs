@@ -10,22 +10,32 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Cierra la respuesta de un Flow en la UoW de <see cref="WhatsAppFlowReplyService"/>, y despierta el retiro que la esperaba.</summary>
 internal sealed class WhatsAppFlowReplyCompletionWriter(WhatsAppConversationLinkWriter links, WhatsAppSuggestionWriter suggestions,
     IStructuredRecordSink sink, IWhatsAppMessageRepository messages, IWhatsAppFlowBindingRepository bindings,
-    WhatsAppFlowDeprecationTriggerIssuer triggers)
+    IWhatsAppFlowSessionReader sessions, WhatsAppFlowDeprecationTriggerIssuer triggers)
 {
+    /// <summary>Lo que pueden diferir los relojes de dos copias al decidir si un envío ya venció.</summary>
+    private static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(1);
+
     /// <summary>
-    /// La respuesta sale de la cola en esta transacción: guardada, rechazada, agotada o sin reconocer. Los Flows de los envíos que pudo
-    /// contestar dejan de esperarla, así que si alguno se está retirando deja la señal que lo mira (trabajo 13). Va último, porque toma
-    /// los vínculos.
+    /// La respuesta sale de la cola en esta transacción: guardada, rechazada, agotada o sin reconocer. Si era la última que retenía el
+    /// retiro de un Flow, deja la señal que lo mira (trabajo 13). Va último, porque toma los vínculos.
     /// </summary>
-    internal async Task ReleaseAsync(Guid messageId, CancellationToken ct)
+    internal async Task ReleaseAsync(Guid messageId, DateTime nowUtc, CancellationToken ct)
     {
         var reply = await messages.GetProcessingHintAsync(messageId, ct);
         // Sin el contacto, porque se borró la cuenta, no se sabe a qué envíos retenía: se mira todo lo vencido.
-        if (reply is not { WaId: { } waId, ChannelId: { } channelId }
-            || await bindings.LockAnsweredAsync(channelId, waId, reply.OccurredAtUtc, ct))
+        if (reply is not { WaId: { } waId, ChannelId: { } channelId })
         {
             await triggers.DueAsync(null, ct);
+            return;
         }
+
+        // Con envíos vigentes ya tiene su señal para el último vencimiento. Uno que vence dentro del margen cuenta como vencido, porque otra
+        // copia lo pudo mirar así y quedarse esperando solo esta respuesta.
+        var dueUtc = nowUtc + ClockMargin;
+        var waiting = await bindings.LockWaitingForReplyAsync(channelId, waId, reply.OccurredAtUtc, dueUtc, ct);
+        if (waiting.Count == 0) return;
+        var held = await sessions.ListHeldWithoutReplyAsync(waiting, messageId, dueUtc, ct);
+        if (waiting.Except(held).Any()) await triggers.DueAsync(null, ct);
     }
 
     internal async Task<Result> RecoverAsync(WhatsAppPendingFlowCapture pending, WhatsAppFlowSession session, CancellationToken ct)

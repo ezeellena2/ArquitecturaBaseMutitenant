@@ -50,7 +50,7 @@ internal sealed partial class WhatsAppFlowReplyService(
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
 
                 var claimed = await claimWriter.WriteClaimAsync(claim, organizationId, inbound, completion, c);
-                if (claimed is { IsSuccess: true, Value.IsClosed: true }) await completion.ReleaseAsync(claim.MessageId, c);
+                if (claimed is { IsSuccess: true, Value.IsClosed: true }) await completion.ReleaseAsync(claim.MessageId, clock.GetUtcNow().UtcDateTime, c);
                 return claimed;
             }, CommitPolicy.OnSuccess, ct);
         });
@@ -99,7 +99,7 @@ internal sealed partial class WhatsAppFlowReplyService(
                     return WhatsAppErrors.LeaseExpired;
                 }
 
-                await completion.ReleaseAsync(message.Id, c);
+                await completion.ReleaseAsync(message.Id, nowUtc, c);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
 
@@ -125,7 +125,7 @@ internal sealed partial class WhatsAppFlowReplyService(
             var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 var exhausted = await retries.WriteAsync(claim, error, c);
-                if (exhausted is { IsSuccess: true, Value: true } && claim.OrganizationId is not null) await completion.ReleaseAsync(claim.MessageId, c);
+                if (exhausted is { IsSuccess: true, Value: true } && claim.OrganizationId is not null) await completion.ReleaseAsync(claim.MessageId, clock.GetUtcNow().UtcDateTime, c);
                 return exhausted;
             }, CommitPolicy.OnSuccess, ct);
 

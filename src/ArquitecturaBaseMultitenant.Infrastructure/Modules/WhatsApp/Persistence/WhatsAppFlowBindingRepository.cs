@@ -110,21 +110,26 @@ internal sealed class WhatsAppFlowBindingRepository(
             && !seen.Contains(row.Id), ct);
     }
 
-    public async Task<bool> LockAnsweredAsync(Guid channelId, string waId, DateTime occurredAtUtc, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> LockWaitingForReplyAsync(Guid channelId, string waId, DateTime occurredAtUtc, DateTime dueUtc, CancellationToken ct)
     {
         var tenantId = RequireTenant();
         // Sin mirar el estado del vínculo ni el del envío: el primero puede estar marcándose en otra transacción que todavía no confirmó, y
-        // el segundo ya lo cambió esta. Con el bloqueo, PostgreSQL devuelve el estado confirmado.
-        var states = await context.Database.SqlQuery<string?>($"""
-            SELECT b."DeprecationState" AS "Value" FROM tenant."WhatsAppFlowBindings" b
+        // el segundo ya lo cambió esta. Con el bloqueo, PostgreSQL devuelve lo confirmado.
+        var answered = await context.Set<WhatsAppFlowBinding>().FromSqlInterpolated($"""
+            SELECT b.* FROM tenant."WhatsAppFlowBindings" b
             WHERE b."TenantId" = {tenantId} AND b."Id" IN (
                 SELECT s."BindingId" FROM tenant."WhatsAppFlowSessions" s
                 JOIN tenant."WhatsAppChats" c ON c."TenantId" = s."TenantId" AND c."Id" = s."ConversationId"
                 WHERE s."TenantId" = {tenantId} AND c."ChannelId" = {channelId} AND c."WaId" = {waId} AND s."ExpiresAtUtc" >= {occurredAtUtc})
             ORDER BY b."Id"
             FOR SHARE OF b
-            """).ToArrayAsync(ct);
-        return states.Any(state => state is nameof(WhatsAppFlowDeprecationState.Pending) or nameof(WhatsAppFlowDeprecationState.Uncertain));
+            """).AsNoTracking().Select(binding => new { binding.Id, binding.DeprecationState, binding.DeprecationNextCheckAtUtc }).ToListAsync(ct);
+        Guid[] waiting = [.. answered.Where(binding => binding.DeprecationState is WhatsAppFlowDeprecationState.Pending or WhatsAppFlowDeprecationState.Uncertain
+            && binding.DeprecationNextCheckAtUtc <= dueUtc).Select(binding => binding.Id)];
+        // Quienes cierran las últimas respuestas de una versión pasan de a uno: el que sigue ve lo que cerró el anterior.
+        if (waiting.Length > 0)
+            await context.AcquireAdvisoryLocksAsync([.. waiting.Select(id => AdvisoryLockKeys.For(tenantId, "whatsapp-flow-retirement", id))], ct);
+        return waiting;
     }
 
     public void Add(WhatsAppFlowBinding binding)
