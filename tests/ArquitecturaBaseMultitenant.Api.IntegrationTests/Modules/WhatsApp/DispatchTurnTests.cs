@@ -14,7 +14,7 @@ public sealed partial class DispatchCutoverTests
     public async Task A_concurrent_turn_survives_the_first_producers_rollback_without_a_rescue()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);

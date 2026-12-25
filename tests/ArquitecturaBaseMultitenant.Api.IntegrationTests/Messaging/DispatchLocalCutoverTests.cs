@@ -55,7 +55,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Historical_work_blocks_startup_until_the_previous_version_finishes_draining()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         var catalog = app.Services.GetRequiredService<QueuedMessageCatalog>();
         await using var db = new NpgsqlConnection(app.AdminConnectionString);

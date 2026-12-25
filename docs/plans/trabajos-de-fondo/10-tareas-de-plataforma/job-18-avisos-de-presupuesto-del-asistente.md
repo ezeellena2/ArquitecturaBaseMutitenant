@@ -8,16 +8,17 @@ _Fecha de origen · 2026-12-18_
 
 ## Defectos actuales
 
-Están en el código y siguen pendientes. Se corrigen con el barrido activo, antes del corte.
+Los cuatro que listaba esta ficha y KAN-826 ya están corregidos en el código, con el barrido activo.
 
-| Defecto | Hoy |
+| Defecto | Cómo quedó |
 |---|---|
-| Meses cerrados | `AssistantBudgetNotifier.EnqueueAsync` toma el vencimiento solo de la vigencia del Outbox. Una alerta de un mes cerrado sin destinatarios se envía cuando aparece uno, con un tope ya vencido. `AssistantBudgetOutboxTests` hoy encola un mes cerrado y hay que invertir esa prueba. |
-| Pendientes eternos | `AssistantBudgetAlertRepository.ListPendingAsync` lista todas las alertas sin encolar, sin página, sin límite de mes y sin índice parcial. Las relee 144 veces por día y nunca bajan. Una excepción en una alerta corta el recorrido de las demás. |
-| Un solo sello | `AssistantBudgetAlert` tiene un único `EnqueuedAtUtc`, sin registro por destino ni ID del correo. |
-| Destino y ámbito | El envío del Outbox no revalida módulo, correo verificado ni membresía antes de despachar. Verificar al implementar si el reintento desde el job encola sin `TenantId`. |
+| Meses cerrados | `AssistantBudgetNotifier.EnqueueAsync` vence la alerta de un mes terminado con `ExpiredAtUtc`, sin enviarla, y acorta la vigencia del correo al fin del mes. Lo prueban `AssistantBudgetOutboxTests` y `AssistantBudgetOutboxValidityTests`. |
+| Pendientes eternos | `AssistantBudgetAlertRepository.ListPendingAsync` pagina de a 100 y deja afuera lo encolado y lo vencido, con un índice parcial. `AssistantBudgetAlertJob` abre un alcance por alerta: la que falla no frena a las demás. |
+| Un solo sello | `AssistantBudgetDelivery` guarda cada entrega con su alerta, el ID del correo, el HMAC del destino y el resultado final. `AssistantBudgetDeliveryPolicy` lo consolida como observador del Outbox y, si el proceso cae antes, al purgarlo el job 1. |
+| Destino y ámbito | Antes de despachar, `EmailChannelSender` vuelve a mirar con `AssistantBudgetDeliveryPolicy` el mes, la organización, el módulo y el destinatario. Si ya no corresponde, cancela el correo sin reintento. El reintento encola con la organización del mes. |
+| Módulo apagado (KAN-826) | `AssistantBudgetAlertNoticeBuilder.BuildAsync` no arma el aviso de una organización con el Asistente apagado o vencido. La alerta queda pendiente y sale una sola vez si lo recupera en el mismo mes. |
 
-Ticket relacionado: KAN-826, una alerta pendiente puede salir después de apagar el Asistente.
+Con esto ya están hechos la revalidación, el ámbito, el vencimiento y la conciliación histórica del paso 2, y el registro por entrega del paso 3. Hasta el corte, el barrido relee cada diez minutos las alertas del mes en curso que siguen sin destinatario o con el módulo apagado. Tampoco hay todavía una revisión visible de los inciertos y agotados.
 
 ## Pasos
 

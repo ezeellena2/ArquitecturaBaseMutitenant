@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -56,8 +57,8 @@ internal sealed class SharedRabbit(string name, RabbitMqDispatchSettings setting
         var options = new RabbitMqDispatchSettings
         {
             Origin = "local",
-            Publisher = Role("file_publisher", PublisherPassword),
-            Receiver = Role("file_receiver", ReceiverPassword),
+            Publisher = Role(app, "file_publisher", PublisherPassword),
+            Receiver = Role(app, "file_receiver", ReceiverPassword),
             Broker = new ConnectionFactory
             {
                 HostName = server.Hostname,
@@ -81,13 +82,28 @@ internal sealed class SharedRabbit(string name, RabbitMqDispatchSettings setting
             """, db);
         await activate.ExecuteNonQueryAsync(ct);
         return new SharedRabbit(vhost, options, families);
-
-        string Role(string role, string password) => new NpgsqlConnectionStringBuilder(app.RuntimeConnectionString)
-        {
-            Username = role,
-            Password = password
-        }.ConnectionString;
     }
+
+    /// <summary>
+    /// Los dos roles del transporte en el servidor de la fábrica, sin ningún permiso en su base. Son del servidor y tienen una
+    /// sola clave por corrida: así una prueba que arma sus propios permisos también puede usar el PostgreSQL compartido.
+    /// </summary>
+    internal static async Task<(string Publisher, string Receiver)> EnsureRolesAsync(ApiFactory app, CancellationToken ct)
+    {
+        await using var server = new NpgsqlConnection(app.BootstrapConnectionString);
+        await server.OpenAsync(ct);
+        await using var tx = await server.BeginTransactionAsync(ct);
+        // El mismo bloqueo que toma DispatchDevelopment: otra fábrica puede estar preparando los roles a la vez.
+        await using var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('dispatch:setup',0))", server);
+        await gate.ExecuteNonQueryAsync(ct);
+        await DatabaseBootstrapExtensions.EnsureRoleAsync(server, "file_publisher", PublisherPassword, ct);
+        await DatabaseBootstrapExtensions.EnsureRoleAsync(server, "file_receiver", ReceiverPassword, ct);
+        await tx.CommitAsync(ct);
+        return (Role(app, "file_publisher", PublisherPassword), Role(app, "file_receiver", ReceiverPassword));
+    }
+
+    private static string Role(ApiFactory app, string role, string password) =>
+        new NpgsqlConnectionStringBuilder(app.RuntimeConnectionString) { Username = role, Password = password }.ConnectionString;
 
     internal IReadOnlyDictionary<string, string?> Configuration { get; } = new Dictionary<string, string?>
     {

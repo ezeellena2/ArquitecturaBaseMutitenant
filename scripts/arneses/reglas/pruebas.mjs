@@ -16,6 +16,8 @@ export function revisarPruebas(archivo,codigo,buscar,marcar) {
     'Esperá una señal del escenario con cancelación. Un tiempo fijo puede fallar con otra carga.',true);
   buscar(/\bDateTime(?:Offset)?\s*\.\s*(?:UtcNow|Now|Today)\b/g,'tests',
     'Si el resultado depende del instante, fijá el reloj con FakeTimeProvider.',true);
+  buscar(/\bAssert\s*\.\s*Equal\s*\([^;]*\bConsumerCountAsync\s*\(/g,'tests',
+    'El broker agrega o saca al consumidor un instante después. Esperá la cuenta por su condición y con un tope.',true);
   // Limitá el aviso a llamadas esperadas directamente. Una expresión de Hangfire o
   // una llamada que prueba argumentos inválidos puede tener un token vacío deliberado.
   buscar(/\bawait\s+(?!Assert\b)[\w.]+\s*\([^;()]*\bCancellationToken\s*\.\s*None\b/g,'tests',

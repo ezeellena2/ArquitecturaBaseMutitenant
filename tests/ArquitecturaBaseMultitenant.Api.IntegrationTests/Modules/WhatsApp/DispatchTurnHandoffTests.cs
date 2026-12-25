@@ -23,7 +23,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Turn_handoff_rolls_back_and_an_interrupted_final_attempt_gets_one_bounded_recovery()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         var probe = new HandoffProbe();
         await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -133,7 +133,7 @@ public sealed partial class DispatchCutoverTests
     public async Task A_turn_releases_and_replaces_only_its_own_lane_while_a_producer_is_waiting()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var db = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(db, ct);
