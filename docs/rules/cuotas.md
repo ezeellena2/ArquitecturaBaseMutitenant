@@ -29,6 +29,7 @@
 | Consultas a Meta de Formularios | `Forms:MetaCalls:PerOrganizationPerMinute`, en la base | [Formularios](../features/formularios.md) |
 
 - `IWindowQuotaCounter` admite todos los cubos o rechaza el lote en la unidad de trabajo que guarda el pedido; si el pedido vence antes de llegar al proveedor, devuelve la reserva en una sola transacción. Las ventanas civiles salen de `WindowQuotaWindowResolver`, con la zona vigente al reservar.
+- **En `IWindowQuotaCounter`, cambiar la zona de la organización no habilita más pedidos que el cupo:** cada reserva suma a su cubo lo gastado por el mismo sujeto en los otros días civiles que todavía no terminaron, con un turno por sujeto para dos copias que vean zonas distintas. `WindowQuotaCounterIntegrationTests` lo prueba. El cupo diario de IA no usa este contador: al cambiar la zona abre otro día con el cupo entero ([pendiente](../plans/trabajos-de-fondo/10-tareas-de-plataforma/job-07-limpieza-de-contadores-vencidos.md)).
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
