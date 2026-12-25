@@ -335,6 +335,87 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
     }
 
     [Fact]
+    public async Task A_batch_cut_in_the_middle_keeps_what_it_already_deleted_and_the_next_attempt_takes_only_the_rest()
+    {
+        var store = new TestStore();
+        await using var host = CreateHost(store, new TestQueue());
+        var organization = NewOrganization("Lote cortado");
+        var files = CreateFiles(store, organization.Id, StoredFileCleanupPolicy.BatchSize);
+        var active = Assert.Single(CreateFiles(store, organization.Id, 1));
+        var ids = await AddAsync(host.Services, organization, files);
+        await AddAsync(host.Services, organization, [active], isNew: false);
+        await MarkAsync(host.Services, organization.Id, ids, NowUtc(host.Services).AddHours(-2));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var access = services.GetRequiredService<ITenantScope>().Enter(organization.Id);
+        var consumer = services.GetRequiredService<IQueuedMessageConsumer<DeleteStoredFiles>>();
+
+        // Dos borrados por archivo. Falla el original del tercero y el plazo vence en la miniatura del número 41.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var calls = 0;
+        store.BeforeDelete = () =>
+        {
+            calls++;
+            if (calls == 5) throw new IOException("Test storage failure.");
+            if (calls == 81) stop.Cancel();
+        };
+        var cut = await Record.ExceptionAsync(() => consumer.ConsumeAsync(new(organization.Id, ids), stop.Token));
+
+        var pending = files.Where(file => store.Objects.Contains(file.StorageKey) || store.Objects.Contains(file.ThumbnailKey!));
+        var left = await StoredKeysAsync(services, ids);
+        Assert.Equal(StoredFileCleanupPolicy.BatchSize - 39, left.Length);
+        Assert.Equal(pending.Select(file => file.StorageKey).Order(StringComparer.Ordinal), left.Order(StringComparer.Ordinal));
+        // Sale la primera falla. El ejecutor la trata como vencida porque su token está cancelado.
+        Assert.IsType<IOException>(cut);
+
+        calls = 0;
+        store.BeforeDelete = () => calls++;
+        Assert.True((await consumer.ConsumeAsync(new(organization.Id, ids), Ct)).IsSuccess);
+        Assert.Equal(left.Length * 2, calls);
+        Assert.Empty(await StoredKeysAsync(services, ids));
+        Assert.Equal(new[] { active.StorageKey, active.ThumbnailKey! }.Order(), store.Objects.Order());
+    }
+
+    [Fact]
+    public async Task A_crash_before_confirming_a_batch_leaves_its_rows_and_the_next_delivery_finishes_it()
+    {
+        var store = new TestStore();
+        await using var host = CreateHost(store, new TestQueue());
+        await using var crashing = CreateHost(store, new TestQueue(),
+            configure: services => FailingCommitUnitOfWork.Replace(services, new CommitFailureProbe()));
+        var organization = NewOrganization("Caída antes de confirmar");
+        var files = CreateFiles(store, organization.Id, StoredFileCleanupPolicy.BatchSize);
+        var active = Assert.Single(CreateFiles(store, organization.Id, 1));
+        var ids = await AddAsync(host.Services, organization, files);
+        var activeId = Assert.Single(await AddAsync(host.Services, organization, [active], isNew: false));
+        await MarkAsync(host.Services, organization.Id, ids, NowUtc(host.Services).AddHours(-2));
+
+        await Assert.ThrowsAsync<ExpectedCommitFailure>(() => DeliverAsync(crashing.Services));
+        Assert.Equal(new[] { active.StorageKey, active.ThumbnailKey! }.Order(), store.Objects.Order());
+        Assert.Equal(ids.Length, await CountAsync(ids));
+
+        await DeliverAsync(host.Services);
+        Assert.Equal(0, await CountAsync(ids));
+        Assert.Equal(1, await CountAsync([activeId]));
+
+        async Task DeliverAsync(IServiceProvider root)
+        {
+            await using var scope = root.CreateAsyncScope();
+            using var access = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organization.Id);
+            var consumer = scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<DeleteStoredFiles>>();
+            Assert.True((await consumer.ConsumeAsync(new(organization.Id, ids), Ct)).IsSuccess);
+        }
+
+        async Task<int> CountAsync(Guid[] wanted)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var access = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organization.Id);
+            return (await StoredKeysAsync(scope.ServiceProvider, wanted)).Length;
+        }
+    }
+
+    [Fact]
     public async Task The_rescue_opens_a_unit_of_work_only_for_the_owners_with_something_due()
     {
         // Base propia: lo que otras pruebas dejan liberado también vence.
@@ -416,6 +497,10 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
     private static DateTime NowUtc(IServiceProvider services) => services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
+    private static Task<string[]> StoredKeysAsync(IServiceProvider services, Guid[] ids) =>
+        services.GetRequiredService<ApplicationDbContext>().Set<StoredFile>().AsNoTracking()
+            .Where(file => ids.Contains(file.Id)).Select(file => file.StorageKey).ToArrayAsync(Ct);
+
     private static async Task RunSafetyNetAsync(IServiceProvider root)
     {
         await using var scope = root.CreateAsyncScope();
@@ -457,7 +542,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         return key;
     }
 
-    private static async Task<Guid[]> AddAsync(IServiceProvider root, Tenant? tenant, IReadOnlyList<VerifiedFile> files)
+    private static async Task<Guid[]> AddAsync(IServiceProvider root, Tenant? tenant, IReadOnlyList<VerifiedFile> files, bool isNew = true)
     {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -466,7 +551,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         var db = services.GetRequiredService<ApplicationDbContext>();
         var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            if (tenant is not null) db.Tenants.Add(tenant);
+            if (tenant is not null && isNew) db.Tenants.Add(tenant);
             return Task.FromResult(Result.Success(files.Select(file => writer.Add(file).Id).ToArray()));
         }, CommitPolicy.OnSuccess, Ct);
         return result.Value;
@@ -556,6 +641,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         public HashSet<string> Objects { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Confirmed { get; } = new(StringComparer.Ordinal);
         public string? FailOnDelete { get; set; }
+        public Action? BeforeDelete { get; set; }
         public IReadOnlyList<UnconfirmedFile[]> Pages { get; set; } = [];
         public DateTime CutoffUtc { get; private set; }
         public int PagesRead { get; private set; }
@@ -568,6 +654,8 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
         public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         {
+            BeforeDelete?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             if (storageKey == FailOnDelete) throw new IOException("Test storage failure.");
             Objects.Remove(storageKey);
             return Task.CompletedTask;

@@ -18,4 +18,7 @@ public static class StoredFileCleanupPolicy
 
     public static readonly TimeSpan JournalGrace = TimeSpan.FromHours(24);
     public static readonly TimeSpan ReleasedGrace = TimeSpan.FromHours(1);
+
+    /// <summary>Lo que tiene un lote cortado para guardar lo que ya borró, cuando su plazo venció o la copia se apaga.</summary>
+    public static readonly TimeSpan ProgressGrace = TimeSpan.FromSeconds(5);
 }
