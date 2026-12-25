@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -71,7 +72,7 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
             builder.ConfigureTestServices(services => WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta)));
         var binding = await SeedFlowBindingAsync(host, tenant, phoneNumberId);
         forms.Retired.Add(binding.VersionId);
-        await RunDeprecationAsync(deprecationHost);
+        await RunDeprecationAsync(deprecationHost, tenant);
         Assert.DoesNotContain(meta.Deprecations, call => call.MetaFlowId == binding.MetaFlowId);
         Assert.Null((await ReadBindingAsync(host, tenant, binding.Id)).DeprecationState);
 
@@ -100,7 +101,7 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
 
         // Prendido otra vez, se ve igual, y el worker depreca el Flow que quedó pendiente.
         await TurnAsync(platform, tenant, true, version);
-        await RunDeprecationAsync(deprecationHost);
+        await RunDeprecationAsync(deprecationHost, tenant);
         Assert.Single(meta.Deprecations, call => call.MetaFlowId == binding.MetaFlowId);
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await ReadBindingAsync(host, tenant, binding.Id)).DeprecationState);
         var after = await ViewAsync(client, kept.Id);
@@ -134,8 +135,11 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         return binding!;
     }
 
-    private static Task RunDeprecationAsync(WebApplicationFactory<Program> host) =>
-        WhatsAppFlowDeprecationTests.Job(host.Services, host.Services.GetRequiredService<TimeProvider>()).RunOnceAsync(Ct);
+    private static async Task RunDeprecationAsync(WebApplicationFactory<Program> host, Guid tenant)
+    {
+        await FlowRetirementWorld.ConsumeAsync(host, new(tenant));
+        await FlowRetirementWorld.ConsumeAsync(host, new(tenant, WhatsAppFlowDeprecationSignal.Due));
+    }
 
     private static async Task<WhatsAppFlowBinding> ReadBindingAsync(WebApplicationFactory<Program> host, Guid tenant, Guid bindingId)
     {

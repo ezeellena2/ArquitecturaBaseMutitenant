@@ -3,11 +3,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -16,17 +14,12 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -66,7 +59,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         var replyId = await env.SeedQueuedReplyAsync(channel, queuedSession.Phone, occurredAtUtc: nowUtc.AddHours(-1).AddMinutes(-2));
         await env.SeedSessionAsync(channel, claimed, nowUtc.AddHours(-3), nowUtc.AddHours(-1), attachResponse: true);
 
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var marked = await env.ReadBindingAsync(live.Id);
         Assert.Equal(WhatsAppFlowDeprecationState.Pending, marked.DeprecationState);
         // En uso no se vuelve a mirar hasta que su formulario cambie.
@@ -123,7 +116,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
 
         var retirement = Assert.Single(await env.RetirementAsync([binding.VersionId]));
         Assert.Equal(0, retirement.OpenSends);
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
         Assert.NotNull(work);
         Assert.Equal(binding.Id, work.BindingId);
@@ -147,7 +140,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         // Una sesión vigente en la WABA A no frena el Flow de la WABA B.
         await env.SeedSessionAsync(accountA, bindingA, env.NowUtc.AddMinutes(-5), env.NowUtc.AddHours(1));
 
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var works = new List<WhatsAppFlowDeprecationWork>();
         while ((await env.RunAsync(service => service.ReserveAsync(Ct))).Value is { } work)
         {
@@ -181,7 +174,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         var binding = await env.SeedBindingAsync(oldest.WabaId, "770101");
         env.Forms.Retired.Add(binding.VersionId);
 
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
         Assert.NotNull(work);
         Assert.True((await env.RunAsync(service => service.DeprecateAsync(work, Ct))).IsSuccess);
@@ -202,7 +195,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         env.Forms.Retired.Add(binding.VersionId);
         env.Meta.DeprecateOutcome = WhatsAppFlowDeprecationOutcome.Uncertain;
 
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var first = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
         Assert.NotNull(first);
         Assert.True((await env.RunAsync(service => service.DeprecateAsync(first, Ct))).IsSuccess);
@@ -247,7 +240,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         var binding = await env.SeedBindingAsync(channel.WabaId, "660101");
         env.Forms.Retired.Add(binding.VersionId);
         env.Meta.DeprecateOutcome = WhatsAppFlowDeprecationOutcome.Uncertain;
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         Assert.True((await env.RunAsync(async service => await service.DeprecateAsync((await service.ReserveAsync(Ct)).Value!, Ct))).IsSuccess);
 
         env.Clock.Advance(TimeSpan.FromMinutes(5));
@@ -268,7 +261,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         var channel = await env.ConnectAsync("token-a");
         var binding = await env.SeedBindingAsync(channel.WabaId, "660201");
         env.Forms.Retired.Add(binding.VersionId);
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
         Assert.NotNull(work);
         env.Meta.NeverAnswers = true;
@@ -302,7 +295,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         Assert.True((await env.RunAsync(service => service.ResolveAsync(publicationId, published: false, Ct))).IsSuccess);
         env.Forms.Retired.Add(versionId);
 
-        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(env.OrganizationId, Ct))).IsSuccess);
         Assert.Null(await env.FindSendableBindingAsync(versionId, accountA.WabaId));
         Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, (await env.ReadBindingAsync(stillDraft.Id)).DeprecationState);
         Assert.Equal(StructuredDeprecationState.Uncertain, Assert.Single(await env.RetirementAsync([versionId])).State);
@@ -366,7 +359,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task The_worker_deprecates_once_the_last_send_expires()
+    public async Task Its_signals_deprecate_a_flow_once_the_last_send_expires()
     {
         var env = await StageAsync("WA Deprecar worker reloj");
         var channel = await env.ConnectAsync("token-a");
@@ -376,16 +369,16 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         await env.SeedSessionAsync(channel, binding, env.NowUtc.AddMinutes(-10), expiresAtUtc);
 
         // La sesión vigente frena la deprecación hasta su vencimiento, también un minuto antes.
-        await env.RunWorkerAsync();
+        await env.RunSignalsAsync();
         var waiting = await env.ReadBindingAsync(binding.Id);
         Assert.Equal(WhatsAppFlowDeprecationState.Pending, waiting.DeprecationState);
         Assert.Equal(expiresAtUtc, waiting.DeprecationNextCheckAtUtc);
         env.Clock.Advance(TimeSpan.FromMinutes(59));
-        await env.RunWorkerAsync();
+        await env.RunSignalsAsync();
         Assert.Equal(0, env.DeprecationsOf(binding));
 
         env.Clock.Advance(TimeSpan.FromMinutes(2));
-        await env.RunWorkerAsync();
+        await env.RunSignalsAsync();
 
         Assert.Equal(1, env.DeprecationsOf(binding));
         var deprecated = await env.ReadBindingAsync(binding.Id);
@@ -407,9 +400,10 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
             bindings.Add(binding);
         }
 
-        // Meta se cae con la primera de las dos que llega: esa organización corta su vuelta y la otra sigue.
+        // Meta se cae con la primera: su señal falla, para que la cola la repita, y la de la otra organización sigue.
         first.Meta.FailFirstOf([.. bindings.Select(binding => binding.MetaFlowId!)]);
-        await first.RunWorkerAsync();
+        await Assert.ThrowsAnyAsync<Exception>(first.RunSignalsAsync);
+        await second.RunSignalsAsync();
 
         Assert.All(bindings, binding => Assert.Equal(1, first.DeprecationsOf(binding)));
         var states = new[] { await first.ReadBindingAsync(bindings[0].Id), await second.ReadBindingAsync(bindings[1].Id) };
@@ -418,7 +412,7 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Two_workers_at_once_call_Meta_a_single_time()
+    public async Task Two_signals_at_once_call_Meta_a_single_time()
     {
         var env = await StageAsync("WA Deprecar dos workers");
         var channel = await env.ConnectAsync("token-a");
@@ -426,42 +420,9 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         env.Forms.Retired.Add(binding.VersionId);
         env.Meta.Delay = TimeSpan.FromMilliseconds(300);
 
-        await Task.WhenAll(env.RunWorkerAsync(), env.RunWorkerAsync());
+        await Task.WhenAll(env.RunSignalsAsync(), env.RunSignalsAsync());
 
         Assert.Equal(1, env.DeprecationsOf(binding));
-        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(binding.Id)).DeprecationState);
-    }
-
-    [Fact]
-    public async Task A_copy_whose_ring_does_not_match_takes_nothing()
-    {
-        // Copia de AiKeyRingWhatsAppInboundTests (0064 §11): una base propia, porque el control del anillo es de la instalación.
-        await using var isolated = new ApiFactory();
-        await isolated.InitializeAsync();
-        var env = await StageAsync(isolated, "WA Deprecar anillo");
-        await using (var scope = env.Host.Services.CreateAsyncScope())
-        {
-            var checkedRing = await scope.ServiceProvider.GetRequiredService<IAiKeyRingControlService>().CheckAsync(Ct);
-            Assert.True(checkedRing.IsSuccess);
-            Assert.Empty(checkedRing.Value);
-        }
-
-        var channel = await env.ConnectAsync("token-a");
-        var binding = await env.SeedBindingAsync(channel.WabaId, "400001");
-        env.Forms.Retired.Add(binding.VersionId);
-        await using var other = env.Host.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddDataProtection().SetApplicationName("OtraInstalacion")));
-        Assert.False(await other.Services.GetRequiredService<AiKeyRingReadiness>().MatchesAsync(Ct));
-
-        await env.RunIterationAsync(other);
-
-        Assert.Empty(env.Meta.Deprecations);
-        var untouched = await env.ReadBindingAsync(binding.Id);
-        Assert.Null(untouched.DeprecationState);
-        Assert.Null(untouched.DeprecationNextCheckAtUtc);
-
-        await env.RunIterationAsync(env.Host);
-        Assert.Equal(binding.MetaFlowId, Assert.Single(env.Meta.Deprecations).MetaFlowId);
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(binding.Id)).DeprecationState);
     }
 
@@ -501,14 +462,6 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         services.RemoveAll<IWhatsAppFlowClient>();
         services.AddSingleton<IWhatsAppFlowClient>(meta);
     }
-
-    /// <summary>El trabajo programado de una copia, con sus servicios y su anillo, procesando en segundo plano.</summary>
-    internal static WhatsAppFlowDeprecationJob Job(IServiceProvider services, TimeProvider clock) =>
-        new(services.GetRequiredService<IServiceScopeFactory>(),
-            services.GetRequiredService<TenantJobRunner>(),
-            Options.Create(new WhatsAppOptions { ProcessInboundInBackground = true }),
-            services.GetServices<IKeyRingReadiness>(),
-            clock);
 
     /// <summary>Un binding publicado en Meta, con un id de Flow único en toda la base.</summary>
     internal static WhatsAppFlowBinding PublishedBinding(string wabaId, string metaFlowId, DateTime nowUtc, Guid? versionId = null,
@@ -648,11 +601,12 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
                 """, Ct);
         }
 
-        /// <summary>Una vuelta del trabajo sin la guarda del anillo, como la corren las pruebas.</summary>
-        public Task RunWorkerAsync() => Job(host.Services, clock).RunOnceAsync(Ct);
-
-        /// <summary>La ejecución programada en esa copia, con la guarda del anillo.</summary>
-        public Task RunIterationAsync(WebApplicationFactory<Program> copy) => Job(copy.Services, clock).RunAsync(Ct);
+        /// <summary>Lo que hacen las señales de la organización, una detrás de la otra: mirar qué ya no se usa y retirar lo vencido.</summary>
+        public async Task RunSignalsAsync()
+        {
+            await FlowRetirementWorld.ConsumeAsync(host, new(organizationId));
+            await FlowRetirementWorld.ConsumeAsync(host, new(organizationId, WhatsAppFlowDeprecationSignal.Due));
+        }
 
         /// <summary>Las veces que Meta recibió el pedido de deprecar ese Flow; los de otras organizaciones de la base no cuentan.</summary>
         public int DeprecationsOf(WhatsAppFlowBinding binding) => meta.Deprecations.Count(call => call.MetaFlowId == binding.MetaFlowId);
@@ -835,8 +789,8 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
 /// <summary>Las fases como las llama una prueba que mira un paso suelto: la primera página, y un turno sin haber mirado nada antes.</summary>
 internal static class FlowDeprecationPhases
 {
-    internal static async Task<Result> MarkRetiredAsync(this IWhatsAppFlowDeprecationService service, CancellationToken ct) =>
-        await service.MarkRetiredAsync(after: null, ct);
+    internal static Task<Result> MarkRetiredAsync(this IWhatsAppFlowDeprecationService service, Guid organizationId, CancellationToken ct) =>
+        service.ReviewAsync(new CheckWhatsAppFlowDeprecation(organizationId), ct);
 
     internal static Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(this IWhatsAppFlowDeprecationService service, CancellationToken ct) =>
         service.ReserveAsync(new HashSet<Guid>(), ct);

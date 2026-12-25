@@ -168,10 +168,6 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         await context.Database.SqlQuery<Guid>(
             $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_broadcast_work({nowUtc}) AS id""").ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueFlowDeprecationsAsync(DateTime nowUtc, CancellationToken ct) =>
-        await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_due_flow_deprecations({nowUtc}) AS id""").ToArrayAsync(ct);
-
     public Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct) =>
         Active().AnyAsync(value => value.PhoneNumberId == phoneNumberId, ct);
 

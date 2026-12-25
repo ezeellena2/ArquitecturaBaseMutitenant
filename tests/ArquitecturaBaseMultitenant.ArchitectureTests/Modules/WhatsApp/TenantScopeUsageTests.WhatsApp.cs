@@ -30,8 +30,6 @@ public sealed partial class TenantScopeUsageTests
         // KAN-669 (ADR 0080 §4): reencola el turno de descargas perdido, solo en las organizaciones que descubre con vencidos.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppChatMediaRescueJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppCloudClient");
-        // E17: depreca los Flows retirados de cada organización, sin ExecutionActor.
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowDeprecationJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowSessionCleanupJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTemplateSyncJob");
         // KAN-705 y KAN-706 (ADR 0080 §4): reencola los turnos perdidos del asistente, de las transcripciones y de las copias

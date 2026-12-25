@@ -100,7 +100,6 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando, en organizaciones activas y Plataforma | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
-| `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |

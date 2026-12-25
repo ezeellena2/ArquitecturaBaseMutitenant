@@ -38,18 +38,6 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     private const int RetirementPage = 200;
     private const int ReserveCandidates = 20;
 
-    public Task<Result<Guid?>> MarkRetiredAsync(Guid? after, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<Guid?>(logger, clock, "MarkWhatsAppFlowsRetired", async () =>
-        {
-            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success<Guid?>(null);
-            var page = await ReadOrganizationAsync(after, cancellationToken);
-            return await unitOfWork.ExecuteInTransactionAsync<Result<Guid?>>(async ct =>
-            {
-                if ((await MarkAsync(page, ct)).Marked) await triggers.DueAsync(null, ct);
-                return Result.Success(page.Next);
-            }, CommitPolicy.OnSuccess, cancellationToken);
-        });
-
     public Task<Result> ReviewAsync(CheckWhatsAppFlowDeprecation signal, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "ReviewWhatsAppFlowRetirement", async () =>
         {

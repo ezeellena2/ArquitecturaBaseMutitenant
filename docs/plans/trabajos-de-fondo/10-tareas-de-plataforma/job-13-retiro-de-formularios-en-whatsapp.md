@@ -2,9 +2,9 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** en curso · El retiro avanza por señales de RabbitMQ y el barrido queda de respaldo. Falta el corte. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
+**Estado:** pendiente · Falta borrar una función en el próximo despliegue y comprobarlo en destino. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
 
-`whatsapp.flow-deprecation` recorre cada 15 minutos los Flows que ya no se usan. Desde el 25/12/2026 cada espera tiene su propia señal y ese recorrido no hace falta para avanzar: [cómo funciona](../../../features/whatsapp-flows.md#formularios-por-whatsapp). La limpieza de sesiones conserva su calendario ([job 14](job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md)).
+**Retirado el 25/12/2026.** El barrido de `whatsapp.flow-deprecation` cada 15 minutos salió del calendario. Volvía a preguntar por todos los formularios publicados, aunque siguieran en uso. Ahora cada espera tiene su propia señal: [cómo funciona](../../../features/whatsapp-flows.md#formularios-por-whatsapp). La limpieza de sesiones conserva su calendario ([job 14](job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md)).
 
 ## Quién retoma cada espera
 
@@ -12,14 +12,15 @@ _Fecha de origen · 2026-12-18_
 |---|---|
 | Cambió un formulario: una versión reemplazada, una publicación que falló o se descartó, una baja o un borrado | La señal de ese formulario, en la transacción del cambio. Revisa solo sus versiones. |
 | Alguien todavía lo puede contestar | Una señal para el último vencimiento, no una por destinatario. |
-| Venció, y una respuesta que llegó a tiempo sigue en la cola | Quien cierra esa respuesta: guardada, rechazada, agotada, sin reconocer o de una cuenta que se borró. Mientras tanto no se agenda nada. |
+| Venció, y una respuesta que llegó a tiempo sigue en la cola | Quien cierra la última de esas respuestas: guardada, rechazada, agotada, sin reconocer o de una cuenta que se borró. Mientras tanto no se agenda nada. |
 | Meta lo rechazó o no se sabe si salió | Una señal para la fecha del próximo intento. |
 | La copia se cayó con el turno tomado | Una señal para el fin de la reserva. |
 | Quedan más de 200 versiones o de 20 retiros, pasó el minuto, o lo tenía tomado otra transacción | Una continuación, solo mientras quede algo identificado. |
 | WhatsApp estaba apagado en la organización | Plataforma lo prende. |
-| Venía de antes, se perdió la cola o lo dejó la versión anterior | El arranque de una copia y una segunda vuelta una hora después. |
+| Ya estaba marcado y se perdió la cola, venía de antes o lo dejó la versión anterior | El arranque de una copia y una segunda vuelta una hora después. |
+| Un cambio de formulario se perdió con la cola antes de que alguien lo mirara | El [procedimiento de recuperación](../../../despliegue/base-de-datos.md#pérdida-de-las-colas-con-publicaciones-confirmadas), que vuelve a publicar el evento guardado. Al arrancar no se distingue de una versión en uso. |
 
-**Lo prueban** `WhatsAppFlowRetirementSignalTests`, `WhatsAppFlowRetirementRaceTests`, `WhatsAppFlowRetirementRecoveryTests`, `WhatsAppFlowRetirementJourneyTests` y `WhatsAppFlowRetirementMessageTests`, con RabbitMQ real y sin ningún trabajo por reloj.
+**Lo prueban** `WhatsAppFlowRetirementSignalTests`, `WhatsAppFlowRetirementRaceTests`, `WhatsAppFlowRetirementRecoveryTests`, `WhatsAppFlowRetirementJourneyTests` y `WhatsAppFlowRetirementMessageTests`, con RabbitMQ real y sin ningún trabajo por reloj. `WhatsAppFlowRetirementLoadTests` se corre a mano: mil personas contestan justo antes del vencimiento, con dos copias y la limpieza de sesiones a la vez.
 
 ## Decisiones
 
@@ -28,8 +29,14 @@ _Fecha de origen · 2026-12-18_
 - **Al arrancar reparte la misma copia.** La versión anterior no sabe leer una señal sin organización, así que la única es la de una hora después.
 - **`messaging.route_message` sigue sin clave de efecto ni revisión.** Cada señal vuelve a mirar las filas con su bloqueo: una repetida o vieja no hace nada. Las difusiones la siguen necesitando (J12.4).
 
+## Un retiro trabado
+
+- **Meta no lo confirma o lo rechaza.** Queda «No se pudo deprecar en WhatsApp», que ya se ve en el detalle del formulario. No frena nada: a una versión retirada no se le puede mandar un envío nuevo.
+- **La señal falla durante un día entero.** Queda en `failed.whatsapp`, con su efecto en `failed` y su registro. Todavía no está decidido en qué pantalla lo ve una persona. Lo ya marcado se retoma con la próxima señal de esa organización o al arrancar una copia.
+
+**Volver atrás.** La versión anterior recorre la misma tabla y encuentra lo pendiente, también lo que espera una respuesta. La migración `WhatsAppOpenFlowDeprecationDiscovery` solo suma una función: se puede revertir cuando no quede ninguna copia nueva.
+
 ## Pendiente
 
-- **Corte.** Retirar `WhatsAppFlowDeprecationJob`, su horario, `MarkRetiredAsync` y `ListOrganizationIdsWithDueFlowDeprecationsAsync`, y pasar a señales las pruebas que hoy llaman al trabajo. La función `tenant.list_whatsapp_organizations_with_due_flow_deprecations` la lee la versión anterior: se borra un despliegue después.
-- **Carga.** 1.000 envíos y respuestas en el límite, con catálogo, ubicación y archivos y la limpieza de sesiones a la vez: una sola captura por respuesta y ningún retiro prematuro.
+- **Borrar la función vieja.** `tenant.list_whatsapp_organizations_with_due_flow_deprecations` la lee la versión anterior mientras conviven. Se borra en el despliegue siguiente.
 - **En destino.** Comprobar en I1 qué hace Meta con una respuesta mandada antes del vencimiento y procesada después del retiro, y repetir con la imagen final y dos revisiones activas lo que ya se probó en local ([I1–I2](../10-mensajeria/plan.md#escala-revisión-y-verificación)).

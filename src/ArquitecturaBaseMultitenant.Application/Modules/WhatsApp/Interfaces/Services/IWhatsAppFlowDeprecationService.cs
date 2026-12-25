@@ -13,12 +13,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 public interface IWhatsAppFlowDeprecationService
 {
     /// <summary>
-    /// Fase 1 del trabajo por reloj: marca lo que ya no se usa en una página de los vínculos de la organización y devuelve desde dónde
-    /// sigue, o <c>null</c> en la última.
-    /// </summary>
-    Task<Result<Guid?>> MarkRetiredAsync(Guid? after, CancellationToken cancellationToken);
-
-    /// <summary>
     /// Fase 1: a los vínculos sin marcar de esa página (los de un formulario o los de toda la organización) les pregunta a Forms, fuera de
     /// la UoW, si su versión ya no se usa. Los retirados pasan a «Pendiente» y los que siguen en uso quedan sin fecha. Vuelve a dejar la
     /// señal de lo que ya estaba marcado, y la de la página que sigue.
