@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -57,6 +58,15 @@ public sealed class WhatsAppTemplateAndBroadcastTests
         now.Finish(Now);
         Assert.Equal((WhatsAppBroadcastStatus.Sent, Now), (now.Status, now.SentAtUtc));
         Assert.False(now.IsDue(Now));
+    }
+
+    [Fact]
+    public void A_broadcast_name_takes_up_to_the_short_name_limit()
+    {
+        var longest = new string('a', TextLimits.ShortName);
+
+        Assert.Equal(longest, Broadcast(null, longest).Name);
+        Assert.Equal("name", Assert.Throws<ArgumentException>(() => Broadcast(null, longest + "a")).ParamName);
     }
 
     [Fact]
@@ -248,8 +258,9 @@ public sealed class WhatsAppTemplateAndBroadcastTests
         Assert.Equal((WhatsAppBroadcastStatus.Cancelled, (Guid?)null), (broadcast.Status, broadcast.PausedChannelId));
     }
 
-    private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc) => WhatsAppBroadcast.Create("Promo", Guid.CreateVersion7(), "Promo", ["20%"],
-        WhatsAppAudienceKind.AllAccepting, null, scheduledAtUtc, 2, new Money(0.12m, CurrencyCode.Create("USD").Value));
+    private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc, string name = "Promo") => WhatsAppBroadcast.Create(name,
+        Guid.CreateVersion7(), "Promo", ["20%"], WhatsAppAudienceKind.AllAccepting, null, scheduledAtUtc, 2,
+        new Money(0.12m, CurrencyCode.Create("USD").Value));
 
     [Fact]
     public void A_template_status_older_than_the_last_applied_one_changes_nothing()
