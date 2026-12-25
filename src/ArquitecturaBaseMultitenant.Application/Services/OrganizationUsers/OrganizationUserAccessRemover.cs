@@ -23,6 +23,19 @@ internal sealed class OrganizationUserAccessRemover(
     IDurableIdempotencyWriter idempotency)
 {
     /// <summary>
+    /// Las invitaciones pendientes a esos destinos, que el llamador ya bloqueó, para revocarlas. Toma antes a sus personas, como al
+    /// quitarlas: revocar una recién vencida toma la fila antes que el bloqueo de los datos de la persona, y al revés se cruzarían
+    /// (40P01). Las lee con esos bloqueos ya tomados, así ve lo que confirmó quien los tenía.
+    /// </summary>
+    internal async Task<IReadOnlyList<Invitation>> LockPendingAsync(IReadOnlyCollection<InvitationIdentity> destinations,
+        CancellationToken cancellationToken)
+    {
+        foreach (var memberId in (await invitations.ListPendingMemberIdsAsync(destinations, cancellationToken)).Order())
+            await members.LockAsync(memberId, cancellationToken);
+        return await invitations.ListPendingByDestinationsAsync(destinations, cancellationToken);
+    }
+
+    /// <summary>
     /// Revoca esas invitaciones. La que ya había vencido deja antes su vencimiento en la auditoría, con las empresas que la persona
     /// todavía tiene: todo el que cierra una invitación pasa por acá antes de tocarle los accesos.
     /// </summary>
