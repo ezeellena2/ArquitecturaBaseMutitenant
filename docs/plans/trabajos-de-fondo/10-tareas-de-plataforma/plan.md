@@ -68,7 +68,7 @@ Aprobadas por el dueño el 2026-12-20. La de invitaciones ya está en el código
 
 | Tema | Decisión |
 |---|---|
-| Invitaciones pendientes vencidas y revocadas sin vencimiento registrado, también en organizaciones cerradas (jobs 4 y 5) | Registrar primero la auditoría del vencimiento, también en organizaciones cerradas sin exigir que estén activas. Después purgarlas con el plazo del job 5 contado desde el vencimiento. |
+| Invitaciones pendientes vencidas y revocadas sin vencimiento registrado, también en organizaciones cerradas (jobs 4 y 5) | Registrar primero la auditoría del vencimiento, también en organizaciones cerradas sin exigir que estén activas. Después purgarlas con el plazo del job 5 contado desde el vencimiento, salvo la de quien tiene datos cargados en Formularios (decisión del 2026-12-25). |
 | Chats atendidos por el Asistente (job 11) | Avisar solo por chats que esperan a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva. |
 
 ## Contrato · JP2

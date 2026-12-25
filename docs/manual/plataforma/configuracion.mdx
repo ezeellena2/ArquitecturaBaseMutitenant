@@ -50,7 +50,7 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 | | **Organizaciones propias por persona** | Cuántas organizaciones puede crear una persona, de 1 a 50. |
 | **Contacto** | **Correo de ventas**, **Correo de soporte** | Los que ven las pantallas de ingreso y registro, y algunos avisos. Son obligatorios al guardar. |
 | **Nombre y correos** | **Nombre de la aplicación**, **Nombre del remitente**, **Logo de los correos** | Cómo se presenta el servicio en los correos, el bot de WhatsApp y la pestaña del navegador. **Así llega** muestra el correo de un código como lo recibe una persona. |
-| **Privacidad y retención** | **Datos de los ingresos**, **Códigos y enlaces**, **Invitaciones cerradas** y otros plazos | Cuánto se guarda cada dato antes de borrarse. Cada campo dice su mínimo y su máximo. |
+| **Privacidad y retención** | **Datos de los ingresos**, **Códigos y enlaces**, **Invitaciones cerradas** y otros plazos | Cuánto se guarda cada dato antes de borrarse. Cada campo dice su mínimo y su máximo. **Invitaciones cerradas** vale también para las que vencieron y nadie aceptó. |
 | **Vigencia máxima de la cola de salida** | Respuestas del bot, chat, difusiones, avisos de cuenta y avisos legales | Cuánto espera un mensaje que no pudo salir antes de descartarse. |
 | **Límites de uso** | Pedidos y **Cada**, por perfil | Cuántos pedidos se aceptan por dirección IP, cuenta u organización, y en el ingreso, el Asistente, WhatsApp y las integraciones. |
 
@@ -59,6 +59,9 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 <AccordionGroup>
   <Accordion title="La política de privacidad tiene que prometer los mismos plazos">
     Si cambiás un plazo de **Privacidad y retención**, publicá una versión nueva de la política. Ver [Documentos legales](/manual/plataforma/documentos-legales).
+  </Accordion>
+  <Accordion title="«Invitaciones cerradas» incluye las que vencieron sin aceptarse">
+    El plazo cuenta desde que la invitación se aceptó, se revocó o venció. Cuando vence sin aceptarse y se cumple, la persona sale de **Usuarios** de esa organización, con los roles y las empresas que le habían ofrecido. Si le cargaron [datos](/manual/formularios/datos-de-las-personas) en Formularios, se queda hasta que la organización lo resuelva.
   </Accordion>
   <Accordion title="Lo que no está en la pantalla">
     El plazo para arrepentirse de borrar una cuenta es fijo: 30 días. La dirección desde la que salen los correos la fija la instalación y se ve en **Así llega**, sin poder editarla.
@@ -96,6 +99,8 @@ En **Cola de salida**, escribí 61 minutos en **Respuestas automáticas del bot*
 Con dos sesiones de prueba abiertas, cambiá un plazo en ambas. Guardá primero en una. En la otra comprobá que se avise del conflicto, que **Seguir editando** conserve el borrador y que **Ver lo nuevo** permita recuperar lo guardado. Si perdés el permiso de gestión mientras escribís el motivo, el diálogo debe cerrarse y la pantalla debe volver a **Solo lectura** sin enviar el cambio.
 
 Con un entorno de prueba, pasá **Registro de personas** a **Cerrado** y guardá. En otra pestaña, sin sesión, intentá crear una cuenta: el registro tiene que estar cerrado. Volvé a **Abierto** y comprobá que se puede crear de nuevo. En **Auditoría**, filtrá por **Configuración**: están los dos cambios con su motivo.
+
+Bajá **Invitaciones cerradas** a 7 días y guardá. En una organización de prueba, invitá a dos correos, cargale un dato de Formularios a uno y simulá que las dos invitaciones vencieron hace 8 días. Al día siguiente sale de **Usuarios** solo quien no tiene datos. Volvé el plazo a su valor.
 
 ## Seguí con
 

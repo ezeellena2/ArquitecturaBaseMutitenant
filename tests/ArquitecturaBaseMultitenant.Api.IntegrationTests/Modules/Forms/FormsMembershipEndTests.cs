@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// en la auditoría y espera a quien guarda los valores de esa persona; sin el módulo, el núcleo termina la membresía sin tocarlos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormsMembershipEndTests(ApiFactory factory)
+public sealed partial class FormsMembershipEndTests(ApiFactory factory)
 {
     private const string InsertValues = """
         INSERT INTO tenant."FormPersonDataValues" ("Id", "TenantId", "CreatedAtUtc", "MemberId", "Values")
@@ -75,33 +75,6 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
             """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", withoutAccount.MemberId));
         Assert.Equal(nameof(MemberStatus.Invited), await ScalarAsync(tenantId,
             """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", withAccount.MemberId));
-    }
-
-    // ADR 0062: a los 30 días de vencida, la purga termina la membresía de quien no entró como al revocar la invitación.
-    [Fact]
-    public async Task Purging_the_expired_invitation_of_who_did_not_enter_clears_their_values_with_an_account_or_without_one()
-    {
-        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Purgar una vencida");
-        using var client = owner;
-        using var invitedClient = FormsTestData.Client(factory);
-        var invited = await AccountJourney.RegisterAsync(factory, invitedClient, Ct);
-        var withoutAccount = await InviteAsync(client, tenantId, $"sin-cuenta-{Guid.NewGuid():N}@example.test");
-        var withAccount = await InviteAsync(client, tenantId, invited.Email.Value);
-        var live = await InviteAsync(client, tenantId, $"vigente-{Guid.NewGuid():N}@example.test");
-        foreach (var memberId in new[] { withoutAccount.MemberId, withAccount.MemberId, live.MemberId })
-            await SeedValuesAsync(tenantId, memberId);
-        foreach (var invitationId in new[] { withoutAccount.InvitationId, withAccount.InvitationId })
-            Assert.Equal(1L, await ScalarAsync(tenantId, """
-                WITH moved AS (UPDATE tenant."Invitations" SET "IssuedAtUtc" = now() - interval '38 days',
-                    "ExpiresAtUtc" = now() - interval '31 days', "ExpiryRecordedAtUtc" = now() - interval '31 days'
-                    WHERE "Id" = @id RETURNING 1) SELECT count(*) FROM moved
-                """, invitationId));
-
-        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
-
-        Assert.False(await HasValuesAsync(tenantId, withoutAccount.MemberId));
-        Assert.False(await HasValuesAsync(tenantId, withAccount.MemberId));
-        Assert.True(await HasValuesAsync(tenantId, live.MemberId));
     }
 
     [Fact]
@@ -199,14 +172,24 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
     public async Task Without_the_module_ending_a_membership_works_and_leaves_the_values_alone()
     {
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.RemoveAll<IMembershipEndParticipant>()));
+        {
+            services.RemoveAll<IMembershipEndParticipant>();
+            services.RemoveAll<IMembershipRetentionParticipant>();
+        }));
         var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Sin el módulo");
         using var client = owner;
         var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+        var expired = await InviteAsync(client, tenantId, NewEmail("vencida"));
         await SeedValuesAsync(tenantId, ana);
+        await SeedValuesAsync(tenantId, expired.MemberId);
+        await ExpireLongAgoAsync(tenantId, expired.InvitationId);
 
         await RemoveAsync(client, ana);
+        await RunAsync<InvitationRetentionJob>(host.Services);
 
+        // Tampoco queda quien conserve a la persona con la invitación vencida.
+        Assert.Equal(nameof(MemberStatus.Removed), await StatusAsync(tenantId, expired.MemberId));
+        Assert.True(await HasValuesAsync(tenantId, expired.MemberId));
         Assert.True(await HasValuesAsync(tenantId, ana));
     }
 
@@ -232,10 +215,11 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
         Assert.Equal(commit, result.IsSuccess);
     }
 
-    private async Task<(Guid InvitationId, Guid MemberId)> InviteAsync(HttpClient client, Guid tenantId, string email)
+    private async Task<(Guid InvitationId, Guid MemberId)> InviteAsync(HttpClient client, Guid tenantId, string email,
+        Guid[]? roleIds = null, object[]? companies = null)
     {
         using var issued = await AccountJourney.PostAsync(client, "/api/users/invitations",
-            new { email, roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>() }, Ct);
+            new { email, roleIds = roleIds ?? [], companies = companies ?? [] }, Ct);
         Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Ct));
         var invitationId = (await issued.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("invitationId").GetGuid();
         var memberId = (Guid)(await ScalarAsync(tenantId, """SELECT "MemberId" FROM tenant."Invitations" WHERE "Id" = @id""",

@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
@@ -16,6 +18,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -310,6 +313,35 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
     }
 
     /// <summary>
+    /// A cada módulo se le pregunta dos veces a quién conservar: al elegir, por el lote, y con los bloqueos tomados, por la persona,
+    /// porque le pudo guardar algo en el medio. Con cualquiera de los dos la persona se queda, y la que sigue sale igual.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_a_module_keeps_stays_whether_it_says_so_when_choosing_or_with_the_locks_taken()
+    {
+        var module = new KeepingModule();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IMembershipRetentionParticipant>(module)));
+        using var client = host.CreateClient();
+        var nowUtc = Now();
+        var (tenantId, ownerId) = await OrganizationAsync();
+        var chosen = await ExpiredLongAgoAsync(tenantId, ownerId, Member.Invite(), Mail("al-elegir"), nowUtc.AddMinutes(-3));
+        var late = await ExpiredLongAgoAsync(tenantId, ownerId, Member.Invite(), Mail("en-el-medio"), nowUtc.AddMinutes(-2));
+        var free = await ExpiredLongAgoAsync(tenantId, ownerId, Member.Invite(), Mail("sin-nada"), nowUtc.AddMinutes(-1));
+        module.KeptWhenChoosing = chosen.MemberId;
+        module.KeptWithTheLock = late.MemberId;
+
+        await RunRetentionAsync(host.Services);
+
+        Assert.Equal([chosen.InvitationId, late.InvitationId],
+            await RemainingAsync(tenantId, [chosen.InvitationId, late.InvitationId, free.InvitationId]));
+        Assert.Equal(MemberStatus.Invited, await StatusAsync(tenantId, chosen.MemberId));
+        Assert.Equal(MemberStatus.Invited, await StatusAsync(tenantId, late.MemberId));
+        Assert.Equal(MemberStatus.Removed, await StatusAsync(tenantId, free.MemberId));
+        Assert.Equal([late.MemberId, free.MemberId], module.Checked.Where(new[] { chosen.MemberId, late.MemberId, free.MemberId }.Contains));
+    }
+
+    /// <summary>
     /// Dos purgas a la vez: la segunda llega a la misma invitación con la primera todavía sin confirmar, la espera y ya no la
     /// encuentra. Cada invitación la borra una sola, y cada membresía termina una vez.
     /// </summary>
@@ -494,15 +526,41 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         RetentionCursor? after = null;
         do
         {
-            await using var scope = services.CreateAsyncScope();
-            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-            var batch = await scope.ServiceProvider.GetRequiredService<IInvitationRetentionService>().PurgeExpiredAsync(after, Ct);
-            Assert.True(batch.IsSuccess);
-            removed += batch.Value.Removed;
-            after = batch.Value.Next;
+            var page = await InScopeAsync(retention => retention.ListExpiredAsync(after, Ct));
+            foreach (var expired in page.Items)
+                if (await InScopeAsync(retention => retention.PurgeExpiredAsync(expired, Ct))) removed++;
+            after = page.Next;
         }
         while (after is not null);
         return removed;
+
+        async Task<T> InScopeAsync<T>(Func<IInvitationRetentionService, Task<Result<T>>> step)
+        {
+            await using var scope = services.CreateAsyncScope();
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var result = await step(scope.ServiceProvider.GetRequiredService<IInvitationRetentionService>());
+            Assert.True(result.IsSuccess);
+            return result.Value;
+        }
+    }
+
+    /// <summary>Un módulo que conserva a una persona al elegir y a otra recién con los bloqueos tomados.</summary>
+    private sealed class KeepingModule : IMembershipRetentionParticipant
+    {
+        public Guid KeptWhenChoosing { get; set; }
+
+        public Guid KeptWithTheLock { get; set; }
+
+        public ConcurrentQueue<Guid> Checked { get; } = new();
+
+        public Task<IReadOnlyCollection<Guid>> ListRetainedAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyCollection<Guid>>([.. memberIds.Where(memberId => memberId == KeptWhenChoosing)]);
+
+        public Task<bool> LockAndCheckRetainedAsync(Guid memberId, CancellationToken ct)
+        {
+            Checked.Enqueue(memberId);
+            return Task.FromResult(memberId == KeptWithTheLock);
+        }
     }
 
     private static async Task RunRetentionAsync(IServiceProvider services) =>

@@ -15,8 +15,8 @@
 
 ### Retención de los datos del ingreso ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md))
 - Los plazos salen de «Privacidad y retención» de la configuración de Plataforma (`IPlatformSettingsReader.FindRetentionPeriodsAsync`), y sin configuración, de `IdentityRetentionPeriods.Default`.
-- Se purgan los códigos, los ingresos (salvo el último exitoso de cada cuenta), las autorizaciones y tokens vencidos o revocados, los comprobantes vencidos para cancelar una baja, las invitaciones cerradas (salvo la última de cada destino de cada persona invitada) y las que vencieron sin aceptarse, una vez registrado su vencimiento en la auditoría. Nunca una vigente.
-- Por lotes de 500, en transacciones cortas, por condición y sin auditoría por fila, y sin un rol que saltee RLS: `IdentityRetentionJob` en el alcance global e `InvitationRetentionJob` con `TenantJobRunner`. Una invitación que venció sin aceptarse va de a una, porque borrarla termina una membresía, y esa salida sí queda en la auditoría (`ExpiredInvitationRemover`).
+- Se purgan los códigos, los ingresos (salvo el último exitoso de cada cuenta), las autorizaciones y tokens vencidos o revocados, los comprobantes vencidos para cancelar una baja, las invitaciones cerradas (salvo la última de cada destino de cada persona invitada) y las que vencieron sin aceptarse, una vez registrado su vencimiento en la auditoría, salvo la de quien tiene datos que guarda un módulo. Nunca una vigente.
+- Por lotes de 500, en transacciones cortas, por condición y sin auditoría por fila, y sin un rol que saltee RLS: `IdentityRetentionJob` en el alcance global e `InvitationRetentionJob` con `TenantJobRunner`. Una invitación que venció sin aceptarse va de a una, porque borrarla termina una membresía, y esa salida sí queda en la auditoría (`ExpiredInvitationRemover`). El módulo que guarda datos de quien todavía no entró registra dos puertos: `IMembershipRetentionParticipant`, para que nadie los pierda sin decidirlo, y `IMembershipEndParticipant`, para borrarlos cuando alguien lo decide.
 - La purga alcanza a todas las organizaciones, también las suspendidas y las cerradas: primero descubre cuáles tienen algo vencido y entra solo a esas. Su log dice cuántas filas borró, nunca cuáles.
 
 ### Otros datos
@@ -46,7 +46,7 @@
 - `PersonalDataPurgeTests` (E12) exige una política para las tablas del núcleo con columnas personales reconocidas.
 - `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones, contadores de cuota y comprobantes para cancelar una baja.
 - `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, a qué organizaciones entra, la reserva, los reintentos y la anonimización de la cuenta.
-- `InvitationRetentionTests` (E12): qué invitaciones se borran, cuáles quedan y qué pasa si alguien las cierra a la vez. `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga, después de registrar cada vencimiento.
+- `InvitationRetentionTests` (E12): qué invitaciones se borran, cuáles quedan, a quién conserva un módulo y qué pasa si alguien las cierra a la vez. `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga, después de registrar cada vencimiento. Que un módulo nuevo con datos de una persona invitada registre los dos puertos lo mira la revisión.
 - `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
 - `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.
 

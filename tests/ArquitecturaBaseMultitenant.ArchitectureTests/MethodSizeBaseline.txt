@@ -59,7 +59,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 42 | 69
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantUsageBuilder.cs | AssistantUsageBuilder.BuildAsync(string, AssistantUsageReadPage, bool, CancellationToken) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 189
+src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 185
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 32 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.ReadRow(FormCatalogValueType, Dictionary<string, ActionField>, JsonElement, string, bool, Dictionary<string, string[]>, List<RecordValue>) | 44 | 75
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportService.cs | FormCatalogImportService.ApplyCoreAsync(ApplyFormCatalogImportRequest, Guid, IReadOnlyList<FormCatalogField>, (FormCatalogFile File, FormCatalogAuthoringOrigin? Origin), CancellationToken) | 33 | 67

@@ -16,8 +16,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// lock advisory, una fila o una clave única) o el segundo actor termina sin esperar.
 /// Con el lock, el segundo espera y lee lo confirmado; sin él, lee lo de antes y choca con lo del primero o lo pisa, y el test lo
 /// ve en las respuestas.
+/// Con <paramref name="beforeSaving"/> la retiene un paso antes, con sus locks tomados y sin haber escrito: es donde se cruzan dos
+/// que toman un lock y una fila en distinto orden (40P01).
 /// </summary>
-internal sealed class CommitHold(Func<DbContext, bool> holds) : DbTransactionInterceptor
+internal sealed class CommitHold(Func<DbContext, bool> holds, bool beforeSaving = false) : DbTransactionInterceptor, ISaveChangesInterceptor
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
     private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -35,14 +37,24 @@ internal sealed class CommitHold(Func<DbContext, bool> holds) : DbTransactionInt
     public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
         TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
     {
-        if (eventData.Context is { } context && Volatile.Read(ref _state) == 1 && holds(context)
-            && Interlocked.CompareExchange(ref _state, 2, 1) == 1)
-        {
-            Volatile.Write(ref _firstProcessId, ((NpgsqlConnection)transaction.Connection!).ProcessID);
-            _held.TrySetResult();
-            await _released.Task.WaitAsync(Patience, cancellationToken);
-        }
+        if (!beforeSaving) await HoldAsync(eventData.Context, cancellationToken);
         return result;
+    }
+
+    public async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (beforeSaving) await HoldAsync(eventData.Context, cancellationToken);
+        return result;
+    }
+
+    private async Task HoldAsync(DbContext? context, CancellationToken cancellationToken)
+    {
+        if (context is null || Volatile.Read(ref _state) != 1 || !holds(context)
+            || Interlocked.CompareExchange(ref _state, 2, 1) != 1) return;
+        Volatile.Write(ref _firstProcessId, ((NpgsqlConnection)context.Database.GetDbConnection()).ProcessID);
+        _held.TrySetResult();
+        await _released.Task.WaitAsync(Patience, cancellationToken);
     }
 
     /// <summary>

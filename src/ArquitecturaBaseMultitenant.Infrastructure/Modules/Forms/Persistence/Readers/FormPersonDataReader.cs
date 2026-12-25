@@ -215,6 +215,18 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         return row?.ReadValues() ?? new Dictionary<Guid, string>();
     }
 
+    public async Task<IReadOnlyList<Guid>> ListMembersWithValuesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        if (memberIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<FormPersonDataValues>().AsNoTracking()
+            .Where(values => values.TenantId == tenantId && memberIds.Contains(values.MemberId)
+                && values.Values != FormPersonDataValues.EmptyValues)
+            .Select(values => values.MemberId)
+            .ToListAsync(ct);
+    }
+
     // Todo en una consulta y sin traer opciones: las personas activas con formrecords.create por un rol de la organización (como
     // RoleReader), la opción que cada una tiene en cada dato si es de la fuente del dato (activa o dada de baja, como al mandar), las
     // combinaciones completas sin repetir, y las opciones agrupadas por los valores de esos campos con los filtros fijos. La más

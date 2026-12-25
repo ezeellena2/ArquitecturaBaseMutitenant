@@ -62,6 +62,9 @@ Al mandar o cargar el formulario, cada persona recibe solo las opciones que cump
   <Accordion title="Los valores son de la organización">
     Cuando una persona deja la organización, sus datos se borran. No viajan a otras organizaciones ni a su cuenta personal.
   </Accordion>
+  <Accordion title="Con datos cargados, un invitado no sale solo">
+    Quien no acepta su invitación sale solo de [Usuarios](/manual/organizacion/usuarios) un tiempo después de que vence. Si le cargaste algún dato, se queda como **Invitación vencida** para que no lo pierdas. Sale cuando le revocás la invitación. Si le vaciás todos los datos, sale sola como cualquiera: si el plazo ya se cumplió, al día siguiente. Un dato que diste de baja también cuenta, porque conserva su valor por si lo reactivás.
+  </Accordion>
   <Accordion title="Los clientes no tienen datos">
     Un formulario que filtra por un dato de la persona no se puede mandar a un cliente.
   </Accordion>
@@ -81,6 +84,8 @@ Al mandar o cargar el formulario, cada persona recibe solo las opciones que cump
 En la pestaña **Datos**, buscá uno por su clave y dalo de baja desde el **⋮**. Reactivalo y comprobá en **Personas** que los valores siguen. Probá después con uno que use un formulario: **Dar de baja** está apagado y dice el motivo.
 
 Definí «Zona» de un catálogo con «Norte» y «Sur», cargá «Norte» a una persona y dejá a otra sin dato. Filtrá una pregunta por la zona de quien la recibe: la primera ve solo las opciones del Norte y la segunda no puede recibir el formulario.
+
+Definí «Sucursal», de tipo **Texto**, sin usarla en ningún formulario. Invitá a un correo de prueba, cargale «Centro» y simulá que la invitación venció y que pasó el plazo de conservación. La persona tiene que seguir en **Usuarios** como **Invitación vencida**, con «Centro» en **Datos**. Da de baja «Sucursal» y simulá que pasa un día: sigue. Reactivala, vaciale el valor a la persona y simulá otro día: sale de la lista. Repetilo con otra persona y apagá Formularios después de cargarle el dato: también se queda.
 
 ## Seguí con
 

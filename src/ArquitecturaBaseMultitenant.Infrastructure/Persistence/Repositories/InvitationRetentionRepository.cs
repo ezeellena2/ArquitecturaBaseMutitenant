@@ -79,14 +79,16 @@ internal sealed class InvitationRetentionRepository(ApplicationDbContext context
         return new RetentionBatch(removed, IdentityRetentionRepository.Next(page, limit));
     }
 
-    /// <summary>Con el índice parcial sobre las que vencieron sin aceptarse, que solo tiene las que esperan su plazo.</summary>
-    public Task<ExpiredInvitationRow?> FindExpiredAsync(DateTime expiredBeforeUtc, RetentionCursor? after,
+    /// <summary>
+    /// Con el índice parcial sobre las que vencieron sin aceptarse, que solo tiene las que esperan su plazo y las que se conservan.
+    /// </summary>
+    public async Task<IReadOnlyList<ExpiredInvitationRow>> ListExpiredAsync(DateTime expiredBeforeUtc, RetentionCursor? after, int limit,
         CancellationToken cancellationToken)
     {
-        context.RequireTransaction();
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         var tenantId = tenantContext.RequiredTenantId;
         var (afterAtUtc, afterId) = IdentityRetentionRepository.Start(after);
-        return context.Invitations.AsNoTracking()
+        return await context.Invitations.AsNoTracking()
             .Where(invitation => invitation.TenantId == tenantId && invitation.Status == InvitationStatus.Pending
                 && invitation.ExpiryRecordedAtUtc != null && invitation.ExpiresAtUtc < expiredBeforeUtc
                 && EF.Functions.GreaterThan(ValueTuple.Create(invitation.ExpiresAtUtc, invitation.Id), ValueTuple.Create(afterAtUtc, afterId))
@@ -94,8 +96,10 @@ internal sealed class InvitationRetentionRepository(ApplicationDbContext context
                     && context.Tenants.Any(tenant => tenant.Id == owner.TenantId && tenant.Status != TenantStatus.Closed)))
             .OrderBy(invitation => invitation.ExpiresAtUtc).ThenBy(invitation => invitation.Id)
             .Select(invitation => new ExpiredInvitationRow(invitation.Id, invitation.MemberId, invitation.Destination,
-                invitation.ExpiresAtUtc))
-            .FirstOrDefaultAsync(cancellationToken);
+                invitation.ExpiresAtUtc, context.Members.Any(member => member.TenantId == tenantId && member.Id == invitation.MemberId
+                    && member.Status == MemberStatus.Invited)))
+            .Take(limit)
+            .ToArrayAsync(cancellationToken);
     }
 
     public async Task<bool> DeleteExpiredAsync(Guid invitationId, DateTime expiredBeforeUtc, CancellationToken cancellationToken)

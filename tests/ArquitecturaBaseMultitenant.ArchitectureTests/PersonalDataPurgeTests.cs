@@ -36,7 +36,7 @@ public sealed class PersonalDataPurgeTests
         ["platform.OpenIddictTokens"] = Purged(IdentityRetention, "con la poda de OpenIddict, a los 14 días de vencidos o revocados, y con la baja"),
         ["platform.OpenIddictAuthorizations"] = Purged(IdentityRetention, "con la poda de OpenIddict, cuando no les queda ningún token, y con la baja"),
         ["tenant.Invitations"] = Purged("InvitationRetentionJob",
-            "a los 30 días de cerradas, salvo la última de cada destino de cada persona invitada, y a los 30 de vencidas sin aceptar; nunca una vigente"),
+            "a los 30 días de cerradas, salvo la última de cada destino de cada persona invitada, y a los 30 de vencidas sin aceptar, salvo la de quien tiene datos que guarda un módulo; nunca una vigente"),
         ["identity.LoginInvitations"] = Purged("trigger sync_login_invitation", "la proyección de las invitaciones pendientes: sale cuando la invitación deja de estarlo"),
         ["platform.PendingTenantOwners"] = Purged("trigger forget_pending_tenant_owner", "sale cuando la invitación del Dueño deja de estar pendiente"),
         ["identity.NotificationReads"] = Purged("NotificationReadCleanupJob", "a los 90 días de abiertos, y los de la cuenta con su baja"),

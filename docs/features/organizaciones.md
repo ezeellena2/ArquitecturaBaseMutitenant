@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-20
+**Revisado:** 2026-12-25
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
 
@@ -34,7 +34,7 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 
 | Estado | En pantalla | Cuándo |
 |---|---|---|
-| `Expired` | Invitación vencida | invitada, con la invitación pendiente y vencida, hasta que se purga |
+| `Expired` | Invitación vencida | invitada, con la invitación pendiente y vencida, hasta que se purga o alguien la resuelve |
 | `Invited` | Invitación pendiente | invitada, con la invitación pendiente vigente |
 | `PendingDeletion` | Por borrar | activa, y pidió borrar su cuenta |
 | `Active` | Activo | membresía y cuenta activas |
@@ -53,6 +53,8 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 - **Retención y vencimiento** ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)): «vencida» no se guarda, sale de la fecha. `InvitationRetentionService` borra a los días que fija Plataforma (`closedInvitationRetentionDays`), en cualquier estado de la organización:
   - las aceptadas y las revocadas, contados desde que se cerraron, salvo la última de cada destino de cada persona;
   - las que vencieron sin aceptarse, contados desde que vencieron y con su vencimiento ya en la auditoría. Pasa lo mismo que al revocarla (`ExpiredInvitationRemover`). La del Dueño de una organización creada por Plataforma se conserva mientras no esté cerrada.
+- **Quien tiene datos que guarda un módulo no sale solo.** Antes de purgar la invitación vencida de quien no entró, se le pregunta a cada `IMembershipRetentionParticipant`. Hoy contesta Formularios, por los [datos de las personas](formularios-personas.md). La que se conserva sigue como «Invitación vencida», con sus roles y sus empresas, hasta que alguien la revoque, la quite o la reenvíe, o hasta que le vacíen los datos.
+- **Cómo recorre la purga.** `InvitationRetentionJob` lee las vencidas de a páginas de 100, le pregunta a cada módulo por la página entera y purga de a una las que quedan. El cursor pasa también por las que se conservan. Purgar una toma, en este orden, el destino (la identidad, las cuentas dueñas y el destino), la invitación, el miembro y el bloqueo de cada módulo. Ahí vuelve a preguntar, y recién después borra la fila. «Quitar» toma la cuenta, el miembro y el bloqueo de cada módulo, y guarda la fila al final.
 - **Al revocar o purgar la última invitación de quien no entró**, sin cuenta sale de la organización y con cuenta queda invitado, sin ninguna pendiente. En los dos casos pierde sus roles y sus empresas y no figura más en Usuarios ni entre los miembros de una empresa: el rol queda libre para borrarlo o cambiar dónde vale. Volver a invitarlo le da solo lo de la invitación nueva. Reenviar una invitación, o reemplazarla desde «Cargar teléfonos», no pasa por ahí.
 - **El fin de una membresía** (quitar a alguien, revocar o purgar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`.
 - Dar de baja, quitar o cambiarle los roles a alguien avisa a los `IMemberAccessObserver` igual que editar un rol ([roles](roles.md#escrituras)).
@@ -181,5 +183,5 @@ Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el 
 - Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos).
 - Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador), e `InvitationExpiryServiceTests` (las tandas del vencimiento y qué lleva cada entrada).
 - API (Docker): `OrganizationUsersTests` (rutas, la última Dueña, 404 ajeno), `MemberStateParityTests` (el SQL y la política dan el mismo estado), `CompaniesTests` y `CompanyAdminTests` (empresas, miembros e invitaciones de empresa) y `DelegatedAdministrationTests` (los 403 de delegación).
-- API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` e `InvitationRetentionAdversarialTests` (qué se borra, qué queda y qué roles se liberan, también sin estar activa), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).
+- API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` e `InvitationRetentionAdversarialTests` (qué se borra, qué queda, a quién conserva un módulo y qué roles se liberan, también sin estar activa), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).
 - Asistente: `OrganizationUserActionSourceTests` y `AssistantActionContractTests`.

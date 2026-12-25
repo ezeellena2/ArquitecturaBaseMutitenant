@@ -4,8 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Models.Retention;
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 
 /// <summary>
-/// ADR 0062: el borrado de las invitaciones de la organización activa, dentro de la transacción del llamador. Borra por
-/// condición, sin cargarlas: no deja una entrada de auditoría por fila.
+/// ADR 0062: qué invitaciones de la organización activa se pueden borrar, y su borrado, dentro de la transacción del llamador. Borra
+/// por condición, sin cargarlas: no deja una entrada de auditoría por fila.
 /// </summary>
 public interface IInvitationRetentionRepository
 {
@@ -15,7 +15,8 @@ public interface IInvitationRetentionRepository
 
     /// <summary>
     /// Las organizaciones, en cualquier estado, con algo que borrar: una cerrada (<see cref="DeleteClosedAsync"/>) o una vencida sin
-    /// aceptar (<see cref="FindExpiredAsync"/>) antes de <paramref name="closedBeforeUtc"/>.
+    /// aceptar (<see cref="ListExpiredAsync"/>) antes de <paramref name="closedBeforeUtc"/>. No mira a quién conserva cada módulo: donde
+    /// solo quedan esas, la corrida entra, las recorre una vez y no borra nada.
     /// </summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredClosedAsync(
         DateTime closedBeforeUtc, CancellationToken cancellationToken);
@@ -30,11 +31,12 @@ public interface IInvitationRetentionRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// La que sigue a <paramref name="after"/>, por fecha de vencimiento, entre las que vencieron sin aceptarse antes de
-    /// <paramref name="expiredBeforeUtc"/> y ya tienen su vencimiento en la auditoría. La del Dueño que invitó Plataforma se conserva
-    /// mientras la organización no esté cerrada. Se lee sin bloquearla: quien la borra toma antes sus locks.
+    /// Hasta <paramref name="limit"/> después de <paramref name="after"/>, por fecha de vencimiento, de las que vencieron sin aceptarse
+    /// antes de <paramref name="expiredBeforeUtc"/> y ya tienen su vencimiento en la auditoría. La del Dueño que invitó Plataforma se
+    /// conserva mientras la organización no esté cerrada. Se leen sin bloquearlas y fuera de la transacción: quien borra una toma antes
+    /// sus locks y <see cref="DeleteExpiredAsync"/> la vuelve a mirar.
     /// </summary>
-    Task<ExpiredInvitationRow?> FindExpiredAsync(DateTime expiredBeforeUtc, RetentionCursor? after,
+    Task<IReadOnlyList<ExpiredInvitationRow>> ListExpiredAsync(DateTime expiredBeforeUtc, RetentionCursor? after, int limit,
         CancellationToken cancellationToken);
 
     /// <summary>Borra esa invitación si sigue vencida y sin aceptar. Falso si otra transacción la cerró o la borró antes.</summary>
