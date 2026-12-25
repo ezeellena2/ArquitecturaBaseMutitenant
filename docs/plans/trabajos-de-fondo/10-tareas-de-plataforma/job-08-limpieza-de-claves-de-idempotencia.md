@@ -8,4 +8,4 @@ Pasar `IdempotencyCleanupJob` de cada hora a **una vez al día** en Hangfire. Pe
 
 En JP5 y JP6 probar que apagar solo la limpieza conserva la protección ante reintentos y que la pausa persiste tras un reinicio. Una vez finalizado lo ya aceptado, verificar cero consultas de este job mientras esté apagado. Al reactivar, respetar el próximo horario y medir el atraso.
 
-Antes de pasar a diario, medir el volumen. Con la tarea apagada sin plazo, mostrar en el panel cuántas respuestas y vínculos durables vencidos se acumulan y desde cuándo.
+Antes de pasar a diario, medir el volumen. Cada vuelta da un lote por turno y siempre completa la primera: si las organizaciones con vínculos vencidos gastan solas los cinco minutos, de las claves comunes sale un único lote de 5.000. Si la medición lo muestra, limpiar primero las claves y Plataforma. Con la tarea apagada sin plazo, mostrar en el panel cuántas respuestas y vínculos durables vencidos se acumulan y desde cuándo.

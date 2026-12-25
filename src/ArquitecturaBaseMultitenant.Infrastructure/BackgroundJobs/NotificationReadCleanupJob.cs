@@ -35,8 +35,14 @@ internal sealed partial class NotificationReadCleanupJob(
             return removed.Value != 0;
         };
 
-        await CleanupDrain.RunAsync(clock, [reads], ct);
-        if (total > 0) LogRemoved(logger, total);
+        try
+        {
+            await CleanupDrain.RunAsync(clock, [reads], ct);
+        }
+        finally
+        {
+            if (total > 0) LogRemoved(logger, total);
+        }
     }
 
     // Cuántas filas, nunca cuáles.

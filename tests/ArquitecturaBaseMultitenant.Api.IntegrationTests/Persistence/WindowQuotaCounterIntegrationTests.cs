@@ -172,6 +172,29 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
         Assert.False((await ReserveAsync(host, tenantId, [next])).Admitted);
     }
 
+    /// <summary>Hacia una zona atrasada, la fecha ya gastada se cobra hoy y otra vez cuando empieza ahí: nunca de menos.</summary>
+    [Fact]
+    public async Task Moving_to_a_zone_behind_keeps_what_was_spent_until_that_date_ends_there_too()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 23, 30, 0, TimeSpan.Zero));
+        await using var host = Replica(clock);
+        var tenantId = await TenantAsync();
+        var ahead = Bucket(host, 'a', 1, timeZoneId: "Europe/Madrid");
+        Assert.True((await ReserveAsync(host, tenantId, [ahead])).Admitted);
+
+        var today = Bucket(host, 'a', 1);
+        Assert.NotEqual(ahead.Key, today.Key);
+        Assert.False((await ReserveAsync(host, tenantId, [today])).Admitted);
+
+        clock.SetUtcNow(new DateTimeOffset(today.ExpiresAtUtc));
+        var spentDate = Bucket(host, 'a', 1);
+        Assert.Equal(ahead.Key, spentDate.Key);
+        Assert.False((await ReserveAsync(host, tenantId, [spentDate])).Admitted);
+
+        clock.SetUtcNow(new DateTimeOffset(spentDate.ExpiresAtUtc));
+        Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1)])).Admitted);
+    }
+
     [Fact]
     public async Task Replicas_that_see_different_time_zones_compete_for_the_same_quota()
     {
@@ -244,36 +267,45 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
         return (long)(await count.ExecuteScalarAsync(Ct))!;
     }
 
-    [Fact]
-    public async Task A_failing_global_purge_still_purges_the_organizations_and_leaves_the_run_failed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failing_purge_does_not_stop_the_others_and_leaves_the_run_failed(bool inAnOrganization)
     {
         var clock = new FakeTimeProvider(Now);
         await using var replica = Replica(clock);
+        var broken = await TenantAsync();
         await using var host = replica.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(new FailingGlobalPurge()))));
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(
+                new FailingPurge(inAnOrganization ? broken : null)))));
         var tenantId = await TenantAsync();
+        Assert.True((await ReserveAsync(host, broken, [Bucket(host, 'a', 1, false)])).Admitted);
         Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1, false)])).Admitted);
         clock.Advance(TimeSpan.FromMinutes(2));
 
         var job = ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services);
         await Assert.ThrowsAsync<InvalidOperationException>(() => job.RunAsync(Ct));
 
-        await InScopeAsync(host, tenantId, async (services, ct) =>
-        {
-            Assert.Empty(await services.GetRequiredService<ApplicationDbContext>().Database
-                .SqlQuery<int>($"""SELECT "Count" AS "Value" FROM tenant."WindowQuotaCounters" WHERE "TenantId" = {tenantId}""")
-                .ToListAsync(ct));
-            return Result.Success();
-        });
+        Assert.Equal(inAnOrganization ? 1 : 0, await BucketsAsync(broken));
+        Assert.Equal(0, await BucketsAsync(tenantId));
+
+        async Task<int> BucketsAsync(Guid id) => (await InScopeAsync(host, id, async (services, ct) =>
+            Result.Success(await services.GetRequiredService<ApplicationDbContext>().Database
+                .SqlQuery<int>($"""SELECT count(*)::integer AS "Value" FROM tenant."WindowQuotaCounters" WHERE "TenantId" = {id}""")
+                .SingleAsync(ct)))).Value;
     }
 
-    private sealed class FailingGlobalPurge : DbCommandInterceptor
+    /// <summary>Hace fallar la purga global o, si se le da una, solo la de esa organización.</summary>
+    private sealed class FailingPurge(Guid? tenantId) : DbCommandInterceptor
     {
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
-            command.CommandText.Contains("DELETE FROM platform.\"RateLimitCounters\"", StringComparison.Ordinal)
-                ? throw new InvalidOperationException("The global purge fails.")
-                : new(result);
+            Fails(command) ? throw new InvalidOperationException("The purge fails.") : new(result);
+
+        private bool Fails(DbCommand command) => tenantId is null
+            ? command.CommandText.Contains("DELETE FROM platform.\"RateLimitCounters\"", StringComparison.Ordinal)
+            : command.CommandText.Contains("DELETE FROM tenant.\"WindowQuotaCounters\"", StringComparison.Ordinal)
+                && command.Parameters.Cast<DbParameter>().Any(parameter => Equals(parameter.Value, tenantId));
     }
 
     [Fact]
