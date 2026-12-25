@@ -24,8 +24,13 @@ public interface IWhatsAppConversationReader
     Task<WhatsAppChatMessageResponse?> FindMessageAsync(WhatsAppInbox? inbox, Guid chatId, Guid messageId, CancellationToken ct);
     /// <summary>Cuántas conversaciones de la bandeja tiene tomadas cada cuenta.</summary>
     Task<IReadOnlyDictionary<Guid, int>> ListTakenCountsAsync(WhatsAppInbox? inbox, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
-    /// <summary>Por equipo, las conversaciones que esperan que alguien las tome y desde cuándo espera la más vieja.</summary>
-    Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct);
+    /// <summary>
+    /// Por equipo, las conversaciones que esperan a una persona y desde cuándo espera la más vieja, con el criterio de
+    /// <see cref="WhatsAppChatBase.WaitsForPersonSince"/>.
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, bool assistantAttends, CancellationToken ct);
+    /// <summary>Si en el equipo espera a una persona otra conversación que <paramref name="chatId"/>, que cambia en esta transacción.</summary>
+    Task<bool> ExistsOtherWaitingAsync(bool platform, Guid teamId, Guid chatId, bool assistantAttends, CancellationToken ct);
     /// <summary>Hay un mensaje saliente del chat en cola, en curso o esperando reintento en el outbox (un «Sin confirmar» no cuenta, 240).</summary>
     Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct);
     /// <summary>Los <c>RecordId</c> asociados a sesiones de formulario completadas, en una sola consulta (E14, B10).</summary>

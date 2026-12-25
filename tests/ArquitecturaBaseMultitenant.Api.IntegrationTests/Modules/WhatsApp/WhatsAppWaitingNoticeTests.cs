@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// equipo, la cantidad y el enlace (sin teléfonos ni textos); no se repite hasta que la bandeja se vacía y vuelve a llenarse.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppWaitingNoticeTests(ApiFactory factory)
+public sealed partial class WhatsAppWaitingNoticeTests(ApiFactory factory)
 {
     private const string Customers = "/api/organization/whatsapp/customers";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

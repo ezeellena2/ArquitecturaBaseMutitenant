@@ -931,7 +931,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         Assert.Equal(replacementId, (await ReadSessionAsync(host.Services, tenantId, sessionId)).ReplacedBySessionId);
     }
 
-    private static WebApplicationFactory<Program> CreateHost(ApiFactory targetFactory, FakeGraph graph, PublishingFakeFlowClient flowClient,
+    internal static WebApplicationFactory<Program> CreateHost(ApiFactory targetFactory, FakeGraph graph, PublishingFakeFlowClient flowClient,
         CapturedLogs? logs = null, CapturingCloudHandler? cloud = null) =>
         WhatsAppAttentionJourney.Host(targetFactory, graph, logs)
             .WithFakeCloud()
@@ -1017,7 +1017,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private static async Task<(Guid FormId, Guid VersionId)> CreateAndPublishFormAsync(HttpClient client, IServiceProvider hostServices,
+    internal static async Task<(Guid FormId, Guid VersionId)> CreateAndPublishFormAsync(HttpClient client, IServiceProvider hostServices,
         string name, string prefix, string audience, Guid? catalogId, bool location = false)
     {
         object[] questions = catalogId is { } catId
@@ -1298,7 +1298,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         return (bool)(await command.ExecuteScalarAsync(Ct))!;
     }
 
-    private sealed class PublishingFakeFlowClient : IWhatsAppFlowClient
+    internal sealed class PublishingFakeFlowClient : IWhatsAppFlowClient
     {
         private static int _nextId = 990_000;
         private readonly Dictionary<string, string> _hashes = new(StringComparer.Ordinal);
@@ -1337,7 +1337,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
             CancellationToken ct) => Task.FromResult(WhatsAppFlowDeprecationCheck.Uncertain);
     }
 
-    private sealed class CapturingCloudHandler : HttpMessageHandler
+    internal sealed class CapturingCloudHandler : HttpMessageHandler
     {
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _payloads = new();
 

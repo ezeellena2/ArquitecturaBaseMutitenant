@@ -51,7 +51,8 @@ BEGIN
                     -- Contratos Retry y RetryThenClose de DispatchReceiver.CanRepeat.
                     'forms.resume-activation','forms.prepare-published-document-rereads','forms.auto-load-document',
                     'forms.read-document','forms.extract-document','assistant.transcribe-audio',
-                    'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates')))))
+                    'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates',
+                    'whatsapp.check-waiting-notices')))))
         FOR UPDATE OF e NOWAIT
     )
     UPDATE dispatch.dispatch_events e SET published_at=NULL,published_by=NULL

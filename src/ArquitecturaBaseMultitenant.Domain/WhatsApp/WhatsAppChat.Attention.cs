@@ -13,6 +13,13 @@ public sealed partial class WhatsAppChat
     /// <summary>El menú que se reenvió como recordatorio; solo cuenta si es el que se espera (otra versión no lo limpia).</summary>
     public Guid? AssistantTeamMenuReminderOutboxId { get; private set; }
 
+    protected override bool InAssistantMode => AttentionMode == WhatsAppAttentionMode.Assistant;
+
+    // Marcarlo como resuelto también cierra la derivación, aunque nadie lo haya tomado.
+    protected override DateTime? DerivedAtUtc => ResolvedAtUtc is null ? NeedsPersonAtUtc : null;
+
+    protected override void OnAnsweredFromPhone() => ClearNeedsPerson();
+
     public void SetInitialAttention(WhatsAppAttentionMode mode)
     {
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
@@ -74,6 +81,7 @@ public sealed partial class WhatsAppChat
         NeedsPersonReason = reason;
         NeedsPersonReplyLimit = reason is WhatsAppNeedsPersonReason.DailyReplyLimit or WhatsAppNeedsPersonReason.DailyOfferLimit
             ? replyLimit : null;
+        WaitForPerson(nowUtc);
         return change;
     }
 
@@ -104,10 +112,12 @@ public sealed partial class WhatsAppChat
         AssistantTeamMenuReminderOutboxId = null;
     }
 
+    /// <summary>Sin que nadie lo tome, deja de esperar como al atenderlo: lo próximo que escriba la otra parte empieza otra espera.</summary>
     public void ResolveAttention(DateTime nowUtc)
     {
         RequireUtc(nowUtc);
         ResolvedAtUtc ??= nowUtc;
+        StopWaiting();
     }
 
     public void ObserveAttentionInbound(DateTime receivedAtUtc)

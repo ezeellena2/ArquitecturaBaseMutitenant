@@ -60,7 +60,7 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 | Otras tareas de WhatsApp y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
 
-**Defectos actuales y retiros.** Varios defectos de los jobs 1 a 12 están hoy en el código y siguen pendientes de implementar aunque el plan ya los contemple. Corregirlos no requiere retirar el barrido. Ningún barrido se retira sin equivalencia, conciliación de pendientes históricos, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras el barrido siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el job deshabilitado.
+**Defectos actuales y retiros.** Los defectos que siguen en el código están en la ficha de cada job. Corregirlos no requiere retirar el barrido. Ningún barrido se retira sin equivalencia, conciliación de pendientes históricos, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras el barrido siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el job deshabilitado.
 
 ### Decisiones aprobadas de los jobs 4, 5 y 11
 
@@ -69,7 +69,7 @@ Aprobadas por el dueño el 2026-12-20, pendientes de implementación.
 | Tema | Decisión |
 |---|---|
 | Invitaciones pendientes vencidas y revocadas sin vencimiento registrado, también en organizaciones cerradas (jobs 4 y 5) | Registrar primero la auditoría del vencimiento, también en organizaciones cerradas sin exigir que estén activas. Después purgarlas con el plazo del job 5 contado desde el vencimiento. |
-| Chats atendidos por el Asistente (job 11) | Avisar solo por chats que esperan a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva. |
+| Chats atendidos por el Asistente (job 11) | Avisar solo por chats que esperan a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva. Ya está en el código. |
 
 ## Contrato · JP2
 
@@ -125,16 +125,10 @@ El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza dep
 | — | Retención del transporte | [retencion-del-transporte.md](retencion-del-transporte.md) |
 
 **Orden de los jobs 13 a 20.**
-1. **Arreglos inmediatos con las frecuencias actuales.** No esperan JP3 ni JP4, y cada uno lleva su prueba de regresión:
-   - protección de respuestas del job 14;
-   - borrado de documentos y lectura a las 24 horas del job 20;
-   - altas, borrado con ID original, listado incompleto y nombres del sistema del job 15;
-   - vaciado protegido, copia de Plataforma, archivos pendientes y lectura vencida del job 16;
-   - vigencia y plazos reiniciados del job 17;
-   - meses cerrados del job 18;
-   - aislamiento de fallos de los jobs 19 y 20;
-   - señales faltantes y descarte incierto del job 13.
-2. **Capacidad y recuperación.** Reparto del job 17, resultado parcial del job 16, recuperación por RabbitMQ del 15 y medición del 20 con el job real.
+1. **Arreglos con las frecuencias actuales.** No esperan JP3 ni JP4, y cada uno lleva su prueba de regresión:
+   - búsqueda del huérfano del diario del job 19;
+   - respuesta ambigua de Meta y recuperación del consumidor del job 13.
+2. **Capacidad y recuperación.** Medir la capacidad de los jobs 16 y 17, la del 20 con el job real y probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
 3. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
 4. **Retiro de barridos.** El 13 y el 18 se retiran solo con sus pruebas de corte con el barrido deshabilitado, tras conciliar los pendientes históricos.
 

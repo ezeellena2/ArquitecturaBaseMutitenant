@@ -187,9 +187,8 @@ internal sealed class WhatsAppFormIssuer(
         }
         else if (locked.SenderUserId is { } userId)
         {
-            var taken = locked.Chat.Take(userId, nowUtc);
+            var taken = await messages.TakeAsync(locked.Chat, userId, nowUtc, ct);
             if (taken.IsFailure) return taken.Error;
-            if (locked.Chat.BeginManualAttention(userId, nowUtc) is { } change) chats.Add(change);
         }
 
         if (locked.AssistantId is { } assistantId) built.Session.AttributeToAssistant(assistantId);

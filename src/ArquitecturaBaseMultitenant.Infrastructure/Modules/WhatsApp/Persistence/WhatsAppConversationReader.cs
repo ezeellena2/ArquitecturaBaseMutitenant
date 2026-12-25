@@ -149,18 +149,31 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
             .ToDictionaryAsync(group => group.Key, group => group.Count, ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, bool assistantAttends, CancellationToken ct) =>
+        platform ? await WaitingByTeam(PlatformWaiting()).ToArrayAsync(ct) : await WaitingByTeam(Waiting(assistantAttends)).ToArrayAsync(ct);
+
+    public Task<bool> ExistsOtherWaitingAsync(bool platform, Guid teamId, Guid chatId, bool assistantAttends, CancellationToken ct) =>
+        platform
+            ? PlatformWaiting().AnyAsync(chat => chat.TeamId == teamId && chat.Id != chatId, ct)
+            : Waiting(assistantAttends).AnyAsync(chat => chat.TeamId == teamId && chat.Id != chatId, ct);
+
+    private static IQueryable<WhatsAppWaitingRow> WaitingByTeam<T>(IQueryable<T> waiting) where T : WhatsAppChatBase =>
+        waiting.GroupBy(chat => chat.TeamId!.Value)
+            .Select(group => new WhatsAppWaitingRow(group.Key, group.Count(), group.Min(chat => chat.WaitingSinceUtc!.Value)));
+
+    private IQueryable<PlatformWhatsAppChat> PlatformWaiting() => context.Set<PlatformWhatsAppChat>().AsNoTracking()
+        .Where(chat => chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null);
+
+    /// <summary>
+    /// <see cref="WhatsAppChatBase.WaitsForPersonSince"/> en SQL: la cantidad, desde cuándo y si queda alguien salen de acá. La función
+    /// que descubre las organizaciones (<c>list_whatsapp_organizations_with_due_person_waits</c>) usa el mismo criterio.
+    /// </summary>
+    private IQueryable<WhatsAppChat> Waiting(bool assistantAttends)
     {
-        if (platform)
-            return await context.Set<PlatformWhatsAppChat>().AsNoTracking()
-                .Where(chat => chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null)
-                .GroupBy(chat => chat.TeamId!.Value)
-                .Select(group => new WhatsAppWaitingRow(group.Key, group.Count(), group.Min(chat => chat.WaitingSinceUtc!.Value))).ToArrayAsync(ct);
         var tenantId = tenant.RequiredTenantId;
-        return await context.Set<WhatsAppChat>().AsNoTracking()
-            .Where(chat => chat.TenantId == tenantId && chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null)
-            .GroupBy(chat => chat.TeamId!.Value)
-            .Select(group => new WhatsAppWaitingRow(group.Key, group.Count(), group.Min(chat => chat.WaitingSinceUtc!.Value))).ToArrayAsync(ct);
+        return context.Set<WhatsAppChat>().AsNoTracking()
+            .Where(chat => chat.TenantId == tenantId && chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null
+                && (chat.AttentionMode == WhatsAppAttentionMode.Person || (!assistantAttends && chat.AwaitingReply)));
     }
 
     public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct)

@@ -486,7 +486,10 @@ public sealed partial class WhatsAppFormSendServiceTests
             var notices = new WhatsAppLiveNoticeIssuer(new RecordingWhatsAppLiveNoticeOutbox(), tenantContext, ConversationReader);
             var linkWriter = new WhatsAppConversationLinkWriter(
                 new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
-            var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices, null!);
+            // Los chats no tienen equipo: tomarlos no mira la espera de nadie.
+            var waitingNotices = new WhatsAppWaitingNoticeTriggerIssuer(tenantContext, null!, ConversationReader, null!, null!, null!, notices,
+                Fixture.TimeProvider);
+            var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices, null!, waitingNotices);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,
                 new DummyChannelSettings(),
@@ -619,7 +622,8 @@ public sealed partial class WhatsAppFormSendServiceTests
             throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, int>> ListTakenCountsAsync(WhatsAppInbox? inbox, IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
             throw new NotSupportedException();
-        public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, bool assistantAttends, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ExistsOtherWaitingAsync(bool platform, Guid teamId, Guid chatId, bool assistantAttends, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<Guid, Guid>>(new Dictionary<Guid, Guid>());
     }

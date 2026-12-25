@@ -53,7 +53,7 @@ El **Recorrido** del bot muestra qué pasa cuando llega un mensaje:
 - Si el número es de un empleado (está verificado en una cuenta de la organización), el chat pasa directo a su equipo de **Internos**, sin menú.
 - Si no, recibe la **Bienvenida** o **Fuera de horario** con el menú. Al elegir una opción, el chat pasa a ese equipo sin tomar, o recibe el texto de la opción.
 
-Cuando el chat más viejo sin tomar de un equipo pasa el tiempo del aviso, cada integrante recibe un correo «Tenés N chats esperando en *Equipo*». No se repite hasta que la bandeja del equipo se vacía.
+Cuando el chat que hace más espera a una persona en un equipo pasa el tiempo del aviso, cada integrante recibe un correo «Tenés N chats esperando en *Equipo*». Si lo atiende el Asistente, no cuenta hasta que te lo deriva. Un chat deja de esperar cuando alguien lo toma, le contesta desde el celular o lo marca como resuelto.
 
 ## Comportamientos no obvios
 
@@ -69,6 +69,9 @@ Cuando el chat más viejo sin tomar de un equipo pasa el tiempo del aviso, cada 
   </Accordion>
   <Accordion title="Ofrecer vincular su cuenta">
     Si el número es de una persona registrada, el bot le ofrece vincular la conversación a su cuenta, una sola vez. Así la ve en **Mensajes** ([Mensajes](/manual/whatsapp/mensajes)).
+  </Accordion>
+  <Accordion title="Un solo correo mientras haya chats esperando">
+    El aviso no se repite hasta que deja de esperar el último chat del equipo. Si después entra otro, aunque sea enseguida, vuelve a salir. También vuelve si pasás el equipo a **No avisar** y más tarde elegís un tiempo de nuevo. Cambiar solo el tiempo no lo repite.
   </Accordion>
   <Accordion title="Borrar un equipo">
     Lo saca del menú del bot y deja sus chats sin equipo.
@@ -94,6 +97,10 @@ Buscá un equipo y tocá su nombre. Verificá que veas a sus integrantes sin ent
 Con dos números de prueba, cambiá **Preguntar por promociones** en uno. Abrí **Recorrido** y volvé a **Configuración**. Al recargar debe conservarse el cambio. Usá **Cambiar número** y verificá que el segundo conserve su propia configuración.
 
 Creá el equipo «Ventas» en **Clientes** y una opción del menú que **Pasa a un equipo** «Ventas». Desde un celular que no es de ningún empleado, escribile al número y elegí esa opción: el chat aparece en **Chats › Clientes** sin tomar, filtrado por **Equipo** «Ventas».
+
+Poné el aviso de «Ventas» en 10 minutos y escribí desde dos celulares. Cuando el primero cumple los 10 minutos, te llega un solo correo con los dos chats. Tomá los dos y, enseguida, escribí desde un tercero: a los 10 minutos te llega otro correo, con un chat. Si «Ventas» tiene un chat que atiende el Asistente, no se suma hasta que te lo deriva, y su espera se cuenta desde ahí.
+
+Con el Asistente prendido, cuando ya te llegó el aviso por un solo chat, abrí su menú y tocá **Marcar como resuelta** sin tomarlo. Escribí enseguida desde otro celular: a los 10 minutos te llega otro correo, con un chat. Después contestá desde la app WhatsApp Business del celular un chat que te derivó el Asistente y pasalo a otro equipo: no tiene que llegar un correo por ese chat.
 
 ## Seguí con
 

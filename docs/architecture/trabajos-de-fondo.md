@@ -65,7 +65,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | inicio, reanudación, continuación y cierre de una difusión |
 | `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
-| `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar |
+| `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar a una persona, un equipo editado y chats que se sueltan |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
@@ -96,9 +96,9 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a encolar el borrado de los archivos liberados | `StoredFileSafetyNetJob` |
-| `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales y elimina devoluciones antiguas de integraciones | `IntegrationCredentialExpiryJob` |
-| `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando | `WhatsAppWaitingNoticeJob` |
-| `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos y avanza por tandas | `WhatsAppBroadcastJob` |
+| `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
+| `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando, en organizaciones activas y Plataforma | `WhatsAppWaitingNoticeJob` |
+| `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.flow-deprecation` | `*/15 * * * *` | respaldo del retiro de Flows en Meta | `WhatsAppFlowDeprecationJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |

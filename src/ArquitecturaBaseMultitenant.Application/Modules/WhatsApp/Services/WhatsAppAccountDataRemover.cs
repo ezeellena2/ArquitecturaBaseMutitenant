@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// escribió (respuestas y notas) y en lo que revisó, las conversaciones que tenía tomadas y sus vínculos con las copias de los mensajes.
 /// </summary>
 internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions, WhatsAppLiveNoticeIssuer liveNotices,
+    IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions, WhatsAppWaitingNoticeTriggerIssuer waitingNotices,
     IWhatsAppAttentionRepository attention, IWhatsAppUnansweredTopicRepository topics)
 {
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
@@ -17,7 +17,7 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
         await chats.LockAssigneesAsync([userId], ct);
         var taken = await chats.ListTakenByAsync([userId], ct);
         foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
-        await liveNotices.OrganizationAsync([.. taken.Select(chat => chat.Id)], ct);
+        await waitingNotices.ScheduleForReleasedChatsAsync(platform: false, taken, ct);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
         await attention.ClearAuthorAsync(userId, ct);
         await topics.ClearReviewerAsync(userId, ct);
@@ -27,11 +27,9 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
 
     internal async Task ForgetPlatformAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
-        foreach (var chat in await platformChats.ListTakenByAsync(userId, ct))
-        {
-            chat.Transfer(null, null, nowUtc);
-            liveNotices.Platform(chat.Id);
-        }
+        var taken = await platformChats.ListTakenByAsync(userId, ct);
+        foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
+        await waitingNotices.ScheduleForReleasedChatsAsync(platform: true, taken, ct);
         foreach (var message in await platformChats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
     }
 

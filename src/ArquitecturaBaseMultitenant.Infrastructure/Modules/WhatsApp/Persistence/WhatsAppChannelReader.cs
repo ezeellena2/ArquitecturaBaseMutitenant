@@ -130,7 +130,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
     {
         var rows = await context.Database.SqlQuery<WaitingNoticeTargetRow>($"""
             SELECT id AS "OrganizationId", false AS "IsPlatform"
-            FROM tenant.list_whatsapp_organizations_with_due_waiting_notices({nowUtc}) AS id
+            FROM tenant.list_whatsapp_organizations_with_due_person_waits({nowUtc}) AS id
             UNION ALL
             SELECT NULL::uuid AS "OrganizationId", true AS "IsPlatform"
             WHERE EXISTS (
@@ -149,12 +149,14 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                OR EXISTS (
                 SELECT 1
                 FROM platform."PlatformWhatsAppTeamNotices" n
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM platform."PlatformWhatsAppChats" c
-                    WHERE c."TeamId" = n."TeamId"
-                      AND c."AssigneeUserId" IS NULL
-                      AND c."WaitingSinceUtc" IS NOT NULL))
+                JOIN platform."PlatformWhatsAppTeams" t ON t."Id" = n."TeamId"
+                WHERE t."NotifyAfterMinutes" IS NULL
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM platform."PlatformWhatsAppChats" c
+                      WHERE c."TeamId" = n."TeamId"
+                        AND c."AssigneeUserId" IS NULL
+                        AND c."WaitingSinceUtc" IS NOT NULL))
             """).ToArrayAsync(ct);
 
         return new(
@@ -164,7 +166,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_due_broadcasts({nowUtc}) AS id""").ToArrayAsync(ct);
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_broadcast_work({nowUtc}) AS id""").ToArrayAsync(ct);
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueFlowDeprecationsAsync(DateTime nowUtc, CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(

@@ -27,7 +27,7 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     /// <summary>Las organizaciones con algún número vigente: las que pueden tener chats esperando.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct);
     /// <summary>
-    /// Las organizaciones y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419). Sin valor por
+    /// Las organizaciones activas y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419). Sin valor por
     /// defecto: un lector que no la responde no compila, en vez de volver a entrar a todas las organizaciones cada minuto.
     /// </summary>
     Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct);

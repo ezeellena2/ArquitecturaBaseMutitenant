@@ -42,4 +42,15 @@ internal static class AdvisoryLockExtensions
             FROM unnest({ordered}) WITH ORDINALITY AS locks(key, position) ORDER BY position
             """, cancellationToken);
     }
+
+    /// <summary>
+    /// El lock de <see cref="AcquireAdvisoryLocksAsync"/>, compartido: quienes lo toman así no se esperan
+    /// entre ellos, pero sí a quien lo tiene entero, que los espera a todos.
+    /// </summary>
+    public static Task AcquireSharedAdvisoryLockAsync(this DbContext dbContext, string key, CancellationToken cancellationToken)
+    {
+        dbContext.RequireTransaction();
+        return dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock_shared(hashtextextended({key}, 0))", cancellationToken);
+    }
 }

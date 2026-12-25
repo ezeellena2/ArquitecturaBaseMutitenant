@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
 /// Respaldo cada 15 minutos del correo «Chats esperando» (ADR 0076, KAN-472): descubre en una sola consulta qué organizaciones
-/// tienen un aviso vencido o por rearmar, entra con <see cref="TenantJobRunner"/> únicamente a esas y consulta aparte si
+/// activas tienen un aviso vencido o por rearmar, entra con <see cref="TenantJobRunner"/> únicamente a esas y consulta aparte si
 /// Plataforma tiene trabajo pendiente antes de abrir su unidad de trabajo.
 /// </summary>
 internal sealed class WhatsAppWaitingNoticeJob(
@@ -43,13 +43,13 @@ internal sealed class WhatsAppWaitingNoticeJob(
         if (due.OrganizationIds.Count > 0)
         {
             await tenants.RunAsync(due.OrganizationIds, (provider, token) =>
-                provider.GetRequiredService<IWhatsAppWaitingNoticeService>().NotifyOrganizationAsync(token), ct);
+                provider.GetRequiredService<IWhatsAppWaitingNoticeService>().NotifyOrganizationAsync(signal: null, token), ct);
         }
 
         if (due.PlatformDue)
         {
             await using var platform = scopes.CreateAsyncScope();
-            await platform.ServiceProvider.GetRequiredService<IWhatsAppWaitingNoticeService>().NotifyPlatformAsync(ct);
+            await platform.ServiceProvider.GetRequiredService<IWhatsAppWaitingNoticeService>().NotifyPlatformAsync(signal: null, ct);
         }
     }
 }

@@ -242,7 +242,7 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task A_phone_echo_and_a_new_message_wake_the_waiting_notices_without_the_rescue_job()
+    public async Task Each_wait_schedules_its_notice_and_a_phone_echo_or_taking_the_chat_schedules_none()
     {
         const string customers = "/api/organization/whatsapp/customers";
         var queue = new WaitingNoticeQueue();
@@ -278,12 +278,10 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         using (var take = await owner.PostAsync($"{customers}/conversations/{chatId}/take", null, Ct))
             Assert.Equal(HttpStatusCode.OK, take.StatusCode);
 
+        // Una por cada vez que empezó a esperar: el eco y tomarlo terminan la espera en su propia transacción, sin despertar a nadie.
         var delays = queue.Notices.Where(notice => notice.TenantId == tenant).Select(notice => notice.Delay).ToArray();
-        Assert.Equal(4, delays.Length);
-        Assert.True(delays[0] > TimeSpan.Zero);
-        Assert.Null(delays[1]);
-        Assert.True(delays[2] > TimeSpan.Zero);
-        Assert.Null(delays[3]);
+        Assert.Equal(2, delays.Length);
+        Assert.All(delays, delay => Assert.True(delay > TimeSpan.Zero));
     }
 
     [Fact]
@@ -781,7 +779,7 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
     }
 
     /// <summary>Formato oficial de Meta para <c>smb_message_echoes</c> en coexistencia.</summary>
-    private static string EchoWebhook(string phoneNumberId, params object[] echoes) => JsonSerializer.Serialize(new
+    internal static string EchoWebhook(string phoneNumberId, params object[] echoes) => JsonSerializer.Serialize(new
     {
         @object = "whatsapp_business_account",
         entry = new[] { new
@@ -796,7 +794,7 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         } },
     });
 
-    private static object TextEcho(string to, string wamid, string body, DateTimeOffset at) => new
+    internal static object TextEcho(string to, string wamid, string body, DateTimeOffset at) => new
     {
         from = "5491100000000",
         to = to.TrimStart('+'),
