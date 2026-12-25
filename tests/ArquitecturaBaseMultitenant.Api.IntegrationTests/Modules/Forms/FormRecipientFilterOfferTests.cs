@@ -331,9 +331,9 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     [Fact]
     public async Task The_preview_and_the_maximum_neither_write_nor_wait_for_held_locks_and_keep_to_their_organization()
     {
-        var capture = new SqlWriteCapture();
-        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        // Solo lo que corre en los dos pedidos: los mensajes en segundo plano del host toman sus propios bloqueos.
+        var recorder = new RequestSqlRecorder();
+        using var host = recorder.Attach(factory);
         var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Vista previa sin bloqueos");
         using var client = owner;
         var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
@@ -349,14 +349,16 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         var (dataConnection, dataLock) = await FormsTestData.HoldLockAsync(factory, FormPersonDataRepository.DataLockKey(tenantId, zone.Id));
         try
         {
-            capture.Clear();
+            recorder.Take();
             using var preview = await PostOkAsync(client, providers.Id, "offer-previews",
                 new { sampleMemberId = north, multiple = false, filters = byZone }).WaitAsync(TimeSpan.FromSeconds(30), Ct);
             using var maximum = await PostOkAsync(client, providers.Id, "offer-maximums", new { multiple = false, filters = byZone })
                 .WaitAsync(TimeSpan.FromSeconds(30), Ct);
             Assert.Equal(["Frigorífico Norte"], Texts(preview));
             Assert.Equal(1, maximum.RootElement.GetProperty("max").GetInt32());
-            Assert.Empty(capture.Writes());
+            var commands = recorder.Take();
+            Assert.NotEmpty(commands);
+            Assert.DoesNotContain(commands, command => WritesFormsOrLocks(command.Sql));
         }
         finally
         {
@@ -713,51 +715,10 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
     private sealed record CapturedSql(string Sql, (string Name, object Value)[] Parameters);
 
     /// <summary>Lo que escribe en las tablas de Formularios o toma un bloqueo: la vista previa y el máximo no hacen ninguna de las dos.</summary>
-    private sealed class SqlWriteCapture : DbCommandInterceptor
-    {
-        private readonly List<string> _writes = [];
-
-        public void Clear()
-        {
-            lock (_writes) _writes.Clear();
-        }
-
-        public IReadOnlyList<string> Writes()
-        {
-            lock (_writes) return [.. _writes];
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
-            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            Capture(command);
-            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
-        }
-
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
-            InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            Capture(command);
-            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
-        }
-
-        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(DbCommand command, CommandEventData eventData,
-            InterceptionResult<object> result, CancellationToken cancellationToken = default)
-        {
-            Capture(command);
-            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
-        }
-
-        private void Capture(DbCommand command)
-        {
-            var sql = command.CommandText;
-            var writesForms = sql.Contains("\"Form", StringComparison.Ordinal)
-                && (sql.Contains("INSERT ", StringComparison.OrdinalIgnoreCase) || sql.Contains("UPDATE ", StringComparison.OrdinalIgnoreCase)
-                    || sql.Contains("DELETE ", StringComparison.OrdinalIgnoreCase));
-            if (!writesForms && !sql.Contains("pg_advisory", StringComparison.OrdinalIgnoreCase)) return;
-            lock (_writes) _writes.Add(sql);
-        }
-    }
+    private static bool WritesFormsOrLocks(string sql) => sql.Contains("pg_advisory", StringComparison.OrdinalIgnoreCase)
+        || (sql.Contains("\"Form", StringComparison.Ordinal)
+            && (sql.Contains("INSERT ", StringComparison.OrdinalIgnoreCase) || sql.Contains("UPDATE ", StringComparison.OrdinalIgnoreCase)
+                || sql.Contains("DELETE ", StringComparison.OrdinalIgnoreCase)));
 
     private sealed class SqlReadCapture : DbCommandInterceptor
     {
