@@ -58,7 +58,8 @@ internal static class CleanupDrain
 
     /// <summary>
     /// Como <see cref="RunAsync"/>, pero ninguna falla queda tapada: los demás carriles terminan y recién ahí se propaga la primera,
-    /// así la corrida figura fallida en el tablero. Las siguientes van a <paramref name="onFailure"/>.
+    /// así la corrida figura fallida en el tablero. Las siguientes van a <paramref name="onFailure"/>, y también la primera si la
+    /// corrida se cancela, porque entonces lo que se propaga es la cancelación.
     /// </summary>
     public static async Task RunAllAsync(
         TimeProvider clock,
@@ -68,11 +69,20 @@ internal static class CleanupDrain
     {
         ArgumentNullException.ThrowIfNull(onFailure);
         ExceptionDispatchInfo? first = null;
-        await RunAsync(clock, lanes, cancellationToken, exception =>
+        try
         {
-            if (first is null) first = ExceptionDispatchInfo.Capture(exception);
-            else onFailure(exception);
-        });
+            await RunAsync(clock, lanes, cancellationToken, exception =>
+            {
+                if (first is null) first = ExceptionDispatchInfo.Capture(exception);
+                else onFailure(exception);
+            });
+        }
+        catch (OperationCanceledException) when (first is not null)
+        {
+            onFailure(first.SourceException);
+            throw;
+        }
+
         first?.Throw();
     }
 }

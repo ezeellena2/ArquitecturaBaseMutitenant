@@ -35,10 +35,19 @@ internal sealed class StoredFileCleanupReader(ApplicationDbContext context, ITen
         return references.ToArray();
     }
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithReleasedFilesAsync(DateTime cutoffUtc, DateTime nowUtc,
-        CancellationToken ct) =>
-        await context.Database.SqlQuery<Guid>(
-            $"SELECT platform.find_organizations_with_released_files({cutoffUtc}, {nowUtc}) AS \"Value\"").ToArrayAsync(ct);
+    public async Task<ReleasedFileOwnersRow> FindReleasedFileOwnersAsync(DateTime cutoffUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        // La condición de Plataforma es la misma que la función aplica a las organizaciones. El 10 es MaxRescueAttempts.
+        var owners = await context.Database.SqlQuery<Guid?>($"""
+            SELECT id AS "Value" FROM platform.find_organizations_with_released_files({cutoffUtc}, {nowUtc}) AS id
+            UNION ALL
+            SELECT NULL::uuid AS "Value" WHERE EXISTS (
+                SELECT 1 FROM platform."PlatformStoredFiles"
+                WHERE "ReleasedAtUtc" < {cutoffUtc} AND "CleanupAttempts" < 10
+                    AND ("CleanupDueAtUtc" IS NULL OR "CleanupDueAtUtc" <= {nowUtc}))
+            """).ToArrayAsync(ct);
+        return new ReleasedFileOwnersRow([.. owners.OfType<Guid>()], owners.Any(owner => owner is null));
+    }
 
     private static Task<ReleasedFileRow[]> ReleasedAsync<T>(DbSet<T> set, Guid[] ids, CancellationToken ct) where T : StoredFileBase =>
         set.AsNoTracking().Where(row => row.ReleasedAtUtc != null && ids.Contains(row.Id))

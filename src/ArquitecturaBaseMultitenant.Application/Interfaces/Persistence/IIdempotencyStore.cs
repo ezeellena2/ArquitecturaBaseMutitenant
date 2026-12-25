@@ -55,5 +55,6 @@ public interface IIdempotencyStore
     Task<IdempotencyKeyState?> FindAsync(Guid? tenantId, Guid userId, Guid key, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This store does not read keys.");
 
+    /// <summary>Borra un lote de claves vencidas, salteando las tomadas, y devuelve cuántas; cero cuando no queda ninguna.</summary>
     Task<int> CleanupExpiredAsync(CancellationToken cancellationToken);
 }

@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
@@ -29,7 +30,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
         Assert.Equal(IdempotencyReservationState.Reserved, first.State);
 
         clock.Advance(TimeSpan.FromHours(24));
-        var job = new IdempotencyCleanupJob(store);
+        var job = Job(store);
         await job.RunAsync(ct);
 
         var second = await store.ReserveAsync(null, Guid.Empty, key, "hash", "/test/idempotency/create", ct);
@@ -46,7 +47,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
         {
             Options = "-c lock_timeout=5000",
         }.ConnectionString, clock);
-        var job = new IdempotencyCleanupJob(store);
+        var job = Job(store);
         var route = $"/test/idempotency/cleanup-batch-{Guid.NewGuid():N}";
         var ct = TestContext.Current.CancellationToken;
 
@@ -94,8 +95,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
                     Assert.IsType<Guid>(await lockOne.ExecuteScalarAsync(ct));
                 }
 
-                var singleBatchDeleted = await store.CleanupExpiredAsync(
-                    IdempotencyStore.CleanupBatchSize, maxBatches: 1, ct);
+                var singleBatchDeleted = await store.CleanupExpiredAsync(IdempotencyStore.CleanupBatchSize, ct);
                 Assert.Equal(IdempotencyStore.CleanupBatchSize, singleBatchDeleted);
                 Assert.Equal(7_000L, await CountByRouteAsync(setupConnection, route, expiredOnly: true, ct));
                 Assert.Equal(100L, await CountByRouteAsync(setupConnection, route, expiredOnly: false, ct) - 7_000L);
@@ -120,6 +120,83 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
             cleanup.Parameters.AddWithValue("route", route);
             await cleanup.ExecuteNonQueryAsync(ct);
         }
+    }
+
+    [Theory]
+    [InlineData(false, IdempotencyReservationState.Reserved)]
+    [InlineData(true, IdempotencyReservationState.InProgress)]
+    public async Task A_reservation_released_in_the_middle_of_another_one_never_fails_the_request(
+        bool releasedEveryTime, IdempotencyReservationState expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N");
+        var route = $"/test/idempotency/released-{suffix}";
+        var key = Guid.NewGuid();
+        // La reserva de la otra petición, con una fecha que la distingue de la que hace esta prueba.
+        var held = $"""
+            INSERT INTO platform."IdempotencyKeys" ("Id", "TenantId", "UserId", "Key", "BodyHash", "Route", "CreatedAtUtc", "ExpiresAtUtc")
+            VALUES (gen_random_uuid(), NULL, '{Guid.Empty}', '{key}', 'hash', '{route}',
+                    TIMESTAMPTZ '2000-01-01T00:00:00Z', TIMESTAMPTZ '2999-01-01T00:00:00Z')
+            ON CONFLICT DO NOTHING
+            """;
+        await using var setup = new NpgsqlConnection(fixture.Factory.AdminConnectionString);
+        await setup.OpenAsync(ct);
+        // Los disparadores hacen de la otra petición: la fila está al intentar insertar y ya no al leerla. Actúan solo en la
+        // conexión marcada de esta prueba.
+        var triggers = $"""
+            CREATE FUNCTION public.test_release_{suffix}() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
+            BEGIN
+              IF current_setting('test.race', true) = '{suffix}' THEN
+                DELETE FROM platform."IdempotencyKeys" WHERE "Route" = '{route}' AND "CreatedAtUtc" = TIMESTAMPTZ '2000-01-01T00:00:00Z';
+              END IF;
+              RETURN NULL;
+            END $$;
+            CREATE TRIGGER test_release_{suffix} AFTER INSERT ON platform."IdempotencyKeys"
+              FOR EACH STATEMENT WHEN (pg_trigger_depth() = 0) EXECUTE FUNCTION public.test_release_{suffix}();
+            """;
+        if (releasedEveryTime)
+            triggers += $"""
+
+                CREATE FUNCTION public.test_hold_{suffix}() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
+                BEGIN
+                  IF current_setting('test.race', true) = '{suffix}' THEN
+                    {held};
+                  END IF;
+                  RETURN NULL;
+                END $$;
+                CREATE TRIGGER test_hold_{suffix} BEFORE INSERT ON platform."IdempotencyKeys"
+                  FOR EACH STATEMENT WHEN (pg_trigger_depth() = 0) EXECUTE FUNCTION public.test_hold_{suffix}();
+                """;
+        await ExecuteAsync(setup, triggers, ct);
+        try
+        {
+            if (!releasedEveryTime) await ExecuteAsync(setup, held, ct);
+            var store = new IdempotencyStore(new NpgsqlConnectionStringBuilder(fixture.Factory.ConnectionString)
+            {
+                Options = $"-c test.race={suffix}",
+            }.ConnectionString, TimeProvider.System);
+
+            var reservation = await store.ReserveAsync(null, Guid.Empty, key, "hash", route, ct);
+
+            Assert.Equal(expected, reservation.State);
+        }
+        finally
+        {
+            await ExecuteAsync(setup, $"""
+                DROP FUNCTION public.test_release_{suffix}() CASCADE;
+                DROP FUNCTION IF EXISTS public.test_hold_{suffix}() CASCADE;
+                DELETE FROM platform."IdempotencyKeys" WHERE "Route" = '{route}';
+                """, ct);
+        }
+    }
+
+    private IdempotencyCleanupJob Job(IIdempotencyStore store) =>
+        ActivatorUtilities.CreateInstance<IdempotencyCleanupJob>(fixture.Factory.Services, store);
+
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<long> CountByRouteAsync(

@@ -7,32 +7,47 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Borra cada hora qué avisos de la campana se abrieron hace más de 90 días (base de la 12), en tandas y con un scope por
-/// tanda, hasta que no queda ninguno o se llega al tope de la vuelta.
+/// tanda, hasta que no queda ninguno o se termina el presupuesto de <see cref="CleanupDrain"/>.
 /// </summary>
 internal sealed partial class NotificationReadCleanupJob(
     IServiceScopeFactory scopes,
+    TimeProvider clock,
     ILogger<NotificationReadCleanupJob> logger) : IScheduledJob
 {
     public static string Id => "notifications.read-cleanup";
 
     public static string Cron => "25 * * * *";
 
-    internal const int MaxBatchesPerRun = 20;
-
     public async Task RunAsync(CancellationToken ct)
     {
-        for (var batch = 0; batch < MaxBatchesPerRun && !ct.IsCancellationRequested; batch++)
+        long total = 0;
+        CleanupLane reads = async token =>
         {
             await using var scope = scopes.CreateAsyncScope();
-            var removed = await scope.ServiceProvider.GetRequiredService<INotificationService>().CleanupExpiredReadsAsync(ct);
+            var removed = await scope.ServiceProvider.GetRequiredService<INotificationService>().CleanupExpiredReadsAsync(token);
             if (removed.IsFailure)
             {
                 LogFailed(logger, removed.Error.Code);
-                return;
+                return false;
             }
-            if (removed.Value == 0) return;
+
+            total += removed.Value;
+            return removed.Value != 0;
+        };
+
+        try
+        {
+            await CleanupDrain.RunAsync(clock, [reads], ct);
+        }
+        finally
+        {
+            if (total > 0) LogRemoved(logger, total);
         }
     }
+
+    // Cuántas filas, nunca cuáles.
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notification read cleanup removed {Count} reads")]
+    private static partial void LogRemoved(ILogger logger, long count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Notification read cleanup failed: {Failure}")]
     private static partial void LogFailed(ILogger logger, string failure);

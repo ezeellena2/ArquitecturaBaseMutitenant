@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261225141000_AccountDeletionDiscoveryIndexes")]
-    partial class AccountDeletionDiscoveryIndexes
+    [Migration("20261225172000_InvitationExpiryRetention")]
+    partial class InvitationExpiryRetention
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -5342,6 +5342,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAtUtc", "TenantId", "Id")
                         .HasDatabaseName("IX_DurableIdempotencyBindings_CreatedAtUtc");
 
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_CreatedAtUtc");
+
                     b.HasIndex("TenantId", "OwnerUserId", "Key")
                         .IsUnique()
                         .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_OwnerUserId_Key");
@@ -5715,12 +5718,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("ExpiresAtUtc", "TenantId", "Id")
-                        .HasDatabaseName("IX_Invitations_UnrecordedExpiry")
-                        .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND \"Status\" IN ('Pending', 'Revoked')");
+                        .HasDatabaseName("IX_Invitations_ExpiryToRecord")
+                        .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND (\"Status\" = 'Pending' OR (\"Status\" = 'Revoked' AND \"RevokedAtUtc\" >= \"ExpiresAtUtc\"))");
 
                     b.HasIndex("IssuedAtUtc", "TenantId", "Id")
                         .HasDatabaseName("IX_Invitations_ClosedDiscovery")
                         .HasFilter("\"Status\" <> 'Pending'");
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "Id")
+                        .HasDatabaseName("IX_Invitations_ExpiredToPurge")
+                        .HasFilter("\"Status\" = 'Pending' AND \"ExpiryRecordedAtUtc\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "IssuedAtUtc", "Id")
                         .HasDatabaseName("IX_Invitations_Closed")
@@ -6793,6 +6800,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("InvitedContact")
+                        .HasMaxLength(257)
+                        .HasColumnType("character varying(257)");
+
                     b.Property<DateTime?>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -7001,7 +7012,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReadAtUtc");
+                    b.HasIndex("ReadAtUtc", "Id");
 
                     b.HasIndex("UserId", "NotificationId")
                         .IsUnique()

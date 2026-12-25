@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261225140100_OutboxClosedRetentionIndex")]
+    [Migration("20261225170100_OutboxClosedRetentionIndex")]
     partial class OutboxClosedRetentionIndex
     {
         /// <inheritdoc />
@@ -5342,6 +5342,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAtUtc", "TenantId", "Id")
                         .HasDatabaseName("IX_DurableIdempotencyBindings_CreatedAtUtc");
 
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_CreatedAtUtc");
+
                     b.HasIndex("TenantId", "OwnerUserId", "Key")
                         .IsUnique()
                         .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_OwnerUserId_Key");
@@ -7001,7 +7004,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReadAtUtc");
+                    b.HasIndex("ReadAtUtc", "Id");
 
                     b.HasIndex("UserId", "NotificationId")
                         .IsUnique()

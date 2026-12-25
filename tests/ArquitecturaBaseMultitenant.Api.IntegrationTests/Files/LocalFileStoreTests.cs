@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using Microsoft.Extensions.Options;
@@ -35,5 +36,41 @@ public sealed class LocalFileStoreTests
             Assert.Empty(Directory.GetFiles(root));
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task An_upload_cut_before_its_journal_is_discarded_only_in_its_category_and_after_the_cutoff()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new LocalFileStore(Options.Create(new LocalFileStoreOptions { RootPath = root }));
+        var cutoffUtc = new DateTime(2026, 12, 8, 18, 0, 0, DateTimeKind.Utc);
+        try
+        {
+            // Sin la carpeta todavía no se subió nada.
+            await store.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, Ct);
+            var organizationId = Guid.CreateVersion7();
+            var abandoned = await CutAsync(FileJournal.Category, organizationId, cutoffUtc);
+            var platform = await CutAsync(FileJournal.Category, null, cutoffUtc.AddDays(-30));
+            var recent = await CutAsync(FileJournal.Category, organizationId, cutoffUtc.AddSeconds(1));
+            var other = await CutAsync("assistant", null, cutoffUtc.AddDays(-30));
+            using var content = new MemoryStream([1, 2, 3]);
+            var saved = await store.PutAsync(new FileObject(Guid.NewGuid(), "image/png", 3, FileJournal.Category, organizationId), content, Ct);
+            var kept = Directory.GetFiles(root).Except([abandoned, platform]).Order().ToArray();
+            Assert.Equal(4, kept.Length);
+
+            await store.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, Ct);
+            await store.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, Ct);
+            Assert.Equal(kept, Directory.GetFiles(root).Order());
+
+            await store.DiscardInterruptedAsync("assistant", cutoffUtc, Ct);
+            Assert.Equal(kept.Except([other]), Directory.GetFiles(root).Order());
+            Assert.Contains(recent, kept);
+            await using var read = await store.OpenReadAsync(saved.StorageKey, Ct);
+            Assert.NotNull(read);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+        Task<string> CutAsync(string category, Guid? ownerId, DateTime atUtc) =>
+            InterruptedUpload.BeforeTheJournalAsync(store, root, category, ownerId, atUtc, Ct);
     }
 }

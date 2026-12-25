@@ -37,19 +37,27 @@ internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader 
                     if (candidate.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, ct);
                     deleted.Add(candidate.Id);
                 }
-                catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
+                catch (Exception error)
                 {
                     failure ??= ExceptionDispatchInfo.Capture(error);
+                    if (ct.IsCancellationRequested) break;
                 }
             }
 
-            var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
+            // Vencido el plazo o al apagarse la copia, lo ya borrado se guarda igual: el próximo intento sigue desde ahí. Si
+            // empezara siempre por los mismos, un lote que no entra en el plazo no terminaría nunca.
+            using var closing = ct.IsCancellationRequested ? new CancellationTokenSource(StoredFileCleanupPolicy.ProgressGrace, clock) : null;
+            if (deleted.Count > 0)
             {
-                await repository.DeleteReleasedAsync(deleted, token);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, ct);
+                await unitOfWork.ExecuteInTransactionAsync(async token =>
+                {
+                    await repository.DeleteReleasedAsync(deleted, token);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, closing?.Token ?? ct);
+            }
+
             failure?.Throw();
-            return result;
+            return Result.Success();
         });
 
     public async Task<Result<int>> RequeueReleasedPageAsync(DateTime cutoffUtc, CancellationToken ct)

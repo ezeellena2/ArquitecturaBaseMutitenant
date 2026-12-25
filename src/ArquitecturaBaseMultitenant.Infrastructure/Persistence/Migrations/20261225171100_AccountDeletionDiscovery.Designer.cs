@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261225140200_AccountDeletionDueIndex")]
-    partial class AccountDeletionDueIndex
+    [Migration("20261225171100_AccountDeletionDiscovery")]
+    partial class AccountDeletionDiscovery
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -4573,10 +4573,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RespondentCompanyIds"), "gin");
 
-                    b.HasIndex("TenantId", "CorrectionOfRecordId");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
+                    b.HasIndex("LocationAccountId", "TenantId")
                         .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CorrectionOfRecordId");
 
                     b.HasIndex("TenantId", "RespondentUserId")
                         .HasFilter("\"RespondentUserId\" IS NOT NULL");
@@ -5341,6 +5341,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAtUtc", "TenantId", "Id")
                         .HasDatabaseName("IX_DurableIdempotencyBindings_CreatedAtUtc");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_DurableIdempotencyBindings_TenantId_CreatedAtUtc");
 
                     b.HasIndex("TenantId", "OwnerUserId", "Key")
                         .IsUnique()
@@ -7001,7 +7004,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReadAtUtc");
+                    b.HasIndex("ReadAtUtc", "Id");
 
                     b.HasIndex("UserId", "NotificationId")
                         .IsUnique()
@@ -8264,12 +8267,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "Id");
 
+                    b.HasIndex("LocationAccountId", "TenantId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "FormActionNoticeId")
                         .IsUnique()
                         .HasFilter("\"FormActionNoticeId\" IS NOT NULL");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
-                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "OutboxMessageId");
 
@@ -8834,12 +8837,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_WhatsAppFlowSessions_TokenHash");
 
+                    b.HasIndex("LocationAccountId", "TenantId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "BindingId");
 
                     b.HasIndex("TenantId", "ConversationId");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
-                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "RecipientContactId");
 

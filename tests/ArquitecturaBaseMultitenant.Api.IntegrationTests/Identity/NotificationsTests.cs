@@ -220,6 +220,36 @@ public sealed class NotificationsTests(ApiFactory factory)
         Assert.Equal([(staying.UserId, "probe:old")], await ReadsAsync(isolated));
     }
 
+    [Fact]
+    public async Task One_run_removes_every_expired_read_however_many_batches_it_takes()
+    {
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        await isolated.Services.SeedDatabaseAsync(Ct);
+        using var firstClient = Client(isolated);
+        var first = await AccountJourney.RegisterAsync(isolated, firstClient, Ct);
+        using var secondClient = Client(isolated);
+        var second = await AccountJourney.RegisterAsync(isolated, secondClient, Ct);
+        var nowUtc = isolated.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        // Todas comparten el instante de lectura: los lotes tienen que avanzar igual.
+        await InTransactionAsync(isolated, (database, ct) => database.Database.ExecuteSqlAsync($"""
+            INSERT INTO identity."NotificationReads" ("Id", "UserId", "NotificationId", "ReadAtUtc")
+            SELECT gen_random_uuid(), {first.UserId}, 'probe:old:' || series, {nowUtc.AddDays(-91)}
+            FROM generate_series(1, 25000) AS series
+            """, ct));
+        await InTransactionAsync(isolated, (database, _) =>
+        {
+            database.NotificationReads.AddRange(
+                NotificationRead.Mark(first.UserId, "probe:recent", nowUtc.AddDays(-1)),
+                NotificationRead.Mark(second.UserId, "probe:recent", nowUtc.AddDays(-89)));
+            return Task.CompletedTask;
+        });
+
+        await ActivatorUtilities.CreateInstance<NotificationReadCleanupJob>(isolated.Services).RunAsync(Ct);
+
+        Assert.Equal(new[] { (first.UserId, "probe:recent"), (second.UserId, "probe:recent") }.Order(), await ReadsAsync(isolated));
+    }
+
     /// <summary>
     /// Revisión de la base de la 12: la limpieza de 90 días borra una lectura de la cuenta que se está dando de baja en el
     /// medio de la baja, después de que esta la leyó para borrarla. La baja tiene que terminar igual, sin chocar.
