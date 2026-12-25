@@ -108,16 +108,32 @@ public sealed record WhatsAppFlowVerifyResult(
 
 /// <summary>
 /// Lo que dice Meta del Flow de un binding al consultarlo por id, nombre técnico y WABA (E17, B10): antes de repetir una deprecación sin
-/// confirmar y después de cualquier 4xx al deprecar. <see cref="Draft"/> nunca llegó a publicarse; <see cref="Other"/> es otro estado,
-/// otro Flow o una consulta rechazada.
+/// confirmar y después de cualquier 4xx al deprecar.
 /// </summary>
 public enum WhatsAppFlowDeprecationCheck
 {
+    /// <summary>Es ese Flow y sigue publicado, también si Meta le limita o le frena los envíos: se puede pedir el retiro.</summary>
     Published,
+
     Deprecated,
-    Other,
-    Uncertain,
+
+    /// <summary>Es ese Flow y nunca llegó a publicarse.</summary>
     Draft,
+
+    /// <summary>El Flow no está: la consulta no lo encontró y el listado completo de su cuenta, con el mismo token, tampoco.</summary>
+    Missing,
+
+    /// <summary>Otro Flow: su id, su nombre técnico o su cuenta son distintos de los del binding.</summary>
+    Mismatch,
+
+    /// <summary>El token no puede ver el Flow o su cuenta.</summary>
+    NoAccess,
+
+    /// <summary>
+    /// No se sabe: un corte, un 5xx, un 429, un cuerpo ilegible o sin los datos que lo identifican, un estado desconocido o un Flow que la
+    /// consulta no encuentra y el listado de su cuenta no descarta.
+    /// </summary>
+    Uncertain,
 }
 
 public sealed record WhatsAppFlowPreviewResult(

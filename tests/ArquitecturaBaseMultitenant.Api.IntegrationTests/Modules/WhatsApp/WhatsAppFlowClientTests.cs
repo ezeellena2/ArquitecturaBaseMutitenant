@@ -328,6 +328,7 @@ public sealed class WhatsAppFlowClientTests
     private const string FlowName = "Visita · v1 · ab63a1f9";
     private const string DeprecatePath = "/v26.0/998877/deprecate";
     private const string StatePath = "/v26.0/998877?fields=id,name,status,whatsapp_business_account";
+    private const string ListPath = "/v26.0/waba-1/flows?fields=id&limit=100";
 
     [Fact]
     public async Task DeprecateAsync_takes_a_2xx_with_success_as_definitive_and_posts_once_without_querying()
@@ -433,7 +434,7 @@ public sealed class WhatsAppFlowClientTests
     [InlineData("5xx", WhatsAppFlowDeprecationOutcome.Uncertain)]
     [InlineData("timeout", WhatsAppFlowDeprecationOutcome.Uncertain)]
     [InlineData("sin-estado", WhatsAppFlowDeprecationOutcome.Uncertain)]
-    [InlineData("404", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("401", WhatsAppFlowDeprecationOutcome.Rejected)]
     public async Task DeprecateAsync_after_a_4xx_is_uncertain_when_the_query_is_and_rejected_when_meta_refuses_it(string queryReply,
         WhatsAppFlowDeprecationOutcome expected)
     {
@@ -449,7 +450,7 @@ public sealed class WhatsAppFlowClientTests
                 "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
                 "sin-estado" => Task.FromResult(JsonResponse(HttpStatusCode.OK,
                     $$$"""{"id":"998877","name":"{{{FlowName}}}","whatsapp_business_account":{"id":"waba-1"}}""")),
-                _ => Task.FromResult(JsonResponse(HttpStatusCode.NotFound, """{"error":{"code":100}}""")),
+                _ => Task.FromResult(JsonResponse(HttpStatusCode.Unauthorized, """{"error":{"code":190}}""")),
             };
         });
 
@@ -460,12 +461,35 @@ public sealed class WhatsAppFlowClientTests
     }
 
     [Theory]
+    [InlineData("""{"data":[]}""", WhatsAppFlowDeprecationOutcome.Deprecated)]
+    [InlineData("""{"data":[{"id":"998877"}]}""", WhatsAppFlowDeprecationOutcome.Uncertain)]
+    public async Task DeprecateAsync_after_a_4xx_has_nothing_to_retire_only_if_the_flow_is_gone_from_its_account(string list,
+        WhatsAppFlowDeprecationOutcome expected)
+    {
+        // Un 404 de la consulta no dice si el Flow no existe o si no se lo puede ver: lo decide el listado de su cuenta.
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            return Task.FromResult(req.RequestUri.PathAndQuery == ListPath
+                ? JsonResponse(HttpStatusCode.OK, list)
+                : JsonResponse(HttpStatusCode.NotFound, """{"error":{"code":100}}"""));
+        });
+
+        Assert.Equal(expected, await client.DeprecateAsync("waba-1", "998877", FlowName, "tok", Ct));
+
+        Assert.Equal(["POST " + DeprecatePath, "GET " + StatePath, "GET " + ListPath], requests);
+    }
+
+    [Theory]
     [InlineData("PUBLISHED", WhatsAppFlowDeprecationCheck.Published)]
     [InlineData("DEPRECATED", WhatsAppFlowDeprecationCheck.Deprecated)]
     [InlineData("deprecated", WhatsAppFlowDeprecationCheck.Deprecated)]
     [InlineData("DRAFT", WhatsAppFlowDeprecationCheck.Draft)]
-    [InlineData("THROTTLED", WhatsAppFlowDeprecationCheck.Other)]
-    [InlineData("BLOCKED", WhatsAppFlowDeprecationCheck.Other)]
+    // Frenado o limitado por Meta sigue publicado: «THROTTLED» todavía se abre, y los dos se pueden retirar.
+    [InlineData("THROTTLED", WhatsAppFlowDeprecationCheck.Published)]
+    [InlineData("BLOCKED", WhatsAppFlowDeprecationCheck.Published)]
+    [InlineData("SOMETHING_NEW", WhatsAppFlowDeprecationCheck.Uncertain)]
     public async Task CheckDeprecationAsync_reads_the_status_of_the_flow_with_that_id_name_and_waba(string status,
         WhatsAppFlowDeprecationCheck expected)
     {
@@ -489,25 +513,102 @@ public sealed class WhatsAppFlowClientTests
     [InlineData("timeout", WhatsAppFlowDeprecationCheck.Uncertain)]
     [InlineData("ilegible", WhatsAppFlowDeprecationCheck.Uncertain)]
     [InlineData("limite-meta", WhatsAppFlowDeprecationCheck.Uncertain)]
-    [InlineData("sin-waba", WhatsAppFlowDeprecationCheck.Other)]
-    [InlineData("4xx", WhatsAppFlowDeprecationCheck.Other)]
-    public async Task CheckDeprecationAsync_is_uncertain_on_5xx_429_timeout_or_unreadable_body_and_other_for_another_flow_or_a_refusal(
+    [InlineData("sin-waba", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("otro-id", WhatsAppFlowDeprecationCheck.Mismatch)]
+    [InlineData("otro-nombre", WhatsAppFlowDeprecationCheck.Mismatch)]
+    [InlineData("otra-waba", WhatsAppFlowDeprecationCheck.Mismatch)]
+    [InlineData("401-sin-json", WhatsAppFlowDeprecationCheck.NoAccess)]
+    [InlineData("token-vencido", WhatsAppFlowDeprecationCheck.NoAccess)]
+    [InlineData("sin-permiso", WhatsAppFlowDeprecationCheck.NoAccess)]
+    [InlineData("403", WhatsAppFlowDeprecationCheck.NoAccess)]
+    public async Task CheckDeprecationAsync_tells_a_doubt_from_another_flow_and_from_a_token_without_access(
         string reply, WhatsAppFlowDeprecationCheck expected)
     {
-        var client = CreateClient((_, _) => reply switch
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
         {
-            "5xx" => Task.FromResult(JsonResponse(HttpStatusCode.BadGateway, "bad gateway")),
-            "429" => Task.FromResult(JsonResponse(HttpStatusCode.TooManyRequests, """{"error":{"code":4}}""")),
-            "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
-            "ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{\"id\":")),
-            "limite-meta" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":80007}}""")),
-            "sin-waba" => Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""{"id":"998877","name":"{{FlowName}}","status":"DEPRECATED"}""")),
-            _ => Task.FromResult(JsonResponse(HttpStatusCode.Forbidden, """{"error":{"code":10}}""")),
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            return reply switch
+            {
+                "5xx" => Task.FromResult(JsonResponse(HttpStatusCode.BadGateway, "bad gateway")),
+                "429" => Task.FromResult(JsonResponse(HttpStatusCode.TooManyRequests, """{"error":{"code":4}}""")),
+                "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
+                "ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{\"id\":")),
+                "limite-meta" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":80007}}""")),
+                "sin-waba" => Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""{"id":"998877","name":"{{FlowName}}","status":"DEPRECATED"}""")),
+                "otro-id" => Task.FromResult(Remote("111222", FlowName, "waba-1")),
+                "otro-nombre" => Task.FromResult(Remote("998877", "Otro · v1 · 00000000", "waba-1")),
+                "otra-waba" => Task.FromResult(Remote("998877", FlowName, "waba-otra")),
+                "401-sin-json" => Task.FromResult(JsonResponse(HttpStatusCode.Unauthorized, "<html>unauthorized</html>")),
+                "token-vencido" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":190}}""")),
+                "sin-permiso" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":200}}""")),
+                _ => Task.FromResult(JsonResponse(HttpStatusCode.Forbidden, """{"error":{"code":10}}""")),
+            };
+        });
+
+        var check = await client.CheckDeprecationAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        // Nada de esto prueba que el Flow no exista, y ninguno pide el listado de la cuenta.
+        Assert.Equal(expected, check);
+        Assert.Equal(["GET " + StatePath], requests);
+
+        static HttpResponseMessage Remote(string id, string name, string waba) => JsonResponse(HttpStatusCode.OK,
+            $$$"""{"id":"{{{id}}}","name":"{{{name}}}","status":"PUBLISHED","whatsapp_business_account":{"id":"{{{waba}}}"}}""");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "ausente", WhatsAppFlowDeprecationCheck.Missing)]
+    [InlineData(HttpStatusCode.BadRequest, "ausente", WhatsAppFlowDeprecationCheck.Missing)]
+    [InlineData(HttpStatusCode.NotFound, "sin-ninguno", WhatsAppFlowDeprecationCheck.Missing)]
+    [InlineData(HttpStatusCode.NotFound, "presente", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "5xx", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "timeout", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "ilegible", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "sin-datos", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "sin-id", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "sin-cursor", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "sin-fin", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "404", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData(HttpStatusCode.NotFound, "sin-acceso", WhatsAppFlowDeprecationCheck.NoAccess)]
+    public async Task CheckDeprecationAsync_only_takes_a_flow_as_missing_when_the_complete_list_of_its_account_lacks_it(
+        HttpStatusCode query, string list, WhatsAppFlowDeprecationCheck expected)
+    {
+        // El peor caso: un token que lee la cuenta de a páginas, y el Flow recién en la segunda.
+        const string Next = """,{"id":"2"}],"paging":{"cursors":{"after":"c1"},"next":"https://graph.facebook.com/next"}}""";
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.RequestUri!.PathAndQuery);
+            Assert.Equal("tok", req.Headers.Authorization?.Parameter);
+            if (req.RequestUri.PathAndQuery == StatePath)
+                return Task.FromResult(JsonResponse(query, """{"error":{"code":100}}"""));
+            Assert.StartsWith(ListPath, req.RequestUri.PathAndQuery, StringComparison.Ordinal);
+            var first = req.RequestUri.PathAndQuery == ListPath;
+            return list switch
+            {
+                "sin-ninguno" => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[]}""")),
+                "5xx" => Task.FromResult(first ? Page("""{"data":[{"id":"1"}""" + Next) : JsonResponse(HttpStatusCode.BadGateway, "bad gateway")),
+                "timeout" => first ? Task.FromResult(Page("""{"data":[{"id":"1"}""" + Next)) : throw new TaskCanceledException("Simulated HTTP timeout"),
+                "ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{\"data\":")),
+                "sin-datos" => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"paging":{}}""")),
+                "sin-id" => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[{"name":"Otro"}]}""")),
+                "sin-cursor" => Task.FromResult(Page("""{"data":[{"id":"1"}],"paging":{"next":"https://graph.facebook.com/next"}}""")),
+                "sin-fin" => Task.FromResult(Page("""{"data":[{"id":"1"}""" + Next)),
+                "404" => Task.FromResult(JsonResponse(HttpStatusCode.NotFound, """{"error":{"code":100}}""")),
+                "sin-acceso" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":190}}""")),
+                "presente" when !first => Task.FromResult(Page("""{"data":[{"id":"998877"}]}""")),
+                _ => Task.FromResult(first ? Page("""{"data":[{"id":"1"}""" + Next)
+                    : Page("""{"data":[{"id":"3"}],"paging":{"cursors":{"after":"c2"}}}""")),
+            };
         });
 
         var check = await client.CheckDeprecationAsync("waba-1", "998877", FlowName, "tok", Ct);
 
         Assert.Equal(expected, check);
+        Assert.Equal([StatePath, ListPath], requests.Take(2));
+        if (list is "ausente" or "presente") Assert.Equal([ListPath + "&after=c1"], requests.Skip(2));
+
+        static HttpResponseMessage Page(string json) => JsonResponse(HttpStatusCode.OK, json);
     }
 
     private static WhatsAppFlowClient CreateClient(

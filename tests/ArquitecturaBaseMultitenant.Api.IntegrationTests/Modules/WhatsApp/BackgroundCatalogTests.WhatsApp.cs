@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -64,9 +66,9 @@ public sealed partial class BackgroundCatalogTests
             queue: "whatsapp", runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             queue: "whatsapp", runsAsPlatform: false,
-            executionTimeout: TimeSpan.FromMinutes(2)));
+            executionTimeout: TimeSpan.FromMinutes(4)));
         messages.Add(ExpectedQueuedMessage.For<ResendLostFlowReply>(
             "whatsapp.resend-lost-flow-reply",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
@@ -79,6 +81,19 @@ public sealed partial class BackgroundCatalogTests
             "whatsapp.copy-form-action-notice",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             queue: "whatsapp", runsAsPlatform: false));
+    }
+
+    [Fact]
+    public void The_flow_retirement_is_repeated_after_a_failure_or_an_interruption_and_a_turn_fits_in_its_lease()
+    {
+        var definition = factory.Services.GetRequiredService<QueuedMessageCatalog>().GetRequired(typeof(CheckWhatsAppFlowDeprecation));
+
+        Assert.True(definition.RetriesFailures);
+        Assert.Equal(QueuedMessageInterruption.Retry, definition.OnInterruption);
+        Assert.InRange(definition.RetryDelays.Sum(delay => delay.TotalHours), 24, 25);
+        // Lo que espera a Meta entra en la reserva del vínculo, y el turno que empezó a tiempo, en el plazo del mensaje.
+        Assert.True(WhatsAppFlowDeprecationService.MetaBudget < WhatsAppFlowDeprecationService.LeaseDuration);
+        Assert.True(TimeSpan.FromMinutes(1) + WhatsAppFlowDeprecationService.MetaBudget < definition.EffectiveExecutionTimeout);
     }
 
     [Fact]

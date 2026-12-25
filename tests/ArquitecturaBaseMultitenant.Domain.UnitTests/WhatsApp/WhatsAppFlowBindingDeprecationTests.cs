@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Domain.UnitTests.WhatsApp;
 public sealed class WhatsAppFlowBindingDeprecationTests
 {
     private static readonly DateTime NowUtc = new(2026, 12, 6, 15, 0, 0, DateTimeKind.Utc);
-    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
     [Fact]
     public void Mark_retired_moves_a_published_binding_to_pending_once_and_rejects_one_that_never_published()
@@ -108,11 +108,11 @@ public sealed class WhatsAppFlowBindingDeprecationTests
         Assert.Equal(2, fence.Value);
         Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, binding.DeprecationState);
 
-        // Lo que vuelve sin saberse queda «Sin confirmar» y se mira a los 5 minutos, sin contar como rechazo.
+        // Lo que vuelve sin saberse queda «Sin confirmar» sin contar como rechazo, y como es el segundo se mira a los 10 minutos.
         var uncertainAtUtc = expiredAtUtc.AddSeconds(10);
         Assert.True(binding.CompleteDeprecation(fence.Value, WhatsAppFlowDeprecationOutcome.Uncertain, uncertainAtUtc).IsSuccess);
         Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, binding.DeprecationState);
-        Assert.Equal(uncertainAtUtc.AddMinutes(5), binding.DeprecationNextCheckAtUtc);
+        Assert.Equal(uncertainAtUtc.AddMinutes(10), binding.DeprecationNextCheckAtUtc);
         Assert.Equal(0, binding.DeprecationFailureCount);
     }
 
@@ -166,6 +166,87 @@ public sealed class WhatsAppFlowBindingDeprecationTests
         Assert.True(binding.ReserveDeprecation(atUtc.AddDays(1), Lease).IsFailure);
         Assert.True(binding.MarkRetired(atUtc.AddDays(1)).IsSuccess);
         Assert.Equal(WhatsAppFlowDeprecationState.NeedsAttention, binding.DeprecationState);
+    }
+
+    [Fact]
+    public void What_is_never_confirmed_waits_twice_as_long_each_time_and_after_three_days_needs_attention()
+    {
+        var binding = RetiredBinding();
+        var atUtc = NowUtc;
+        var waits = new List<TimeSpan>();
+
+        while (binding.DeprecationState != WhatsAppFlowDeprecationState.NeedsAttention)
+        {
+            Assert.True(waits.Count < 100, "An unconfirmed deprecation never ends.");
+            var fence = binding.ReserveDeprecation(atUtc, Lease);
+            Assert.True(fence.IsSuccess);
+            Assert.True(binding.CompleteDeprecation(fence.Value, WhatsAppFlowDeprecationOutcome.Uncertain, atUtc).IsSuccess);
+            if (binding.DeprecationNextCheckAtUtc is not { } nextUtc) break;
+            Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, binding.DeprecationState);
+            Assert.True(binding.ReserveDeprecation(nextUtc.AddTicks(-1), Lease).IsFailure);
+            waits.Add(nextUtc - atUtc);
+            atUtc = nextUtc;
+        }
+
+        Assert.Equal([5, 10, 20, 40, 80, 160, 320, 360, 360], waits.Take(9).Select(wait => wait.TotalMinutes));
+        Assert.All(waits.Skip(7), wait => Assert.Equal(TimeSpan.FromHours(6), wait));
+        Assert.InRange(atUtc - NowUtc, TimeSpan.FromDays(3), TimeSpan.FromDays(3) + TimeSpan.FromHours(6));
+        // «No se pudo» queda a la vista, sin otra mirada ni un rechazo que Meta nunca dio.
+        Assert.Equal(WhatsAppFlowDeprecationState.NeedsAttention, binding.DeprecationState);
+        Assert.Null(binding.DeprecationNextCheckAtUtc);
+        Assert.Null(binding.DeprecatedAtUtc);
+        Assert.False(binding.DeprecationInFlight);
+        Assert.Equal(0, binding.DeprecationFailureCount);
+    }
+
+    [Fact]
+    public void A_rejection_in_the_middle_does_not_restart_or_shorten_the_waits_of_what_is_not_confirmed()
+    {
+        var binding = RetiredBinding();
+        var atUtc = Settle(binding, WhatsAppFlowDeprecationOutcome.Uncertain, NowUtc);
+        atUtc = Settle(binding, WhatsAppFlowDeprecationOutcome.Uncertain, atUtc);
+        Assert.Equal(NowUtc.AddMinutes(15), atUtc);
+
+        atUtc = Settle(binding, WhatsAppFlowDeprecationOutcome.Rejected, atUtc);
+        Assert.Equal(NowUtc.AddMinutes(20), atUtc);
+        Assert.Equal(1, binding.DeprecationFailureCount);
+
+        Assert.Equal(atUtc.AddMinutes(20), Settle(binding, WhatsAppFlowDeprecationOutcome.Uncertain, atUtc));
+        Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, binding.DeprecationState);
+    }
+
+    [Fact]
+    public void A_turn_abandoned_every_time_waits_like_one_that_was_never_confirmed_and_ends_needing_attention()
+    {
+        // Una copia que se cae siempre en el mismo Flow: cada turno abandonado cuenta como uno que no se supo cómo terminó, con las
+        // mismas esperas y el mismo plazo, y nunca vuelve antes de que venza su reserva.
+        var binding = RetiredBinding();
+        var atUtc = NowUtc;
+        var waits = new List<TimeSpan>();
+        while (binding.ReserveDeprecation(atUtc, Lease).IsSuccess)
+        {
+            Assert.True(waits.Count < 100, "An abandoned turn is taken forever.");
+            var nextUtc = Assert.NotNull(binding.DeprecationNextCheckAtUtc);
+            Assert.True(nextUtc >= binding.DeprecationLeaseExpiresAtUtc);
+            waits.Add(nextUtc - atUtc);
+            atUtc = nextUtc;
+        }
+
+        Assert.Equal([5, 10, 20, 40, 80, 160, 320, 360, 360], waits.Take(9).Select(wait => wait.TotalMinutes));
+        Assert.InRange(atUtc - NowUtc, TimeSpan.FromDays(3), TimeSpan.FromDays(3) + TimeSpan.FromHours(6) + Lease);
+        Assert.Equal(WhatsAppFlowDeprecationState.NeedsAttention, binding.DeprecationState);
+        Assert.Null(binding.DeprecationNextCheckAtUtc);
+        Assert.False(binding.DeprecationInFlight);
+        Assert.False(binding.ExpireDeprecationLease(atUtc.AddDays(1)));
+    }
+
+    /// <summary>Reserva un turno, lo cierra con ese resultado y devuelve cuándo toca el siguiente.</summary>
+    private static DateTime Settle(WhatsAppFlowBinding binding, WhatsAppFlowDeprecationOutcome outcome, DateTime atUtc)
+    {
+        var fence = binding.ReserveDeprecation(atUtc, Lease);
+        Assert.True(fence.IsSuccess);
+        Assert.True(binding.CompleteDeprecation(fence.Value, outcome, atUtc).IsSuccess);
+        return Assert.NotNull(binding.DeprecationNextCheckAtUtc);
     }
 
     [Fact]

@@ -63,7 +63,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.run-assistant-turn` | `whatsappassistant` | 2 min | sobre anterior al turno por organización |
 | `whatsapp.transcribe-chat-audio` | `whatsappassistant` | 2 min | sobre anterior al turno de transcripción |
 | `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | inicio, reanudación, continuación y cierre de una difusión |
-| `whatsapp.check-flow-deprecation` | `whatsapp` | 2 min | retirar una versión de formulario publicada como Flow |
+| `whatsapp.check-flow-deprecation` | `whatsapp` | 4 min | retirar una versión de formulario publicada como Flow. Un paso que falla se reintenta durante un día |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar a una persona, un equipo editado y chats que se sueltan |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |

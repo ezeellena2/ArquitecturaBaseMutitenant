@@ -45,6 +45,12 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     /// </summary>
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Lo que puede esperar un turno a Meta, con la consulta, el pedido y el listado de una cuenta grande: menos que su reserva, así
+    /// lo que no contestó a tiempo se guarda «Sin confirmar» con el turno vigente.
+    /// </summary>
+    public static readonly TimeSpan MetaBudget = TimeSpan.FromSeconds(150);
+
     private const int RetirementBatch = 200;
     private const int ReserveCandidates = 20;
 
@@ -184,26 +190,30 @@ internal sealed partial class WhatsAppFlowDeprecationService(
             return WhatsAppFlowDeprecationOutcome.Rejected;
         }
 
-        if (work.CheckFirst)
+        using var timeout = new CancellationTokenSource(MetaBudget, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+        try
         {
             // Lo incierto nunca se repite a ciegas: se consulta por id, nombre y WABA, y solo un Flow todavía publicado se vuelve a pedir.
-            var check = await client.CheckDeprecationAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, ct);
-            switch (check)
+            var check = work.CheckFirst
+                ? await client.CheckDeprecationAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, linked.Token)
+                : WhatsAppFlowDeprecationCheck.Published;
+            return check switch
             {
-                case WhatsAppFlowDeprecationCheck.Deprecated:
-                    return WhatsAppFlowDeprecationOutcome.Deprecated;
-                case WhatsAppFlowDeprecationCheck.Uncertain:
-                    return WhatsAppFlowDeprecationOutcome.Uncertain;
-                case WhatsAppFlowDeprecationCheck.Other:
-                    return WhatsAppFlowDeprecationOutcome.Rejected;
-                case WhatsAppFlowDeprecationCheck.Draft:
-                    // El de una publicación que falló o se descartó sin saber si salió: en borrador nadie lo puede abrir, no hay nada
-                    // que retirar. Uno que se confirmó publicado no vuelve a borrador: eso es otro Flow, un rechazo.
-                    return work.ConfirmedPublished ? WhatsAppFlowDeprecationOutcome.Rejected : WhatsAppFlowDeprecationOutcome.Deprecated;
-            }
+                WhatsAppFlowDeprecationCheck.Published =>
+                    await client.DeprecateAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, linked.Token),
+                WhatsAppFlowDeprecationCheck.Deprecated or WhatsAppFlowDeprecationCheck.Missing => WhatsAppFlowDeprecationOutcome.Deprecated,
+                // El de una publicación que falló o se descartó sin saber si salió: en borrador nadie lo puede abrir, no hay nada que
+                // retirar. Uno que se confirmó publicado no vuelve a borrador: eso es otro Flow, un rechazo.
+                WhatsAppFlowDeprecationCheck.Draft when !work.ConfirmedPublished => WhatsAppFlowDeprecationOutcome.Deprecated,
+                WhatsAppFlowDeprecationCheck.Uncertain => WhatsAppFlowDeprecationOutcome.Uncertain,
+                _ => WhatsAppFlowDeprecationOutcome.Rejected,
+            };
         }
-
-        return await client.DeprecateAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, ct);
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return WhatsAppFlowDeprecationOutcome.Uncertain;
+        }
     }
 
     // El token de un número de esa WABA: el primero que se puede abrir, entre los conectados primero. Un token ilegible, o el de un

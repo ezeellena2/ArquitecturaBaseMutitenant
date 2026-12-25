@@ -40,7 +40,7 @@ BEGIN
                           'work','assistant','outbox','whatsappinbound')
           AND e.contract <> 'files.delete-stored-files'
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
-          AND (e.contract <> 'whatsapp.sync-templates' OR e.queue='whatsapp')
+          AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')
           AND (e.contract NOT IN ('identity.notify-account-recovery','assistant.recheck-budget-alerts')
                OR (e.queue='work' AND e.tenant_id IS NULL))
           AND f.first_unknown_at IS NULL
@@ -53,7 +53,7 @@ BEGIN
                     'forms.resume-activation','forms.prepare-published-document-rereads','forms.auto-load-document',
                     'forms.read-document','forms.extract-document','assistant.transcribe-audio',
                     'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates',
-                    'whatsapp.check-waiting-notices','assistant.recheck-budget-alerts')))))
+                    'whatsapp.check-flow-deprecation','whatsapp.check-waiting-notices','assistant.recheck-budget-alerts')))))
         FOR UPDATE OF e NOWAIT
     )
     UPDATE dispatch.dispatch_events e SET published_at=NULL,published_by=NULL

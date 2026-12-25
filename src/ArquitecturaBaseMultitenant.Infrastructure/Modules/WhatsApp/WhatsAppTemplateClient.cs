@@ -92,11 +92,8 @@ internal sealed class WhatsAppTemplateClient(HttpClient client, IOptions<WhatsAp
                 if (ReadTemplate(item) is not { } template) return Incomplete();
                 templates.Add(template);
             }
-            if (!WhatsAppMetaJson.TryProperty(root, "paging", out var paging)) return templates;
-            if (paging.ValueKind != JsonValueKind.Object) return Incomplete();
-            if (!WhatsAppMetaJson.TryProperty(paging, "next", out _)) return templates;
-            if (!WhatsAppMetaJson.TryProperty(paging, "cursors", out var cursors)
-                || string.IsNullOrWhiteSpace(after = WhatsAppMetaJson.Text(cursors, "after"))) return Incomplete();
+            if (!WhatsAppMetaJson.TryNextCursor(root, out after)) return Incomplete();
+            if (after is null) return templates;
         }
         return Incomplete();
 

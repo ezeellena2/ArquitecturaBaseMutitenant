@@ -117,11 +117,13 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             with { IsDrainSignal = true },
         QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
-            DefaultRetries,
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true,
             queue: "whatsapp",
-            executionTimeout: TimeSpan.FromMinutes(2),
-            fairness: QueuedMessageFairness.Bounded("Una revisión por formulario de Meta publicado, que una organización no publica en ráfaga.")),
+            executionTimeout: TimeSpan.FromMinutes(4),
+            fairness: QueuedMessageFairness.Bounded("Una revisión por formulario de Meta publicado, que una organización no publica en ráfaga."))
+            // Repetirla no repite un retiro: cada turno se reserva y se cierra con su número, y lo que quedó en duda se consulta antes.
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ResendLostFlowReply>(
             "whatsapp.resend-lost-flow-reply",
             DefaultRetries,

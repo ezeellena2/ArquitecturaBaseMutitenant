@@ -27,6 +27,9 @@ public interface IWhatsAppFlowClient
     /// </summary>
     Task<WhatsAppFlowDeprecationOutcome> DeprecateAsync(string wabaId, string metaFlowId, string flowName, string token, CancellationToken ct);
 
-    /// <summary>Consulta el Flow por id, nombre técnico y WABA (E17, B10): solo cuenta si los tres son los del binding.</summary>
+    /// <summary>
+    /// Consulta el Flow por id, nombre técnico y WABA (E17, B10): solo cuenta si los tres son los del binding. Uno que Meta no encuentra
+    /// se busca en el listado completo de su cuenta, porque Meta responde igual por uno que no existe y por uno que el token no puede ver.
+    /// </summary>
     Task<WhatsAppFlowDeprecationCheck> CheckDeprecationAsync(string wabaId, string metaFlowId, string flowName, string token, CancellationToken ct);
 }

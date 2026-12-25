@@ -50,6 +50,20 @@ internal static class WhatsAppMetaJson
     }
 
     /// <summary>
+    /// El cursor de la página que sigue en un listado de Meta, o <c>null</c> si esta es la última. Devuelve <c>false</c> si la respuesta
+    /// anuncia otra página y no deja pedirla: el listado queda incompleto.
+    /// </summary>
+    public static bool TryNextCursor(JsonElement root, out string? after)
+    {
+        after = null;
+        if (!TryProperty(root, "paging", out var paging)) return true;
+        if (paging.ValueKind != JsonValueKind.Object) return false;
+        if (!TryProperty(paging, "next", out _)) return true;
+        after = TryProperty(paging, "cursors", out var cursors) ? Text(cursors, "after") : null;
+        return !string.IsNullOrWhiteSpace(after);
+    }
+
+    /// <summary>
     /// Extrae solo <c>error.code</c> y <c>error.error_subcode</c> de una respuesta de error de Meta, conservando el texto crudo
     /// del número para no formatear enteros a mano.
     /// </summary>
