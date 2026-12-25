@@ -32,8 +32,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <item>no se sabe (la espera vencida, la respuesta cortada, un 5xx sin código o una respuesta ilegible): «Sin confirmar»,
 /// que no se repite.</item>
 /// <item>una difusión de una organización con el módulo apagado no se manda: la cola la posterga sin gastar un intento, y
-/// <see cref="WhatsAppBroadcastJob"/> la devuelve a la difusión, que la retoma al prenderlo. Se mira después de leer el
-/// número, así uno desconectado falla como siempre.</item>
+/// <see cref="WhatsAppBroadcastJob"/> la devuelve a la difusión, que la retoma al prenderlo. Lo mismo si su número ya no puede
+/// mandar, también si lo desconectaron: sale por otro de la organización o la difusión queda en pausa.</item>
 /// <item>tampoco sale el mensaje de una difusión en pausa o cancelada (KAN-54): sacarla de la cola saltea lo que otra copia
 /// tiene reservado y lo que no entró en la tanda, así que se mira al mandar, en el alcance de su organización
 /// (<see cref="TenantJobRunner"/>, porque la cola corre sin ninguna), y espera como con el módulo apagado.</item>
@@ -58,11 +58,18 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     /// <summary>El código técnico de la difusión que espera al próximo segundo UTC por el tope por número.</summary>
     internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
 
-    /// <summary>El código técnico de la difusión que espera en la cola porque su número cayó en bloqueo (KAN-88).</summary>
+    /// <summary>
+    /// El código técnico de la difusión que espera en la cola porque su número no es el que manda ahora: está bloqueado (KAN-88),
+    /// se desconectó o hay otro antes. Con él la vuelta reconoce qué devolver; también lo nombra la función que descubre las
+    /// organizaciones con trabajo.
+    /// </summary>
     internal const string ChannelBlockedCode = WhatsAppBroadcastPermit.ChannelBlocked;
 
     /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que el worker la saca.</summary>
     internal const string BroadcastStoppedCode = WhatsAppBroadcastPermit.Stopped;
+
+    /// <summary>El código técnico de la difusión cuya reserva venció justo antes del POST: no salió y vuelve a la cola.</summary>
+    internal const string ReservationEndedCode = "WhatsApp.Broadcast.ReservationEnded";
 
     public Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct) => SendAsync(message, null, ct);
 
@@ -88,9 +95,9 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             else
             {
                 row = await credentials.FindRowAsync(message.ChannelId, message.PhoneNumberId, ct);
-                if (row is not null && row.Status != WhatsAppNumberStatus.Disconnected && message.BroadcastOrganizationId is not null
-                    && WhatsAppChannel.ResolveStatus(row.Status, row.RestrictedUntilUtc, row.IsPermanentlyRestricted, nowUtc) is
-                        WhatsAppNumberStatus.PaymentMissing or WhatsAppNumberStatus.ReconnectRequired or WhatsAppNumberStatus.Restricted)
+                if (row is not null && message.BroadcastOrganizationId is not null
+                    && WhatsAppChannel.ResolveStatus(row.Status, row.RestrictedUntilUtc, row.IsPermanentlyRestricted, nowUtc)
+                        != WhatsAppNumberStatus.Connected)
                 {
                     if (await HoldBroadcastAsync(message, ct) is { } moduleHeld) return moduleHeld;
                     return OutboxDeliveryReceipt.Deferred(ChannelBlockedCode);

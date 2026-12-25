@@ -202,7 +202,8 @@ public sealed class WhatsAppCloudClientTests
     [InlineData(WhatsAppNumberStatus.PaymentMissing)]
     [InlineData(WhatsAppNumberStatus.ReconnectRequired)]
     [InlineData(WhatsAppNumberStatus.Restricted)]
-    public async Task Broadcast_messages_are_deferred_without_calling_meta_when_channel_is_blocked(WhatsAppNumberStatus blockedStatus)
+    [InlineData(WhatsAppNumberStatus.Disconnected)]
+    public async Task Broadcast_messages_are_deferred_without_calling_meta_when_their_number_cannot_send(WhatsAppNumberStatus blockedStatus)
     {
         using var handler = new Handler(200, "{\"messages\":[{\"id\":\"should-not-send\"}]}");
         var services = new ServiceCollection();

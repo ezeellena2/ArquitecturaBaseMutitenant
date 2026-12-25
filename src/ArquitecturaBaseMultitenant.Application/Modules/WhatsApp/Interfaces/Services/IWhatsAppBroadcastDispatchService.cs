@@ -11,7 +11,8 @@ public interface IWhatsAppBroadcastDispatchService
 
     /// <summary>
     /// Con el módulo apagado, saca de la cola una tanda de lo que una difusión todavía no mandó y devuelve esos destinatarios a
-    /// pendiente: la difusión queda en pausa y los retoma al prenderlo. True si sacó una tanda entera (puede quedar más).
+    /// pendiente: la difusión queda en pausa y los retoma al prenderlo. También saca lo de una frenada y lo que encoló un número
+    /// que ya no es el que manda. True si puede quedar más por sacar.
     /// </summary>
     Task<Result<bool>> PauseNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null);
 }

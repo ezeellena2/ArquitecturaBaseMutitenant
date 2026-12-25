@@ -9,6 +9,9 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// </summary>
 public sealed class WhatsAppTemplateState : Entity
 {
+    /// <summary>Se desconectó el último número de la cuenta: la única revisión que se resuelve sola, cuando su organización la reconecta.</summary>
+    public const string AccountDisconnected = "account_disconnected";
+
     private WhatsAppTemplateState() { }
 
     public string WabaId { get; private set; } = string.Empty;
@@ -111,6 +114,20 @@ public sealed class WhatsAppTemplateState : Entity
         OperationId = null;
         StartedAtUtc = null;
         ReviewReason = reason;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Su organización volvió a conectar la cuenta: sale de la revisión que dejó la desconexión y sigue por ese número. Lo ya emitido
+    /// vuelve a ser propio. Un alta o un retiro a medias se retoma con otra operación, que concilia con Meta antes de repetir el pedido.
+    /// </summary>
+    public void ResumeAfterReconnection(Guid channelId, DateTime nowUtc)
+    {
+        if (ReviewReason != AccountDisconnected) throw new InvalidOperationException("Only what a disconnection stopped can be resumed.");
+        ReviewReason = null;
+        SourceChannelId = channelId;
+        if (MetaTemplateId is not null && RemovalRequestedAtUtc is null) IsUnowned = false;
+        else OperationId = Guid.CreateVersion7();
         UpdatedAtUtc = nowUtc;
     }
 

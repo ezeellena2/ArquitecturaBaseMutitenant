@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -186,6 +187,64 @@ public sealed class WhatsAppBroadcastWindowTests
         recipient.MarkQueued(id, Start.AddDays(1), 2);
         Assert.Equal(id, recipient.OutboxMessageId);
         Assert.Equal(2, recipient.ScheduleRevision);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(OutboxMessage.ExpiredCode)]
+    [InlineData(OutboxMessage.WithdrawnCode)]
+    [InlineData(WhatsAppSendFailures.ReadOnly)]
+    public void A_recipient_that_never_reached_meta_gives_back_its_place_in_the_daily_limit(string? failure)
+    {
+        var recipient = Recipient(Campaign(null));
+        recipient.MarkQueued(Guid.NewGuid(), Start, 1);
+        // Sin falla, retiró el consentimiento antes de que le tocara salir.
+        if (failure is null) recipient.MarkUnsubscribed(Start.AddMinutes(1));
+        else Assert.True(recipient.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, Start.AddMinutes(1), failure));
+
+        Assert.Equal(failure is null ? WhatsAppRecipientStatus.Unsubscribed : WhatsAppRecipientStatus.Failed, recipient.Status);
+        Assert.Null(recipient.QueuedAtUtc);
+        Assert.Null(recipient.SentAtUtc);
+    }
+
+    [Fact]
+    public void What_meta_accepted_or_may_have_received_keeps_its_place_in_the_daily_limit()
+    {
+        var unsubscribedLater = Queued();
+        Assert.True(unsubscribedLater.MarkAccepted(Start.AddMinutes(1)));
+        unsubscribedLater.MarkUnsubscribed(Start.AddMinutes(2));
+        Assert.Equal((WhatsAppRecipientStatus.Unsubscribed, Start, Start.AddMinutes(1)),
+            (unsubscribedLater.Status, unsubscribedLater.QueuedAtUtc, unsubscribedLater.SentAtUtc));
+
+        var undelivered = Queued();
+        Assert.True(undelivered.MarkAccepted(Start.AddMinutes(1)));
+        undelivered.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Start.AddMinutes(2));
+        Assert.Equal((WhatsAppRecipientStatus.Failed, Start, Start.AddMinutes(1)),
+            (undelivered.Status, undelivered.QueuedAtUtc, undelivered.SentAtUtc));
+
+        // El aviso de Meta puede llegar antes que la aceptación: si avisó, ya lo había recibido.
+        var noticeFirst = Queued();
+        noticeFirst.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Start.AddMinutes(1));
+        Assert.Equal((WhatsAppRecipientStatus.Failed, Start), (noticeFirst.Status, noticeFirst.QueuedAtUtc));
+
+        // Un rechazo en el momento también es una respuesta suya, y lo que falla sin motivo no prueba que no haya llegado.
+        foreach (var reason in new[] { WhatsAppSendFailures.RateLimited, WhatsAppSendFailures.Rejected, WhatsAppSendFailures.Unavailable, null })
+        {
+            var rejected = Queued();
+            Assert.True(rejected.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, Start.AddMinutes(1), reason));
+            Assert.Equal((WhatsAppRecipientStatus.Failed, Start), (rejected.Status, rejected.QueuedAtUtc));
+        }
+
+        var uncertain = Queued();
+        Assert.True(uncertain.ConsolidateOutbox(WhatsAppRecipientStatus.Uncertain, Start.AddMinutes(1)));
+        Assert.Equal((WhatsAppRecipientStatus.Uncertain, Start), (uncertain.Status, uncertain.QueuedAtUtc));
+
+        static WhatsAppBroadcastRecipient Queued()
+        {
+            var recipient = Recipient(Campaign(null));
+            recipient.MarkQueued(Guid.NewGuid(), Start, 1);
+            return recipient;
+        }
     }
 
     private static WhatsAppBroadcast Campaign(DateTime? scheduled) =>

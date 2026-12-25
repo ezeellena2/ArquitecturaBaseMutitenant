@@ -92,14 +92,14 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         await ProblemAsync(WhatsAppAttentionJourney.PostAsync(owner, $"/api/organization/whatsapp/broadcasts/{later.GetProperty("id").GetGuid()}/cancel",
             new { version = cancelled.GetProperty("version").GetUInt32() }, Ct), HttpStatusCode.Conflict, WhatsAppErrors.BroadcastNotCancellableCode);
 
-        // Una que sale ya: Beto deja de aceptar antes de que salga; el tope de Meta en 0 la frena hasta que hay lugar.
+        // Una que sale ya: Beto deja de aceptar antes de que salga; mientras Meta no dice el tope, espera a la vuelta siguiente.
         var now = await CreateAsync(owner, promo, null);
         var nowId = now.GetProperty("id").GetGuid();
         await ConsentAsync(owner, beto, "Declined", []);
-        templates.MessagingLimit = 0;
+        templates.MessagingLimitFailure = WhatsAppErrors.NumberMetaRejected("100");
         await DispatchAsync(host);
         Assert.Equal("Scheduled", (await DetailAsync(owner, nowId)).GetProperty("broadcast").GetProperty("status").GetString());
-        templates.MessagingLimit = null;
+        templates.MessagingLimitFailure = null;
         await DispatchAsync(host);
         var sent = (await OutboxAsync(host)).Where(message => message.TemplateName == "promo_de_la_semana").ToArray();
         var toAna = Assert.Single(sent);
@@ -1254,14 +1254,14 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         return id;
     }
 
-    private static async Task<JsonElement> CreateAsync(HttpClient owner, Guid templateId, DateTime? scheduledAtUtc)
+    private static async Task<JsonElement> CreateAsync(HttpClient owner, Guid templateId, DateTime? scheduledAtUtc, string? tag = null)
     {
         using var created = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/broadcasts", new
         {
             name = "Promo " + Guid.NewGuid().ToString("N")[..6],
             templateId,
             variables = new[] { "20%" },
-            audience = new { kind = "AllAccepting" },
+            audience = new { kind = tag is null ? "AllAccepting" : "Tag", tag },
             scheduledAtUtc,
         }, Ct);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -1414,21 +1414,43 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
             inner.FindQueueWindowAsync(channelId, fromSecondUtc, ct);
     }
 
-    /// <summary>La Cloud API de Meta: anota a quién le llegó cada plantilla y la acepta.</summary>
+    /// <summary>La Cloud API de Meta: anota desde qué número y a quién le llegó cada plantilla y la acepta, salvo otra respuesta.</summary>
     private sealed class FakeMeta : HttpMessageHandler
     {
-        private readonly ConcurrentQueue<(string? To, string? Template)> _received = new();
+        private readonly ConcurrentQueue<(string Number, string? To, string? Template)> _received = new();
+
+        /// <summary>Todos los envíos que le llegaron.</summary>
+        internal int Total => _received.Count;
+
+        /// <summary>A cuántas personas distintas.</summary>
+        internal int People => _received.Select(value => value.To).Distinct(StringComparer.Ordinal).Count();
+
+        /// <summary>Lo que Meta contesta por ese teléfono en lugar de aceptarlo.</summary>
+        internal ConcurrentDictionary<string, (HttpStatusCode Status, string Body)> Answers { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Lo que Meta le contesta a cualquiera, como cuando bloquea la cuenta.</summary>
+        internal (HttpStatusCode Status, string Body)? ToEveryone { get; set; }
 
         /// <summary>Cuántas veces le llegó esa plantilla a ese teléfono (Meta lo recibe sin el «+» y, en la Argentina, sin el 9).</summary>
-        internal int Count(string phone, string template) =>
-            _received.Count(value => value.Template == template && value.To is { } to && to.EndsWith(phone[^8..], StringComparison.Ordinal));
+        internal int Count(string phone, string template) => NumbersOf(phone, template).Length;
+
+        /// <summary>Los números de la organización que le mandaron esa plantilla a ese teléfono, uno por envío.</summary>
+        internal string[] NumbersOf(string phone, string template) =>
+            [.. _received.Where(value => value.Template == template && IsFor(value.To, phone)).Select(value => value.Number)];
+
+        private static bool IsFor(string? to, string phone) => to is not null && to.EndsWith(phone[^8..], StringComparison.Ordinal);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             var root = body.RootElement;
-            _received.Enqueue((root.TryGetProperty("to", out var to) ? to.GetString() : null,
+            var recipient = root.TryGetProperty("to", out var to) ? to.GetString() : null;
+            // La ruta es /<versión>/<número>/messages.
+            _received.Enqueue((request.RequestUri!.Segments[^2].TrimEnd('/'), recipient,
                 root.TryGetProperty("template", out var template) && template.TryGetProperty("name", out var name) ? name.GetString() : null));
+            if (Answers.FirstOrDefault(answer => IsFor(recipient, answer.Key)) is { Key: not null } own)
+                return new HttpResponseMessage(own.Value.Status) { Content = new StringContent(own.Value.Body) };
+            if (ToEveryone is { } answer) return new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body) };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("{\"messages\":[{\"id\":\"wamid.fake." + Guid.NewGuid().ToString("N") + "\"}]}"),

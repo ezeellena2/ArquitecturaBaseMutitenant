@@ -25,4 +25,44 @@ public sealed class WhatsAppTemplateStateTests
         Assert.True(discovered.IsUnowned);
         Assert.True(discovered.PendingDeletion);
     }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void What_a_disconnection_stopped_resumes_on_the_number_that_connects_the_account_again(bool issued, bool removing)
+    {
+        var state = Requested();
+        if (issued) state.RecordIssued("1", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null, Now);
+        if (removing) state.RequestRemoval(Now);
+        var interrupted = state.OperationId;
+        state.RequireReview(WhatsAppTemplateState.AccountDisconnected, Now);
+
+        var number = Guid.NewGuid();
+        state.ResumeAfterReconnection(number, Now.AddDays(1));
+
+        Assert.Null(state.ReviewReason);
+        Assert.Equal((Guid?)number, state.SourceChannelId);
+        // Solo la que ya estaba emitida vuelve a ser propia. El alta o el retiro que se cortó pide otra operación.
+        var complete = issued && !removing;
+        Assert.Equal((!complete, complete), (state.IsUnowned, state.OperationId is null));
+        if (!complete) Assert.NotEqual(interrupted, state.OperationId);
+    }
+
+    [Fact]
+    public void Connecting_the_account_again_never_resolves_another_review()
+    {
+        var state = Requested();
+        state.RequireReview("ownership_unconfirmed", Now);
+
+        Assert.Throws<InvalidOperationException>(() => state.ResumeAfterReconnection(Guid.NewGuid(), Now));
+        Assert.Equal("ownership_unconfirmed", state.ReviewReason);
+    }
+
+    private static WhatsAppTemplateState Requested()
+    {
+        var state = WhatsAppTemplateState.Create("waba-1", "promo", "es-AR", WhatsAppTemplateCategory.Utility, Now);
+        state.RequestCreation(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        return state;
+    }
 }

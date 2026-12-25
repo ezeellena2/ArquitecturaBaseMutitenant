@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -15,6 +16,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -261,6 +263,75 @@ public sealed partial class WhatsAppBroadcastTests
         await DeliverAsync(host);
         Assert.Equal(1, meta.Posts);
         Assert.Equal("Uncertain", Assert.Single(Recipients(await DetailAsync(owner, id))).Item2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reservation_that_ends_before_the_post_waits_its_turn_and_never_sends_twice(bool anotherCopyTookIt)
+    {
+        var meta = new FakeMeta();
+        var clock = new BroadcastWindowClock();
+        var pause = new DeliveryPause();
+        await using var original = MetaHost(meta);
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            services.AddScoped<WhatsAppBroadcastDeliveryService>();
+            services.AddScoped<IWhatsAppBroadcastDeliveryService>(provider =>
+                new PausedDeliveryService(provider.GetRequiredService<WhatsAppBroadcastDeliveryService>(), pause));
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo reserva", "promo_reserva", phone);
+        await DispatchAsync(host);
+        var queued = Assert.Single(await QueuedAsync(host), value => value.Message.BroadcastId == id).Row;
+
+        // La copia se detiene entre el último control y el POST hasta que vence su reserva. Otra puede haberla visto vencida.
+        pause.BroadcastId = id;
+        pause.Meanwhile = async () =>
+        {
+            clock.Offset += TimeSpan.FromMinutes(6);
+            if (anotherCopyTookIt) await DeliverAsync(host);
+        };
+        await DeliverAsync(host);
+        Assert.Null(pause.Meanwhile);
+        Assert.Equal(0, meta.Count(phone, "promo_reserva"));
+
+        await using (var read = host.Services.CreateAsyncScope())
+        {
+            var held = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+                .SingleAsync(row => row.Id == queued.Id, Ct);
+            // Quien la encontró vencida no sabe que nunca salió: para esa copia queda «Sin confirmar», y nadie la repite.
+            Assert.Equal((anotherCopyTookIt ? OutboxStatus.Uncertain : OutboxStatus.Pending, (Guid?)null), (held.Status, held.LeaseId));
+            if (!anotherCopyTookIt) Assert.Equal((0, WhatsAppCloudClient.ReservationEndedCode), (held.Attempts, held.LastErrorCode));
+        }
+
+        await OutboxRows.MakeDueAsync(host.Services, queued.Id, Ct);
+        await DeliverAsync(host);
+        await DispatchAsync(host);
+        await DeliverAsync(host);
+        Assert.Equal(anotherCopyTookIt ? 0 : 1, meta.Count(phone, "promo_reserva"));
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, anotherCopyTookIt ? "Uncertain" : "Sent"), await BroadcastStateAsync(host, tenantId, id));
+    }
+
+    /// <summary>Lo que pasa una sola vez entre el último control de un envío de <see cref="BroadcastId"/> y su POST.</summary>
+    private sealed class DeliveryPause
+    {
+        internal Guid BroadcastId;
+        internal Func<Task>? Meanwhile;
+    }
+
+    private sealed class PausedDeliveryService(IWhatsAppBroadcastDeliveryService inner, DeliveryPause pause) : IWhatsAppBroadcastDeliveryService
+    {
+        public async Task<Result<WhatsAppBroadcastPermit>> CheckAsync(Guid outboxMessageId, WhatsAppOutboundMessage message, CancellationToken ct)
+        {
+            var permit = await inner.CheckAsync(outboxMessageId, message, ct);
+            if (message.BroadcastId == pause.BroadcastId && Interlocked.Exchange(ref pause.Meanwhile, null) is { } meanwhile) await meanwhile();
+            return permit;
+        }
     }
 
     private sealed class MissingReceiptMeta : HttpMessageHandler

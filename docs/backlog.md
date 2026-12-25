@@ -196,7 +196,6 @@ Vienen de la sección «Para después» del plan, que se retiró con el código 
 - **La restricción que termina borra la falta de pago:** `ApplyPayment` la ignora mientras hay una restricción. Se corrige sola con el próximo envío rechazado o con «Comprobar». Dónde: `WhatsAppChannel.ApplyPayment` (Tanda 17-Back, segunda ronda del #36).
 - **Una consulta por clave primaria por cada mensaje de difusión al mandar:** medirla si se sube el ritmo. Dónde: `WhatsAppCloudClient` (Tanda 17-Back, segunda ronda del #36).
 - **Una pausa con un plan viejo:** `ApplyAsync` puede pausar una difusión con lo que vio antes del lock, si el número se recuperó en el medio, y después hay que reanudarla a mano. `WithdrawAsync` ya vuelve a mirar la regla bajo el lock. Dónde: `WhatsAppBroadcastDispatchService.ApplyAsync` (Tanda 17-Back, tercera ronda del #36, CodeRabbit 4774410653).
-- **Mensajes atados a un número bloqueado:** lo encolado en un número bloqueado queda postergado aunque la difusión siga por otro número sano, y no se mueve; esos destinatarios figuran como enviados y la difusión no se pausa. Dónde: `WhatsAppBroadcastDispatchService` y `WhatsAppCloudClient` (Tanda 17-Back, tercera ronda del #36, CodeRabbit 4774410665).
 - **El freno que muestra el detalle de una pausa:** si lo que frena hoy es la aprobación de la plantilla en otra cuenta, el detalle sigue mostrando el número y el motivo guardados, y «Reanudar» falla por la plantilla. Dónde: `WhatsAppBroadcastService` (Tanda 17-Back, tercera ronda del #36, CodeRabbit 4774410677).
 - **Pantallas:** el hilo de más de 100 mensajes (T04-10, T09-03), los avisos pegados del chat (T04-15), el Bot que guarda con la versión viva (T09-02), el asistente con `DailyReached` (T04-16) y la `Idempotency-Key` de Catálogos después de un 400 (T09-06).
 - **Módulos:** el resto de T01-02 (falta el retiro de prueba de WhatsApp con la guía nueva; sin el Asistente, la proyección de permisos de empresa y, con los dos módulos afuera, el control de `ModuleLimitArchitectureTests` se quedan sin caso) y los pares Organización y Plataforma de bots, números y plantillas de WhatsApp (el resto de T01-03: las conversaciones y los equipos ya comparten editor desde KAN-61).
@@ -400,7 +399,6 @@ Corre sobre una copia del corte, mientras se programa la siguiente, las costuras
 
 ## Para después de la etapa 2026-12-08-outbox-vigencia-y-despertadores
 
-- **Rearmar el aviso de espera al vaciar un equipo en la misma transacción.** El despertador revisa el estado confirmado al tomar o responder un chat. Si entra otro chat entre el vaciado y la ejecución del despertador, el consumidor puede observar un equipo que ya quedó ocupado de nuevo y mantener el aviso del ciclo anterior. Para eliminar esa ventana, registrar el cambio de ciclo con el mismo lock que protege el aviso en `WhatsAppWaitingNoticeService`.
 - **Acotar las publicaciones que se despiertan al habilitar Formularios.** `FormsModuleActivationObserver` encola todos los trabajos abiertos de la organización dentro de la edición de la funcionalidad. Si quedaron muchas publicaciones pendientes, paginar con cursor para reducir el tiempo de la transacción de Plataforma.
 
 ## Verificación de KAN-341
@@ -518,7 +516,7 @@ La revisión de arquitectura y la integral E12–E25 cerraron localmente (KAN-27
 ## De la revisión del plan de la Etapa 10 contra el código (2026-12-12)
 
 - **KAN-825 · decisión 323 aprobada, implementación pendiente.** KAN-57 descarta mensajes y ecos recibidos durante el apagado y conserva la conciliación de estados. Lo pendiente es la entrada aceptada **antes** de perder el último derecho. Al reactivar, revisar mensajes comunes vigentes, vencer los demás con motivo y registrar una sola vez los Flows aceptados con derecho vigente que sigan siendo válidos. Sin respuesta automática retroactiva. [Criterios en Módulos](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) · [Pares aprobados de la decisión 323](plans/traspasos/22/spec.md#diseño-aprobado-del-traspaso-22).
-- **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
+- **Las cuentas por copia que quedan como degradación aceptada:** la pausa de difusiones de WhatsApp (`WhatsAppBroadcastLimitGuard.cs`, hasta 3×N vueltas tarde con N copias, y hasta N consultas del tope por hora con el cupo lleno) y el estado del número de Plataforma (hasta 30 s viejo en las otras copias). Revisarlas si se pasa de dos copias.
 
 ## Controles con Meta real pendientes
 

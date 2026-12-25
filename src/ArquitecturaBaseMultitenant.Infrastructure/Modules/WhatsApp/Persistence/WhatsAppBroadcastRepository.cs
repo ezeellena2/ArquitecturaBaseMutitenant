@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -56,7 +57,7 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
             && value.BroadcastId == broadcastId && value.Status == WhatsAppRecipientStatus.Queued, ct);
 
     public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, Guid? afterRecipientId, int limit,
-        CancellationToken ct)
+        CancellationToken ct, bool onlyHeldByNumber = false)
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
@@ -68,7 +69,8 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
                       // Sin AsNoTracking: en EF vale para toda la consulta, y los destinatarios tienen que quedar seguidos.
                       join outbox in context.OutboxMessages
                           .Where(outbox => (outbox.Status == OutboxStatus.Pending || outbox.Status == OutboxStatus.Failed)
-                              && outbox.NextAttemptAtUtc != null && outbox.LeaseId == null)
+                              && outbox.NextAttemptAtUtc != null && outbox.LeaseId == null
+                              && (!onlyHeldByNumber || outbox.LastErrorCode == WhatsAppBroadcastPermit.ChannelBlocked))
                           on recipient.OutboxMessageId equals (Guid?)outbox.Id
                       orderby recipient.Id
                       select recipient).Take(limit).ToArrayAsync(ct);

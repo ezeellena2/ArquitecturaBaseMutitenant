@@ -378,8 +378,9 @@ public sealed class WhatsAppBroadcastPacingTests
         return (tenant.Id, phoneNumberId);
     }
 
-    private static async Task AddBroadcastAsync(IServiceProvider services, Guid tenantId, int customerCount,
-        DateTime nowUtc, int unsubscribedCount = 0)
+    /// <summary>Una difusión inmediata a contactos nuevos, con el plazo entero o hasta <paramref name="sendUntilUtc"/>.</summary>
+    internal static async Task<Guid> AddBroadcastAsync(IServiceProvider services, Guid tenantId, int customerCount,
+        DateTime nowUtc, int unsubscribedCount = 0, DateTime? sendUntilUtc = null)
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
         var unitOfWork = services.GetRequiredService<IUnitOfWork>();
@@ -390,6 +391,7 @@ public sealed class WhatsAppBroadcastPacingTests
             .Select(c => c.WabaId)
             .SingleAsync(Ct);
 
+        var broadcastId = Guid.Empty;
         using var entered = tenantScope.Enter(tenantId);
         await unitOfWork.ExecuteInTransactionAsync(_ =>
         {
@@ -402,8 +404,9 @@ public sealed class WhatsAppBroadcastPacingTests
 
             var broadcast = WhatsAppBroadcast.Create("Difusión", template.Id, template.Name, [],
                 WhatsAppAudienceKind.AllAccepting, null, null, customerCount + unsubscribedCount, new Money(1m, usd));
-            Assert.True(broadcast.ConfigureWindow(nowUtc, null, TimeSpan.FromHours(24)).IsSuccess);
+            Assert.True(broadcast.ConfigureWindow(nowUtc, sendUntilUtc, TimeSpan.FromHours(24)).IsSuccess);
             context.Set<WhatsAppBroadcast>().Add(broadcast);
+            broadcastId = broadcast.Id;
 
             // Cada llamada usa su propio rango: dos difusiones de la misma organización no repiten números ((TenantId, WaId) es único).
             var offset = Interlocked.Increment(ref _nextNumberRange);
@@ -418,6 +421,7 @@ public sealed class WhatsAppBroadcastPacingTests
             }
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
+        return broadcastId;
     }
 
     internal sealed class UnlimitedTemplateClient : IWhatsAppTemplateClient

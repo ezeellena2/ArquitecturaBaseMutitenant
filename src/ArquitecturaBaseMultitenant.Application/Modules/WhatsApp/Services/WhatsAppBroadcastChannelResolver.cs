@@ -9,10 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// La regla única de por qué número sale una difusión (KAN-88): la crea, la manda, la pausa, saca su cola y dice si se puede
 /// reanudar, siempre con <see cref="Decide"/>. La plantilla tiene que ser Marketing y estar aprobada (en todas las cuentas de
 /// los números vigentes de la organización, como al crearla), y sale por el primer número conectado; si ninguno lo está, el
-/// bloqueo con precedencia <c>ReconnectRequired &gt; Restricted &gt; PaymentMissing</c> pausa la difusión. Sin plantilla
-/// aprobada no hay pausa: sus destinatarios no salen. Tampoco salen, ni hay pausa, si la plantilla se creó sin «No recibir
-/// más» (KAN-45): una Utility que Meta pasó a Marketing no tiene el botón y no sirve para difusiones, ni al crearlas ni al
-/// mandarlas; en una conversación sí.
+/// bloqueo con precedencia <c>ReconnectRequired &gt; Restricted &gt; PaymentMissing</c> pausa la difusión, y sin ningún número
+/// vigente, o mientras Meta revisa la plantilla en la cuenta de alguno, la pausa <c>ChannelUnavailable</c>. Si Meta la rechazó, la
+/// pausó o la dio de baja no hay pausa: sus destinatarios no salen. Tampoco salen, ni hay pausa, si la plantilla se creó sin
+/// «No recibir más» (KAN-45): una Utility que Meta pasó a Marketing no tiene el botón y no sirve para difusiones, ni al crearlas
+/// ni al mandarlas; en una conversación sí.
 /// </summary>
 internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader broadcasts, IWhatsAppTemplateReader templates,
     IOutboxValidityPolicy validity, TimeProvider clock)
@@ -36,11 +37,12 @@ internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader 
         return resolutions;
     }
 
-    /// <summary>Si todos los números vigentes de la organización pueden mandar: entonces ninguna cola de difusión está frenada.</summary>
+    /// <summary>Si la organización tiene números vigentes y todos pueden mandar: entonces ninguno frena la cola de una difusión.</summary>
     internal async Task<bool> AllConnectedAsync(CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        return (await broadcasts.ListSendingChannelsAsync(ct)).All(channel => Status(channel, nowUtc) == WhatsAppNumberStatus.Connected);
+        var active = await broadcasts.ListSendingChannelsAsync(ct);
+        return active.Count > 0 && active.All(channel => Status(channel, nowUtc) == WhatsAppNumberStatus.Connected);
     }
 
     /// <summary>
@@ -51,6 +53,10 @@ internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader 
         DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(channels);
+        // Falta un número, o que Meta termine de revisarla en la cuenta de alguno: las dos cosas se resuelven, así que la difusión
+        // espera y nadie se da por perdido.
+        if (channels.Count == 0 || template is { Status: WhatsAppTemplateStatus.Pending })
+            return new(template, null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
         if (template is not { Status: WhatsAppTemplateStatus.Approved, HeaderFormat: null })
             return new(template, null, WhatsAppErrors.TemplateNotApproved, null, null);
         if (template.Category != WhatsAppTemplateCategory.Marketing)
