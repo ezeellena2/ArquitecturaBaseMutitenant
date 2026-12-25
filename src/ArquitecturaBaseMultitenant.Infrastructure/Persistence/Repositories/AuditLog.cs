@@ -14,10 +14,10 @@ internal sealed class AuditLog(
     TimeProvider timeProvider) : IAuditLog
 {
     public void Record(AuditAction action, string entityType, Guid entityId, IReadOnlyDictionary<string, object?> data,
-        DateTime? occurredAtUtc = null)
+        DateTime? occurredAtUtc = null, bool bySystem = false)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var (actorKind, actorId) = AuditActorResolver.Resolve(currentUser);
+        var (actorKind, actorId) = bySystem ? (AuditActorKind.System, null) : AuditActorResolver.Resolve(currentUser);
         context.Add(AuditEntry.Create(tenantContext.RequiredTenantId, actorKind, actorId,
             action, entityType, entityId, JsonSerializer.Serialize(data),
             occurredAtUtc ?? timeProvider.GetUtcNow().UtcDateTime));

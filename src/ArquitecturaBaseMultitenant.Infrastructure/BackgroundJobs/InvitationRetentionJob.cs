@@ -8,9 +8,10 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// ADR 0062, 0076 §5 y 0077 §2 (KAN-456): una vez por día borra las invitaciones cerradas vencidas de plazo de cada
-/// organización, también de una suspendida o cerrada, descubriendo antes cuáles tienen filas elegibles y entrando una por
-/// vez en su propio alcance con <see cref="TenantJobRunner"/>. Cada lote va en su transacción y una falla no frena a las demás.
+/// ADR 0062, 0076 §5 y 0077 §2 (KAN-456): una vez por día borra las invitaciones cerradas y las que vencieron sin aceptarse, con
+/// el plazo cumplido, de cada organización, también de una suspendida o cerrada, descubriendo antes cuáles tienen filas elegibles y
+/// entrando una por vez en su propio alcance con <see cref="TenantJobRunner"/>. Cada lote va en su transacción y una falla no frena a
+/// las demás.
 /// </summary>
 internal sealed partial class InvitationRetentionJob(
     IServiceScopeFactory scopes,
@@ -41,47 +42,61 @@ internal sealed partial class InvitationRetentionJob(
         TimeProvider clock;
         await using (var clockScope = scopes.CreateAsyncScope())
             clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
-        var removed = new Dictionary<Guid, int>();
-        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(tenantId =>
-        {
-            RetentionCursor? after = null;
-            return runner.Lane(tenantId, async (services, token) =>
-            {
-                var (count, next) = await PurgeBatchAsync(services, after, token);
-                after = next;
-                if (count > 0) removed[tenantId] = removed.GetValueOrDefault(tenantId) + count;
-                return next is not null;
-            });
-        })], ct);
-        foreach (var total in removed.Values) LogRemoved(logger, total);
+        Sweep[] sweeps = [.. tenantIds.Select(_ => new Sweep())];
+        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select((tenantId, index) =>
+            runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token)))], ct);
+        foreach (var sweep in sweeps) LogRemoved(sweep);
     }
 
     /// <summary>Las de la organización del scope, lote por lote hasta recorrerlas todas o gastar el presupuesto.</summary>
     internal async Task PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
     {
-        var total = 0;
-        RetentionCursor? after = null;
-        CleanupLane lane = async token =>
-        {
-            var (count, next) = await PurgeBatchAsync(services, after, token);
-            after = next;
-            total += count;
-            return next is not null;
-        };
-        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [lane], ct, exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception));
-        if (total > 0) LogRemoved(logger, total);
+        var sweep = new Sweep();
+        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [token => PurgeBatchAsync(services, sweep, token)], ct,
+            exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception));
+        LogRemoved(sweep);
     }
 
-    private async Task<(int Removed, RetentionCursor? Next)> PurgeBatchAsync(IServiceProvider services, RetentionCursor? after,
-        CancellationToken ct)
+    /// <summary>
+    /// Primero las cerradas y después las que vencieron sin aceptarse: una cerrada se borra porque hay otra más nueva de la misma
+    /// persona, que puede ser justo la vencida.
+    /// </summary>
+    private async Task<bool> PurgeBatchAsync(IServiceProvider services, Sweep sweep, CancellationToken ct)
     {
-        var batch = await services.GetRequiredService<IInvitationRetentionService>().PurgeClosedAsync(after, ct);
-        if (batch.IsSuccess) return (batch.Value.Removed, batch.Value.Next);
-        LogFailed(logger, batch.Error.Code);
-        return (0, null);
+        var retention = services.GetRequiredService<IInvitationRetentionService>();
+        var batch = sweep.ClosedDone
+            ? await retention.PurgeExpiredAsync(sweep.After, ct)
+            : await retention.PurgeClosedAsync(sweep.After, ct);
+        if (batch.IsFailure)
+        {
+            LogFailed(logger, batch.Error.Code);
+            return false;
+        }
+
+        sweep.Removed += batch.Value.Removed;
+        sweep.After = batch.Value.Next;
+        if (sweep.After is not null) return true;
+        if (sweep.ClosedDone) return false;
+        sweep.ClosedDone = true;
+        return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Invitation retention removed {Count} closed invitations")]
+    private void LogRemoved(Sweep sweep)
+    {
+        if (sweep.Removed > 0) LogRemoved(logger, sweep.Removed);
+    }
+
+    /// <summary>Por dónde va el recorrido de una organización: cada lote corre en su propio scope.</summary>
+    private sealed class Sweep
+    {
+        public bool ClosedDone { get; set; }
+
+        public RetentionCursor? After { get; set; }
+
+        public int Removed { get; set; }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invitation retention removed {Count} invitations")]
     private static partial void LogRemoved(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Invitation retention failed: {Failure}")]

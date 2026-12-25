@@ -456,6 +456,41 @@ public sealed class CompaniesTests(ApiFactory factory)
         Assert.Equal(Count("all"), Count("active") + Count("pendingDeletion") + Count("inactive") + Count("invited"));
     }
 
+    // Miembros muestra a las mismas personas que Usuarios: quien no entró y ya no tiene invitación no queda como una fila «De baja»
+    // sin nombre ni como un invitado al que nadie le puede reenviar nada.
+    [Fact]
+    public async Task Someone_whose_invitation_was_revoked_leaves_the_company_list_with_an_account_or_without_one()
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await OrganizationJourney.StageAsync(factory, owner, "Invitaciones revocadas", Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct);
+        var companyId = await OrganizationJourney.CreateCompanyAsync(client, "Delta Norte S.A.", Ct);
+        var membersPath = $"/api/companies/{companyId:D}/members";
+        using var invitedClient = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var invited = await AccountJourney.RegisterAsync(factory, invitedClient, Ct);
+        foreach (var email in new[] { $"sin-cuenta-{Guid.NewGuid():N}@example.test", invited.Email.Value })
+        {
+            using var issued = await AccountJourney.PostAsync(client, "/api/users/invitations", new
+            {
+                email,
+                roleIds = Array.Empty<Guid>(),
+                companies = new[] { new { companyId, roleIds = Array.Empty<Guid>() } },
+            }, Ct);
+            Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Ct));
+            var invitationId = (await issued.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("invitationId").GetGuid();
+            Assert.Equal(2, (await MembersAsync(client, membersPath + "/paged?pageSize=50")).Length);
+
+            using var revoked = await client.DeleteAsync($"/api/users/invitations/{invitationId:D}", Ct);
+            Assert.True(revoked.StatusCode == HttpStatusCode.NoContent, await revoked.Content.ReadAsStringAsync(Ct));
+
+            Assert.Equal(owner.UserId, Assert.Single(await MembersAsync(client, membersPath + "/paged?pageSize=50"))
+                .GetProperty("userId").GetGuid());
+            using var counts = await client.GetAsync(membersPath + "/filter-counts", Ct);
+            Assert.Equal(1, (await counts.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("all").GetInt32());
+        }
+    }
+
     // Alcance de un rol: Usuarios y Empresas pasan por la misma regla (RoleAssignment.Check) y responden el mismo
     // código para el mismo caso.
     [Fact]

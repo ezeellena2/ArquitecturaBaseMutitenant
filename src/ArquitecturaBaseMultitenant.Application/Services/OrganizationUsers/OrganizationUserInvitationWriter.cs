@@ -69,7 +69,7 @@ internal sealed class OrganizationUserInvitationWriter(
         if (pending is not null)
         {
             await invitations.LockAsync(pending.Id, ct);
-            var revoked = pending.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+            var revoked = await accessCleaner.RevokeAsync([pending], timeProvider.GetUtcNow().UtcDateTime, ct);
             if (revoked.IsFailure) return revoked.Error;
         }
         var issued = await issuer.IssueWithMemberAsync(new IssueInvitationRequest(destination, inviterId, channel,
@@ -95,7 +95,7 @@ internal sealed class OrganizationUserInvitationWriter(
         if (locked.IsFailure) return locked.Error;
         var invitation = locked.Value;
         if (invitation.Status != InvitationStatus.Pending) return InvitationErrors.Invalid;
-        var revoked = invitation.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+        var revoked = await accessCleaner.RevokeAsync([invitation], timeProvider.GetUtcNow().UtcDateTime, ct);
         if (revoked.IsFailure) return revoked.Error;
         if (currentUser.UserId is not { } inviterId || inviterId == Guid.Empty) return AccessErrors.NotMember;
         // Reenviar no vuelve a preguntar: la invitación nueva conserva el consentimiento de la que reemplaza (179).
@@ -107,7 +107,7 @@ internal sealed class OrganizationUserInvitationWriter(
     {
         var locked = await LockInvitationAsync(invitationId, company, ct);
         if (locked.IsFailure) return locked.Error;
-        var revoked = locked.Value.Revoke(timeProvider.GetUtcNow().UtcDateTime);
+        var revoked = await accessCleaner.RevokeAsync([locked.Value], timeProvider.GetUtcNow().UtcDateTime, ct);
         if (revoked.IsFailure) return revoked;
         return await accessCleaner.RemoveUnacceptedMemberIfOrphanedAsync(invitationId, locked.Value.MemberId, ct);
     }

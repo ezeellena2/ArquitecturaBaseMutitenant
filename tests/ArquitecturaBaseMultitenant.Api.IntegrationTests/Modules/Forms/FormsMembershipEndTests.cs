@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,6 +75,33 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
             """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", withoutAccount.MemberId));
         Assert.Equal(nameof(MemberStatus.Invited), await ScalarAsync(tenantId,
             """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", withAccount.MemberId));
+    }
+
+    // ADR 0062: a los 30 días de vencida, la purga termina la membresía de quien no entró como al revocar la invitación.
+    [Fact]
+    public async Task Purging_the_expired_invitation_of_who_did_not_enter_clears_their_values_with_an_account_or_without_one()
+    {
+        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Purgar una vencida");
+        using var client = owner;
+        using var invitedClient = FormsTestData.Client(factory);
+        var invited = await AccountJourney.RegisterAsync(factory, invitedClient, Ct);
+        var withoutAccount = await InviteAsync(client, tenantId, $"sin-cuenta-{Guid.NewGuid():N}@example.test");
+        var withAccount = await InviteAsync(client, tenantId, invited.Email.Value);
+        var live = await InviteAsync(client, tenantId, $"vigente-{Guid.NewGuid():N}@example.test");
+        foreach (var memberId in new[] { withoutAccount.MemberId, withAccount.MemberId, live.MemberId })
+            await SeedValuesAsync(tenantId, memberId);
+        foreach (var invitationId in new[] { withoutAccount.InvitationId, withAccount.InvitationId })
+            Assert.Equal(1L, await ScalarAsync(tenantId, """
+                WITH moved AS (UPDATE tenant."Invitations" SET "IssuedAtUtc" = now() - interval '38 days',
+                    "ExpiresAtUtc" = now() - interval '31 days', "ExpiryRecordedAtUtc" = now() - interval '31 days'
+                    WHERE "Id" = @id RETURNING 1) SELECT count(*) FROM moved
+                """, invitationId));
+
+        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
+
+        Assert.False(await HasValuesAsync(tenantId, withoutAccount.MemberId));
+        Assert.False(await HasValuesAsync(tenantId, withAccount.MemberId));
+        Assert.True(await HasValuesAsync(tenantId, live.MemberId));
     }
 
     [Fact]

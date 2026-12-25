@@ -1,5 +1,6 @@
 using System.Buffers;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Invitations;
 
 namespace ArquitecturaBaseMultitenant.Application.Common.Text;
 
@@ -38,6 +39,13 @@ public static class PersonalDataMask
         }
 
         return found < VisiblePhoneDigits ? HiddenDigits : string.Concat(HiddenDigits, " ", last);
+    }
+
+    /// <summary>El correo o el teléfono al que fue una invitación.</summary>
+    public static string Invitation(InvitationIdentity destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        return destination.Email is { } email ? Email(email.DisplayValue) : Phone(destination.Value);
     }
 
     /// <summary>Un método de ingreso según su tipo. Google se muestra por su correo de contacto, nunca por su subject.</summary>

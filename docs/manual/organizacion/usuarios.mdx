@@ -77,14 +77,14 @@ Si la entrega figura **Sin confirmar** en el detalle, al volver a la lista tambi
 | Estado | Qué significa |
 |---|---|
 | **Invitación pendiente** | La invitación está vigente y todavía no la aceptó. |
-| **Invitación vencida** | Pasó la fecha de **Vence**. Usá **Reenviar invitación**. |
+| **Invitación vencida** | Pasó la fecha de **Vence**. Usá **Reenviar invitación**. Si nadie la reenvía, a los 30 días sale sola de la lista. |
 | **Activo** | Entra a la organización y a sus empresas. |
 | **Por borrar** | La persona pidió borrar su cuenta. Para consultar la fecha prevista, abrí **Detalle del usuario** desde su nombre. Si hay una fecha programada, aparece un ícono de información junto a **Por borrar**. Tocá el ícono o hacé clic para ver la fecha. |
 | **De baja** | No entra. Conserva sus roles por si lo reactivás. |
 
 - **Dar de baja** (o elegir **De baja** en **Estado**) le corta el acceso sin perder sus roles; **Reactivar** se lo devuelve.
 - **Quitar de la organización** lo saca y le quita los roles. Su cuenta y su perfil personal siguen funcionando.
-- **Revocar invitación** hace que el enlace deje de funcionar. Podés volver a invitar cuando quieras.
+- **Revocar invitación** hace que el enlace deje de funcionar y saca a la persona de la lista, con los roles y las empresas que le habías ofrecido. Podés volver a invitarla cuando quieras.
 
 ## Si llegaste desde una propuesta del Asistente
 
@@ -104,6 +104,9 @@ Antes de quitar a alguien, la confirmación muestra la organización y la person
   </Accordion>
   <Accordion title="Los roles de un invitado valen recién cuando acepta">
     Hasta que acepta, la persona no tiene ningún permiso, aunque el detalle muestre sus roles.
+  </Accordion>
+  <Accordion title="Una invitación vencida no queda para siempre">
+    A los 30 días de vencida se borra, igual que si la revocaras: la persona sale de **Usuarios** y de los miembros de sus empresas, y pierde los roles que le habías ofrecido. En [Auditoría](/manual/organizacion/auditoria) queda, por **Sistema**, **Quitó a …** o, si ya tenía cuenta, lo que perdió. Para sumarla, invitala de nuevo. La plataforma puede cambiar ese plazo.
   </Accordion>
   <Accordion title="Correos de tu dominio">
     Si la organización verificó su dominio de correo, al quitar a alguien sus correos de ese dominio dejan de servirle para entrar. Se lo avisamos por sus otros métodos de ingreso.
@@ -164,7 +167,9 @@ Usá datos ficticios en un entorno de prueba y simulá los envíos.
 
 **Entrega sin confirmar.** Con permiso para invitar y una entrega sin confirmar, cerrá el detalle y elegí **⋮** → **Reenviar invitación**. Cancelá en el diálogo. La invitación sigue igual y no sale otro mensaje. Con solo **Ver usuarios**, verificá que puedas consultar la entrega sin acciones para reenviar, revocar o guardar cambios.
 
-**Revocar una invitación.** Invitá a dos correos de prueba. En la fila de la segunda invitación, elegí **⋮** → **Revocar invitación** y confirmá. Aceptá la primera y comprobá que la persona pasa a **Activo**. Abrí el enlace revocado en otra sesión y verificá que no da acceso.
+**Invitación vencida.** Invitá a dos correos de prueba a una empresa y simulá que las dos invitaciones vencen. Revocá la primera enseguida. En **Auditoría** tienen que aparecer **Venció la invitación a …**, por **Sistema**, con la fecha en que venció y la empresa en **Dónde**, y **Cambió la invitación de …**, con vos en **Quién**. Cada una tiene que estar una sola vez. Simulá que pasan 30 días desde que venció la segunda. La persona tiene que salir de **Usuarios** y de los miembros de la empresa, sin dejar una fila sin nombre. En **Auditoría**, todos sus movimientos tienen que seguir mostrando el correo tapado. Invitala otra vez y comprobá que vuelve como **Invitación pendiente**.
+
+**Revocar una invitación.** Invitá a dos correos de prueba. En la fila de la segunda invitación, elegí **⋮** → **Revocar invitación** y confirmá. Aceptá la primera y comprobá que la persona pasa a **Activo**. Abrí el enlace revocado en otra sesión y verificá que no da acceso. Repetí con un correo que ya tenga cuenta y con un rol que no tenga nadie más. Al revocar, el rol tiene que figurar sin usuarios en **Roles** y se tiene que poder dar de baja. Invitá otra vez a esa persona con otro rol: su detalle muestra solo el nuevo.
 
 ## Seguí con
 

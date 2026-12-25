@@ -173,7 +173,7 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
     /// </summary>
     internal static IQueryable<StateRow> StatesOf(ApplicationDbContext context, IQueryable<Member> members, Guid tenantId,
         DateTime nowUtc) =>
-        MemberContactProjection.InSql(members.Select(member => new StateInput
+        InvitationDeliveryProjection.InSql(MemberContactProjection.InSql(members.Select(member => new StateInput
         {
             MemberId = member.Id,
             MemberStatus = member.Status,
@@ -188,8 +188,9 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
             InvitationOutboxStatus = context.Invitations.Where(invitation => invitation.TenantId == tenantId
                     && invitation.MemberId == member.Id && invitation.Status == InvitationStatus.Pending)
                 .OrderByDescending(invitation => invitation.IssuedAtUtc)
-                .Select(invitation => context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
-                    .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
+                .Select(invitation => InvitationDeliveryProjection.MessageStatus(invitation.OutboxMessageId,
+                    context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
+                        .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()))
                 .FirstOrDefault(),
             NowUtc = nowUtc,
             // Sin cuenta (una invitación) no hay nombre: queda null y va al final, como antes.
@@ -201,7 +202,7 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
                     .Select(invitation => EF.Property<string>(invitation, nameof(Invitation.Destination)))
                     .FirstOrDefault(),
             CreatedAtUtc = member.CreatedAtUtc,
-        }))
+        })))
         .Select(WithState);
 
     private async Task<IReadOnlyList<OrganizationUserRow>> HydrateAsync(Guid tenantId,
@@ -280,8 +281,8 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
                 invitation.IssuedAtUtc,
                 invitation.ExpiresAtUtc,
                 // B6: el estado de entrega sale de la cola, por el mensaje que la lleva.
-                OutboxStatus = context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
-                    .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault(),
+                OutboxStatus = InvitationDeliveryProjection.MessageStatus(invitation.OutboxMessageId, context.OutboxMessages
+                    .Where(outbox => outbox.Id == invitation.OutboxMessageId).Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()),
             })
             .ToArrayAsync(cancellationToken);
         var invitationByMember = invitations.GroupBy(row => row.MemberId)

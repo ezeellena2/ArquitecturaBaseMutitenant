@@ -41,8 +41,8 @@ internal sealed class InvitationIssuingGuard(IUserLookup lookup, IExternalLoginL
     {
         await LockDestinationAsync(destination, ct);
         // Con el lock de identidad no aparece otro dueño, pero el cierre de una baja pudo borrar sus métodos antes de soltar
-        // la cuenta: se vuelve a buscar. El lease de la baja se toma antes de limpiar cada organización con el lock de la
-        // cuenta, así que leerlo con ese lock alcanza: si todavía no está, esta organización se limpia después del commit.
+        // la cuenta: se vuelve a buscar. El lease de la baja se toma antes de armar su plan con el lock de la cuenta, así que
+        // leerlo con ese lock alcanza: si todavía no está, el plan espera a este commit y entra a esta organización.
         return await accounts.WithoutDeletionStartedAsync(await lookup.FindOwnersAsync(destination, ct), ct);
     }
 

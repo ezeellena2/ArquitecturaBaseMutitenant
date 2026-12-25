@@ -16,6 +16,7 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
         builder.HasKey(member => new { member.TenantId, member.Id });
         builder.Property(member => member.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(member => member.RemovalReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(member => member.InvitedContact).HasMaxLength(TextLimits.MaskedContact);
         builder.HasIndex(member => new { member.TenantId, member.UserId }).IsUnique();
         // El orden por fecha de alta de Usuarios (OrganizationUserReader).
         builder.HasIndex(member => new { member.TenantId, member.CreatedAtUtc, member.Id });

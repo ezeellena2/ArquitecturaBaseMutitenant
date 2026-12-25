@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -10,19 +11,38 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 
 /// <summary>
-/// Limpia accesos y membresías de empresa al revocar una invitación huérfana o quitar a alguien, y avisa a los módulos que la
-/// membresía terminó (<see cref="IMembershipEndParticipant"/>, precisión 9 de la E16), en la transacción del servicio.
+/// Revoca invitaciones, limpia accesos y membresías de empresa al revocar una huérfana o quitar a alguien, y avisa a los módulos que
+/// la membresía terminó (<see cref="IMembershipEndParticipant"/>, precisión 9 de la E16), en la transacción del servicio.
 /// </summary>
 internal sealed class OrganizationUserAccessRemover(
     IInvitationRepository invitations,
+    InvitationExpiryWriter expiries,
     IMemberRepository members,
     OrganizationUserAssignmentWriter assignments,
     IEnumerable<IMembershipEndParticipant> membershipEnd,
     IDurableIdempotencyWriter idempotency)
 {
     /// <summary>
-    /// Al revocar, la membresía termina si el miembro queda invitado sin otra invitación pendiente: sin cuenta, se quita; con
-    /// cuenta, queda invitado. En los dos casos avisa el fin.
+    /// Revoca esas invitaciones. La que ya había vencido deja antes su vencimiento en la auditoría, con las empresas que la persona
+    /// todavía tiene: todo el que cierra una invitación pasa por acá antes de tocarle los accesos.
+    /// </summary>
+    internal async Task<Result> RevokeAsync(IReadOnlyCollection<Invitation> pending, DateTime nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await expiries.RecordAsync(pending, nowUtc, cancellationToken);
+        foreach (var invitation in pending)
+        {
+            var revoked = invitation.Revoke(nowUtc);
+            if (revoked.IsFailure) return revoked;
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Al revocar o purgar, la membresía termina si el miembro queda invitado sin otra invitación pendiente: sin cuenta, se quita;
+    /// con cuenta, queda invitado. En los dos casos pierde sus roles y sus empresas, porque ya no figura en ninguna lista desde donde
+    /// quitárselos, y se avisa el fin.
     /// </summary>
     internal async Task<Result> RemoveUnacceptedMemberIfOrphanedAsync(Guid invitationId, Guid memberId,
         CancellationToken cancellationToken)
@@ -38,9 +58,10 @@ internal sealed class OrganizationUserAccessRemover(
         {
             var removed = member.Remove();
             if (removed.IsFailure) return removed;
-            members.MarkUpdated(member);
-            assignments.Clear(await assignments.GetSnapshotAsync(member.Id, cancellationToken));
         }
+        // Con cuenta cambia solo la versión: una ficha que quedó abierta choca al guardar, en vez de devolverle los roles.
+        members.MarkUpdated(member);
+        assignments.Clear(await assignments.GetSnapshotAsync(member.Id, cancellationToken));
         await NotifyEndedAsync(member, cancellationToken);
         return Result.Success();
     }
@@ -48,8 +69,7 @@ internal sealed class OrganizationUserAccessRemover(
     internal async Task RemoveMembershipAccessAsync(Guid memberId, OrganizationUserAssignmentSnapshot snapshot,
         DateTime nowUtc, CancellationToken cancellationToken)
     {
-        foreach (var pending in await invitations.ListPendingForMemberAsync(memberId, cancellationToken))
-            pending.Revoke(nowUtc);
+        await RevokeAsync(await invitations.ListPendingForMemberAsync(memberId, cancellationToken), nowUtc, cancellationToken);
         assignments.Clear(snapshot);
     }
 

@@ -12,16 +12,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// cola corre sin organización. Es neutral: el correo y WhatsApp usan la misma regla.
 /// </summary>
 /// <remarks>
-/// La regla vive solo acá, como expresión: <see cref="FromOutbox"/> la evalúa en C# para la fila, y <see cref="InSql{T}"/> la
-/// pone en lugar de cada llamada a <see cref="FromOutbox"/> de una consulta, así el filtro y el orden de Personas, Miembros y
-/// Cuentas siguen lo que muestra la fila.
+/// La regla vive solo acá, como expresión: <see cref="FromOutbox"/> y <see cref="MessageStatus"/> la evalúan en C# para la fila,
+/// y <see cref="InSql{T}"/> la pone en lugar de cada llamada a ellos en una consulta, así el filtro y el orden de Personas,
+/// Miembros y Cuentas siguen lo que muestra la fila.
 /// </remarks>
 internal static class InvitationDeliveryProjection
 {
     /// <summary>
     /// En la cola, <see cref="InvitationDeliveryStatus.Pending"/>; salió, <see cref="InvitationDeliveryStatus.Sent"/>;
     /// «Sin confirmar», <see cref="InvitationDeliveryStatus.Uncertain"/>; no salió (agotó sus intentos, se canceló o venció),
-    /// <see cref="InvitationDeliveryStatus.Failed"/>. Sin fila en la cola (sin id o ya purgada), enviada.
+    /// <see cref="InvitationDeliveryStatus.Failed"/>. Sin un mensaje asociado (las anteriores a guardarlo), enviada.
     /// </summary>
     private static readonly Expression<Func<OutboxStatus?, InvitationDeliveryStatus>> Rule = status =>
         status == OutboxStatus.Pending ? InvitationDeliveryStatus.Pending
@@ -29,24 +29,44 @@ internal static class InvitationDeliveryProjection
         : status == OutboxStatus.Failed || status == OutboxStatus.Cancelled ? InvitationDeliveryStatus.Failed
         : InvitationDeliveryStatus.Sent;
 
+    /// <summary>
+    /// Un mensaje que ya no está se purgó: no queda cómo saber si salió, que es lo que dice <see cref="OutboxStatus.Uncertain"/>.
+    /// </summary>
+    private static readonly Expression<Func<Guid?, OutboxStatus?, OutboxStatus?>> MessageRule = (messageId, found) =>
+        found ?? (messageId == null ? null : (OutboxStatus?)OutboxStatus.Uncertain);
+
     private static readonly Func<OutboxStatus?, InvitationDeliveryStatus> Compiled = Rule.Compile();
 
-    private static readonly MethodInfo FromOutboxMethod =
-        typeof(InvitationDeliveryProjection).GetMethod(nameof(FromOutbox), BindingFlags.Public | BindingFlags.Static)!;
+    private static readonly Func<Guid?, OutboxStatus?, OutboxStatus?> CompiledMessage = MessageRule.Compile();
+
+    private static readonly Dictionary<MethodInfo, LambdaExpression> Rules = new()
+    {
+        [typeof(InvitationDeliveryProjection).GetMethod(nameof(FromOutbox))!] = Rule,
+        [typeof(InvitationDeliveryProjection).GetMethod(nameof(MessageStatus))!] = MessageRule,
+    };
 
     public static InvitationDeliveryStatus FromOutbox(OutboxStatus? status) => Compiled(status);
 
-    /// <summary>La misma proyección, con la regla en lugar de cada <see cref="FromOutbox"/>, para que EF la traduzca a SQL.</summary>
+    /// <summary>
+    /// El estado del mensaje al que apunta la invitación, para <see cref="FromOutbox"/>: el de su fila, <paramref name="found"/>, y
+    /// null solo si no apunta a ninguno.
+    /// </summary>
+    public static OutboxStatus? MessageStatus(Guid? messageId, OutboxStatus? found) => CompiledMessage(messageId, found);
+
+    /// <summary>La misma proyección, con la regla en lugar de cada llamada, para que EF la traduzca a SQL.</summary>
     internal static Expression<Func<TInput, TResult>> InSql<TInput, TResult>(Expression<Func<TInput, TResult>> projection) =>
         (Expression<Func<TInput, TResult>>)new Inliner().Visit(projection);
 
-    /// <summary>La misma consulta, con la regla en lugar de cada <see cref="FromOutbox"/>, para que EF la traduzca a SQL.</summary>
+    /// <summary>La misma consulta, con la regla en lugar de cada llamada, para que EF la traduzca a SQL.</summary>
     internal static IQueryable<T> InSql<T>(IQueryable<T> query) => query.Provider.CreateQuery<T>(new Inliner().Visit(query.Expression));
 
     private sealed class Inliner : ExpressionVisitor
     {
-        protected override Expression VisitMethodCall(MethodCallExpression node) => node.Method == FromOutboxMethod
-            ? ReplacingExpressionVisitor.Replace(Rule.Parameters[0], Visit(node.Arguments[0]), Rule.Body)
-            : base.VisitMethodCall(node);
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            if (!Rules.TryGetValue(node.Method, out var rule)) return base.VisitMethodCall(node);
+            Expression[] arguments = [.. node.Arguments.Select(argument => Visit(argument))];
+            return new ReplacingExpressionVisitor(rule.Parameters, arguments).Visit(rule.Body);
+        }
     }
 }

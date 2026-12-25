@@ -172,21 +172,29 @@ public sealed class Invitation : Entity, ITenantOwned, IAuditable
     }
 
     /// <summary>
-    /// Deja constancia, una sola vez, de que venció sin aceptarse: estaba pendiente al vencer, aunque después se la
-    /// haya revocado (reenviarla la revoca). No cambia el estado: «vencida» sigue saliendo de la fecha.
+    /// Venció sin aceptarse y todavía no quedó en la auditoría: estaba pendiente al vencer, aunque después se la haya revocado
+    /// (reenviarla la revoca).
     /// </summary>
-    /// <returns>true si había que registrarlo; false si todavía no venció, no venció pendiente o ya estaba registrado.</returns>
-    public bool RecordExpiry(DateTime nowUtc)
+    public bool HasUnrecordedExpiry(DateTime nowUtc)
     {
         RequireUtc(nowUtc);
         if (ExpiryRecordedAtUtc is not null || nowUtc < ExpiresAtUtc) return false;
-        var expiredWhilePending = Status switch
+        return Status switch
         {
             InvitationStatus.Pending => true,
             InvitationStatus.Revoked => RevokedAtUtc is { } revokedAtUtc && revokedAtUtc >= ExpiresAtUtc,
             _ => false,
         };
-        if (!expiredWhilePending) return false;
+    }
+
+    /// <summary>
+    /// Deja constancia, una sola vez, de que venció sin aceptarse (<see cref="HasUnrecordedExpiry"/>). No cambia el estado:
+    /// «vencida» sigue saliendo de la fecha.
+    /// </summary>
+    /// <returns>true si había que registrarlo; false si todavía no venció, no venció pendiente o ya estaba registrado.</returns>
+    public bool RecordExpiry(DateTime nowUtc)
+    {
+        if (!HasUnrecordedExpiry(nowUtc)) return false;
         ExpiryRecordedAtUtc = nowUtc;
         return true;
     }

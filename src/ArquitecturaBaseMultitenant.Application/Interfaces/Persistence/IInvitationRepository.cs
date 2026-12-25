@@ -16,10 +16,17 @@ public interface IInvitationRepository
 
     /// <summary>
     /// Hasta <paramref name="limit"/> invitaciones que vencieron pendientes y todavía no quedaron en la auditoría
-    /// (<see cref="Invitation.RecordExpiry"/>), las más viejas primero. Toma antes un lock de la organización, para
-    /// que dos procesos no registren el mismo vencimiento.
+    /// (<see cref="Invitation.HasUnrecordedExpiry"/>), las más viejas primero.
     /// </summary>
     Task<IReadOnlyList<Invitation>> ListUnrecordedExpiriesAsync(DateTime nowUtc, int limit,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reserva hasta el commit, sin esperar, el registro del vencimiento de esas invitaciones y devuelve las que le tocan a esta
+    /// transacción. Quedan afuera la que ya está registrada, la que se aceptó o se revocó a tiempo, y la que otra transacción está
+    /// registrando, aceptando, revocando o reenviando en este momento.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ClaimUnrecordedExpiriesAsync(IReadOnlyCollection<Guid> invitationIds,
         CancellationToken cancellationToken);
     void Add(Invitation invitation);
 }
