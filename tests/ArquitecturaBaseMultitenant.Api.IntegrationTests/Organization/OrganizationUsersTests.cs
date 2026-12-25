@@ -106,6 +106,40 @@ public sealed class OrganizationUsersTests(ApiFactory factory)
             .GetProperty("memberId").GetGuid());
     }
 
+    /// <summary>
+    /// Alguien revoca la invitación mientras otra persona tiene abierta la ficha: guardarla choca, porque le devolvería roles a quien,
+    /// con cuenta y sin invitación, ya no figura en Usuarios.
+    /// </summary>
+    [Fact]
+    public async Task Saving_someone_whose_invitation_was_revoked_meanwhile_conflicts()
+    {
+        using var ownerClient = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var invitedClient = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(factory, ownerClient, Ct);
+        var invited = await AccountJourney.RegisterAsync(factory, invitedClient, Ct);
+        await CreateOrganizationAsync(owner.UserId);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct);
+        using var issued = await AccountJourney.PostAsync(ownerClient, "/api/users/invitations", new
+        {
+            email = invited.Email.Value,
+            roleIds = Array.Empty<Guid>(),
+            companies = Array.Empty<object>(),
+        }, Ct);
+        Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Ct));
+        var open = Assert.Single(await UsersAsync(ownerClient, "/api/users/paged?pageSize=50&state=Invited"));
+        using var revoked = await ownerClient.DeleteAsync($"/api/users/invitations/{open.GetProperty("invitationId").GetGuid():D}", Ct);
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+
+        using var saved = await ownerClient.PutAsJsonAsync($"/api/users/{open.GetProperty("memberId").GetGuid():D}", new
+        {
+            roleIds = Array.Empty<Guid>(),
+            companies = Array.Empty<object>(),
+            version = open.GetProperty("version").GetUInt32(),
+        }, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, saved.StatusCode);
+    }
+
     [Fact]
     public async Task Owner_lists_fifty_members_and_cannot_remove_the_last_dueño()
     {

@@ -16,7 +16,7 @@ JP0–JP7 desglosan la misma entrega de E10. Con el diseño de JP1 aprobado, el 
 | JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Aprobadas las 13 parejas de escritorio y teléfono en Genérico el 23/12/2026. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Corregir la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Hacer configurable la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
 | JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
 | JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
 | JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
@@ -64,7 +64,7 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 
 ### Decisiones aprobadas de los jobs 4, 5 y 11
 
-Aprobadas por el dueño el 2026-12-20, pendientes de implementación.
+Aprobadas por el dueño el 2026-12-20. La de invitaciones ya está en el código ([ADR 0062](../../../decisions/0062-retencion-de-los-datos-del-ingreso.md)).
 
 | Tema | Decisión |
 |---|---|

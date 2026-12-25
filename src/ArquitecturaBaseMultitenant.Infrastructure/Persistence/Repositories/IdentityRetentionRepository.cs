@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// ADR 0062: borra por condición, en lotes y en la transacción del llamador, los códigos y los ingresos vencidos de plazo.
-/// Sin cargar las filas ni pasar por el seguimiento de cambios. Dos copias que corren a la vez borran a lo sumo lo mismo:
-/// un borrado de una fila que ya no está no hace nada.
+/// ADR 0062: borra por condición, en lotes y en la transacción del llamador, los códigos, los ingresos y los demás datos del
+/// ingreso vencidos de plazo. Sin cargar las filas ni pasar por el seguimiento de cambios. Dos copias que corren a la vez borran
+/// a lo sumo lo mismo: un borrado de una fila que ya no está no hace nada.
 /// </summary>
 internal sealed class IdentityRetentionRepository(ApplicationDbContext context) : IIdentityRetentionRepository
 {
@@ -75,6 +75,21 @@ internal sealed class IdentityRetentionRepository(ApplicationDbContext context) 
             DELETE FROM identity."MessageQuotaBuckets" WHERE ("Scope", "KeyHash", "HourUtc") IN (
                 SELECT "Scope", "KeyHash", "HourUtc" FROM identity."MessageQuotaBuckets" WHERE "HourUtc" < {hourBeforeUtc}
                 ORDER BY "HourUtc" LIMIT {limit} FOR UPDATE SKIP LOCKED)
+            """, cancellationToken);
+    }
+
+    /// <summary>
+    /// En el orden de la clave: es un Guid v7, así que los más viejos van primero y el lote se junta sin recorrer la tabla. Con
+    /// <c>FOR UPDATE SKIP LOCKED</c>: uno que alguien está usando justo al vencer no se espera.
+    /// </summary>
+    public Task<int> DeleteExpiredCancelTicketsAsync(DateTime nowUtc, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        context.RequireTransaction();
+        return context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."AccountDeletionCancelTickets" WHERE "Id" IN (
+                SELECT "Id" FROM identity."AccountDeletionCancelTickets" WHERE "ExpiresAtUtc" <= {nowUtc}
+                ORDER BY "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED)
             """, cancellationToken);
     }
 

@@ -34,6 +34,13 @@ public sealed class OutboxMessage : Entity
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? NextAttemptAtUtc { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
+
+    /// <summary>
+    /// Cuándo llegó a un estado final, una sola vez: desde acá cuenta su retención (ADR 0062). Null mientras puede salir y en
+    /// lo que cerró una versión que no la conocía.
+    /// </summary>
+    public DateTime? ClosedAtUtc { get; private set; }
+
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseExpiresAtUtc { get; private set; }
     public string? ProviderMessageId { get; private set; }
@@ -96,26 +103,23 @@ public sealed class OutboxMessage : Entity
     }
 
     /// <summary>Lo que ya terminó (enviado o «Sin confirmar») no se cancela: no queda nada por mandar.</summary>
-    public void Cancel()
+    public void Cancel(DateTime nowUtc)
     {
+        RequireUtc(nowUtc, nameof(nowUtc));
         if (Status is OutboxStatus.Sent or OutboxStatus.Uncertain) return;
-        Status = OutboxStatus.Cancelled;
-        NextAttemptAtUtc = null;
-        EncryptedPayload = string.Empty;
-        ClearLease();
+        Close(OutboxStatus.Cancelled, nowUtc);
     }
 
     /// <summary>
     /// Lo saca de la cola quien lo encoló, mientras no salió ni está reservado (una difusión que queda en pausa): queda
     /// cancelado y sin payload. Lo reservado pudo haber llegado al transporte, y lo que terminó no tiene nada por mandar.
     /// </summary>
-    public bool TryWithdraw()
+    public bool TryWithdraw(DateTime nowUtc)
     {
+        RequireUtc(nowUtc, nameof(nowUtc));
         if (LeaseId is not null || Status is not (OutboxStatus.Pending or OutboxStatus.Failed) || NextAttemptAtUtc is null) return false;
-        Status = OutboxStatus.Cancelled;
         LastErrorCode = WithdrawnCode;
-        NextAttemptAtUtc = null;
-        EncryptedPayload = string.Empty;
+        Close(OutboxStatus.Cancelled, nowUtc);
         return true;
     }
 
@@ -137,10 +141,8 @@ public sealed class OutboxMessage : Entity
             return false;
         if (DiscardAfterUtc is not { } discardAtUtc || discardAtUtc > nowUtc)
             return false;
-        Status = OutboxStatus.Failed;
         LastErrorCode = ExpiredCode;
-        NextAttemptAtUtc = null;
-        EncryptedPayload = string.Empty;
+        Close(OutboxStatus.Failed, nowUtc);
         return true;
     }
 
@@ -158,7 +160,7 @@ public sealed class OutboxMessage : Entity
         if (LeaseId is not null)
         {
             // IsDue garantiza que la reserva venció: el intento anterior pudo haber llegado al transporte.
-            MarkUncertain(InterruptedCode);
+            MarkUncertain(InterruptedCode, nowUtc);
             return OutboxClaimResult.Interrupted;
         }
         if (TryExpire(nowUtc))
@@ -167,10 +169,8 @@ public sealed class OutboxMessage : Entity
         }
         if (Attempts >= maxAttempts)
         {
-            Status = OutboxStatus.Failed;
             LastErrorCode = ExhaustedCode;
-            NextAttemptAtUtc = null;
-            EncryptedPayload = string.Empty;
+            Close(OutboxStatus.Failed, nowUtc);
             return OutboxClaimResult.Exhausted;
         }
         Attempts++;
@@ -214,10 +214,10 @@ public sealed class OutboxMessage : Entity
                 return true;
             case OutboxAttemptOutcome.Rejected when safeCode == RevokedCode:
                 LastErrorCode = safeCode;
-                Cancel();
+                Cancel(nowUtc);
                 return true;
             case OutboxAttemptOutcome.Uncertain:
-                MarkUncertain(safeCode);
+                MarkUncertain(safeCode, nowUtc);
                 return true;
             case OutboxAttemptOutcome.Deferred:
                 // No llamó al transporte: devuelve el intento, como TryRelease, pero espera su turno.
@@ -245,11 +245,8 @@ public sealed class OutboxMessage : Entity
             throw new InvalidOperationException("The message cannot be sent in its current state.");
         }
 
-        Status = OutboxStatus.Sent;
         SentAtUtc = nowUtc;
-        NextAttemptAtUtc = null;
-        EncryptedPayload = string.Empty;
-        ClearLease();
+        Close(OutboxStatus.Sent, nowUtc);
     }
 
     public void RecordFailure(DateTime nowUtc, TimeSpan baseDelay, int maxAttempts)
@@ -271,9 +268,7 @@ public sealed class OutboxMessage : Entity
     {
         if (Attempts >= maxAttempts)
         {
-            Status = OutboxStatus.Failed;
-            NextAttemptAtUtc = null;
-            EncryptedPayload = string.Empty;
+            Close(OutboxStatus.Failed, nowUtc);
             return;
         }
 
@@ -287,10 +282,20 @@ public sealed class OutboxMessage : Entity
         NextAttemptAtUtc = nowUtc.Add(delay);
     }
 
-    private void MarkUncertain(string? safeCode)
+    private void MarkUncertain(string? safeCode, DateTime nowUtc)
     {
-        Status = OutboxStatus.Uncertain;
         LastErrorCode = safeCode;
+        Close(OutboxStatus.Uncertain, nowUtc);
+    }
+
+    /// <summary>
+    /// El paso a un estado final: se van el contenido, el próximo intento y la reserva, y queda la hora. Lo que ya había fallado
+    /// para siempre y después se cancela conserva la suya: su retención no vuelve a empezar.
+    /// </summary>
+    private void Close(OutboxStatus status, DateTime nowUtc)
+    {
+        if (NextAttemptAtUtc is not null) ClosedAtUtc = nowUtc;
+        Status = status;
         NextAttemptAtUtc = null;
         EncryptedPayload = string.Empty;
         ClearLease();

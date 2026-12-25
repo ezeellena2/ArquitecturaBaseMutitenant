@@ -134,6 +134,7 @@ transacción | FormDocumentReadStateService.SaveSpreadsheetAsync -> engagement.W
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | FormTemplateUseService.UseAsync -> platform.FormTemplateUsages | usar-plantilla
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.FormPersonDataValues | fin-de-membresia
 transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
 transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValues | fin-de-membresia
@@ -201,7 +202,6 @@ transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppConvers
 transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 
 # Transacciones que escriben en una base con una fila de la otra bloqueada.
-bloqueo | AccountDeletionProcessingService.ProcessTenantAsync -> identity.AspNetUsers | baja-de-cuenta
 bloqueo | AssistantAttachmentService.DeleteAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantAudioAttemptService.BeginAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantAudioAttemptService.FinishAsync -> identity.AspNetUsers | guarda-de-cuenta

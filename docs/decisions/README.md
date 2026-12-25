@@ -45,7 +45,7 @@ Estas diez explican casi todo el sistema:
 | [0045](0045-mi-cuenta-sin-codigo-de-confirmacion.md) | Mi cuenta no pide un código de confirmación: con la sesión iniciada alcanza para cambiar los métodos o darse de baja. Un correo nuevo sigue verificándose con su código. | vigente | sí |
 | [0046](0046-nombre-y-apellido.md) | Nombre y apellido en dos campos; Google los completa solo si están vacíos. | vigente | sí |
 | [0047](0047-el-ingreso-acepta-la-invitacion.md) | Entrar con código acepta una invitación pendiente, por correo o por teléfono: se crea la cuenta, se acepta la invitación y se entra. Vencida o revocada, no cuenta. | enmendada | sí |
-| [0062](0062-retencion-de-los-datos-del-ingreso.md) | Los datos del ingreso se borran solos: códigos a los 30 días, ingresos a los 12 meses e invitaciones cerradas a los 30 días, sin un rol que saltee RLS. Los plazos se cambian en Plataforma. | enmendada | sí |
+| [0062](0062-retencion-de-los-datos-del-ingreso.md) | Los datos del ingreso se borran solos: códigos a los 30 días, ingresos a los 12 meses e invitaciones a los 30 días de cerradas o vencidas, sin un rol que saltee RLS. Los plazos se cambian en Plataforma. | enmendada | sí |
 
 **Reemplazadas:**
 

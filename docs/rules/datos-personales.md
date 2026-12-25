@@ -9,13 +9,15 @@
 4. **Versión nueva:** `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` a quien tiene que aceptarla.
 5. **Contactos de ingreso:** se agregan y cambian con `LoginMethodEditor`, probando la posesión. Los recorridos de registro, invitaciones, métodos y baja están en [Identidad](../features/identidad.md).
 6. **Baja:** un módulo con datos personales registra un `IAccountDeletionParticipant`, que trabaja dentro del alcance y la unidad de trabajo de quien lo llama, sin `Enter` ni `SaveChanges` propios. Cada paso es idempotente: la identidad se anonimiza, los contactos se liberan y la auditoría queda.
+   - **Dónde entra:** a las organizaciones de sus membresías, también las quitadas, a las que la invitaron y a las que declara cada participante en `ListOrganizationsAsync`. Declará donde la cuenta puede dejar algo sin ser miembro, como un cliente que manda su ubicación. Lo que solo deja un miembro no se declara, y se escribe por qué.
+   - Una tabla con RLS se consulta con una función `SECURITY DEFINER` del módulo por cuenta, con su política para `mt_owner` y un índice que empieza por la cuenta (`AccountDeletionDiscovery`).
 7. **Toda tabla con datos personales** nombra quién la purga o por qué se conserva (la auditoría, la prueba legal, la identidad anonimizada): el núcleo, en `PersonalDataPurgeTests`; un módulo, en su propia guarda, como `FormsPersonalDataPurgeTests`.
 
 ### Retención de los datos del ingreso ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md))
 - Los plazos salen de «Privacidad y retención» de la configuración de Plataforma (`IPlatformSettingsReader.FindRetentionPeriodsAsync`), y sin configuración, de `IdentityRetentionPeriods.Default`.
-- Se purgan los códigos, los ingresos (salvo el último exitoso de cada cuenta), las autorizaciones y tokens vencidos o revocados, y las invitaciones cerradas (salvo la última de cada destino de cada persona invitada; nunca una pendiente).
-- Por lotes de 500, en transacciones cortas, por condición y sin auditoría por fila, y sin un rol que saltee RLS: `IdentityRetentionJob` en el alcance global e `InvitationRetentionJob` con `TenantJobRunner`.
-- La purga recorre todas las organizaciones, también las suspendidas y las cerradas (`RunBusinessesAsync`). Su log dice cuántas filas borró, nunca cuáles.
+- Se purgan los códigos, los ingresos (salvo el último exitoso de cada cuenta), las autorizaciones y tokens vencidos o revocados, los comprobantes vencidos para cancelar una baja, las invitaciones cerradas (salvo la última de cada destino de cada persona invitada) y las que vencieron sin aceptarse, una vez registrado su vencimiento en la auditoría. Nunca una vigente.
+- Por lotes de 500, en transacciones cortas, por condición y sin auditoría por fila, y sin un rol que saltee RLS: `IdentityRetentionJob` en el alcance global e `InvitationRetentionJob` con `TenantJobRunner`. Una invitación que venció sin aceptarse va de a una, porque borrarla termina una membresía, y esa salida sí queda en la auditoría (`ExpiredInvitationRemover`).
+- La purga alcanza a todas las organizaciones, también las suspendidas y las cerradas: primero descubre cuáles tienen algo vencido y entra solo a esas. Su log dice cuántas filas borró, nunca cuáles.
 
 ### Otros datos
 - **Datos compartidos:** la copia de la persona y su retención legal están en [Personal](../features/personal.md). Nunca se atribuye historia al dueño actual de un contacto.
@@ -30,6 +32,7 @@
 | Guardar solo un sí o un no como prueba, o editar un legal publicado | se pierde la versión aceptada y el momento | `LegalAcceptanceTests` comprueba la versión aceptada. La inmutabilidad del contenido se revisa aparte |
 | Borrar la auditoría, la identidad o la prueba legal en la baja | se pierde el historial | el [arnés del cambio](../guides/reglas-del-cambio.md) frena borrados directos reconocidos. `AccountDeletionProcessingTests` comprueba la anonimización |
 | Abrir otro alcance o transacción en el participante de baja | se puede limpiar la organización equivocada o confirmar solo parte de la baja | el arnés detecta llamadas directas. `AccountDeletionParticipantsTests` prueba el alcance y la repetición |
+| Limpiar en una organización algo que deja quien no es miembro sin declararla en `ListOrganizationsAsync` | la baja no entra ahí y el dato queda para siempre | el método es obligatorio. `AccountDeletionProcessingTests` prueba el recorrido, y la prueba de baja de cada módulo usa una cuenta que nunca fue miembro. Que no falte una fuente lo mira la revisión |
 | Saltear la gracia de la baja o incluir datos privados de la empresa en la futura exportación personal | la persona puede arrepentirse; lo de la empresa no es suyo | `AccountLifecycleTests` comprueba el límite exacto. `AccountDeletionTests` y `AccountDeletionProcessingTests` cubren solicitud y ejecución. La [exportación personal](../features/identidad.md) sigue prevista, sin ruta ni prueba |
 | Usar las copias de `AspNetUsers` como fuente de contactos o consultar identidad desde un módulo | los contactos se resuelven por `LoginMethods` a través de adaptadores autorizados | el arnés avisa en módulos y frena comparaciones directas reconocidas del valor de ingreso en readers y repositorios. `IdentityStorageAccessTests` controla los accesos globales |
 | Activar un método sin probar la posesión, o dejar la cuenta sin un método propio activo | se toma una cuenta ajena | `AccountMethodsHttpTests` y `AccountSessionActionsTests` prueban la posesión y el rechazo al quitar el último método |
@@ -41,9 +44,9 @@
 
 ## Lo verifica
 - `PersonalDataPurgeTests` (E12) exige una política para las tablas del núcleo con columnas personales reconocidas.
-- `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones y contadores de cuota.
-- `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, los reintentos y la anonimización de la cuenta.
-- `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga.
+- `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones, contadores de cuota y comprobantes para cancelar una baja.
+- `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, a qué organizaciones entra, la reserva, los reintentos y la anonimización de la cuenta.
+- `InvitationRetentionTests` (E12): qué invitaciones se borran, cuáles quedan y qué pasa si alguien las cierra a la vez. `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga, después de registrar cada vencimiento.
 - `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
 - `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.
 

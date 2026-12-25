@@ -22,7 +22,11 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
         builder.Property(user => user.ProfileVersion).HasConversion<long>();
         builder.Property(user => user.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(user => user.DeletionReason).HasMaxLength(TextLimits.Description);
-        builder.HasIndex(user => user.DeletionScheduledForUtc);
+        // La búsqueda horaria de bajas vencidas (AccountDeletionRepository.ClaimAsync), en su orden. Una cuenta eliminada conserva su
+        // fecha: sin el filtro, cada búsqueda las recorría a todas.
+        builder.HasIndex(user => new { user.DeletionScheduledForUtc, user.Id })
+            .HasDatabaseName("IX_AspNetUsers_DeletionDue")
+            .HasFilter("\"Status\" IN ('PendingDeletion', 'Suspended') AND \"DeletionScheduledForUtc\" IS NOT NULL");
         // Orden por nombre del listado global de cuentas de Plataforma, con desempate estable.
         builder.HasIndex(user => new { user.DisplayName, user.Id });
         builder.HasIndex(user => user.OperatorInvitationOutboxMessageId)

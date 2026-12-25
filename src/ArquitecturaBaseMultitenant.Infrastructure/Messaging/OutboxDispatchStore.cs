@@ -66,6 +66,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         UPDATE platform."OutboxMessages" u
         SET "Status" = 'Failed',
             "LastErrorCode" = @expiredCode,
+            "ClosedAtUtc" = @nowUtc,
             "NextAttemptAtUtc" = NULL,
             "EncryptedPayload" = ''
         FROM due

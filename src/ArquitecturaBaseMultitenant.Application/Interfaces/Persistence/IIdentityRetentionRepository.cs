@@ -20,4 +20,7 @@ public interface IIdentityRetentionRepository
 
     /// <summary>Hasta <paramref name="limit"/> contadores de los topes de mensajes de horas anteriores a <paramref name="hourBeforeUtc"/>.</summary>
     Task<int> DeleteMessageQuotaBucketsAsync(DateTime hourBeforeUtc, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Hasta <paramref name="limit"/> comprobantes para cancelar una baja que ya vencieron a <paramref name="nowUtc"/>.</summary>
+    Task<int> DeleteExpiredCancelTicketsAsync(DateTime nowUtc, int limit, CancellationToken cancellationToken);
 }

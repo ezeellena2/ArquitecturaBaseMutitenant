@@ -4570,10 +4570,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RespondentCompanyIds"), "gin");
 
-                    b.HasIndex("TenantId", "CorrectionOfRecordId");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
+                    b.HasIndex("LocationAccountId", "TenantId")
                         .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CorrectionOfRecordId");
 
                     b.HasIndex("TenantId", "RespondentUserId")
                         .HasFilter("\"RespondentUserId\" IS NOT NULL");
@@ -5712,12 +5712,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("ExpiresAtUtc", "TenantId", "Id")
-                        .HasDatabaseName("IX_Invitations_UnrecordedExpiry")
-                        .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND \"Status\" IN ('Pending', 'Revoked')");
+                        .HasDatabaseName("IX_Invitations_ExpiryToRecord")
+                        .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND (\"Status\" = 'Pending' OR (\"Status\" = 'Revoked' AND \"RevokedAtUtc\" >= \"ExpiresAtUtc\"))");
 
                     b.HasIndex("IssuedAtUtc", "TenantId", "Id")
                         .HasDatabaseName("IX_Invitations_ClosedDiscovery")
                         .HasFilter("\"Status\" <> 'Pending'");
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "Id")
+                        .HasDatabaseName("IX_Invitations_ExpiredToPurge")
+                        .HasFilter("\"Status\" = 'Pending' AND \"ExpiryRecordedAtUtc\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "IssuedAtUtc", "Id")
                         .HasDatabaseName("IX_Invitations_Closed")
@@ -5910,6 +5914,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -6786,6 +6793,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("InvitedContact")
+                        .HasMaxLength(257)
+                        .HasColumnType("character varying(257)");
 
                     b.Property<DateTime?>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -8258,12 +8269,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "Id");
 
+                    b.HasIndex("LocationAccountId", "TenantId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "FormActionNoticeId")
                         .IsUnique()
                         .HasFilter("\"FormActionNoticeId\" IS NOT NULL");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
-                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "OutboxMessageId");
 
@@ -8828,12 +8839,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_WhatsAppFlowSessions_TokenHash");
 
+                    b.HasIndex("LocationAccountId", "TenantId")
+                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "BindingId");
 
                     b.HasIndex("TenantId", "ConversationId");
-
-                    b.HasIndex("TenantId", "LocationAccountId")
-                        .HasFilter("\"LocationAccountId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "RecipientContactId");
 
@@ -9855,8 +9866,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeletionScheduledForUtc");
-
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -9866,6 +9875,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OperatorInvitationOutboxMessageId")
                         .HasFilter("\"Status\" = 'Active' AND \"OperatorInvitationExpiresAtUtc\" IS NOT NULL AND \"OperatorInvitationOutboxMessageId\" IS NOT NULL");
+
+                    b.HasIndex("DeletionScheduledForUtc", "Id")
+                        .HasDatabaseName("IX_AspNetUsers_DeletionDue")
+                        .HasFilter("\"Status\" IN ('PendingDeletion', 'Suspended') AND \"DeletionScheduledForUtc\" IS NOT NULL");
 
                     b.HasIndex("DisplayName", "Id");
 

@@ -81,6 +81,7 @@ internal sealed class Outbox(
             ORDER BY "Id" FOR UPDATE SKIP LOCKED
             """).AsNoTracking().ToArrayAsync(ct);
         var tracked = context.OutboxMessages.Local.ToDictionary(message => message.Id);
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         foreach (var row in messages)
         {
             if (tracked.TryGetValue(row.Id, out var message))
@@ -95,7 +96,7 @@ internal sealed class Outbox(
                 message = row;
                 context.OutboxMessages.Attach(message);
             }
-            if (message.TryWithdraw()) withdrawn.Add(message.Id);
+            if (message.TryWithdraw(nowUtc)) withdrawn.Add(message.Id);
         }
         return withdrawn;
     }

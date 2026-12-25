@@ -100,7 +100,7 @@ public sealed class OutboxMessageTests
         Assert.False(message.TryComplete(first, OutboxAttemptOutcome.Accepted, "late", null, NowUtc.AddMinutes(6), TimeSpan.FromSeconds(30), 3));
         Assert.Equal(OutboxStatus.Uncertain, message.Status);
         // Cancelar (la baja de la cuenta) no cambia lo que ya terminó.
-        message.Cancel();
+        message.Cancel(NowUtc.AddDays(1));
         Assert.Equal(OutboxStatus.Uncertain, message.Status);
     }
 
@@ -200,25 +200,99 @@ public sealed class OutboxMessageTests
     public void Withdraw_takes_out_only_what_is_waiting_without_a_claim()
     {
         var waiting = EnqueueDefault("whatsapp", "encrypted");
-        Assert.True(waiting.TryWithdraw());
+        Assert.True(waiting.TryWithdraw(NowUtc));
         Assert.Equal((OutboxStatus.Cancelled, OutboxMessage.WithdrawnCode, (DateTime?)null), (waiting.Status, waiting.LastErrorCode, waiting.NextAttemptAtUtc));
         Assert.Empty(waiting.EncryptedPayload);
-        Assert.False(waiting.TryWithdraw());
+        Assert.False(waiting.TryWithdraw(NowUtc));
 
         // Lo reservado pudo haber llegado al transporte, y lo enviado ya terminó.
         var claimed = EnqueueDefault("whatsapp", "encrypted");
         Assert.Equal(OutboxClaimResult.Claimed, claimed.TryClaim(Guid.NewGuid(), NowUtc, TimeSpan.FromMinutes(5), 3));
-        Assert.False(claimed.TryWithdraw());
+        Assert.False(claimed.TryWithdraw(NowUtc));
         Assert.Equal(OutboxStatus.Pending, claimed.Status);
         var sent = EnqueueDefault("whatsapp", "encrypted");
         sent.MarkSent(NowUtc);
-        Assert.False(sent.TryWithdraw());
+        Assert.False(sent.TryWithdraw(NowUtc));
         Assert.Equal(OutboxStatus.Sent, sent.Status);
 
         // Lo que espera un reintento todavía no salió.
         var retrying = EnqueueDefault("whatsapp", "encrypted");
         retrying.RecordFailure(NowUtc, TimeSpan.FromSeconds(30), 3);
-        Assert.True(retrying.TryWithdraw());
+        Assert.True(retrying.TryWithdraw(NowUtc));
+    }
+
+    /// <summary>ADR 0062: el plazo de la purga cuenta desde el cierre, así que cada forma de terminar anota su hora.</summary>
+    [Fact]
+    public void Every_way_to_finish_keeps_when_it_closed()
+    {
+        var closedAtUtc = NowUtc.AddHours(3);
+        var retryDelay = TimeSpan.FromSeconds(30);
+        var ways = new Dictionary<string, OutboxMessage>
+        {
+            ["sent"] = Finished(message => message.MarkSent(closedAtUtc)),
+            ["accepted"] = Completed(OutboxAttemptOutcome.Accepted, closedAtUtc),
+            ["uncertain"] = Completed(OutboxAttemptOutcome.Uncertain, closedAtUtc),
+            ["rejected"] = Completed(OutboxAttemptOutcome.Rejected, closedAtUtc),
+            ["revoked"] = Completed(OutboxAttemptOutcome.Rejected, closedAtUtc, OutboxMessage.RevokedCode),
+            ["last retry"] = Completed(OutboxAttemptOutcome.Retry, closedAtUtc, maxAttempts: 1),
+            ["last failure"] = Finished(message => message.RecordFailure(closedAtUtc, retryDelay, 1)),
+            ["cancelled"] = Finished(message => message.Cancel(closedAtUtc)),
+            ["withdrawn"] = Finished(message => Assert.True(message.TryWithdraw(closedAtUtc))),
+            ["interrupted"] = Finished(message =>
+            {
+                Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(Guid.NewGuid(), NowUtc, TimeSpan.FromMinutes(5), 3));
+                Assert.Equal(OutboxClaimResult.Interrupted, message.TryClaim(Guid.NewGuid(), closedAtUtc, TimeSpan.FromMinutes(5), 3));
+            }),
+            ["expired"] = Finished(message => Assert.True(message.TryExpire(closedAtUtc)), NowUtc.AddMinutes(10)),
+            ["exhausted"] = Finished(message =>
+            {
+                message.RecordFailure(NowUtc, retryDelay, 5);
+                Assert.Equal(OutboxClaimResult.Exhausted, message.TryClaim(Guid.NewGuid(), closedAtUtc, TimeSpan.FromMinutes(5), 1));
+            }),
+        };
+
+        Assert.All(ways, way => Assert.Equal((way.Key, (DateTime?)closedAtUtc), (way.Key, way.Value.ClosedAtUtc)));
+
+        static OutboxMessage Finished(Action<OutboxMessage> finish, DateTime? discardAfterUtc = null)
+        {
+            var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc, discardAfterUtc: discardAfterUtc ?? DefaultDeadlineUtc);
+            finish(message);
+            return message;
+        }
+
+        static OutboxMessage Completed(OutboxAttemptOutcome outcome, DateTime nowUtc, string? code = null, int maxAttempts = 3) =>
+            Finished(message =>
+            {
+                var lease = Guid.NewGuid();
+                Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromHours(6), maxAttempts));
+                Assert.True(message.TryComplete(lease, outcome, null, code, nowUtc, TimeSpan.FromSeconds(30), maxAttempts));
+            });
+    }
+
+    [Fact]
+    public void What_can_still_go_out_has_no_closing_date()
+    {
+        var retrying = EnqueueDefault("email", "encrypted");
+        retrying.RecordFailure(NowUtc, TimeSpan.FromSeconds(30), 3);
+        var released = EnqueueDefault("email", "encrypted");
+        var lease = Guid.NewGuid();
+        Assert.Equal(OutboxClaimResult.Claimed, released.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
+        Assert.Null(released.ClosedAtUtc);
+        Assert.True(released.TryRelease(lease));
+
+        Assert.All([EnqueueDefault("email", "encrypted"), retrying, released], message => Assert.Null(message.ClosedAtUtc));
+    }
+
+    /// <summary>La baja de una cuenta cancela también lo que ya había fallado para siempre: su plazo no vuelve a empezar.</summary>
+    [Fact]
+    public void Cancelling_what_had_already_failed_does_not_move_its_closing_date()
+    {
+        var failed = EnqueueDefault("email", "encrypted");
+        failed.RecordFailure(NowUtc, TimeSpan.FromSeconds(30), 1);
+
+        failed.Cancel(NowUtc.AddDays(20));
+
+        Assert.Equal((OutboxStatus.Cancelled, (DateTime?)NowUtc), (failed.Status, failed.ClosedAtUtc));
     }
 
     [Fact]
@@ -257,7 +331,7 @@ public sealed class OutboxMessageTests
         var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 1));
-        message.Cancel();
+        message.Cancel(NowUtc);
         Assert.False(message.TryComplete(lease, OutboxAttemptOutcome.Accepted, "receipt", null, NowUtc.AddMinutes(1), TimeSpan.FromSeconds(30), 1));
         Assert.Equal(OutboxStatus.Cancelled, message.Status);
         Assert.Empty(message.EncryptedPayload);
@@ -313,5 +387,7 @@ public sealed class OutboxMessageTests
         var local = new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Local);
 
         Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue(OutboxChannel.Email, "encrypted", local, discardAfterUtc: DefaultDeadlineUtc));
+        Assert.Throws<ArgumentException>(() => EnqueueDefault("email", "encrypted").Cancel(local));
+        Assert.Throws<ArgumentException>(() => EnqueueDefault("email", "encrypted").TryWithdraw(local));
     }
 }

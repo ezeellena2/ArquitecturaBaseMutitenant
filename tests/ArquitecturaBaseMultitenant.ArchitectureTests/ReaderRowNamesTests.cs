@@ -16,12 +16,10 @@ public sealed class ReaderRowNamesTests
     private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal)
     {
         // Anteriores a este test (E12): cada área los renombra cuando vuelve a tocar su lector.
-        "IAccountDeletionTenantReader.ListAsync: AccountDeletionTenant",
         "IAssistantSettingsReader.FindOrganizationKeyAsync: AssistantKeyMaterial",
         "IAssistantSettingsReader.FindPlatformKeyAsync: AssistantKeyMaterial",
         "IAssistantUsageReader.ListOrganizationAsync: AssistantUsageReadPage",
         "IAssistantUsageReader.ListPlatformAsync: AssistantUsageReadPage",
-        "IConsumerDataRetentionReader.ListExpiredAsync: ConsumerDataRetentionWork",
         "IPlatformSettingsReader.FindRateLimitsAsync: PlatformRateLimits",
         "IPlatformSettingsReader.FindRetentionPeriodsAsync: IdentityRetentionPeriods",
         "ITenantAdminReader.ListActiveVerifiedEmailRecipientsAsync: ActiveTenantAdminEmail",
