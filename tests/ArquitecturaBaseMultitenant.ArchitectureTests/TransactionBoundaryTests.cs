@@ -96,12 +96,8 @@ public sealed partial class TransactionBoundaryTests
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        // E9: solo la purga horaria de contadores técnicos vencidos (platform.RateLimitCounters, sin organización ni
-        // auditoría) drena lotes cortos independientes para no retener locks sobre toda la tabla. Ningún caso de uso
-        // abre más de una transacción.
-        Assert.Equal(
-            ["ArquitecturaBaseMultitenant.Application.Services.Platform.RateLimitService.CleanupExpiredAsync"],
-            multiTransactionMethods);
+        // Ningún caso de uso abre más de una transacción: un borrado por lotes lo reparte el trabajo de fondo, de a uno.
+        Assert.Empty(multiTransactionMethods);
     }
 
     [Fact]

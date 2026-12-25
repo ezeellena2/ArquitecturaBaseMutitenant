@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -387,18 +388,56 @@ public sealed class DurableIdempotencyTests(ApiFactory factory)
             }
         }
 
-        await using (var cleanupScope = factory.Services.CreateAsyncScope())
+        // Un vencido de A tomado por otra transacción se saltea. Que el almacén de claves falle no frena a los demás carriles, y la
+        // corrida igual queda fallida.
+        var lockedKey = Guid.CreateVersion7();
+        var expiredOfB = Guid.CreateVersion7();
+        await InsertExpiredBindingAsync(tenantA, ownerAUserId, lockedKey, expiredUtc);
+        await InsertExpiredBindingAsync(tenantB, ownerBUserId, expiredOfB, expiredUtc);
+        await using (var locking = new NpgsqlConnection(factory.AdminConnectionString))
         {
-            var job = ActivatorUtilities.CreateInstance<IdempotencyCleanupJob>(cleanupScope.ServiceProvider);
-            await job.RunAsync(Ct);
+            await locking.OpenAsync(Ct);
+            await using var transaction = await locking.BeginTransactionAsync(Ct);
+            await using (var take = new NpgsqlCommand("""
+                SELECT set_config('app.tenant_id', @tenant, true);
+                SELECT 1 FROM tenant."DurableIdempotencyBindings" WHERE "TenantId" = @id AND "Key" = @key FOR UPDATE
+                """, locking, transaction))
+            {
+                take.Parameters.AddWithValue("tenant", tenantA.ToString("D"));
+                take.Parameters.AddWithValue("id", tenantA);
+                take.Parameters.AddWithValue("key", lockedKey);
+                await take.ExecuteNonQueryAsync(Ct);
+            }
+
+            var unreachable = new IdempotencyStore("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2", TimeProvider.System);
+            var job = ActivatorUtilities.CreateInstance<IdempotencyCleanupJob>(factory.Services, unreachable);
+            await Assert.ThrowsAnyAsync<NpgsqlException>(() => job.RunAsync(Ct));
         }
+
+        Assert.Equal(1L, await CountTenantBindingsByKeyAsync(tenantA, lockedKey));
+        Assert.Equal(0L, await CountTenantBindingsByKeyAsync(tenantB, expiredOfB));
 
         Assert.Equal(0L, await CountTenantBindingsByKeyAsync(tenantA, expiredTenantKey));
         Assert.Equal(1L, await CountTenantBindingsByKeyAsync(tenantA, activeTenantKey));
         Assert.Equal(1L, await CountTenantBindingsByKeyAsync(tenantB, sharedKey));
         Assert.Equal(0L, await CountPlatformBindingsByKeyAsync(expiredPlatformKey));
         Assert.Equal(1L, await CountPlatformBindingsByKeyAsync(activePlatformKey));
-        _ = ownerBUserId;
+    }
+
+    private async Task InsertExpiredBindingAsync(Guid tenantId, Guid ownerId, Guid key, DateTime createdAtUtc)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+            ct =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().DurableIdempotencyBindings.Add(
+                    DurableIdempotencyBinding.Create(ownerId, key, "test:durable-created", "/t", "H", Guid.CreateVersion7(), createdAtUtc));
+                return Task.FromResult(Result.Success());
+            },
+            CommitPolicy.OnSuccess,
+            Ct);
     }
 
     private HttpClient CreateClient() =>

@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
@@ -46,6 +48,37 @@ public sealed class CleanupDrainTests
             [_ => throw new IOException("lane"), _ => Task.FromResult(++done < 3)], Ct, failures.Add));
 
         Assert.IsType<IOException>(Assert.Single(failures));
+        Assert.Equal(3, done);
+    }
+
+    [Fact]
+    public async Task Running_all_the_lanes_leaves_the_run_failed_only_after_the_others_finished()
+    {
+        var others = new List<Exception>();
+        var done = 0;
+
+        await Assert.ThrowsAsync<IOException>(() => CleanupDrain.RunAllAsync(new FakeTimeProvider(),
+            [_ => throw new IOException("first"), _ => throw new TimeoutException("second"), _ => Task.FromResult(++done < 3)],
+            others.Add, Ct));
+
+        Assert.IsType<TimeoutException>(Assert.Single(others));
+        Assert.Equal(3, done);
+    }
+
+    [Fact]
+    public async Task A_failing_discovery_does_not_stop_the_other_lanes_and_leaves_the_run_failed()
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var runner = new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
+        var done = 0;
+        CleanupLane[] lanes =
+        [
+            .. await runner.DiscoverLanesAsync((_, _) => throw new IOException("discovery"), (_, _) => Task.FromResult(false), Ct),
+            _ => Task.FromResult(++done < 3),
+        ];
+
+        await Assert.ThrowsAsync<IOException>(() => CleanupDrain.RunAllAsync(new FakeTimeProvider(), lanes, _ => { }, Ct));
+
         Assert.Equal(3, done);
     }
 }

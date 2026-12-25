@@ -12,7 +12,7 @@ public interface IRateLimitService
     /// <summary>Éxito si todas sus cuotas tienen lugar; si no, <c>Security.RateLimit.Exceeded</c> con los segundos que faltan.</summary>
     Task<Result> AdmitAsync(RateLimitRequest request, CancellationToken cancellationToken);
 
-    Task<Result> CleanupExpiredAsync(CancellationToken cancellationToken);
+    Task<Result<bool>> CleanupExpiredAsync(CancellationToken cancellationToken);
 
     Task<Result<int>> DeleteTenantExpiredBatchAsync(DateTime nowUtc, int batchSize, CancellationToken cancellationToken);
 }

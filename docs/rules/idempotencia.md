@@ -7,7 +7,7 @@
 2. **Reserva:** `(TenantId?, UserId, Key)` en `platform.IdempotencyKeys`, con índice único, **en su propia transacción**, junto con el hash del cuerpo y la ruta.
 3. **Clave nueva en `BufferedJson`:** al terminar la acción, el filtro guarda las respuestas de 200 a 499, incluido el encabezado `Location` si existe. Usa un token independiente del pedido. Con 5xx libera la reserva. Los modos durables confirman el vínculo con el efecto.
 4. **Clave terminada:** devuelve la respuesta guardada, con `Idempotent-Replayed: true`, sin ejecutar nada.
-5. **Clave en curso:** 409 `Request.InProgress`.
+5. **Clave en curso:** 409 `Request.InProgress`. Si la fila que impidió reservar desaparece antes de leerla (una liberación o un vencimiento a la vez), la reserva se reintenta una vez y después responde lo mismo, nunca un 500.
 6. **Misma clave con otro cuerpo u otra ruta:** 422 `Request.IdempotencyKeyReused`. **Sin encabezado:** 400 `Request.IdempotencyKeyRequired`.
 7. **Front:** `useIdempotentMutation(fn)` crea la clave al montar el formulario o el diálogo y la manda en cada intento, también al tocar «Reintentar» o al repetir después de renovar la sesión. La conserva ante un error de red o un 5xx y la renueva después de un éxito o de un 4xx definitivo.
 8. Ante un 409 `Request.InProgress`, el front conserva la clave, espera y reintenta hasta 30 veces; al desmontar, cancela la espera.
@@ -32,7 +32,7 @@
 - Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`.
 
 ### Vencimiento
-- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por hora entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, hasta 100 lotes por corrida.
+- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por hora entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |
