@@ -48,7 +48,7 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
     Fuera del bloque, agregá «Total» con **Cálculo**. En **Agregar dato**, elegí **La suma de una pregunta del bloque** y «Suma de Productos · Importe». Marcá **Es un monto** con la misma moneda.
   </Step>
   <Step title="Probá la cuenta">
-    En **Probar cálculo**, escribí un valor de ejemplo para cada dato. Abajo ves el **Resultado**, con su moneda, tal como va a quedar en la respuesta. No se guarda nada. Para la suma de un bloque, escribí el total de los ítems.
+    En **Probar cálculo**, escribí un valor de ejemplo para cada dato. Abajo ves el **Resultado**, con su moneda, tal como va a quedar en la respuesta. No se guarda nada. Para la suma de un bloque, escribí el total de los ítems. Si un valor no es un número, lo dice debajo de esa caja y no hay resultado.
   </Step>
   <Step title="Mostrá una pregunta solo cuando corresponde">
     Abrí la pregunta que querés ocultar y, en **Mostrar si**, tocá **Agregar condición**. Elegí la **Pregunta**, la **Condición** y el **Valor**: por ejemplo, «Motivo» **es** «Venta nueva» o «Reclamo». Con **Agregar condición** sumás otra.
@@ -64,6 +64,10 @@ El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un tot
 
 <Frame caption="En Probar cálculo ves el resultado con valores de ejemplo, antes de publicar.">
   <img src="/manual/formularios/img/probar-calculo.jpg" alt="Fórmula de un cálculo y, debajo, Probar cálculo con un valor de ejemplo y su resultado en pesos." />
+</Frame>
+
+<Frame caption="Con varios datos, el mensaje sale debajo del que hay que corregir.">
+  <img src="/manual/formularios/img/probar-calculo-dos-datos.jpg" alt="Probar cálculo de Importe dividido Unidades: Importe tiene 100, Unidades tiene tres con el mensaje Escribí un número, y el resultado dice Sin respuesta." />
 </Frame>
 
 En la lista, las preguntas que dependen de otra dicen **Con «Mostrar si»**. En la tarjeta **Configuración**, **Mostrar si** te dice cuántas son.
@@ -122,6 +126,7 @@ En la lista, las preguntas que dependen de otra dicen **Con «Mostrar si»**. En
 | «Falta cerrar un paréntesis.» | Tocá **)** al final de la parte que abriste. |
 | «Revisá el orden de las piezas de la fórmula.» | Quitá la pieza que sobra con su cruz y volvé a armarla. |
 | «Todavía no hay una pregunta numérica de un bloque que puedas sumar.» | Agregá al bloque una pregunta **Número** o **Cálculo** antes del total. |
+| «Escribí un número.» | Poné el valor en cifras: «3», no «tres». |
 | «La pregunta se quitó, cambió de tipo o ya no está antes. Elegí otra.» | Elegí otra **Pregunta** en la condición, o subí la que usabas. |
 | «La opción ya no está en la pregunta. Elegí otro valor.» | Elegí otro **Valor**. |
 | «Elegí un mínimo entre 0 y el máximo, y un máximo entre 1 y 100.» | Corregí el **Mínimo** o el **Máximo** del bloque. |
@@ -130,7 +135,7 @@ En la lista, las preguntas que dependen de otra dicen **Con «Mostrar si»**. En
 
 ## Para probar
 
-Abrí un cálculo que divida, por ejemplo «Importe ÷ Unidades» en pesos. En **Probar cálculo** poné 20,15 y 2: el resultado es $ 10,08 y avisa el redondeo. Borrá las unidades: dice **Sin respuesta** y que falta un dato. Poné 0: avisa que el divisor es cero. Salí sin guardar: no hay cambios pendientes.
+Abrí un cálculo que divida, por ejemplo «Importe ÷ Unidades» en pesos. En **Probar cálculo** poné 20,15 y 2: el resultado es $ 10,08 y avisa el redondeo. Borrá las unidades: dice **Sin respuesta** y que falta un dato. Poné 0: avisa que el divisor es cero. Poné 100 y «tres»: debajo de la segunda caja dice «Escribí un número.», las dos cajas siguen a la misma altura y el resultado queda **Sin respuesta**. Salí sin guardar: no hay cambios pendientes.
 
 Con datos ficticios, dale a dos repuestos del catálogo un «Precio» de 10 y 20, y cargá el pedido en la app con dos ítems: cantidad 2 del primero y 3 del segundo. Cada **Importe** tiene que mostrar $ 20,00 y $ 60,00, y el **Total**, $ 80,00. Después dejá «Motivo» vacío: «Monto» no aparece y en la planilla figura **No se mostró**.
 

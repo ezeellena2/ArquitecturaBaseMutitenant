@@ -78,6 +78,13 @@ Nada: consultar y exportar no modifican las respuestas. El Excel lleva de las fo
   <Accordion title="Respuesta vacía, «—» y «No se mostró»">
     Una pregunta sin respuesta queda vacía; una que no existía en la versión con la que se cargó, con «—»; y una que se ocultó por una condición, con «No se mostró». Los filtros distinguen **Con respuesta**, **Sin respuesta**, **No se preguntó** y **No se mostró**.
   </Accordion>
+  <Accordion title="Cuando no hay respuestas para mostrar">
+    Si todavía no llegó ninguna, o ninguna coincide con los filtros, el mensaje se lee en el centro de la pantalla, aunque la planilla tenga más columnas de las que entran. **Limpiar todo** saca los filtros.
+
+    <Frame caption="El mensaje queda a la vista, aunque la planilla siga hacia la derecha.">
+      <img src="/manual/formularios/img/respuestas-sin-coincidencias.jpg" alt="Planilla de Visita a cliente filtrada por la versión 3, con el mensaje Ninguna respuesta coincide con los filtros y el botón Limpiar todo en el centro." />
+    </Frame>
+  </Accordion>
   <Accordion title="El enlace que compartís no lleva los filtros">
     Si copiás la dirección, lleva el orden, las versiones, las columnas y la respuesta abierta. Los filtros quedan solo en tu pantalla.
   </Accordion>
@@ -101,13 +108,15 @@ Si perdés el permiso para exportar mientras se prepara el Excel, la aplicación
 | «No pudimos actualizar las respuestas. Siguen las de antes.» | Actualizá antes de sacar conclusiones sobre una carga reciente. |
 | «El máximo es 10.000 respuestas. Acotá los filtros de la planilla.» | Filtrá por fecha o por versión y exportá en partes. |
 | «El Excel tendría más de 100.000 filas, una por ítem. Acotá los filtros o sacá el bloque de las columnas.» | Elegí **Una por respuesta** o filtrá. |
-| «Ninguna respuesta coincide con los filtros.» | Sacá algún filtro. |
+| «Ninguna respuesta coincide con los filtros.» | Sacá algún filtro, o todos con **Limpiar todo**. |
 
 ## Para probar
 
 En el celular, abrí un formulario con un cálculo y respuestas en distintos estados. Comprobá que cada fila tenga su número y su estado, y el importe solo si lo hay. Tocá una con empresas y fotos: los dos datos están en la respuesta abierta. Volvé y comprobá que seguís en la misma lista. Con una cuenta que solo tiene **Responder formularios**, la fila no dice quién cargó ni quién decidió.
 
 Abrí **Tablero** en una ventana de 768 de ancho, con el menú abierto y después cerrado. Los importes, los gráficos y **Ver como tabla** se leen completos, sin deslizar hacia el costado.
+
+En la compu, abrí la planilla de un formulario con muchas preguntas y filtrá hasta que no quede ninguna respuesta. El mensaje y **Limpiar todo** tienen que verse enteros y en el centro, sin desplazar la planilla. Desplazala de costado: el mensaje queda en su lugar. Repetí con un formulario que todavía no tenga respuestas.
 
 Con **Ver respuestas**, abrí un formulario publicado con respuestas. Anotá la versión y el total. Pedile a quien lo administra que lo dé de baja. Volvé a abrir **Respuestas** y **Tablero** en la computadora y el celular. Comprobá que la banda de arriba diga **De baja** con la misma versión, que el total coincida y que puedas abrir una respuesta anterior.
 
