@@ -12,6 +12,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Backgr
 internal sealed partial class IntegrationCredentialExpiryJob(IServiceScopeFactory scopes, TenantJobRunner runner,
     TimeProvider clock, ILogger<IntegrationCredentialExpiryJob> logger) : IScheduledJob
 {
+    private const int NoticeBatchSize = 100;
+    private const int PurgeBatchSize = 1000;
+
     public static string Id => "integrations.expiry";
 
     public static string Cron => "30 3 * * *";
@@ -32,17 +35,18 @@ internal sealed partial class IntegrationCredentialExpiryJob(IServiceScopeFactor
         CleanupLane[] lanes =
         [
             .. expiring.Select(id => runner.Lane(id, (services, ct) =>
-                BatchAsync(services.GetRequiredService<IIntegrationCredentialExpiryService>().NotifyAsync, ct))),
+                BatchAsync(services.GetRequiredService<IIntegrationCredentialExpiryService>().NotifyAsync, NoticeBatchSize, ct))),
             .. withFeedback.Select(id => runner.Lane(id, (services, ct) =>
-                BatchAsync(services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync, ct))),
+                BatchAsync(services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync, PurgeBatchSize, ct))),
         ];
         await CleanupDrain.RunAsync(clock, lanes, cancellationToken);
     }
 
-    private async Task<bool> BatchAsync(Func<CancellationToken, Task<Result<int>>> batch, CancellationToken ct)
+    /// <summary>Otra tanda solo después de una completa: una que no avanza, aunque haya más, queda para la noche siguiente.</summary>
+    private async Task<bool> BatchAsync(Func<int, CancellationToken, Task<Result<int>>> batch, int size, CancellationToken ct)
     {
-        var result = await batch(ct);
-        if (result.IsSuccess) return result.Value != 0;
+        var result = await batch(size, ct);
+        if (result.IsSuccess) return result.Value >= size;
         LogFailed(logger, result.Error.Code);
         return false;
     }

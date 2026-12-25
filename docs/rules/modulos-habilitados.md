@@ -12,7 +12,7 @@
 
 ### Dónde se decide
 - **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved` y `Subscription`, que escribe la etapa del cobro; y `Plan`, solo para leer filas viejas.
-- **La regla, en un solo lugar:** `TenantFeatureRow.IsModuleEnabled(rows, key, defaultEnabled, nowUtc)`. Sin filas vale el valor de entrada; con filas, está prendido si **alguna** está vigente. La usan el filtro, `FeatureService`, `[FeatureGate]`, `/api/me` y la política de WhatsApp para los trabajos sin sesión.
+- **La regla, en un solo lugar:** `TenantFeatureRow.IsModuleEnabled(rows, key, defaultEnabled, nowUtc)`. Sin filas vale el valor de entrada; con filas, está prendido si **alguna** está vigente. La usan el filtro, `FeatureService`, `[FeatureGate]`, `/api/me` y la política de WhatsApp para los trabajos sin sesión. Un trabajo que descubre organizaciones la aplica dentro de su consulta con `WithModule` (`TenantModuleExtensions`), así no entra a las que tienen el módulo apagado.
 - **El filtro:** `TenantFeatureFilter` lee los módulos de la organización activa con la caché `t:{tenantId}:features`. Guarda filas y fechas, nunca el resultado: una prueba vence en su instante aunque siga cacheada. La comprobación HTTP corre después de resolver el acceso y antes de los permisos.
 - **Por acceso:** `IFeatureAvailabilityPolicy` decide la disponibilidad de su clave (`true` o `false`), o delega en `TenantFeatures` (`null`). Sin política, Plataforma queda apagado.
 - **`GET /api/me`** devuelve los `features` del acceso activo; `IModuleCapabilityContributor` suma capacidades neutrales. Un módulo de datos compartidos vale para una persona si está prendido en la organización con la que interactúa.
@@ -45,6 +45,7 @@
 - `TenantFeatureRowTests` (E12) y `TenantFeatureMultipleSourcesTests` (E12): varias filas por módulo y la de Plataforma.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
+- `IntegrationCredentialExpiryJobTests` (E10): `WithModule` deja afuera a la organización sin filas y a la de prueba vencida. Que un trabajo nuevo lo use lo mira la revisión.
 
 ## Detalle
 [backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0069](../decisions/0069-modulos-y-suscripciones.md) · [módulos quitables](modulos.md)

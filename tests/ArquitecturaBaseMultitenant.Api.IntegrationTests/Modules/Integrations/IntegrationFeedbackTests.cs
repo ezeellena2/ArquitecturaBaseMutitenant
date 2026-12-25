@@ -49,7 +49,7 @@ public sealed class IntegrationFeedbackTests(ApiFactory factory)
         {
             var services = scope.ServiceProvider;
             using var tenant = services.GetRequiredService<ITenantScope>().Enter(one.Tenant);
-            var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync(Ct);
+            var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync(1000, Ct);
             Assert.Equal(1, purged.Value);
             var context = services.GetRequiredService<ApplicationDbContext>();
             Assert.False(await context.Set<AuditEntry>().AnyAsync(row => row.EntityType == nameof(IntegrationFeedback), Ct));
