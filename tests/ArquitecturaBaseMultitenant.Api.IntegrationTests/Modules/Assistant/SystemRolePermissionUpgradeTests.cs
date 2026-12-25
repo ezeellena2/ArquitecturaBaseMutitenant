@@ -251,7 +251,10 @@ public sealed class SystemRolePermissionUpgradeTests
         {
             Roles = await RolesAsync(factory, id),
             Assignments = await db.RoleAssignments.AsNoTracking().OrderBy(r => r.Id).ToArrayAsync(Ct),
-            Members = await db.Members.AsNoTracking().OrderBy(r => r.Id).ToArrayAsync(Ct),
+            // Por SQL: la prueba vuelve a migraciones anteriores a InvitedContact, y la entidad pediría esa columna.
+            Members = await db.Database.SqlQuery<string>($"""
+                SELECT (to_jsonb(m) - 'InvitedContact')::text AS "Value" FROM tenant."Members" m ORDER BY m."Id"
+                """).ToArrayAsync(Ct),
             Companies = await db.Companies.AsNoTracking().OrderBy(r => r.Id).ToArrayAsync(Ct),
             Memberships = await db.CompanyMemberships.AsNoTracking().OrderBy(r => r.Id).ToArrayAsync(Ct),
             Settings = await db.TenantSettings.AsNoTracking().ToArrayAsync(Ct),
