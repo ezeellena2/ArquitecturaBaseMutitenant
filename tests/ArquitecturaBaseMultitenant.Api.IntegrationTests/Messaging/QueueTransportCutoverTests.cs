@@ -27,7 +27,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Other_families_share_the_publisher_and_drain_after_rollback_across_hosts(bool replaceBroker, bool reduced)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);

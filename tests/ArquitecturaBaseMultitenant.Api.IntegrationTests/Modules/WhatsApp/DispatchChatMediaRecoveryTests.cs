@@ -30,7 +30,7 @@ public sealed partial class DispatchCutoverTests
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromMinutes(5));
         var ct = limit.Token;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);

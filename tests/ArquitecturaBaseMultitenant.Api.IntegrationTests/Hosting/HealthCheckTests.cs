@@ -326,6 +326,7 @@ public sealed class HealthCheckTests(ApiFactory factory)
                     availabilityType,
                     AvailabilityProxy.Create(availabilityType, enabled: true)));
                 services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture));
+                services.KeepOnlyHealthCheck("whatsapp");
             }));
         using var client = CreateClient(host);
 

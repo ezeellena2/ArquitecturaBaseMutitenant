@@ -24,7 +24,7 @@ public sealed partial class DispatchCutoverTests
     public async Task Rabbit_outage_degrades_readiness_and_recovers_without_stopping_the_api(bool consumeFiles)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);

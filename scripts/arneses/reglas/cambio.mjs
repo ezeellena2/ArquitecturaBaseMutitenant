@@ -34,7 +34,7 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
   if (!esFuente(archivo) && !configuracion) return [];
   const nuevas = new Set(), bajas = new Set();
   const prueba = archivo.startsWith('tests/');
-  if (prueba && !/\b(?:Skip|Moq|NSubstitute|FluentAssertions|Sleep|UtcNow|Now|Today|None)\b|\basync\s+void\b/.test(texto)) return [];
+  if (prueba && !/\b(?:Skip|Moq|NSubstitute|FluentAssertions|Sleep|UtcNow|Now|Today|None|ConsumerCountAsync)\b|\basync\s+void\b/.test(texto)) return [];
   const retiros = new Map();
   const avisos = [];
   let bloque;

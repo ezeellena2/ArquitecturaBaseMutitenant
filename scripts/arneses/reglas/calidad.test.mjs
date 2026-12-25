@@ -24,10 +24,12 @@ test('xUnit detecta pruebas omitidas y async void, sin aplicar reglas de producc
   assert.deepEqual(revisar('using Moq;','','tests/App/obj/Generated.cs'),[]);
 });
 
-test('el reloj y la cancelación avisan, sin impedir esperas cancelables o dobles de prueba', () => {
-  for (const texto of ['Thread.Sleep(50);','var now = DateTime.UtcNow;','await service.RunAsync(CancellationToken.None);'])
+test('el reloj, la cancelación y la cuenta de consumidores avisan, sin impedir esperas cancelables o dobles de prueba', () => {
+  for (const texto of ['Thread.Sleep(50);','var now = DateTime.UtcNow;','await service.RunAsync(CancellationToken.None);',
+    'Assert.Equal(0u, await channel.ConsumerCountAsync("dispatch.files", ct));'])
     assert.deepEqual(revisar(texto),[['tests',true,1]]);
   assert.deepEqual(revisar('await Task.Delay(50, Ct); var clock = new FakeTimeProvider();'),[]);
+  assert.deepEqual(revisar('while (await channel.ConsumerCountAsync("dispatch.files", ct) != 0) await Task.Delay(50, ct);'),[]);
   assert.deepEqual(revisar('action(CancellationToken.None);','','tests/App.UnitTests/TestDoubles/FakeWork.cs'),[]);
 });
 

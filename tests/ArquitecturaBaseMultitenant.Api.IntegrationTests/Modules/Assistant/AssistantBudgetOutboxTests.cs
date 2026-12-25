@@ -148,6 +148,75 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
     }
 
     /// <summary>
+    /// KAN-826: con el Asistente apagado o vencido, el reintento no genera el aviso de esa organización ni frena los de las
+    /// demás. Si lo recupera en el mismo mes, cada aviso sale una sola vez, con su clave o con la de la plataforma.
+    /// </summary>
+    [Fact]
+    public async Task A_pending_alert_waits_while_the_assistant_is_off_or_expired_and_goes_out_once_after_reactivation()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = AssistantTestData.Client(isolated);
+        var owner = await AccountJourney.RegisterAsync(isolated, client, Ct);
+        using var operatorClient = AssistantTestData.Client(isolated);
+        await RegisterOperatorWithSupportEmailAsync(isolated, operatorClient);
+        // Un mes futuro, para que el trabajo programado del host, que usa el reloj real, no toque estas alertas.
+        var startUtc = new DateTime(2035, 5, 1, 3, 0, 0, DateTimeKind.Utc);
+        var clock = new FakeTimeProvider(new DateTimeOffset(startUtc.AddDays(10)));
+        var names = new Dictionary<Guid, string>();
+        var acmeId = await StageAlertsAsync("Acme");
+        var betaId = await StageAlertsAsync("Beta");
+        var deltaId = await StageAlertsAsync("Delta");
+        await SetAssistantAsync(operatorClient, acmeId, enabled: true);
+        await SetAssistantAsync(operatorClient, betaId, enabled: true);
+        await AssistantTestData.EnableAsync(isolated, deltaId, clock.GetUtcNow().UtcDateTime.AddHours(1));
+
+        await SetAssistantAsync(operatorClient, acmeId, enabled: false);
+        clock.Advance(TimeSpan.FromHours(1));
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));
+        var job = ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(host.Services);
+        await job.RunAsync(Ct);
+        Assert.Equal(["Beta OwnKey", "Beta PlatformKey"], await ListNoticesAsync());
+
+        await SetAssistantAsync(operatorClient, acmeId, enabled: true);
+        await SetAssistantAsync(operatorClient, deltaId, enabled: true);
+        await job.RunAsync(Ct);
+        await job.RunAsync(Ct);
+        Assert.Equal(["Acme OwnKey", "Acme PlatformKey", "Beta OwnKey", "Beta PlatformKey", "Delta OwnKey", "Delta PlatformKey"],
+            await ListNoticesAsync());
+
+        async Task<Guid> StageAlertsAsync(string name)
+        {
+            var organizationId = await OrganizationJourney.StageAsync(isolated, owner, name, Ct);
+            names.Add(organizationId, name);
+            var month = AssistantBudgetMonth.Create(organizationId, DateOnly.FromDateTime(startUtc), "America/Argentina/Buenos_Aires",
+                startUtc, startUtc.AddMonths(1));
+            await using var scope = isolated.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().AddRange(month,
+                    AssistantBudgetAlert.Create(organizationId, month.Id, AssistantKeyFunding.OwnKey, 80, Usd(80), Usd(100)),
+                    AssistantBudgetAlert.Create(organizationId, month.Id, AssistantKeyFunding.PlatformKey, 80, Usd(80), Usd(100)));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+            return organizationId;
+        }
+
+        async Task<string[]> ListNoticesAsync()
+        {
+            await using var scope = isolated.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var notices = await (from delivery in db.Set<AssistantBudgetDelivery>().AsNoTracking()
+                                 join alert in db.Set<AssistantBudgetAlert>() on delivery.AlertId equals alert.Id
+                                 join message in db.OutboxMessages on delivery.MessageId equals message.Id
+                                 select new { message.TenantId, alert.Funding }).ToArrayAsync(Ct);
+            return [.. notices.Select(notice => $"{names[notice.TenantId!.Value]} {notice.Funding}").Order(StringComparer.Ordinal)];
+        }
+    }
+
+    /// <summary>
     /// KAN-49 con dos versiones a la vez (ADR 0060): la anterior cierra un turno Personal que admitió la nueva y anota el aviso
     /// como de la organización del espacio personal, sin el alcance que no conoce. El mes es Personal: sale el aviso de Personas.
     /// </summary>
@@ -160,24 +229,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         await AccountJourney.RegisterAsync(isolated, client, Ct);
         var personalId = await AssistantTestData.ActiveTenantAsync(client);
         using var operatorClient = AssistantTestData.Client(isolated);
-        var operatorAccount = await AccountJourney.RegisterAsync(isolated, operatorClient, Ct);
-        await PlatformOperators.GrantAsync(isolated.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
-        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
-        using (var current = await operatorClient.GetFromJsonAsync<JsonDocument>("/api/platform/settings", Ct))
-        {
-            var settings = current!.RootElement;
-            using var saved = await operatorClient.PutAsJsonAsync("/api/platform/settings", new
-            {
-                consumerSignup = settings.GetProperty("consumerSignup").GetString(),
-                businessSignup = settings.GetProperty("businessSignup").GetString(),
-                maxOwnedOrganizations = settings.GetProperty("maxOwnedOrganizations").GetInt32(),
-                salesEmail = "ventas@example.test",
-                supportEmail = "soporte.plataforma@example.test",
-                version = settings.GetProperty("version").GetUInt32(),
-                reason = "Correo de soporte para el aviso de Personas",
-            }, Ct);
-            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        }
+        await RegisterOperatorWithSupportEmailAsync(isolated, operatorClient);
         var month = AssistantBudgetMonth.CreatePersonal(new DateOnly(2027, 2, 1),
             new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
         var alert = AssistantBudgetAlert.Create(personalId, month.Id, AssistantKeyFunding.PlatformKey, 80, Usd(8), Usd(10));
@@ -298,6 +350,39 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         var states = await db.Set<AssistantBudgetDelivery>().AsNoTracking().Where(row => row.AlertId == alert.Id)
             .OrderBy(row => row.DestinationKey).Select(row => row.FinalStatus).ToArrayAsync(Ct);
         Assert.Equal(new OutboxStatus?[] { OutboxStatus.Sent, OutboxStatus.Uncertain, OutboxStatus.Failed, OutboxStatus.Cancelled }, states);
+    }
+
+    /// <summary>Ingresa un operador con todos los permisos y carga el correo de soporte de Plataforma.</summary>
+    private static async Task RegisterOperatorWithSupportEmailAsync(ApiFactory target, HttpClient operatorClient)
+    {
+        var account = await AccountJourney.RegisterAsync(target, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(target.Services, account.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+        using var current = await operatorClient.GetFromJsonAsync<JsonDocument>("/api/platform/settings", Ct);
+        var settings = current!.RootElement;
+        using var saved = await operatorClient.PutAsJsonAsync("/api/platform/settings", new
+        {
+            consumerSignup = settings.GetProperty("consumerSignup").GetString(),
+            businessSignup = settings.GetProperty("businessSignup").GetString(),
+            maxOwnedOrganizations = settings.GetProperty("maxOwnedOrganizations").GetInt32(),
+            salesEmail = "ventas@example.test",
+            supportEmail = "soporte.plataforma@example.test",
+            version = settings.GetProperty("version").GetUInt32(),
+            reason = "Correo de soporte para los avisos de presupuesto",
+        }, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+    }
+
+    /// <summary>Prende o apaga el Asistente de una organización como lo hace un operador desde Plataforma.</summary>
+    private static async Task SetAssistantAsync(HttpClient operatorClient, Guid organizationId, bool enabled)
+    {
+        var path = $"/api/platform/tenants/{organizationId:D}/features";
+        using var features = await operatorClient.GetFromJsonAsync<JsonDocument>(path, Ct);
+        var version = features!.RootElement.EnumerateArray()
+            .Single(row => row.GetProperty("key").GetString() == AssistantFeature.Key).GetProperty("version").GetUInt32();
+        using var saved = await operatorClient.PutAsJsonAsync($"{path}/{AssistantFeature.Key}",
+            new { enabled, source = "Manual", version, reason = "Prueba de los avisos de presupuesto" }, Ct);
+        await SavedVersion.ReadAsync(saved, Ct);
     }
 
     private static async Task<Result> RetryAsync(IServiceProvider provider, Guid id)

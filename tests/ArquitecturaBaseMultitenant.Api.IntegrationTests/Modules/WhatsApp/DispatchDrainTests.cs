@@ -20,7 +20,7 @@ public sealed partial class DispatchCutoverTests
     public async Task A_signed_inbound_message_wakes_the_two_business_drains_across_replicas()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = ApiFactory.WithOwnServer();
+        await using var app = new ApiFactory { ManualDispatch = true };
         await app.InitializeAsync();
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
