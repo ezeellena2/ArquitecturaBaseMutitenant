@@ -14,5 +14,5 @@ Cómo se enchufa el módulo con el resto: las acciones del Asistente, los datase
 
 - Los puertos neutrales (`IStructured*`) tienen su versión apagada (`Disabled*`) para cuando falta Formularios, WhatsApp o el Asistente.
 - `IStructuredFormDocumentSource`, `IStructuredNoticeDeliveryGuard` e `IStructuredActionSettlementObserver` no tienen versión apagada: sus consumidores los resuelven como opcionales (una lista vacía o un servicio que puede faltar).
-- La baja de una cuenta la atienden `FormsAccountDeletionParticipant` y `FormDocumentAccountDeletionParticipant`: retiran documentos y avisos que copiaron sus datos y conservan las respuestas. `FormsPersonalDataPurgeTests` dice quién purga cada tabla.
+- La baja de una cuenta la atienden `FormsAccountDeletionParticipant` y `FormDocumentAccountDeletionParticipant`: retiran documentos y avisos que copiaron sus datos y conservan las respuestas. También donde solo respondió como cliente: esas organizaciones salen de la ubicación que mandó. `FormsPersonalDataPurgeTests` dice quién purga cada tabla.
 - Los mensajes durables del módulo los declara `FormsQueuedMessageContributor` ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)): la publicación sola en `formpublications`; acciones y documentos en `forms`.

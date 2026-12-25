@@ -12,7 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
-/// <summary>Valida y consume el comprobante de cancelación de baja, reactiva la cuenta y avisa a los módulos participantes dentro de la transacción.</summary>
+/// <summary>Valida y consume el comprobante de cancelación de baja, revoca los demás, reactiva la cuenta y avisa a los módulos participantes dentro de la transacción.</summary>
 internal sealed class AccountDeletionCanceller(IAccountDeletionCancelTicketRepository tickets, ISecureTokenGenerator secrets,
     ILoginMethodRepository methods, IUserRepository users, IEnumerable<IAccountDeletionParticipant> participants,
     AccountDeletionNotifier notifier, IConnectService connect, TimeProvider timeProvider)
@@ -34,10 +34,13 @@ internal sealed class AccountDeletionCanceller(IAccountDeletionCancelTicketRepos
         if (account.Status == Domain.Users.UserStatus.Suspended) return AccountErrors.Suspended;
         if (account.Status != Domain.Users.UserStatus.PendingDeletion) return AccountDeletionErrors.CancelProofInvalid;
         if (account.DeletionScheduledForUtc is not { } date || nowUtc >= date) return AccountDeletionErrors.GraceExpired;
-        if (ticket.Consume(userId.Value, nowUtc).IsFailure)
+        // Una prueba de antes del pedido vigente es de una baja anterior. Las de esa baja se sacan al cancelarla, pero una copia de la
+        // versión anterior no lo hace.
+        if (ticket.IssuedAtUtc < account.DeletionRequestedAtUtc || ticket.Consume(userId.Value, nowUtc).IsFailure)
             return AccountDeletionErrors.CancelProofInvalid;
         var cancelled = await users.CancelDeletionAsync(userId.Value, nowUtc, ct);
         if (cancelled.IsFailure) return cancelled.Error;
+        await tickets.RemoveOthersAsync(userId.Value, ticket.Id, ct);
         if (ReturnUrls.TryReadFixedLoginCodeSelection(ticket.ReturnUrl, out var selection))
         {
             if (account.IsPlatformOperator) return AccessErrors.PlatformOnly;

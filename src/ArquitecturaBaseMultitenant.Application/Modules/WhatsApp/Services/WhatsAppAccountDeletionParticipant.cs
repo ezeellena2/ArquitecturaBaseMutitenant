@@ -15,6 +15,7 @@ internal sealed class WhatsAppAccountDeletionParticipant(WhatsAppContactRemover 
     public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<Error>>([]);
     public Task OnRequestedAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
     public Task OnCancelledAsync(AccountDeletionContext context, CancellationToken ct) => Task.CompletedTask;
+
     public async Task ExecuteAsync(AccountDeletionContext context, CancellationToken ct)
     {
         switch (context)
@@ -31,4 +32,8 @@ internal sealed class WhatsAppAccountDeletionParticipant(WhatsAppContactRemover 
                 break;
         }
     }
+
+    // Un cliente que mandó su ubicación o una tarjeta de contacto no es miembro. Lo que se escribe, revisa, toma o configura en la
+    // bandeja lo hace siempre un miembro.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) => data.ListOrganizationsAsync(userId, ct);
 }

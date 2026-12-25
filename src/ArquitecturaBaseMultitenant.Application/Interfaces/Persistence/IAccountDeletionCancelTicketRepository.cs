@@ -6,4 +6,6 @@ public interface IAccountDeletionCancelTicketRepository
     Task<Guid?> GetUserIdByHashAsync(string tokenHash, CancellationToken cancellationToken);
     Task<AccountDeletionCancelTicket?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken);
     void Add(AccountDeletionCancelTicket ticket);
+    /// <summary>Saca las demás pruebas de la cuenta: al cancelar la baja, ninguna sirve para la siguiente.</summary>
+    Task RemoveOthersAsync(Guid userId, Guid usedTicketId, CancellationToken cancellationToken);
 }

@@ -13,6 +13,10 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
 {
     public void RequireTransaction() => db.RequireTransaction();
 
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithLocationsAsync(Guid userId, CancellationToken ct) =>
+        await db.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_form_organizations_with_account_locations({userId}) AS id""").ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<FormRecord>> ListRecordsInvolvingUserForUpdateAsync(Guid userId, CancellationToken ct)
     {
         db.RequireTransaction();

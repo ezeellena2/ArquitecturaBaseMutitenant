@@ -9,6 +9,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbContext db) : IAssistantAccountDeletionCleanupRepository
 {
     public void RequireTransaction() => db.RequireTransaction();
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsCitingAsync(Guid userId, CancellationToken ct) =>
+        await db.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_assistant_tenants_citing_account({userId}) AS id""").ToArrayAsync(ct);
     public async Task<IReadOnlyList<AssistantTurnWork>> ListActiveWorksAsync(Guid userId, CancellationToken ct) =>
         await db.Set<AssistantTurnWork>().Where(row => row.OwnerUserId == userId &&
             (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running)).ToArrayAsync(ct);

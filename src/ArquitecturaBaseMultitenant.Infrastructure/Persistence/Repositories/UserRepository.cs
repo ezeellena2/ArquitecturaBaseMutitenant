@@ -191,7 +191,7 @@ internal sealed class UserRepository(UserManager<ApplicationUser> manager, Appli
             user.IsPlatformOperator, user.Email is null ? null : Email.Create(user.Email).Value,
             user.LastBusinessTenantId, user.Version, user.DeletionScheduledForUtc, user.OperatorInvitationExpiresAtUtc,
             user.ProfileVersion)
-        { FirstName = user.FirstName, LastName = user.LastName };
+        { FirstName = user.FirstName, LastName = user.LastName, DeletionRequestedAtUtc = user.DeletionRequestedAtUtc };
 
     private static void EnsureSucceeded(IdentityResult result, string action)
     {

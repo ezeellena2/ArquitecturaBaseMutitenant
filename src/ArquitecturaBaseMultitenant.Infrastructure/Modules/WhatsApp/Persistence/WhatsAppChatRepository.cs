@@ -157,6 +157,10 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
         return await context.Set<WhatsAppChat>().Where(value => value.TenantId == tenantId && value.TeamId == teamId).ToArrayAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithLocationsAsync(Guid userId, CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_account_locations({userId}) AS id""").ToArrayAsync(ct);
+
     public async Task ClearReceivedLocationsAsync(Guid userId, CancellationToken ct)
     {
         context.RequireTransaction();

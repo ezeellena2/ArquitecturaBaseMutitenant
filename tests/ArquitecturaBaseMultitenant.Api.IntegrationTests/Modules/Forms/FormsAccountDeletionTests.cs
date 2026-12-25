@@ -16,6 +16,8 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.TestHost;
@@ -336,26 +338,15 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(requested.IsSuccess);
-            var claimed = await uow.ExecuteInTransactionAsync(async ct =>
-            {
-                var id = await services.GetRequiredService<IAccountDeletionRepository>()
-                    .ClaimAsync(Guid.NewGuid(), nowUtc, nowUtc.AddMinutes(15), ct);
-                Assert.Equal(customer.UserId, id);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, Ct);
-            Assert.True(claimed.IsSuccess);
         }
+
+        // La baja entera: la cuenta nunca fue miembro de esta organización, que aparece por la ubicación que dejó al responder.
+        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
 
         await using var verify = factory.Services.CreateAsyncScope();
         var verification = verify.ServiceProvider;
+        Assert.Equal(UserStatus.Deleted, (await verification.GetRequiredService<IUserRepository>().GetByIdAsync(customer.UserId, Ct))!.Status);
         using var enter = verification.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var purged = await verification.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
-        {
-            await GetFormsParticipant(verification)
-                .ExecuteAsync(new AccountDeletionContext(customer.UserId, nowUtc, tenantId, TenantKind.Business), ct);
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, Ct);
-        Assert.True(purged.IsSuccess);
         var late = await CaptureAsync(lateCapture);
         Assert.Equal(FormRecordErrors.NotAllowed.Code, late.Error.Code);
 
@@ -444,11 +435,14 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         AccountDeletionWork work;
         await using (var claim = factory.Services.CreateAsyncScope())
         {
-            var claimed = await claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(Ct);
+            var deletions = claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
+            var claimed = await deletions.ClaimNextAsync(Ct);
             Assert.True(claimed.IsSuccess);
             Assert.NotNull(claimed.Value);
-            work = claimed.Value;
-            Assert.Equal(leaving.UserId, work.UserId);
+            Assert.Equal(leaving.UserId, claimed.Value.UserId);
+            var planned = await deletions.PlanAsync(claimed.Value, Ct);
+            Assert.True(planned.IsSuccess);
+            work = planned.Value;
         }
 
         Assert.Contains(work.Tenants, tenant => tenant.TenantId == tenantId);

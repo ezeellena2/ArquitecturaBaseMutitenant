@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using Microsoft.Extensions.Time.Testing;
 
@@ -80,5 +81,25 @@ public sealed class AccountDeletionPolicyTests
         var row = new UserAccountRow(Guid.CreateVersion7(), null, "es-AR", "America/Argentina/Buenos_Aires",
             status, platformOperator, null, null);
         Assert.Equal(code, AccountDeletionPolicy.CheckRequest(row)!.Code);
+    }
+
+    [Fact]
+    public void Only_verified_destinations_say_who_invited_the_account_and_each_one_counts_once()
+    {
+        var contact = Email.Create("ana@example.test").Value;
+        LoginMethodRow Method(LoginMethodType type, string value, bool verified = true, Email? contactEmail = null) =>
+            new(Guid.CreateVersion7(), type, value, IsPrimary: false, verified ? NowUtc : null, null, contactEmail);
+
+        var destinations = AccountDeletionPolicy.VerifiedDestinations(
+        [
+            Method(LoginMethodType.Phone, "+5491112345678"),
+            Method(LoginMethodType.Email, "ana@example.test"),
+            Method(LoginMethodType.Google, "google-subject", contactEmail: contact),
+            Method(LoginMethodType.Google, "google-without-contact"),
+            Method(LoginMethodType.Email, "sin-probar@example.test", verified: false),
+            Method(LoginMethodType.Phone, "+5491187654321", verified: false),
+        ]);
+
+        Assert.Equal(["+5491112345678", "ana@example.test"], destinations.Select(destination => destination.Value));
     }
 }

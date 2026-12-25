@@ -4,7 +4,10 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Legal;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
@@ -103,6 +106,55 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
         Assert.Equal(account.UserId, ticket.UserId);
         Assert.Equal(returnUrl, ticket.ReturnUrl);
         Assert.Equal(TimeSpan.FromMinutes(5), ticket.ExpiresAtUtc - ticket.IssuedAtUtc);
+    }
+
+    /// <summary>
+    /// El correo «Pediste borrar tu cuenta» que quedó en reintento ya no dice la verdad cuando se cancela la baja: se retira antes
+    /// de encolar el de la cancelación. El que está saliendo en ese momento puede llegar, pero no se reintenta después.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelling_withdraws_the_deletion_notice_still_waiting_and_only_the_cancellation_goes_out(bool beingSent)
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        using (var requested = await AccountJourney.PostAsync(client, "/api/me/deletion", new { reason = "Prueba de avisos" }, Ct))
+            Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var secrets = services.GetRequiredService<ISecureTokenGenerator>();
+        var secret = secrets.Generate();
+        var lease = Guid.CreateVersion7();
+        var notice = await db.OutboxMessages.SingleAsync(message => message.UserId == account.UserId
+            && message.Status == OutboxStatus.Pending, Ct);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            Assert.Equal(OutboxClaimResult.Claimed, notice.TryClaim(lease, nowUtc, TimeSpan.FromMinutes(5), 5));
+            if (!beingSent)
+                Assert.True(notice.TryComplete(lease, OutboxAttemptOutcome.Retry, null, "Email.Smtp.NotSent", nowUtc, TimeSpan.FromMinutes(1), 5));
+            services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(
+                AccountDeletionCancelTicket.Issue(account.UserId, secrets.Hash(secret), nowUtc, "/invitacion"));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        using (var cancelled = await AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = secret }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        if (beingSent)
+            Assert.True((await services.GetRequiredService<IOutboxDispatchService>().CompleteAsync(notice.Id, lease,
+                OutboxDeliveryReceipt.Rejected("Email.Smtp.NotSent", retryable: true), Ct)).IsSuccess);
+
+        db.ChangeTracker.Clear();
+        var withdrawn = await db.OutboxMessages.AsNoTracking().SingleAsync(message => message.Id == notice.Id, Ct);
+        Assert.Equal((OutboxStatus.Cancelled, (DateTime?)null, string.Empty), (withdrawn.Status, withdrawn.NextAttemptAtUtc, withdrawn.EncryptedPayload));
+        var waiting = Assert.Single(await db.OutboxMessages.AsNoTracking()
+            .Where(message => message.UserId == account.UserId && message.NextAttemptAtUtc != null).ToArrayAsync(Ct));
+        var email = JsonSerializer.Deserialize<EmailMessage>(services.GetRequiredService<IPayloadProtector>().Unprotect(waiting.EncryptedPayload))!;
+        Assert.Equal("Cancelaste el borrado de tu cuenta", email.Subject);
     }
 
     [Theory]

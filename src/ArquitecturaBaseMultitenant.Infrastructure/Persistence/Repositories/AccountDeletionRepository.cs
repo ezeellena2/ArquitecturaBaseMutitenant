@@ -6,7 +6,7 @@ using OpenIddict.EntityFrameworkCore.Models;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
-/// <summary>Reclama cuentas vencidas con un lease durable y bloquea cada paso de la baja para revalidarlo. Coordina además la purga global dentro de transacciones; los participantes tratan cada tenant por separado.</summary>
+/// <summary>Reclama cuentas vencidas con un lease durable y lo renueva en cada paso de la baja, que bloquea la cuenta. Coordina además la purga global dentro de transacciones; los participantes tratan cada tenant por separado.</summary>
 internal sealed class AccountDeletionRepository(ApplicationDbContext context) : IAccountDeletionRepository
 {
     public async Task<Guid?> ClaimAsync(Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc, CancellationToken ct)
@@ -27,16 +27,16 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
         return claimed.Length == 0 ? null : claimed[0];
     }
 
-    public async Task<bool> HasValidLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, CancellationToken ct)
+    public async Task<bool> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
-        var valid = await context.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM identity."AspNetUsers"
+        var renewed = await context.Database.SqlQuery<Guid>($"""
+            UPDATE identity."AspNetUsers" SET "DeletionLeaseExpiresAtUtc" = {leaseExpiresAtUtc}
             WHERE "Id" = {userId} AND "DeletionLeaseId" = {leaseId}
                 AND "DeletionLeaseExpiresAtUtc" > {nowUtc} AND "DeletionScheduledForUtc" <= {nowUtc}
-                AND "Status" IN ('PendingDeletion', 'Suspended') FOR NO KEY UPDATE
+                AND "Status" IN ('PendingDeletion', 'Suspended') RETURNING "Id" AS "Value"
             """).ToArrayAsync(ct);
-        return valid.Length == 1;
+        return renewed.Length == 1;
     }
 
     public async Task PurgeCredentialsAsync(Guid userId, CancellationToken ct)

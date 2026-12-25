@@ -75,6 +75,11 @@ internal sealed class FormsAccountDeletionParticipant(
         }
     }
 
+    // Quien respondió como cliente dejó su ubicación en la respuesta, y los avisos y los PDF la copian de ahí. Todo lo demás que se
+    // limpia acá (respuestas propias, avisos recibidos, temas, barreras, tableros, propuestas) lo deja un miembro.
+    public Task<IReadOnlyList<Guid>> ListOrganizationsAsync(Guid userId, CancellationToken ct) =>
+        cleanup.ListOrganizationIdsWithLocationsAsync(userId, ct);
+
     private async Task PurgeWorkflowAsync(Guid userId, CancellationToken ct)
     {
         var recipients = await cleanup.ListWorkflowRecipientsForDeletionAsync(userId, ct);

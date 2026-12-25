@@ -6,4 +6,4 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Legal;
 public sealed record AccountDeletionContext(Guid UserId, DateTime NowUtc, Guid? TenantId = null, TenantKind? TenantKind = null);
 
 /// <summary>Identifica una organización afectada para procesarla en su propio alcance transaccional.</summary>
-public sealed record AccountDeletionTenant(Guid TenantId, TenantKind Kind);
+public sealed record AccountDeletionTenantRow(Guid TenantId, TenantKind Kind);

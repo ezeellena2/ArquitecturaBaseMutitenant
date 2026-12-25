@@ -23,4 +23,10 @@ internal sealed class AccountDeletionCancelTicketRepository(ApplicationDbContext
         context.RequireTransaction();
         context.AccountDeletionCancelTickets.Add(ticket);
     }
+    public async Task RemoveOthersAsync(Guid userId, Guid usedTicketId, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        context.AccountDeletionCancelTickets.RemoveRange(await context.AccountDeletionCancelTickets
+            .Where(ticket => ticket.UserId == userId && ticket.Id != usedTicketId).ToArrayAsync(cancellationToken));
+    }
 }

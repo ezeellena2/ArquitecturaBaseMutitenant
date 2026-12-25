@@ -20,7 +20,7 @@ Los adjuntos y la exportación, la retención y las bajas de conversaciones y cu
 - **La repetición de un pedido** (idempotencia) permite recuperar la copia durante 24 horas desde su creación. Al retomar la entrega de un turno terminado se comprueban la vigencia y los permisos antes de devolver su contenido. Al cumplirse el plazo la copia deja de poder leerse, aunque la limpieza física siga pendiente. `AssistantSnapshotRetentionJob` vacía el contenido de la operación y conserva el vínculo técnico para que la misma clave no repita el efecto.
 - **Una cuenta borrada** citada en una conversación (`AssistantConversationPolicy.InspectDeletedSubjectsAsync`): sin guardar, la conversación desaparece y responde 404 `Assistant.Conversation.NotFound`; guardada, queda legible y exportable con `hasDeletedAccount`, de solo lectura, y la exportación reemplaza su nombre por «[Cuenta borrada]».
 - **Los enlaces** de un mensaje (`AssistantLink`) son de una lista cerrada de pantallas; el historial descarta, al leer, los que la persona ya no puede abrir, sin dejar de mostrar la conversación.
-- **La baja de la cuenta** borra también las guardadas y conserva solo la contabilidad agregada, desvinculada de la persona.
+- **La baja de la cuenta** borra también las guardadas y conserva solo la contabilidad agregada, desvinculada de la persona. Vacía además las copias de repetición de otras personas que la citan, también en una organización donde nunca fue miembro.
 
 ## Privacidad del contexto histórico
 

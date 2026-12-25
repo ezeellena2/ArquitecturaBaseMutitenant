@@ -63,7 +63,8 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
             .HasDatabaseName(FormsUniqueKeys.FormRecordSourceKey);
         builder.HasIndex(record => new { record.TenantId, record.RespondentUserId })
             .HasFilter("\"RespondentUserId\" IS NOT NULL");
-        builder.HasIndex(record => new { record.TenantId, record.LocationAccountId })
+        // La cuenta va primero: la baja pregunta en qué organizaciones está, y adentro de una se buscan las dos por igualdad.
+        builder.HasIndex(record => new { record.LocationAccountId, record.TenantId })
             .HasFilter("\"LocationAccountId\" IS NOT NULL");
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.SubmittedAtUtc, record.Id });
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.State, record.Id })
