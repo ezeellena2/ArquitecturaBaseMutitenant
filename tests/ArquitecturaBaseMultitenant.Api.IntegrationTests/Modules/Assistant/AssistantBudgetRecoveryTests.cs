@@ -135,6 +135,27 @@ public sealed class AssistantBudgetRecoveryTests
     }
 
     [Fact]
+    public async Task A_notice_that_nobody_can_receive_waits_without_asking_the_database_again()
+    {
+        var queries = new AlertQueries();
+        await using var world = await AssistantBudgetWorld.StartAsync(configure: queries.Install);
+        var (owner, organizationId) = await world.StrandedAsync("Acme");
+        await world.QuietAsync();
+        var before = (queries.Count, await SignalsAsync());
+        Assert.True(before.Count > 0);
+
+        // Ni consultas a los avisos ni una señal que se vuelva a agendar sola, ahora o para más adelante.
+        await Task.Delay(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal(before, (queries.Count, await SignalsAsync()));
+        Assert.Equal(0L, await world.ScalarAsync<long>($"SELECT count(*) FROM dispatch.dispatch_events WHERE contract = '{Contract}' AND delivery_at > now()"));
+
+        await world.VerifyEmailAsync(owner, $"{Guid.NewGuid():N}@example.test");
+        Assert.Single(await world.WaitForNoticesAsync(organizationId, 1));
+
+        Task<long> SignalsAsync() => world.ScalarAsync<long>($"SELECT count(*) FROM dispatch.dispatch_events WHERE contract = '{Contract}'");
+    }
+
+    [Fact]
     public async Task A_notice_already_queued_is_never_repeated_whatever_happened_to_its_emails()
     {
         await using var world = await AssistantBudgetWorld.StartAsync();
@@ -256,6 +277,24 @@ public sealed class AssistantBudgetRecoveryTests
     {
         await using var scope = host.Services.CreateAsyncScope();
         Assert.True((await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().ConsumeAsync(signal, Ct)).IsSuccess);
+    }
+
+    /// <summary>Cuántas veces la copia leyó o tocó los avisos del tope.</summary>
+    private sealed class AlertQueries : DbCommandInterceptor
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void Install(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(this)));
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("AssistantBudgetAlerts", StringComparison.Ordinal)) Interlocked.Increment(ref _count);
+            return ValueTask.FromResult(result);
+        }
     }
 
     /// <summary>La copia se corta una vez, con el correo y el aviso ya escritos y sin confirmar.</summary>

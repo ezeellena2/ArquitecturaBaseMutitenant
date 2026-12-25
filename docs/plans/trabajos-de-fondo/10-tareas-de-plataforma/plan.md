@@ -12,7 +12,7 @@ JP0–JP7 desglosan la misma entrega de E10. Con el diseño de JP1 aprobado, el 
 
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
-| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo actual](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). Cotejar altas y bajas al comenzar. | Revisión estática |
+| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). El 18 ya salió del calendario. Cotejar altas y bajas al comenzar. | Revisión estática |
 | JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Aprobadas las 13 parejas de escritorio y teléfono en Genérico el 23/12/2026. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
@@ -56,7 +56,7 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Fuera de los 20 jobs actuales. Medir y aprobar su política antes de purgar. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | Sincronización de plantillas de WhatsApp (job 15) | Permitir configurar la conciliación diaria solo tras independizar los reintentos de altas y bajas. |
 | Retenciones con horario editable (16, 17, 19 y 20) | El 16 admite pausa de hasta siete días con reactivación automática. El 17, 19 y 20 admiten desactivación con advertencia, reactivación y ejecución manual confirmada. El intervalo del 20 es de 1 a 24 horas. La vigencia al leer se controla aun con la limpieza detenida. |
-| Barridos de coordinación por retirar (jobs 13 y 18) | Solo lectura mientras sigan protegidos. Tras el corte salen del calendario y se siguen por su evento. |
+| Barrido de coordinación por retirar (job 13) | Solo lectura mientras siga protegido. Tras el corte sale del calendario y se sigue por su evento, como el 18. |
 | Otras tareas de WhatsApp y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
 | Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
 
@@ -130,7 +130,7 @@ El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza dep
    - respuesta ambigua de Meta y recuperación del consumidor del job 13.
 2. **Capacidad y recuperación.** Medir la capacidad de los jobs 16 y 17, la del 20 con el job real y probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
 3. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
-4. **Retiro de barridos.** El 13 y el 18 se retiran solo con sus pruebas de corte con el barrido deshabilitado, tras conciliar los pendientes históricos.
+4. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 se retira solo con sus pruebas de corte con el barrido deshabilitado, tras conciliar los pendientes históricos.
 
 Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajarían de 554 a 29 por día. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
 

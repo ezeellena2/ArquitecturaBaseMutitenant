@@ -105,7 +105,6 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
-| `assistant.budget-alerts` | `*/10 * * * *` | reintenta los avisos de presupuesto que no salieron | `AssistantBudgetAlertJob` |
 | `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
 | `assistant.snapshot-retention` | `7,22,37,52 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 

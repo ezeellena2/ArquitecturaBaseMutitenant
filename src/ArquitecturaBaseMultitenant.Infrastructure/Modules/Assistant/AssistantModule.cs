@@ -108,7 +108,6 @@ public static class AssistantModule
     {
         services.AddScoped<IAssistantBudgetAlertRepository, AssistantBudgetAlertRepository>();
         services.AddScoped<IAssistantBudgetEmailRenderer, Email.AssistantBudgetEmailRenderer>();
-        services.AddScheduledJob<AssistantBudgetAlertJob>();
         services.AddScoped<IBackgroundSafetyNetParticipant, AssistantBudgetSafetyNetParticipant>();
     }
 

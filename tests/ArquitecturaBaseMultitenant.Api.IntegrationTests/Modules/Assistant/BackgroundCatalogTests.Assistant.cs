@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +17,6 @@ public sealed partial class BackgroundCatalogTests
         IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptions<AssistantOptions>>().Value;
-        jobs.Add(new(AssistantBudgetAlertJob.Id, AssistantBudgetAlertJob.Cron, typeof(AssistantBudgetAlertJob)));
         jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
         jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
 
