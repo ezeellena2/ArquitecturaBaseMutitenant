@@ -1,6 +1,6 @@
 # V7A · Especificación de la modernización progresiva
 
-**Estado:** insumo · se retira cuando la última superficie tenga un dueño y las reglas, variantes y pruebas adoptadas queden en las fichas y el arnés correspondientes. [Plan de adopción](plan.md) · [Mapa del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/README.md).
+**Estado:** insumo · se retira cuando la última superficie tenga un dueño y las reglas, variantes y pruebas adoptadas queden en las fichas y el arnés correspondientes. V7B a V7H ya se adoptaron: donde esta spec dice que su adopción está pendiente, vale el [resultado del cierre](../../README.md#resultado-del-cierre). [Plan de adopción](plan.md) · [Mapa del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/README.md).
 
 ## Qué leer
 
@@ -39,7 +39,7 @@ Decisión 330 del 19/12/2026. Aprobadas en Genérico para escritorio y celular l
 | C15–C21 | V2B Organizaciones, alta, Historial, Dueños, Módulos, Dominio y Página pública | Mantener el acceso de Plataforma. Coordinar Integraciones con V7F |
 | C22–C25 | V6A A01, A04, A05 y A06 | Separar entrega, aceptación y permisos efectivos. Una entrega incierta exige comprobar antes de repetir |
 
-La aprobación de V7C se limita a esas 25 parejas. El [plan de Accesos](../v7c-accesos/plan.md) distingue la integración y los controles realizados de la verificación física diferida.
+La aprobación de V7C se limita a esas 25 parejas. La verificación física sigue [diferida](../../../../backlog.md#rediseño-v7b-a-v7h).
 
 ### Cierre visual de V7D
 

@@ -22,7 +22,7 @@ Para ver qué va primero y qué depende de otra etapa, abrí la [hoja de ruta ge
 
 **Asistente · configuración operativa.** [Simplificación de proveedores, modelos y ajustes](inteligencia-artificial/configuracion-operativa.md): administración desde Plataforma sin reiniciar por cada cambio, con tiempos de coordinación internos.
 
-**Modernización visual.** [V7A](modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md) y su [plan de adopción](modernizacion-visual/etapas/v7a-modernizacion-visual/plan.md) son referencias de diseño y contratos previos al desarrollo. El piloto de Usuarios conserva las nueve operaciones vigentes.
+**Modernización visual.** V7B a V7H ya están en la aplicación ([resultado](modernizacion-visual/README.md#resultado-del-cierre)). [V7A](modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md) y su [plan de adopción](modernizacion-visual/etapas/v7a-modernizacion-visual/plan.md) siguen como referencia de diseño para lo que falta programar: suscripciones, notificaciones, soporte y carpetas.
 
 **IA, atención y MCP.** El [plan maestro](inteligencia-artificial/plan-maestro.md) distribuye el trabajo en ocho planes y ocho specs pendientes, de P0 a P7. Conserva el [diseño y la matriz originales](inteligencia-artificial/ia-empresas/spec.md), los [ensayos](inteligencia-artificial/ia-empresas/plan.md) y las dependencias del traspaso 22. No habilita la ejecución.
 

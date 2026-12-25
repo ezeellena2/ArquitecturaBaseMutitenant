@@ -332,7 +332,6 @@ Lo menor de la revisión de CodeRabbit del back-3 (#52), que no rompe nada hoy:
 - **Sin formularios activos pero con dados de baja, la tabla dice «Todavía no hay formularios.».** La barra con «Estado» queda a la vista y desde el filtro se llega a los dados de baja, pero el texto confunde; ningún tablero dibuja este estado. Dónde: `FRM-Formularios-17` y `FormsPage.tsx` (F2).
 - **Índice parcial en `WhatsAppFlowSessions` sobre `(TenantId, BindingId)` con `State = 'Pending'`.** `ListOpenSessionsAsync` filtra por `BindingId` sin índice; las sesiones no contestadas quedan `Pending` para siempre, y la usan cada reserva del retiro y cada carga de la lista de formularios. Dónde: la configuración de `WhatsAppFlowSession` en `Infrastructure/Modules/WhatsApp/Persistence` y su migración (B9, B12).
 - **Los formularios no están en ninguna categoría de `OrganizationAuditCategories`, y `OrganizationAuditReader` no sabe poner el nombre en «Dio de baja el formulario {0}».** La entrada se guarda, pero en la auditoría de la organización puede salir sin categoría ni nombre: el lector del núcleo no lee formularios, que son un módulo. Dónde: `Application/Models/Auditing/OrganizationAuditCategories.cs` y `Infrastructure/Persistence/Readers/OrganizationAuditReader.cs` (B3).
-- **Decidir si el ⋮ del editor de un formulario activo también lleva Copiar, Dar de baja y Borrar, como el de la lista.** La spec y el tablero lo piden solo para el dado de baja; en uno publicado, copiar o borrar obliga a volver a la lista. Dónde: `FRM-Editor` y `PublicationBand.tsx` (F5).
 - **Decidir si la ⓘ de la baja y la de la E14 («Necesita revisión» o cuenta no disponible) van juntas al reactivar.** El tablero dibuja una sola, la de la baja; el código muestra las dos. Dónde: `FRM-Editor-Baja` y `PublicationBand.tsx` (F5).
 - **El ⋮ de la banda en la compu va a la izquierda de las acciones y el tablero lo dibuja a la derecha.** Lo decide `Page` para toda la app. Dónde: `src/shared/ui/Page.tsx` y `FRM-Editor-Baja` (F5).
 - **Sacar el 501 que quedó documentado en las rutas de la E14 (`GET {id}`, `draft`, `publications`, `preview`, `used-by`) y su entrada en `FormsPending`.** Ya están implementadas, pero llevan `[ProducesProblem(501)]` y «Responde 501» en el contrato. Dónde: `BusinessFormsController.cs`, `FormsContractContributor.Forms.cs` (`IsConnected`) y `RouteIsolationMatrixTests.cs` (B12).
@@ -543,3 +542,38 @@ Para la prueba con Meta real del despliegue (I1 de la E10), con el número de un
   14. un cliente que vinculó su cuenta ve la tarjeta de su respuesta en «Mensajes»;
   15. «Ver vista oficial» abre la versión publicada en su diálogo, cada catálogo trae sus primeras 20 opciones, una opción con `%` («2 4 D 100%») se ve bien y el marco carga con la política de seguridad de la Api.
 - **Plantillas con documento:** la prueba de [Plantillas con documento](operations/whatsapp-plantillas.md#plantillas-con-documento) (alta con PDF en el encabezado, envío y el código de una variable con salto de línea); después se prende `WhatsApp:EnableDocumentTemplateCreation`.
+
+## Rediseño (V7B a V7H)
+
+Lo que falta de las pantallas rediseñadas (decisiones 325 a 335). Las claves son las parejas de la [tabla del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/V7A/README.md). Qué se probó está en el [resultado del cierre](plans/modernizacion-visual/README.md#resultado-del-cierre).
+
+- **Control en un teléfono físico,** con TalkBack o VoiceOver y el zoom nativo, para V7B a V7G. La emulación del navegador no lo reemplaza.
+- **Con Meta y con IA reales no se probó nada del rediseño.** Va en la I1 de la E10, con los [controles con Meta real](#controles-con-meta-real-pendientes).
+
+| Parejas | Qué falta | Qué espera |
+|---|---|---|
+| D57–D64 | Tareas automáticas de Plataforma: lista, horario, ejecución e historial | [JP5](plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md) |
+| E26, situaciones 25 a 36 | Exportar mis datos desde Mi cuenta | [KAN-65](plans/despliegue/10-despliegue/exportar-mis-datos.md) |
+| F114–F116 | Revisar, responder o descartar lo que quedó sin atender con WhatsApp apagado | [Decisión 323](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp), en Módulos y suscripciones |
+| F141 y F142 | Asistencia de Plataforma a una organización con hora de fin, y página de avisos de vencimiento de credenciales. Hoy el vencimiento lo avisa la campana | Son funciones nuevas: que el usuario las pida |
+| F143 y F144 | Permisos de conexiones salientes en el rol y en la cuenta de Plataforma. Los permisos de hoy ya están | [KAN-476](decisions/0079-conexiones-mcp-salientes-del-asistente.md) y F141 |
+| F145 y F146 | Elegir proveedor y calificar modelos por finalidad. La configuración y el uso de hoy ya están rediseñados | Decisión 318 y [P2](plans/inteligencia-artificial/etapas/ia-p2-proveedores/spec.md) |
+| G002–G007 | Carpetas de formularios y catálogos | [E26](plans/formularios/etapas/26-carpetas/spec.md) |
+| G033 | **Probar lectura** con un documento de muestra | Un ticket propio: necesita servidor y gasta IA |
+| G041 y G051–G053 | Elegir la modalidad y cargar por conversación | [Decisión 317](plans/traspasos/22/spec.md#conversación-y-ventana) |
+| G090 y G094–G096 | Crear y editar una plantilla oficial desde el celular. En la computadora ya se puede | Que el contrato [reciba el motivo](features/formularios-diseno.md#biblioteca-de-plantillas) |
+
+G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
+
+- **Del Asistente no se programaron** el buscador del historial, el diálogo previo a descargar un reporte ni la edición de una transcripción (front #75).
+- **En el detalle de un caso, un formulario que no entra en los primeros que se leen sale sin nombre.** El servidor manda solo su identificador. Dónde: `AgentCaseFields.tsx` (front #74).
+- **Al responder, el selector no tiene el ⋮ para consultar una opción sin elegirla** (G046). Hoy su detalle se lee en la misma fila. Decidir si alcanza. Dónde: `EntryField.tsx`.
+- **En el celular, volver de una respuesta por aprobar lleva a la primera página de la lista.** Ya pasaba antes del rediseño. Dónde: `ApprovalQueue.tsx` (front #74).
+- **Si la sesión se cierra mientras alguien carga o corrige una respuesta, pierde lo escrito.** El navegador pregunta si quiere salir y, aunque elija quedarse, lo lleva al ingreso. Pasa solo cuando la sesión termina de verdad. Decidir si se avisa sin sacar la pantalla. Dónde: `onSessionExpired`, en `src/auth/AuthProvider.tsx` (front).
+- **Una corrección que se guardó sin que llegara la respuesta, y que la persona cambia antes de repetirla, dice «Otra persona cambió esto mientras lo editabas.» aunque fue ella.** Pide que el servidor diga quién la reemplazó. Dónde: `RecordCorrection.tsx` (front).
+- **Si a quien corrige desde la planilla le sacan solo el permiso de aprobar, la pantalla se vuelve a armar y pierde lo escrito.** Dónde: `FormRecordsPage.tsx`, que elige entre la cola y la planilla (front).
+- **Al revisar un documento, un número que no entra no dice en qué pregunta está.** Dónde: `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
+- **Un país sin WhatsApp se explica con dos textos.** El tablero Cuenta-Agregar dice «Todavía no mandamos códigos a números de ese país.» y el servidor, «WhatsApp no está habilitado para ese país.». Elegir uno.
+- **La propuesta de formulario del Asistente queda angosta a 768 con las conversaciones abiertas:** hay que desplazar la tabla para ver «Opciones». Además, «Nueva» va debajo del nombre de la pregunta, contra la decisión 263. Pide un diseño. Dónde: `ProposalPreviewBody.tsx` (front).
+- **En el teléfono, cinco listas no ofrecen «Ordenar por» y Dueños sí:** Módulos y Dominio de una organización, las organizaciones de una cuenta, los catálogos de una plantilla y «Cómo viene leyendo». Decidir si se suma.
+- **En Chats, el ofrecimiento de vincular la cuenta puede salir antes que la bienvenida** (3 de 150 veces, con WhatsApp simulado). Dónde: `WhatsAppAttentionBotWriter.cs`.

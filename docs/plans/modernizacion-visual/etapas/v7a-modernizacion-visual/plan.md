@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** insumo · se retira cuando las decisiones adoptadas y su verificación queden en las áreas correspondientes. Mapa del 18/12/2026 y [orden de adopción vigente](#adopción) del 19/12/2026. [Especificación](spec.md) · [Documentación del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/README.md) · [Revisión de partida](../../revision-transversal.md).
+**Estado:** insumo · se retira cuando estén programadas las parejas de suscripciones, notificaciones, soporte y carpetas. V7B a V7H [ya se adoptaron](../../README.md#resultado-del-cierre). Mapa del 18/12/2026 y [orden de adopción](#adopción) del 19/12/2026. [Especificación](spec.md) · [Documentación del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/README.md) · [Revisión de partida](../../revision-transversal.md).
 
 ## Forma de trabajo
 
@@ -16,7 +16,7 @@ Cuando se autorice implementar, aplicar [etapa en paralelo](../../../../guides/e
 | --- | --- | --- |
 | K0 · Reconocer la base | [491 parejas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/tareas.md), 6004 estados por dispositivo, [118 referencias](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4204720e7b19c74f17dc90fc5e144533432eceab/docs/design/estudio/V7A/componentes.md), 18 variantes, 24 piezas para estudiar en el piloto, T01–T72 y U01–U30. Confirmar cambios posteriores a front 76e30ad0 y back 6d97c78df antes de editar | Documentado. Renovar al comenzar |
 | K1 · Fijar límites | Conservar las operaciones O1–O9, permisos, idiomas y rutas de la [spec](spec.md#contrato). Selección de tema y ancho sin efectos externos. Ubicación de acciones específica de cada pareja. Nuevas reglas ejecutables junto a la prueba de la variante | Definido para adopción |
-| K2 · Cobertura del arnés | V7A es un hito visual. El [catálogo](../../../../../scripts/arneses/coordinador/etapas.mjs) distingue ese hito de V7B, etapa de interfaz en curso. Comprobar en [la prueba del programa](../../../../../scripts/arneses/coordinador/programa.test.mjs) que el plan y la spec resuelven V7B con BASE12 y V7A | Registro de V7B hecho. Verificar la resolución propia de cada entrega posterior al planificarla |
+| K2 · Cobertura del arnés | V7A es un hito visual. El [catálogo](../../../../../scripts/arneses/coordinador/etapas.mjs) distingue ese hito de V7B a V7G, etapas de interfaz con el código listo. [La prueba del programa](../../../../../scripts/arneses/coordinador/programa.test.mjs) controla su estado y sus requisitos | Hecho. Una entrega nueva registra su plan y su spec al planificarla |
 
 **Alternativas en K0.** Problema reproducible en la tarjeta de Usuarios y en el marco de Plataforma. React 19.3.0, React Router 8.5.3, TanStack Query 5.103.1, Tailwind 4.3.3, Vitest 5.1.2 y Playwright 1.63.0 según el lockfile del corte. El front ya comparte proveedor, shell, tabla, tarjeta, filtros, estado de edición y galería. Una variante optativa conserva contrato, orden y navegación de los consumidores anteriores. Reemplazar la grilla global arriesga 45 archivos consumidores directos y cambia también diálogos y fichas. Otra biblioteca agrega estilos, compatibilidad y foco que habría que conciliar. Se mantiene la implementación del proyecto. Reabrir esta decisión solo si el piloto con las mismas entradas no puede satisfacer acceso por teclado, retorno, reflujo y estado sin duplicar lógica.
 
@@ -88,7 +88,7 @@ Sin cambios al contrato HTTP ni de datos.
 
 ## Adopción
 
-**Cierre visual aprobado el 19/12/2026 · decisión 335.** [Composiciones y alcance B–H](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/README.md#cierre-visual-de-v7h). Se conserva el inventario original para rastrear los estados de cada pareja. Las prioridades de esta sección actualizan la propuesta de partida. El [piloto V7B](../v7b-usuarios/plan.md) ya está registrado en [el conductor](../../../../../scripts/arneses/coordinador/etapas.mjs). F3 se integró con el piloto y [Accesos](../v7c-accesos/plan.md) alcanzó Código listo. Los números F0–F6 de este insumo son referencias de diseño. Para ejecutar rige el plan específico F1–F3.
+**Cierre visual aprobado el 19/12/2026 · decisión 335.** [Composiciones y alcance B–H](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2b61f441081fb29e0d160a46b835b04415f6e692/docs/design/estudio/V7A/README.md#cierre-visual-de-v7h). Se conserva el inventario original para rastrear los estados de cada pareja. Las prioridades de esta sección actualizan la propuesta de partida. V7B a V7H siguieron este orden y están [cerradas](../../README.md#resultado-del-cierre). Los números F0–F6 de este insumo son referencias de diseño.
 
 ### Qué se cambia una vez y qué queda en cada área
 

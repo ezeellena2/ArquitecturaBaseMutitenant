@@ -199,22 +199,21 @@ visual('V6','Diseño aprobado · Bases externas, MCP y proveedores','V5',verific
 visual('V7A','Mapa y contratos de adopción documentados','V6',verificada);
 
 const interfaz = pasos('Implementación del front');
-interfaz('V7B','Usuarios de Organización y navegación de Plataforma','BASE12 V7A',curso,[],'v7b-usuarios','v7b-usuarios');
-
-// V7C puede adoptar el piloto integrado. La prueba de lector en teléfono queda en V7B.
+// V7B a V7G cerraron con el código integrado y sus planes se retiraron: por eso no declaran plan ni spec.
+// Cada «-INTEGRADO» acredita el código y su manual. El control en teléfono físico sigue en el backlog.
+interfaz('V7B','Usuarios de Organización y navegación de Plataforma','BASE12 V7A',codigo);
 interfaz('V7B-INTEGRADO','Integración del piloto de Usuarios y su manual','BASE12 V7A',verificada);
-interfaz('V7C','Accesos, empresas y organizaciones','V7B-INTEGRADO',codigo,[],'v7c-accesos','v7c-accesos');
-// La integración se comprobó en #49 y #140. Se conserva la prueba física pendiente en V7C.
+interfaz('V7C','Accesos, empresas y organizaciones','V7B-INTEGRADO',codigo);
+// #49 y #140.
 interfaz('V7C-INTEGRADO','Integración de Accesos y su manual','V7B-INTEGRADO',verificada);
-interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',codigo,[],'v7d-inicio-configuracion','v7d-inicio-configuracion');
-// #63 y #171 integraron Inicio y su manual. El dispositivo físico sigue diferido.
+interfaz('V7D','Inicio, configuración y gestión','V7C-INTEGRADO',codigo);
+// #63 y #171.
 interfaz('V7D-INTEGRADO','Integración de Inicio y su manual','V7C-INTEGRADO',verificada);
-interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',codigo,[],'v7e-identidad-cuenta','v7e-identidad-cuenta');
-// #66 y #176 integraron Identidad y cuenta. El control físico sigue diferido.
+interfaz('V7E','Identidad, cuenta y páginas públicas','V7D-INTEGRADO',codigo);
+// #66 y #176.
 interfaz('V7E-INTEGRADO','Integración de Identidad y su manual','V7D-INTEGRADO',verificada);
-interfaz('V7F','WhatsApp, Asistente e integraciones','V7E-INTEGRADO',curso,[],'v7f-comunicaciones','v7f-comunicaciones');
-// Usa las listas compactas que #67 ya integró en WhatsApp. No espera las familias restantes de V7F.
-interfaz('V7G','Formularios','V7E-INTEGRADO',curso,[],'v7g-formularios','v7g-formularios');
+interfaz('V7F','WhatsApp, Asistente e integraciones','V7E-INTEGRADO',codigo);
+interfaz('V7G','Formularios','V7E-INTEGRADO',codigo);
 
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);

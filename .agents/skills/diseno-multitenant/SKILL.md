@@ -56,7 +56,7 @@ Compará el mismo caso con `marca=generico`, `marca=nexobyte`, `marca=tower-trav
 
 ## Marco completo de navegación
 
-Aplicá la [decisión 328](../../../docs/plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#marco-de-navegación-aprobado) a cada nueva comparación. Leé [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md#menú-lateral-y-panel-de-administración). Identificá acceso, ruta, panel, grupo, permiso, módulo y origen para volver. Dibujá el marco correspondiente alrededor del contenido aprobado. Las láminas que aíslan una lista sirven para estudiar su densidad.
+Aplicá la [decisión 328](../../../docs/plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) a cada nueva comparación. Leé [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md#menú-lateral-y-panel-de-administración). Identificá acceso, ruta, panel, grupo, permiso, módulo y origen para volver. Dibujá el marco correspondiente alrededor del contenido aprobado. Las láminas que aíslan una lista sirven para estudiar su densidad.
 
 - En escritorio mostrá la ruta con el panel abierto y el grupo correcto. Compará lateral contraído y panel cerrado por separado. Revisá una ruta directa y otra con panel. Al explorar otro panel se conserva la tarea hasta elegir destino.
 - En celular usá la barra efectiva y Más. Probá ida y vuelta, ausencia de módulos y permisos parciales. La cuenta de Plataforma es exclusiva. Mantené los controles del visor fuera del producto.

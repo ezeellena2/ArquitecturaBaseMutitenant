@@ -2,7 +2,7 @@
 
 **Diseño aprobado de producto · implementación comercial pendiente.** Hoy Plataforma puede habilitar módulos por organización y administrar el vencimiento de sus concesiones. El sistema combina las distintas fuentes de acceso. La contratación, los cobros y las nuevas consultas que se describen a continuación corresponden a la [etapa MS](../plans/modulos-y-suscripciones/plan.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
 
-**Referencia visual.** [Tandas aprobadas en Genérico](../plans/modernizacion-visual/etapas/v7b-usuarios/spec.md#listas-de-las-tandas-02-a-04). Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago. La adaptación de estas listas está pendiente.
+**Diseño de las listas.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con la etapa MS. Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago.
 
 ## Qué ve cada persona
 
