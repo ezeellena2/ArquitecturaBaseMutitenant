@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { conCandado, raizDe } from './arneses/carril.mjs';
 import { copiaDe, estadoFila } from './arneses/fila.mjs';
 import { fallosDeTests, informe } from './arneses/verificar.mjs';
-import { baseDe, cambiosDesde, fotoDe } from './tocado/cambios.mjs';
+import { baseDe, cambiosDesde, fotoDe, git } from './tocado/cambios.mjs';
 import { PREFIJO, leerClases } from './tocado/clases.mjs';
 import { MEDICION, armarPartes } from './tocado/partes.mjs';
 import { paraLaPc, seleccionar } from './tocado/seleccion.mjs';
@@ -113,6 +113,26 @@ export function paraRepetir(texto, maximo = 5) {
   return clases.length <= maximo && clases.every((c) => c.startsWith(PREFIJO)) ? clases : [];
 }
 
+/**
+ * Los contratos publicados que faltan sumar al commit: GitHub rechaza el PR si no son los que genera la compilación.
+ * @param cambiados los que acaba de regenerar esta compilación. @param sinCommit los archivos con cambios sin commitear.
+ * @returns { falla, avisa } Es falla si nadie los vio todavía o si el resto del código ya está en un commit.
+ */
+export function contratosPendientes(cambiados, sinCommit) {
+  const pendientes = CONTRATOS.filter((c) => sinCommit.includes(c));
+  const quedaCodigo = sinCommit.some((r) => r.startsWith('src/'));
+  const falla = pendientes.filter((c) => cambiados.includes(c) || !quedaCodigo);
+  return { falla, avisa: pendientes.filter((c) => !falla.includes(c)) };
+}
+
+/** El código y los contratos con cambios sin commitear. */
+export function sinCommitear(raiz) {
+  const codigo = git(raiz, 'status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', 'src').split('\0').filter(Boolean).map((l) => l.slice(3));
+  // En Windows la compilación reescribe el contrato con otros finales de línea y `status` lo da por cambiado: se mira el contenido.
+  const contratos = git(raiz, 'diff', '--numstat', '-z', '--no-renames', 'HEAD', '--', ...CONTRATOS).split('\0').filter(Boolean).map((l) => l.split('\t')[2]);
+  return [...codigo, ...contratos];
+}
+
 /** La fila de pruebas vive en el checkout principal: en una copia, es su origin. */
 function raizDeLaFila(raiz) {
   const url = (spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: raiz, encoding: 'utf8', windowsHide: true }).stdout ?? '').trim();
@@ -168,6 +188,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
   mkdirSync(logs, { recursive: true });
   const fallaron = [];
   let probado = 0;
+  let porSumar = [];
   const paso = async (p) => {
     let r = await correr(p, raiz, logs);
     const repetir = p.docker && r.codigo !== 0 ? paraRepetir(r.texto) : [];
@@ -188,8 +209,14 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
     const contratos = CONTRATOS.map(leer);
     const antes = plan.antes.map(paso);
     if (plan.compilar && await paso(plan.compilar)) {
-      const viejos = CONTRATOS.filter((ruta, i) => leer(ruta) !== contratos[i]);
-      if (viejos.length) escribir(`  ojo    La compilación regeneró ${viejos.join(' y ')}: sumalo al commit, porque GitHub lo exige.`);
+      const { falla, avisa } = contratosPendientes(CONTRATOS.filter((ruta, i) => leer(ruta) !== contratos[i]),
+        sinCommitear(raiz));
+      porSumar = avisa;
+      if (falla.length) {
+        escribir(`  FALLA  Contrato publicado: la compilación cambió ${falla.join(' y ')} y falta en tu commit. GitHub rechaza el PR sin eso.`);
+        escribir(`         Se arregla con: git add ${falla.join(' ')}, y commitealo con tu cambio.`);
+        fallaron.push('Contrato publicado');
+      }
       const sinDocker = plan.despues.some((p) => p.docker) && spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], { windowsHide: true }).status !== 0;
       if (sinDocker) { escribir('  FALLA  Integración: Docker no responde. Abrí Docker Desktop y volvé a correr.'); fallaron.push('Integración'); }
       await Promise.all(plan.despues.filter((p) => !(p.docker && sinDocker)).map(paso));
@@ -203,7 +230,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
 
   escribir('');
   avisarLoQueQueda();
-  escribir(fallaron.length ? `Falló: ${fallaron.join(', ')}. Tardó ${minutos(probado)}.` : `Pasó todo en ${minutos(probado)}. Ya podés subir.`);
+  escribir(fallaron.length ? `Falló: ${fallaron.join(', ')}. Tardó ${minutos(probado)}.` : `Pasó todo en ${minutos(probado)}. Ya podés subir${porSumar.length ? `, con ${porSumar.join(' y ')} en el commit` : ''}.`);
   return fallaron.length ? 1 : 0;
 
   function avisarLoQueQueda() {

@@ -136,6 +136,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   escribirSalida('arbol', arbol);
   escribirSalida('formato', resultado.formato);
   escribirSalida('partes', JSON.stringify(resultado.partes));
+  escribirSalida('cuantas', String(resultado.partes.length));
   const resumen = resumenDe(resultado, resultado.seleccion, resultado.partes);
   appendFileSync(e.GITHUB_STEP_SUMMARY, `${resumen}\n`);
   console.log(resumen);

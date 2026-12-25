@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { mostrar, paraRepetir, planDe, pruebasDeScripts, yaTieneTurno } from '../tocado.mjs';
+import { contratosPendientes, mostrar, paraRepetir, planDe, pruebasDeScripts, sinCommitear, yaTieneTurno } from '../tocado.mjs';
 import { cambiosDesde, fotoDe } from './cambios.mjs';
 
 const planear = (cambios, resto = {}) => planDe({ cambios, base: 'b', foto: 'f', clases: [], deDocumentos: ['HarnessTests'], scripts: [], ...resto });
@@ -45,6 +45,69 @@ test('un paso que pasa ocupa un renglón y uno que falla dice qué, dónde y có
   assert.deepEqual(mostrar(paso, { codigo: 0, texto: '', log: 'x.log', segundos: 9 }), ['  bien   Formato (9 s)']);
   const falla = mostrar(paso, { codigo: 2, texto: 'src/A.cs(3,1): error WHITESPACE\n', log: 'x.log', segundos: 9 }).join('\n');
   assert.match(falla, /FALLA {2}Formato[\s\S]*A\.cs\(3,1\)[\s\S]*x\.log[\s\S]*Se arregla con: dotnet format --include src\/A\.cs/);
+});
+
+test('un contrato publicado sin commitear es una falla, salvo que ya se haya avisado y falte commitear todo', () => {
+  const api = 'docs/contracts/openapi.json';
+  assert.deepEqual(contratosPendientes([api], [api, 'src/A.cs']), { falla: [api], avisa: [] });
+  assert.deepEqual(contratosPendientes([], [api]), { falla: [api], avisa: [] });
+  assert.deepEqual(contratosPendientes([], [api, 'src/A.cs']), { falla: [], avisa: [api] });
+  // Volvió a quedar como en el commit.
+  assert.deepEqual(contratosPendientes([api], ['src/A.cs']), { falla: [], avisa: [] });
+});
+
+test('un contrato que solo cambió de finales de línea no está sin commitear', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'tocado-prueba-'));
+  const git = (...args) => execFileSync('git', args, { cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const contrato = 'docs/contracts/openapi.json';
+  try {
+    git('init', '-q');
+    git('config', 'core.autocrlf', 'true');
+    git('config', 'user.email', 'prueba@example.com');
+    git('config', 'user.name', 'Prueba');
+    mkdirSync(join(raiz, 'docs/contracts'), { recursive: true });
+    mkdirSync(join(raiz, 'src'));
+    writeFileSync(join(raiz, contrato), '{\r\n}\r\n');
+    git('add', '.');
+    git('commit', '-qm', 'uno');
+    writeFileSync(join(raiz, contrato), '{\n}\n');
+    assert.deepEqual(sinCommitear(raiz), []);
+
+    writeFileSync(join(raiz, contrato), '{ "a": 1 }\n');
+    writeFileSync(join(raiz, 'src/Nuevo.cs'), 'class Nuevo { }\n');
+    assert.deepEqual(sinCommitear(raiz), ['src/Nuevo.cs', contrato]);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+});
+
+test('un archivo de un módulo suma las pruebas del módulo que usa su contrato', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'tocado-prueba-'));
+  const git = (...args) => execFileSync('git', args, { cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const src = 'src/ArquitecturaBaseMultitenant.';
+  const canal = `${src}Application/Modules/WhatsApp/Services/Canal.cs`;
+  const escribir = (ruta, texto) => { mkdirSync(join(raiz, dirname(ruta)), { recursive: true }); writeFileSync(join(raiz, ruta), texto); };
+  try {
+    git('init', '-q');
+    escribir(`${src}Application/Interfaces/Integrations/StructuredData/ICanal.cs`, 'public interface ICanal { }\n');
+    escribir(`${src}Domain/Common/ITenantOwned.cs`, 'public interface ITenantOwned { }\n');
+    escribir(canal, 'public sealed class Canal(\n    IReloj reloj) : ICanal, ITenantOwned\n{\n}\n');
+    escribir(`${src}Application/Modules/Forms/Services/Publicar.cs`, 'public sealed class Publicar(ICanal canal, ITenantOwned dato)\n{\n}\n');
+    // Cumplirlo o registrarlo no es usarlo.
+    escribir(`${src}Application/Modules/Assistant/Otro.cs`, 'public sealed class Otro : ICanal { } // ICanal\n');
+    escribir(`${src}Infrastructure/Modules/Integrations/Modulo.cs`, 'internal static class Modulo { void M() => s.AddScoped<ICanal, Canal>(); }\n');
+    git('add', '.');
+    const vacio = git('hash-object', '-t', 'tree', '-w', '--stdin').trim();
+
+    const cambios = cambiosDesde(raiz, vacio, fotoDe(raiz));
+
+    assert.deepEqual(cambios.filter((c) => c.usan).map((c) => [c.ruta, c.usan]), [
+      [`${src}Application/Modules/Assistant/Otro.cs`, [{ area: 'Modules.Forms', contrato: 'ICanal' }]],
+      [canal, [{ area: 'Modules.Forms', contrato: 'ICanal' }]],
+    ]);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
 });
 
 test('repite solas las clases que fallaron, si son pocas', () => {

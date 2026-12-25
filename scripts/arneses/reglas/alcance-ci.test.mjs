@@ -125,8 +125,11 @@ test('el CI usa esta decisión en todos los trabajos', () => {
   assert.match(ci, /  workflow_dispatch:\n/);
   assert.match(ci, /include: \$\{\{ fromJSON\(needs\.alcance\.outputs\.partes\) \}\}/);
   assert.match(ci, /needs: \[alcance, formato, compilar, arquitectura, integracion\]\n    if: always\(\)/);
-  assert.match(ci, /TRABAJOS: \$\{\{ toJSON\(needs\) \}\}\n        run: node scripts\/tocado\/final\.mjs/);
-  assert.match(ci, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(ci, /PARTES: \$\{\{ needs\.alcance\.outputs\.cuantas \}\}[\s\S]*?INTEGRACION: \$\{\{ needs\.integracion\.result \}\}\n        run: node scripts\/tocado\/final\.mjs/);
+  // La lista de pruebas no entra en una variable de entorno, así que nadie pasa todos los datos de los trabajos juntos.
+  assert.doesNotMatch(ci, /toJSON\(needs\)/);
+  // Un PR sobre la rama de otro PR probó solo su parte: no puede dar por probado lo que llega a main.
+  assert.match(ci, /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(ci, /name: verificado-\$\{\{ needs\.alcance\.outputs\.arbol \}\}/);
   // Cada trabajo que puede fallar explica cómo repetirlo en la PC.
   assert.equal(ci.match(/run: node scripts\/tocado\/reproducir\.mjs/g).length, 4);

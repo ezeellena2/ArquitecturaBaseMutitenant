@@ -22,10 +22,10 @@ Parte de la [arquitectura del backend](backend.md). El módulo quitable de Whats
 |---|---|
 | Un PR | formato de los `.cs` tocados, compilación, tests rápidos, contrato, reglas y las clases de integración elegidas. Un push nuevo corta la corrida vieja del PR |
 | Un PR solo del manual, sobre un `main` en verde | reglas, dependencias y el sitio |
-| Una subida a `main` | nada más si ese contenido ya pasó en su PR (compara el árbol de git, y el resumen enlaza esa corrida). Si no, la misma selección contra el commit anterior o, con `main` en rojo, contra el último verde |
+| Una subida a `main` | nada más si ese contenido ya pasó en su PR contra `main` (compara el árbol de git, y el resumen enlaza esa corrida); un PR que sale de otro PR no cuenta. Si no, la misma selección contra el commit anterior o, con `main` en rojo, contra el último verde |
 | De noche, si `main` cambió, y a mano con `gh workflow run ci.yml` | todo, con la cobertura |
 
-**Cómo se eligen las clases de integración** ([`scripts/tocado/`](../../scripts/tocado/destinos.mjs)): la carpeta de cada archivo dice su área o módulo, y se suman las clases que nombran los tipos cambiados y las que corren siempre (aislamiento, permisos, rutas, arranque y modelo). Una migración suma todas las de migraciones. Lo que usan todas las áreas (guardado, tenant, permisos, puertos entre módulos) corre un conjunto representativo. Los paquetes, los proyectos y la base de las pruebas corren todo. Las clases se reparten en trabajos de unos 3 minutos según `Support/api-test-durations.json`.
+**Cómo se eligen las clases de integración** ([`scripts/tocado/`](../../scripts/tocado/destinos.mjs)): la carpeta de cada archivo dice su área o módulo, y se suman las clases que nombran los tipos cambiados y las que corren siempre (aislamiento, permisos, rutas, arranque y modelo). Si un archivo de un módulo cumple un contrato del núcleo que usa otro módulo, corren también las de ese otro. Una migración suma todas las de migraciones. Lo que usan todas las áreas (guardado, tenant, permisos, puertos entre módulos) corre un conjunto representativo. Los paquetes, los proyectos y la base de las pruebas corren todo. Las clases se reparten en trabajos de unos 3 minutos según `Support/api-test-durations.json`.
 
 | Trabajo | Qué hace |
 |---|---|

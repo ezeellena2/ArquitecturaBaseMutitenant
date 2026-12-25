@@ -116,6 +116,12 @@ export function destinoDe(ruta) {
   return destinoDeProducto(ruta);
 }
 
+/** El módulo de un archivo de src, o undefined si es del núcleo. */
+export function moduloDe(ruta) {
+  const [, proyecto = '', carpeta, modulo] = ruta.split('/');
+  return carpeta === 'Modules' ? modulo : proyecto.endsWith('.Domain') && MODULOS.includes(carpeta) ? carpeta : undefined;
+}
+
 function destinoDeProducto(ruta) {
   const [, proyecto, ...resto] = ruta.split('/');
   const capa = proyecto.split('.').at(-1);
@@ -125,7 +131,7 @@ function destinoDeProducto(ruta) {
   if (!resto.length) return comun; // Program, DependencyInjection y appsettings.
   if (resto.join('/').startsWith('Persistence/Migrations')) return { areas: [], migracion: true, motivo: 'es una migración' };
 
-  const modulo = resto[0] === 'Modules' ? resto[1] : capa === 'Domain' && MODULOS.includes(resto[0]) ? resto[0] : undefined;
+  const modulo = moduloDe(ruta);
   if (modulo) return MODULOS.includes(modulo) ? tema([`Modules.${modulo}`], `módulo ${modulo}`) : desconocida(ruta);
 
   if (PLANAS.test(`/${resto.join('/')}`)) {

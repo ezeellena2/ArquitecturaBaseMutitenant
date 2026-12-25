@@ -34,6 +34,7 @@ jobs:
       arbol: ${{ steps.cambio.outputs.arbol }}
       formato: ${{ steps.cambio.outputs.formato }}
       partes: ${{ steps.cambio.outputs.partes }}
+      cuantas: ${{ steps.cambio.outputs.cuantas }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -382,12 +383,21 @@ jobs:
 
       - name: Confirmar que pasaron todos los trabajos
         env:
-          TRABAJOS: ${{ toJSON(needs) }}
+          TIPO: ${{ needs.alcance.outputs.tipo }}
+          CON_FORMATO: ${{ needs.alcance.outputs.formato != 'nada' }}
+          PARTES: ${{ needs.alcance.outputs.cuantas }}
+          ARBOL: ${{ needs.alcance.outputs.arbol }}
+          ALCANCE: ${{ needs.alcance.result }}
+          FORMATO: ${{ needs.formato.result }}
+          COMPILAR: ${{ needs.compilar.result }}
+          ARQUITECTURA: ${{ needs.arquitectura.result }}
+          INTEGRACION: ${{ needs.integracion.result }}
         run: node scripts/tocado/final.mjs "$RUNNER_TEMP/verificado.json"
 
-      # Con esto, integrar el PR no repite nada si main queda con este mismo contenido. Nunca desde un fork.
+      # Con esto, integrar el PR no repite nada si main queda con este mismo contenido. Nunca desde un fork, ni desde un PR
+      # que sale de otro PR: ese probó solo su parte, no lo que le falta a main.
       - name: Anotar el contenido verificado
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
         # Si no se puede anotar, main lo vuelve a probar.
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

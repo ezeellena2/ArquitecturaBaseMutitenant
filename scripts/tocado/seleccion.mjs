@@ -12,7 +12,7 @@ export const SEGUNDOS_SIN_MEDIR = 14;
 const MINIMO_EN_LA_PC = 2;
 
 // Qué tan cerca está una clase del cambio. En la PC se corre desde la más cercana hasta llenar el tiempo.
-export const CERCANIA = { cambiada: 0, nombra: 1, parecida: 2, siempre: 3, area: 4, comun: 5 };
+export const CERCANIA = { cambiada: 0, nombra: 1, parecida: 2, siempre: 3, area: 4, usa: 5, comun: 6 };
 
 const RAIZ = /^I?([A-Z]\w+?)(?:Service|Repository|Reader|Controller|Validator|Configuration|Contracts?|Errors|Request|Response|Options|Job|Module|Source|Store|Handler|Models?)?$/;
 
@@ -36,7 +36,8 @@ export function dependientesDe(ruta, { clases, apoyos }) {
 }
 
 /**
- * @param cambios [{ ruta, tipos }] con los tipos que declara cada archivo de C#, también los borrados.
+ * @param cambios [{ ruta, tipos, usan }] los de cambiosDesde: los tipos que declara cada archivo de C#, también los
+ * borrados, y las áreas que usan los contratos que cumple.
  * @returns { todo, motivoTodo, clases: Map(nombre → { cercania, motivo }), destinos }
  */
 export function seleccionar(cambios, indice, duraciones) {
@@ -51,7 +52,7 @@ export function seleccionar(cambios, indice, duraciones) {
   let motivoTodo = completo && `${completo.ruta}: ${completo.destino.motivo}`;
   let producto = false;
 
-  for (const { ruta, tipos = [], destino } of destinos) {
+  for (const { ruta, tipos = [], usan: areasQueUsan = [], destino } of destinos) {
     const nombre = ruta.slice(ruta.lastIndexOf('/') + 1);
     if (destino.prueba) {
       producto = true;
@@ -80,6 +81,7 @@ export function seleccionar(cambios, indice, duraciones) {
       elegirDonde((n) => n.split('.').at(-1).startsWith(raiz) && destino.areas.some((a) => enArea(n, a)), CERCANIA.parecida, `prueba ${raiz}`);
     }
     for (const area of destino.areas) elegirDonde((n) => enArea(n, area), CERCANIA.area, area);
+    for (const { area, contrato } of areasQueUsan) elegirDonde((n) => enArea(n, area) && !/Migration\w*Tests$/.test(n), CERCANIA.usa, `${area} usa ${contrato}`);
     if (destino.migracion) elegirDonde((n) => MIGRACION.test(n), CERCANIA.area, 'migraciones');
     if (destino.comun) {
       elegirDonde((n) => COMUN.some((c) => enArea(n, c)) && !(/Migration\w*Tests$/.test(n)), CERCANIA.comun, 'cambio común');

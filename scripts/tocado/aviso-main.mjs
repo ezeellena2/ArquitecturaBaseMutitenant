@@ -31,13 +31,19 @@ export async function avisoAbierto(api) {
 /**
  * Qué hacer con el aviso.
  * @param aviso el abierto, o null.
- * @param corrida { verde, tipo, base, sha, ultimo, enlace } donde `ultimo` es la punta actual de main.
+ * @param corrida { verde, tipo, base, sha, ultimo, enlace, desde } donde `ultimo` es la punta actual de main y `desde`, la
+ * más vieja entre la base del aviso y la de esta corrida (null si no se pudo saber).
  */
-export function decidirAviso(aviso, { verde, tipo, base, sha, ultimo, enlace }) {
+export function decidirAviso(aviso, { verde, tipo, base, sha, ultimo, enlace, desde = base }) {
   const corto = sha.slice(0, 9);
   if (!verde) {
     const completo = tipo === 'completo';
-    const estado = { base: aviso?.base ?? (completo || !SHA.test(base ?? '') ? null : base), completo: Boolean(aviso?.completo) || completo || !SHA.test(base ?? '') };
+    // Dos subidas que fallan pueden terminar en cualquier orden: vale la base más vieja, o se escaparía lo de la primera.
+    const conBase = !completo && SHA.test(base ?? '');
+    const estado = {
+      base: conBase ? desde : aviso?.base ?? null,
+      completo: Boolean(aviso?.completo) || !conBase || !desde,
+    };
     const texto = [
       `${completo ? 'La pasada completa' : 'El CI'} de main falló en ${corto}: ${enlace}`,
       '',
@@ -62,9 +68,23 @@ export function decidirAviso(aviso, { verde, tipo, base, sha, ultimo, enlace }) 
   };
 }
 
+/** De dos commits de main, el que vino antes; null si no se puede saber. */
+async function elDeAntes(api, uno, otro) {
+  if (uno === otro) return uno;
+  try {
+    const { status } = await api(`compare/${uno}...${otro}`);
+    return { ahead: uno, behind: otro }[status] ?? null;
+  } catch (e) {
+    console.error(`No se pudo comparar ${uno.slice(0, 9)} con ${otro.slice(0, 9)}: ${e.message}`);
+    return null;
+  }
+}
+
 export async function avisar(api, corrida) {
   const [aviso, punta] = await Promise.all([avisoAbierto(api), api('commits/main')]);
-  const d = decidirAviso(aviso, { ...corrida, ultimo: punta.sha });
+  const comparar = !corrida.verde && corrida.tipo !== 'completo' && aviso?.base && SHA.test(corrida.base ?? '');
+  const desde = comparar ? await elDeAntes(api, aviso.base, corrida.base) : corrida.base;
+  const d = decidirAviso(aviso, { ...corrida, ultimo: punta.sha, desde });
   if (d.accion === 'abrir') await api('issues', { metodo: 'POST', cuerpo: { title: TITULO, body: d.cuerpo } });
   if (d.comentario) await api(`issues/${aviso.numero}/comments`, { metodo: 'POST', cuerpo: { body: d.comentario } });
   if (d.accion === 'actualizar') await api(`issues/${aviso.numero}`, { metodo: 'PATCH', cuerpo: { body: d.cuerpo } });

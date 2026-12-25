@@ -13,6 +13,40 @@ export function tiposDe(texto) {
   return [...new Set([...texto.matchAll(TIPO)].map(([, nombre]) => nombre))];
 }
 
+const sinComentarios = (texto) => texto.replace(/\/\/.*/g, '');
+
+/** Dónde empieza y termina la lista de lo que hereda o cumple cada tipo, salteando su constructor. */
+function herencias(texto) {
+  const tramos = [];
+  for (const m of texto.matchAll(TIPO)) {
+    let hondo = 0;
+    for (let i = m.index + m[0].length; i < texto.length; i++) {
+      if ('(<['.includes(texto[i])) hondo++;
+      else if (')>]'.includes(texto[i])) hondo--;
+      else if (!hondo && '{;'.includes(texto[i])) break;
+      else if (!hondo && texto[i] === ':') {
+        const largo = texto.slice(i).search(/[{;]|\bwhere\b/);
+        tramos.push([i, largo < 0 ? texto.length : i + largo]);
+        break;
+      }
+    }
+  }
+  return tramos;
+}
+
+/** Las interfaces que cumple un archivo. Las genéricas no: cada módulo las usa con sus propios tipos. */
+export function contratosDe(texto) {
+  const limpio = sinComentarios(texto);
+  return [...new Set(herencias(limpio).flatMap(([desde, hasta]) => limpio.slice(desde, hasta).match(/\bI[A-Z]\w+\b(?!\s*<)/g) ?? []))];
+}
+
+/** Si un archivo pide ese contrato para usarlo; cumplirlo o registrarlo no cuenta. */
+export function usaContrato(texto, contrato) {
+  let limpio = sinComentarios(texto);
+  for (const [desde, hasta] of herencias(limpio).reverse()) limpio = limpio.slice(0, desde) + limpio.slice(hasta);
+  return new RegExp(`\\b${contrato}\\b`).test(limpio.replace(/\b(?:(?:Try)?Add\w*|ServiceDescriptor\.\w+)\s*<[^>]*>/g, ''));
+}
+
 function archivosDe(carpeta) {
   return readdirSync(carpeta, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith('.cs'))

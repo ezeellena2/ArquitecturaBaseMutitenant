@@ -14,10 +14,42 @@ test('un rojo al subir abre el aviso y guarda el último verde', () => {
   assert.deepEqual(estadoDe(d.cuerpo), { base: sha('a'), completo: false });
 });
 
-test('otro rojo conserva el primer verde', () => {
-  const d = decidirAviso(aviso({ base: sha('a'), completo: false }), { ...corrida, base: sha('c') });
-  assert.equal(d.accion, 'actualizar');
-  assert.deepEqual(estadoDe(d.cuerpo), { base: sha('a'), completo: false });
+// main: X (verde) ← A ← B ← C. Como X = a, A = b y B = c, la base de A es a y la de B es b.
+const conApi = async (abierto, corridas, compare) => {
+  let cuerpo = abierto;
+  const orden = 'abcd';
+  const api = async (ruta, opciones) => {
+    if (ruta.startsWith('issues?')) return cuerpo ? [{ number: 9, title: TITULO, user: { login: 'github-actions[bot]' }, body: cuerpo }] : [];
+    if (ruta.startsWith('compare/')) {
+      const [uno, otro] = ruta.slice(8).split('...').map((s) => orden.indexOf(s[0]));
+      return compare ? compare() : { status: otro > uno ? 'ahead' : 'behind' };
+    }
+    if (opciones?.cuerpo?.body && !ruta.endsWith('/comments')) cuerpo = opciones.cuerpo.body;
+    return { sha: sha('d') };
+  };
+  let accion;
+  for (const c of corridas) accion = await avisar(api, { ...corrida, ...c });
+  return { accion, estado: estadoDe(cuerpo) };
+};
+const fallaA = { base: sha('a'), sha: sha('b') };
+const fallaB = { base: sha('b'), sha: sha('c') };
+
+test('si fallan dos subidas, guarda la base más vieja aunque la segunda termine antes', async () => {
+  for (const orden of [[fallaA, fallaB], [fallaB, fallaA]]) {
+    assert.deepEqual((await conApi(null, orden)).estado, { base: sha('a'), completo: false });
+  }
+  // C arregló solo lo de B y probó desde A: no alcanza para cerrar.
+  const verde = { verde: true, base: sha('b'), sha: sha('d') };
+  assert.equal((await conApi(null, [fallaB, fallaA, verde])).accion, 'nada');
+  assert.equal((await conApi(null, [fallaB, fallaA, { ...verde, base: sha('a') }])).accion, 'cerrar');
+});
+
+test('si no se sabe cuál base es más vieja, pide una pasada completa', async () => {
+  for (const compare of [() => ({ status: 'diverged' }), () => { throw new Error('GitHub respondió 500'); }]) {
+    assert.deepEqual((await conApi(null, [fallaB, fallaA], compare)).estado, { base: null, completo: true });
+  }
+  // Una pasada completa en rojo no toca la base que ya estaba.
+  assert.deepEqual((await conApi(null, [fallaA, { tipo: 'completo', base: '' }])).estado, { base: sha('a'), completo: true });
 });
 
 test('un verde cierra el aviso solo si volvió a probar desde el último verde y es la punta de main', () => {
@@ -58,24 +90,26 @@ test('el aviso se escribe con una sola incidencia abierta por el CI', async () =
   assert.deepEqual(pedidos.slice(2), [['POST', 'issues/9/comments'], ['PATCH', 'issues/9']]);
 });
 
-const trabajos = (outputs, formato, compilar, integracion) => ({ alcance: { result: 'success', outputs }, formato: { result: formato }, compilar: { result: compilar }, arquitectura: { result: compilar }, integracion: { result: integracion } });
+const elegido = (tipo, conFormato = 'true', partes = '0') => ({ tipo, conFormato, partes });
+const salio = (formato, compilar, integracion, resto = {}) => ({ alcance: 'success', formato, compilar, arquitectura: compilar, integracion, ...resto });
 
 test('el control final acepta un trabajo salteado solo si se eligió saltearlo', () => {
-  const partes = '[{"parte":1}]';
-  assert.deepEqual(problemasDe(trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'success', 'success')), []);
-  assert.deepEqual(problemasDe(trabajos({ tipo: 'cambio', formato: 'nada', partes: '[]' }, 'skipped', 'success', 'skipped')), []);
-  assert.deepEqual(problemasDe(trabajos({ tipo: 'repetido' }, 'skipped', 'skipped', 'skipped')), []);
-  for (const malo of [
-    trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'success', 'skipped'),
-    trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'success', 'failure'),
-    trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'cancelled', 'success'),
-    trabajos({ tipo: 'completo', formato: '', partes: '[]' }, 'success', 'success', 'skipped'),
-    trabajos({ tipo: 'cambio', formato: 'a.cs', partes: '[roto' }, 'success', 'success', 'skipped'),
-    trabajos({ tipo: '' }, 'skipped', 'skipped', 'skipped'),
-    { ...trabajos({ tipo: 'cambio', formato: 'a.cs', partes }, 'success', 'success', 'success'), arquitectura: { result: 'failure' } },
-    { ...trabajos({ tipo: 'repetido' }, 'skipped', 'skipped', 'skipped'), alcance: { result: 'failure', outputs: {} } },
-  ]) assert.ok(problemasDe(malo).length > 0, JSON.stringify(malo));
-  assert.equal(esperadoDe({ tipo: 'otro', partes: [] }), null);
+  const conTodo = elegido('cambio', 'true', '1');
+  assert.deepEqual(problemasDe(conTodo, salio('success', 'success', 'success')), []);
+  assert.deepEqual(problemasDe(elegido('cambio', 'false'), salio('skipped', 'success', 'skipped')), []);
+  assert.deepEqual(problemasDe(elegido('repetido'), salio('skipped', 'skipped', 'skipped')), []);
+  for (const [que, como] of [
+    [conTodo, salio('success', 'success', 'skipped')],
+    [conTodo, salio('success', 'success', 'failure')],
+    [conTodo, salio('success', 'cancelled', 'success')],
+    [conTodo, salio('success', 'success', 'success', { arquitectura: 'failure' })],
+    [elegido('completo'), salio('success', 'success', 'skipped')],
+    [elegido('cambio', 'true', ''), salio('success', 'success', 'skipped')],
+    [elegido('cambio', '', '1'), salio('skipped', 'success', 'success')],
+    [elegido(''), salio('skipped', 'skipped', 'skipped')],
+    [elegido('repetido'), salio('skipped', 'skipped', 'skipped', { alcance: 'failure' })],
+  ]) assert.ok(problemasDe(que, como).length > 0, JSON.stringify([que, como]));
+  assert.equal(esperadoDe(elegido('otro')), null);
 });
 
 const informe = `<assembly><test name="x" type="ArquitecturaBaseMultitenant.Api.IntegrationTests.Legal.LegalCacheTests" method="Uno" time="1" result="Fail"><failure><message><![CDATA[Assert.Equal() Failure

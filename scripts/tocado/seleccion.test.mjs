@@ -45,6 +45,13 @@ test('un área corre sus clases, las que nombran el tipo cambiado y las que corr
   assert.equal(s.todo, false);
 });
 
+test('quien cumple un contrato de otro módulo suma las clases de ese módulo, después de las propias', () => {
+  const s = elegidas([{ ruta: `${src}Application/Modules/WhatsApp/Canal.cs`, tipos: ['Canal'], usan: [{ area: 'Modules.Forms', contrato: 'ICanal' }] }]);
+
+  assert.deepEqual(s.clases.get('Modules.Forms.FormTests'), { cercania: CERCANIA.usa, motivo: 'Modules.Forms usa ICanal' });
+  assert.ok(!nombres(s).includes('Modules.Forms.FormsMigrationTests'));
+});
+
 test('una migración suma las pruebas de migraciones y el modelo contra el snapshot', () => {
   const s = elegidas([{ ruta: `${src}Infrastructure/Persistence/Migrations/X.cs` }]);
 
@@ -107,6 +114,8 @@ test('corriendo todo, cada clase está en un solo trabajo y el último corre lo 
   const partes = armarPartes([...real.clases.keys()], duraciones, real, { todo: true });
 
   assert.ok(partes.length <= MAXIMO_DE_PARTES);
+  // Cada trabajo recibe sus filtros en una variable de entorno, y Linux la corta en 131.072 bytes. Antes de llegar, avisa.
+  assert.ok(Math.max(...partes.map((p) => Buffer.byteLength(p.filtros))) < 100_000, 'Los filtros de un trabajo ya casi no entran en una variable de entorno: pasalos por un archivo');
   assert.deepEqual(partes.map((p) => p.parte), partes.map((_, i) => i + 1));
   const [opcion, ...excluidas] = lineas(partes.at(-1));
   assert.equal(opcion, '--filter-not-class');
