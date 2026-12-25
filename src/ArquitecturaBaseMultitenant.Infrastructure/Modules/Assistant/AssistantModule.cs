@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Speech;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -23,6 +24,13 @@ public static class AssistantModule
 {
     /// <summary>La cola dedicada de los turnos (KAN-426): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
     internal const string TurnQueue = "assistant";
+
+    /// <summary>
+    /// El tope del transporte queda por encima de lo que se elige en Funcionamiento: con los 100 s de .NET, una espera mayor
+    /// se cortaba antes. Cada llamada corta con la espera del proveedor; la transcripción, con el plazo de su turno.
+    /// </summary>
+    internal static readonly TimeSpan ProviderCeiling = TimeSpan.FromSeconds(AssistantOperationPolicy.MaxProviderTimeoutSeconds + 10);
+    internal static readonly TimeSpan SpeechCeiling = TimeSpan.FromSeconds(AssistantOperationPolicy.MaxTurnTimeoutSeconds + 10);
 
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
     {
@@ -72,8 +80,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantFinanceReader, AssistantFinanceReader>();
         services.AddScoped<IAssistantUsageReader, AssistantUsageReader>();
         services.AddSingleton<IAssistantProviderCatalog, AssistantProviderCatalog>();
-        services.AddScoped<AssistantKeyProtector>();
-        services.AddScoped<IAssistantKeyProtector>(provider => provider.GetRequiredService<AssistantKeyProtector>());
+        AddProviderKeys(services);
         // 0064 §11: el anillo y su control; una copia que no coincide no queda lista («ai-keyring») ni toma turnos, y con
         // IKeyRingReadiness tampoco toma nada de la cola de salida ni de las de los canales.
         services.AddScoped<IAiKeyRingControlRepository, AiKeyRingControlRepository>();
@@ -81,20 +88,7 @@ public static class AssistantModule
         services.AddSingleton<AiKeyRingReadiness>();
         services.AddSingleton<IKeyRingReadiness>(provider => provider.GetRequiredService<AiKeyRingReadiness>());
         services.AddHealthChecks().AddCheck<AiKeyRingHealthCheck>(AiKeyRingHealthCheck.Name);
-        // E9 + ADR 0077 §4: transporte nombrado de Anthropic sin reintentos globales, sin redirecciones ni loggers HTTP.
-        // 0064 §7 (B13): 10 s para conectarse; vencidos, no se mandó nada y la falla es no disponible.
-        services.AddExternalHttpClient(
-                AnthropicChatClientBuilder.TransportName,
-                ExternalHttpProfile.ProviderApi,
-                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
-            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
-        services.AddScoped<AnthropicChatClientBuilder>();
-        services.AddScoped<IChatClientFactory, AnthropicChatClientFactory>();
-        services.AddOptions<AssistantSpeechOptions>().BindConfiguration(AssistantSpeechOptions.SectionName);
-        services.AddExternalHttpClient(OpenAiSpeechClient.TransportName, ExternalHttpProfile.ProviderApi,
-                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
-            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
-        services.AddScoped<IAssistantSpeechClient, OpenAiSpeechClient>();
+        AddProviderTransports(services);
         services.AddScoped<IModuleDataSeedContributor, AssistantSpeechModelSeed>();
         services.AddScoped<IAssistantAttachmentRepository, AssistantAttachmentRepository>();
         services.AddScoped<IAssistantAudioRepository, AssistantAudioRepository>();
@@ -112,12 +106,40 @@ public static class AssistantModule
         return services;
     }
 
+    private static void AddProviderTransports(IServiceCollection services)
+    {
+        // E9 + ADR 0077 §4: transporte nombrado de Anthropic sin reintentos globales, sin redirecciones ni loggers HTTP.
+        // 0064 §7 (B13): 10 s para conectarse; vencidos, no se mandó nada y la falla es no disponible.
+        services.AddExternalHttpClient(
+                AnthropicChatClientBuilder.TransportName,
+                ExternalHttpProfile.ProviderApi,
+                client => client.Timeout = ProviderCeiling,
+                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
+            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
+        services.AddScoped<AnthropicChatClientBuilder>();
+        services.AddScoped<IChatClientFactory, AnthropicChatClientFactory>();
+        services.AddOptions<AssistantSpeechOptions>().BindConfiguration(AssistantSpeechOptions.SectionName);
+        services.AddExternalHttpClient(OpenAiSpeechClient.TransportName, ExternalHttpProfile.ProviderApi,
+                client => client.Timeout = SpeechCeiling,
+                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
+            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
+        services.AddScoped<IAssistantSpeechClient, OpenAiSpeechClient>();
+    }
+
     /// <summary>Un solo lector de la configuración de Plataforma, visto por cada puerto que la lee.</summary>
     private static void AddSettingsReaders(IServiceCollection services)
     {
+        services.AddScoped<IAssistantOperationsReader, AssistantOperationsReader>();
         services.AddScoped<AssistantSettingsReader>();
         services.AddScoped<IAssistantSettingsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
         services.AddScoped<IAssistantAgentLimitsReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
         services.AddScoped<IAssistantTurnPlacesReader>(provider => provider.GetRequiredService<AssistantSettingsReader>());
+    }
+
+    private static void AddProviderKeys(IServiceCollection services)
+    {
+        services.AddScoped<AssistantKeyProtector>();
+        services.AddScoped<IAssistantKeyProtector>(provider => provider.GetRequiredService<AssistantKeyProtector>());
+        services.AddScoped<IAssistantSpeechKeyProtector>(provider => provider.GetRequiredService<AssistantKeyProtector>());
     }
 }

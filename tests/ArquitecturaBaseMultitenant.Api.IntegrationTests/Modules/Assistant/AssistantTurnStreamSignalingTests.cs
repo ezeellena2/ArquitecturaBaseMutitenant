@@ -4,9 +4,11 @@ using System.Diagnostics;
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using StackExchange.Redis;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -30,7 +32,7 @@ public sealed class AssistantTurnStreamSignalingTests
             access: "business",
             workerEnabled: false,
             databaseObserver: sqlObserver,
-            configure: builder => builder.UseSetting("Assistant:StreamHeartbeatInterval", "00:00:01"));
+            configure: builder => builder.ConfigureServices(services => services.PostConfigure<AssistantOptions>(options => options.StreamHeartbeatInterval = TimeSpan.FromSeconds(1))));
         await using var workerReplica = session.Replica();
         using var _ = workerReplica.CreateClient();
 
@@ -169,7 +171,7 @@ public sealed class AssistantTurnStreamSignalingTests
     {
         static void ConfigureDeadRedis(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
         {
-            builder.UseSetting("Assistant:StreamHeartbeatInterval", "00:00:03");
+            builder.ConfigureServices(services => services.PostConfigure<AssistantOptions>(options => options.StreamHeartbeatInterval = TimeSpan.FromSeconds(3)));
             builder.UseSetting("ConnectionStrings:cache", DeadRedis);
             builder.UseSetting("Cache:ConnectTimeoutMilliseconds", "100");
             builder.UseSetting("Cache:OperationTimeoutMilliseconds", "50");

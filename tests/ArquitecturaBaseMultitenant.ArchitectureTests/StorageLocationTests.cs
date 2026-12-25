@@ -72,13 +72,14 @@ public sealed partial class StorageLocationTests
         Assert.True(transactions.Length > 300, $"Only {transactions.Length} transactions found.");
         Assert.True(functions.Count > 60, $"Only {functions.Count} database functions found.");
 
+        Crossing[] known = [.. Crossings()];
         var found = ForeignKeyCrossings(foreignKeys, located)
             .Concat(QueryCrossings(graph.Queries(typeof(ApplicationDbContext).Assembly), located))
             .Concat(FunctionCrossings(functions, located))
-            .Concat(TransactionCrossings(transactions, located))
+            .Concat(TransactionCrossings(transactions, located, known))
             .ToHashSet();
 
-        var issues = CrossingIssues(found, [.. Crossings()]);
+        var issues = CrossingIssues(found, known);
         Assert.True(issues.Count == 0, string.Join(Environment.NewLine, issues));
     }
 
@@ -161,9 +162,9 @@ public sealed partial class StorageLocationTests
         Assert.Equal(
             [
                 new Dependency(RowLock, "ProbeService.LockPriceAsync -> platform.Precios"),
-                new Dependency(Transaction, "ProbeService.WriteBothAsync"),
+                new Dependency(Transaction, "ProbeService.WriteBothAsync -> platform.Precios"),
             ],
-            TransactionCrossings(graph.Transactions(), SampleLocations).OrderBy(item => item.Name, StringComparer.Ordinal));
+            TransactionCrossings(graph.Transactions(), SampleLocations, []).OrderBy(item => item.Name, StringComparer.Ordinal));
 
         var functions = StorageGraph.Functions(
         [
@@ -191,15 +192,30 @@ public sealed partial class StorageLocationTests
     [Fact]
     public void The_control_only_lets_the_known_crossings_go_down()
     {
-        Dependency[] found = [new(ForeignKey, "tenant.A -> platform.Tenants"), new(ForeignKey, "tenant.B -> platform.Tenants"), new(Transaction, "Nuevo.Metodo")];
+        Dependency[] found =
+            [new(ForeignKey, "tenant.A -> platform.Tenants"), new(ForeignKey, "tenant.B -> platform.Tenants"), new(Transaction, "Nuevo.Metodo -> tenant.A")];
         Crossing[] known = [new(ForeignKey, "* -> platform.Tenants", "ancla"), new(Query, "Viejo -> platform.X", "otro")];
 
         var issues = CrossingIssues([.. found], known);
 
         Assert.Equal(2, issues.Count);
-        Assert.Contains(issues, issue => issue.StartsWith("transacción | Nuevo.Metodo: dependencia nueva", StringComparison.Ordinal));
+        Assert.Contains(issues, issue => issue.StartsWith("transacción | Nuevo.Metodo -> tenant.A: dependencia nueva", StringComparison.Ordinal));
         Assert.Contains(issues, issue => issue.StartsWith("consulta | Viejo -> platform.X: ya no cruza", StringComparison.Ordinal));
-        Assert.Empty(CrossingIssues([.. found], [known[0], new(Transaction, "Nuevo.Metodo", "corte")]));
+        Assert.Empty(CrossingIssues([.. found], [known[0], new(Transaction, "Nuevo.Metodo -> tenant.A", "corte")]));
+    }
+
+    // Anotar una operación mixta no la exime: cada tabla del lado que no manda va en su línea.
+    [Fact]
+    public void The_control_flags_another_table_in_a_transaction_that_was_already_known()
+    {
+        (string, IReadOnlySet<string>, IReadOnlySet<string>) operation =
+            ("Accesos.QuitarAsync", new HashSet<string> { "platform.Precios", "platform.PlatformPedidos", "tenant.Clientes" }, new HashSet<string>());
+        Crossing[] known = [new(Transaction, "Accesos.QuitarAsync -> platform.Precios", "corte")];
+
+        var issue = Assert.Single(CrossingIssues([.. TransactionCrossings([operation], SampleLocations, known)], known));
+
+        Assert.StartsWith("transacción | Accesos.QuitarAsync -> platform.PlatformPedidos: dependencia nueva", issue, StringComparison.Ordinal);
+        Assert.Equal([new Dependency(Transaction, "Accesos.QuitarAsync -> tenant.Clientes")], TransactionCrossings([operation], SampleLocations, []));
     }
 
     private static string InventoryPath => Path.Combine(SolutionRoot.FullPath, InventoryFile);
@@ -252,14 +268,15 @@ public sealed partial class StorageLocationTests
     // Escribir en las dos es una operación mixta. Escribir en una apoyándose en una fila bloqueada de la otra también depende de
     // que compartan la transacción, pero se corta distinto: la fila bloqueada se nombra.
     private static IEnumerable<Dependency> TransactionCrossings(
-        IEnumerable<(string Name, IReadOnlySet<string> Written, IReadOnlySet<string> Locked)> transactions, Dictionary<string, Location> located)
+        IEnumerable<(string Name, IReadOnlySet<string> Written, IReadOnlySet<string> Locked)> transactions, Dictionary<string, Location> located,
+        IReadOnlyCollection<Crossing> known)
     {
         foreach (var (name, written, locked) in transactions)
         {
             var (central, operational) = Sides(written, located);
-            if (central.Length > 0 && operational.Length > 0)
+            foreach (var table in central.Length > 0 && operational.Length > 0 ? Followed(name, central, operational, known) : [])
             {
-                yield return new Dependency(Transaction, name);
+                yield return new Dependency(Transaction, $"{name} -> {table}");
             }
 
             var (lockedCentral, lockedOperational) = Sides([.. written, .. locked], located);
@@ -269,6 +286,15 @@ public sealed partial class StorageLocationTests
                 yield return new Dependency(RowLock, $"{name} -> {table}");
             }
         }
+    }
+
+    // De una operación mixta se anotan las tablas del lado que no manda. Cuál es lo dice la lista; de una que no está, el que tiene
+    // menos tablas.
+    private static string[] Followed(string name, string[] central, string[] operational, IReadOnlyCollection<Crossing> known)
+    {
+        bool Listed(string[] side) => side.Any(table => known.Any(crossing => crossing.Kind == Transaction && crossing.Dependency == $"{name} -> {table}"));
+
+        return Listed(central) ? central : Listed(operational) || operational.Length < central.Length ? operational : central;
     }
 
     // Lo que a una consulta le queda en otra base: las tablas centrales, si también usa operativas; si no, las que están en las

@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Speech;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.AI;
@@ -54,6 +55,16 @@ public sealed class AssistantAnthropicTransportTests(ApiFactory factory)
 
         Assert.Equal(AssistantErrors.ProviderUnavailableCode, result.Error.Code);
         Assert.Single(provider.Keys);
+    }
+
+    [Theory]
+    [InlineData(AnthropicChatClientBuilder.TransportName, AssistantOperationPolicy.MaxProviderTimeoutSeconds)]
+    [InlineData(OpenAiSpeechClient.TransportName, AssistantOperationPolicy.MaxTurnTimeoutSeconds)]
+    public void The_transport_never_cuts_before_the_longest_wait_an_operator_can_choose(string transport, int longestSeconds)
+    {
+        using var client = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(transport);
+
+        Assert.True(client.Timeout > TimeSpan.FromSeconds(longestSeconds), $"{transport} stops after {client.Timeout}.");
     }
 
     private WebApplicationFactory<Program> Host(KeyRecorder provider) =>

@@ -214,7 +214,7 @@ internal sealed partial class AssistantContractContributor
                 mutable.Type = JsonSchemaType.Object;
                 mutable.AdditionalPropertiesAllowed = false;
             }
-            if (mutable.Properties?.TryGetValue("apiKey", out var secret) == true && secret is OpenApiSchema property) property.WriteOnly = true;
+            DescribeWriteOnlyKeys(mutable);
             if (mutable.Properties?.TryGetValue("version", out var version) == true && version is OpenApiSchema versionSchema) { versionSchema.Minimum = "0"; versionSchema.Maximum = "4294967295"; }
             if (name == "AssistantStreamHttpResponse")
             {
@@ -231,5 +231,11 @@ internal sealed partial class AssistantContractContributor
             problem.Properties["dailyResetAtUtc"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "date-time" };
             problem.Properties["monthlyResetAtUtc"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "date-time" };
         }
+    }
+
+    private static void DescribeWriteOnlyKeys(OpenApiSchema schema)
+    {
+        foreach (var name in new[] { "apiKey", "speechApiKey" })
+            if (schema.Properties?.TryGetValue(name, out var value) == true && value is OpenApiSchema secret) secret.WriteOnly = true;
     }
 }

@@ -62,6 +62,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/assistant/usage",
         "GET /api/platform/assistant/settings",
         "PUT /api/platform/assistant/settings",
+        "GET /api/platform/assistant/operations",
+        "PUT /api/platform/assistant/operations",
         "GET /api/platform/assistant/usage",
         "GET /api/platform/assistant/models",
         "POST /api/platform/assistant/models",

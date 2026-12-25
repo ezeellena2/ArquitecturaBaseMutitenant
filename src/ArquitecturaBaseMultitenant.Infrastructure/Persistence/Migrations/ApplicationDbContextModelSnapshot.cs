@@ -1138,12 +1138,22 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<byte[]>("EncryptedApiKey")
                         .HasColumnType("bytea");
 
+                    b.Property<byte[]>("EncryptedSpeechApiKey")
+                        .HasColumnType("bytea");
+
                     b.Property<bool>("HasKeyOverride")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasSpeechKeyOverride")
                         .HasColumnType("boolean");
 
                     b.Property<string>("MaskedKeySuffix")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("MaskedSpeechKeySuffix")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
 
                     b.Property<int>("MaxConcurrentPlatformKeyTurns")
                         .ValueGeneratedOnAdd()
@@ -1175,6 +1185,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Operations")
+                        .HasColumnType("jsonb");
 
                     b.Property<bool>("PersonalEnabled")
                         .HasColumnType("boolean");

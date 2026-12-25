@@ -41,8 +41,9 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         var admitted = await limits.ReserveAsync(new AssistantFinanceAdmission(turn.TurnId, binding, model.Binding.Mode, 0,
             model.Budget, place.TimeZoneId, model.Price, null, model.OffersAuthoring), ct);
         if (admitted.IsFailure) return admitted.Error;
+        var timeout = await signals.TurnTimeoutAsync(ct);
         var work = AssistantTurnWork.CreateChannel(turn.TurnId, binding, place.Culture, place.TimeZoneId, model.Binding.ModelId,
-            model.Binding.ProviderModelId, model.Binding.Effort.ToString(), admitted.Value.Funding, now, now.Add(options.Value.TurnTimeout),
+            model.Binding.ProviderModelId, model.Binding.Effort.ToString(), admitted.Value.Funding, now, now.Add(timeout),
             model.OffersAuthoring);
         var trace = turn.TraceParent ?? (Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity ? activity.Id : null);
         if (trace is { Length: AssistantTurnWork.TraceParentLength } && ActivityContext.TryParse(trace, null, out _))

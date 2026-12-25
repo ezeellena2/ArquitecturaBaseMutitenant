@@ -37,7 +37,7 @@ internal sealed class AnthropicAssistantChannelProvider(IAssistantSettingsReader
                 ? protector.UnprotectForChannel(material.Ciphertext, binding.Mode)
                 : !own && !material.HasOverride ? options.Value.Platform.ApiKey : null;
             return string.IsNullOrWhiteSpace(key) ? AssistantErrors.SettingsNotConfigured
-                : Result.Success(builder.Build(key, binding.ProviderModelId, binding.Effort, maxOutputTokens));
+                : Result.Success(await builder.BuildForCurrentPolicyAsync(key, binding.ProviderModelId, binding.Effort, maxOutputTokens, ct));
         }
         catch (CryptographicException) { return AssistantErrors.ProviderKeyUnreadable; }
     }

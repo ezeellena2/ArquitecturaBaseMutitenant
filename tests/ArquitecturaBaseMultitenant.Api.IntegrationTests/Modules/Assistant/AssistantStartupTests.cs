@@ -23,20 +23,29 @@ public sealed class AssistantStartupTests
     }
 
     [Fact]
-    public void A_lease_heartbeat_must_run_before_the_lease_expires()
+    public void Technical_timings_are_internal_and_external_configuration_cannot_override_them()
     {
-        var options = new AssistantOptions { LeaseHeartbeatInterval = TimeSpan.FromSeconds(45) };
-        var validator = new AssistantOptionsValidator(new EnvironmentStub());
-        Assert.True(validator.Validate(null, options).Failed);
-    }
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Assistant:LeaseDuration"] = "00:00:01",
+            ["Assistant:ReservationLeaseDuration"] = "00:00:00",
+            ["Assistant:LeaseHeartbeatInterval"] = "00:00:45",
+            ["Assistant:FinalizationTimeout"] = "00:00:01",
+            ["Assistant:StreamHeartbeatInterval"] = "00:00:01",
+            ["Assistant:UnconfirmedFileGrace"] = "00:00:01",
+        }).Build();
+        var options = new AssistantOptions();
+        configuration.GetSection(AssistantOptions.SectionName).Bind(options);
 
-    [Fact]
-    public void A_discovery_reservation_is_positive_and_never_outlasts_the_claimed_lease()
-    {
-        var validator = new AssistantOptionsValidator(new EnvironmentStub());
-        Assert.False(validator.Validate(null, new AssistantOptions()).Failed);
-        Assert.True(validator.Validate(null, new AssistantOptions { ReservationLeaseDuration = TimeSpan.Zero }).Failed);
-        Assert.True(validator.Validate(null, new AssistantOptions { ReservationLeaseDuration = TimeSpan.FromSeconds(46) }).Failed);
+        Assert.Equal(TimeSpan.FromSeconds(45), options.LeaseDuration);
+        Assert.Equal(TimeSpan.FromSeconds(10), options.ReservationLeaseDuration);
+        Assert.Equal(TimeSpan.FromSeconds(10), options.LeaseHeartbeatInterval);
+        Assert.Equal(TimeSpan.FromSeconds(15), options.FinalizationTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(15), options.StreamHeartbeatInterval);
+        Assert.Equal(TimeSpan.FromHours(24), options.UnconfirmedFileGrace);
+        Assert.True(options.LeaseHeartbeatInterval < options.LeaseDuration);
+        Assert.True(options.ReservationLeaseDuration <= options.LeaseDuration);
+        Assert.False(new AssistantOptionsValidator(new EnvironmentStub()).Validate(null, options).Failed);
     }
     [Theory]
     [InlineData("Production", false, false)]

@@ -18,6 +18,7 @@ public static class AssistantApiModule
         services.AddScoped<AssistantNewKeyRateLimitFilter>();
         // ADR 0064 §4: los lugares de las subidas, uno por copia, que toma AssistantUploadSlot antes de leer el cuerpo.
         services.AddSingleton<AssistantUploadLimiter>();
+        services.AddScoped<AssistantUploadRequestSettings>();
         // 0064 §11: la actividad de cada turno, hija de la traza de quien lo pidió.
         services.ConfigureOpenTelemetryTracerProvider(tracing =>
             tracing.AddSource(ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTracing.SourceName));

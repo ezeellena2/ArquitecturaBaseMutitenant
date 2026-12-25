@@ -1,7 +1,5 @@
-using Microsoft.Extensions.Options;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -22,7 +20,7 @@ internal sealed record AssistantTurnPreparation(ExecutionActor Actor, string Org
 }
 internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory actors, AssistantQuotaDayResolver days,
     IAssistantTurnRepository turns, AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy,
-    AssistantActionCatalog actions, IOptions<AssistantOptions> options, AssistantAuthoringAdmissionPolicy authoring)
+    AssistantActionCatalog actions, AssistantRuntimePolicy runtime, AssistantAuthoringAdmissionPolicy authoring)
 {
     internal async Task<Result<AssistantTurnPreparation>> BuildAsync(Guid? conversationId, CancellationToken ct)
     {
@@ -46,7 +44,8 @@ internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory act
         if (safe.IsFailure) return safe.Error;
         // Solo un turno nuevo (con su conversación) ofrece acciones; detener o subir un adjunto no las lee.
         IReadOnlyList<AssistantActionDefinition> offered = conversationId is null ? [] : await actions.ListAsync(null, ct);
-        return new AssistantTurnPreparation(actor.Value, zone, history, subjects, options.Value.TurnTimeout) { Actions = offered };
+        var timeout = await runtime.TurnTimeoutAsync(ct);
+        return new AssistantTurnPreparation(actor.Value, zone, history, subjects, timeout) { Actions = offered };
     }
 
     /// <summary>0068 §6: lo que sella el turno al aceptarlo, de lo preparado, solo lo calificado con su modelo.</summary>

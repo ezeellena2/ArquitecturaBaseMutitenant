@@ -57,7 +57,9 @@ En `appsettings` (o fijo en el código) queda solo lo secreto, lo que fija un pr
 | Copia global de la entrada de WhatsApp y sus estados de entrega (90 días) | fijo en `WhatsAppMessageRetentionService` | técnico: descarta un webhook repetido y une cada estado con su mensaje; nadie la ve, y el texto se borra al pasar a la organización |
 | Filas terminadas de la cola de salida (30 días) | fijo en `OutboxRetentionPolicy` | técnico: es una cola, no un historial; conserva la de una invitación pendiente |
 | Lote de la baja de cuentas y vigencia de la idempotencia | `AccountDeletion`, `Idempotency` | técnico |
-| Tiempos, concurrencia y subidas del asistente | `Assistant` | técnico y de costo; el cupo de cada organización va en su pantalla ([ADR 0064](../decisions/0064-reglas-de-toda-la-ia.md)) |
+| Reservas, renovaciones, cierre, latidos y gracia de adjuntos del asistente | valores internos | coordinación técnica; no se editan como variables de entorno |
+
+Los modelos por tarea, la clave y modelo de transcripción y los ajustes operativos de tiempo y subidas se administran en **Asistente → Configuración → Funcionamiento** de Plataforma. Se guardan con motivo y revisión, y se leen de la base sin reiniciar. Los respaldos `Assistant` y `Speech:OpenAI` anteriores sirven para compatibilidad mientras no haya configuración guardada. Cambiar de modelo exige que el catálogo y el adaptador soporten sus capacidades y su forma de facturación.
 
 Los valores de cada clave están en la [Referencia de configuración](referencia.md).
 

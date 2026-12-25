@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -12,13 +11,12 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed partial class AssistantSpeechTranscriber(IAssistantSpeechClient client, AssistantChannelContextResolver context,
     ITenantContext tenant, IAssistantModelReader models, ModuleLimitResolver limits, IAssistantChannelWorkLedgerService ledger,
-    IOptions<AssistantSpeechOptions> speech, IOptions<AssistantOptions> options, TimeProvider clock,
+    AssistantRuntimePolicy runtime, TimeProvider clock,
     ILogger<AssistantSpeechTranscriber> logger) : ISpeechTranscriber
 {
     public Task<Result<string>> TranscribeAsync(Stream audio, string mediaType, CancellationToken ct) =>
@@ -32,10 +30,11 @@ internal sealed partial class AssistantSpeechTranscriber(IAssistantSpeechClient 
     private async Task<Result<string>> ExecuteAsync(SpeechTranscriptionWork work, Stream audio, string mediaType, CancellationToken ct)
     {
         // La fila de trabajo comprueba de nuevo el módulo y la organización, incluso si el canal ya hizo el control.
-        if (string.IsNullOrWhiteSpace(speech.Value.ApiKey) || !client.CanTranscribe(mediaType) || await context.ReadAsync(ct) is not { } place)
+        var operational = await runtime.ReadAsync(ct);
+        if (!operational.HasSpeechKey || !client.CanTranscribe(mediaType) || await context.ReadAsync(ct) is not { } place)
             return ConversationAgentErrors.Unavailable;
         var price = (await models.ListAllAsync(ct)).SingleOrDefault(model =>
-            model.Provider == AssistantProvider.OpenAI && model.IsActive && model.ProviderModelId == speech.Value.Model);
+            model.Provider == AssistantProvider.OpenAI && model.IsActive && model.ProviderModelId == operational.SpeechModel);
         var budget = (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, tenant.RequiredTenantId, ct)).Amount;
         if (price?.Technical is null || budget is null) return ConversationAgentErrors.Unavailable;
 
@@ -65,7 +64,7 @@ internal sealed partial class AssistantSpeechTranscriber(IAssistantSpeechClient 
             response = new(null, null, AssistantErrors.ProviderUncertainCode);
         }
 
-        using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
+        using var finish = new CancellationTokenSource(runtime.Technical.FinalizationTimeout, clock);
         var succeeded = response.FailureCode is null && !string.IsNullOrWhiteSpace(response.Text);
         var finalized = await ledger.FinishAsync(turn, binding, response, succeeded, finish.Token);
         if (finalized.IsFailure) return ConversationAgentErrors.Uncertain;
