@@ -9,7 +9,7 @@ public static class StoredFileCleanupPolicy
 
     /// <summary>
     /// Cuántas veces vuelve el rescate sobre un archivo antes de dejarlo para revisar (unos cinco días con la espera).
-    /// La consulta del reclamo repite el número como literal.
+    /// Las consultas del reclamo y del descubrimiento repiten el número como literal.
     /// </summary>
     public const int MaxRescueAttempts = 10;
 

@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
@@ -244,7 +246,9 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var reader = services.GetRequiredService<IStoredFileCleanupReader>();
-        Assert.Equal([suspended.Id], await reader.ListOrganizationsWithReleasedFilesAsync(time.AddHours(-1), time, Ct));
+        var owners = await reader.FindReleasedFileOwnersAsync(time.AddHours(-1), time, Ct);
+        Assert.Equal([suspended.Id], owners.OrganizationIds);
+        Assert.True(owners.PlatformDue);
         await services.GetRequiredService<StoredFileSafetyNetJob>().RunAsync(Ct);
 
         Assert.Equal(time.AddHours(-24), store.CutoffUtc);
@@ -331,6 +335,49 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
     }
 
     [Fact]
+    public async Task The_rescue_opens_a_unit_of_work_only_for_the_owners_with_something_due()
+    {
+        // Base propia: lo que otras pruebas dejan liberado también vence.
+        await using var isolated = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await isolated.InitializeAsync();
+        var store = new TestStore();
+        var queue = new TestQueue();
+        var opened = new ConcurrentQueue<Guid?>();
+        await using var host = CreateHost(store, queue, isolated, services => ObservedUnitOfWork.Replace(services, opened));
+        var organization = NewOrganization("Con pendientes");
+        var quiet = NewOrganization("Sin pendientes");
+        var ids = await AddAsync(host.Services, organization, CreateFiles(store, organization.Id, 2));
+        await AddAsync(host.Services, quiet, CreateFiles(store, quiet.Id, 1));
+        var platformIds = await AddAsync(host.Services, null, CreateFiles(store, null, 2));
+        var time = (FakeTimeProvider)host.Services.GetRequiredService<TimeProvider>();
+
+        // Nada liberado, o liberado hace menos de una hora: no hay candidatos.
+        Assert.Empty(await OwnersAsync());
+        await MarkAsync(host.Services, organization.Id, [ids[0]], NowUtc(host.Services).AddMinutes(-30));
+        await MarkAsync(host.Services, null, [platformIds[0]], NowUtc(host.Services).AddMinutes(-30));
+        Assert.Empty(await OwnersAsync());
+        Assert.Empty(queue.Messages);
+
+        time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal([null, organization.Id], await OwnersAsync());
+        Assert.Equal([null, organization.Id], queue.Messages.Select(message => message.TenantId));
+
+        // Lo recién encolado espera. Solo uno de los dos dueños vuelve a tener algo vencido.
+        Assert.Empty(await OwnersAsync());
+        await MarkAsync(host.Services, organization.Id, [ids[1]], NowUtc(host.Services).AddHours(-2));
+        Assert.Equal([organization.Id], await OwnersAsync());
+        await MarkAsync(host.Services, null, [platformIds[1]], NowUtc(host.Services).AddHours(-2));
+        Assert.Equal([null], await OwnersAsync());
+
+        async Task<Guid?[]> OwnersAsync()
+        {
+            opened.Clear();
+            await RunSafetyNetAsync(host.Services);
+            return [.. opened.Distinct()];
+        }
+    }
+
+    [Fact]
     public async Task Reconciliation_clears_uploads_cut_halfway_after_a_day_and_keeps_recent_linked_and_foreign_ones()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -377,9 +424,9 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
     private static int Requeued(TestQueue queue, Guid tenantId) => queue.Messages.Count(message => message.TenantId == tenantId);
 
-    private WebApplicationFactory<Program> CreateHost<TStore>(TStore store, TestQueue queue)
-        where TStore : class, IFileStore, IFileStoreMaintenance =>
-        fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+    private WebApplicationFactory<Program> CreateHost<TStore>(TStore store, TestQueue queue, ApiFactory? factory = null,
+        Action<IServiceCollection>? configure = null) where TStore : class, IFileStore, IFileStoreMaintenance =>
+        (factory ?? fixture.Factory).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IFileStore>();
             services.RemoveAll<IFileStoreMaintenance>();
@@ -389,6 +436,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
             services.AddSingleton<IFileStoreMaintenance>(store);
             services.AddSingleton<IMessageQueue>(queue);
             services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 18, 0, 0, TimeSpan.Zero)));
+            configure?.Invoke(services);
         }));
 
     private static Tenant NewOrganization(string name)
@@ -555,6 +603,21 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         {
             Assert.Equal(FileJournal.Category, category);
             return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Anota quién abre cada unidad de trabajo: la organización activa, o nadie en Plataforma.</summary>
+    private sealed class ObservedUnitOfWork(IUnitOfWork inner, ITenantContext tenant, ConcurrentQueue<Guid?> opened) : IUnitOfWork
+    {
+        public static void Replace(IServiceCollection services, ConcurrentQueue<Guid?> opened) =>
+            services.Replace(ServiceDescriptor.Scoped<IUnitOfWork>(provider => new ObservedUnitOfWork(
+                ActivatorUtilities.CreateInstance<UnitOfWork>(provider), provider.GetRequiredService<ITenantContext>(), opened)));
+
+        public Task<TResult> ExecuteInTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> work, CommitPolicy policy,
+            CancellationToken cancellationToken) where TResult : Result
+        {
+            opened.Enqueue(tenant.TenantId);
+            return inner.ExecuteInTransactionAsync(work, policy, cancellationToken);
         }
     }
 }
