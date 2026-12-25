@@ -20,6 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 /// </summary>
 internal sealed class OrganizationUserInvitationWriter(
     IInvitationRepository invitations,
+    IMemberRepository members,
     InvitationIssuer issuer,
     InvitationIssuingGuard destinations,
     ICurrentUser currentUser,
@@ -112,7 +113,7 @@ internal sealed class OrganizationUserInvitationWriter(
         return await accessCleaner.RemoveUnacceptedMemberIfOrphanedAsync(invitationId, locked.Value.MemberId, ct);
     }
 
-    // Toma los locks del destino y de la invitación, y la relee. La que no existe, o es de otra organización, responde
+    // Toma los locks del destino, de la invitación y de su persona, y la relee. La que no existe, o es de otra organización, responde
     // NotFound (E9, CC1); desde una empresa, también la que no se puede resolver desde ella. Los del destino van en el
     // orden del emisor (identidad, cuentas dueñas, invitaciones), que reenviar vuelve a tomar: tomar la cuenta después de las
     // invitaciones del destino se cruzaría con la baja de esa cuenta (KAN-301). Solo los locks: a qué cuenta se ata lo decide
@@ -125,6 +126,9 @@ internal sealed class OrganizationUserInvitationWriter(
         if (firstRead is null) return missing;
         await destinations.LockDestinationAsync(firstRead.Destination, ct);
         await invitations.LockAsync(invitationId, ct);
+        // Es el de quitar a la persona. Si la invitación venció sin registrarse, revocarla toma la fila antes que el bloqueo de sus datos,
+        // y quitarla, al revés: sin esperarse acá se cruzarían (40P01).
+        await members.LockAsync(firstRead.MemberId, ct);
         var invitation = await invitations.GetByIdAsync(invitationId, ct);
         if (invitation is null) return missing;
         if (company is not null && !await CanResolveAsync(company, invitation.MemberId, ct)) return missing;

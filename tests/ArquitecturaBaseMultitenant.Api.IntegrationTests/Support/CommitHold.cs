@@ -48,7 +48,8 @@ internal sealed class CommitHold(Func<DbContext, bool> holds, bool beforeSaving 
         return result;
     }
 
-    private async Task HoldAsync(DbContext? context, CancellationToken cancellationToken)
+    /// <summary>La retiene en este punto si cumple la condición. Sirve para frenarla en uno propio, entre dos de sus pasos.</summary>
+    internal async Task HoldAsync(DbContext? context, CancellationToken cancellationToken)
     {
         if (context is null || Volatile.Read(ref _state) != 1 || !holds(context)
             || Interlocked.CompareExchange(ref _state, 2, 1) != 1) return;

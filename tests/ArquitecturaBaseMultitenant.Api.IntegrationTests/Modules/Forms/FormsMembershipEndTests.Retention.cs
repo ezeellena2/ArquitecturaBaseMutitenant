@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -171,8 +172,8 @@ public sealed partial class FormsMembershipEndTests
         var version = await VersionOfAsync(client, memberId);
 
         var (first, second) = removedFirst
-            ? await hold.RaceAsync(host.Services, RemoveByHandAsync, PurgeStepByStepAsync, Ct)
-            : await hold.RaceAsync(host.Services, PurgeStepByStepAsync, RemoveByHandAsync, Ct);
+            ? await hold.RaceAsync(host.Services, () => RemoveByHandAsync(client, memberId, version), PurgeStepByStepAsync, Ct)
+            : await hold.RaceAsync(host.Services, PurgeStepByStepAsync, () => RemoveByHandAsync(client, memberId, version), Ct);
 
         Assert.True(hold.SecondWaited, "La segunda no esperó a la primera.");
         await Task.WhenAll(first, second);
@@ -181,13 +182,6 @@ public sealed partial class FormsMembershipEndTests
         Assert.Equal(nameof(MemberStatus.Removed), await StatusAsync(tenantId, memberId));
         Assert.Equal(removedFirst ? nameof(InvitationStatus.Revoked) : null, await ScalarAsync(tenantId,
             """SELECT "Status" FROM tenant."Invitations" WHERE "Id" = @id""", invitationId));
-
-        async Task<string> RemoveByHandAsync()
-        {
-            using var response = await client.DeleteAsync($"/api/users/{memberId}?version={version}", Ct);
-            if (response.IsSuccessStatusCode) return $"{(int)response.StatusCode}";
-            return $"{(int)response.StatusCode} {(await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString()}";
-        }
 
         // Sin el trabajo, que registraría la falla y seguiría: acá se tiene que ver.
         async Task<string> PurgeStepByStepAsync()
@@ -198,6 +192,38 @@ public sealed partial class FormsMembershipEndTests
             var expired = Assert.Single((await retention.ListExpiredAsync(after: null, Ct)).Value.Items);
             return (await retention.PurgeExpiredAsync(expired, Ct)).Value ? "1" : "0";
         }
+    }
+
+    /// <summary>
+    /// «Revocar» y «Quitar» a la vez sobre una invitación que acaba de vencer. Revocarla registra antes el vencimiento, con la fila
+    /// tomada, y se frena ahí, sin el bloqueo de los datos de la persona: es donde se cruzaba con quien la quita (40P01).
+    /// </summary>
+    [Fact]
+    public async Task Removing_a_person_while_their_expired_invitation_is_being_revoked_waits_for_it()
+    {
+        var memberId = Guid.Empty;
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<Member>().Any(entry => entry.Entity.Id == memberId
+            && entry.Entity.Status == MemberStatus.Removed));
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            hold.Install(builder);
+            // El primero en enterarse de que terminó la membresía, antes que Formularios.
+            builder.ConfigureTestServices(services => services.Insert(0, ServiceDescriptor.Scoped<IMembershipEndParticipant>(
+                provider => new Held(hold, provider.GetRequiredService<ApplicationDbContext>()))));
+        });
+        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Revocar y quitar");
+        using var client = owner;
+        (var invitationId, memberId) = await InviteAsync(client, tenantId, NewEmail("a-la-vez"));
+        await ExpireLongAgoAsync(tenantId, invitationId, recorded: false);
+        var version = await VersionOfAsync(client, memberId);
+
+        var (revoked, removed) = await hold.RaceAsync(host.Services,
+            () => DeleteAsync(client, $"/api/users/invitations/{invitationId}"), () => RemoveByHandAsync(client, memberId, version), Ct);
+
+        Assert.True(hold.SecondWaited, "Quitar no esperó a quien revoca.");
+        await Task.WhenAll(revoked, removed);
+        Assert.Equal(("204", "409 Tenancy.Member.InvalidTransition"), (await revoked, await removed));
+        Assert.Equal(nameof(MemberStatus.Removed), await StatusAsync(tenantId, memberId));
     }
 
     [Fact]
@@ -320,6 +346,17 @@ public sealed partial class FormsMembershipEndTests
         Assert.True(await HasValuesAsync(tenantId, memberId));
     }
 
+    private static Task<string> RemoveByHandAsync(HttpClient client, Guid memberId, uint version) =>
+        DeleteAsync(client, $"/api/users/{memberId}?version={version}");
+
+    /// <summary>El estado de la respuesta, con su código si falló.</summary>
+    private static async Task<string> DeleteAsync(HttpClient client, string path)
+    {
+        using var response = await client.DeleteAsync(path, Ct);
+        if (response.IsSuccessStatusCode) return $"{(int)response.StatusCode}";
+        return $"{(int)response.StatusCode} {(await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString()}";
+    }
+
     private static Task RunAsync<TJob>(IServiceProvider services) where TJob : IScheduledJob =>
         ActivatorUtilities.CreateInstance<TJob>(services).RunAsync(Ct);
 
@@ -399,6 +436,12 @@ public sealed partial class FormsMembershipEndTests
     {
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32();
+    }
+
+    /// <summary>Frena a quien termina la membresía antes de que lo sepan los módulos.</summary>
+    private sealed class Held(CommitHold hold, ApplicationDbContext context) : IMembershipEndParticipant
+    {
+        public Task OnEndedAsync(MembershipEndContext ended, CancellationToken ct) => hold.HoldAsync(context, ct);
     }
 
     /// <summary>La respuesta de Formularios, con lo que se le preguntó al elegir.</summary>

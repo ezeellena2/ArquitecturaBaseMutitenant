@@ -44,8 +44,8 @@ internal sealed class ExpiredInvitationRemover(
     }
 
     /// <summary>
-    /// Toma los bloqueos de revocar (el destino y la invitación), después los de quitar a la persona (el miembro y el de cada módulo) y
-    /// recién ahí borra la fila. Quien la está quitando toca esa fila al final, con los suyos ya tomados: al revés se cruzarían (40P01).
+    /// Toma los bloqueos de revocar (el destino, la invitación y su persona), después el de cada módulo y recién ahí borra la fila. Quien
+    /// está quitando a la persona toca esa fila al final, con los suyos ya tomados: al revés se cruzarían (40P01).
     /// Falso, sin tocar nada, si mientras esperaba la revocaron, la reenviaron o un módulo le guardó datos.
     /// </summary>
     internal async Task<Result<bool>> RemoveAsync(ExpiredInvitationRow expired, DateTime expiredBeforeUtc, CancellationToken ct)
