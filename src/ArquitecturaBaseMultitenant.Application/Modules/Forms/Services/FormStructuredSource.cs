@@ -125,6 +125,14 @@ internal sealed partial class FormStructuredSource(
         return [.. usages.Where(IsRetired).Select(usage => usage.VersionId)];
     }
 
+    public async Task<StructuredRetiredVersions> ListRetiredVersionsAsync(Guid definitionId, Guid? after, int limit, CancellationToken ct)
+    {
+        // La página avanza por todas las versiones: si se cortara por las retiradas, la activa podría esconder las que siguen.
+        var usages = await forms.ListVersionUsagesAsync(definitionId, after, limit, ct);
+        return new StructuredRetiredVersions([.. usages.Where(IsRetired).Select(usage => usage.VersionId)],
+            usages.Count == limit ? usages[^1].VersionId : null);
+    }
+
     private static bool IsRetired(FormVersionUsageRow usage) =>
         !usage.HasOpenPublication
         && (usage.IsDeleted

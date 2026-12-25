@@ -321,7 +321,7 @@ internal sealed partial class FormPublicationService(
         else
         {
             // La activación en la aplicación no pasa por el worker que avisa del reemplazo.
-            await channel.ScheduleRetirementCheckAsync(ct);
+            await channel.ScheduleRetirementCheckAsync(request.FormId, ct);
         }
         versionCreator.StageNotice(created.Value.Publication.Id);
 
@@ -425,7 +425,7 @@ internal sealed partial class FormPublicationService(
                     var activated = await versionCreator.ActivateAsync(state, () => publication.PublishAndActivate(state, nowUtc), ct);
                     if (activated.IsFailure) return activated.Error;
                     work?.Complete();
-                    await channel.ScheduleRetirementCheckAsync(ct);
+                    await channel.ScheduleRetirementCheckAsync(formId.Value, ct);
                     LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
                     return true;
                 }
@@ -464,7 +464,7 @@ internal sealed partial class FormPublicationService(
                     await channel.StageDiscardAsync(publicationId, ct);
                     work?.Fail();
                     versionCreator.StageBellNotice(publication.Id);
-                    await channel.ScheduleRetirementCheckAsync(ct);
+                    await channel.ScheduleRetirementCheckAsync(formId.Value, ct);
                     LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
                     return true;
                 }
@@ -491,7 +491,7 @@ internal sealed partial class FormPublicationService(
             work?.Fail();
             versionCreator.StageBellNotice(publication.Id);
         }
-        await channel.ScheduleRetirementCheckAsync(ct);
+        await channel.ScheduleRetirementCheckAsync(formId, ct);
         return Result.Success();
     }
 
@@ -512,7 +512,7 @@ internal sealed partial class FormPublicationService(
         versionCreator.StageBellNotice(publication.Id);
 
         work?.Fail();
-        await channel.ScheduleRetirementCheckAsync(ct);
+        await channel.ScheduleRetirementCheckAsync(formId, ct);
         return Result.Success();
     }
 
@@ -523,7 +523,7 @@ internal sealed partial class FormPublicationService(
         versionCreator.StageNotice(publication.Id);
         versionCreator.StageBellNotice(publication.Id);
         // La publicación abierta también suspendía el retiro de versiones anteriores.
-        await channel.ScheduleRetirementCheckAsync(ct);
+        await channel.ScheduleRetirementCheckAsync(publication.DefinitionId, ct);
     }
 
     private async Task<Result> RecoverCoreAsync(Guid publicationId, CancellationToken ct)

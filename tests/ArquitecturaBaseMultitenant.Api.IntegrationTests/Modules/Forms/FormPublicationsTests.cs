@@ -271,7 +271,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         using var replay = await PostPublicationAsync(owner, formId, hash, key);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(receipt.GetProperty("publicationId").GetGuid(), (await ReadJsonAsync(replay)).GetProperty("publicationId").GetGuid());
-        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Equal(1, channel.RetirementSignalsOf(formId));
 
         var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
         Assert.Equal("Published", detail.GetProperty("publication").GetProperty("state").GetString());
@@ -355,7 +355,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal(2, active.GetProperty("activeVersion").GetProperty("number").GetInt32());
         Assert.Contains(FormLifecycleWriter.ReactivatedAuditKey, (await LifecycleAuditsAsync(tenantId, formId)).Select(audit => audit.Key));
         Assert.Empty(channel.PublishCalls);
-        Assert.Equal(3, channel.ScheduleRetirementCalls);
+        Assert.Equal(3, channel.RetirementSignalsOf(formId));
     }
 
     [Fact]
@@ -560,6 +560,9 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal("4", failedNotice.GetProperty("params").GetProperty("versionNumber").GetString());
         Assert.Equal($"/org/formularios/{formId:D}", failedNotice.GetProperty("link").GetString());
 
+        // Publicada, resuelta como «Salió», como «No salió» y fallida: cada cierre le pide al canal que mire este formulario.
+        Assert.Equal(4, channel.RetirementSignalsOf(formId));
+
         using var readerOnly = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Read);
         var readerNotifications = await readerOnly.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
         Assert.DoesNotContain(readerNotifications.GetProperty("items").EnumerateArray(),
@@ -619,7 +622,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         using var accepted = await PostPublicationAsync(http, formId, hash);
         var publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
         var actor = await PublicationActorAsync(tenantId, publicationId);
-        Assert.Equal(0, channel.ScheduleRetirementCalls);
+        Assert.Equal(0, channel.RetirementSignalsOf(formId));
         using var worker = publisher.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             if (missing is not null)
@@ -641,7 +644,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
         var final = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
         Assert.Equal("Failed", final.GetProperty("state").GetString());
-        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Equal(1, channel.RetirementSignalsOf(formId));
         Assert.Empty(channel.PublishCalls);
     }
 
@@ -728,6 +731,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal("Failed", finalPub.GetProperty("state").GetString());
         var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
         Assert.Equal(JsonValueKind.Null, detail.GetProperty("activeVersion").ValueKind);
+        Assert.Equal(1, channel.RetirementSignalsOf(formId));
 
         // Un segundo descarte devuelve 409 NotDiscardable.
         using (var discardAgain = await http.PostAsync($"{Root}/{formId}/publications/{pubId}/discard", content: null, Ct))
@@ -824,7 +828,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.DoesNotContain(lostPermPubId, channel.PublishCalls);
         var failedNoPerm = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{lostPermPubId}", Ct);
         Assert.Equal("Failed", failedNoPerm.GetProperty("state").GetString());
-        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Equal(1, channel.RetirementSignalsOf(formId));
 
         // 2b. Si quien inició la publicación es dado de baja de la organización antes del worker, RecoverAsync cierra en Failed sin trabar la cola.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -866,7 +870,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.DoesNotContain(deactivatedMemberPubId, channel.PublishCalls);
         var failedDeactivated = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{deactivatedMemberPubId}", Ct);
         Assert.Equal("Failed", failedDeactivated.GetProperty("state").GetString());
-        Assert.Equal(2, channel.ScheduleRetirementCalls);
+        Assert.Equal(2, channel.RetirementSignalsOf(formId));
 
         // 3. Copia con otro anillo (IKeyRingReadiness = false) y módulo apagado (0069 §5): ninguno toma ni falla la publicación.
         Guid heldPubId;
@@ -1968,9 +1972,10 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Func<IReadOnlyCollection<Guid>, IReadOnlyList<StructuredRetirementState>> NextRetirement { get; set; } = _ => [];
 
         public ConcurrentQueue<Guid[]> RetirementCalls { get; } = new();
-        private int _scheduleRetirementCalls;
+        private readonly ConcurrentQueue<Guid> _retirementSignals = new();
 
-        public int ScheduleRetirementCalls => Volatile.Read(ref _scheduleRetirementCalls);
+        /// <summary>Cuántas veces se le pidió al canal que mire las versiones que ya no usa ese formulario.</summary>
+        public int RetirementSignalsOf(Guid formId) => _retirementSignals.Count(id => id == formId);
 
         public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
         {
@@ -1978,9 +1983,9 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             return Task.FromResult(NextRetirement(versionIds));
         }
 
-        public Task ScheduleRetirementCheckAsync(CancellationToken ct)
+        public Task ScheduleRetirementCheckAsync(Guid definitionId, CancellationToken ct)
         {
-            Interlocked.Increment(ref _scheduleRetirementCalls);
+            _retirementSignals.Enqueue(definitionId);
             return Task.CompletedTask;
         }
     }

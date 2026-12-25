@@ -169,8 +169,11 @@ public sealed record WhatsAppFlowStepCompletion(
 /// <summary>Estado bajo bloqueo. Si el vínculo ya era terminal, el paso tardío no aporta errores ni indicaciones de revisión.</summary>
 public sealed record WhatsAppFlowStepResult(WhatsAppFlowBindingState State, string? ErrorCode, bool Applied);
 
-/// <summary>Un vínculo publicado y sin marcar al que le toca preguntarle a Forms si su versión ya no se usa (E17, B9).</summary>
-public sealed record WhatsAppFlowRetirementCheckRow(Guid BindingId, Guid VersionId);
+/// <summary>
+/// Un vínculo con un Flow que pudo quedar publicado y todavía no se retiró (E17, B9). Sin <see cref="State"/> falta preguntarle a Forms si
+/// su versión se sigue usando; con uno, <see cref="NextCheckAtUtc"/> dice cuándo le toca.
+/// </summary>
+public sealed record WhatsAppFlowRetirementCheckRow(Guid BindingId, Guid VersionId, WhatsAppFlowDeprecationState? State, DateTime? NextCheckAtUtc);
 
 /// <summary>
 /// Un vínculo con un Flow publicado y en qué va su deprecación (E17, B12): <see cref="DeprecationState"/> es <c>null</c> mientras no

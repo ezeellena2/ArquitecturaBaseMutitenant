@@ -49,11 +49,13 @@ internal sealed class WhatsAppFlowDeprecationJob(
             var deprecation = provider.GetRequiredService<IWhatsAppFlowDeprecationService>();
             var started = clock.GetTimestamp();
             // Lo ya marcado se reserva aunque esta marca falle: son fases independientes, cada una con su UoW.
-            _ = await deprecation.MarkRetiredAsync(token);
+            for (Guid? after = null; await deprecation.MarkRetiredAsync(after, token) is { IsSuccess: true, Value: { } next };) after = next;
+            var seen = new HashSet<Guid>();
             for (var turn = 0; turn < MaxDeprecationsPerRun && clock.GetElapsedTime(started) < OrganizationBudget; turn++)
             {
-                if ((await deprecation.ReserveAsync(token)) is not { IsSuccess: true, Value: { } work }) break;
-                _ = await deprecation.DeprecateAsync(work, token);
+                var looked = seen.Count;
+                if (await deprecation.ReserveAsync(seen, token) is { IsSuccess: true, Value: { } work }) _ = await deprecation.DeprecateAsync(work, token);
+                else if (seen.Count == looked) break;
             }
         }, ct);
     }

@@ -161,7 +161,7 @@ internal sealed class WhatsAppStructuredFormChannel(
     public Task StageDiscardAsync(Guid publicationId, CancellationToken ct) =>
         resolution.ResolveAsync(publicationId, published: false, ct);
 
-    public Task ScheduleRetirementCheckAsync(CancellationToken ct) => resolution.ScheduleRetirementCheckAsync(ct);
+    public Task ScheduleRetirementCheckAsync(Guid definitionId, CancellationToken ct) => resolution.ScheduleRetirementCheckAsync(definitionId, ct);
 
     /// <summary>
     /// De cada versión pedida con un Flow publicado, sumado entre sus WABA: los envíos abiertos, el último vencimiento y en qué va su

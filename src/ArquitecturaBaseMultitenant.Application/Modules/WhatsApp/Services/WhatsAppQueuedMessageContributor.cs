@@ -121,7 +121,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             requiresKeyRing: true,
             queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(4),
-            fairness: QueuedMessageFairness.Bounded("Una revisión por formulario de Meta publicado, que una organización no publica en ráfaga."))
+            fairness: QueuedMessageFairness.Bounded("Una por formulario que cambia y una por cada fecha que espera un retiro. Cada una retira hasta 20 Flows o un minuto, y si queda más sigue otra unos segundos después."))
             // Repetirla no repite un retiro: cada turno se reserva y se cierra con su número, y lo que quedó en duda se consulta antes.
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ResendLostFlowReply>(

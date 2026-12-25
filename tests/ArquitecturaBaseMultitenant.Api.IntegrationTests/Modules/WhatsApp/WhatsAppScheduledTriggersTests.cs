@@ -25,7 +25,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// <summary>
 /// KAN-440 (ADR 0076 y 0077): los disparos puntuales agendados en RabbitMQ (<see cref="TriggerWhatsAppBroadcast"/> y
 /// <see cref="CheckWhatsAppFlowDeprecation"/>) ejecutan las difusiones en su <c>ScheduledAtUtc</c> y deprecan los Flows
-/// retirados sin depender del barrido de respaldo de Hangfire, manteniendo idempotentes pausa y reanudación.
+/// retirados sin depender del barrido de respaldo de Hangfire, manteniendo idempotentes pausa y reanudación. Las esperas, los cortes y los
+/// cruces del retiro, en <see cref="WhatsAppFlowRetirementSignalTests"/> y sus vecinas.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
@@ -182,6 +183,8 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         // Simulamos que una mirada previa mientras la versión estaba activa difirió DeprecationNextCheckAtUtc 15 min hacia el futuro.
         _ = binding.DeferDeprecationCheck(nowUtc.AddMinutes(15), nowUtc);
         await SeedBindingAsync(host.Services, tenantId, binding);
+        var formId = Guid.CreateVersion7();
+        forms.Versions[formId] = [retiredVersionId];
         forms.Retired.Add(retiredVersionId);
 
         // Si la transacción de negocio revierte, el sobre de RabbitMQ no sale.
@@ -191,7 +194,7 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
             services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
             var rolledBack = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
-                await services.GetRequiredService<IStructuredFormChannel>().ScheduleRetirementCheckAsync(ct);
+                await services.GetRequiredService<IStructuredFormChannel>().ScheduleRetirementCheckAsync(formId, ct);
                 return Result.Failure(Error.Conflict("Test.Rollback", "Simulated rollback."));
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(rolledBack.IsFailure);
@@ -200,14 +203,14 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         await Task.Delay(TimeSpan.FromMilliseconds(400), Ct);
         Assert.Empty(meta.Deprecations);
 
-        // Al confirmar la transacción, el puerto neutral encola CheckWhatsAppFlowDeprecation(tenantId) y RabbitMQ depreca en Meta sin barrido.
+        // Al confirmar la transacción, el puerto neutral encola la señal de ese formulario y RabbitMQ depreca en Meta sin barrido.
         await using (var commitScope = host.Services.CreateAsyncScope())
         {
             var services = commitScope.ServiceProvider;
             services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
             var committed = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
-                await services.GetRequiredService<IStructuredFormChannel>().ScheduleRetirementCheckAsync(ct);
+                await services.GetRequiredService<IStructuredFormChannel>().ScheduleRetirementCheckAsync(formId, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(committed.IsSuccess);

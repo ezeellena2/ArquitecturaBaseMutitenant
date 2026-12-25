@@ -45,9 +45,12 @@ internal static class WhatsAppAttentionJourney
         {
             services.RemoveAll<IWhatsAppGraphClient>();
             services.AddSingleton<IWhatsAppGraphClient>(graph);
-            // Las plantillas nunca van a Meta en las pruebas.
+            // Las plantillas nunca van a Meta en las pruebas, y los Flows tampoco: un host que consume puede recibir la señal que dejó otra
+            // prueba de la misma base.
             services.RemoveAll<IWhatsAppTemplateClient>();
             services.AddSingleton<IWhatsAppTemplateClient>(templates ?? new FakeTemplates());
+            services.RemoveAll<IWhatsAppFlowClient>();
+            services.AddSingleton<IWhatsAppFlowClient>(new WhatsAppFlowDeprecationTests.FakeFlowClient());
             if (logs is not null) services.AddSingleton<ILoggerProvider>(logs);
         });
     });

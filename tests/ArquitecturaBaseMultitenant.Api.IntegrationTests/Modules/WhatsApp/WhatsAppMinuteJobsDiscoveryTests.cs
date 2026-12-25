@@ -209,19 +209,24 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
             },
             templates: templates)
         .WithFakeCloud()
-        .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        .WithWebHostBuilder(builder =>
         {
-            foreach (var hosted in services.Where(descriptor =>
-                descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
-                && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+            // La sonda mira un trabajo por vez: las señales que deja cada uno quedan guardadas y nadie las consume mientras corre otro.
+            builder.UseSetting("FileDispatch:Enabled", "false");
+            builder.ConfigureTestServices(services =>
             {
-                services.Remove(hosted);
-            }
+                foreach (var hosted in services.Where(descriptor =>
+                    descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                    && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+                {
+                    services.Remove(hosted);
+                }
 
-            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-            configure?.Invoke(services);
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
-        }));
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                configure?.Invoke(services);
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+            });
+        });
 
     /// <summary>
     /// El anillo de claves se comprueba una vez por proceso, con el primer trabajo que lo pide: se comprueba antes, para que la sonda

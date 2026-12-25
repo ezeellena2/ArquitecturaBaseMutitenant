@@ -32,6 +32,7 @@ internal sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<Wh
         builder.Ignore(value => value.IsDeliveryFailure);
         builder.Ignore(value => value.IsDeliveryStatus);
         builder.Ignore(value => value.IsFlowReply);
+        builder.Ignore(value => value.IsErasedFlowReply);
         builder.Ignore(value => value.IsQueuedInbound);
         builder.HasOne<WhatsAppChannel>().WithMany().HasForeignKey(value => value.ChannelId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(value => value.ChannelId);

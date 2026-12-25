@@ -71,12 +71,16 @@ internal sealed class WhatsAppFlowBindingRepository(
         return await ReloadAsync(rows, ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppFlowBinding>> ListDeprecationDueForUpdateAsync(DateTime nowUtc, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppFlowBinding>> ListDeprecationDueForUpdateAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped,
+        int limit, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(skipped);
         var tenantId = RequireTenant();
         if (limit <= 0) return [];
+        var seen = skipped.ToArray();
         // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue para que lo use en lo publicado; el Flow de una
         // publicación que falló o se descartó después de pedir publicarlo (225) también se depreca, y va por el índice de la organización.
+        // Son las mismas de HasDeprecationDueAsync: si no, un vencido que nadie toma se volvería a mirar sin fin.
         var rows = await context.Set<WhatsAppFlowBinding>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppFlowBindings"
             WHERE "TenantId" = {tenantId}
@@ -84,11 +88,43 @@ internal sealed class WhatsAppFlowBindingRepository(
                 OR ("State" = 'Failed' AND "Step" IN ('Publish', 'Verify') AND "MetaFlowId" IS NOT NULL))
               AND "DeprecationState" IN ('Pending', 'Uncertain')
               AND "DeprecationNextCheckAtUtc" <= {nowUtc}
+              AND NOT ("Id" = ANY({seen}))
             ORDER BY "DeprecationNextCheckAtUtc", "Id"
             LIMIT {limit}
             FOR UPDATE SKIP LOCKED
             """).ToListAsync(ct);
         return await ReloadAsync(rows, ct);
+    }
+
+    public Task<bool> HasDeprecationDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(skipped);
+        var tenantId = RequireTenant();
+        var seen = skipped.ToArray();
+        return context.Set<WhatsAppFlowBinding>().AsNoTracking().AnyAsync(row => row.TenantId == tenantId
+            && ((row.State == WhatsAppFlowBindingState.Published && row.DeprecatedAtUtc == null)
+                || (row.State == WhatsAppFlowBindingState.Failed && row.MetaFlowId != null
+                    && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify)))
+            && (row.DeprecationState == WhatsAppFlowDeprecationState.Pending || row.DeprecationState == WhatsAppFlowDeprecationState.Uncertain)
+            && row.DeprecationNextCheckAtUtc <= nowUtc
+            && !seen.Contains(row.Id), ct);
+    }
+
+    public async Task<bool> LockAnsweredAsync(Guid channelId, string waId, DateTime occurredAtUtc, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        // Sin mirar el estado del vínculo ni el del envío: el primero puede estar marcándose en otra transacción que todavía no confirmó, y
+        // el segundo ya lo cambió esta. Con el bloqueo, PostgreSQL devuelve el estado confirmado.
+        var states = await context.Database.SqlQuery<string?>($"""
+            SELECT b."DeprecationState" AS "Value" FROM tenant."WhatsAppFlowBindings" b
+            WHERE b."TenantId" = {tenantId} AND b."Id" IN (
+                SELECT s."BindingId" FROM tenant."WhatsAppFlowSessions" s
+                JOIN tenant."WhatsAppChats" c ON c."TenantId" = s."TenantId" AND c."Id" = s."ConversationId"
+                WHERE s."TenantId" = {tenantId} AND c."ChannelId" = {channelId} AND c."WaId" = {waId} AND s."ExpiresAtUtc" >= {occurredAtUtc})
+            ORDER BY b."Id"
+            FOR SHARE OF b
+            """).ToArrayAsync(ct);
+        return states.Any(state => state is nameof(WhatsAppFlowDeprecationState.Pending) or nameof(WhatsAppFlowDeprecationState.Uncertain));
     }
 
     public void Add(WhatsAppFlowBinding binding)

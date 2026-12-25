@@ -654,6 +654,7 @@ public sealed class WhatsAppOutboxValidityTests
                 [nameof(ITenantFeatureCache.ListAsync)] = _ => Task.FromResult<IReadOnlyList<TenantFeatureRow>>(
                     [new TenantFeatureRow(WhatsAppFeature.Key, true, TenantFeatureSource.Manual, null, 1)]),
             }),
+            InterfaceStub.Of<ITenantFeatureReader>([]),
             InterfaceStub.Of<IFeatureCatalog>(new()
             {
                 ["get_All"] = _ => (IReadOnlyList<FeatureDefinition>)

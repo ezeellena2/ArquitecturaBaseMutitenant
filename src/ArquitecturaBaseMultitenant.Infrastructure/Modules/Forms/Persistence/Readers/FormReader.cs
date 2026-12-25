@@ -260,26 +260,40 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ArgumentNullException.ThrowIfNull(versionIds);
         Guid[] ids = [.. versionIds.Distinct()];
         if (ids.Length == 0) return [];
+        return await Usages(context.Set<FormVersion>().Where(version => ids.Contains(version.Id))).ToListAsync(ct);
+    }
 
-        // Sin el filtro SoftDelete: todas las versiones de uno borrado ya no se usan. La publicación abierta usa el índice único parcial.
+    public async Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(Guid formId, Guid? after, int limit, CancellationToken ct)
+    {
+        var versions = context.Set<FormVersion>().Where(version => version.DefinitionId == formId);
+        if (after is { } last) versions = versions.Where(version => version.Id.CompareTo(last) > 0);
+        return await Usages(versions).Take(limit).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Si cada una de esas versiones se sigue usando, por id. Sin el filtro SoftDelete: todas las de un formulario borrado ya no se usan.
+    /// La publicación abierta usa el índice único parcial.
+    /// </summary>
+    private IQueryable<FormVersionUsageRow> Usages(IQueryable<FormVersion> versions)
+    {
         var tenantId = tenantContext.RequiredTenantId;
-        return await (from version in context.Set<FormVersion>().AsNoTracking()
-                      where version.TenantId == tenantId && ids.Contains(version.Id)
-                      join form in context.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
-                              .Where(row => row.TenantId == tenantId)
-                          on version.DefinitionId equals form.Id
-                      join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                          on form.Id equals state.DefinitionId
-                      select new FormVersionUsageRow(
-                          version.Id,
-                          state.ActiveVersionId,
-                          state.DeactivatedAtUtc,
-                          form.IsDeleted,
-                          context.Set<FormPublication>().Any(publication => publication.TenantId == tenantId
-                              && publication.DefinitionId == form.Id
-                              && publication.State != FormPublicationState.Published
-                              && publication.State != FormPublicationState.Failed)))
-            .ToListAsync(ct);
+        return from version in versions.AsNoTracking()
+               where version.TenantId == tenantId
+               join form in context.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
+                       .Where(row => row.TenantId == tenantId)
+                   on version.DefinitionId equals form.Id
+               join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                   on form.Id equals state.DefinitionId
+               orderby version.Id
+               select new FormVersionUsageRow(
+                   version.Id,
+                   state.ActiveVersionId,
+                   state.DeactivatedAtUtc,
+                   form.IsDeleted,
+                   context.Set<FormPublication>().Any(publication => publication.TenantId == tenantId
+                       && publication.DefinitionId == form.Id
+                       && publication.State != FormPublicationState.Published
+                       && publication.State != FormPublicationState.Failed));
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)

@@ -127,9 +127,8 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
 
         await using var scope = host.Services.CreateAsyncScope();
         using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var due = await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowBindingReader>().ListRetirementCheckDueAsync(
-            scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, 10, Ct);
-        Assert.Equal(uncertain.Id, Assert.Single(due).BindingId);
+        var open = await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowBindingReader>().ListRetirementPageAsync(null, 10, Ct);
+        Assert.Equal(uncertain.Id, Assert.Single(open).BindingId);
         Assert.True((await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowDeprecationService>().MarkRetiredAsync(Ct)).IsSuccess);
         var marked = await ReadCommittedBindingAsync(host.Services, tenantId, uncertain.WabaId);
         Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, marked.DeprecationState);

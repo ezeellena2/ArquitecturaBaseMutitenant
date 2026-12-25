@@ -70,7 +70,7 @@ internal sealed class DisabledStructuredFormChannel : IStructuredFormChannel
         return Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
     }
 
-    public Task ScheduleRetirementCheckAsync(CancellationToken ct)
+    public Task ScheduleRetirementCheckAsync(Guid definitionId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return Task.CompletedTask;

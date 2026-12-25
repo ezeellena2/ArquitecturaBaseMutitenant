@@ -1,14 +1,11 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Actualiza los vínculos de la publicación y agenda revisiones en la transacción del llamador.</summary>
+/// <summary>Actualiza los vínculos de la publicación y deja la señal del retiro en la transacción del llamador.</summary>
 internal sealed class WhatsAppFlowResolutionWriter(
-    IWhatsAppFlowBindingRepository repository, ITenantContext tenant, IMessageQueue queue, TimeProvider clock)
+    IWhatsAppFlowBindingRepository repository, WhatsAppFlowDeprecationTriggerIssuer triggers, TimeProvider clock)
 {
     public async Task ResolveAsync(Guid publicationId, bool published, CancellationToken ct)
     {
@@ -23,6 +20,5 @@ internal sealed class WhatsAppFlowResolutionWriter(
         }
     }
 
-    public Task ScheduleRetirementCheckAsync(CancellationToken ct) =>
-        queue.SendAsync(new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId), ct);
+    public Task ScheduleRetirementCheckAsync(Guid formId, CancellationToken ct) => triggers.FormAsync(formId, ct);
 }

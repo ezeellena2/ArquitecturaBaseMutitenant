@@ -15,10 +15,21 @@ public interface IWhatsAppFlowBindingRepository
     Task<IReadOnlyList<WhatsAppFlowBinding>> ListForUpdateAsync(IReadOnlyCollection<Guid> bindingIds, CancellationToken ct);
 
     /// <summary>
-    /// Bloquea, salteando los tomados, hasta <paramref name="limit"/> vínculos marcados para deprecar («Pendiente» o «Sin confirmar»)
-    /// a los que ya les toca, del que espera hace más al que menos (E17, B9).
+    /// Bloquea, salteando los tomados y los de <paramref name="skipped"/>, hasta <paramref name="limit"/> vínculos marcados para deprecar
+    /// («Pendiente» o «Sin confirmar») a los que ya les toca, del que espera hace más al que menos (E17, B9).
     /// </summary>
-    Task<IReadOnlyList<WhatsAppFlowBinding>> ListDeprecationDueForUpdateAsync(DateTime nowUtc, int limit, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppFlowBinding>> ListDeprecationDueForUpdateAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, int limit,
+        CancellationToken ct);
+
+    /// <summary>Si queda alguno de esos, también tomado por otra transacción.</summary>
+    Task<bool> HasDeprecationDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
+
+    /// <summary>
+    /// Bloquea para compartir los vínculos de los envíos que pudo contestar esa persona a esa hora por ese número, marcados o no, y recién
+    /// entonces dice si alguno se está retirando. Quien registra que un retiro espera una respuesta toma el vínculo para escribir y
+    /// después lee los envíos: así, en los dos órdenes, uno ve lo que hizo el otro.
+    /// </summary>
+    Task<bool> LockAnsweredAsync(Guid channelId, string waId, DateTime occurredAtUtc, CancellationToken ct);
 
     void Add(WhatsAppFlowBinding binding);
 }

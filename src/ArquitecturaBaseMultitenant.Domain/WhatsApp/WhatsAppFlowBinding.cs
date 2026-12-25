@@ -292,8 +292,20 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     }
 
     /// <summary>
-    /// Corre la próxima mirada de un binding que todavía no se depreca: a los 15 minutos si Forms dice que sigue en uso, o al último
-    /// vencimiento si quedan sesiones vigentes. No toca uno con un turno en curso, deprecado o que ya necesita revisión.
+    /// Forms dijo que la versión se sigue usando: no hace falta volver a mirarla hasta que su formulario cambie. Le saca la fecha que le
+    /// dejaba la versión anterior de la Api, que la miraba cada 15 minutos.
+    /// </summary>
+    public void KeepInUse(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (DeprecationState is not null || DeprecationNextCheckAtUtc is null) return;
+        DeprecationNextCheckAtUtc = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Corre la próxima mirada de un binding que todavía no se depreca al último vencimiento, si quedan sesiones vigentes. No toca uno con
+    /// un turno en curso, deprecado o que ya necesita revisión.
     /// </summary>
     public Result DeferDeprecationCheck(DateTime nextCheckAtUtc, DateTime nowUtc)
     {

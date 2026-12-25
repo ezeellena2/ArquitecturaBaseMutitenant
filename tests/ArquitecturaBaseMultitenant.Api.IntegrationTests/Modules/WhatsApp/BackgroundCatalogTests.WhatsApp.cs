@@ -92,8 +92,8 @@ public sealed partial class BackgroundCatalogTests
         Assert.Equal(QueuedMessageInterruption.Retry, definition.OnInterruption);
         Assert.InRange(definition.RetryDelays.Sum(delay => delay.TotalHours), 24, 25);
         // Lo que espera a Meta entra en la reserva del vínculo, y el turno que empezó a tiempo, en el plazo del mensaje.
-        Assert.True(WhatsAppFlowDeprecationService.MetaBudget < WhatsAppFlowDeprecationService.LeaseDuration);
-        Assert.True(TimeSpan.FromMinutes(1) + WhatsAppFlowDeprecationService.MetaBudget < definition.EffectiveExecutionTimeout);
+        Assert.True(WhatsAppFlowDeprecationRequester.MetaBudget < WhatsAppFlowDeprecationService.LeaseDuration);
+        Assert.True(TimeSpan.FromMinutes(1) + WhatsAppFlowDeprecationRequester.MetaBudget < definition.EffectiveExecutionTimeout);
     }
 
     [Fact]

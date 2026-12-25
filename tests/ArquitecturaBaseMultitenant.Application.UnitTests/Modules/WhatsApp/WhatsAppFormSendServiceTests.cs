@@ -538,6 +538,9 @@ public sealed partial class WhatsAppFormSendServiceTests
 
         public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<StructuredRetiredVersions> ListRetiredVersionsAsync(Guid definitionId, Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeBindingReader : IWhatsAppFlowBindingReader
@@ -565,8 +568,14 @@ public sealed partial class WhatsAppFormSendServiceTests
         public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct) =>
             Task.FromResult(Rows.FirstOrDefault(row => row.Id == bindingId));
 
-        public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementCheckRow>>([]);
+        public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementPageAsync(Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListUnmarkedAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenDeprecationAsync(Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementRow>>([]);

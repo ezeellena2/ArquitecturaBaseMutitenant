@@ -126,11 +126,10 @@ El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza dep
 
 **Orden de los jobs 13 a 20.**
 1. **Arreglos con las frecuencias actuales.** No esperan JP3 ni JP4, y cada uno lleva su prueba de regresión:
-   - búsqueda del huérfano del diario del job 19;
-   - respuesta ambigua de Meta y recuperación del consumidor del job 13.
+   - búsqueda del huérfano del diario del job 19.
 2. **Capacidad y recuperación.** Medir la capacidad de los jobs 16 y 17, la del 20 con el job real y probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
 3. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
-4. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 se retira solo con sus pruebas de corte con el barrido deshabilitado, tras conciliar los pendientes históricos.
+4. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 ya avanza por señales, con sus pruebas sin el barrido, y [falta su corte](job-13-retiro-de-formularios-en-whatsapp.md#pendiente).
 
 Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajarían de 554 a 29 por día. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
 

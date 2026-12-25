@@ -37,6 +37,7 @@ public sealed class DisabledStructuredDataPortsTests
         // Sin el módulo, ninguna versión está retirada y el canal no depreca nada (E17).
         var retired = await source.FilterRetiredAsync([Guid.NewGuid(), Guid.NewGuid()], ct);
         Assert.Empty(retired);
+        Assert.Equal(StructuredRetiredVersions.None, await source.ListRetiredVersionsAsync(Guid.NewGuid(), null, 200, ct));
     }
 
     [Fact]
@@ -147,6 +148,7 @@ public sealed class DisabledStructuredDataPortsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formSource.IsAvailableAsync(cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formChannel.HasConnectedNumberAsync(cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formSource.FilterRetiredAsync([], cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formSource.ListRetiredVersionsAsync(Guid.NewGuid(), null, 200, cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formChannel.GetRetirementAsync([], cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             recordSink.CaptureAsync(
@@ -276,6 +278,9 @@ public sealed class DisabledStructuredDataPortsTests
 
         public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<StructuredRetiredVersions> ListRetiredVersionsAsync(Guid definitionId, Guid? after, int limit, CancellationToken ct) =>
+            Task.FromResult(StructuredRetiredVersions.None);
     }
 
     private sealed record PageProbe : PagedRequest;

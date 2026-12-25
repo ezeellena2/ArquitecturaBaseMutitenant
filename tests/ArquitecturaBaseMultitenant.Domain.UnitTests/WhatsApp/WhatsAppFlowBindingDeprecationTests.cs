@@ -250,6 +250,24 @@ public sealed class WhatsAppFlowBindingDeprecationTests
     }
 
     [Fact]
+    public void A_version_still_in_use_loses_the_date_of_the_previous_api_and_a_marked_one_keeps_its_own()
+    {
+        var inUse = PublishedBinding();
+        Assert.True(inUse.DeferDeprecationCheck(NowUtc.AddMinutes(15), NowUtc).IsSuccess);
+        inUse.KeepInUse(NowUtc.AddMinutes(1));
+        Assert.Equal((null, null), (inUse.DeprecationState, inUse.DeprecationNextCheckAtUtc));
+        Assert.Equal(NowUtc.AddMinutes(1), inUse.UpdatedAtUtc);
+
+        // Sin fecha que sacar no se escribe la fila.
+        inUse.KeepInUse(NowUtc.AddMinutes(2));
+        Assert.Equal(NowUtc.AddMinutes(1), inUse.UpdatedAtUtc);
+
+        var retired = RetiredBinding();
+        retired.KeepInUse(NowUtc.AddMinutes(1));
+        Assert.Equal((WhatsAppFlowDeprecationState.Pending, NowUtc), (retired.DeprecationState, retired.DeprecationNextCheckAtUtc));
+    }
+
+    [Fact]
     public void Defer_moves_the_next_check_of_a_binding_that_is_not_in_flight()
     {
         var unretired = PublishedBinding();

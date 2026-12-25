@@ -37,4 +37,10 @@ internal sealed class DisabledStructuredFormSource : IStructuredFormSource
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<Guid>>([]);
     }
+
+    public Task<StructuredRetiredVersions> ListRetiredVersionsAsync(Guid definitionId, Guid? after, int limit, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(StructuredRetiredVersions.None);
+    }
 }

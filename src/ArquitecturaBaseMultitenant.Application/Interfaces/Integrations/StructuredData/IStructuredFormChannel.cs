@@ -34,7 +34,7 @@ public interface IStructuredFormChannel
     Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
 
     /// <summary>
-    /// Agenda dentro de la transacción activa la revisión del retiro de Flows del canal para la organización actual (KAN-440).
+    /// Pide dentro de la transacción activa que el canal mire qué versiones de esa definición ya no se usan, para retirarlas (KAN-440).
     /// </summary>
-    Task ScheduleRetirementCheckAsync(CancellationToken ct) => Task.CompletedTask;
+    Task ScheduleRetirementCheckAsync(Guid definitionId, CancellationToken ct) => Task.CompletedTask;
 }
