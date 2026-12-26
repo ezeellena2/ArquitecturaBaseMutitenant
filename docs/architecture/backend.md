@@ -12,7 +12,7 @@ Panorama de la plantilla B2B + B2C. Una persona tiene una cuenta y elige Persona
 | [Datos, fechas y formatos](backend-datos.md) | Cómo se guarda, se audita y se valida un dato, y cómo se representan fechas, textos y números. |
 | [Autenticación y autorización](backend-seguridad.md) | Cómo entra una persona con Identity y OpenIddict, y cómo se decide qué puede hacer. |
 | [Observabilidad y trabajos de fondo](backend-operacion.md) | Logs, OpenAPI, health, cuotas, caché y los trabajos que corren sin una petición. |
-| [Módulos, hosting y CI](backend-hosting.md) | El módulo quitable de WhatsApp, cómo se sirve el front y qué corre el CI. |
+| [Módulos, hosting y CI](backend-hosting.md) | Cómo es un módulo que se puede sacar, con WhatsApp de ejemplo, cómo se sirve el front y qué corre el CI. |
 
 ## Índice por tema
 

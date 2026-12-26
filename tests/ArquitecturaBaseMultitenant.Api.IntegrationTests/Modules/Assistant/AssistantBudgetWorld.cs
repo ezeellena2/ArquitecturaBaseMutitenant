@@ -192,12 +192,13 @@ internal sealed class AssistantBudgetWorld : IAsyncDisposable
     }
 
     /// <summary>
-    /// Espera a que la cola de avisos no tenga nada en camino. No cuenta lo agendado para más adelante ni, con <paramref name="since"/>, lo de
+    /// Espera a que no quede en camino ningún aviso del Asistente. La cola es común: un cambio de destinatario también le deja uno a
+    /// WhatsApp, que acá está apagado y no lo consume. No cuenta lo agendado para más adelante ni, con <paramref name="since"/>, lo de
     /// antes, que se perdió con la cola.
     /// </summary>
     public async Task QuietAsync(DateTime? since = null) => Assert.True(await TryUntilAsync(async () => await ScalarAsync<long>($"""
         SELECT count(*) FROM dispatch.dispatch_events e LEFT JOIN dispatch.dispatch_effects f USING (origin, effect_key, revision)
-        WHERE e.queue = 'work' AND coalesce(f.status, 'ready') IN ('ready', 'sending') AND e.inserted_at >= '{since ?? DateTime.UnixEpoch:O}'
+        WHERE e.contract LIKE 'assistant.%' AND e.queue = 'work' AND coalesce(f.status, 'ready') IN ('ready', 'sending') AND e.inserted_at >= '{since ?? DateTime.UnixEpoch:O}'
           AND coalesce(greatest(e.delivery_at, f.not_before), now()) <= now() + interval '1 second'
         """) == 0), "The work queue never became quiet.");
 

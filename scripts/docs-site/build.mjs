@@ -87,6 +87,9 @@ export function manualGroups(root = docsRoot) {
     .sort((a, b) => a.order - b.order)
     .map(({ group, icon, pages }) => (icon ? { group, icon, pages } : { group, pages }));
 }
+/** «Para probar» es para quien prueba el producto: en la web queda plegado, así quien lo usa ve primero lo suyo. */
+export const foldTesting = src => src.replace(/^## Para probar\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/m,
+  (_, body) => `## Para probar\n\n<Accordion title="Pasos para quien prueba el producto">\n\n${body.trim()}\n\n</Accordion>\n\n`);
 // Mintlify no publica los README.md: en la web cada README es la página índice de su carpeta.
 const webName = name => (name === 'README' ? 'index' : name);
 
@@ -189,7 +192,8 @@ export function indexGroups(dir, root = docsRoot) {
 }
 
 // La referencia de configuración no se escribe a mano: sale de docs/despliegue/configuracion.json, el inventario
-// que ConfigurationInventoryTests compara con el código.
+// que ConfigurationInventoryTests compara con el código. En docs/ hay una página corta con ese nombre, para
+// que los enlaces anden en GitHub: acá la reemplaza la tabla.
 const inventoryFile = 'despliegue/configuracion.json';
 const cell = value => (value === null || value === undefined || value === '' ? '—' : String(value).replace(/\|/g, '\\|').replace(/\n/g, ' '));
 export function referencePage(inventory) {
@@ -219,7 +223,6 @@ const navOf = pages => pages.flatMap(p => (typeof p === 'string'
 const pagesOf = ({ dir, first, pages }) => {
   if (pages) return navOf(pages);
   const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
-  if (fs.existsSync(path.join(docsRoot, dir, 'configuracion.json')) && dir === path.posix.dirname(inventoryFile)) names.push('referencia');
   names.sort();
   return [...first.filter(n => names.includes(n)), ...names.filter(n => !first.includes(n))].map(n => `${dir}/${webName(n)}`);
 };
@@ -273,7 +276,8 @@ export function build(outDir) {
     if (page === 'manual/pruebas/auditoria-tecnica') {
       fs.writeFileSync(target, auditSimulator(fs.readFileSync(source, 'utf8')));
     } else {
-      fs.copyFileSync(source, target);
+      const text = fs.readFileSync(source, 'utf8');
+      fs.writeFileSync(target, page.startsWith(`${manualDir}/pruebas/`) ? text : foldTesting(text));
     }
   }
   // Las capturas de cada área (docs/manual/<área>/img/, las saca scripts/capturas-manual.mjs del front).
@@ -290,14 +294,17 @@ export function build(outDir) {
     name: 'ArquitecturaBaseMultitenant',
     colors: { primary: '#2563EB', light: '#60A5FA', dark: '#1D4ED8' },
     icons: { library: 'lucide' },
-    navigation: {
+    // Un solo idioma: pone en español los textos propios de Mintlify, como «En esta página».
+    navigation: { languages: [{ language: 'es', default: true,
       tabs: [
-        { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },
+        // Quien usa el producto busca con sus palabras: el manual sale antes que la documentación técnica; los recorridos de QA, no.
+        { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] },
+          ...manual.map(group => (group.pages[0].startsWith(`${manualDir}/pruebas/`) ? group : { ...group, boost: 2 }))] },
         ...sections.map(({ tab, groups }) => ({ tab, groups: groups.flatMap(g => g.byIndex
           ? [{ group: g.group, pages: [`${g.dir}/index`] }, ...indexGroups(g.dir)]
           : [{ group: g.group, pages: pagesOf(g) }]) })),
       ],
-    },
+    }] },
     search: { prompt: 'Buscar en la documentación…' },
     footer: { socials: { github: 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant' } },
   };

@@ -63,3 +63,6 @@ html.dark[data-current-path^="/manual/"] .card { background-color: var(--area-fo
 /* El grupo del menú donde estás, marcado con el color del área. */
 .sidebar-group:has(> li[data-active]) { border-left: 2px solid rgb(var(--primary)); }
 html.dark .sidebar-group:has(> li[data-active]) { border-left-color: rgb(var(--primary-light)); }
+
+/* La web está en un solo idioma: el selector no hace falta. */
+#localization-select-trigger { display: none; }
