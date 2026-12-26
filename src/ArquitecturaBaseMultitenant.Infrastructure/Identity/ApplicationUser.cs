@@ -35,6 +35,12 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IVersioned
     /// </summary>
     internal bool BecameActive { get; private set; }
 
+    /// <summary>
+    /// Si en esta unidad de trabajo la cuenta, que no tenía un correo principal, pasó a tenerlo: ahí van sus avisos. No se guarda, por lo
+    /// mismo que <see cref="BecameActive"/>.
+    /// </summary>
+    internal bool GainedPrimaryEmail { get; private set; }
+
     public bool IsPlatformOperator { get; private set; }
     public Guid? LastBusinessTenantId { get; private set; }
     public DateTime? DeletionRequestedAtUtc { get; private set; }
@@ -148,6 +154,17 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IVersioned
 
     /// <summary>Un guardado del perfil, aunque no cambie nada: la versión sube y la fila se escribe.</summary>
     public void MarkProfileSaved() => ProfileVersion++;
+
+    /// <summary>Copia el contacto del método principal en las propiedades heredadas de Identity.</summary>
+    internal void CopyPrimaryContact(string? email, string? phoneNumber)
+    {
+        // Si cambia más de una vez en la misma unidad de trabajo, cuenta de dónde salió y dónde termina.
+        GainedPrimaryEmail = email is not null && (GainedPrimaryEmail || Email is null);
+        Email = email;
+        EmailConfirmed = email is not null;
+        PhoneNumber = phoneNumber;
+        PhoneNumberConfirmed = phoneNumber is not null;
+    }
 
     public Result Suspend() => ApplyLifecycle(Lifecycle.Suspend());
 

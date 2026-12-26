@@ -19,7 +19,6 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppMessageRetentionJob.Id, WhatsAppMessageRetentionJob.Cron, typeof(WhatsAppMessageRetentionJob)));
         jobs.Add(new(WhatsAppFlowSessionCleanupJob.Id, WhatsAppFlowSessionCleanupJob.Cron, typeof(WhatsAppFlowSessionCleanupJob)));
         jobs.Add(new(WhatsAppTemplateSyncJob.Id, WhatsAppTemplateSyncJob.Cron, typeof(WhatsAppTemplateSyncJob)));
-        jobs.Add(new(WhatsAppWaitingNoticeJob.Id, WhatsAppWaitingNoticeJob.Cron, typeof(WhatsAppWaitingNoticeJob)));
         jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
 
         messages.Add(ExpectedQueuedMessage.For<DownloadChatMedia>(
@@ -74,8 +73,11 @@ public sealed partial class BackgroundCatalogTests
             runsAsPlatform: false, allowsSystemRouting: true));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<RecheckWhatsAppWaitingNotices>(
+            "whatsapp.recheck-waiting-notices",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1))));
         messages.Add(ExpectedQueuedMessage.For<CopyWhatsAppFormActionNotice>(
             "whatsapp.copy-form-action-notice",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
@@ -102,7 +104,6 @@ public sealed partial class BackgroundCatalogTests
 
         Assert.Null(message.TenantId);
         Assert.Equal("*/5 * * * *", WhatsAppBroadcastJob.Cron);
-        Assert.Equal("*/15 * * * *", WhatsAppWaitingNoticeJob.Cron);
         // KAN-706: el bot de una organización corre en varios carriles, pero nunca ocupa todos los lugares de la copia.
         Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization > 1);
         Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization * 2 <= WhatsAppModule.AssistantParallelMessages);

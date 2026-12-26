@@ -36,8 +36,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     /// <summary>
     /// Desde cuándo espera a una persona, lo que cuenta «Chats esperando»; null si alguien lo tomó, si ya se le respondió o si lo
     /// atiende el asistente. Con <paramref name="assistantAttends"/> en falso (su módulo apagado) nadie contesta los que están en su
-    /// modo: esperan a una persona los que tienen algo sin responder. El mismo criterio está en SQL en el lector de conversaciones y en
-    /// <c>tenant.list_whatsapp_organizations_with_due_person_waits</c>.
+    /// modo: esperan a una persona los que tienen algo sin responder. El mismo criterio está en SQL en el lector de conversaciones.
     /// </summary>
     public DateTime? WaitsForPersonSince(bool assistantAttends) =>
         IsTaken || InAssistantMode && (assistantAttends || !AwaitingReply) ? null : WaitingSinceUtc;

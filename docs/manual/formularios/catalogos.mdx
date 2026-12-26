@@ -4,6 +4,7 @@ sidebarTitle: "Catálogos y opciones"
 description: "Armá una lista de opciones, como «Repuestos», y usala en varios formularios."
 orden: 1
 icon: "list"
+keywords: ["lista de precios", "importar un Excel", "productos", "repuestos"]
 ---
 
 Un catálogo es una lista de opciones que usan las preguntas de elegir. Se arma una vez y la comparten todos los formularios: si cambiás una opción, cambia en todos.
@@ -47,12 +48,14 @@ Podés cambiar cosas en varias pestañas y guardar una sola vez.
     - **De los contactos de WhatsApp**: se arma sola con los contactos de Clientes, por etiqueta.
 
     Tocá **Crear catálogo**.
+
+    ¿Ya tenés la lista en una planilla? Con el Asistente prendido, en la lista de catálogos tocá **Armar con la IA** y adjuntala.
   </Step>
   <Step title="Cargá las opciones">
     En uno escrito a mano, abrí **Opciones**, tocá **Agregar opción** y completá el texto (lo que se ve en WhatsApp), el código (identifica la opción al importar) y, si querés, el detalle. Para muchas opciones, tocá **Importar**. En el celular está en el **⋮** de **Opciones**: subís un archivo o pegás las filas en el cuadro.
   </Step>
   <Step title="Sumá campos, si hacen falta">
-    En **Campos**, con **Agregar campos** le das a cada opción datos propios, como «Precio» o «Zona». Cada campo tiene **Nombre**, **Clave**, **Tipo** y **Papel**: **Dato** se muestra con la opción elegida y **Filtro** decide qué opciones ve cada persona.
+    En **Campos**, con **Agregar campos** le das a cada opción datos propios, como «Precio» o «Zona». Cada campo tiene **Nombre**, **Clave** (un nombre corto y fijo, como `precio`; no es una contraseña), **Tipo** y **Papel**: **Dato** se muestra con la opción elegida y **Filtro** decide qué opciones ve cada persona.
   </Step>
   <Step title="Revisá cómo se ve en WhatsApp y guardá">
     En **WhatsApp** elegís qué va en el título y en la descripción de cada opción. Tocá **Guardar cambios**.
@@ -85,22 +88,17 @@ El catálogo queda **Activo** y se puede elegir en una pregunta **Elegir de un c
 
 Para descargar un catálogo necesitás conservar el permiso de lectura hasta que el archivo esté listo.
 
-## Borrar un catálogo de prueba
+## Sacar un catálogo que ya no usás
 
-En el entorno de desarrollo, con **Administrar catálogos**, podés borrar un catálogo local si se puede comprobar que nunca se usó. Aunque **Lo usan** esté vacío, el catálogo pudo haberse usado en un borrador que ya descartaste. En ese caso podés dar de baja el catálogo para dejar de ofrecerlo.
+Dalo de baja desde el **⋮**: deja de ofrecerse y lo ya respondido no cambia. Si lo necesitás de nuevo, **Reactivar**.
 
-1. En la lista o en el editor, abrí **⋮** y elegí **Borrar catálogo**. Si estás editando, primero guardá o descartá los cambios. Si dos filas tienen el mismo nombre, compará las descripciones. Si siguen siendo indistinguibles, elegí **Ver catálogo** y revisá sus opciones en el editor antes de borrarlo.
-2. Revisá el nombre y cuántas opciones propias se van a borrar, incluidas las de baja. Los miembros y contactos que aporta un filtro se conservan.
-3. Elegí **Cancelar** para conservar el catálogo o **Borrar catálogo** para borrarlo definitivamente. Si cambió o alguien empezó a usarlo, la operación se bloquea. Volvé a abrirlo para revisar su estado.
-
-<Frame caption="La confirmación incluye las opciones propias que están dadas de baja.">
-  <img src="/manual/formularios/img/catalogo-eliminar.jpg" alt="Confirmación para borrar Motivos de visita y sus cuatro opciones propias en el celular." />
-</Frame>
+**Borrar catálogo** es para los que nunca se usaron, y hoy solo funciona en las instalaciones de prueba. En las demás dice que el historial no permite confirmarlo.
 
 ## Errores comunes
 
 | Mensaje | Qué hacer |
 |---|---|
+| «El historial no permite confirmar que este catálogo nunca se usó.» | Dalo de baja: para quien responde es lo mismo. |
 | «No se puede borrar: la eligió una respuesta. Podés darla de baja.» | Dala de baja: así se conserva en las respuestas viejas. |
 | «No se puede borrar: la usa un formulario. Podés darla de baja.» | Lo mismo: una opción que usa un filtro de un formulario no se borra. |
 | «Otra persona guardó el catálogo» | Elegí **Ver lo nuevo** o **Seguir editando**; tus cambios se conservan hasta que elijas. |
@@ -119,7 +117,11 @@ En un catálogo con opciones, subí un CSV de 0 bytes y tocá **Revisar**: dice 
 
 Desde la lista, dale de baja a un catálogo en uso: la confirmación avisa qué deja de pasar. Reactivalo. Repetí la baja, pero antes de confirmar cambiale el nombre desde otra pestaña: la app no lo toca y te pide volver a revisarlo.
 
-En desarrollo, creá un catálogo de prueba con dos opciones y dale de baja a una. Desde la lista, comprobá que la confirmación cuenta las dos. Cancelá y verificá que sigue en la lista. Volvé a abrir la confirmación desde el editor y borrá el catálogo. Al refrescar la lista debe seguir ausente.
+En desarrollo, creá un catálogo de prueba con dos opciones y dale de baja a una. Desde la lista, abrí **⋮ › Borrar catálogo** y comprobá que la confirmación cuenta las dos. Cancelá y verificá que sigue en la lista. Volvé a abrir la confirmación desde el editor, sin cambios pendientes, y borrá el catálogo. Al refrescar la lista debe seguir ausente. Los miembros y contactos que aporta un filtro se conservan.
+
+<Frame caption="La confirmación incluye las opciones propias que están dadas de baja.">
+  <img src="/manual/formularios/img/catalogo-eliminar.jpg" alt="Confirmación para borrar Motivos de visita y sus cuatro opciones propias en el celular." />
+</Frame>
 
 Repetí con otro catálogo. Antes de confirmar, usalo en un borrador desde otra sesión. El borrado debe quedar bloqueado sin revelar el nombre del formulario, incluso después de borrar ese borrador.
 

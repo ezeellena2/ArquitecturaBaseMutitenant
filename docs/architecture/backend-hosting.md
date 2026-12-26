@@ -1,6 +1,6 @@
 # Módulos, hosting y CI
 
-Parte de la [arquitectura del backend](backend.md). El módulo quitable de WhatsApp, cómo se sirve el front y qué corre el CI.
+Parte de la [arquitectura del backend](backend.md). Cómo es un módulo que se puede sacar, con WhatsApp de ejemplo, cómo se sirve el front y qué corre el CI.
 
 ## 15. WhatsApp: un módulo quitable
 

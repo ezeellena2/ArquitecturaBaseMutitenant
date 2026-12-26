@@ -54,12 +54,11 @@ internal sealed class PlatformFeatureWriter(ITenantReader tenants, ITenantFeatur
             features.MarkUpdated(feature);
         }
         audit.RecordFeatures(tenantId, request.Reason!, changes);
-        if (!(isEnabled ?? definition.DefaultEnabled) && feature.IsEnabledAt(nowUtc))
+        foreach (var observer in activationObservers)
         {
-            foreach (var observer in activationObservers)
-            {
+            await observer.OnModuleChangedAsync(tenantId, definition.Key, feature.Enabled, feature.ExpiresAtUtc, ct);
+            if (!(isEnabled ?? definition.DefaultEnabled) && feature.IsEnabledAt(nowUtc))
                 await observer.OnModuleActivatedAsync(tenantId, definition.Key, ct);
-            }
         }
         return feature;
     }
