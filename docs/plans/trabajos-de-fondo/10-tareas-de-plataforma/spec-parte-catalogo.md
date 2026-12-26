@@ -8,27 +8,27 @@ La tabla es la foto de lo que habría al arrancar, después del punto 7. **Nunca
 
 La función une un trabajo con su cola. La declara cada módulo y se va con él. Las seis primeras son del núcleo y no nombran a ningún módulo: lo exige `CoreTextsNeutralTests`.
 
-| Clave | Nombre | Incluye | Trabajos por horario | Mensajes |
-|---|---|---|---|---|
-| `deliveries` | Correos y mensajes | Códigos, invitaciones y avisos | 1 | `messaging.drain-outbox` |
-| `accounts` | Cuentas y bajas | Recuperar el acceso y dar de baja una cuenta | 3 | `identity.notify-account-recovery` y los de las bajas cuando salga el 2 |
-| `invitations` | Invitaciones | El vencimiento de las invitaciones | 5 | los del vencimiento cuando salga el 4 |
-| `notifications` | Avisos de la campana | — | 6 | — |
-| `limits` | Límites de uso | — | 7, 8 | — |
-| `files` | Archivos | Fotos, audios y documentos que ya no se usan | 9 | `files.delete-stored-files` |
-| `integrations` | Integraciones | Credenciales por vencer | 10 | el aviso de credenciales cuando se parta el 10 |
-| `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices` |
-| `whatsapp.assistant` | Asistente en WhatsApp | Lo que contesta el Asistente en un chat | — | `run-assistant-turns`, `run-assistant-turn` |
-| `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | — | `trigger-broadcast` |
-| `whatsapp.templates` | Plantillas de WhatsApp | Los cambios que hace Meta | 15 | `sync-templates` |
-| `whatsapp.forms` | Formularios por WhatsApp | Lo que un cliente contesta en un formulario | 14 | `check-flow-deprecation`, `resend-lost-flow-reply`, `prepare-form-document`, `copy-form-action-notices`, `copy-form-action-notice` |
-| `forms.publications` | Publicación de formularios | Publicar y activar un formulario | — | `execute-publication`, `resume-activation` |
-| `forms.actions` | Acciones de formularios | Lo que pasa después de aprobar una respuesta | — | `execute-action`, `reconcile-action`, `notify-stalled-action` |
-| `forms.documents` | Documentos de Formularios | Leer una foto, un PDF o una planilla | 17 | `read-document`, `extract-document`, `auto-load-document`, `prepare-published-document-rereads` |
-| `assistant.conversations` | Conversaciones del Asistente | Lo que se le pregunta al Asistente | 19, 20 | `execute-turn`, `transcribe-audio` |
-| `assistant.budget` | Avisos del tope de IA | — | — | `recheck-budget-alerts` |
+| Clave | Nombre | Incluye | ¿Se nota? | Trabajos por horario | Mensajes |
+|---|---|---|---|---|---|
+| `deliveries` | Correos y mensajes | Códigos, invitaciones y avisos | Sí | 1 | `messaging.drain-outbox` |
+| `accounts` | Cuentas y bajas | Recuperar el acceso y dar de baja una cuenta | Sí | 3 | `identity.notify-account-recovery` y los de las bajas cuando salga el 2 |
+| `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | los del vencimiento cuando salga el 4 |
+| `notifications` | Avisos de la campana | — | — | 6 | — |
+| `limits` | Límites de uso | — | — | 7, 8 | — |
+| `files` | Archivos | Fotos, audios y documentos que ya no se usan | No | 9 | `files.delete-stored-files` |
+| `integrations` | Integraciones | Credenciales por vencer | No | 10 | el aviso de credenciales cuando se parta el 10 |
+| `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | Sí | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices` |
+| `whatsapp.assistant` | Asistente en WhatsApp | Lo que contesta el Asistente en un chat | Sí | — | `run-assistant-turns`, `run-assistant-turn` |
+| `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | Sí | — | `trigger-broadcast` |
+| `whatsapp.templates` | Plantillas de WhatsApp | Los cambios que hace Meta | No | 15 | `sync-templates` |
+| `whatsapp.forms` | Formularios por WhatsApp | Lo que un cliente contesta en un formulario | Sí | 14 | `check-flow-deprecation`, `resend-lost-flow-reply`, `prepare-form-document`, `copy-form-action-notices`, `copy-form-action-notice` |
+| `forms.publications` | Publicación de formularios | Publicar y activar un formulario | Sí | — | `execute-publication`, `resume-activation` |
+| `forms.actions` | Acciones de formularios | Lo que pasa después de aprobar una respuesta | Sí | — | `execute-action`, `reconcile-action`, `notify-stalled-action` |
+| `forms.documents` | Documentos de Formularios | Leer una foto, un PDF o una planilla | Sí | 17 | `read-document`, `extract-document`, `auto-load-document`, `prepare-published-document-rereads` |
+| `assistant.conversations` | Conversaciones del Asistente | Lo que se le pregunta al Asistente | Sí | 19, 20 | `execute-turn`, `transcribe-audio` |
+| `assistant.budget` | Avisos del tope de IA | — | No | — | `recheck-budget-alerts` |
 
-Son 17 funciones y cubren los 29 mensajes de hoy. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
+Son 17 funciones y cubren los 29 mensajes de hoy. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
 
 ### Lo que cuenta cada una
 

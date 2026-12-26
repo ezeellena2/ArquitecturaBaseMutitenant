@@ -26,7 +26,7 @@
 { "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "older": 0,
   "functions": [{
     "key": "files", "name": "Archivos", "includes": "Fotos, audios y documentos que ya no se usan",
-    "state": "failed", "needsAttention": true, "sinceUtc": "2026-12-26T09:30:00Z",
+    "state": "failed", "needsAttention": true, "noticed": false, "sinceUtc": "2026-12-26T09:30:00Z",
     "items": 2, "unit": "archivos", "organizations": 1, "people": null,
     "meanwhile": "Siguen ocupando lugar. No los ve nadie.",
     "nextStep": "Avisale a quien mantiene el servicio: hay que ver por qué no se borran.",
@@ -44,6 +44,7 @@
 
 - `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
 - `reason` es un código cerrado. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `noticed` dice si la gente nota que esa función se frene. Lo declara la función y ordena la lista.
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
 - Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
 - Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.

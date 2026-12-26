@@ -76,7 +76,7 @@ Una sola lista para las dos vistas, el Asistente y el manual. Ninguna otra palab
 | **A revisar** | No se sabe si llegó a hacerse. Alguien tiene que comprobarlo | — | resultado dudoso | No |
 | **Sin datos** | No hay registro. No quiere decir que esté bien | corrió antes de guardar historial, o sin anotarse | — | — |
 
-**Requieren atención** A revisar, Falló, Demorada, Parcial, lo Omitido porque falta configurar algo y lo que lleva más de una hora En curso o Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre.
+**Requieren atención** A revisar, Falló, Demorada, Parcial, lo Omitido porque falta configurar algo y lo que lleva más de una hora En curso o Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre. Entre las funciones, antes que nada las que nota la gente: un correo que no sale va arriba de un archivo sin borrar.
 
 ### Lo que dice además de la palabra
 
@@ -145,17 +145,17 @@ Vale lo aprobado para la 319: guardar no ejecuta, y correr ahora es otra acción
 | `ARQ-Colas`, `ARQ-Operacion`, `ARQ-Salidas` | A aprobar | Una organización, un caso y los envíos de una difusión (3) |
 | `ARQ-Revisar`, `ARQ-Confirmar` | Dibujados, para después | Intervenir (4) |
 
-Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. Los recorridos son `arq-escritorio` y `arq-telefono`.
+Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. Falta dibujar el renglón de Inicio, si Ezequiel dice que sí.
 
 **Qué cambia sobre JP1:**
 - el lugar y el título: «Trabajos», antes «Tareas automáticas»;
 - los nombres, que ahora dicen qué hace cada uno: «Claves de idempotencia» pasa a «Limpieza de respuestas guardadas»;
-- el orden, con lo que requiere atención primero;
+- el orden;
 - una columna con el resultado de la última vez;
 - «Falló» donde el historial decía «Fallida»;
 - sin candado ni menú ⋮ mientras solo se consulta. En la 2 vuelven, con la columna del modo.
 
-**Estados que se dibujan:** con problemas, todo al día, cargando, error con reintento, sin permiso, sin coincidencias y sin datos todavía. El estado se lee sin depender del color. El Asistente no lleva tablero propio.
+**Estados dibujados:** con problemas, correo caído, todo al día, cargando, error, sin permiso, sin coincidencias y sin datos. Se leen sin depender del color.
 
 ## Contrato
 
