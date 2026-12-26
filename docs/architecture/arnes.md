@@ -1,4 +1,4 @@
-# El arnés: cómo se guía a quien programa (persona o IA)
+# Cómo se cuidan las reglas
 
 > Quien abre un archivo tiene que poder encontrar **la regla, un ejemplo real y el test que detecta el incumplimiento**. El back y el [front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/architecture/arnes.md) comparten esta forma de trabajo.
 

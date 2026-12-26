@@ -40,7 +40,7 @@ Para un módulo B2C, seguí [Personal](../features/personal.md): el dato privado
 | una escritura de empresa | su acción y su escritor MCP | `CapabilityCoverageTests` |
 | un permiso de organización | `organizationPermissions`, en `src/auth/usePermissions.ts` del front | `usePermissions.test.ts` |
 | una ruta del front | `docs/contracts/frontend-routes.json`. Se regenera desde el front con `UPDATE_FRONTEND_ROUTES=1` y `npx vitest run src/test/frontend-routes-contract.test.ts` | ese mismo test |
-| una ficha en `docs/features/` | el menú de la web, en [`build.mjs`](../../scripts/docs-site/build.mjs) | el trabajo «Manual y QA» del CI |
+| una ficha en `docs/features/` | el menú de la web, en [`menu.mjs`](../../scripts/docs-site/menu.mjs), con su nombre corto, su ícono y una línea | el trabajo «Manual y QA» del CI |
 
 ## Cuando el área genera avisos
 

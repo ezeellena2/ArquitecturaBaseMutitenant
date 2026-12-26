@@ -1,4 +1,4 @@
-# API HTTP: controllers, contratos, status y OpenAPI
+# Rutas, contratos y respuestas
 
 **Regla:** el controller recibe el contrato HTTP, arma el modelo de Application, llama al servicio y traduce el resultado. En la API de negocio los errores son ProblemDetails con `code` y `traceId`.
 
