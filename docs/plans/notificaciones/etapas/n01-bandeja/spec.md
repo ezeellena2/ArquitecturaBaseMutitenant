@@ -20,13 +20,13 @@ Es la primera entrega que ve una persona. Suma el historial a la campana que ya 
 1. **Avisos tiene dos partes.** *Atención*, lo que espera una decisión tuya, igual que hoy. *Novedades*, lo que ya pasó, guardado.
 2. **La primera novedad** es la decisión sobre una solicitud tuya: «Se aprobó tu solicitud S-082» o «Se rechazó…». Una por decisión, a quien la cargó. Si la decidiste vos, no.
 3. **En la campana** van primero los pendientes y después las novedades, hasta 50. Abajo, «Ver avisos». La 51 sigue en el historial.
-4. **En Novedades** se busca por número o formulario: «82», «S-82» y «S-000082» encuentran la misma. Se filtra por sin leer, aprobadas, rechazadas y guardadas. Abrir una la marca leída, en la campana y en el historial.
-5. **Se borra a los 90 días,** o a los que fije Plataforma. Guardar no la conserva más, y se dice donde se guarda.
+4. **En Novedades** se busca por número o formulario: «82» y «S-82» encuentran la S-000082. El número es de cada formulario: si hay también una V-000082, «82» trae las dos. Se filtra por sin leer, aprobadas, rechazadas y guardadas. Abrir una la marca leída, en la campana y en el historial.
+5. **Se borra a los 90 días,** o a los que fije Plataforma. Guardar no la conserva más. La pantalla dice el plazo vigente, no un número fijo.
 6. **Quien se fue y volvió** ve solo lo que pasó desde que volvió. Con [N0](../n00-cimientos/spec.md), tampoco encuentra su chat de antes. Si recién ahora le deciden una solicitud vieja, le avisa: pasó ahora, y en Formularios la sigue viendo.
 7. **Si algo no se pudo leer,** la campana, la pantalla y el chat dicen qué faltó: «No pudimos leer las aprobaciones». Nunca «No hay avisos».
-8. **Si Formularios está apagado,** lo dice en vez de «Todavía no tenés novedades». Al prenderlo vuelven.
+8. **Si Formularios está apagado,** a quien tenía novedades se lo dice, en vez de «Todavía no tenés novedades». Al prenderlo vuelven. A quien no tenía ninguna no se le nombra.
 
-**Qué se guarda de cada una:** el tipo, el número visible, el nombre del formulario y la fecha. Nunca el motivo, quién decidió ni las respuestas. En una rechazada, «El motivo está en la solicitud», que es donde hoy lo ve quien la cargó. Al leer se vuelve a mirar si esa persona todavía puede abrir su solicitud: sin permiso, la novedad no aparece ni se cuenta.
+**Qué se guarda de cada una:** el tipo, el número visible, el nombre del formulario y la fecha. Nunca el motivo, quién decidió ni las respuestas. En una rechazada, «El motivo está en la solicitud», que es donde hoy lo ve quien la cargó. Al leer se vuelve a mirar si esa persona todavía puede ver ese formulario: sin permiso, la novedad no aparece ni se cuenta. Si la solicitud ya no existe, queda sin enlace.
 
 **Lo que se agrega después sin tocar esto:** cada área suma una novedad con una línea en su transición y su texto. Ya están dibujadas «Se corrigió la rendición R-016» y «Te sumaste a Delta Centro». Módulos deja [diez](../../../modulos-y-suscripciones/spec-parte-invariantes.md) listas para tomar, y Soporte las suyas.
 
@@ -50,7 +50,9 @@ Quien no tiene nada para decidir no escucha «no hay»: «A vos no te toca decid
 | `V3B-Bandeja` · `M-V3B-Bandeja` | las demás situaciones, aprobadas: cargando, sin conexión, límite de solicitudes y mantenimiento |
 | `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12 |
 
-En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, con los módulos de todos los días. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan. El número de una pestaña es el de sus filas, y el de la campana, la suma: salen de los 50 que trae, sin otra consulta. Si no cargó, no hay número. El detalle, en [diseño](../../diseno.md). El plazo es un campo más en Plataforma → Configuración, con los otros: no lleva tablero.
+En la compu, `/avisos` deja de mandar al Inicio, en los tres accesos. En Empresa va en el menú, arriba, con los módulos de todos los días. En Personal y en Plataforma se llega por «Ver avisos» y muestra la lista de la campana, como hoy en el celular: ahí no hay historial. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan.
+
+Atención y Novedades van con el selector de dos vistas, como Clientes e Internos en Chats. **Atención** dice cuántas esperan; **Novedades**, cuántas no leíste; **la campana**, lo no leído de las dos, como hoy. Salen de los 50 que trae, sin otra consulta. Si no cargó, no hay número. Si a la campana le faltó una parte, lo dice arriba de la lista, con «Reintentar». El detalle, en [diseño](../../diseno.md). El plazo es un campo más en Plataforma → Configuración, con los otros: no lleva tablero.
 
 ## Contrato
 
@@ -58,24 +60,24 @@ En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, 
 |---|---|---|---|
 | `GET /api/notifications` | Personal, Empresa y Plataforma | — | la lista de hoy. Cada aviso suma `text`, en el idioma de quien mira, y `group`: `Attention` o `News`. La respuesta suma `missing` |
 | `POST /api/notifications/{id}/read` | los tres | — | 204, como hoy. Una novedad se busca por su fila y su período antes de mirar los 50: así también se marca una vieja |
-| `GET /api/notifications/entries` | Empresa | `after?`, `limit?`, `search?`, `state?` (`Unread`, `Saved`), `kind?`, `from?`, `to?` | `items`, `nextCursor`, `hasMore` y `missing`. Cada una: `id`, `kind`, `text`, `label` (el formulario), `subject` («S-000082»), `occurredAtUtc`, `read`, `saved`, `link` y `expiresAtUtc` |
+| `GET /api/notifications/entries` | Empresa | `after?`, `limit?`, `search?`, `state?` (`Unread`, `Saved`), `kind?`, `from?`, `to?` | `items`, `nextCursor`, `hasMore`, `missing`, `retentionDays` (el plazo vigente) y `moduleOff` (el nombre del módulo apagado, solo si esa persona tiene novedades suyas guardadas). Cada una: `id`, `kind`, `text`, `label` (el formulario), `subject` («S-000082»), `occurredAtUtc`, `read`, `saved`, `link` y `expiresAtUtc` |
 | `GET /api/notifications/entries/{id}` | Empresa | — | la misma, una sola |
 | `PUT` y `DELETE /api/notifications/entries/{id}/saved` | Empresa | — | 204, también si ya estaba así |
 | `GET` y `PUT /api/platform/settings` | Plataforma | suma `noticeHistoryRetentionDays`, optativo: sin él se conserva lo guardado | como hoy, con sus permisos, su versión y su motivo |
 
 - **`id`** es `<kind>:<fila>` en las dos listas. **`kind`** nuevos: `formApproved` y `formRejected`. El front suma sus dos tonos, hecho y rechazado: hoy conoce espera y falló, y descarta un tipo que no registró.
 - **`missing`** trae los nombres de lo que no se pudo leer, vacía si está todo. Nombra solo lo que esa persona podría ver: cada fuente mira módulo y permiso antes de consultar. Si falló antes de saberlo, dice «una parte». Lleva su tope, como `items`.
-- **La página se completa** con las visibles que siguen. Nunca vuelve vacía con `hasMore`, y el cursor sale de la última visible: así no se puede contar lo que quedó oculto.
+- **La página sale completa.** Cada fuente dice primero qué tipos y formularios puede ver esa persona, y la consulta filtra por eso. Así no hay filas ocultas que se puedan contar, nunca vuelve vacía con `hasMore`, y son las mismas consultas con diez novedades o con mil.
 - **Sin permiso propio:** es de la persona. Alcanza con ser miembro activo, aunque solo tenga roles en una empresa. Suspendida, 403 como hoy en todas las rutas.
 - **Errores:** `Notifications.Entry.NotFound` (404: no existe, es de otro, de otro período o de un módulo apagado). El cursor inválido, como hoy.
 - `text`, `group` y `missing` se suman: el front viejo los ignora y sigue armando el texto.
 - Personal y Plataforma no tienen historial todavía: ningún área les produce una novedad. Su campana gana `text` y `missing`.
 
-**Cómo suma una novedad un área.** Dentro de su transacción llama a `INoticeHistoryWriter.AddAsync` con el tipo, la cuenta, la referencia, el identificador del hecho y las dos etiquetas. El núcleo busca el miembro y su período, no escribe si no está vigente y guarda una sola por hecho. Para mostrarla, el área implementa `INoticeHistorySource`: qué tipos son suyos, cuáles puede ver todavía esa persona (de a lotes, nunca una por una), el enlace y el texto. Los puertos nuevos van en `Interfaces/Integrations/Notifications/`. El núcleo no nombra a ningún módulo: «Formularios está apagado» sale con el nombre que trae su registro.
+**Cómo suma una novedad un área.** Dentro de su transacción llama a `INoticeHistoryWriter.AddAsync` con el tipo, la cuenta, la referencia, el identificador del hecho y las dos etiquetas. El núcleo busca el miembro y su período, no escribe si no está vigente y guarda una sola por hecho. Para mostrarla, el área implementa `INoticeHistorySource`: qué tipos son suyos, qué formularios puede ver todavía esa persona, y el enlace y el texto de una página, de una vez. Los puertos nuevos van en `Interfaces/Integrations/Notifications/`. El núcleo no nombra a ningún módulo: «Formularios está apagado» sale con el nombre que trae su registro.
 
 **El aviso en vivo** de una novedad es de su propio tipo, con guarda por organización y período. Uno por cuenta, como el de hoy, le llegaría a Lucía mientras está en Bosque.
 
-**Una fuente rota no arruina a las demás.** Hoy `NotificationService` atrapa la falla y sigue, sin decirlo. En una consulta de la IA no alcanza: todo corre en una sola transacción, y la primera falla de SQL hace fallar lo que sigue. Cada fuente corre desde un punto de retorno propio: si falla, se vuelve ahí y se lee la siguiente. Va como un puerto, porque el servicio está en Application, y le sirve a cualquier lectura que junte áreas.
+**Una fuente rota no arruina a las demás.** Hoy `NotificationService` atrapa la falla y sigue, sin decirlo. En una consulta de la IA no alcanza: todo corre en una sola transacción, y la primera falla de SQL hace fallar lo que sigue. Cada fuente corre desde un punto de retorno propio: si falla, se vuelve ahí y se lee la siguiente. La campana por HTTP lee sin transacción, y ahí corre directo: la falla de una no toca a las demás. Va como un puerto, porque el servicio está en Application, y le sirve a cualquier lectura que junte áreas.
 
 ## Datos
 
@@ -96,10 +98,10 @@ En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, 
 | Índices | `(TenantId, MembershipPeriodId, OccurredAtUtc, Id)` para la lista; `(ExpiresAtUtc)` para la limpieza; y el de texto que pide la regla en cada etiqueta |
 | Aislamiento | `ITenantOwned`, filtro y RLS. Además, siempre por el período de la sesión, que nunca viene del pedido. No es auditable: la auditoría la ve la organización |
 | Ubicación (H01) | operativa. Borrar al irse alguien cruza las dos bases, como ya pasa con los datos de las personas: va en `StorageCrossings.txt`, con los cortes `fin-de-membresia` y `baja-de-cuenta` |
-| Datos personales | al terminar la membresía, un `IMembershipEndParticipant` borra las de ese período. La baja de la cuenta pasa por ahí. No van a la exportación personal: son datos de la organización |
-| Limpieza | vencidas, en `notifications.read-cleanup`, con una consulta previa que dice en qué organizaciones hay. Fila en `TableRetention.txt` |
-| Volumen | una fila por decisión. Con 1.000 por día, unas 90.000 vivas por organización y pocas por persona. La campana suma una consulta |
-| Período (N0) | si Soporte no lo hizo antes, repite el reparto y agrega la restricción «activo o suspendido ⇔ tiene período», en dos migraciones: `NOT VALID` y después `VALIDATE` |
+| Datos personales | al terminar la membresía, un `IMembershipEndParticipant` borra las de ese período. La baja de la cuenta pasa por ahí. Se declara en `PersonalDataPurgeTests`. No van a la exportación personal: son datos de la organización |
+| Limpieza | vencidas, en `notifications.read-cleanup`. En qué organizaciones hay lo dice una función `SECURITY DEFINER`: con RLS forzada, una consulta común no encuentra nada y no falla |
+| Volumen | crece sin fin: lleva `IGrowsWithoutBound` y se lee por cursor. Una fila por decisión. Con 1.000 por día, unas 90.000 vivas por organización y pocas por persona. La campana suma una consulta |
+| Período (N0) | si Soporte no lo hizo antes, repite el reparto y agrega la restricción «activo o suspendido ⇔ tiene período». Cada cosa en su migración: el reparto, `NOT VALID` y `VALIDATE` |
 
 **El plazo.** Lo fija Plataforma, [como todo plazo de negocio](../../../../despliegue/en-pantalla.md): `PlatformSettings.NoticeHistoryRetentionDays`, 90 de entrada, entre 30 y 365. Cada fila guarda su vencimiento, así que cambiarlo vale para las nuevas.
 
@@ -119,8 +121,8 @@ La matriz completa está en [canales](../../spec-parte-canales.md). De N1:
 | `my_notice_history@1` | lo que pasó, por fecha, resultado, número o formulario | ídem, en Empresa |
 | `my_approvals@1` | lo que espera la decisión de quien pregunta, con la más vieja | ídem, con `formapprovals.decide` |
 | `my_submissions@1` | en qué quedó lo que cargó, de todos los formularios: esperando, aprobada o rechazada, y desde cuándo | ídem, con `formrecords.create`. Muestra lo mismo que «Mis respuestas» |
-| `form_submissions@1`, con el estado como dimensión | «¿cuántas quedaron sin aprobar?» | todos, también MCP, con `formrecords.read` |
-| `org_form_record_search@1` y `org_form_record@1` | «¿cuáles?». La planilla ya filtra por estado y lo muestra; la lectura hoy lo pierde | ídem |
+| `form_submissions@2`, con el estado como dimensión | «¿cuántas quedaron sin aprobar?» | todos, también MCP, con `formrecords.read` |
+| `org_form_record_search@2` y `org_form_record@2` | «¿cuáles?». La planilla ya filtra por estado y lo muestra; la lectura hoy lo pierde. Las tres devuelven algo nuevo, así que son `@2`. La `@1` sigue un despliegue más | ídem |
 | `org_pending@1` | su descripción aclara que no trae formularios por aprobar y con qué se preguntan. Un sistema externo no puede leer «nada» donde hay cuatro esperando | ídem |
 
 Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
@@ -131,9 +133,9 @@ Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
 
 **Cambio.** Modificado
 
-**Prueba.** Con 50 pendientes y dos novedades de la misma hora, abrir la campana y el historial en dos pestañas. Marcar leída la 51 y otra desde un front anterior. Cortar y recuperar los avisos en vivo. Aprobar una de tres del mismo formulario.
+**Prueba.** Con 50 pendientes y dos novedades de la misma hora, abrir la campana y el historial en dos pestañas. Marcar leída la 51 y otra desde un front anterior. Cortar y recuperar los avisos en vivo. Con tres del mismo formulario ya leídas, aprobar la más nueva y después recibir otra.
 
-**Resultado exigido.** La campana muestra 50 con los pendientes primero. El historial trae las dos, una sola vez. Las pestañas coinciden al reconectar. Leer no resuelve el pendiente. El aviso agrupado no vuelve a figurar sin leer porque baje la cantidad.
+**Resultado exigido.** La campana muestra 50 con los pendientes primero. El historial trae las dos, una sola vez. Las pestañas coinciden al reconectar. Leer no resuelve el pendiente. El aviso agrupado sigue leído al aprobar una y vuelve a figurar sin leer cuando llega otra.
 
 ### AV-01B · Solo lo mío y de ahora
 
@@ -163,9 +165,9 @@ Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
 
 **Cambio.** Agregado
 
-**Prueba.** Con novedades guardadas, bajar el plazo de 90 a 30 días, decidir otra solicitud y adelantar el reloj. Guardar 20 y 400. Guardar desde un front anterior, que no manda el campo, y desde dos operadores a la vez.
+**Prueba.** Con novedades guardadas, bajar el plazo de 90 a 30 días, decidir otra solicitud y adelantar el reloj. Mirar qué dice la pantalla. Guardar 20 y 400. Guardar desde un front anterior, que no manda el campo, y desde dos operadores a la vez.
 
-**Resultado exigido.** La nueva vence a los 30 y las de antes, a los 90. Fuera del rango se rechaza. El front anterior no lo cambia. El segundo operador recibe el conflicto de siempre.
+**Resultado exigido.** La nueva vence a los 30 y las de antes, a los 90. La pantalla dice 30 días, y cada una, su fecha. Fuera del rango se rechaza. El front anterior no lo cambia. El segundo operador recibe el conflicto de siempre.
 
 ### AV-01F · Las preguntas, por cada canal
 
@@ -191,7 +193,7 @@ Martín aprueba y a Lucía le aparece sin recargar. Al otro día la encuentra, l
 ## Decisiones tomadas
 
 - Solo Empresa: es el único acceso donde hoy alguien produce una novedad. Personal suma su tabla cuando tenga la primera.
-- El texto lo arma el servidor, porque WhatsApp no tiene front. Los diez tipos de hoy pasan sus textos a los recursos de su área. El de las aprobaciones queda «3 por aprobar en Solicitud de compra»: sirve para cualquier formulario.
+- El texto lo arma el servidor, porque WhatsApp no tiene front. Los diez tipos de hoy pasan sus textos a los recursos de su área. El de las aprobaciones queda «3 por aprobar en Solicitud de compra»: sirve para cualquier formulario. Su identificador pasa a ser solo el del formulario, y está leído si no llegó ninguna después de abrirlo.
 - Las etiquetas se guardan al pasar el hecho: si después renombran el formulario, el historial conserva el nombre de entonces.
 - «¿Me aprobaron la 82?» mira la solicitud y no el aviso: es la única forma de contestar «todavía no».
 

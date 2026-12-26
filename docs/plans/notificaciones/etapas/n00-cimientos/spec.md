@@ -45,7 +45,7 @@ Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 | `Member.PeriodId` (`Guid?`) | `Activate` pone uno nuevo si venía de invitado o no tenía. `Deactivate` no lo toca. `Remove` lo vacía. Lleva `[NotAudited]`, como `InvitedContact` |
 | `MemberRow.PeriodId` | lo devuelve `IMemberReader.FindByUserIdAsync`. Es la única forma de conocer el vigente. Buscar a alguien por su período llega con N2, que es quien lo usa |
 | `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
-| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos |
+| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
 
 Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con un período y ya no lo encuentra abierto no hace nada.
 
@@ -55,11 +55,11 @@ Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con u
 |---|---|
 | Columna | `tenant.Members."PeriodId" uuid NULL` |
 | Índice | único `(TenantId, PeriodId)` donde no es nulo: un trabajo demorado busca por ahí. Va solo, en su propia migración y con `CONCURRENTLY` |
-| Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no. **`Members` tiene RLS forzada:** sin levantarla dentro de la migración, el reparto no toca a nadie y no avisa |
+| Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no. Va en su propia migración, después de la que agrega la columna: `Members` se lee en cada pedido y no puede quedar tomada mientras se reparte. **Tiene RLS forzada,** así que recorre las organizaciones de a una, con su alcance, también las personales. Si no, no toca a nadie y no avisa |
 | Ubicación (H01) | central, con su tabla. Lo operativo lo guarda como un valor, sin clave foránea. Borrar el chat al irse alguien cruza las dos bases, como ya pasa con los datos de las personas: suma sus filas `fin-de-membresia` en `StorageCrossings.txt` |
 | Aislamiento | el de la tabla: filtro y RLS de siempre |
 | Datos personales | no identifica a nadie fuera de su fila y se vacía con la baja. No va en la exportación |
-| Volumen | una fila por miembro. Ninguna consulta nueva por pedido. El chat, lo que una persona juntó en una organización: es lo que hoy borra la baja |
+| Volumen | una fila por miembro. Ninguna consulta nueva por pedido. El chat se borra con las mismas consultas, tenga cinco conversaciones o quinientas |
 
 **Dos versiones conviviendo** ([0060](../../../../decisions/0060-dos-versiones-conviven.md)). La copia vieja no conoce la columna:
 
@@ -119,9 +119,9 @@ Están en el [plan](plan.md#back).
 
 **Cambio.** Agregado
 
-**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes.
+**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes. Repetir con quinientas conversaciones.
 
-**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después.
+**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas.
 
 ## Cómo se cierra
 
@@ -144,3 +144,4 @@ Los cinco casos en verde sobre una base con miembros de todos los estados, y la 
 
 - Lo que cada área guarde con el período.
 - Las respuestas de formularios. Hoy quien vuelve sigue viendo las que cargó antes, en Formularios. No cambia acá.
+- La marca de leído de un pendiente. Es de la cuenta y dura 90 días: si al volver sigue esperando lo mismo, figura leído. No muestra nada de antes.

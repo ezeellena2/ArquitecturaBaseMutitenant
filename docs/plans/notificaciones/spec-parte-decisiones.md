@@ -58,7 +58,10 @@ Técnico, salvo donde dice. Se cambia con una línea.
 | El historial empieza por Empresa | en Personal y en Plataforma nadie produce una novedad hoy |
 | Quien se va pierde también sus conversaciones del Asistente en esa organización, guardadas incluidas. Va en N0 | si no, al volver las encuentra con todo lo de antes, y «empieza de cero» no sería cierto |
 | A quien volvió se le avisa si recién ahora le deciden una solicitud de antes | pasó ahora, y en Formularios la sigue viendo |
-| Un despertador por organización y no un mensaje por recordatorio | si la cola se pierde, lo pendiente está en la tabla. Y es una sola ruta para recordatorios, demoras y correo |
+| Un turno por organización y no un mensaje por recordatorio, nunca a más de un día | si la cola se pierde, lo pendiente está en la tabla y se repone al arrancar. Uno por dueño, como ya hacen Formularios y WhatsApp |
+| Todo lo de Automatizaciones pide también el permiso del área | con la hora de un aviso alcanza para saber cuándo entró una solicitud y cuándo se resolvió |
+| Entregas muestra cuatro resultados: Salió, Falló, Dudoso y Quedó en la campana | lo aprobado decía «En espera» hasta una hora, y eso cuenta el silencio que puso cada uno |
+| Atención y Novedades van con el selector de dos vistas, y las fechas, completas | es la regla de pantallas y la decisión del 25/10. Los tableros de diciembre usaban pestañas y «15 dic» |
 | Lo propio de cada uno, en tablas aparte de lo de la organización | es la forma más segura de que nunca se cuele en una vista, un reporte o MCP |
 | «Avisame» es una regla para uno, en N2, y vive en Mis recordatorios | es lo que la persona quiso decir. La regla personal estaba aprobada para N8, y quien no administra no entra al editor |
 | Preferencias y abrir desde afuera pasan de N1 a N3 | hacen falta cuando hay más de un tipo de novedad y correos |

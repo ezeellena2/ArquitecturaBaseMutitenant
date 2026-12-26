@@ -8,7 +8,7 @@
 
 | Pantalla | Qué se decide | Para | Capturas |
 |---|---|---|---|
-| **`NT1-Avisos`** | si Avisos queda así: la lista aprobada, con el menú de hoy y solo lo que va a existir | la primera entrega ([N1](etapas/n01-bandeja/spec.md)) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades-celular.jpg) · [todas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/README.md) |
+| **`NT1-Avisos`** | si Avisos queda así: la lista aprobada, con el menú de hoy, el selector de dos vistas, las fechas completas y solo lo que va a existir | la primera entrega ([N1](etapas/n01-bandeja/spec.md)) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades-celular.jpg) · [todas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/README.md) |
 | **`NT2-Demora`** | si quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí, desde Mis recordatorios | la segunda etapa ([N2](etapas/n02-escalamientos/spec.md) B) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora-celular.jpg) |
 
 En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, que se aprueba con ella.
@@ -20,9 +20,9 @@ En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, qu
 | Etapa | Pantallas aprobadas | Compacta | Qué se ajusta al programarla |
 |---|---|---|---|
 | [N0](etapas/n00-cimientos/spec.md) | no tiene | — | — |
-| [N1](etapas/n01-bandeja/spec.md) | 01 Avisos | `LC3-V3B-Bandeja` | sin Recordar, Preferencias ni Correo hasta que existan. El plazo del historial es un campo más en Configuración de Plataforma |
-| [N2](etapas/n02-escalamientos/spec.md) | 04–05 recordatorios · 06–09 reglas, prueba y agenda | `LC2-V3B-Recordatorios`, `LC2-V3B-Agenda`, `LC3-V3B-Reglas` | Reglas y Agenda entran por Administración. Los topes, en Configuración de Plataforma, sin tablero propio |
-| [N3](etapas/n03-correo/spec.md) | 02–03 y 10–14 · `NA-Entrega`, `NA-Campana` | `LC3-V3B-Entregas`, `LC3-V3B-Remitentes` | 02 y 03 se programan acá y no en N1 |
+| [N1](etapas/n01-bandeja/spec.md) | 01 Avisos | `LC3-V3B-Bandeja` | sin Recordar, Preferencias ni Correo hasta que existan. Atención y Novedades, con el selector y no con pestañas. El plazo del historial es un campo más en Configuración de Plataforma |
+| [N2](etapas/n02-escalamientos/spec.md) | 04–05 recordatorios · 06–09 reglas, prueba y agenda | `LC2-V3B-Recordatorios`, `LC2-V3B-Agenda`, `LC3-V3B-Reglas` | Reglas y Agenda entran por Administración. Los topes, en Configuración de Plataforma, sin tablero propio. En el editor, «Borrar borrador»: «Eliminar» ya no se usa |
+| [N3](etapas/n03-correo/spec.md) | 02–03 y 10–14 · `NA-Entrega`, `NA-Campana` | `LC3-V3B-Entregas`, `LC3-V3B-Remitentes` | 02 y 03 se programan acá y no en N1. En Entregas y `NA-Entrega`, «En espera», «Omitido» y su hora pasan a «Quedó en la campana»: delataban el silencio de cada uno. Sale el contador de correos propios |
 | [N4](etapas/n04-politicas/spec.md) | 15–22 · `NA-Revision`, `NA-Crear`, `NA-Seguimiento`, `NA-Aprobacion`, `NA-AprobacionP`, `NA-Impacto`, `NA-ImpactoP`, `NA-Baja`, `NA-Protegida` | `LC3-V3C-Plantillas`, `LC3-V3C-Operadores` | — |
 | [N5](etapas/n05-plataforma/spec.md) | 23–27 · `NA-Comunicado` | `LC3-V3C-Comunicados` | — |
 | [N6](etapas/n06-clientes/spec.md) | 28–35 | — | — |
@@ -32,6 +32,8 @@ En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, qu
 | [N10](etapas/n10-fuentes-externas/spec.md) | 48–51 | — | — |
 | [N11](etapas/n11-canales/spec.md) | 52–57 · `NA-Forms`, `NA-Sesion` | `LC3-V3E-Catalogo`, `LC3-V3E-Canales`, `LC3-V3E-Dispositivos` | — |
 | [N12](etapas/n12-operacion/spec.md) | 58–61 · `NA-Guardia`, `NA-Alerta`, `NA-Incidencias`, `NA-Detalle`, `NA-Operacion`, `NA-Operativa`, `NA-CampanaP` | — | — |
+
+**Las fechas van completas en todas,** «26/12/2026, 10:12», aunque las listas compactas las dibujen cortas: es una decisión de Ezequiel del 25/10 y vale para todo el sistema.
 
 **Una sola diferencia entre los tableros:** el marco. Los de V3B ponen Automatizaciones arriba y los del 20/12, un «Centro de avisos» dentro de Administración. Vale el menú de hoy (decisión 328): **Avisos** arriba, para todos. **Automatizaciones** dentro de Administración, para quien administra. Lo de Plataforma, en su Administración.
 
@@ -50,7 +52,7 @@ Lucía carga solicitudes en Grupo Delta y también es parte de Bosque. Martín a
 
 ## Lo que vale en todas
 
-- Atención y Novedades son dos listas, no un filtro. Guardadas es un filtro.
+- Atención y Novedades son dos listas, no un filtro: van con el selector de dos vistas. Guardadas es un filtro.
 - Al volver se conservan los filtros, la posición y el foco. Si cambió la cuenta, el acceso o el período, no: se empieza limpio.
 - Si llega algo nuevo se suma sin interrumpir, sin robar el foco y sin cartel emergente. «Hay cambios» si otro editó lo mismo.
 - Si alguien pierde el acceso con la pantalla abierta, se van los datos, las acciones y lo que quedaba atrás, también en un diálogo. Lo ajeno, lo retirado y lo inexistente se ven igual.
