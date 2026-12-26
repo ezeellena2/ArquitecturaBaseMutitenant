@@ -114,7 +114,7 @@ Están en el [plan](plan.md#back). Los canales, antes que la tabla: «¿qué avi
 
 ## Acciones del asistente
 
-La matriz completa está en [canales](../../spec-parte-canales.md). De N1:
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales. De N1:
 
 | Lectura | Qué contesta | Por dónde |
 |---|---|---|

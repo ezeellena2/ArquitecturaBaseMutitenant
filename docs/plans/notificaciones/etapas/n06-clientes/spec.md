@@ -137,6 +137,8 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Publicos y NT-Campana aceptan borradores con referencias existentes. La edición de condiciones anidadas queda en el editor. org_campaign_status, org_audience_estimate y dataset campaign_outcomes por canal, período y propósito con grupos protegidos. El padrón, los desafíos y las autorizaciones no se exponen a credenciales.
 
 ## Aceptación de contrato

@@ -156,7 +156,7 @@ Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
-La matriz completa, en [canales](../../spec-parte-canales.md). Toda tarjeta que crea un aviso dice **dónde va a llegar**, en su `Effect`: «Te va a aparecer en la campana de la app. Por WhatsApp todavía no te podemos avisar». Lo propio va con el requisito `Self` de la base. Las lecturas de recordatorios y de reglas devuelven `id` y `version`: sin eso no se puede cambiar ninguno por el chat. Si hay varios formularios, van como `Choices`, para tocar.
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales. Toda tarjeta que crea un aviso dice **dónde va a llegar**, en su `Effect`: «Te va a aparecer en la campana de la app. Por WhatsApp todavía no te podemos avisar». Lo propio va con el requisito `Self` de la base. Las lecturas de recordatorios y de reglas devuelven `id` y `version`: sin eso no se puede cambiar ninguno por el chat. Si hay varios formularios, van como `Choices`, para tocar.
 
 | Clave | Confirma con | MCP externo |
 |---|---|---|

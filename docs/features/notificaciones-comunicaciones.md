@@ -1,6 +1,6 @@
 # Comunicaciones y pantallas
 
-Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N1 a N12: nada de lo que sigue está programado. Qué se entrega primero y qué espera cada etapa, en el [plan](../plans/notificaciones/plan.md). Si algo no coincide, mandan la [especificación](../plans/notificaciones/spec.md) y su etapa.
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N1 a N12: nada de lo que sigue está programado. Qué se entrega primero y qué espera cada etapa, en el [plan](../plans/notificaciones/plan.md). Si algo no coincide, mandan la [especificación](../plans/notificaciones/spec.md) y su etapa. Qué se hace por cada canal, en la [matriz por operación](../plans/notificaciones/spec-parte-canales.md#matriz-por-operación).
 
 ## Cómo revisar los prototipos
 

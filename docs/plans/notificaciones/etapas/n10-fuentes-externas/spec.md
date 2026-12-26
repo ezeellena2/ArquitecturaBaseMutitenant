@@ -101,6 +101,8 @@ El caso 43 conserva la posición ante un cambio de esquema.
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Fuente-Externa trabaja con una referencia de lectura previamente autorizada. org_automation_source_health y dataset automation_source_runs por estado, ventana y cobertura sin parámetros, secretos ni filas. MCP propio no obtiene una herramienta para invocar MCP ajeno. La línea base, mapeo y altas de emisor requieren persona.
 
 ## Aceptación de contrato

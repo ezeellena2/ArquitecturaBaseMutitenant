@@ -147,6 +147,8 @@ Aplicar [D6](../../spec-parte-decisiones.md#d6--avisar-una-sola-vez). Desde el C
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Plantilla prepara un idioma por operación. org_automation_templates, org_automation_policy y dataset automation_approvals por estado y finalidad, sin texto, prueba ni autor. La simulación persistida es una orden humana, distinta de la vista previa de lectura. Políticas y aprobaciones tienen trámite propio. Las operaciones P quedan fuera del catálogo Business.
 
 ## Quién actúa y cómo se decide cada salida

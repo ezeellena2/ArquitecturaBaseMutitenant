@@ -82,6 +82,8 @@ Una campaña con WhatsApp abre el envío original y respeta el estado de ese nú
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-WhatsApp usa dos IDs separados para los dos recursos, con referencias ya validadas. org_automation_whatsapp_availability y dimensión WhatsApp en automation_deliveries. Para conversaciones se conservan los permisos, lector y exclusiones del propio módulo.
 
 ## Aceptación de contrato

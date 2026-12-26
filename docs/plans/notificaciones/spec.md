@@ -7,7 +7,7 @@ Que una persona se entere de lo que le importa, lo encuentre después, elija có
 | Parte | Qué contiene |
 |---|---|
 | Esta página | qué se construye, las reglas que valen siempre y dónde va cada dato |
-| [Canales](spec-parte-canales.md) | la matriz por operación, qué se contesta si algo falla y las preguntas que cierran |
+| [Canales](spec-parte-canales.md) | la [matriz por operación](spec-parte-canales.md#matriz-por-operación), qué se contesta si algo falla y las preguntas que cierran |
 | [Decisiones](spec-parte-decisiones.md) | qué decidió Ezequiel, qué propongo y dónde se aplica cada cosa |
 | [Diseño](diseno.md) | qué pantallas sirven y qué se ajusta |
 | [N0](etapas/n00-cimientos/spec.md) · [N1](etapas/n01-bandeja/spec.md) · [N2](etapas/n02-escalamientos/spec.md) · [N3](etapas/n03-correo/spec.md) | lo primero que se programa, con sus rutas, tablas y casos |

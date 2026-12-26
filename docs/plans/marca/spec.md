@@ -261,7 +261,7 @@ El detalle, con archivos, dependencias y pruebas, está en el [plan](plan.md).
 
 ## Acciones del asistente ✓
 
-La matriz por operación, los canales y las diez preguntas están en [Canales](spec-parte-canales.md). En resumen: dos consultas (`org_brand@1` y `org_brand_preview@1`), dos cambios con botón (`brand.edit@1` y `brand.restore@1`), que desde la tercera entrega abren la pantalla, y uno con pantalla en la segunda (`brand.image.remove@1`). Subir una imagen queda solo en la aplicación.
+La [matriz por operación](spec-parte-canales.md#matriz-por-operación), los canales y las diez preguntas están en Canales. En resumen: dos consultas (`org_brand@1` y `org_brand_preview@1`), dos cambios con botón (`brand.edit@1` y `brand.restore@1`), que desde la tercera entrega abren la pantalla, y uno con pantalla en la segunda (`brand.image.remove@1`). Subir una imagen queda solo en la aplicación.
 
 ## Qué verificar al arrancar ✓
 

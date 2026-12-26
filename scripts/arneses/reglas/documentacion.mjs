@@ -56,7 +56,8 @@ function primeraDiferencia(antes, despues) {
 function tieneMatriz(texto) {
   if (enlaces(texto).some(e=>e.ruta && !e.ruta.includes('/guides/') &&
     /matriz/i.test(e.texto+' '+e.ruta+' '+e.ancla))) return true;
-  const columnas = [/operación/i,/acceso|permiso/i,/acción|asistente/i,/lectura|reporte/i,/\bMCP\b/i,/prueba/i];
+  // Una columna por tipo de operación, como la guía, o una por canal, que empieza por la pantalla.
+  const columnas = [/operación/i,/acceso|permiso|quién/i,/acción|asistente/i,/lectura|reporte|pantalla/i,/\bMCP\b/i,/prueba/i];
   const filas = filasDeTabla(texto);
   return filas.some(({celdas,linea},i)=>{
     const datos = filas[i+1];

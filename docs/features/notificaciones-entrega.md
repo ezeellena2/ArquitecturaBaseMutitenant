@@ -134,7 +134,7 @@ El panel previsto distingue atraso de programación, espera de transporte, esper
 
 Ante un pico de fallos, detener nuevas admisiones del canal afectado, conservar las obligaciones, confirmar el estado del proveedor, reparar el contrato o credencial y reabrir por lotes bajo cuota. Ante una baja, revocar de inmediato, invalidar suscripciones y completar la limpieza por destino. Purgar también en organizaciones suspendidas o cerradas. La evidencia mínima de deduplicación debe durar el horizonte de reproducción. Una obligación abierta no se borra para vaciar una cola.
 
-Ver [guardia, casos del cierre y carga](../plans/notificaciones/etapas/n12-operacion/spec-parte-guardia-e-incidencias.md).
+Ver [guardia, casos del cierre y carga](../plans/notificaciones/etapas/n12-operacion/spec-parte-guardia-e-incidencias.md) y la [matriz por operación](../plans/notificaciones/spec-parte-canales.md#matriz-por-operación).
 
 ## Cómo interviene cada control antes de salir (N3–N12)
 

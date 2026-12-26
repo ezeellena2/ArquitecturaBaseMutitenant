@@ -89,6 +89,8 @@ Aplicar el [contrato de creación asistida](../../spec-parte-canales.md). El res
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
 
 ## Aceptación de contrato

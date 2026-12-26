@@ -106,6 +106,8 @@ Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 | Clave | Confirma con | MCP externo |
 |---|---|---|
 | `my_notice_settings@1` | es una lectura: cómo lo recibo, a qué hora y a qué correo, tapado, con `id` y `version` | no |

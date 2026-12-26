@@ -78,6 +78,8 @@ Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 | Operación | Quién | Todos los canales | Prueba |
 |---|---|---|---|
 | Ver o cambiar el período | nadie | no se declara: es un dato interno y no una operación | `MembershipPeriodContractTests`: no está en OpenAPI ni en `/api/me` |

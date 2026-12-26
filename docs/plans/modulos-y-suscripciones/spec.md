@@ -242,7 +242,7 @@ Están una sola vez, en el [plan](plan.md#entrega-1--ver-y-pedir): K0, K1, B1 a 
 | `moduleoffers.edit@1` · Cambiar la oferta | `platform.modules.manage` | pantalla, con segundo factor | P03 |
 | `modulerequests.approve@1` y `.reject@1` | `platform.modules.manage` | pantalla, con segundo factor | P07 y P08 |
 
-Consultas: `org_modules`, `platform_modules`, `platform_module_requests` y `platform_organization_modules`. La matriz completa, con los motivos de cada exclusión, está en [canales](spec-parte-canales.md).
+Consultas: `org_modules`, `platform_modules`, `platform_module_requests` y `platform_organization_modules`. La [matriz completa](spec-parte-canales.md), con los motivos de cada exclusión, está en Canales.
 
 ## Qué verificar al arrancar ✓
 

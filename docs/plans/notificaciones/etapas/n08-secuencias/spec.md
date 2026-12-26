@@ -137,6 +137,8 @@ Usar el [constructor de D3](spec-parte-armador-y-origenes.md#armador-sin-código
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Origenes prepara el borrador de organización mediante `originrules.create@1`. NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. El chat puede completar un borrador complejo mediante una referencia autorizada a la propuesta validada, sin Items anidados. El editor conserva la edición directa H y la activación humana.
 
 ## Aceptación de contrato

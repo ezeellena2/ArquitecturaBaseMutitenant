@@ -137,6 +137,8 @@ En K1 separar la facultad de reasignar de la toma propia. Probar ausencia de esa
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 org_automation_results y datasets automation_channel_performance y automation_costs por período, canal, propósito y moneda. Consultas autorizadas en MCP sin exportación directa del panel. El Asistente del operador puede preparar, simular y crear el borrador D1 confirmado, sin asumir las órdenes de operación. Las órdenes de emergencia y la recuperación son de operadores.
 
 ## Aceptación de contrato

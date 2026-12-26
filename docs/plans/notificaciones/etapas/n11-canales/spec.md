@@ -121,6 +121,8 @@ El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y
 
 ## Acciones del asistente
 
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
 NT-Canal permite preparar una selección de referencias preexistentes. org_automation_channel_health y dimensión adaptador en automation_deliveries. Sin activación, secretos, dispositivos o destinos arbitrarios en herramientas. Las preferencias sensibles y el orden de alternativas se revisan en pantalla.
 
 ## Aceptación de contrato
