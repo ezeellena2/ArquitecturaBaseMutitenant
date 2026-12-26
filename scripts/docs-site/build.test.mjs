@@ -24,7 +24,8 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   t.after(() => fs.rmSync(out, { recursive: true, force: true }));
   build(out);
   const read = file => fs.readFileSync(path.join(out, file), 'utf8');
-  const { navigation: { tabs } } = JSON.parse(read('docs.json'));
+  const { navigation: { languages: [{ language, tabs }] } } = JSON.parse(read('docs.json'));
+  assert.equal(language, 'es');
   // Un subgrupo (un tema con una página por parte) se recorre como sus páginas.
   const flat = list => list.flatMap(p => (typeof p === 'string' ? [p] : flat(p.pages)));
   const pages = tabs.flatMap(tab => tab.groups.flatMap(group => flat(group.pages)));
@@ -119,6 +120,15 @@ test('el manual arma un grupo por área, ordenado por ordenArea y orden', async 
     { group: 'Área A', pages: ['manual/a/index'] },
   ]);
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('lo que es para quien prueba queda plegado, y lo demás de la página, a la vista', async () => {
+  const { foldTesting } = await import('./build.mjs');
+  const page = '## Paso a paso\n\nTocá.\n\n## Para probar\n\nSimulá.\n\n<Frame>x</Frame>\n\n## Seguí con\n\nOtra.\n';
+  const folded = foldTesting(page);
+  assert.match(folded, /## Para probar\n\n<Accordion title="[^"]+">\n\nSimulá\.\n\n<Frame>x<\/Frame>\n\n<\/Accordion>\n\n## Seguí con\n\nOtra\.\n$/);
+  assert.ok(folded.startsWith('## Paso a paso\n\nTocá.\n\n'));
+  assert.equal(foldTesting('## Paso a paso\n\nTocá.\n'), '## Paso a paso\n\nTocá.\n');
 });
 
 test('la regla de una ficha va en un recuadro', () => {
