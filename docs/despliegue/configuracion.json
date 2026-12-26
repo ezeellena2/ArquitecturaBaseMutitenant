@@ -2103,7 +2103,7 @@
     {
       "clave": "Forms:CatalogFiles:MaxPerInstallation",
       "grupo": "Formularios",
-      "descripcion": "Operaciones de archivo de catálogos a la vez en toda la instalación.",
+      "descripcion": "Operaciones de archivo de catálogos y exportaciones de respuestas a la vez en toda la instalación.",
       "tipo": "int",
       "defecto": "4",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
@@ -2118,7 +2118,7 @@
     {
       "clave": "Forms:CatalogFiles:MaxPerOrganization",
       "grupo": "Formularios",
-      "descripcion": "Operaciones de archivo de catálogos a la vez por organización, entre todas las copias.",
+      "descripcion": "Operaciones de archivo de catálogos y exportaciones de respuestas a la vez por organización, entre todas las copias.",
       "tipo": "int",
       "defecto": "2",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",

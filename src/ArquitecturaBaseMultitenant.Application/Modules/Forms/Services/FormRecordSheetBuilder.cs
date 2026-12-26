@@ -39,6 +39,7 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
         var culture = await formatter.CreateForCurrentCultureAsync(timeZoneId, ct);
         var visible = columns == FormRecordExportColumns.Visible ? new HashSet<string>(visibleKeys ?? [], StringComparer.Ordinal) : null;
         var texts = new SheetTexts(culture.Profile, formatter.FormatBoolean(true, culture), formatter.FormatBoolean(false, culture),
+            culture.Profile.Entry.DatePattern.ToLowerInvariant(),
             new FormRecordCell(FormsTexts.Get("RecordExport.NotAsked", culture.Profile)),
             new FormRecordCell(FormsTexts.Get("RecordExport.NotShown", culture.Profile)));
         bool Shows(string key) => visible is null || visible.Contains(key);
@@ -185,7 +186,9 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
         FormRecordTextValueResponse text => new FormRecordCell(text.Text),
         FormRecordNumberValueResponse number => Typed(number.Number, FormCatalogValueType.DecimalNumber, texts),
         FormRecordMoneyValueResponse money => MoneyCell(money, question.Decimals ?? 0, texts),
-        FormRecordDateValueResponse date => Typed(FormCatalogValueText.Date(date.Date), FormCatalogValueType.Date, texts),
+        FormRecordDateValueResponse date => date.Date < FormCatalogExportBuilder.FirstExcelDate
+            ? new FormRecordCell(FormCatalogValueText.Date(date.Date))
+            : new FormRecordCell(null, Date: date.Date, Format: texts.DateFormat),
         FormRecordBoolValueResponse boolean => new FormRecordCell(null, Boolean: boolean.Bool),
         FormRecordChoicesValueResponse choices => Joined(choices.Choices.Select(choice => choice.Label)),
         FormRecordFilesValueResponse files => new FormRecordCell(
@@ -274,7 +277,7 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
     internal static string ExcelDateTimeFormat(string pattern) =>
         pattern.ToLowerInvariant().Replace("tt", "AM/PM", StringComparison.Ordinal).Replace(",", "\\,", StringComparison.Ordinal);
 
-    private sealed record SheetTexts(CultureProfile Profile, string Yes, string No, FormRecordCell NotAsked, FormRecordCell NotShown)
+    private sealed record SheetTexts(CultureProfile Profile, string Yes, string No, string DateFormat, FormRecordCell NotAsked, FormRecordCell NotShown)
     {
         public string Get(string key) => FormsTexts.Get(key, Profile);
 

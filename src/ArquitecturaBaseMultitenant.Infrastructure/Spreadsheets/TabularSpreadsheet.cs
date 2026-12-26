@@ -105,6 +105,19 @@ internal static partial class TabularSpreadsheet
     private static partial Regex SameSheetRangeRegex();
 
     /// <summary>
+    /// Escribe un libro <c>.xlsx</c> de una hoja por partes sobre un archivo temporal que se elimina al cerrarse, midiendo el ancho
+    /// de columnas con las primeras <paramref name="sizedRows"/> filas y protegiendo los textos contra inyección de fórmulas.
+    /// Quien recibe el stream es responsable de cerrarlo.
+    /// </summary>
+    internal static Task<Stream> WriteWorkbookStreamAsync(
+        string sheetName,
+        IReadOnlyList<TabularHeader> headers,
+        IAsyncEnumerable<IReadOnlyList<TabularCell>> rows,
+        int? sizedRows,
+        CancellationToken ct) =>
+        StreamingWorkbookWriter.WriteAsync(sheetName, headers, rows, sizedRows, ct);
+
+    /// <summary>
     /// Escribe un libro <c>.xlsx</c> de una hoja con encabezados en negrita (y nota opcional), celdas tipadas y protección
     /// contra inyección de fórmulas.
     /// </summary>

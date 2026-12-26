@@ -187,11 +187,11 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
     {
         public int Opened { get; private set; }
 
-        public Task<byte[]> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+        public Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
             CancellationToken ct)
         {
             Opened++;
-            return Task.FromResult<byte[]>([1]);
+            return Task.FromResult<Stream>(new MemoryStream([1]));
         }
     }
 }
