@@ -17,7 +17,7 @@ E1 a E5 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | «Qué podés pedirme» (`GET …/capabilities` y `assistant_catalog`) | cada persona, lo suyo; todo, `assistant.configure` o `platform.assistant.read` | E1 | E1 | cuenta ejemplos y manda el enlace, E2 | no (c) | E1 | `tools/list`, hoy | `AssistantCapabilitiesEndpointTests` |
 | «Conectar por MCP» (`GET …/integrations/tools`) | `integrations.manage` | E1 | explica los pasos, E1 | explica los pasos, E2 | no (c) | no (d) | no (f) | `IntegrationToolsEndpointTests` |
 | Aceptar el aviso del Asistente | la propia persona | hoy | hoy | no (l): manda el enlace | no aplica | hoy | no (a) | `AssistantNoticeTests` |
-| Permitir o cortar el Asistente en su WhatsApp (`PUT /api/me/whatsapp/conversations/{id}/assistant`) | la propia persona, en Personal | E2 | explica los pasos, E2 | no (l) | no (c) | no (d) | no (a) | `WhatsAppAssistantAccessTests` |
+| Permitir o cortar el Asistente en su WhatsApp (`PUT /api/me/whatsapp/conversations/{id}/assistant` y `PUT /api/me/whatsapp/assistant`) | la propia persona, en Personal y en Empresa | E2 | explica los pasos, E2 | no (l) | no (c) | no (d) | no (a) | `WhatsAppAssistantAccessTests` |
 | Cortárselo a otra persona (`DELETE /api/organization/whatsapp/members/{memberId}/assistant`) | `users.manage` | E2, en su ficha | explica los pasos, E2 | no (l) | no (c) | no (d) | no (m) | ídem |
 | Prender WhatsApp para los empleados (`PUT /api/organization/assistant/settings`) | `assistant.configure` | E2 | explica los pasos, E2 | no (l) | no (c) | no (d) | no (m) | `AssistantSettingsTests` |
 | Confirmar un cambio simple con un botón | el permiso de la acción | la de siempre | E3 | E3 | no (c) | no (g) | guarda directo, hoy | `AssistantProposalSaveTests` |

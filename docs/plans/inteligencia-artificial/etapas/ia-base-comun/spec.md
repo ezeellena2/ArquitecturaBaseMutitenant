@@ -85,7 +85,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Se abren desde su [guía](../../../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/IA-Empresas/README.md#asistente-en-contexto). **Manda sobre el dibujo:** donde hay pestañas va el selector que toca, porque las pestañas son solo de una ficha ([F4 y F5](plan.md#front)).
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cinco pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Se abren desde su [guía](../../../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/IA-Empresas/README.md#asistente-en-contexto). **Manda sobre el dibujo:** donde hay pestañas va el selector que toca, porque las pestañas son solo de una ficha ([F4 y F5](plan.md#front)).
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
@@ -95,7 +95,8 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro par
 | `IA-CtxPersona` · `M-IA-CtxPersona` | el panel en el acceso personal | E1 |
 | `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme»: lo mío, toda la organización y el operador con lo apagado | E1, nuevo |
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
-| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2. Falta dibujar y aprobar cómo se permite desde Mi cuenta, en Empresa |
+| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
+| `IA-CtxCuenta` · `M-IA-CtxCuenta` | permitirlo desde Mi cuenta, en Empresa: el enlace, el permiso, cómo quedó, cortarlo, con dos teléfonos, sin ninguno y con otro | E2, nuevo |
 | `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3, nuevo |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
@@ -113,7 +114,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 | `GET /api/platform/assistant/catalog` | `platform.assistant.read` | lo mismo, de los tres accesos, con lo apagado |
 | `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | `{ address, lastUsedAtUtc?, tools: [{ name, title, description, saves, permission, example, visible? }] }` |
 | `PUT /api/me/whatsapp/conversations/{id}/assistant` | la propia persona | `{ allowed, noticeVersion? }`. Permite o corta (E2) |
-| `GET` y `PUT /api/me/whatsapp/assistant` | la propia persona, desde Empresa | `{ allowed, noticeVersion? }`. Lo mismo, para la organización en la que está (E2) |
+| `GET` y `PUT /api/me/whatsapp/assistant` | la propia persona, desde Empresa | lo mismo, para la organización en la que está. Entra `{ phoneId, allowed, noticeVersion? }` y sale lo que muestra [su caja](spec-parte-whatsapp.md#la-primera-vez): `{ enabled, phones: [{ id, ending, allowedAtUtc?, pendingQuestionAtUtc? }], formerPhoneEnding? }` (E2) |
 | `DELETE /api/organization/whatsapp/members/{memberId}/assistant` | `users.manage` | se lo corta a otra persona (E2) |
 | `GET` y `PUT /api/organization/assistant/settings` | `assistant.configure` | suma `employeeWhatsAppEnabled` (E2) |
 | `GET /api/platform/assistant/reports/{id}`, `POST …/export` | el del dataset | como en Organización |
@@ -135,13 +136,13 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 |---|---|---|---|
 | Columnas `ContextJson` y `SubjectMemberIds`, nulas | `tenant.AssistantMessages` y `platform.PlatformAssistantMessages` | E1a | la primera: en el mensaje de la persona, desde dónde preguntó (pantalla, registro o WhatsApp); en la respuesta, sus fuentes y qué consultas usó. Solo claves e identificadores, hasta 2 KiB. La segunda: las invitaciones nombradas, de quien todavía no tiene cuenta |
 | `AssistantAllowedAtUtc` y `EmployeeWhatsAppEnabled` | `engagement.WhatsAppConversationLinks` y `tenant.AssistantOrganizationSettings` | E2 | nula y apagada para todo lo que ya existe |
-| Tabla `WhatsAppMemberAssistantAccesses` | `tenant`, del módulo WhatsApp | E2 | el permiso de quien no tiene espacio Personal: miembro, teléfono, cuándo y qué versión del aviso aceptó. Se borra al cortarlo, al cambiar de teléfono, al dejar la organización y cuando pasa al vínculo |
+| Tabla `WhatsAppMemberAssistantAccesses` | `tenant`, del módulo WhatsApp | E2 | el permiso de quien no tiene espacio Personal, una fila por miembro y teléfono: cuál es (el identificador de ese método de ingreso y sus cuatro últimos números, nunca el número), cuándo y qué versión del aviso aceptó. Vale mientras ese teléfono siga en su cuenta; después queda solo para decir cuál era, hasta que permita otro. Se borra al cortarlo, al dejar la organización y cuando pasa al vínculo |
 | Columna `SealedJson`, nula | `tenant.AssistantProposals` | E3 | los identificadores, las versiones y si pide la pantalla |
 | Columna `Channel`, nula | `tenant.AuditEntries` | E3 | por dónde se hizo el cambio. Nula es la web |
 | Tablas `PlatformAssistantProposals` y `PlatformAssistantReports`; columna `OfferedActions` en `PlatformAssistantTurns` | `platform` | E4 | iguales a las de Organización, sin columna de organización |
 | Tabla `PlatformOperatorChannels` | `platform` | E5 | qué permitió cada operador y hasta cuándo |
 
-Las tablas nuevas van **centrales** en el inventario, con las demás de los operadores. Cada mensaje de cola nuevo suma su ruta en `messaging.route_message`, con su migración: dos en E2 y uno en E3.
+Las tablas nuevas de Plataforma van **centrales** en el inventario, con las demás de los operadores; la de WhatsApp va con la organización. Cada mensaje de cola nuevo suma su ruta en `messaging.route_message`, con su migración: dos en E2 y uno en E3.
 
 **Datos personales.** El modelo pasa a ver el correo y los roles de los miembros y qué registro cambió en la auditoría: lo mismo que esa persona ya ve en la pantalla y que MCP ya entrega. Sin eso no puede contestar «¿qué puede hacer Bruno?». No ve teléfonos, identificaciones ni lo que un cliente escribió en un formulario. El identificador de una ficha señala a una persona sin nombrarla. Las personas de lo que se releyó quedan anotadas en el mensaje, con los textos con que se las nombró, así que una baja borra su nombre. Vale también para una invitación sin cuenta. La exportación propia dice desde qué pantalla se preguntó.
 
