@@ -187,6 +187,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── AssistantActions/  las acciones declaradas por cada área (0068)
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
+│   │   │   ├── Branding/  marca de cada organización y resumen en /api/me
 │   │   │   ├── Capabilities/  capacidades, datasets y consultas de reporte (0074)
 │   │   │   ├── Common/
 │   │   │   ├── Companies/
@@ -309,6 +310,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Authentication/
 │   │   ├── Authorization/
 │   │   │   └── Role.cs  agregado de referencia
+│   │   ├── Branding/  regla de colores, letras y errores de marca
 │   │   ├── Capabilities/  los errores del catálogo y Reports.Query.* (0074)
 │   │   ├── Common/
 │   │   ├── Companies/
@@ -595,6 +597,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/Models/AssistantActions/` | Modelos de las acciones declaradas por cada área. | [docs/guides/agregar-una-accion-al-asistente.md](../guides/agregar-una-accion-al-asistente.md) | `src/ArquitecturaBaseMultitenant.Application/Models/AssistantActions/AssistantActionDefinition.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/AssistantActions/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Models/Auditing/` | Modelos de entrada y salida de auditoría. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Auditing/OrganizationAuditModels.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Auditing/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Models/Auth/` | Modelos de entrada y salida de ingreso. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Auth/AccessSelectionRequest.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Auth/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Models/Branding/` | Modelos de entrada y salida de la marca de cada organización. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Branding/OrganizationBrandModels.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Branding/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/` | Modelos del catálogo de capacidades y de los reportes. | [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/ReportDatasetDefinition.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Models/Common/` | Modelos de entrada y salida de uso común. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Common/PhoneInputRequest.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Common/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Models/Companies/` | Modelos de entrada y salida de empresas. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Models/Companies/CompanyMemberModels.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Models/Companies/AGENTS.md) |
@@ -667,6 +670,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Domain/Auditing/` | Entidades, valores y errores de auditoría. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Auditing/AuditAction.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Auditing/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Authentication/` | Entidades, valores y errores de Authentication. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Authentication/AccountErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Authentication/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Authorization/` | Autorización de rutas y permisos HTTP. | [docs/features/roles.md](../features/roles.md) | `src/ArquitecturaBaseMultitenant.Domain/Authorization/Permissions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Authorization/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Domain/Branding/` | Reglas, colores, letras y errores de la marca de cada organización. | [docs/rules/result-y-errores.md](../rules/result-y-errores.md) | `src/ArquitecturaBaseMultitenant.Domain/Branding/BrandErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Branding/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Capabilities/` | Errores del catálogo de capacidades y del motor de reportes. | [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) | `src/ArquitecturaBaseMultitenant.Domain/Capabilities/CapabilityErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Capabilities/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Common/` | Entidades, valores y errores de uso común. | [docs/rules/multitenancy.md](../rules/multitenancy.md) | `src/ArquitecturaBaseMultitenant.Domain/Common/Entity.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Common/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Companies/` | Entidades, valores y errores de empresas. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Domain/Tenancy/Company.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Companies/AGENTS.md) |

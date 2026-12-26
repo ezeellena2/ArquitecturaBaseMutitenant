@@ -40,7 +40,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 > Ejecutá K1 de `docs/plans/marca/plan.md`. Contrastá la spec con el código de hoy y anotá las diferencias. Declará las dos rutas y el campo de `/api/me`, pasá `casos-de-color.json` a `docs/contracts/brand-palette.json` y dejá el cliente generado en el front. No empieces B1 ni F1.
 
-### K1 · Contrato (R) · pendiente
+### K1 · Contrato (R) · hecha
 
 - `GET` y `PUT /api/organization/brand`, en 501 hasta B3 y anotadas en `ClosedStageNo501ContractTests`. `organizationBrand` en `MeResponse`, optativo. La respuesta del `PUT` lleva `[ResponseVersion("Version")]`. El `openapi.json` lo escribe el build.
 - `brand-palette.json` con los casos, los pares y la lista de tokens. Lo cuidan `BrandPaletteRuleTests` en el back y `palette.test.ts` en el front, que lee el archivo del repo hermano.
@@ -164,4 +164,4 @@ Las entregas 2 a 4 suman sus tableros, sus casos y las preguntas 6, 9 y 10 con s
 
 ## Cambios al contrato
 
-Ninguno todavía.
+- **K1 (26/12/2026):** al contrastar la spec con los controles del repo, `BrandErrors.cs` (`Branding.Brand.ColorInvalid` y `Branding.Brand.FontUnknown`, con sus textos es/en en `Errors.resx`) y los topes `maxItems` (`revisions`: 10, `adjustments`: 8) nacen en K1 en lugar de B1/B3 para satisfacer `OpenApiErrorTextsTests` y `GrowingCollectionContractTests`. `GET` y `PUT /api/organization/brand` quedan en `OpenStageTemporary501Routes` con el número `10` hasta B3, `casos-de-color.json` pasó a `docs/contracts/brand-palette.json` y `Branding` quedó mapeado en `scripts/tocado/destinos.mjs`.

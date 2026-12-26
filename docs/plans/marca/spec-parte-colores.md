@@ -77,7 +77,7 @@ Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</re
 - **`superficie(color, acento)`** arma el menú y la barra. Corrige el acento hacia **la letra de esa superficie,** y no hacia el negro o el blanco: en un tono medio esos no llegan.
 - **`derivar(marca)`** devuelve los tokens y los avisos. Siempre colores en `#RRGGBB`.
 
-[casos-de-color.json](casos-de-color.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 22 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
+[brand-palette.json](../../contracts/brand-palette.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 22 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba.
 
 ## Cómo se probó
 

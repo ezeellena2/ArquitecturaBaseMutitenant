@@ -1,5 +1,6 @@
-using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Profile;
@@ -20,6 +21,8 @@ public sealed record MeResponse(Guid Id, string? DisplayName, Email? Email, Acce
     public string? MaskedPrimaryPhone { get; init; }
     /// <summary>País de la organización empresarial activa, desde su cultura del catálogo; no es la región personal.</summary>
     public string? OrganizationCountryCode { get; init; }
+    /// <summary>Marca vigente de la organización empresarial activa; null con la de fábrica, en Personal, en Plataforma o inactiva.</summary>
+    public OrganizationBrandSummary? OrganizationBrand { get; init; }
     public uint Version { get; init; }
     public bool NeedsPersonalLoginMethod { get; init; }
     public IReadOnlyList<PendingLegalDocumentResponse> PendingLegalDocuments { get; init; } = [];
