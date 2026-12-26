@@ -1,141 +1,150 @@
-# N0 · Preparación, identidad y contratos de extensión (spec)
+# N0 · Período de membresía (spec)
 
-_Consolidación · 2026-12-20 · Clave `n0-cimientos`_
+**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec.md) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
 
 ## Qué leer
 
-1. [Arquitectura del arnés](../../../../architecture/arnes.md) y [orden de desarrollo](../../../plan-de-desarrollo.md).
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [documentacion](../../../../rules/documentacion.md), [capas-y-flujo](../../../../rules/capas-y-flujo.md), [tests](../../../../rules/tests.md), [duplicacion](../../../../rules/duplicacion.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Services/Notifications/NotificationService.cs`, `scripts/arneses/conformidad/etapa.mjs`, `layouts/notifications/NotificationsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N0 y a las funciones ya disponibles.
+1. **Código:** `Member`, `OrganizationUserRemover` (la salida más común), `OrganizationUserAccessRemover`, `InvitationAcceptanceWriter`, `LoginInvitationAcceptanceWriter`, `OrganizationUserStatusEditor`, `TenantSpaceProvisioner`, `PlatformTenantActivator` y `MembershipDeletionParticipant`. Para el chat, `AssistantAccountDeletionParticipant` y su repositorio.
+2. **Fichas:** [multitenancy](../../../../rules/multitenancy.md), [persistencia-ef](../../../../rules/persistencia-ef.md), [auditoria](../../../../rules/auditoria.md), [concurrencia](../../../../rules/concurrencia.md) y [migracion](../../../../guides/migracion.md).
+3. **Decisiones:** NOT-003 y D5-A de Soporte, en [decisiones](../../spec-parte-decisiones.md).
 
 ## Qué se construye
 
-Conseguir que cada cambio pueda verificarse contra su spec y que el alta de un origen deje definidos propietario, período, permiso y recuperación antes de escribir el primer aviso.
+**El problema, comprobado.** Quien se va y vuelve a la misma organización usa la misma fila de `tenant.Members`: el mismo identificador y la primera fecha de ingreso (`Member.Activate` hace `JoinedAtUtc ??= …`). No hay forma de saber que es otra etapa. Lo privado que se guarde por persona reaparecería al volver.
 
-Etapa técnica transversal
+**Decidido por Ezequiel (16/12):**
 
-**Condición de seguridad.** El falso verde consiste en contar el plan como si fuera su propia spec. Ejecutar una prueba negativa por cada detector. No confundir aprobación de Diseño con existencia del nombre de un archivo.
+| Pasa esto | Período |
+|---|---|
+| Entra por primera vez: crea la organización, se la aprueban o acepta una invitación | nace |
+| La suspenden y la reactivan | sigue el mismo |
+| La quitan o borra su cuenta | termina |
+| Vuelve, aunque sea con el mismo rol y la misma cuenta | nace otro |
+
+**Reglas técnicas.**
+
+- El período es un identificador opaco que pone el dominio. No viaja al navegador, no se pide ni se elige, y **no da permisos:** solo separa lo de antes de lo de ahora.
+- Todo lo privado de una persona en una organización se guarda con su período. Se muestra o se ejecuta solo si es el vigente.
+- Quien todavía no aceptó la invitación no tiene período.
+- Alcanza con comparar el identificador. No hacen falta un número de generación ni una tabla de períodos: la auditoría ya cuenta cada entrada y cada salida.
+
+**El chat del Asistente también se va.** Hoy quien vuelve encuentra ahí sus conversaciones de antes, con lo que haya leído: un aviso, un pedido privado a Soporte, un reporte. Lo demás empezaría de cero y el chat no. Al terminar la membresía se borran las de esa organización, también las guardadas, con sus propuestas, reportes y audios. El consumo de la organización y el cupo del día quedan. Sin esto, ninguna área publica una lectura personal.
 
 ## Pantallas
 
-**Inventario de Diseño · [AV-00E](#aceptación-de-contrato) · F2–F3.** Sin interfaz de producto. El [inventario NA-Revision aprobado el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado) comprende 25 parejas y ocho recorridos. Contrastar sus identificadores, el prefijo móvil y la pertenencia al recorrido. Para la negativa usar una propuesta ficticia. [Criterio de Diseño](../../diseno/general.md#ampliaciones-del-20-de-diciembre).
-
-Sin interfaz nueva. El manifiesto del lienzo alternativo y los recorridos se verifican con referencias de prueba. El primer tablero de producto pertenece a N1.
+Sin pantallas.
 
 ## Contrato
 
-Sin rutas HTTP nuevas ni cambios en OpenAPI. El contrato es interno, versionado y verificable.
+Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 
-| Pieza | Requisito | Rechazo |
-|---|---|---|
-| Índice | Clave única y plan con línea `Spec:`, resolución exacta aun si existe n10 | Duplicado, falta de archivo, referencia a una etapa ajena o parte sin principal |
-| Origen | Identidad versionada, ámbito, operador permitido, comprobación por lote, clave causal, política de vencimiento y salida | Autoridad ausente o campo fuera del descriptor |
-| Canal | Capacidades instaladas, prueba de destino, idempotencia, costo, recepción y conciliación por efecto | Canal sin certificación o sin evidencia de la señal solicitada |
-| Membresía | Identidad de período emitida por la autoridad central y generación verificable | Período cerrado, asignación antigua o membresía suspendida |
-| Destino | Ámbito vigente, asignación, linaje, barrera y generación. Una operación fija un solo destino | Cambio durante la operación. Volver a resolver antes de repetir |
-| Cobertura | Clasificación de cada escritura según actor, acceso, acción, writer y exclusión HTTP | Una exclusión genérica o una acción declarada sin ruta |
+| Pieza | Cambio |
+|---|---|
+| `Member.PeriodId` (`Guid?`) | `Activate` pone uno nuevo si venía de invitado o no tenía. `Deactivate` no lo toca. `Remove` lo vacía. Lleva `[NotAudited]`, como `InvitedContact` |
+| `MemberRow.PeriodId` | el vigente de una persona. Lo devuelve `IMemberReader.FindByUserIdAsync` |
+| `IMemberReader.ListByPeriodIdsAsync` | de varios períodos a la vez, cuáles siguen abiertos: `MemberPeriodRow`, con período, miembro, cuenta y estado. El suspendido vuelve con su estado: conserva el período y no se le avisa. El que terminó no vuelve. Una sola consulta, hasta 500 por llamada. La usan Soporte, para avisar a quienes siguen un pedido, y N2 |
+| `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
+| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
 
-**Compatibilidad.** La clave durable conserva tipo, versión, dueño y referencia causal. Para un productor nuevo se despliega antes un lector que puede ignorar de manera segura el tipo desconocido. El registro de UI verifica disponibilidad sin cargar la pantalla.
+Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con un período y ya no lo encuentra abierto no hace nada.
 
 ## Datos
 
-Sin tablas nuevas. El inventario de H01 debe distinguir ubicación física de clasificación. La referencia de período se implementa en N1 y la aceptación entre destinos se valida con H07 antes de N3.
+| Qué | Detalle |
+|---|---|
+| Columna | `tenant.Members."PeriodId" uuid NULL` |
+| Índice | único `(TenantId, PeriodId)` donde no es nulo: un trabajo demorado busca por ahí. Va solo, en su propia migración y con `CONCURRENTLY` |
+| Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no. Va en su propia migración, después de la que agrega la columna: `Members` se lee en cada pedido y no puede quedar tomada mientras se reparte. **Tiene RLS forzada,** así que recorre las organizaciones de a una, con su alcance, también las personales. Si no, no toca a nadie y no avisa |
+| Ubicación (H01) | central, con su tabla. Lo operativo lo guarda como un valor, sin clave foránea. Borrar el chat al irse alguien cruza las dos bases, como ya pasa con los datos de las personas: suma sus filas `fin-de-membresia` en `StorageCrossings.txt` |
+| Aislamiento | el de la tabla: filtro y RLS de siempre |
+| Datos personales | no identifica a nadie fuera de su fila y se vacía con la baja. No va en la exportación |
+| Volumen | una fila por miembro. Ninguna consulta nueva por pedido. El chat se borra con las mismas consultas, tenga cinco conversaciones o quinientas |
 
-**Despliegue y reversión.** Hacer que un cambio de la clave o del nombre de la spec rompa el test. Los trece pares deben poder detectarse en el checkout y en el corte verificado.
+**Dos versiones conviviendo** ([0060](../../../../decisions/0060-dos-versiones-conviven.md)). La copia vieja no conoce la columna:
 
-**Carga y aislamiento.** El catálogo se valida una vez al componer. Las pruebas de generación no deben consultar una tabla por módulo ni abrir un pool por regla. Separar consumo de las dos versiones y reserva de administración.
+| Lo hace la vieja | Queda | Se arregla |
+|---|---|---|
+| Activa a alguien | sin período | la migración de la primera área que lo use (N1 o Soporte S1) repite el reparto. Recién ahí alguien lo lee |
+| Quita a alguien, y tal vez lo vuelven a invitar | con el período viejo, aunque ya no está | el mismo reparto se lo saca. Si entra antes, la nueva le pone otro |
+| Quita a alguien y lo vuelve a activar, todo durante el despliegue | con el período viejo | no importa: todavía nadie guardó nada con un período |
+
+Por eso, si ya hay un ambiente con datos, va un despliegue antes que quien lo use. Mientras no haya producción alcanza con que esté en `main`: no ata N1 a la etapa 10. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área, en dos pasos (`NOT VALID` y después `VALIDATE`): puesta ahora, frenaría a la copia vieja. El reparto se puede repetir: le da uno a quien está activo o suspendido y no tiene, y se lo saca a todo el que no esté activo ni suspendido. No cambia el de nadie más. Sin la segunda parte, la restricción no entraría. Volver atrás no pide nada: la columna se ignora.
 
 ## Pasos
 
-1. Leer las trece parejas. La clave n1-bandeja se conserva junto a las etapas numéricas y no se confunde con n10. El índice distingue programada, cerrada y verificada. Una etapa sin spec, un nombre duplicado o un cierre sin código falla con ruta exacta.
-2. Vincular con Diseño un manifiesto del lienzo independiente. Validar una referencia aprobada, otra propuesta y una ausente. Solo la aprobada habilita programación de UI. Una etapa técnica sin UI debe poder cerrar sin tablero falso.
-3. Registrar hechos versionados con dueño único por DI. Verificar que una comunicación simple pueda existir sin Automations, Forms, WhatsApp o Integraciones. Reservar la clave `automations` al módulo comercial. `Notifications` sigue nombrando al núcleo.
-4. Acordar con Identidad el comienzo del período en la transición legítima a activo, cierre al perder pertenencia y nueva identidad al reingresar. Acordar con E10 el contrato de idempotencia, destino, mantenimiento, baja y cierre. Cada requisito tiene una etapa consumidora, sin realizar un segundo desarrollo de transporte.
-5. Clasificar cada operación por acceso, autoridad del origen, guardado humano o writer. Verificar el inventario calculado de excepciones con un ejemplo nuevo legítimo y otro sin razón. La propuesta de cobertura debe rechazar este último.
-
-### Orden de implementación
-
-El [plan de N0](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `scripts/arneses/conformidad/etapa.mjs` y termina la parte específica en `tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverageTests.cs`. En paralelo, el front comprueba manifiesto, recorridos y clave de cierre sin introducir funcionalidad.
+Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
-No hay acciones de negocio, herramientas ni datasets para publicar. Definir el test de clasificación que diferencia sesión propia, edición estructurada, propuesta simple, operación con mandato y acción exclusiva humana. Probar que el alta de un writer sin acción y una ruta sin clasificación fallen.
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
+
+| Operación | Quién | Todos los canales | Prueba |
+|---|---|---|---|
+| Ver o cambiar el período | nadie | no se declara: es un dato interno y no una operación | `MembershipPeriodContractTests`: no está en OpenAPI ni en `/api/me` |
 
 ## Aceptación de contrato
 
-### AV-00A · Descubrimiento completo
+### AV-00F · Volver es otra etapa
 
-El índice parte de la clave y la línea Spec del plan. Resolver la ruta exacta, el manifiesto separado NT y sus pares móviles antes de evaluar alineación, galería, recorrido y estado documental. Contar también lo esperado cuando la búsqueda devuelve cero.
+**Cambio.** Agregado
 
-**Prueba.** Sobre una copia de las 13 parejas y 24 recorridos, ocultar una spec, apuntar N1 a N10, quitar M-NT-Abrir y borrar el estado alternativo de la 41 en cuatro variantes distintas.
+**Prueba.** Invitar a Ana, que acepte, quitarla, volver a invitarla con el mismo rol y que acepte. Repetir entrando por el ingreso con la invitación pendiente.
 
-**Resultado exigido.** El control sano encuentra 13 pares, 122 tableros y 244 pasos. Cada variante falla por archivo, pareja, tablero o estado, con la clave precisa. Un plan solo nunca da conformidad.
+**Resultado exigido.** El miembro y su primera fecha de ingreso son los de siempre. El período es otro. Con el primero ya no se encuentra a nadie.
 
-Contar también por separado las parejas V3B–V3E y las 25 parejas de NA-Revision de AV-00E. En el recorrido de cada dispositivo resolver los 150 pasos de NA en sus cuatro grupos. Retirar un par o sustituir su identidad debe fallar aun cuando NT esté completo.
+### AV-00G · Suspender no corta
 
-**Presentación vigente.** Además de los 24 recorridos de origen, cruzar el [índice de modernización](../../revision-transversal.md) con las 61 tareas F y sus pares. Las ocho guías V3B–E suman 2836 pasos entre ambos dispositivos. Los cuatro recorridos transversales reutilizan 264 de esos pasos contando repeticiones. No mezclarlos con el total NT. En una copia retirar solo la pareja móvil de 61 o la situación de hora repetida de V3D. El control debe identificar N12 F4 o N8 F3 aunque NT siga completo.
+**Cambio.** Agregado
 
-### AV-00B · Cierre sin colisiones
+**Prueba.** Suspender y reactivar a Ana dos veces, desde la organización. Suspender y reactivar la organización desde Plataforma.
 
-La clave lleva familia e identificador íntegros desde la extracción de tareas hasta el cierre. Leer formatos históricos sin reinterpretar un número de E como N. Resolver el conjunto explícito de cerradas por repo y comprobar la paridad, sin inferir cierres consecutivos.
+**Resultado exigido.** El período no cambia en ninguno de los casos.
 
-**Prueba.** Cerrar E1 en la muestra, dejar N1 abierta e insertar un 501 temporal en N10. Seleccionar N0 y extraer las tareas de los dos carriles desde K1.
+### AV-00H · Todas las entradas y salidas
 
-**Resultado exigido.** N1 sigue abierta. El 501 impide cerrar solo N10. N0 se valida sin inventar una pantalla. El conductor conserva las dependencias de cada tarea sin mezclar planes.
+**Cambio.** Agregado
 
-### AV-00C · Clasificación de capacidades
+**Prueba.** Crear una organización con alta libre y con aprobación, crear el espacio personal, aceptar dos veces a la vez desde dos copias, revocar la invitación de quien nunca entró, quitar a alguien y borrar una cuenta que está en dos organizaciones.
 
-Cruzar verbo y plantilla normalizados con acceso efectivo, acción, adaptador del editor y writer. Incluir los accesos compartidos y Company con Business. Las excepciones humanas y lecturas con cuerpo deben ser exactas y tener motivo y prueba negativa. Contrastar contra el inventario de cada etapa al incorporarla.
+**Resultado exigido.** Toda persona activa o suspendida tiene un período y nadie más lo tiene. Dos aceptaciones a la vez dejan uno solo. Quien nunca entró avisa su fin sin período. Los módulos reciben el que terminó.
 
-**Prueba.** Quitar un writer declarado, publicar una confirmación humana, dejar un POST compartido sin clasificar e intentar usar una lectura para reservar un cupo.
+### AV-00I · Convivencia y aislamiento
 
-**Resultado exigido.** Cada variación se rechaza por separado. GET tampoco concede una herramienta automáticamente. El límite de excepciones históricas se mantiene en 105. Registrar el recuento del corte en K0.
+**Cambio.** Agregado
 
-### AV-00D · Propiedad de cada origen
+**Prueba.** Migrar una base con miembros de los cuatro estados. Con el SQL de la versión anterior, activar a uno, quitar a otro y volver a invitar a un tercero que se quitó. Correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno. Pedir juntos uno activo, uno suspendido, uno terminado y uno ajeno.
 
-El descriptor declara tipo y versión, autoridad, ámbito, episodio, referencia causal, vigencia, política de visibilidad por lote y recuperación. Clasificar las nueve fuentes actuales según la ficha de Notificaciones. Una fuente calculada conserva la decisión en su área. El historial requiere una transición identificable y confirmada.
+**Resultado exigido.** Nadie activo queda sin período, nadie que se fue lo conserva, nadie cambia el que tenía y la restricción entra. Desde otra organización no se ve. De los cuatro juntos vuelven los dos primeros, cada uno con su estado, en una consulta.
 
-**Prueba.** Simular fuente ausente, respuesta parcial, versión futura, permiso retirado y pérdida de la señal tras el commit. Comparar dos copias y un lector anterior.
+### AV-00J · El chat también empieza de cero
 
-**Resultado exigido.** Un origen incompatible queda aislado. Parcial no significa cierre. Sin autorización no aparecen datos ni contadores. La recuperación usa la misma identidad. Sin módulo el núcleo sigue resolviendo los orígenes restantes.
+**Cambio.** Agregado
 
-### AV-00E · Autoridad y canales
+**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes. Repetir con quinientas conversaciones.
 
-Inventariar por operación las decisiones D1–D7, dueño del hecho, clasificación H01, comprobante H07 y productor único. En N0 usar dobles sin emitir. Verificar avisos protegidos de E10 sin programarlos de nuevo.
-
-**Prueba y resultado exigido.** Retirar la prueba de denegación de un canal, duplicar un productor o quitar un origen certificado. El control detecta cada defecto. Un origen nuevo con otro esquema se incorpora por registro sin editar el motor.
-
-**Control de referencias.** Probar con referencias ficticias que una variante o un solo ancho no se reconoce como pareja aprobada. Conservar el caso sin interfaz de N0.
-
-## Qué verificar al arrancar
-
-Comparar el corte del back, front y E10. Verificar compatibilidad de claves, catálogo de permisos, topología y lectores anteriores. La validación de N0 admite dobles. Ningún resultado simulado acredita capacidad productiva.
-
-## Decisiones tomadas
-
-Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión.
-
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-004, NOT-007, NOT-009, NOT-013, NOT-014, NOT-015, NOT-030.
-
-## Fuera de esta etapa
-
-Quedan fuera las pantallas funcionales, la elección de proveedores y la ejecución de traslados. E10 conserva la propiedad de transporte, aceptación entre destinos y barreras. N1 implementa el período acordado y sus tablas.
+**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas.
 
 ## Cómo se cierra
 
-Retirar una referencia de spec en una copia controlada y esperar error. Restaurarla y resolver el plan y su única spec. Registrar un origen de ensayo dos veces y rechazar la composición. Probar reingreso, módulo retirado y receptor de otra generación con dobles.
+Los cinco casos en verde sobre una base con miembros de todos los estados, y la suite de aislamiento. No hay pantalla nueva que recorrer. Entra sola a `main`, antes que quien la use.
 
-| Dado | Cuando | Entonces |
-|---|---|---|
-| Una pareja bien formada | Cambiar solo el título de la etapa | La clave persiste y se leen ambos archivos |
-| Una etapa cerrada con contrato temporal | Dejar un 501 en una copia | El control señala la acción y el dueño antes del cierre |
-| Vigencias y entrega ensayadas | Cambiar asignación entre reserva y aceptación | Se consulta al mismo dueño del efecto sin admitir trabajo en el destino viejo |
+## Qué verificar al arrancar
 
-## Requisitos previos
+| Qué | Qué asume esta spec |
+|---|---|
+| Quién llama a `Member.Activate` | los cinco lugares de «Qué leer». Uno nuevo tiene que pasar por ahí |
+| Migraciones abiertas | como mucho otra. La segunda en entrar rehace la suya |
+| K1 de almacenamiento | no toca `Members` |
 
-Mantener íntegros los controles de etapas anteriores y no ejecutar envíos. Registrar por separado los requisitos de E10, del catálogo comercial y de los conectores pendientes.
+## Decisiones tomadas
+
+- Columna y no tabla `MembershipPeriods`, que era lo previsto: el período vigente es uno solo por miembro, así que la fila ya lo garantiza sin otra tabla ni otro bloqueo.
+- El período no va en `identity.UserTenantAccesses`: esa proyección decide el acceso y no lo necesita.
+
+## Fuera de esta etapa
+
+- Lo que cada área guarde con el período.
+- Las respuestas de formularios. Hoy quien vuelve sigue viendo las que cargó antes, en Formularios. No cambia acá.
+- La marca de leído de un pendiente. Es de la cuenta y dura 90 días: si al volver sigue esperando lo mismo, figura leído. No muestra nada de antes.

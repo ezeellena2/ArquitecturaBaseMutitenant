@@ -4,6 +4,19 @@
 
 ## 1. Del calendario a la ejecución
 
+**Cómo corre un trabajo por reloj:**
+
+```mermaid
+flowchart TD
+  A["Llega la hora, en UTC"] --> B["Una copia intenta tomar el turno"]
+  B -->|"La anterior sigue corriendo"| C["Se saltea esta vuelta"]
+  B -->|"Turno libre"| D["Corre el trabajo"]
+  D -->|"Falla o pierde el turno"| E["Queda como fallido, sin reintento"]
+  D -->|"Sale bien"| F["Espera la próxima fecha"]
+  C --> F
+  E --> F
+```
+
 1. Cada trabajo declara un identificador estable y una expresión de calendario en UTC. Buscá ambos en el [inventario de trabajos por reloj](trabajos-de-fondo.md#3-trabajos-por-reloj).
 2. Al iniciar o apagar una copia, `ScheduledJobCatalogSync` sincroniza los trabajos registrados. Durante un despliegue conserva los que declara otra copia viva. Una versión que desconoce un identificador lo omite.
 3. Cuando llega la hora, una copia intenta tomar el bloqueo de PostgreSQL para ese identificador. Si la anterior todavía trabaja, se saltea esa vuelta. Dos trabajos distintos sí pueden correr a la vez.
@@ -21,12 +34,13 @@ Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire`
 | ¿Cuándo le tocaba? | **Recurring jobs** | Buscá por identificador, compará UTC con la hora del caso y mirá la última ejecución. |
 | ¿Por qué se salteó? | **Deleted** | Para una corrida omitida por superposición, revisá la duración de la anterior. El trabajo recurrente sigue registrado. |
 | ¿Qué falló? | **Failed** | Registrá hora, identificador y tipo de error. El despachador desactiva el reintento automático. La próxima fecha inicia otra corrida. |
+| ¿Terminó la limpieza? | El log de la aplicación | Una limpieza que gasta su tiempo y deja trabajo para la vuelta siguiente avisa `ran out of time` con su identificador, aunque el tablero la muestre bien. Es normal después de varios días sin correr. Si se repite, no da abasto. |
 
 ## 3. Ejemplo de diagnóstico con un adjunto
 
 Si la foto que llegó al chat sigue pendiente, revisá el [turno de descarga en RabbitMQ](rabbitmq.md). La descarga avanza por turnos y cada archivo conserva su próximo intento. El arranque de la API revisa si falta un turno. Hangfire ya no busca descargas pendientes cada cinco minutos.
 
-Si el problema es que un adjunto eliminado sigue ocupando espacio, buscá `files.safety-net` al minuto 08 de cada hora. Ese trabajo revisa el diario del almacén y puede volver a pedir la eliminación de un archivo liberado. Una ejecución exitosa puede haber encontrado cero archivos elegibles. Seguí la [limpieza física](limpiezas-y-retencion.md#4-cuándo-desaparece-un-archivo) y la cola `files` para confirmar el resultado.
+Si el problema es que un adjunto eliminado sigue ocupando espacio, mirá primero la cola `files`: el borrado se reintenta ahí durante un día. Después buscá `files.safety-net`, que corre a las 04:15 UTC. Ese trabajo revisa el diario del almacén y vuelve a pedir la eliminación de un archivo liberado que nadie está borrando. Una ejecución exitosa puede haber encontrado cero archivos elegibles. Seguí la [limpieza física](limpiezas-y-retencion.md#4-cuándo-desaparece-un-archivo) y la cola `files` para confirmar el resultado.
 
 ## 4. Referencias para desarrollo
 

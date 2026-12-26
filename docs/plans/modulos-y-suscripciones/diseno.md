@@ -6,7 +6,65 @@ _Fecha de origen · 2026-12-16_
 
 Los 13 originales v4 del 24/11 son antecedentes. D1–D7 fueron aprobadas el 16/12. El 16/12/2026 el usuario aprobó las 13 pantallas MS en Genérico, Nexobyte, Tower Travel y Del Sud para escritorio y celular con las tres correcciones de abajo. La [primera revisión del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/commit/c61ccd33ee85d884d656647b7ad4cf8bba70b664) es la base de los 26 tableros. Para 02 y los pasos 05–08 manda el [diseño combinado aprobado](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/commit/ce08917d2c930cd6e73b1ce7f448def82922c0aa). La aprobación comprende 104 combinaciones y los 56 pasos por marca y dispositivo. Los 448 ejemplos son maquetas. La implementación y su galería siguen pendientes.
 
-[Spec](spec.md) · [Plan](plan.md) · [Casos](matriz-de-operaciones.md).
+[Spec](spec.md) · [Plan](plan.md) · [Canales y preguntas](spec-parte-canales.md).
+
+## Entrega 1 · qué se ve
+
+La primera entrega usa siete de las trece pantallas y no muestra nada que todavía no exista. Un botón apagado con un «próximamente» no va: lo que no está, no aparece.
+
+| Pantalla | Estados que se programan | Qué se saca |
+| --- | --- | --- |
+| **Módulos** · `MS-E1-Modulos`, sobre `LC2-MS-Modulos` | Prendido sin fecha, prendido hasta una fecha, cortesía que no se puede seguir, dos vías, apagado que se puede pedir, pedido enviado, para seguir y con la oferta retirada, rechazado con su motivo, cancelado, terminó, lo apagó Plataforma, no disponible por ahora. Solo ver, carga, vacío, error y sin permiso | Precio, prueba, suscripción, tarjeta, baja y exportar |
+| **Pedir** · `MS-Pedir` | Pedir, enviado, cancelar, motivo del rechazo, ya lo pidió otra persona, se dejó de ofrecer y propuesta del Asistente | — |
+| **Catálogo** · `MS-E1-Catalogo`, sobre `LC2-MS-Catalogo` | Se ofrece, no se ofrece, cuántas lo usan, pedidos esperando y «Cambiar oferta» con motivo | Precio, pedir aparte, probar, suscribirse y suscripciones activas |
+| **Pedidos** · `LC2-MS-Pedidos` y `MS-Pedidos` | Lista con filtros, aprobar con fecha opcional, rechazar, resuelto por otra persona, organización suspendida y cerrada | — |
+| **Ficha de la organización** · `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con sus fechas, «Apagar» y «Cambiar la fecha» | La vista Topes |
+| **Avisos** · `MS-Mensajes` | Pedido aprobado y pedido rechazado, por correo | Los otros seis hechos y WhatsApp |
+
+**Dos tableros son nuevos:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Aprobados por Ezequiel el 26/12/2026** en Genérico, para computadora y celular. Las otras tres marcas usan el mismo tablero y se controlan en la galería. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, cuántas organizaciones lo usan. La oferta tiene un solo casillero, porque en esta entrega ofrecer es dejar pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
+
+Están en `docs/design/estudio/MS-Entrega1/` del front, con 26 y 10 situaciones. En **Recorridos**, «Módulos · Entrega 1» las cruza en 15 pasos con Pedir, Pedidos y la ficha de la organización.
+
+**Los dos correos nuevos** (P4: se termina en una semana, y se terminó) se dibujan con la entrega 2, sobre el molde de `MS-Mensajes`.
+
+## Qué se acepta en cada pantalla
+
+| Pantalla | Escena y qué se tiene que ver | Entrega |
+| --- | --- | --- |
+| Módulos | Prender por dos vías y dejar vencer una. El menú ⋮ y el detalle dicen lo mismo. Con la oferta retirada se sigue viendo lo propio | 1 |
+| Pedir | Un pedido a mano y uno propuesto. Confirmar una vez, cancelar y leer un rechazo. Al cerrar, el foco vuelve a su botón | 1 |
+| Catálogo | Al dejar de ofrecer se lee cuántas lo usan y cuántos pedidos esperan. Con un error, lo escrito queda a la vista | 1 |
+| Pedidos | Filtros y totales, una decisión tomada en otra pantalla y una organización cerrada, con el motivo de los botones apagados | 1 |
+| Organización | Los orígenes se leen, y se prende o apaga a mano. En la 2, qué tope rige después de vencer una excepción | 1 y 2 |
+| Confirmar | La prueba única con su último día. La baja, con su fecha y sin reembolso | 2 y 4 |
+| Ficha y Precio | Importe en pesos, fecha mínima, topes, organizaciones avisadas y que no se deshace. Texto largo e importe grande | 2 |
+| Suscribirme | Casilla vacía, regreso sin alta, respuesta perdida y cotización vencida. Con otra persona o la oferta retirada en el medio, no se sale a pagar. Un rechazo de tarjeta conserva la anterior | 4 |
+| Suscripciones | Distinguir rechazo, repetido y factura pendiente. Al volver, los mismos filtros | 4 |
+| Configuración | Los plazos de esa entrega, claves enmascaradas y Real apagado con su motivo | 2, 4 y 5 |
+| Exportar | Preparando, lista, falló, reemplazada y datos borrados. Si cambia el acceso, no se baja | 5 |
+| Avisos | Idioma, zona, importes y enlaces, sin datos de otros | todas |
+
+**En todas:** carga, vacío, error con reintento, permiso quitado y organización suspendida. Las cuatro marcas y los dos idiomas, teclado, foco, contraste, textos largos, botones de 44 px y 320 px sin desborde.
+
+### Frases que cambian
+
+**Aprobadas por Ezequiel el 26/12.** Confundían al leerlas como una persona. En todo lo demás siguen mandando los tableros aprobados.
+
+| Dónde | Hoy dice | Pasa a decir |
+| --- | --- | --- |
+| Pedir algo que ya tiene | «Solicitás acceso para Grupo Delta, sin cargo» | «Hoy lo tenés hasta el 31/03/2027. Este pedido es para seguir después, sin cargo» |
+| Pedir | «Recibís la respuesta por correo» | «La respuesta queda en Módulos», y «te llega por correo» solo a quien tiene uno verificado |
+| Pedido enviado, cancelado y rechazado | «solicitud» | «pedido» |
+| Aprobar un pedido | «Vencimiento opcional» | «Último día (opcional). Si lo dejás vacío, no vence» |
+| Aprobar con la oferta retirada | falta | «Dejaron de ofrecer Formularios. Para aprobarlo, volvé a ofrecerlo» |
+| Rechazar un pedido | «Las notas internas quedan en Plataforma» | se saca: no hay dónde escribirlas |
+| Correo aprobado | «Ya podés usarlo sin iniciar una suscripción» | «Está prendido hasta el 31/12/2026. Para usarlo, cada persona necesita su permiso, que se da en Roles». Al renovar, «sigue prendido hasta» |
+| Correo rechazado | «No aprobamos tu pedido» | «No se aprobó el pedido de Formularios»: les llega también a quienes no lo pidieron |
+| En todas | «Vence», «Acceso hasta», «Sin vencimiento», «No vence» | «Hasta el» y «Sin fecha de fin» |
+| En todas | «Disponible» para lo aprobado o lo ofrecido | solo para un corte del servicio |
+| Ficha de Plataforma | «Prueba», para lo que presta Plataforma | «Cortesía»: la prueba gratis va a ser otra cosa |
+
+**Tres detalles ya corregidos que no se pueden perder.** En Suscribirme, el resumen y la casilla dicen lo mismo, y sin aumento anunciado no aparece ninguna fecha futura. En Nuevo precio, al tocar «Guardar precio» apagado se lee entero el motivo y que no se puede deshacer. En Configuración, la ayuda de un plazo no tapa el siguiente.
 
 ## Abrir el Estudio
 
@@ -58,9 +116,9 @@ El 16/12/2026 el usuario aprobó [las cuatro fuentes de V1D](https://github.com/
 
 | Paso | Qué revisar | Condición de aceptación |
 | --- | --- | --- |
-| 36 · Martín, Plataforma | Plazos de prueba, gracia, guarda, aviso de eliminación y precio. Alternar las ayudas, revisar mínimos y máximos, probar borrador, motivo y versión vencida. | Ayuda de Guardar bajo la cabecera. Expandir cada plazo sin cubrir el siguiente. Los compromisos existentes se respetan. Descartar, confirmar y volver sin perder contexto. |
+| 36 · Martín, Plataforma | Plazos de prueba, gracia, guarda, aviso de borrado y precio. Alternar las ayudas, revisar mínimos y máximos, probar borrador, motivo y versión vencida. | Ayuda de Guardar bajo la cabecera. Expandir cada plazo sin cubrir el siguiente. Los compromisos existentes se respetan. Descartar, confirmar y volver sin perder contexto. |
 | 37 · Conexión | Sufijos de las tres credenciales de ejemplo, modo y URL del webhook. Diferenciar reemplazo y retiro. | Nunca revelar ni precargar claves. Con cobros pendientes no quitar la conexión. Revalidar permiso, motivo y versión. |
-| 38 · Real | Revisar el bloqueo por facturación pendiente. | Prueba sigue seleccionada. El operador no puede habilitar cobros reales mientras Plataforma no pueda facturar a las organizaciones. K0 conserva sus demás condiciones. |
+| 38 · Real | Revisar el bloqueo por facturación pendiente. | Prueba sigue seleccionada. El operador no puede habilitar cobros reales mientras Plataforma no pueda facturar a las organizaciones. |
 | 39–41 · Lucía, Grupo Delta | Comparar la vigencia publicada con la cuota, el diferimiento y una cortesía que mantiene el acceso. | No prometer el precio nuevo antes de cumplir D4 ni anunciar borrado si sigue otro derecho. |
 | 42–45 · Pedido | Aprobación y rechazo en correo y WhatsApp. | Una familia y una plantilla de resolución. Motivo comunicable solo al rechazar. Ninguna nota interna en los textos. |
 | 46–54 · Continuidad | Fin de prueba, rechazo de cobro, suspensión, aviso de borrado y precio nuevo en WhatsApp. El correo de precio abre el paso 39. | Importes, plazos, acción y organización coherentes por pareja. Solo ofrecer la plantilla configurada si el destino y la política lo permiten. |
@@ -99,7 +157,7 @@ La [guía de V1E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/
 | 07 · Regresar | Mostrar «Estamos confirmando tu suscripción» y vigencia real del derecho. La maqueta vuelve a la propuesta para repetir la demostración. En producto, un intento pendiente se recupera en Módulos y bloquea la repetición. |
 | 08 · Vencimiento antes de salir | Caso independiente. Mostrar los dos importes y descartar la aceptación. Pedir cotización y consentimiento nuevos. Si ya salió al proveedor, conciliar antes de iniciar otra operación. |
 
-Sin prueba, mostrar el primer cargo hoy una sola vez. Omitir el cambio si no existe y distinguir un plan sin topes de una carga fallida. Las fechas, montos y condiciones son ejemplos. El checkout ilustrado no define el diseño del proveedor ni una ventana incrustada. No se cargan credenciales ni se procesa dinero en el Estudio. [K0](k0.md) debe acreditar el circuito. El [plan de modernización](../modernizacion-visual/plan-maestro.md) reserva las demás decisiones para cada familia.
+Sin prueba, mostrar el primer cargo hoy una sola vez. Omitir el cambio si no existe y distinguir un plan sin topes de una carga fallida. Las fechas, montos y condiciones son ejemplos. El checkout ilustrado no define el diseño del proveedor ni una ventana incrustada. No se cargan credenciales ni se procesa dinero en el Estudio. Antes hay que [comprobar el circuito con Mercado Pago](spec-parte-pasos-y-verificar.md#qué-comprobar-con-mercado-pago). El [plan de modernización](../modernizacion-visual/plan-maestro.md) reserva las demás decisiones para cada familia.
 
 ## Correcciones aprobadas
 
@@ -113,7 +171,7 @@ Sin prueba, mostrar el primer cargo hoy una sola vez. Omitir el cambio si no exi
 
 Las fuentes editables viven en `docs/design/estudio/MS-Modulos/` del front. Las parejas heredan composición, controles y textos base de su tablero homólogo de Claude, con las reglas de marca y la hoja de detalle de la propuesta. Los mensajes adaptan el lienzo de escritorio a una lectura individual en teléfono. Las trece parejas tienen `data-props`, preview, medidas y posición en el manifiesto. El nuevo id lleva prefijo `MS-` y el teléfono agrega `M-`. El comparador conserva el original.
 
-Para F2 y F5–F8, la decisión 327 aplica las parejas compactas `LC2-MS-Modulos`, `LC2-MS-Catalogo`, `LC2-MS-Pedidos`, `LC2-MS-Suscripciones` y `LC2-MS-Organizacion` con su par `M-`. En el front cotejar `docs/design/estudio/Actividad-Compacta/README.md` (58–77) y `docs/design/recorridos/v4f-ms-escritorio.json` y `v4f-ms-telefono.json` (164 pasos por dispositivo). Mantener el flujo y las acciones de cada ficha. Probar es/en en las cuatro marcas, de 320 a 1440 px, con nombres largos, teclado y regreso desde el detalle.
+Para las listas, la decisión 327 aplica las parejas compactas `LC2-MS-Modulos`, `LC2-MS-Catalogo`, `LC2-MS-Pedidos`, `LC2-MS-Suscripciones` y `LC2-MS-Organizacion` con su par `M-`. En el front cotejar `docs/design/estudio/Actividad-Compacta/README.md` (58–77) y `docs/design/recorridos/v4f-ms-escritorio.json` y `v4f-ms-telefono.json` (164 pasos por dispositivo). Mantener el flujo y las acciones de cada ficha. Probar es/en en las cuatro marcas, de 320 a 1440 px, con nombres largos, teclado y regreso desde el detalle.
 
 | Pantalla y pasos | Original | Comparar en el Estudio | Casos incorporados |
 | --- | --- | --- | --- |

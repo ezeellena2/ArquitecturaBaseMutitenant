@@ -17,6 +17,21 @@ Parte de la [arquitectura del backend](backend.md). Qué sabe el backend de cada
 
 ## 16. Pipeline HTTP (`Program.cs`)
 
+**Por qué pasos pasa un pedido antes del controller:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] --> B["Se preparan encabezados, idioma y errores"]
+  B --> C["Se identifica quién llama"]
+  C --> D["Se cuenta la cuota por IP y por persona"]
+  D --> E["Se valida la organización y se cuenta su cuota"]
+  E --> F["Se miran términos, módulo encendido y permisos"]
+  F -->|"Todo bien"| G["Llega al controller"]
+  F -->|"Algo no se cumple"| H["Se corta con un error"]
+  D -->|"Superó la cuota"| H
+  E -->|"No es válida, o superó la suya"| H
+```
+
 El orden es el de `Program.cs`:
 
 | # | Paso | Para qué |
@@ -41,6 +56,8 @@ El orden es el de `Program.cs`:
 | 18 | OpenAPI y Swagger UI en Development; `UseHsts` en el resto · `UseHttpsRedirection` | |
 | 19 | `UseStaticFiles` (si hay wwwroot) | |
 | 20 | `MapDefaultEndpoints` · `MapControllers` · `MapIntegrationsMcp` · `UseSpaFallback` | `/health` y `/alive`, los controllers, el servidor MCP en `/mcp` y el `index.html` del SPA para lo demás |
+
+Ya en MVC, un pedido autorizado pasa por los filtros en este orden: el acceso declarado (`AccessFilter`), la prueba reciente de Plataforma (`RecentPlatformProofFilter`) o si la organización está disponible (`TenantAvailabilityFilter`, E10-H), el lugar de subida, la idempotencia, el cuerpo y la acción. Lo que rechazan los primeros no gasta la clave de idempotencia ni lee el archivo.
 
 Las cuotas van en dos pasadas para que un pedido sin organización válida no llegue a consultarla, y para que la cuota de una organización cuente solo a sus miembros activos.
 

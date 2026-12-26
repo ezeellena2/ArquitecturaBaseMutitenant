@@ -6,6 +6,19 @@ Los documentos que llegan por WhatsApp y su lectura con IA, las sugerencias de o
 
 ## Documentos recibidos
 
+**La vida de un documento:**
+
+```mermaid
+flowchart TD
+  A["Llega por WhatsApp una foto, un PDF, un Word o un Excel"] --> B["La IA lo lee"]
+  B -->|"Reconoce el formulario"| C["Propuesta para revisar"]
+  B -->|"No lo reconoce"| D["Sin clasificar"]
+  B -->|"Es seguro, y así se eligió"| E["Se carga solo"]
+  C -->|"Una persona confirma"| F["Se guarda como respuesta"]
+  D -->|"Se elige el formulario"| F
+  C -->|"Se descarta"| G["Descartado: se puede volver a abrir"]
+```
+
 - Un documento (foto, PDF, Word o Excel) llega por WhatsApp por `IStructuredDocumentSink`; la bandeja `documents` lo lista con filtros en el cuerpo y abre el original privado (`forms:document`).
 - Estados: `Received`, `Proposed`, `Unclassified`, `Confirmed`, `AutoLoaded` y `Discarded`. Cuando la lectura no sale, la fila dice el motivo (`FormDocumentUnreadReason`).
 - La lectura se configura en el borrador del formulario y publicar la sella; la hacen los mensajes `ReadFormDocument` y `ExtractFormDocument` en la cola `forms` ([ADR 0056](../decisions/0056-lectura-de-documentos-con-ia.md)).
@@ -13,7 +26,7 @@ Los documentos que llegan por WhatsApp y su lectura con IA, las sugerencias de o
 - Pasar al formulario guarda la respuesta a nombre de quien mandó el documento (`document:<id>`), enlaza el original, registra quién lo revisó y dispara las reglas; un posible repetido pide confirmación.
 - «Cargar solo si es seguro» (`FormAutoLoadPolicy`, mensaje `AutoLoadFormDocument`) carga solo si reconoce el documento, pasa las validaciones, no es repetido y las últimas cargas confirmadas fueron precisas; nunca por la seguridad que declara el modelo.
 - «Armar formulario con la IA» (`form-proposal`, `form-drafts`) propone un borrador o una plantilla parecida; la persona crea, revisa y publica ([ADR 0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md)).
-- Los límites de la bandeja los fija la organización dentro del máximo de Plataforma (`FormDocumentLimits`); las lecturas por día son de costo y van en `appsettings` (`Forms:DocumentReadsPerPersonPerDay`, `DocumentReadsPerOrganizationPerDay`). La bandeja, el detalle, la descarga y las acciones aplican los plazos efectivos antes de la limpieza. Una propuesta vencida se trata como descartada desde que venció. Un descarte manual conserva su fecha. Hasta el fin de conservación, la acción confirmada `formdocuments.reopen@1` vuelve a abrir el documento con el permiso de la bandeja y la versión vigente. Después se oculta y no puede reabrirse ni prolongarse por descarte. `FormDocumentRetentionJob` reparte los lotes entre organizaciones cada 15 minutos.
+- Los límites de la bandeja los fija la organización dentro del máximo de Plataforma (`FormDocumentLimits`); las lecturas por día son de costo y van en `appsettings` (`Forms:DocumentReadsPerPersonPerDay`, `DocumentReadsPerOrganizationPerDay`). La bandeja, el detalle, la descarga y las acciones aplican los plazos efectivos antes de la limpieza. Una propuesta vencida se trata como descartada desde que venció. Un descarte manual conserva su fecha. Hasta el fin de conservación, la acción confirmada `formdocuments.reopen@1` vuelve a abrir el documento con el permiso de la bandeja y la versión vigente. Después se oculta y no puede reabrirse ni prolongarse por descarte. `FormDocumentRetentionJob` reparte los lotes entre organizaciones una vez por día (04:00 UTC). Hasta esa pasada, lo que terminó su conservación sigue guardado y no cuenta como repetido: el mismo archivo entra como un documento nuevo.
 
 ## Sugerencias y formularios que faltan
 

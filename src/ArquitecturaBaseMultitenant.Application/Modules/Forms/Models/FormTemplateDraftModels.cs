@@ -14,6 +14,10 @@ public sealed record FormTemplateDraft(string? Name, string? Description, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormReadingResponse? Reading { get; init; }
 
+    /// <summary>Clave de carpeta del sistema para estándares (E26); ausente en plantillas comunes (ADR 0060).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SystemFolderKey { get; init; }
+
     private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,

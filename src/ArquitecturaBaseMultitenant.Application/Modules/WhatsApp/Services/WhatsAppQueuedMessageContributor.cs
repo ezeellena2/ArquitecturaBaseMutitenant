@@ -82,7 +82,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             runsAsPlatform: true,
             queue: WhatsAppModule.InboundQueueName,
             executionTimeout: TimeSpan.FromMinutes(3),
-            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
+            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma por aviso de Meta, reintento o reactivación, y una por vuelta de cada organización en pausa; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurns>(
             "whatsapp.run-assistant-turns", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: AssistantTurnTimeout,
@@ -107,7 +107,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
             { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
-            "whatsapp.sync-templates", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
+            "whatsapp.sync-templates",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(3),
             fairness: QueuedMessageFairness.Bounded("Una por alta o baja de plantilla y cuenta, por conexión o reactivación y cada diez minutos al abrir la pantalla."))
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },

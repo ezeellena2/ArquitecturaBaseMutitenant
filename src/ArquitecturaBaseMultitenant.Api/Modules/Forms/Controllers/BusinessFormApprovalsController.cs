@@ -36,6 +36,8 @@ public sealed class BusinessFormApprovalsController(IFormApprovalService approva
             Page = query.Page ?? PagedRequest.DefaultPage,
             PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
             Search = query.Search,
+            FolderId = query.FolderId,
+            WithoutFolder = query.WithoutFolder ?? false,
         }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/approvals")]

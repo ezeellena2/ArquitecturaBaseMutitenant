@@ -42,6 +42,15 @@ export function tipoDeComando(comando) {
   return 'exclusiva';
 }
 
+/**
+ * Si un comando corre toda la integración del back: una hora con la PC tomada y los demás esperando. Eso va en GitHub, de noche
+ * o con `gh workflow run ci.yml`. Las unitarias y las de arquitectura tardan poco y no cuentan.
+ */
+export function esSuiteEntera(comando) {
+  return comando.replaceAll('\\', '/').split('&&').some((paso) => /(?:^|\s)dotnet test(?:\s|$)/.test(paso) && !/\s--filter-/.test(paso)
+    && (!/\.csproj/.test(paso) || /\.IntegrationTests\.csproj/.test(paso)));
+}
+
 export function copiaDe(dir) {
   const real = realpathSync.native(dir);
   return process.platform === 'win32' ? real.toLowerCase() : real;

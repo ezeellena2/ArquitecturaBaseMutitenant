@@ -1,183 +1,189 @@
-# N3 · Correo, resúmenes y diagnóstico (spec)
+# N3 · Correo y resumen (spec)
 
-_Consolidación · 2026-12-20 · Clave `n3-correo`_
+**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+Son dos entregas. **A · Cómo lo recibo:** preferencias, un correo por día y «¿por qué no me llegó?». **B · Qué salió:** entregas, revisión, exportación y remitentes.
 
 ## Qué leer
 
-1. [N2 · Recordatorios y escalamientos](../n02-escalamientos/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [idempotencia](../../../../rules/idempotencia.md), [emails](../../../../rules/emails.md), [numeros-y-moneda](../../../../rules/numeros-y-moneda.md), [cuotas](../../../../rules/cuotas.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Services/Messaging/OutboxDispatchService.cs`, `Infrastructure/Messaging/OutboxDrain.cs`, `src/modules/assistant/components/AssistantReportCard.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N3 y a las funciones ya disponibles.
+1. **Antes:** [N1](../n01-bandeja/spec.md) y [N2](../n02-escalamientos/spec.md): son lo que se manda, y cómo se agenda.
+2. **Código:** `OutboxMessage` y `OutboxDispatchService` (prioridad y vencimiento), `EmailChannelSender` con `IEmailDispatchPolicy` (el control al salir) e `IOutboxDeliveryObserver` (lo que pasa después), `PlatformTenantNotifier` y `LoginMethod` (a qué correo se le puede escribir), `MessageQuotaGuard`, `DisplayFormatter`, `FormSubmissionDatasetSource` para exportar y el cambio de acceso que ya existe (`AccessSwitchPolicy`).
+3. **Fichas:** [emails](../../../../rules/emails.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [idempotencia](../../../../rules/idempotencia.md), [cuotas](../../../../rules/cuotas.md) y [0063](../../../../decisions/0063-topes-de-correo-de-la-plataforma.md), [archivos](../../../../rules/archivos.md) y [permisos](../../../../rules/permisos.md).
+4. **Decisiones:** NOT-012, 024, 028, 043, 044, 047 y 053, y D5, en [decisiones](../../spec-parte-decisiones.md).
 
 ## Qué se construye
 
-Enviar correo mínimo a miembros y un resumen diario autorizado. Distinguir rechazo comprobado, vencimiento y resultado incierto.
+### A · Cómo lo recibo
 
-Un proveedor demora la respuesta mientras otro proceso intenta recuperar el trabajo.
+- **Preferencias, gratis.** Si las novedades van a la campana o solo al historial. Los pendientes siguen siempre. Personal y Empresa por separado.
+- **Por correo, con Automatizaciones prendido.** Apagado, en el momento o un resumen por día a una hora. Con silencio, que puede cruzar la medianoche, y pausa hasta una fecha.
+- **El resumen** junta lo de esa organización. Sin nada, no sale. Lo que se resolvió o ya no puede ver no va.
+- **A qué correo.** A uno verificado de esa persona **que no sea de otra organización:** ni lo administra ni nació de su invitación. El de Bosque no recibe lo de Delta: si Lucía se va de Bosque, ese buzón pasa a otro. Se muestra cuál es, tapado, y se mira de nuevo al mandar. Si no queda ninguno, es «sin correo verificado». El control que hoy usan los avisos a los Dueños mira solo lo primero: los dos pasan a una pieza común.
+- **Sin adjuntos ni respuestas.** Tipo, número y enlace. Nunca el motivo ni datos de clientes.
+- **Al tocar el enlace** desde otra organización, primero pide cambiar de acceso, sin mostrar de qué se trata. Vencido, ajeno o inexistente se ven igual.
+- **«¿Por qué no me llegó?»** contesta sobre lo propio: apagado, en silencio, en pausa, sin correo verificado, se llegó al tope del día, venció o todavía no se sabe. También sobre un aviso por demora: entró antes de que lo pidiera, o alguien la decidió antes.
+- **Si estuvo caído varios días,** sale como mucho un resumen al volver.
 
-**Condición de seguridad.** La aceptación y el mensaje se confirman en el destino receptor. Ante pérdida de respuesta, consultar la clave original. No confundir intento de transporte con nueva intención humana. El proveedor se espera fuera de toda transacción y una revisión no libera una reserva incierta.
+**Se vuelve a mirar al salir, y no solo al armarlo.** Un correo encolado ya está escrito y cifrado: al salir se lo puede frenar entero, no sacarle una línea. El control mira cuenta activa, miembro activo, período, módulo, correo de destino y cada aviso, también en un reintento. Si algo cambió, ese correo no sale y se arma otro, **una sola vez por día.** Si vuelve a cambiar, ese día no hay resumen y lo de hoy va en el de mañana.
+
+**Hay un tope de resúmenes por día,** de toda la instalación y por organización. La cuenta de correo es una sola: sin tope, los resúmenes de las 8 agotan el día y nadie recibe su código de ingreso. Ponerlos después en la cola no lo evita. Al llegar, el resumen pasa al día siguiente y el diagnóstico lo dice. Vale también para los avisos en el momento.
+
+### B · Qué salió
+
+- **Solo lo de las reglas de la organización.** Quien tiene `automations.read` y el permiso del área ve cada envío con su resultado y el destino tapado. Aceptado no es leído.
+- **Cuatro resultados y ninguno más:** Salió, Falló, Dudoso y **Quedó en la campana.** El último es igual para quien tiene el correo apagado, en silencio, en pausa, en resumen o sin verificar: no dice cuál, ni hasta qué hora. Eso lo eligió cada persona. «Leído» se muestra solo en la campana, como se aprobó: es de lo que mandó la organización.
+- **Lo propio de cada uno no figura,** ni contado: ni sus recordatorios, ni sus reglas, ni su resumen. En una organización de dos personas, un número ya dice quién.
+- **Hace falta poder ver la solicitud.** Sin el permiso del área, ese envío tampoco suma en los totales ni va en la descarga.
+- **Un envío dudoso no se repite solo.** Una persona lo revisa y deja el motivo. Reintentar se ofrece únicamente si fue rechazado con certeza.
+- **Tres reglas, un correo** (D5): las causas se guardan aparte de lo que sale.
+- **Exportar** pide su permiso y el del área, arma el archivo fuera del pedido y vuelve a mirar los permisos al pedirlo, al armarlo y al bajarlo. Si se perdió una parte, hay que pedir otro.
+- **Remitentes de servicio,** en Plataforma: separados de los códigos de ingreso y de las invitaciones, que siempre tienen lugar.
+- **El aviso de credencial por vencer** pasa acá cuando el trabajo 10 lo suelte, sin mandarlo dos veces.
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-03C](#aceptación-de-contrato) · F1–F4.** 10–13. Distinguir resumen, entrega, diagnóstico y revisión manual. S-082 muestra tres causas autorizadas y una comunicación compatible por canal. La condición del supervisor conserva su escalamiento. Diferenciar aceptación, lectura, omisión, sustitución e incertidumbre sin mostrar el transporte interno. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+Todas aprobadas, con tres ajustes que están en [diseño](../../diseno.md#qué-sirve-y-qué-se-ajusta): los cuatro resultados, las fechas completas y sin el contador de correos propios.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Campana`, `NA-Entrega`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. La evidencia del grupo no reemplaza el diagnóstico del intento.
-
-**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 10–14 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Resumen`, `V3B-Entregas`, `V3B-Diagnostico`, `V3B-Revision`, `V3B-Remitentes` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n03-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n03-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 10–14 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Resumen` / `M-NT-Resumen` · `NT-Entregas` / `M-NT-Entregas` · `NT-Diagnostico` / `M-NT-Diagnostico` · `NT-Revision` / `M-NT-Revision` · `Plat-NT-Remitentes` / `M-Plat-NT-Remitentes`.
-
-| Escena | Entrada, campos y acción | Estado alternativo y móvil |
-|---|---|---|
-| `NT-Resumen` | Avisos de Organización → Entrega por correo. Elegir desactivado, inmediato o resumen diario, zona, hora, silencio y pausa. Mostrar próxima salida y correo verificado enmascarado. | En teléfono mostrar el efecto de cruzar medianoche y el próximo día hábil cuando corresponda a un calendario instalado. Sin correo verificado ofrecer ir a Mi cuenta. Evitar resumen vacío. |
-| `NT-Entregas` | Agenda → Entregas. Filtrar por estado, canal, finalidad y período. Mostrar referencia, fecha de admisión, último resultado y próximo intento. Exportar solo con permiso vigente. | En teléfono el detalle sustituye columnas secundarias. Separar aceptación de lectura. Sin permiso de origen desaparece también de totales y descarga. |
-| `NT-Diagnostico` | Desde un aviso propio, «¿Por qué no me llegó?». Mostrar elegibilidad, pausa, silencio, vencimiento o canal pendiente de verificar. Enlazar preferencias propias. | En móvil una explicación y una acción. No identificar reglas privadas, roles o decisiones de otro usuario. El administrador solo recibe una causa operacional. |
-| `NT-Revision` | Desde entrega incierta, ver tiempos y evidencia segura, solicitar conciliación y registrar motivo. Solo ante fallo confirmado recuperable ofrecer reintento manual, con vista previa del efecto. | En teléfono separar revisión de reintento. Doble clic conserva la operación original. Un recibo tardío durante la confirmación invalida la acción. |
-| `Plat-NT-Remitentes` | Plataforma → Canales de servicio. Separar identidad del remitente operativo, dominio, verificación, entorno, proveedor disponible, cuota y estado. Probar con dirección de control autorizada. | En teléfono ocultar material de conexión. Credencial inválida o falta de capacidad impide habilitar. Un fallo del grupo operativo no toca códigos ni invitaciones. |
-
-### Navegación propuesta
-
-| Referencia | Ruta o anfitrión | Componente de la tarea |
-|---|---|---|
-| `NT-Resumen` | `/avisos/resumen` | `F1` · `DigestPreferencesPage.tsx` |
-| `NT-Entregas` | `/automatizaciones/entregas` | `F2` · `NoticeDeliveriesPage.tsx` |
-| `NT-Diagnostico` | `/avisos/diagnostico/{id}` | `F3` · `MyDeliveryDiagnosisPage.tsx` |
-| `NT-Revision` | `/automatizaciones/entregas/{id}/revision` | `F4` · `DeliveryReviewPage.tsx` |
-| `Plat-NT-Remitentes` | `/plataforma/comunicaciones/remitentes` | `F5` · `OperationalSendersPage.tsx` |
-
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
+| Tablero | Entrega |
+|---|---|
+| `V3B-Preferencias` · `V3B-Resumen` · `V3B-Abrir` · `V3B-Diagnostico` | A |
+| `LC3-V3B-Entregas` · `V3B-Entregas` · `V3B-Revision` | B |
+| `LC3-V3B-Remitentes` · `V3B-Remitentes` | B, en Plataforma |
+| `NA-Entrega` · `NA-Campana` | B: causas juntas y evidencia |
 
 ## Contrato
 
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
+**A**
 
-| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
-|---|---|---|---|---|
-| `GET /api/organization/automations/me/digest` | B+ · `propio` | — | 200 mode,time,zone,quietFrom?,quietTo?,pausedUntilUtc?,version | `GET` |
-| `PUT /api/organization/automations/me/digest` | B+ · `propio` | `mode, time, zone, quietFrom?, quietTo?, pausedUntilUtc?, version` | 200 versión | `H` |
-| `GET /api/organization/automations/me/diagnosis/{id}` | B+ · `propio` | — | 200 reason,nextAtUtc?,action? | `GET` |
-| `GET /api/organization/automations/deliveries` | B+ · `automations.read` | `after?, from, to, channel?, purpose?, state?` | 200 cursor de Delivery | `GET` |
-| `GET /api/organization/automations/deliveries/{id}` | B+ · `automations.read` | — | 200 Delivery,receiptSummary,version | `GET` |
-| `POST /api/organization/automations/deliveries/{id}/review` | B+ · `automations.manage` | `reason, version` | 200 versión | `H` |
-| `POST /api/organization/automations/deliveries/{id}/retry` | B+ · `automations.manage` | `reason, version` | 200 versión y operationId | `H` |
-| `GET /api/organization/automations/delivery-operations/{id}` | B+ · `automations.read` | — | 200 state,reason,retryAtUtc? | `GET` |
-| `POST /api/organization/automations/delivery-exports` | B+ · `automations.export` | `from, to, channel?, purpose?, state?, format` | 202 exportId | `H` |
-| `GET /api/organization/automations/delivery-exports/{id}` | B+ · `automations.export` | — | 200 estado, vencimiento y motivo seguro | `GET` |
-| `GET /api/organization/automations/delivery-exports/{id}/file` | B+ · `automations.export` | — | 200 archivo autorizado | `GET` |
-| `GET /api/platform/notifications/operational-senders` | P · `platform.notifications.read` | `page` | 200 página remitentes | `GET` |
-| `PUT /api/platform/notifications/operational-senders/{id}` | P · `platform.notifications.manage` | `profileRef, domainRef, limits, version, reason` | 200 versión | `P` |
-| `POST /api/platform/notifications/operational-senders/{id}/test` | P · `platform.notifications.manage` | `testEndpointRef, revision` | 202 operationId | `P` |
-| `GET /api/platform/notifications/operational-senders/{id}` | P · `platform.notifications.read` | — | 200 estado,perfil,version | `GET` |
-| `GET /api/platform/notifications/sender-tests/{id}` | P · `platform.notifications.read` | — | 200 estado,resultado seguro | `GET` |
+| Ruta | Entra | Sale |
+|---|---|---|
+| `GET` y `PUT /api/me/notifications/preferences` y `/api/organization/me/notifications/preferences` | `showNewsInBell` y `version` | lo mismo |
+| `GET` y `PUT /api/organization/automations/me/digest` | modo, hora, zona, silencio, pausa y `version` | lo mismo, y el correo al que va, tapado, o que no hay ninguno |
+| `GET /api/organization/automations/me/diagnosis/{id}` | un aviso propio | una causa de la lista de arriba |
+| `GET /api/notifications/links/{ref}` | — | adónde lleva, o 404 |
 
-### Errores propios
+**El enlace del correo** lleva la pista de su organización, solo para ofrecer el cambio. Una referencia nunca elige la organización: `links/{ref}` se consulta recién adentro, y compara cuenta, período y permiso.
 
-- `Notifications.Export.NotReady` · 409 al intentar descargar antes de estar disponible
-- `Notifications.Delivery.Uncertain` · 409 bloquea reenvío
-- `Notifications.Delivery.Expired` · 409 al vencer
-- `Notifications.Delivery.NotApplicable` · 409 sin rechazo comprobado
-- `Notifications.Delivery.AcceptanceMismatch` · 409 si cambia la huella
-- `Notifications.Digest.InvalidWindow` · 422 si el intervalo es ambiguo.
+**B.** Todas piden además el permiso del área.
 
-**Delivery.** id, channel, purpose, state, admittedAtUtc, expiresAtUtc, lastOutcome, nextAttemptAtUtc opcional, canReview, canRetry y version. El modo del resumen es apagado, inmediato o diario. Para silencio exigir ambos extremos y permitir cruce de medianoche. Antes del primer uso de un perfil operativo provisionar el registro inactivo en la configuración central, con costos y capacidad del ambiente.
+| Ruta | Permiso | Sale |
+|---|---|---|
+| `GET …/automations/deliveries` por cursor y `/{id}` | `automations.read` | regla, solicitud, canal, destino tapado, uno de los cuatro resultados, cuándo salió y cada intento |
+| `POST …/deliveries/{id}/review` y `/retry`, con motivo y `version`; `retry`, con `Idempotency-Key` | `automations.manage` | el envío |
+| `POST`, `GET` y `GET …/file` de `delivery-exports` | `automations.export` | estado, filtros y hasta cuándo se puede bajar. El archivo, sin direcciones, contenido ni enlaces privados |
+| en Plataforma, `GET`, `PUT` y `POST …/test` de `/api/platform/notifications/operational-senders`; `test`, con `Idempotency-Key` | `platform.notifications.read` y `.manage`, con segundo factor | remitente, límites y si el dominio está verificado. Nunca una clave |
+
+**Errores:** `Notifications.Preference.Stale` y `Notifications.Export.NotReady` (409), `Notifications.Delivery.Uncertain` (409: no se reenvía), `Notifications.Delivery.NotApplicable` (409) y `Notifications.Digest.InvalidWindow` (422).
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+Operativas, con `ITenantOwned`, filtro, RLS, inventario y cruces, salvo la última. Las que crecen llevan `IGrowsWithoutBound`.
 
-| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
-|---|---|---|---|
-| T | `AutomationDigests` | `MembershipPeriodId:g, Mode:k, NextDueAtUtc:t?, LocalTime:time, Zone:k, QuietFrom:time?, QuietTo:time?, PausedUntilUtc:t?` | Única por período. Índice próxima ventana |
-| T | `DigestWindows` | `SubscriptionId:g, CivilDate:date, DueAtUtc:t, State:k, LastEntryId:g?` | Única suscripción y día civil. Índice vencimientos |
-| T | `AutomationDeliveries` | `ObligationKey:h, EffectKey:h, SubjectRef:g, OccurrenceId:g, Channel:k, Purpose:k, State:k, AcceptanceRef:g?, ExpiresAtUtc:t, Reason:k?` | Única por efecto. Índices por obligación y por estado y vencimiento |
-| T | `DeliveryAttempts` | `DeliveryId:g, AttemptId:g, ProviderRef:g?, StartedAtUtc:t, FinishedAtUtc:t?, Outcome:k, ParentAttemptId:g?` | Única por intento. No destruir evidencia abierta |
-| D | `DeliveryAcceptances` | `AuthorityId:g, ScopeRef:g, EffectKey:h, PayloadDigest:h, Generation:i, MessageId:g, AcceptedAtUtc:t` | Contrato a cargo de H07. Única autoridad, ámbito y efecto. Mismo destino que outbox, sin segunda tabla si H07 ya lo resuelve |
-| T | `DeliveryExports` | `MembershipPeriodId:g, ScopeDigest:h, Filters:j, CutoffUtc:t, State:k, FileRef:g?, ExpiresAtUtc:t` | Índices por período y fecha de corte y por vencimiento. Vínculo temporal a StoredFiles |
-| G | `OperationalSenderProfiles` | `Purpose:k, DomainRef:g, ProfileRef:g, State:k, LimitRef:g` | Único perfil activo por entorno y finalidad. Reserva separada de identidad |
+| Tabla | Qué guarda | Clave |
+|---|---|---|
+| `NoticePreferences` (A) | por período, si las novedades van a la campana | período |
+| `AutomationDigests` (A) | modo, hora, zona, silencio, pausa y próxima salida | período |
+| `DigestWindows` (A) | cada día civil: pendiente, salió, vacío, a rehacer o sin lugar, y cuántas veces se armó | suscripción y día: es lo que evita el segundo resumen. Se arma dos veces como mucho |
+| `AutomationDeliveries` y `DeliveryAttempts` (B) | lo que debía salir por una regla de la organización, qué salió y cada intento | una por efecto |
+| `DeliveryExports` (B) | filtros, corte y archivo en `StoredFiles` | por período |
+| `OperationalSenderProfiles` (B) | remitente y límites. **Central,** de Plataforma | uno activo por uso |
 
-**Despliegue y reversión.** Instalar primero el lector de resultados y el comprobante de aceptación H07. Poner el canal en modo de ensayo. Comparar un día civil de ventanas. Abrir un perfil de prueba controlada. Para revertir, congelar admisión, drenar y consultar efectos existentes por clave.
+Nada propio es auditable ni entra en `AutomationDeliveries`.
 
-**Carga y aislamiento.** Una página de referencias por resumen, sin cargar toda la historia. Devolver conexiones locales antes de esperar al proveedor. Rotar organizaciones y preservar orden por destino.
+**Una sola base alcanza.** El envío y su fila en la cola de salida se guardan en la misma transacción, con una clave única por efecto. No se crea `DeliveryAcceptances`: el comprobante entre dos bases es de H07 y llega cuando haya dos.
+
+**El control al salir.** Hoy `EmailChannelSender` lo corre sin organización, y ahí no se ve nada de una: rechazaría todos. Suma que una política pueda pedir correr **en la organización de su mensaje.** Contesta sí o no, y nada más. Quien anota que hay que rehacerlo es el `IOutboxDeliveryObserver` del módulo, que corre después, en su organización. El correo vence con la vigencia de avisos que ya fija Plataforma.
+
+**Quién despierta.** Su propio turno, `automations.run-digests`, con las mismas reglas que los de [N2](../n02-escalamientos/spec.md#datos): nunca a más de un día, y se repone al arrancar. No se suma al de las demoras: durante un despliegue lo podría tomar una copia que no conoce los resúmenes. Las salidas de una misma hora se reparten en unos minutos para no ir todas en punto.
+
+**El tope** va en la configuración de la instalación, `Email:Quotas`, como los de códigos e invitaciones: depende de la cuenta de correo. Empieza en 20 por día en total y 10 por organización, mientras la cuenta sea compartida.
+
+**Datos personales.** El correo se lee de `LoginMethods` al mandar y no se copia. Preferencias, resumen, ventanas y exportaciones se borran con el período. **Limpieza:** ventanas, entregas, intentos y exportaciones, en `automations.cleanup`, sin borrar lo dudoso. **Dos versiones:** la copia vieja no manda resúmenes. **Volumen:** un correo por persona y día; una página de avisos por resumen.
 
 ## Pasos
 
-1. La regla de aprobación permite agregar correo verificado de un miembro elegible. Las comunicaciones opcionales admiten pausa, silencio que cruza medianoche y agrupación diaria por cuenta y organización. Una sola suscripción diaria. Resumen vacío se omite. Resolver referencias al preparar el correo y al enviar. Sin direcciones libres, adjuntos ni respuestas. URL interna canónica con pista de organización.
-
-2. Separar «Mi diagnóstico» de los resultados organizacionales. Una cuenta consulta su propia autorización y preferencias. El administrador ve motivos operativos generales. Un resultado incierto conserva obligación y reserva hasta conciliación. Revisión humana con motivo no reenvía. Reintentar únicamente un rechazo confirmado y recuperable con nueva identidad causal.
-
-3. Reservar presupuesto por efecto, canal y período. Proteger los cupos de códigos e invitaciones. Mantener KAN-475, prioridad Notice y vigencia original. No convertir un proveedor que aceptó el mensaje en entrega leída.
-
-### Orden de implementación
-
-El [plan de N3](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/AutomationDelivery.cs` y termina la parte específica en `Application/Services/Platform/OperationalSenderService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
+Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
-NT-Resumen solo admite preferencia del miembro. org_automation_delivery_status y dataset automation_deliveries por finalidad, canal, período y resultado. Cantidad de efectos distintos, sin direcciones. Exportar exige automations.export y permiso del origen. Incertidumbre, revisión y reintento son humanos.
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
 
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
+| Clave | Confirma con | MCP externo |
+|---|---|---|
+| `my_notice_settings@1` | es una lectura: cómo lo recibo, a qué hora y a qué correo, tapado, con `id` y `version` | no |
+| `my_delivery_diagnosis@1` | es una lectura | no |
+| `noticepreferences.edit@1`, `noticedigest.edit@1` | botón: es propio | no |
+| `org_notice_deliveries@1` y el reporte `notice_deliveries@1` | es una lectura, solo de reglas de la organización y con el permiso del área | sí, sin direcciones |
+| Revisar, reintentar, exportar y remitentes | pantalla | no: decide una persona |
 
 ## Aceptación de contrato
 
-### AV-03A · Aceptación local y efecto
+### AV-03A · Un efecto, un correo
 
-Un paso tiene una obligación por sujeto, finalidad y destino lógico. Canales independientes generan obligaciones independientes. Una alternativa comparte obligación y compite por una sola admisión. Cada efecto identifica obligación, destino autorizado y versión, canal y ocurrencia. Cambiar de intento o transporte no renueva el efecto. H07 conserva aceptación y outbox en la misma transacción local de recepción. La generación valida al escritor y no integra la clave de deduplicación.
+**Cambio.** Modificado
 
-**Prueba.** Confirmar campana, cortar la respuesta del correo tras aceptar, trasladar la organización, repetir el turno desde una réplica anterior y presentar el mismo efecto con otro contenido.
+**Prueba.** Cortar justo después de que el proveedor acepta. Repetir el turno desde otra copia y presentar el mismo efecto con otro contenido. Tocar dos veces «Reintentar» y «Probar».
 
-**Resultado exigido.** La barrera rechaza al escritor viejo. Se recupera el comprobante original sin repetir campana ni correo. Una huella incompatible produce conflicto. Ante duda no se habilita alternativa. Un recibo tardío se concilia sin otra reserva.
+**Resultado exigido.** No sale otro correo. El contenido distinto se rechaza. Si no se sabe, queda dudoso y no se ofrece reintentar.
 
-### AV-03B · Exportación de entregas
+### AV-03B · Exportar no abre de más
 
-El permiso automations.export se registra desde esta etapa. Exigir además lectura de entregas y autorización vigente sobre el origen, al pedir, generar, consultar y descargar. El servicio del módulo conserva corte y filtros autorizados, pagina y genera fuera de HTTP. El reporte semántico permanece agregado. El archivo temporal tiene un solo vínculo a StoredFiles y carece de direcciones, contenido, enlaces privados y credenciales.
+**Cambio.** Modificado
 
-**Prueba.** Desde la 11 exportar un rango permitido, repetir la clave, revocar acceso a un origen antes de descargar y probar otra cuenta, otro ámbito y el vencimiento.
+**Prueba.** Pedir un rango, repetir el pedido, perder el permiso sobre un formulario antes de bajar, y probar con otra cuenta y ya vencido.
 
-**Resultado exigido.** Una clave produce un trabajo y un archivo. Un alcance reducido invalida la descarga completa y exige nuevo corte. 403 sin facultad propia, 404 para recurso ajeno o purgado. Liberar el vínculo al vencer. Ni el estado ni los errores filtran filas.
+**Resultado exigido.** Un archivo por pedido. Con un permiso menos no baja, y hay que pedir otro. El vencido se libera.
 
-### AV-03C · Aviso común y entrega única
+### AV-03C · Tres causas, un aviso
 
-D5. Mantener trazas de coincidencia separadas del costo por efecto y de cada intento. Para el relevo de credenciales de E10 verificar alta, rotación, credenciales existentes y cambio de anticipación por evento. Reutilizar los resultados de baja de cuenta sin exigir sesión.
+**Cambio.** Modificado
 
-**Prueba y resultado exigido.** Tres condiciones compatibles, dos copias y un correo incierto dejan tres causas, una admisión y ninguna alternativa ciega. No unir dos identidades que comparten destino. Retirar una causa antes de admitir, recalcular elegibilidad y comprobar el resumen.
+**Prueba.** Hacer coincidir tres reglas sobre S-094. Resolver una causa con el correo ya en la cola.
 
-**Comprobación visual.** Retirar una causa y comprobar que se conservan las restantes. Si el envío es incierto no ofrecer un reenvío automático. En avisos protegidos de E10 ocultar métodos privados y limitar el diagnóstico al acceso autorizado.
+**Resultado exigido.** Ese correo no sale. Sale uno con las dos causas que quedan. Sin ninguna, no sale.
 
-## Qué verificar al arrancar
+### AV-03D · El resumen, a su hora
 
-N2 y aceptación idempotente del despacho aprobada en H07. Comprobar presupuesto SMTP, contratos de vigencia y observadores de salida.
+**Cambio.** Agregado
 
-## Decisiones tomadas
+**Prueba.** Silencio que cruza la medianoche, cambio de horario, cambio de zona a mitad del día, un único aviso que deja de ser visible, tres días de caída y treinta personas a las 8 con lugar para veinte.
 
-Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio.
+**Resultado exigido.** Uno por día como mucho y ninguno vacío. Al volver, uno solo. Los diez que no entraron van al día siguiente y lo dice su diagnóstico. Un código de ingreso pedido a las 8 sale igual.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-008, NOT-009, NOT-012, NOT-016, NOT-019, NOT-024, NOT-030, NOT-032, NOT-043, NOT-044, NOT-047, NOT-053.
+### AV-03E · Abrir desde el correo
 
-## Fuera de esta etapa
+**Cambio.** Agregado
 
-Direcciones externas arbitrarias, WhatsApp y reporte nominal.
+**Prueba.** Con la sesión en Bosque, tocar un enlace de Delta. Cancelar, repetir y cambiar. Probar sin sesión, vencido y después de irse y volver a Delta.
 
-**Protección del archivo.** Registrar el uso correspondiente según [archivos](../../../../rules/archivos.md). Persistir solo el vínculo con StoredFiles. Al descargar, abrir por IStoredFileService, verificar de nuevo el permiso y la identidad después de abrir. Si cambian, cerrar el flujo y devolver 404. Liberar el uso en la transacción del dueño al caducar. El 403 indicado para falta de permiso de ruta es previo a resolver el archivo.
+**Resultado exigido.** Antes de cambiar no se ve el asunto, ni si el enlace venció. Cancelar deja todo como estaba. El de antes de irse no abre.
+
+### AV-03F · No sale a quien no debe
+
+**Cambio.** Agregado
+
+**Prueba.** Con el resumen ya en la cola: suspender la cuenta, quitar a la persona, sacarle el rol de un solo aviso, apagar el módulo y cambiarle el correo. Que el único correo de Lucía sea uno que administra Bosque y, aparte, uno que nació de la invitación de Bosque. Mirar Entregas, su descarga y el reporte con quien administra y con una credencial, mientras Martín tiene silencio puesto.
+
+**Resultado exigido.** En ninguno sale lo que ya no corresponde, y con un solo aviso menos sale otro, una vez. Lo de Delta no va a ninguno de los dos correos de Bosque. En Entregas no aparece el resumen de Martín, y lo que le mandó una regla dice «Quedó en la campana», igual que a quien lo tiene apagado.
 
 ## Cómo se cierra
 
-Cortar tras commit receptor, repetir recepción y verificar una obligación. Revocar correo, rol y módulo antes del despacho. Probar zona que repite hora, resumen vacío, suspensión, cuota agotada y entrega incierta sin fallback ni reintento MCP.
+Lucía recibe un solo correo por día, abre lo que quiere y puede preguntar por qué algo no le llegó. Noelia ve qué salió por las reglas de la organización y revisa lo dudoso sin que se repita. Los códigos de ingreso salen igual con la cola llena. El recorrido está en el [plan](plan.md#verificación).
 
-| Dado | Cuando | Entonces |
-|---|---|---|
-| Receptor confirma y se corta la respuesta | Repetir con misma clave y luego cuerpo alterado | Recuperar una aceptación y rechazar el segundo contenido |
-| Horario silencioso cruza medianoche | Cambiar de zona y perder visibilidad del único ítem | Suprimir el resumen sin cobrar envío |
-| Llamada externa vencida sin respuesta | Operador solicita revisión y llega recibo tardío | Conservar reserva hasta conciliación, ningún segundo mensaje |
-| Caída prolongada | Recuperar varios días vencidos | Como máximo un resumen vigente por período y sin inundar el proveedor |
+## Qué verificar al arrancar
 
-## Requisitos previos
+| Qué | Qué asume esta spec |
+|---|---|
+| Cuenta de correo | sigue compartida, con 80 por día para códigos e invitaciones. Programar no espera nada. **Prenderlo con gente de verdad espera la cuenta propia,** que ya estaba prevista para producción |
+| Trabajo 10 | sigue mandando el aviso de credenciales hasta que B lo tome |
+| Marca | logo y remitente de los correos |
 
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+## Decisiones tomadas
+
+- Preferencias va en el núcleo: se usa sin módulo.
+- El historial de bajas de cuenta entra como un origen más cuando termine el trabajo 2.
+- «¿Le llegó a Martín?» no se contesta con nombre. Quien puede ver Entregas recibe el enlace: ahí está qué salió por cada regla.
+
+## Fuera de esta etapa
+
+WhatsApp ([N7](../n07-whatsapp/spec.md)), otros canales ([N11](../n11-canales/spec.md)) y correos a clientes ([N6](../n06-clientes/spec.md)).

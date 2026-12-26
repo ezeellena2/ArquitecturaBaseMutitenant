@@ -5,13 +5,15 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application;
 using ArquitecturaBaseMultitenant.Application.Modules.Control.Services;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
-/// Comprueba que cada servicio de Application implemente su interfaz de servicio, y que cada helper termine con un
-/// sufijo de la lista cerrada de <c>capas-y-flujo.md</c>. Mantiene explícito el contrato que consumen los controllers
+/// Comprueba que cada servicio de Application implemente su interfaz de servicio y tenga la misma forma, y que cada helper
+/// termine con un sufijo de la lista cerrada de <c>capas-y-flujo.md</c>. Mantiene explícito el contrato que consumen los controllers
 /// y el vocabulario de las piezas de un área.
 /// </summary>
 public sealed partial class ApplicationServicesTests
@@ -26,12 +28,7 @@ public sealed partial class ApplicationServicesTests
         // Los controllers inyectan la interfaz, nunca la clase: un *Service sin su contrato en Interfaces.Services no se
         // puede usar desde la Api sin romper ControllerServiceRepositoryTests. Las piezas internas de un área que no
         // terminan en Service (UserGuard, LoginCodeIssuer, PhoneNumberLinker) no entran en esta regla.
-        var services = ApplicationAssembly.GetTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: false }
-                && ApplicationNamespaceShape.IsServices(type)
-                && type.Name.EndsWith("Service", StringComparison.Ordinal)
-                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
-            .ToArray();
+        var services = ConcreteServices();
 
         Assert.NotEmpty(services);
 
@@ -47,17 +44,45 @@ public sealed partial class ApplicationServicesTests
         Assert.False(HasServiceContract(typeof(UncontractedService)));
 
     [Fact]
+    public void Services_are_internal_and_sealed()
+    {
+        // Un servicio se usa por su interfaz. Lo que comparten dos va en una clase base, declarada en BaseClasses.txt.
+        var open = ConcreteServices()
+            .Where(service => !service.IsNotPublic || !service.IsSealed)
+            .Select(service => service.FullName);
+
+        Assert.Empty(open);
+    }
+
+    [Fact]
+    public void Services_receive_their_dependencies_in_the_primary_constructor()
+    {
+        var folder = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Application");
+        var declared = Directory.EnumerateFiles(folder, "*Service*.cs", SearchOption.AllDirectories)
+            .SelectMany(file => DeclaredServiceConstructors(File.ReadAllText(file)));
+
+        // El único que comprueba algo al crearse: que cada contribuyente diga su clase y que ninguna se repita.
+        Assert.Equal(["DurableIdempotencyService"], declared);
+    }
+
+    [Fact]
+    public void Detector_finds_a_service_that_declares_its_own_constructor()
+    {
+        const string Source = """
+            internal sealed class OwnService { public OwnService(IClock clock) { } }
+            internal sealed class PrimaryService(IClock clock) { public int Count() => 1; }
+            internal sealed class OwnPolicy { public OwnPolicy(IClock clock) { } }
+            """;
+
+        Assert.Equal(["OwnService"], DeclaredServiceConstructors(Source));
+    }
+
+    [Fact]
     public void Services_do_not_call_other_service_classes()
     {
         // Los *Service son fachadas de caso de uso hacia los controllers, nunca bibliotecas estáticas para otros
         // servicios ni helpers: lo compartido vive en Common/, Domain/ o un *Builder/*Policy/*Resolver dedicado.
-        var concreteServiceTypes = ApplicationAssembly.GetTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: false }
-                && ApplicationNamespaceShape.IsServices(type)
-                && type.Name.EndsWith("Service", StringComparison.Ordinal)
-                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
-            .Select(type => type.FullName!)
-            .ToHashSet(StringComparer.Ordinal);
+        var concreteServiceTypes = ConcreteServices().Select(type => type.FullName!).ToHashSet(StringComparer.Ordinal);
 
         Assert.NotEmpty(concreteServiceTypes);
         var violations = CrossServiceCallViolations(CallSites.Calls(ApplicationAssembly), concreteServiceTypes);
@@ -282,6 +307,18 @@ public sealed partial class ApplicationServicesTests
         if (arity >= 0) name = name[..arity];
         return suffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
     }
+
+    private static Type[] ConcreteServices() => ApplicationAssembly.GetTypes()
+        .Where(type => type is { IsClass: true, IsAbstract: false }
+            && ApplicationNamespaceShape.IsServices(type)
+            && type.Name.EndsWith("Service", StringComparison.Ordinal)
+            && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+        .ToArray();
+
+    private static IEnumerable<string> DeclaredServiceConstructors(string source) =>
+        CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes().OfType<ConstructorDeclarationSyntax>()
+            .Select(constructor => constructor.Identifier.Text)
+            .Where(name => name.EndsWith("Service", StringComparison.Ordinal));
 
     private static bool HasServiceContract(Type service) =>
         service.GetInterfaces().Any(ApplicationNamespaceShape.IsServiceContract);

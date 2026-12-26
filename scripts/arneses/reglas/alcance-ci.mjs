@@ -1,6 +1,7 @@
 // Qué corre el CI en cada caso. Lo decide el trabajo «alcance» antes que los demás (docs/architecture/backend-hosting.md):
 //   manual     solo páginas y fotos del manual, sobre un main en verde: reglas, dependencias y el sitio.
-//   cambio     un PR, o una subida a main que nadie probó: lo que toca el cambio.
+//   cambio     un PR, o una subida a main que nadie probó: lo más cercano al cambio, en unos diez minutos. El resto espera
+//              la pasada completa. Con main en rojo no se recorta: se vuelve a probar todo desde el último verde.
 //   repetido   una subida a main con el mismo contenido que ya pasó en su PR: nada.
 //   completo   de noche y a mano: todo. También si no se puede saber qué cambió.
 //   hecho      de noche, si main no cambió desde la última pasada completa en verde: nada.
@@ -12,7 +13,7 @@ import { cambiosDesde, git } from '../../tocado/cambios.mjs';
 import { leerClases } from '../../tocado/clases.mjs';
 import { clienteDe, corridaQueLoProbo, mainEnVerde, pasadaCompletaDe } from '../../tocado/github.mjs';
 import { MEDICION, armarPartes } from '../../tocado/partes.mjs';
-import { seleccionar } from '../../tocado/seleccion.mjs';
+import { paraSubir, seleccionar } from '../../tocado/seleccion.mjs';
 
 const SHA = /^(?!0{40})[0-9a-f]{40}$/;
 
@@ -34,7 +35,7 @@ export function soloManual(diff) {
  * @param ctx { evento, repo, sha, arbol, antes, padre } de la corrida: `antes` es la punta anterior de main y `padre`, el
  * primer padre del merge que GitHub arma para el PR.
  * @param git { diff(base), esAncestro(base) } @param api el cliente de github.mjs
- * @returns { tipo, base, motivo, enlace }
+ * @returns { tipo, base, motivo, enlace, corto } donde `corto` pide solo lo más cercano al cambio
  */
 export async function decidir(ctx, { diff, esAncestro }, api) {
   const intentar = async (consulta) => {
@@ -67,7 +68,7 @@ export async function decidir(ctx, { diff, esAncestro }, api) {
   let cambio;
   try { cambio = await diff(base); } catch (e) { return { tipo: 'completo', motivo: `no se pudo comparar con ${base.slice(0, 9)}: ${e.message.split('\n')[0]}` }; }
   if (!rojo?.base && soloManual(cambio) && await intentar(() => mainEnVerde(api, base))) return { tipo: 'manual', base, motivo: 'solo cambia el manual' };
-  return { tipo: 'cambio', base, motivo };
+  return { tipo: 'cambio', base, motivo, corto: !rojo?.base };
 }
 
 /** Los .cs a los que se les mira el formato: '' es toda la solución y 'nada', ninguno. */
@@ -83,15 +84,21 @@ const NOMBRES = {
   manual: 'solo el manual', cambio: 'lo que toca el cambio', repetido: 'nada, ya se probó', completo: 'todo', hecho: 'nada, ya se probó',
 };
 
-export function resumenDe({ tipo, motivo, enlace }, seleccion, partes) {
+const detalle = (titulo, filas) => ['', `<details><summary>${titulo}</summary>`, '', ...filas.sort().map((f) => `- ${f}`), '', '</details>'];
+
+export function resumenDe({ tipo, motivo, enlace }, seleccion, partes, quedan = []) {
   const lineas = ['### Qué se prueba', '', `**${NOMBRES[tipo]}**: ${motivo}.${enlace ? ` [Ver esa corrida](${enlace}).` : ''}`];
   if (!['cambio', 'completo'].includes(tipo)) return lineas.join('\n');
-  if (seleccion?.motivoTodo) lineas.push('', `Corre toda la integración. ${seleccion.motivoTodo}.`);
+  if (seleccion?.motivoTodo && !quedan.length) lineas.push('', `Corre toda la integración. ${seleccion.motivoTodo}.`);
   if (!partes.length) return [...lineas, '', 'El cambio no pide pruebas de integración.'].join('\n');
   lineas.push('', '| Trabajo | Clases | Segundos sumados |', '|---|---:|---:|', ...partes.map((p) => `| ${p.parte} de ${p.de} | ${p.clases} | ${Math.round(p.segundos)} |`));
-  if (seleccion && !seleccion.todo) {
-    lineas.push('', '<details><summary>Por qué corre cada clase</summary>', '',
-      ...[...seleccion.clases].sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, m]) => `- \`${n}\`: ${m.motivo}`), '', '</details>');
+  if (seleccion && (quedan.length || !seleccion.todo)) {
+    const afuera = new Set(quedan.map((c) => c.nombre));
+    lineas.push(...detalle('Por qué corre cada clase', [...seleccion.clases].filter(([n]) => !afuera.has(n)).map(([n, m]) => `\`${n}\`: ${m.motivo}`)));
+  }
+  if (quedan.length) {
+    lineas.push('', `${quedan.length} ${quedan.length === 1 ? 'clase queda' : 'clases quedan'} para la pasada completa, de noche o al cerrar un grupo de PR.`,
+      ...detalle('Cuáles quedan', quedan.map((c) => `\`${c.nombre}\``)));
   }
   return lineas.join('\n');
 }
@@ -106,7 +113,9 @@ export function armar(raiz, decision) {
   }
   const cambios = cambiosDesde(raiz, decision.base, 'HEAD');
   const seleccion = seleccionar(cambios, indice, duraciones);
-  return { ...decision, seleccion, formato: formatoDe(decision.tipo, cambios), partes: armarPartes([...seleccion.clases.keys()], duraciones, indice, { todo: seleccion.todo }) };
+  const { corre, quedan } = decision.corto ? paraSubir(seleccion, duraciones) : { corre: [...seleccion.clases.keys()].map((nombre) => ({ nombre })), quedan: [] };
+  const partes = armarPartes(corre.map((c) => c.nombre), duraciones, indice, { todo: seleccion.todo && !quedan.length });
+  return { ...decision, seleccion, quedan, formato: formatoDe(decision.tipo, cambios), partes };
 }
 
 const escribirSalida = (nombre, valor) => {
@@ -137,7 +146,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   escribirSalida('formato', resultado.formato);
   escribirSalida('partes', JSON.stringify(resultado.partes));
   escribirSalida('cuantas', String(resultado.partes.length));
-  const resumen = resumenDe(resultado, resultado.seleccion, resultado.partes);
+  const resumen = resumenDe(resultado, resultado.seleccion, resultado.partes, resultado.quedan);
   appendFileSync(e.GITHUB_STEP_SUMMARY, `${resumen}\n`);
   console.log(resumen);
 }

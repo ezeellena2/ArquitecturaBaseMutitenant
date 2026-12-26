@@ -1,4 +1,4 @@
-# Bot de desarrollo: pedirle trabajo, seguirlo e intervenir
+# El bot de desarrollo
 
 El bot lleva un ticket de KAN hasta sus PR con agentes de Claude que corren en GitHub Actions, fuera de cualquier PC.
 Planifica, programa cada subtarea con TDD, la revisa, la arregla y la verifica. Las personas deciden en tres frenos:
@@ -13,6 +13,19 @@ aprobar el plan, probar la rama y unir el PR. Por qué es así: [ADR 0073](../de
 3. Pasalo a «Para el bot». Para un piloto, sumale antes la etiqueta `bot-piloto`: el bot frena después de cada subtarea.
 
 ## Qué hace y dónde se ve
+
+**Cómo va un ticket hasta sus PR:**
+
+```mermaid
+flowchart TD
+  A["Ticket en «Para el bot»"] -->|"Falta algo o es muy grande"| B["Vuelve a «Tareas por hacer»"]
+  A -->|"El bot planifica"| C["«Plan por aprobar»"]
+  C -->|"La persona: «En curso»"| D["Programa, revisa y verifica cada subtarea"]
+  D -->|"Se traba"| E["Deja escrito por qué, para una persona"]
+  D -->|"Termina"| F["Abre los PR: «En revisión»"]
+  F -->|"La persona prueba y los une"| G["«Finalizada»"]
+  F -->|"Algo falla"| A
+```
 
 | Paso | Qué pasa | Dónde se ve |
 |---|---|---|

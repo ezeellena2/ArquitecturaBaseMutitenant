@@ -3,12 +3,14 @@ using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
@@ -32,7 +34,7 @@ public sealed class McpCapabilityCatalogTests
         var source = new Source();
         var caller = new IntegrationCapabilityCaller(new CurrentIntegration(), permissions, new Companies(), new Features());
         var catalog = new McpCapabilityCatalog([source], new ReportQueryPolicy([new Dataset()]), caller,
-            new ReadOnly(source), [], []);
+            new ReadOnly(source), [], [], new Help());
         var ct = TestContext.Current.CancellationToken;
 
         var listed = await catalog.ListAsync(ct);
@@ -70,12 +72,29 @@ public sealed class McpCapabilityCatalogTests
         var caller = new IntegrationCapabilityCaller(new CurrentIntegration(), new CountingPermissions(Projection(includeCompany: false)),
             new Companies(), new Features("whatsapp"));
         var catalog = new McpCapabilityCatalog([], new ReportQueryPolicy([]), caller, new ReadOnly(new Source()), [new Actions()],
-            [new Writer()]);
+            [new Writer()], new Help());
 
         var listed = await catalog.ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(listed, entry => entry.Tool.Name == "numbers_edit_v1");
         Assert.DoesNotContain(listed, entry => entry.Tool.Name == "assistants_create_v1");
+    }
+
+    /// <summary>Un artículo de otro acceso no alcanza: la credencial entra siempre como organización.</summary>
+    [Fact]
+    public async Task Help_is_offered_only_while_there_is_an_article_for_an_organization()
+    {
+        Assert.Contains("org_help_v1", await ListAsync(new Help(Access.Platform, Access.Business)));
+        Assert.DoesNotContain("org_help_v1", await ListAsync(new Help(Access.Platform)));
+        Assert.DoesNotContain("org_help_v1", await ListAsync(new Help()));
+
+        static async Task<string[]> ListAsync(Help help)
+        {
+            var caller = new IntegrationCapabilityCaller(new CurrentIntegration(), new CountingPermissions(Projection(includeCompany: false)),
+                new Companies(), new Features());
+            var catalog = new McpCapabilityCatalog([], new ReportQueryPolicy([]), caller, new ReadOnly(new Source()), [], [], help);
+            return [.. (await catalog.ListAsync(TestContext.Current.CancellationToken)).Select(entry => entry.Tool.Name)];
+        }
     }
 
     private static BusinessPermissions Projection(bool includeCompany) => new(OrganizationGrant,
@@ -107,6 +126,16 @@ public sealed class McpCapabilityCatalogTests
     }
 
     private sealed record Sample : CapabilityData;
+
+    /// <summary>Una ayuda con un artículo por cada acceso pedido.</summary>
+    private sealed class Help(params Access[] accesses) : IHelpArticleReader
+    {
+        public IReadOnlyList<HelpArticleMetadata> Catalog { get; } = [.. accesses.Select(access =>
+            new HelpArticleMetadata(access.ToString(), access.ToString(), [access], null, null) { Titles = new Dictionary<string, string>() })];
+
+        public Task<IReadOnlyList<HelpArticleDocument>> SearchAsync(HelpArticleRequest request, HelpArticleContext context, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
 
     private sealed class Dataset : IReportDatasetSource
     {

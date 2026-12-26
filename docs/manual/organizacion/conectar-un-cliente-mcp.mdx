@@ -1,36 +1,42 @@
 ---
-title: "Conectar un cliente MCP a una integración"
-sidebarTitle: "Conectar un cliente MCP"
-description: "Configurá Claude Code, Claude Desktop u otro cliente MCP con la dirección y el encabezado de tu integración, y comprobá que anda."
+title: "Conectar Claude con tu organización"
+sidebarTitle: "Conectar Claude"
+description: "Preguntale a Claude, o a otro programa de IA, por los datos de tu organización, con los permisos que elijas."
 orden: 8
 icon: "terminal"
+keywords: ["Claude", "conectar Claude", "ChatGPT", "cliente MCP", "IA externa"]
 ---
 
-Un **cliente MCP** es el programa que usa la integración: un agente de IA como Claude Code o Claude Desktop, o un sistema propio. Para conectarlo necesitás dos datos de la integración y un minuto de configuración.
+Con esto le preguntás a Claude, en su app o en el navegador, cosas como «¿cuántas personas tiene mi organización?» o «mostrame los últimos pedidos», y contesta con tus datos. Ve y cambia solo lo que permiten los roles que le des. Sirve también para otros programas de IA que se conecten por **MCP**: a esos programas se los llama **clientes MCP**.
 
 ## Qué necesitás
 
 - Una integración creada, con los roles que va a usar. Cómo se crea: [Integraciones](/manual/organizacion/integraciones).
-- Su **Dirección del servidor MCP**: la dirección HTTPS de la instalación terminada en `/mcp`. La copiás con su botón **Copiar**.
-- Su **Encabezado**: `Authorization: Bearer` seguido del secreto. Lo copiás con su botón **Copiar**. El secreto se ve una sola vez, al crear la integración o al rotarlo.
+- Su **Dirección del servidor MCP**, que termina en `/mcp`. La copiás con su botón **Copiar**.
+- Su **secreto**, que es la contraseña de la integración. Se ve una sola vez, al crearla o al rotarlo. Algunos programas piden en su lugar el **Encabezado**: es `Authorization: Bearer` seguido del secreto, y tiene su propio botón **Copiar**.
 
 <Frame caption="Cuando el cliente ya se conectó, la integración muestra su último uso y los comentarios que dejó el agente.">
   <img src="/manual/organizacion/img/conectar-un-cliente-mcp.jpg" alt="Ficha de una integración con su último uso y los comentarios del agente." />
 </Frame>
 
-En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por ejemplo, `https://app.ejemplo.com/mcp`) y `<tu-secreto>` es solo el secreto, sin `Authorization: Bearer`. Nunca pegues el secreto en un archivo que se comparte o se sube a un repositorio: usá una variable de entorno.
+En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por ejemplo, `https://app.ejemplo.com/mcp`) y `<tu-secreto>` es solo el secreto, sin `Authorization: Bearer`. No lo pegues en un mensaje, una captura ni un archivo que se comparta.
 
-El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesiones: no hace falta configurar nada más que la dirección y el encabezado.
-
-## Configurá el cliente
+## Conectalo
 
 <Tabs>
+  <Tab title="Claude (app o navegador)">
+    1. En Pro o Max, andá a **Customize → Connectors**, tocá **+ Add** y elegí **Add custom connector**. En Team y Enterprise lo agrega un Owner desde **Organization settings → Connectors**.
+    2. Pegá `<tu-dirección>`.
+    3. En **Sign-in method**, elegí **API key**, pegá `<tu-secreto>` y en **Send as** elegí **Authorization: Bearer**. Claude agrega «Bearer» solo: pegá únicamente el secreto.
+    4. Tocá **Add**.
+
+    El conector se conecta desde la nube de Anthropic: la dirección tiene que poder abrirse desde internet, por HTTPS en el puerto 443. Una instalación local o de una red interna no sirve por este camino: usá el puente local.
+  </Tab>
   <Tab title="Claude Code">
     Desde una terminal, en la carpeta del proyecto:
 
     ```bash
-    claude mcp add --transport http mi-organizacion <tu-dirección> \
-      --header "Authorization: Bearer <tu-secreto>"
+    claude mcp add --transport http mi-organizacion <tu-dirección> --header "Authorization: Bearer <tu-secreto>"
     ```
 
     - `mi-organizacion` es el nombre con el que vas a ver el servidor en Claude Code; elegí el que quieras.
@@ -55,17 +61,8 @@ El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesi
 
     Claude Code pide aprobación antes de usar un servidor de un `.mcp.json` del proyecto.
   </Tab>
-  <Tab title="Claude Desktop">
-    **Con un conector personalizado** (también sirve para Claude en el navegador):
-
-    1. En Pro o Max, andá a **Customize → Connectors**, tocá **+ Add** y elegí **Add custom connector**. En Team y Enterprise lo agrega un Owner desde **Organization settings → Connectors**.
-    2. Pegá `<tu-dirección>`.
-    3. En **Sign-in method**, elegí **API key**, pegá `<tu-secreto>` y en **Send as** elegí **Authorization: Bearer**. Claude agrega «Bearer» solo: pegá únicamente el secreto.
-    4. Tocá **Add**.
-
-    El conector se conecta desde la nube de Anthropic: la dirección tiene que poder abrirse desde internet, por HTTPS en el puerto 443. Una instalación local o de una red interna no sirve por este camino.
-
-    **Con `mcp-remote`** (un puente local que corre con `npx`; necesita Node.js). Agregalo a `claude_desktop_config.json` (en Windows, `%APPDATA%\Claude\claude_desktop_config.json`; en macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`) y reiniciá Claude Desktop:
+  <Tab title="Claude Desktop con un puente local">
+    Para una instalación que no se abre desde internet. Usa `mcp-remote`, que corre con `npx` y necesita Node.js. Agregalo a `claude_desktop_config.json` (en Windows, `%APPDATA%\Claude\claude_desktop_config.json`; en macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`) y reiniciá Claude Desktop:
 
     ```json claude_desktop_config.json
     {
@@ -90,7 +87,9 @@ El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesi
 
     El encabezado va sin espacio después de los dos puntos y el valor completo en `env`: Claude Desktop en Windows no escapa los espacios de `args` al llamar a `npx`.
   </Tab>
-  <Tab title="Otro cliente">
+  <Tab title="Otro programa">
+    El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesiones: no hace falta configurar nada más que la dirección y el encabezado.
+
     La mayoría de los clientes que aceptan servidores MCP remotos usan un JSON parecido a este. Revisá en la documentación de tu cliente el nombre exacto del archivo y de las claves: algunos usan `servers` en lugar de `mcpServers`, o `streamable-http` en lugar de `http`.
 
     ```json
@@ -107,7 +106,7 @@ El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesi
     }
     ```
 
-    Si el cliente solo sabe conectarse a servidores locales, usá el puente `mcp-remote` de la pestaña Claude Desktop. Si programás tu propio cliente con un SDK de MCP, usá el transporte Streamable HTTP contra `<tu-dirección>` y mandá el encabezado `Authorization: Bearer <tu-secreto>` en cada pedido.
+    Si el cliente solo sabe conectarse a servidores locales, usá el puente `mcp-remote` de la pestaña anterior. Si programás tu propio cliente con un SDK de MCP, usá el transporte Streamable HTTP contra `<tu-dirección>` y mandá el encabezado `Authorization: Bearer <tu-secreto>` en cada pedido.
   </Tab>
 </Tabs>
 
@@ -115,7 +114,7 @@ El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesi
 
 <Steps>
   <Step title="Pedí la lista de herramientas">
-    En Claude Code, `/mcp` muestra el servidor y sus herramientas. En cualquier cliente podés preguntarle al agente: «¿Qué herramientas tenés del servidor mi-organizacion?». Tiene que nombrar las que permiten los roles de la integración.
+    Preguntale: «¿Qué herramientas tenés de mi organización?». En Claude Code, además, `/mcp` muestra el servidor y sus herramientas. Tiene que nombrar las que permiten los roles de la integración.
   </Step>
   <Step title="Hacé una consulta">
     Por ejemplo: «¿Cuántas personas tiene la organización? Agrupalas por estado.» (usa `members_v1`) o «Listame las empresas de la organización.» (usa `org_companies_v1`). Si la integración no tiene esos permisos, probá con una lectura que sí tenga.
@@ -146,6 +145,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Qué hace | Herramienta |
 |---|---|
 | Listar formularios y ver uno | `org_forms_v1`, `org_form_v1` |
+| Listar carpetas, ver una y encontrar en cuál está un formulario | `org_form_folders_v1`, `org_form_folder_v1`, `org_form_folder_menu_v1` |
+| Listar catálogos, con sus carpetas | `org_form_catalogs_v1` |
 | Ver envíos abiertos y retiro | `org_form_lifecycle_v1` |
 | Ver las planillas de respuestas y sus columnas | `org_form_records_overview_v1`, `org_form_record_columns_v1` |
 | Buscar respuestas y ver una | `org_form_record_search_v1`, `org_form_record_v1` |
@@ -158,15 +159,18 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Crear, editar o quitar un rol | `roles_create_v1`, `roles_edit_v1`, `roles_remove_v1` |
 | Invitar, cambiar los roles o quitar a una persona | `users_invite_v1`, `users_edit_v1`, `users_remove_v1` |
 | Editar las opciones de un catálogo o descartar uno propuesto | `catalogoptions_edit_v1`, `formcatalogs_discard_v1` |
+| Crear, cambiar, mover o borrar una [carpeta](/manual/formularios/carpetas) | `formfolders_create_v1`, `formfolders_edit_v1`, `formfolders_move_v1`, `formfolders_remove_v1` |
+| Elegir qué hay en una carpeta, o en qué carpetas está un formulario o un catálogo | `formfolders_forms_assign_v1`, `forms_folders_assign_v1`, `formcatalogs_folders_assign_v1` |
 | Cambiar los límites de archivos y documentos de Formularios | `forms_settings_edit_v1`, `forms_settings_edit_v2` |
 | Editar, crear o dar de baja asistentes de WhatsApp, y asignarlos a un equipo | `assistant_agent_edit_v2`, `assistants_create_v1`, `assistants_remove_v1`, `whatsappteams_assistant_edit_v1` |
 | Elegir quién atiende Clientes e Internos | `whatsappattention_edit_v1` |
 | Descartar un tema sin respuesta o un formulario que falta | `unansweredtopics_dismiss_v1`, `missingforms_dismiss_v1` |
 
-**Comentarios**
+**Ayuda y comentarios**
 
 | Qué hace | Herramienta |
 |---|---|
+| Leer cómo se usa la aplicación, solo de lo que la integración puede usar | `org_help_v1` |
 | Avisar qué le faltó o no entendió al agente; lo ves en **Comentarios del agente** | `submit_feedback_v1` |
 
 ## Errores comunes
@@ -183,6 +187,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 ## Para probar
 
 Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas: tienen que aparecer solo lecturas. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar: aparece `users_invite_v1`. Rotá el secreto: el cliente tiene que dejar de conectar hasta que cargues el nuevo.
+
+Con un rol que tenga **Diseñar formularios**, pedile al agente: «Ordená en una carpeta Compras los formularios que no tienen carpeta». Tiene que leerlos, crear la carpeta y ponerlos adentro; el resultado se ve en el menú y en la auditoría, a nombre de la integración. Sacale ese rol y pedile que la borre: la herramienta ya no está.
 
 ## Seguí con
 

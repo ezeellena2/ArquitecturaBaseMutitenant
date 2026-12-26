@@ -2,7 +2,20 @@
 
 **Revisado:** 2026-12-13
 
-Personal es el acceso Consumer de una cuenta. Cada persona tiene un espacio personal, separado de cada organización a la que entra con Business. Compartir la identidad no comparte los datos ni los permisos. La plantilla aporta los accesos y esta receta; los módulos de negocio los agrega cada producto. La referencia de casos de uso sigue siendo [Roles](roles.md); las reglas de aislamiento están en [multitenancy](../rules/multitenancy.md). Cómo entra una persona a su espacio: [Persona o empresa](../manual/identidad/persona-o-empresa.mdx).
+Personal es lo que ve alguien cuando entra como persona (acceso Consumer): su espacio, separado de cada organización a la que entra como empresa. Compartir la cuenta no comparte los datos ni los permisos. La plantilla aporta los accesos y esta receta; los módulos de negocio los agrega cada producto. La referencia de casos de uso es [Roles](roles.md); las reglas de aislamiento están en [multitenancy](../rules/multitenancy.md). Cómo entra una persona a su espacio: [Persona o empresa](../manual/identidad/persona-o-empresa.mdx).
+
+## Qué ve cada parte
+
+```mermaid
+flowchart TD
+  A["La persona entra a su espacio"] --> B["Guarda algo suyo"]
+  A --> C["Le pide algo a una empresa"]
+  B --> D["Lo ve solo ella"]
+  C --> E["Se guarda una copia de lo que la empresa necesita saber"]
+  E --> F["La ven las dos partes, y nadie más"]
+```
+
+**Por ejemplo:** en un producto de turnos, la persona reserva desde la página de una clínica. La clínica ve el nombre que quedó en la reserva, y no la cuenta ni lo demás que esa persona guardó. Para cualquier otro, esa reserva no existe: recibe un 404.
 
 ## El dato privado y sus rutas
 
@@ -43,6 +56,17 @@ Antes de cada transición, el método de dominio usa `PartyPolicy` para exigir l
 ## La baja y la retención de la copia
 
 Toda entidad `IConsumerBusinessShared` define su método de reemplazo de la copia personal como parte del contrato de Domain. Ese método borra todos los campos personales copiados, deja el registro, su resumen de negocio y su estado, y puede repetirse sin alterar el resultado. Un marcador técnico distingue una copia borrada de un campo que ya era `null`. Al leer una copia borrada se traduce `FormattingTexts.DeletedAccount` (`Formatting.resx`): «Cuenta borrada» nunca se guarda como nombre ni se infiere solamente de `ConsumerName == null`.
+
+**Qué pasa con la copia cuando se ejecuta la baja:**
+
+```mermaid
+flowchart TD
+  A["Se ejecuta la baja de la cuenta"] --> B["¿El módulo tiene que conservar la copia?"]
+  B -->|"No"| C["Se borran los datos personales de la copia"]
+  B -->|"Sí"| D["Se anota hasta cuándo se conserva"]
+  D -->|"Vence el plazo"| C
+  C --> E["Queda el registro, que muestra «Cuenta borrada»"]
+```
 
 Un módulo con una obligación de retención declara una política `IRetainedOnConsumerDeletion` **en Application**, bajo `Interfaces/Integrations/Legal`: identifica el tipo compartido, el motivo y el plazo. Su implementación se registra explícitamente con el módulo. La entidad de Domain no implementa un puerto de Application ni conoce la política legal del worker. Sin política, la copia se reemplaza al procesar la baja; con política, se registra el vencimiento y el worker la reemplaza al vencer. El plazo no habilita lecturas de la cuenta ni cambia el aislamiento de las partes.
 

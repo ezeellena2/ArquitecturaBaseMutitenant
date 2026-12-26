@@ -106,17 +106,18 @@ public sealed class AssistantStateFinanceReaderTests(ApiFactory factory)
             var services = scope.ServiceProvider;
             using var tenant = organizationId is { } id ? services.GetRequiredService<ITenantScope>().Enter(id) : null;
             var reader = services.GetRequiredService<IAssistantFinanceReader>();
-            var daily = await reader.FindDailyQuotaAsync(account.UserId, organizationId, AssistantMode.PlatformKey, day, Ct);
-            Assert.Equal(organizationId is null ? new(39, 1) : organizationId == first ? new(3, 0) : new AssistantDailyQuotaUsageRow(0, 2), daily);
+            var daily = Assert.Single(await reader.ListDailyQuotaAsync(account.UserId, organizationId, AssistantMode.PlatformKey, day, NowUtc, Ct));
+            Assert.Equal(organizationId is null ? new(day, 39, 1, null) : organizationId == first ? new(day, 3, 0, null)
+                : new AssistantDailyQuotaUsageRow(day, 0, 2, null), daily);
             Assert.Equal(organizationId is null ? (int?)10 : null,
                 AssistantLimitGuard.Describe(daily.ConsumedQueries, daily.ReservedQueries, 50, NowUtc).Remaining);
-            Assert.Equal(new AssistantDailyQuotaUsageRow(0, 0), await reader.FindDailyQuotaAsync(account.UserId, organizationId, AssistantMode.PlatformKey, day.AddDays(1), Ct));
-            Assert.Equal(new AssistantDailyQuotaUsageRow(0, 0), await reader.FindDailyQuotaAsync(Guid.CreateVersion7(), organizationId, AssistantMode.PlatformKey, day, Ct));
+            Assert.Empty(await reader.ListDailyQuotaAsync(account.UserId, organizationId, AssistantMode.PlatformKey, day.AddDays(1), NowUtc, Ct));
+            Assert.Empty(await reader.ListDailyQuotaAsync(Guid.CreateVersion7(), organizationId, AssistantMode.PlatformKey, day, NowUtc, Ct));
             if (organizationId is null)
-                await Assert.ThrowsAsync<InvalidOperationException>(() => reader.FindDailyQuotaAsync(account.UserId, organizationId, AssistantMode.OwnKey, day, Ct));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ListDailyQuotaAsync(account.UserId, organizationId, AssistantMode.OwnKey, day, NowUtc, Ct));
             else
-                Assert.Equal(organizationId == first ? new(1, 1) : new AssistantDailyQuotaUsageRow(0, 2),
-                    await reader.FindDailyQuotaAsync(account.UserId, organizationId, AssistantMode.OwnKey, day, Ct));
+                Assert.Equal(organizationId == first ? new(day, 1, 1, null) : new AssistantDailyQuotaUsageRow(day, 0, 2, null),
+                    Assert.Single(await reader.ListDailyQuotaAsync(account.UserId, organizationId, AssistantMode.OwnKey, day, NowUtc, Ct)));
             Assert.Empty(services.GetRequiredService<ApplicationDbContext>().ChangeTracker.Entries());
         }
     }

@@ -37,6 +37,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <item>tampoco sale el mensaje de una difusión en pausa o cancelada (KAN-54): sacarla de la cola saltea lo que otra copia
 /// tiene reservado y lo que no entró en la tanda, así que se mira al mandar, en el alcance de su organización
 /// (<see cref="TenantJobRunner"/>, porque la cola corre sin ninguna), y espera como con el módulo apagado.</item>
+/// <item>una plantilla Marketing mandada desde un chat mira de nuevo si la persona acepta promociones, porque pudo darse de baja
+/// con el mensaje ya en la cola.</item>
 /// </list>
 /// </summary>
 internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
@@ -159,6 +161,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             return denied;
         if (message.BroadcastId is not null && await CheckBroadcastPostAsync(message, organizationId, outboxMessageId, ct) is { } blocked)
             return blocked;
+        if (await CheckPromotionPostAsync(message, organizationId, outboxMessageId, ct) is { } withdrawn)
+            return withdrawn;
         try
         {
             using var response = await client.SendAsync(request, ct);

@@ -14,6 +14,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Controllers.Organization;
 
+/// <summary>Los roles para quien los administra en toda la organización. Quien solo asigna en una empresa los lee por
+/// <see cref="CompanyRolesController" />, sin permisos sobre los roles.</summary>
 [ApiController]
 [Route("api/roles")]
 [Tags("Roles")]

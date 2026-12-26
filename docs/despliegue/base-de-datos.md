@@ -2,6 +2,19 @@
 
 El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
 
+## Quién toca la base
+
+```mermaid
+flowchart TD
+  A["Una versión nueva cambia las tablas"] --> B["Entra como mt_owner, el dueño"]
+  C["La Api atiende un pedido"] --> D["Entra como mt_app y dice qué organización es"]
+  B --> E["Base appdb"]
+  D --> E
+  E --> F["RLS devuelve solo las filas que esa organización puede ver"]
+```
+
+**Por ejemplo:** si una consulta de datos privados se olvida de filtrar por organización, la base igual devuelve solo los de la organización del pedido. La Api entra como `mt_app`, que no puede saltear ese filtro ni cambiar las tablas.
+
 ## Roles
 
 | Rol | Para qué | Restricciones |
@@ -285,7 +298,7 @@ DROP TABLE pg_temp.outbox_recovery;
 
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
-Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Pausar la ruta de altas mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
+Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un día después de cuando se esperaba, la app vuelve a pedir sola cada borrado perdido, al arrancar o en la pasada diaria. Este procedimiento es para no esperar. Un reinicio con disco conservado usa el relevo normal. Pausar la ruta de altas mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
 
 1. Aislar el broker perdido y revocar el acceso de los procesos anteriores. Detener los escritores, las suscripciones y los publicadores del origen, incluidos suplentes. Aplicar `pause` a la ruta `files` y comprobar `rabbit=false` con el origen asignado. Si queda alguna copia antigua activa, frenar.
 2. Preparar el broker vacío con sus permisos, las colas quorum `dispatch.files` y `failed.files`, rechazo al llenarse y transferencia a fallidos al menos una vez. Verificar publicación, consumo y diferidos en un entorno aislado. Inventariar también los fallidos en el respaldo o registro operativo. El outbox no reconstruye el contenido perdido de una cola de fallidos.
@@ -318,7 +331,7 @@ FROM dispatch.dispatch_events e JOIN pg_temp.files_to_recover i USING (origin,ev
 -- Si coinciden los IDs autorizados y ambas marcas son nulas, ejecutar COMMIT. Si hay dudas, ROLLBACK.
 ```
 
-5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar la cuarentena por separado. Los fallidos, los casos en revisión y las reservas vencidas los vuelve a pedir `files.safety-net` mientras a cada archivo le queden rescates. Si ya emitió otra revisión, el script rechaza el evento anterior.
+5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar la cuarentena por separado. Los fallidos, los casos en revisión, las reservas vencidas y los perdidos hace más de un día los vuelve a pedir `files.safety-net` mientras a cada archivo le queden rescates. Si ya emitió otra revisión, el script rechaza el evento anterior.
 6. Con el ingreso cerrado, reactivar `files` con `rabbitmq` y la generación actual. Arrancar publicador y receptor compatibles contra el broker nuevo. El publicador lee al adquirir la titularidad. Verificar por ID la publicación, el estado de negocio y los archivos restantes antes de volver a habilitar altas. Mantener aislado el broker anterior. Este procedimiento no autoriza repetir envíos de WhatsApp, correo o IA.
 
 ## Cómo se aplican las migraciones hoy

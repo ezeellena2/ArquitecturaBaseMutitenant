@@ -9,13 +9,14 @@ const parte = raiz + 'spec-parte-catalogos.md';
 const estudio = 'docs/design/estudio/V4A-Formularios/';
 const pruebas = 'tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormCatalogsMigrationTests.';
 const api = 'src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs';
+const borrado = '\n[HttpDelete("{id:guid}/deletion")]';
 const origenes = ['draft','suggestion','version','rule','source','person','value','row','import'];
 
 function ejemplo() {
   const back = {
     [raiz+'spec.md']: '### Catálogos\nA16 · 320 · [contrato](spec-parte-catalogos.md)',
     [parte]: '**320 · K2.**',
-    [api]: '[Route("api/organization/forms/catalogs")]\n[HttpGet("{id:guid}/deletion")]\n[HasPermission(Permissions.Forms.CatalogsManage)]',
+    [api]: '[Route("api/organization/forms/catalogs")]\n[HttpGet("{id:guid}/deletion")]\n[HasPermission(Permissions.Forms.CatalogsManage)]'+borrado,
     [pruebas+'Capture.cs']: `
       private static readonly string[] LegacyOrigins = ${JSON.stringify(origenes)};
       foreach (var origin in LegacyOrigins) { cases.Add(origin, false); cases.Add(origin, true); }
@@ -79,22 +80,22 @@ test('perder cualquiera de los nueve orígenes o un orden de carrera deja un hal
 
 test('el descarte de propuestas no alcanza para acreditar el borrado definitivo', async () => {
   const datos = ejemplo();
-  datos.back[api] += '\n[HttpDelete("{id:guid}")]';
+  datos.back[api] = datos.back[api].replace(borrado,'') + '\n[HttpDelete("{id:guid}")]';
   assert.deepEqual(await revisar(datos,'pendiente'),[]);
   assert.deepEqual(await revisar(datos,'verificada'),['320:borrado']);
-  datos.back[api] += '\n[HttpDelete("{id:guid}/deletion")]';
+  datos.back[api] += borrado;
   assert.deepEqual(await revisar(datos,'código listo'),[]);
 });
 
 test('el contrato, el GET protegido, la reconstrucción y ambos tamaños A16 son necesarios', async () => {
-  for (const [repo,ruta,clave] of [
-    ['back',parte,'contrato'],['back',api,'ruta'],['back',pruebas+'Recovery.cs','historial'],
+  for (const [repo,ruta,...claves] of [
+    ['back',parte,'contrato'],['back',api,'ruta','borrado'],['back',pruebas+'Recovery.cs','historial'],
     ['front',estudio+'V4A-Eliminar.dc.html','V4A-Eliminar'],
     ['front',estudio+'M-V4A-Eliminar.dc.html','M-V4A-Eliminar'],
   ]) {
     const datos = ejemplo();
     delete datos[repo][ruta];
-    assert.deepEqual(await revisar(datos),['320:'+clave]);
+    assert.deepEqual(await revisar(datos),claves.map(clave=>'320:'+clave));
   }
   const datos = ejemplo();
   datos.front[estudio+'canvas.json'] = datos.front[estudio+'canvas.json'].replace('A16','A15');

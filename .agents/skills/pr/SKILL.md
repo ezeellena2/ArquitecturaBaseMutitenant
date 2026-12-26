@@ -51,7 +51,7 @@ Para un ticket individual, antes del push ejecutá desde el back principal `node
 
 Ambos repos ejecutan CI en cada PR y al subir a main. Un nuevo commit cancela solo la corrida anterior de ese PR. El control obligatorio sigue siendo `build-and-test`.
 
-- **Back.** El PR corre lo que toca el cambio, y su resumen dice qué eligió y por qué. Al integrar no se repite nada si `main` queda con el mismo contenido que pasó en el PR, así que conviene integrar cuando el PR está al día con `main`. Todo entero corre de noche y a mano ([qué corre el CI](../../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci)). Manual y QA y secretos corren siempre.
+- **Back.** El PR corre lo más cercano al cambio, en unos diez minutos, y su resumen dice qué eligió, por qué y qué espera la pasada completa. Al integrar no se repite nada si `main` queda con el mismo contenido que pasó en el PR, así que conviene integrar cuando el PR está al día con `main`. Todo entero corre de noche y a mano ([qué corre el CI](../../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci)). Manual y QA y secretos corren siempre.
 - **Front.** Igual que el back: corre las pruebas que toca el cambio, y todo entero de noche y a mano. Contratos, tipos, lint, dependencias, tamaño, secretos y Manual y QA corren siempre.
 - **Etapas.** Agrupá las pantallas relacionadas con sus pruebas y manual en una entrega coherente por repo. En local corré las dirigidas y el build de cada cambio. La suite completa local y la verificación de la etapa siguen los hitos de AGENTS.md. Reutilizá las comprobaciones que siguen vigentes y repetí lo afectado. Antes de integrar comprobá la base, los cruces, los resultados del commit final y el manual correspondiente. Los tickets individuales conservan su circuito.
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -17,14 +18,14 @@ public sealed class McpDocumentationTests
         var doc = File.ReadAllText(path);
         var reads = CreateSources<IReadCapabilitySource>(typeof(IReadCapabilitySource).Assembly)
             .SelectMany(source => source.Capabilities).Where(read => read.Access == Access.Business)
-            .Select(read => Name(read.Key, read.Version));
+            .Select(read => Name(read.Key, read.Version)).ToHashSet(StringComparer.Ordinal);
         var reports = CreateSources<IReportDatasetSource>(typeof(ApplicationDbContext).Assembly)
             .SelectMany(source => source.Datasets).Where(report => report.Access == Access.Business)
             .Select(report => Name(report.Key, report.Version));
         var writers = CapabilityCoverageTests.McpWriters();
         var writes = AssistantActionDeclarationTests.DeclaredBusinessMcpActions()
-            .Where(action => writers.Contains(action.SaveRoute)).Select(action => Name(action.Id, action.Version));
-        var tools = reads.Concat(reports).Concat(writes).Append("submit_feedback_v1").ToArray();
+            .Where(action => writers.Contains(action.SaveRoute)).ToDictionary(action => Name(action.Id, action.Version), StringComparer.Ordinal);
+        var tools = reads.Concat(reports).Concat(writes.Keys).Append("submit_feedback_v1").Append("org_help_v1").ToArray();
         Assert.Equal(tools.Length, tools.Distinct(StringComparer.Ordinal).Count());
 
         foreach (var tool in tools)
@@ -38,8 +39,14 @@ public sealed class McpDocumentationTests
             using var arguments = JsonDocument.Parse(call);
             Assert.Equal(tool, arguments.RootElement.GetProperty("name").GetString());
             Assert.Equal(JsonValueKind.Object, arguments.RootElement.GetProperty("arguments").ValueKind);
+            // Un ejemplo que se copia tiene que andar: el servidor rechaza un dato de más, como la versión donde no va.
+            if (writes.TryGetValue(tool, out var action))
+                Assert.True(McpActionArguments.Parse(action, arguments.RootElement.GetProperty("arguments")).IsSuccess, $"The server rejects the documented call of {tool}.");
             using var response = JsonDocument.Parse(Example(section, "Respuesta"));
             Assert.Equal(JsonValueKind.Object, response.RootElement.ValueKind);
+            // Una lectura entrega su dato adentro de «value»: un ejemplo sin eso manda a leer campos que no llegan.
+            if (reads.Contains(tool))
+                Assert.True(response.RootElement.TryGetProperty("value", out _), $"The response of {tool} must show its data inside value.");
         }
     }
 

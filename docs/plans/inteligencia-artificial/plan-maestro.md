@@ -168,10 +168,10 @@ Los 117 pares, 234 tableros, 28 guías y 862 pasos del inventario original se co
 
 | Guía | Responsable | Pares | Pasos en ambos anchos | Sufijos cubiertos |
 |---|---|---:|---:|---|
-| contexto | P0–P7 | 8 | 82 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona |
+| contexto | P0–P7 | 12 | 172 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona, CtxCatalogo, CtxConectar, CtxBoton, CtxOperador |
 | identidad | P0–P7 | 9 | 92 | IdMapa, IdCuenta, IdAutorizar, IdWhatsApp, IdPersona, IdPolitica, IdConexion, IdCorte, IdOperador |
 
-Total de 134 pares, 268 tableros, 32 guías y 1.036 pasos. [Escritorio](http://127.0.0.1:4198/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4198/?tablero=M-IA-CtxDatos&marca=generico). Los pares nuevos están propuestos, pendientes de aprobación. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, las cuatro marcas del Estudio. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
+Total de 138 pares, 276 tableros, 32 guías y 1.126 pasos. [Escritorio](http://127.0.0.1:4198/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4198/?tablero=M-IA-CtxDatos&marca=generico). Los pares nuevos están propuestos, pendientes de aprobación. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, las cuatro marcas del Estudio. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
 
 ## Cierre y regresiones
 

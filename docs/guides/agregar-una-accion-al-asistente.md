@@ -11,8 +11,22 @@ La mecánica (el puerto, el registro, las piezas de IA, la tarjeta y la batería
   - Lo armado como dato, como las opciones de un catálogo, ya está declarado por tipo y no pide nada.
   - Sin pantalla donde confirmar, no hay acción: el asistente contesta «todavía no».
 - **La IA nunca guarda.** La acción no tiene código que escriba: guarda la ruta de siempre cuando la persona confirma.
+- **¿Simple o delicada?** Decilo en tu spec con los [seis criterios](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md#una-acción-botón-o-pantalla) de la enmienda del 26/12. Hoy todas confirman en la pantalla; cuando entre la base común de IA, lo simple va a confirmarse con un botón en el chat.
 
 ## Pasos
+
+**Cómo se suma una acción:**
+
+```mermaid
+flowchart TD
+  A["Querés que la IA prepare un cambio"] -->|"No hay pantalla ni ruta"| B["No es una acción"]
+  A -->|"Crea, edita o elimina"| C["La declarás en la fuente del área"]
+  C --> D["Resolvés y validás, sin guardar"]
+  D --> E["Sumás los textos y el adaptador de la pantalla"]
+  E --> F["Escribís sus casos y su escenario"]
+  F --> G["Se califica con un modelo real, con visto bueno"]
+  G --> H["Se ofrece en el despliegue siguiente"]
+```
 
 1. **Declarala en la fuente del área.**
    - **Dónde:** `Application/Services/<Área>/<Área>ActionSource.cs`, o la carpeta del área en su módulo. Implementa `IAssistantActionSource`, y sus `Definitions` son estáticas.

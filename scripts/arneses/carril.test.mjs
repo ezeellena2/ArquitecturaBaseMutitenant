@@ -223,3 +223,20 @@ test('carril: la fila corre el comando en --dir con el candado de main, e ignora
     r.borrar();
   }
 });
+
+test('carril: la fila no corre la suite entera del back, salvo que diga quién la pidió', async () => {
+  const r = repoMain();
+  try {
+    const salida = [];
+    const escribir = (s) => salida.push(s);
+    assert.equal(await ejecutar(['fila', 'dotnet test --no-build --solution X.slnx'], { cwd: r.main, escribir }), 1);
+    assert.match(salida.at(-1), /gh workflow run ci\.yml/);
+    assert.match(salida.at(-1), /--entera/);
+    assert.equal(await ejecutar(['fila', '--entera', '', 'dotnet test'], { cwd: r.main, escribir }), 1);
+    assert.match(salida.at(-1), /Opción de fila inválida: --entera/);
+    // Con el motivo pasa a la fila. El comando es otro para no depender de .NET.
+    assert.equal(await ejecutar(['fila', '--entera', 'la pidió Ezequiel', OK], { cwd: r.main, escribir }), 0);
+  } finally {
+    r.borrar();
+  }
+});

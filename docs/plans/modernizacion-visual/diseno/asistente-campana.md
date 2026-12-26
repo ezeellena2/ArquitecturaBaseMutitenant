@@ -42,7 +42,7 @@ Tomar la navegación de [V2E](inicio-navegacion-tareas.md), la ficha de Organiza
 | 37–38 | Campana y aporte de Campana-25 | Panel en escritorio, página en celular y regreso del destino con contador actualizado. |
 | 39–40 | Campana-Plat | Altas y recuperaciones según permiso. Nueva versión antes de los avisos. Separar vacío de error. |
 
-Las referencias de V3 y V4 sirven para verificar la continuidad del recorrido. El acceso como persona y su campana pertenecen a V5. El paso 12 es un ejemplo futuro. El inventario de acciones calificadas del front está vacío en el corte revisado. La propuesta no habilita una invitación ni autoriza escritura desde el chat. La campana actual se contrasta con el [diseño de Notificaciones](../../notificaciones/diseno/general.md) para conservar la entrada a Avisos. N1–N12, las campañas, las reglas y MCP mantienen su propio alcance.
+Las referencias de V3 y V4 sirven para verificar la continuidad del recorrido. El acceso como persona y su campana pertenecen a V5. El paso 12 es un ejemplo futuro. El inventario de acciones calificadas del front está vacío en el corte revisado. La propuesta no habilita una invitación ni autoriza escritura desde el chat. La campana actual se contrasta con el [diseño de Notificaciones](../../notificaciones/diseno.md) para conservar la entrada a Avisos. N1–N12, las campañas, las reglas y MCP mantienen su propio alcance.
 
 ## Acceso y autoridad
 

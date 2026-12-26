@@ -267,6 +267,9 @@ public sealed class FormDefinitionValidationAndPrefixTests
         public Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct) =>
             Task.FromResult(_prefixes.Contains(prefix));
 

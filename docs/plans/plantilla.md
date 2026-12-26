@@ -71,8 +71,8 @@ Reutilizá el identificador en las pruebas dirigidas. El manual describe únicam
 
 Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-operación) incluso si el módulo solo consulta. Identificá cada acción (`<área>.<verbo>@1`), pantalla, adaptador, permiso y ruta de guardado según la [receta](../guides/agregar-una-accion-al-asistente.md), [ADR 0068](../decisions/0068-acciones-del-asistente.md) y [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md). Cada exclusión lleva su motivo.
 
-| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
-|---|---|---|---|---|---|
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | WhatsApp: empleado y cliente | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|---|
 
 ## Qué verificar al arrancar ✓
 

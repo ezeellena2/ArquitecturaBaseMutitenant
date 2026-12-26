@@ -214,6 +214,63 @@ public sealed class AssistantUsageFinanceTests
         Assert.Equal(1, response.RootElement.GetProperty("totalQueries").GetInt32());
     }
 
+    [Theory]
+    [InlineData(AssistantMode.PlatformKey)]
+    [InlineData(AssistantMode.OwnKey)]
+    public async Task Current_person_daily_usage_includes_the_day_that_a_time_zone_change_left_open(AssistantMode mode)
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var host = Host(factory);
+        using var client = Client(host);
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await OrganizationAsync(factory, client, owner, "Usage after a zone change");
+        var month = await MonthAsync(host, tenant);
+        var today = DateOnly.FromDateTime(NowUtc);
+        // Dos fechas atrás, la mayor distancia entre dos zonas: esa termina recién a las 18:00 UTC donde se contó. La del medio ya terminó.
+        var endsUtc = NowUtc.Date.AddHours(18);
+        await WriteAsync(host, tenant, services =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var settings = AssistantOrganizationSettings.Create();
+            settings.Update(mode.ToString(), Guid.Empty, "Low", mode == AssistantMode.OwnKey ? 3 : 50, Usd(10), 30);
+            db.Add(settings);
+            foreach (var (day, queries, expiresAtUtc) in new[]
+            {
+                (today, 1, NowUtc.Date.AddDays(1)), (today.AddDays(-2), mode == AssistantMode.OwnKey ? 2 : 49, endsUtc),
+                (today.AddDays(-1), 7, NowUtc),
+            })
+            {
+                if (mode == AssistantMode.PlatformKey)
+                {
+                    var quota = AssistantPlatformKeyDailyQuota.Create(owner.UserId, tenant, day);
+                    for (var index = 0; index < queries; index++) { quota.Reserve(); quota.Consume(); }
+                    quota.KeepUntil(expiresAtUtc); db.Add(quota);
+                }
+                else
+                {
+                    var quota = AssistantOwnKeyDailyQuota.Create(owner.UserId, day);
+                    for (var index = 0; index < queries; index++) { quota.Reserve(); quota.Consume(); }
+                    quota.KeepUntil(expiresAtUtc); db.Add(quota);
+                }
+            }
+            return Task.FromResult(Result.Success());
+        });
+        await OperationAsync(host, owner.UserId, Access.Business, tenant, month,
+            mode == AssistantMode.OwnKey ? AssistantKeyFunding.OwnKey : AssistantKeyFunding.PlatformKey, 10m, NowUtc, [.000150m], 1000);
+
+        using var response = await ReadAsync(client, Business + "&groupBy=person");
+        var daily = Assert.Single(Items(response.RootElement)).GetProperty("dailyUsage");
+        Assert.Equal(mode == AssistantMode.OwnKey ? 3 : 50, daily.GetProperty("queries").GetInt32());
+        Assert.True(daily.GetProperty("limitReached").GetBoolean());
+        Assert.Equal(endsUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture), daily.GetProperty("resetAtUtc").GetString());
+
+        // El estado que ve la persona dice lo mismo: no le queda ninguna y a qué hora vuelve.
+        using var state = await ReadAsync(client, "/api/organization/assistant");
+        Assert.Equal(0, state.RootElement.GetProperty("remainingMessages").GetInt32());
+        Assert.Equal(daily.GetProperty("resetAtUtc").GetString(), state.RootElement.GetProperty("dailyResetAtUtc").GetString());
+    }
+
     [Fact]
     public async Task Platform_pages_funding_groups_but_totals_distinct_people_and_organizations_cover_the_whole_month()
     {
@@ -413,7 +470,8 @@ public sealed class AssistantUsageFinanceTests
         {
             sql.Arm();
             var names = await scope.ServiceProvider.GetRequiredService<IUserDisplayNameReader>().FindAsync([owner.UserId, member.UserId], Ct);
-            var command = Assert.Single(sql.Disarm());
+            // El alta del integrante deja avisos que esta misma copia atiende mientras tanto: cuenta solo la lectura de nombres.
+            var command = Assert.Single(sql.Disarm(), text => text.Contains("\"DisplayName\"", StringComparison.Ordinal));
             Assert.Equal(2, names.Count);
             foreach (var column in new[] { "Email", "PhoneNumber", "PasswordHash", "SecurityStamp", "ConcurrencyStamp" })
                 Assert.DoesNotContain(column, command, StringComparison.Ordinal);

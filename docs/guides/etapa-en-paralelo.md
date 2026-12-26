@@ -6,6 +6,16 @@ Los dos repos son separados, así que los dos agentes no se pisan. Lo único que
 
 ## Las partes
 
+**Cómo se reparte una etapa entre back y front:**
+
+```mermaid
+flowchart TD
+  A["Un agente escribe el contrato en el back"] --> B["Back: programa las rutas del contrato"]
+  A --> C["Front: programa las pantallas contra el contrato"]
+  B --> D["Revisión, cierre y verificación"]
+  C --> D
+```
+
 | Parte | Quién | Qué hace | Termina cuando |
 |---|---|---|---|
 | **1. Contrato** | Un solo agente, en el back | Escribe las rutas nuevas de la etapa en `docs/contracts/openapi.json`: ruta, permiso, lo que recibe, lo que devuelve y cada código de error con su texto. Pueden ir sin implementación, devolviendo `501` con `General.Contract.NotImplemented`: el barrido de `RouteIsolationMatrixTests` no lo cuenta como caída, y sí cualquier otro 5xx. En el front, `npm run contracts`. | El contrato está commiteado en los dos repos y el plan de la etapa lo nombra. |

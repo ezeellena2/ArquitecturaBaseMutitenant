@@ -1,17 +1,17 @@
 # Módulos y suscripciones
 
-Disponibilidad, contratación, matriz de operaciones y verificaciones.
+Qué módulos tiene cada organización, cómo pide uno, y después la prueba, los precios y el cobro.
 
 | Trabajo | Tareas | Especificación |
 |---|---|---|
 | Etapa MS · Módulos y suscripciones | [Plan](plan.md) | [Spec](spec.md) |
 
-- [Módulos y suscripciones · recorrido visual](diseno.md)
-- [K0 de Módulos y suscripciones · dependencias y criterios de salida](k0.md)
-- [Módulos y suscripciones · matriz de operaciones y aceptación](matriz-de-operaciones.md)
-- [Módulos y suscripciones · revisión integral previa al desarrollo](revision.md)
-- [Módulos y suscripciones: datos y contrato](spec-parte-datos-y-contrato.md)
-- [Módulos y suscripciones · continuidad y aceptación](spec-parte-invariantes.md)
-- [Módulos y suscripciones: pasos y qué verificar](spec-parte-pasos-y-verificar.md)
+- [Casos con que se acepta la entrega 1](spec-parte-casos.md)
+- [Canales y preguntas](spec-parte-canales.md)
+- [Datos y contrato de las entregas 2 a 5](spec-parte-datos-y-contrato.md)
+- [Lo que no se puede romper](spec-parte-invariantes.md)
+- [WhatsApp de vuelta y qué comprobar con Mercado Pago](spec-parte-pasos-y-verificar.md)
+- [Recorrido visual](diseno.md)
+- [Cómo se cierra](spec-parte-cierre.md)
 
 [Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)

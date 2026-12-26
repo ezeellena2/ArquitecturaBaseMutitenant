@@ -133,7 +133,7 @@ internal static class OpenApiExtensions
 
                 foreach (var contributor in context.ApplicationServices.GetServices<IHttpContractContributor>())
                     contributor.Describe(document);
-                // Al final, para que ningún contribuidor quite la cuota ni la prueba reciente de sus rutas.
+                // Al final, para que ningún contribuidor quite de sus rutas los errores transversales.
                 context.ApplicationServices.GetRequiredService<SharedContractRules>().Apply(document);
                 // Último: el contrato sale igual en Windows y en Linux (KAN-164).
                 OpenApiLineEndings.Normalize(document);
@@ -192,6 +192,9 @@ internal static class OpenApiExtensions
             Type = JsonSchemaType.Integer | JsonSchemaType.Null,
             Format = "int32",
         };
+        // De qué organización habla el error, por ejemplo si está suspendida o en mantenimiento.
+        schema.Properties["organizationName"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null };
+        schema.Properties["tenantId"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "uuid" };
         schema.Required ??= new HashSet<string>(StringComparer.Ordinal);
         schema.Required.Add("code");
         schema.Required.Add("traceId");

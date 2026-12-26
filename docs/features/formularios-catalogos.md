@@ -6,6 +6,30 @@ Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, im
 
 ## Catálogos
 
+**La vida de un catálogo:**
+
+```mermaid
+flowchart TD
+  A["Lo arma una persona"] --> C["Activo: se usa en formularios"]
+  B["Lo propone el Asistente"] --> P["«Por aprobar»: se edita, y no se usa"]
+  P -->|"Se aprueba"| C
+  P -->|"Se descarta"| D["Se borra"]
+  C -->|"Dar de baja"| E["De baja"]
+  E -->|"Reactivar"| C
+```
+
+**Cómo se importa una lista:**
+
+```mermaid
+flowchart TD
+  A["Se pega una lista o se sube un archivo"] --> B["Se muestra qué se agrega, qué cambia y qué sale"]
+  B -->|"Muchas bajas o errores"| C["Pide confirmarlo"]
+  B -->|"Está bien"| D["Se aplica sobre la misma versión"]
+  C --> D
+  D -->|"Otro la cambió antes"| X["409: no se aplica"]
+  D -->|"Sigue igual"| E["Pegar agrega; un archivo reemplaza"]
+```
+
 - **Tres orígenes** (`FormCatalogSource`): a mano (código, texto, detalle y, si es tipado, un valor canónico, C6); de los miembros (`MembersCatalogSource`, leído con `IMemberDirectoryReader`); y de los contactos de Clientes (`IStructuredContactSource`).
 - Los orígenes dinámicos filtran con condiciones unidas con «y» (`FormConditionOperators`) y se leen con el plazo corto de consulta y una fila más que el tope (`exceedsLimit`). Si cambia la `Version` de la fuente, el catálogo queda «No se puede usar» (`SourceOutdated`); los otros motivos de `FormCatalogUnusableReason` (sin opciones activas, canal no disponible, rol o empresa que ya no existen) se calculan al leer.
 - Los topes son constantes de `FormCatalogLimits` y `SpreadsheetScanner`.

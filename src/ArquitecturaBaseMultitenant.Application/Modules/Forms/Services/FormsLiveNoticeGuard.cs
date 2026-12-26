@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>A quién le llega cada aviso en vivo de Formularios: solo a quien ve lo que cambió.</summary>
 internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermissionService permissions) : ILiveNoticeTopicGuard
 {
     public bool Handles(LiveNoticeKind topic) => topic is LiveNoticeKind.Forms or LiveNoticeKind.FormPublicationNotification
@@ -25,7 +26,12 @@ internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermission
         if (delivery.Notice.Kind == LiveNoticeKind.FormWorkflowNotification)
             return await permissions.HasPermissionAsync(userId, Permissions.Forms.ApprovalsDecide, ct)
                 || await permissions.HasPermissionAsync(userId, Permissions.Forms.RulesManage, ct);
-        var permission = delivery.Notice.Kind == LiveNoticeKind.Forms ? Permissions.Forms.Read : Permissions.Forms.Publish;
-        return await permissions.HasPermissionAsync(userId, permission, ct);
+        if (delivery.Notice.Kind != LiveNoticeKind.Forms)
+            return await permissions.HasPermissionAsync(userId, Permissions.Forms.Publish, ct);
+
+        // A quien tiene menú de carpetas se le refresca: es la misma lista.
+        foreach (var permission in FormFolderAccessPolicy.MenuPermissions)
+            if (await permissions.HasPermissionAsync(userId, permission, ct)) return true;
+        return false;
     }
 }

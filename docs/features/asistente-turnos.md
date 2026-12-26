@@ -6,6 +6,35 @@ Cómo se admite, encola y corre un turno, la respuesta en vivo por SSE y cómo s
 
 ## Turnos
 
+**La vida de una consulta:**
+
+```mermaid
+flowchart TD
+  A["La persona manda una consulta"] -->|"No hay lugar"| B["En espera"]
+  A -->|"Hay lugar"| C["Respondiendo"]
+  B -->|"Se libera un lugar"| C
+  C -->|"Termina bien"| D["Completa"]
+  C -->|"Se corta antes"| E["Detenida o con falla"]
+```
+
+**Cómo se detiene y cómo se reintenta una consulta:**
+
+```mermaid
+flowchart TD
+  A["Consulta en espera o respondiendo"] -->|"La persona toca Detener"| B["«Detuviste la respuesta»: queda lo recibido"]
+  A -->|"Falla o vence el plazo"| C["«El asistente no responde ahora»"]
+  C -->|"Reintentar, si se puede"| D["Sale una consulta nueva"]
+```
+
+**Qué pasa si se corta la copia de la aplicación que atendía una consulta:**
+
+```mermaid
+flowchart TD
+  A["Se corta la copia que la atendía"] --> B["Vence su reserva y la toma otra copia"]
+  B -->|"No había llamado al modelo"| C["La responde desde el principio"]
+  B -->|"Ya lo llamó o venció plazo"| D["Se cierra con falla, sin volver a llamar"]
+```
+
 - **La admisión** captura el actor del servidor, relee autorización, aviso, versión y adjuntos, reserva cupo y costo, y guarda los dos mensajes, el turno y su trabajo técnico (`AssistantTurnWorks`, sin textos ni claves) en un commit. Hay un solo turno pendiente o en curso por conversación: otro da 409 `Assistant.Turn.InProgress`.
 - **La cola:** el mismo commit guarda el evento `ExecuteAssistantTurn` en PostgreSQL. El publicador envía la referencia a la cola `assistant` de RabbitMQ ([ADR 0083](../decisions/0083-transporte-rabbitmq.md)). Cada copia corre hasta `AssistantTechnicalLimits.TurnsPerCopy` turnos; el consumidor reserva su turno con `FOR UPDATE SKIP LOCKED` y un lease corto que el claim extiende. Dos copias nunca toman el mismo.
 - **Consultas a la vez** (`AssistantTurnPlaces`, [0064 §12](../decisions/0064-reglas-de-toda-la-ia.md)): un tope por organización y otro entre todas las que usan la clave de Plataforma, que se cambian en la configuración de Plataforma. La que no tiene lugar queda en espera sin ocupar el oyente; la despierta la que termina. El plazo del turno corre desde que empieza, y detener una en espera la cierra enseguida. Los turnos del canal de WhatsApp no ocupan estos lugares.

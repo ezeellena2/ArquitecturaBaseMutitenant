@@ -71,7 +71,6 @@
   "Hosting.ConnectionBudgetTests": 1,
   "Hosting.DeploymentConfigurationTests": 0,
   "Hosting.DispatchMessageReaderTests": 1,
-  "Hosting.ExclusiveCycleLeaseTests": 0,
   "Hosting.HealthCheckTests": 4,
   "Hosting.HttpClientRetryTests": 5,
   "Hosting.OpsDashboardTests": 13,

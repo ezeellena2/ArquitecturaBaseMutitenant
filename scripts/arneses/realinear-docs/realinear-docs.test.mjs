@@ -169,6 +169,44 @@ test('simbolos: reconoce funciones locales TS y TSX y conserva los inexistentes'
   ]);
 });
 
+test('los nombres de ejemplo y lo que se prohíbe no son avisos, y lo que falta de verdad, sí', async () => {
+  const back = await mkdtemp(join(tmpdir(), 'ejemplos-back-'));
+  temporales.push(back);
+  await cp(raicesFixture.back, back, { recursive: true });
+  const escribir = async (ruta, ...renglones) => {
+    await mkdir(dirname(join(back, ruta)), { recursive: true });
+    await writeFile(join(back, ruta), renglones.join('\n'));
+  };
+  await escribir('scripts/auditoria/correr.mjs', "guardar('corte.json'); guardar(`${ticket}.devuelta.json`);");
+  await escribir('docs/guides/ejemplos.md', '# Ejemplos',
+    'El corte deja `corte.json` y `KAN-90001.devuelta.json`. Nadie escribe `perdido.json`.',
+    'Una reserva nombra `back/`, `front/` y `back/scripts/auditoria/`. No existe `back/scripts/nada/`.',
+    'Las herramientas usan `.claude/` y `.codex-attachments/`.',
+    'La imagen, con `scripts/publicar.yml`: planeado (B4).',
+    'Sin planear, `scripts/faltante.yml`.');
+  await escribir('docs/features/cola.md', '# Cola', 'El mensaje `roles.volver-a-leer` va por la cola y `roles.inventado` no es un permiso.');
+  await escribir('docs/rules/prohibir.md', '# Prohibir', '## Cómo se hace', 'Usá `RolInventadoService`.', '## Prohibido',
+    'Un `ComandoInventadoRequest`, que frena `PruebaInventadaTests`.', '## Lo verifica');
+  const hs = await correr(['referencias', 'simbolos', 'catalogos'], { ...raicesFixture, back });
+  const claves = (archivo) => hs.filter((h) => h.archivo === archivo).map((h) => h.id.split('|').at(-1)).sort();
+  assert.deepEqual(claves('docs/guides/ejemplos.md'), ['back/scripts/nada/', 'perdido.json', 'scripts/faltante.yml']);
+  assert.deepEqual(claves('docs/features/cola.md').filter((clave) => clave.startsWith('roles.')), ['roles.inventado']);
+  assert.deepEqual(claves('docs/rules/prohibir.md'), ['PruebaInventadaTests', 'RolInventadoService']);
+});
+
+test('indices: una fila que solo enlaza al otro repo no se borra', async () => {
+  const front = await mkdtemp(join(tmpdir(), 'fila-front-'));
+  temporales.push(front);
+  await cp(raicesFixture.front, front, { recursive: true });
+  const agentes = await readFile(join(front, 'AGENTS.md'), 'utf8');
+  const fila = agentes.split('\n').find((l) => /^\|.*\]\(docs\/rules\//.test(l));
+  await writeFile(join(front, 'AGENTS.md'), agentes.replace(fila, `${fila}\n| usar la IA | [acciones](../Back/docs/guides/acciones.md) |\n| lo viejo | [vieja](docs/rules/borrada.md) |`));
+  const hs = await correr(['indices'], { ...raicesFixture, front }, 'front');
+  const huerfanas = hs.filter((h) => h.tipo === 'fila-huerfana').map((h) => h.id.split('|').at(-1));
+  assert.ok(huerfanas.includes('docs/rules/borrada.md'));
+  assert.ok(!huerfanas.some((destino) => destino.startsWith('..')), huerfanas.join(', '));
+});
+
 test('catalogos: permisos, códigos y rutas mencionados que no existen, y grupos sin feature', async () => {
   const hs = await correr(['catalogos'], raicesFixture);
   const roles = 'docs/features/roles.md';

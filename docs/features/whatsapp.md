@@ -1,16 +1,28 @@
 # WhatsApp
 
-**Revisado:** 2026-12-22
+**Revisado:** 2026-12-26
 
-Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar. La publicación interna de formularios para empleados no requiere conectar un número. Consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
+Conecta con Meta los números de WhatsApp de Plataforma y de cada organización. Con él, una organización atiende chats y manda difusiones, Plataforma responde consultas y cada persona ve lo suyo en «Mensajes». El sistema lo usa además para mandar códigos, invitaciones y avisos.
 
-**En pantalla.** En Contactos, Equipos, Plantillas, Números, Difusiones, Asistentes y Preguntas sin respuesta, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En las bandejas, elegir una conversación abre el hilo, y volver conserva la búsqueda y los filtros. Las acciones del equipo dependen de quién tiene el chat y del acceso vigente.
+Es un módulo que se puede sacar: se instala con `AddWhatsAppModule` en cada capa y el núcleo nunca lo referencia ([módulos](../rules/modulos.md), [quitar WhatsApp](../guides/quitar-whatsapp.md)). Cómo se usa: [manual de WhatsApp](../manual/whatsapp/index.mdx). Cómo se configura Meta, la app y los secretos: [WhatsApp y Meta](../despliegue/whatsapp-y-meta.md). La decisión de producto es la [ADR 0038](../decisions/0038-whatsapp-de-atencion.md).
 
-Módulo quitable que conecta los números de WhatsApp de Plataforma y de cada organización con la API Cloud de Meta. Lo usan quienes atienden chats y difusiones en una organización, los operadores de Plataforma con sus consultas y las personas en «Mensajes»; el núcleo lo usa además como canal de códigos, invitaciones y avisos.
+## El recorrido de una conversación
 
-Se instala con `AddWhatsAppModule` en cada capa y el núcleo nunca lo referencia ([módulos](../rules/modulos.md), [quitar WhatsApp](../guides/quitar-whatsapp.md)). Cómo se usa: [manual de WhatsApp](../manual/whatsapp/index.mdx). Cómo se configura Meta, la app y los secretos: [WhatsApp y Meta](../despliegue/whatsapp-y-meta.md). La decisión de producto es la [ADR 0038](../decisions/0038-whatsapp-de-atencion.md).
+```mermaid
+flowchart TD
+  A["Un cliente empieza una conversación"] --> B["Meta avisa, y el mensaje se guarda y entra en la cola"]
+  B --> C["Contesta el bot o el Asistente, según lo que eligió la organización"]
+  C -->|"Si hace falta una persona"| D["Pasa a un equipo, y alguien la toma"]
+  C --> E["La respuesta sale por Meta"]
+  D --> E
+  E --> F["El chat muestra si llegó y si se leyó"]
+```
 
-La ficha está repartida en una página por parte; esta reúne lo transversal: las rutas y sus permisos y los puertos del núcleo.
+**Por ejemplo:** un cliente que no escribía hace más de un día manda un mensaje fuera de hora. El bot le contesta «Fuera de horario» y, si la organización lo armó, un menú. Si elige una opción que va a un equipo, el chat queda «Sin tomar» hasta que alguien lo toma y le responde.
+
+## Dónde está cada parte
+
+Esta página reúne lo común: las rutas con sus permisos y los puertos del núcleo.
 
 | Parte | Página | Qué cubre |
 |---|---|---|
@@ -21,6 +33,8 @@ La ficha está repartida en una página por parte; esta reúne lo transversal: l
 | Formularios y Flows | [Formularios y Flows](whatsapp-flows.md) | Formularios por WhatsApp, Lo que exige Meta en un Flow |
 | Entrada y entrega | [Entrada y entrega](whatsapp-entrega.md) | Webhook y entrada durable, Operación y entrega, Trabajos de fondo |
 | Privacidad | [Privacidad](whatsapp-privacidad.md) | Vínculos y privacidad |
+
+**En pantalla.** En Contactos, Equipos, Plantillas, Números, Difusiones, Asistentes y Preguntas sin respuesta, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En las bandejas, elegir una conversación abre el hilo, y volver conserva la búsqueda y los filtros. Las acciones del equipo dependen de quién tiene el chat y del acceso vigente.
 
 ## Rutas y permisos
 
@@ -69,14 +83,15 @@ Ver [Privacidad](whatsapp-privacidad.md#vínculos-y-privacidad).
 | Puerto | Para qué lo usa WhatsApp |
 |---|---|
 | `ILoginCodeChannel`, `ILoginCodeAdmission` | mandar códigos de ingreso y publicar sus países |
-| `IInvitationChannel`, `IInvitationAdmission`, `IAccountNoticeChannel`, `IChannelSender` | invitaciones y avisos de la cuenta por el número de Plataforma |
+| `IInvitationChannel`, `IInvitationAdmission`, `IAccountNoticeChannel`, `IChannelSender`, `IChannelReceiptSender` | invitaciones y avisos de la cuenta por el número de Plataforma, con la constancia de si Meta los aceptó |
 | `IOutboxDeliveryObserver`, `IOutboxAcceptanceContinuation`, `IOutboxRetentionParticipant` | anotar entrega y pasar el estado final antes de borrar |
 | `IPhoneLinkObserver`, `IActiveMemberPhoneReader` | vincular por teléfono verificado y reconocer a los empleados |
 | `IMemberAccessObserver`, `IPlatformOperatorAccessObserver`, `IAccountSuspensionObserver`, `IAccountDeletionParticipant` | soltar chats y borrar datos ante cambios de la cuenta |
-| `IConsumerInteractionSource`, `INotificationSource`, `IPendingItemSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver» y avisos en vivo |
+| `INoticeRecipientObserver`, `IModuleActivationObserver` | retomar un aviso que esperaba, cuando alguien ya lo puede recibir o cambia el módulo |
+| `IConsumerInteractionSource`, `INotificationSource`, `IPendingGroupSource`, `IModuleHomeCardSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver», la tarjeta del inicio y avisos en vivo |
 | `IStructured*` | Formularios ([Formularios y Flows](whatsapp-flows.md#formularios-por-whatsapp)) |
-| `ISpeechTranscriber`, `IAssistantActionSource`, `IConversationTopicActionReader` | Asistente en los chats |
-| `IFeatureDefinitionContributor`, `IPersistenceModelContributor`, `IQueuedMessageContributor`, `IBackgroundSafetyNetParticipant`, `IFileUseContributor`, `IContentSecurityPolicySource`, `IErrorTextSource`, `IAuditTextSource` | enchufar la feature, el modelo EF, las colas, la red de seguridad, los archivos, la CSP y los textos |
+| `ISpeechTranscriber`, `IAssistantActionPreparationSource`, `IConversationTopicActionReader`, `IReportDatasetSource` | el Asistente en los chats, sus acciones y sus reportes |
+| `IFeatureDefinitionContributor`, `IFeatureAvailabilityPolicy`, `IModuleLimitContributor`, `IModuleDataSeedContributor`, `IDurableIdempotencyContributor`, `IPersistenceModelContributor`, `IQueuedMessageContributor`, `IBackgroundSafetyNetParticipant`, `IFileUseContributor`, `IStoredFileReadPolicy`, `IContentSecurityPolicySource`, `IErrorTextSource`, `IAuditTextSource` | enchufar la feature con sus topes y sus datos iniciales, los reintentos sin duplicar, el modelo EF, las colas, la red de seguridad, los archivos, la CSP y los textos |
 
 Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofrece solo correo y Google.
 
@@ -99,7 +114,7 @@ Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofre
 - `WhatsAppOrganizationInboundTests` comprueba que, al reactivar, las [entradas aplazadas](whatsapp-entrega.md#webhook-y-entrada-durable) se retoman en sus vencimientos y el drenaje termina. `WhatsAppBroadcastPacingTests` cubre el ritmo de salida de las [difusiones](whatsapp-plantillas-y-difusiones.md#difusiones). [DispatchCutoverTests](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/DispatchInteractiveTrafficTests.cs) comprueba que el tráfico interactivo avanza durante una difusión.
 
 - **Contrato y accesos:** `AccessDeclarationTests`, `ModuleControllersTests` y `LoginMethodsCapabilitiesTests` frenan una ruta sin acceso declarado, un controller del módulo fuera de lugar o un canal publicado sin estar disponible.
-- **Webhook y entrada:** `WhatsAppWebhookTests` (firma, tamaño, commit, deduplicación y propietario original), `WhatsAppWebhookReaderTests` (campos que se leen y se ignoran) y `WhatsAppInboundProcessorTests` (cola, leases, orden y backoff en PostgreSQL real).
+- **Webhook y entrada:** `WhatsAppWebhookTests` (firma, tamaño, commit, deduplicación y propietario original), `WhatsAppWebhookReaderTests` (campos que se leen y se ignoran) y `WhatsAppInboundProcessorTests` (cola, leases, orden y backoff en PostgreSQL real). `WhatsAppInboundPauseTests` comprueba que lo que recibe una organización en pausa espera sin gastar intentos, entra una vez y en orden y no demora a las demás, y `WhatsAppInboundRetryWriterTests`, a qué hora se vuelve a probar.
 - **Texto y bot:** `WhatsAppSafeTextPolicyTests` frena un código guardado en claro; `WhatsAppBotTests`, una respuesta con token o una apropiación de historia ajena.
 - **Números:** `WhatsAppChannelTests` y `WhatsAppNumbersTests` cubren estados, reconexión y dueña única de la cuenta.
 - **Configuración y países:** `WhatsAppSettingsServiceTests` cubre plazos, países sin tarifa y el 409 de versión.

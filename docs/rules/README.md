@@ -8,7 +8,7 @@ Para crear o modificar una regla, seguí la [ficha de tests](tests.md) y la [gu�
 
 | Si vas a… | Leé |
 |---|---|
-| crear un servicio, un helper, un puerto o un controller | [capas-y-flujo](capas-y-flujo.md) |
+| crear una clase: un servicio, un helper, un puerto, un controller u otra | [capas-y-flujo](capas-y-flujo.md) |
 | repetir una lógica que ya existe | [duplicacion](duplicacion.md) |
 | loguear | [logs](logs.md) |
 | escribir tests | [tests](tests.md) |

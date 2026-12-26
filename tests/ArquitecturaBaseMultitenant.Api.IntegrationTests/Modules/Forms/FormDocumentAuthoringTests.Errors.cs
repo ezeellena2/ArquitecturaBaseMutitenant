@@ -93,6 +93,7 @@ public sealed partial class FormDocumentAuthoringTests
             FormsTestData.PostIdempotentAsync(limited, Route(source) + "/form-drafts",
                 new { ProposalId = proposal, TemplateId = templateId, Name = "Copia de acta", Prefix = "CAC" }),
             HttpStatusCode.Forbidden, FormTemplateErrors.CatalogPermissionRequired);
+        await RecordDocumentFolderErrorsAsync(client, tenant, owner, author, contract);
         contract.Publish();
     }
 

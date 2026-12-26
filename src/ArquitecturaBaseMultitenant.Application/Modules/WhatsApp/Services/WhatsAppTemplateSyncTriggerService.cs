@@ -11,18 +11,21 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Sincroniza lo que pidió un cambio (<see cref="SyncWhatsAppTemplates"/>) con los mismos pasos que la pasada diaria: cada
-/// cuenta, y cada creación de lo que le falta a una organización, guardan en su propia transacción.
+/// cuenta, y cada creación de lo que le falta a una organización, guardan en su propia transacción. El aviso de una sola plantilla
+/// la retoma y después relee la cuenta.
 /// </summary>
 internal sealed class WhatsAppTemplateSyncTriggerService(
     IWhatsAppTemplateSyncService sync,
     IWhatsAppChannelReader channels,
-    IWhatsAppTemplateReader templates,
     WhatsAppTemplateIssuer issuer,
     IWhatsAppTemplateOperationService operations,
     ITenantContext tenant,
     TimeProvider clock,
     ILogger<WhatsAppTemplateSyncTriggerService> logger) : IWhatsAppTemplateSyncTriggerService
 {
+    /// <summary>Lo que insiste un aviso general: unos cuatro intentos, para un corte breve de Meta.</summary>
+    internal static readonly TimeSpan GeneralPatience = TimeSpan.FromMinutes(5);
+
     public Task<Result> ConsumeAsync(SyncWhatsAppTemplates message, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "SyncWhatsAppTemplates", async () =>
         {
@@ -35,22 +38,36 @@ internal sealed class WhatsAppTemplateSyncTriggerService(
                 if (message.OperationId is { } id)
                 {
                     var resumed = await issuer.ExecuteAsync(account, id, true, cancellationToken);
-                    if (resumed.IsFailure && !WhatsAppMetaErrors.IsTokenInvalid(resumed.Error)) passing ??= resumed.Error;
+                    // Meta pudo aprobarla antes de que se guardara su alta, y ese aviso se descarta mientras está en curso. Si esta
+                    // lectura falla no se reintenta: la repiten abrir la pantalla y la pasada diaria.
+                    if (resumed.IsSuccess) await sync.SyncAccountAsync(account, cancellationToken);
+                    else if (await CanPassAsync(resumed.Error, account, cancellationToken)) passing ??= resumed.Error;
                     continue;
                 }
                 var synced = await sync.SyncAccountAsync(account, cancellationToken);
-                // El token rechazado ya pidió reconectar el número: repetirlo no cambia nada.
-                if (synced.IsFailure && !WhatsAppMetaErrors.IsTokenInvalid(synced.Error)) passing ??= synced.Error;
+                if (synced.IsFailure && await CanPassAsync(synced.Error, account, cancellationToken)) passing ??= synced.Error;
                 if (synced is { IsSuccess: true, Value: true })
                 {
                     var missing = await sync.SyncOrganizationMissingAsync(account, cancellationToken);
-                    if (missing.IsFailure && !WhatsAppMetaErrors.IsTokenInvalid(missing.Error)) passing ??= missing.Error;
+                    if (missing.IsFailure && await CanPassAsync(missing.Error, account, cancellationToken)) passing ??= missing.Error;
                 }
             }
 
             // Las demás cuentas ya corrieron. El mensaje declara que un fallo se reintenta (RetriesFailures).
-            return passing is null ? Result.Success() : passing;
+            return passing is null || HasInsistedEnough(message) ? Result.Success() : passing;
         });
+
+    /// <summary>
+    /// Un token rechazado ya pidió reconectar ese número: repetirlo no cambia nada, salvo que la cuenta tenga otro. El intento siguiente
+    /// sigue por ese.
+    /// </summary>
+    private async Task<bool> CanPassAsync(Error error, WhatsAppTemplateAccountRow account, CancellationToken ct) =>
+        !WhatsAppMetaErrors.IsTokenInvalid(error) || (await channels.ListTemplateAccountsAsync(tenant.TenantId is null, ct))
+            .Any(other => other.WabaId == account.WabaId && other.ChannelId != account.ChannelId);
+
+    // Abrir la pantalla deja uno cada diez minutos: si cada uno insistiera un día, una cuenta con un error fijo taparía la cola.
+    private bool HasInsistedEnough(SyncWhatsAppTemplates message) => message.OperationId is null
+        && message.RequestedAtUtc is { } requestedAtUtc && clock.GetUtcNow().UtcDateTime - requestedAtUtc >= GeneralPatience;
 
     private async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> AccountsAsync(SyncWhatsAppTemplates message, CancellationToken ct)
     {
@@ -72,14 +89,10 @@ internal sealed class WhatsAppTemplateSyncTriggerService(
     public Task GiveUpAsync(SyncWhatsAppTemplates message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "WhatsAppTemplateGiveUp", async () =>
         {
-            if (tenant.TenantId != message.TenantId) return Result.Success();
+            // El aviso general solo relee la cuenta: cada plantilla pendiente tiene el suyo, y la que no lo tiene la retoma la pasada diaria.
+            if (tenant.TenantId != message.TenantId || message.OperationId is not { } operation) return Result.Success();
             foreach (var account in await AccountsAsync(message, ct))
-            {
-                IReadOnlyList<Guid> pending = message.OperationId is { } id ? [id]
-                    : await templates.ListOperationsAsync(account.WabaId, account.ChannelId, tenant.TenantId, ct);
-                foreach (var operation in pending)
-                    await operations.FinishAsync(account, operation, null, "retries_exhausted", false, ct);
-            }
+                await operations.FinishAsync(account, operation, null, "retries_exhausted", false, ct);
             return Result.Success();
         });
 }
