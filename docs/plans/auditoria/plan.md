@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** en curso · motor y tablero local con un primer perfil de CI. La [spec](spec.md), la [ficha](../../features/auditoria-tecnica.md), el [catálogo](../../guides/auditoria-tecnica.md) y el [simulador](../../manual/pruebas/auditoria-tecnica.mdx) definen qué entregar.
 
-El conductor registra AUD y REV-AUD verificadas para la línea base «Hoy». Los responsables de las filas parciales conservan el inventario y la matriz de arquitectura en el primer bloque, los conectores y mutantes en B1–B2/F1 y los escenarios de Gran escala en B3–B5/F2–F3. Completar el dictamen con esas mediciones. La topología híbrida se coteja cuando se retome [E10-H](../almacenamiento/10-almacenamiento-hibrido/plan.md#en-pausa).
+El conductor registra AUD y REV-AUD verificadas para la línea base «Hoy». Los responsables de las filas parciales conservan el inventario y la matriz de arquitectura en el primer bloque, los conectores y mutantes en B1–B2/F1 y los escenarios de Gran escala en B3–B5/F2–F3. Completar el dictamen con esas mediciones. La topología con varias bases se coteja si algún día se hace.
 
 ## Forma de trabajo
 

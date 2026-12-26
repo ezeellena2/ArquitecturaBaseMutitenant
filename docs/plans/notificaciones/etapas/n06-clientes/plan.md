@@ -62,7 +62,7 @@ Padrón, preferencias, supresión y callbacks de baja son del núcleo. Públicos
 | B8 | B7 | `Application/Modules/Automations/Services/CampaignDispatchService.cs` · Revalidar permiso y exclusiones, reservar frecuencia transversal y costo por efecto, respetar freno y vencimiento | `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs` · `CampaignDispatchServiceTests.cs` → Dos campañas concurrentes del mismo emisor no exceden el tope de contacto |
 | B9 | B8 | `Infrastructure/Modules/Automations/CommercialMailAdapter.cs` · Aislar proveedor y dominio comercial, gestionar autenticación, cabeceras de baja y correlación del incidente. Sin recurrir a credenciales de identidad | `Domain/WhatsApp/WhatsAppCustomer.cs` · `CampaignCommercialMailAdapterTests.cs` → Remitente deshabilitado bloquea nuevas admisiones |
 | B10 | B9 | `Application/Services/Notifications/MailFeedbackService.cs` · Recibir solo eventos autenticados. Conciliar rebotes transitorios, permanentes, baja y queja, sin deshacer revocaciones | `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs` · `CampaignMailFeedbackServiceTests.cs` → Evento duplicado, fuera de orden y proveedor desconocido |
-| B11 | B10 | `Infrastructure/Modules/Automations/Persistence/Configurations/CampaignConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros por destino. Separar la configuración del núcleo y la del módulo. Una migración por destino bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `CampaignMigrationTests.cs` → El corte no crece y el retirado no recibe otra admisión |
+| B11 | B10 | `Infrastructure/Modules/Automations/Persistence/Configurations/CampaignConfiguration.cs` · Distribuir por dueño los mapeos de la spec, índices, protecciones y filtros. Separar la configuración del núcleo y la del módulo. Una migración bajo un único responsable, con snapshot y datos de versión anterior | `RoleConfiguration.cs` · `CampaignMigrationTests.cs` → El corte no crece y el retirado no recibe otra admisión |
 | B12 | B11 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/CampaignIsolationTests.cs` · Ejecutar la misma operación visible, ajena y revocada en dos copias. Cubrir cierre, purga y exclusión de datos del perfil anterior | `LiveNoticesMultiCopyTests.cs` · `CampaignIsolationTests.cs` → La supresión prevalece y se revisa el perfil |
 | B13 | B12 | `Application/Modules/Automations/Services/CampaignReadSource.cs` · Aplicar la matriz de acciones de esta etapa. Separar fuentes, adaptadores y pruebas de exclusión humana. Actualizar el inventario MCP solo para capacidades efectivamente registradas | `RoleActionSource.cs` · `CampaignCapabilityTests.cs` → La ruta y el permiso coinciden con la operación y se rechaza el acceso revocado |
 
@@ -100,7 +100,7 @@ Ejecutar el corte de 100.000 con dobles y contacto duplicado, retirar consentimi
 
 ## Relación con otras etapas
 
-- **Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, y [N3](../n03-correo/plan.md), por el correo. No usa nada de N5, y H09 es para dos bases.
+- **Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, y [N3](../n03-correo/plan.md), por el correo. No usa nada de N5.
 - **Deja:** Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado.
 
 ## Cambios al contrato

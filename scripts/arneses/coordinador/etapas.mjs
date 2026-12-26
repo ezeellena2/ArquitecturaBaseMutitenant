@@ -95,7 +95,7 @@ op('AZURE','Primer despliegue autorizado','INFRA COSTOS',externa);
 op('ARCHIVOS','Archivos privados y datos propios','INFRA');
 op('CONTINUIDAD','Convivencia de versiones','ARCHIVOS');
 op('BORDE','Borde, monitoreo y bots','CONTINUIDAD',pendiente,[],'10-borde-y-bots');
-// La mudanza de bases está en pausa hasta que un cliente la necesite (ADR 0081): fuera de H02 a H10, nadie la espera.
+// H02 a H10 mudan organizaciones de una base a otra. Ezequiel las frenó el 26/12/2026 hasta que un cliente las necesite: nadie las espera.
 op('H02','Catálogo y asignación','H01');
 op('H03','Provisión y migración','H01 H02');
 op('H04','Resolución de destino','H02 H03');

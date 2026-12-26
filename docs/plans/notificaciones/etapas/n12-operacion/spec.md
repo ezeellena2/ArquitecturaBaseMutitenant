@@ -12,7 +12,7 @@
 
 ## Qué se construye
 
-Administrar capacidad, calidad, auditoría y recuperación. Comprobar de punta a punta el programa en varias copias y destinos.
+Administrar capacidad, calidad, auditoría y recuperación. Comprobar de punta a punta el programa en varias copias.
 
 Un operador investiga un deterioro de entrega usando la referencia compartida por el administrador sin ver el cuerpo del mensaje.
 
@@ -185,7 +185,7 @@ El estado de la exportación identifica el corte y el vencimiento. Aplicar el co
 
 ## Cómo se cierra
 
-Comparar totales con efectos únicos y recibos tardíos. Consultar cohortes pequeñas y descargas después de revocación. Trasladar con dos copias y estados inciertos. Aislar una caída externa. Verificar los recorridos completos de las tres audiencias y la incorporación de un origen ficticio sin modificar el evaluador.
+Comparar totales con efectos únicos y recibos tardíos. Consultar cohortes pequeñas y descargas después de revocación. Probar con dos copias y estados inciertos. Aislar una caída externa. Verificar los recorridos completos de las tres audiencias y la incorporación de un origen ficticio sin modificar el evaluador.
 
 | Dado | Cuando | Entonces |
 |---|---|---|
