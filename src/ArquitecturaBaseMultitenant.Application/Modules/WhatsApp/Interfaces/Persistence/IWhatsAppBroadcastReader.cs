@@ -38,6 +38,13 @@ public interface IWhatsAppBroadcastReader
     Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct);
     /// <summary>A cuántos contactos distintos les salió una difusión desde esa fecha (el tope de Meta es por 24 horas).</summary>
     Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct);
+    /// <summary>
+    /// Con el cupo lleno, cuándo tomó su lugar el contacto que lo tiene que soltar para que entre otro: el más viejo de los que se cuentan
+    /// desde esa fecha, o el que sigue a los <paramref name="excess"/> que ya están de más. Null si soltarlos a todos no alcanza.
+    /// </summary>
+    Task<DateTime?> FindPlaceReleaseAsync(DateTime sinceUtc, int excess, CancellationToken ct);
+    /// <summary>Las que todavía pueden mandar o tienen que cerrar, con su inicio y su plazo según la vigencia de hoy.</summary>
+    Task<IReadOnlyList<WhatsAppOpenBroadcastRow>> ListOpenAsync(CancellationToken ct);
     /// <summary>Tope de coexistencia del número y último segundo con difusiones pendientes en la cola para continuarlo.</summary>
     Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct);
 }
@@ -46,6 +53,9 @@ public interface IWhatsAppBroadcastReader
 public sealed record WhatsAppDueBroadcast(Guid Id, Guid TemplateId, IReadOnlyList<string> Variables, bool WindowEnded = false);
 
 public sealed record WhatsAppBroadcastQueueRow(bool Coexistence, DateTime? TailAtUtc, int TailCount);
+
+/// <summary>Una difusión sin terminar: cuándo empieza y hasta cuándo puede mandar.</summary>
+public sealed record WhatsAppOpenBroadcastRow(Guid Id, int ScheduleRevision, DateTime StartUtc, DateTime DeadlineUtc);
 
 /// <summary>
 /// Una difusión con mensajes en la cola: su plantilla y su estado. La pausa se decide bajo el lock, con la regla de envío. Con

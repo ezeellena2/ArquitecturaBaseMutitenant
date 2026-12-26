@@ -212,7 +212,7 @@ COMMIT;
 4. Confirmar generación, origen y estado por familia. Con todas las rutas activas reiniciar la API, producir un caso identificable y observar el efecto final. Si falla la orden, revertir la transacción. Si se pierde la conexión, leer el estado antes de repetir.
 5. Si hace falta interrumpir las altas, aplicar la pausa con la nueva generación. Conservar las marcas de turnos de PostgreSQL. Al reanudar comprobar el relevo entre copias y los efectos en destino.
 
-El disparo `whatsapp.trigger-broadcast` usa la ruta de `whatsapp`. Si la base ya tiene esa ruta en RabbitMQ, la migración activa los disparos nuevos al aplicarse. Preparar previamente consumidores compatibles con revisión, vencimiento y recuperación por destinatario. Conciliar los avisos históricos de inicio y cierre con la versión de drenaje antes del corte. Usar datos de prueba y canales simulados. Comprobar que una difusión vencida quede pausada y verificar las aceptaciones individuales antes de reprogramar.
+El disparo `whatsapp.trigger-broadcast` y las dos revisiones de difusiones, `whatsapp.check-broadcasts` y `whatsapp.recheck-broadcasts`, usan la ruta de `whatsapp`. Si la base ya tiene esa ruta en RabbitMQ, la migración activa los disparos nuevos al aplicarse. Preparar previamente consumidores compatibles con revisión, vencimiento y recuperación por destinatario. Conciliar los avisos históricos de inicio y cierre con la versión de drenaje antes del corte. Usar datos de prueba y canales simulados. Comprobar que una difusión vencida quede pausada y verificar las aceptaciones individuales antes de reprogramar.
 
 ### Pérdida de las colas con publicaciones confirmadas
 

@@ -12,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -347,6 +348,7 @@ public sealed class WhatsAppBroadcastPacingTests
         var tokenProtector = services.GetRequiredService<IWhatsAppTokenProtector>();
 
         var tenant = Tenant.CreateBusiness("Pacing " + Guid.NewGuid().ToString("N")[..8], requiresApproval: false);
+        Assert.True(tenant.Activate().IsSuccess);
         var phoneNumberId = "pn-" + Guid.NewGuid().ToString("N")[..12];
         var wabaId = "waba-" + Guid.NewGuid().ToString("N")[..10];
         var channel = WhatsAppChannel.Connect(tenant.Id, null, phoneNumberId, wabaId,
@@ -378,9 +380,13 @@ public sealed class WhatsAppBroadcastPacingTests
         return (tenant.Id, phoneNumberId);
     }
 
-    /// <summary>Una difusión inmediata a contactos nuevos, con el plazo entero o hasta <paramref name="sendUntilUtc"/>.</summary>
+    /// <summary>
+    /// Una difusión inmediata a contactos nuevos, con el plazo entero o hasta <paramref name="sendUntilUtc"/>. Con <paramref name="notify"/>
+    /// deja sus avisos de inicio y de cierre, como al crearla desde la pantalla; con <paramref name="startsIn"/> queda programada para después.
+    /// </summary>
     internal static async Task<Guid> AddBroadcastAsync(IServiceProvider services, Guid tenantId, int customerCount,
-        DateTime nowUtc, int unsubscribedCount = 0, DateTime? sendUntilUtc = null)
+        DateTime nowUtc, int unsubscribedCount = 0, DateTime? sendUntilUtc = null, bool notify = false, TimeSpan startsIn = default,
+        TimeSpan? validity = null)
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
         var unitOfWork = services.GetRequiredService<IUnitOfWork>();
@@ -393,7 +399,7 @@ public sealed class WhatsAppBroadcastPacingTests
 
         var broadcastId = Guid.Empty;
         using var entered = tenantScope.Enter(tenantId);
-        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var template = WhatsAppTemplate.Create("Promo Pacer " + Guid.NewGuid().ToString("N")[..6], "es-AR",
                 WhatsAppTemplateCategory.Marketing, "Hola a todos.", []);
@@ -403,8 +409,9 @@ public sealed class WhatsAppBroadcastPacingTests
             context.Set<WhatsAppTemplateState>().Add(state);
 
             var broadcast = WhatsAppBroadcast.Create("Difusión", template.Id, template.Name, [],
-                WhatsAppAudienceKind.AllAccepting, null, null, customerCount + unsubscribedCount, new Money(1m, usd));
-            Assert.True(broadcast.ConfigureWindow(nowUtc, sendUntilUtc, TimeSpan.FromHours(24)).IsSuccess);
+                WhatsAppAudienceKind.AllAccepting, null, startsIn > TimeSpan.Zero ? nowUtc + startsIn : null, customerCount + unsubscribedCount,
+                new Money(1m, usd));
+            Assert.True(broadcast.ConfigureWindow(nowUtc + startsIn, sendUntilUtc, validity ?? TimeSpan.FromHours(24)).IsSuccess);
             context.Set<WhatsAppBroadcast>().Add(broadcast);
             broadcastId = broadcast.Id;
 
@@ -419,7 +426,8 @@ public sealed class WhatsAppBroadcastPacingTests
                 context.Set<WhatsAppCustomer>().Add(customer);
                 context.Set<WhatsAppBroadcastRecipient>().Add(WhatsAppBroadcastRecipient.Create(broadcast.Id, customer.Id, phone, nowUtc));
             }
-            return Task.FromResult(Result.Success());
+            if (notify) await services.GetRequiredService<WhatsAppBroadcastTriggerIssuer>().ScheduleAsync(broadcast, ct);
+            return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         return broadcastId;
     }

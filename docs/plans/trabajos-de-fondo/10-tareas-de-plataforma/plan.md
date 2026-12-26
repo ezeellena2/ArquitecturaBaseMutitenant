@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7 cerrado. Al 26/12/2026 le falta el 12 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| El punto 7. El 12 era el último y salió del calendario el 26/12/2026 | Quien cierra el punto 7 lo confirma | Todo hasta esa confirmación. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 

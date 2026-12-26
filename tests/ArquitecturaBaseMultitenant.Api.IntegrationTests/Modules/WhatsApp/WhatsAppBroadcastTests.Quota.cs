@@ -4,56 +4,56 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
-// El tope diario de Meta en la vuelta de cada cinco minutos, con reloj y base propios.
+// El tope diario de Meta, con reloj y base propios. Nadie recorre las difusiones: cada una sigue con el aviso que deja al esperar.
 public sealed partial class WhatsAppBroadcastTests
 {
     [Fact]
-    public async Task What_did_not_fit_in_the_daily_limit_goes_out_when_places_free_up_without_asking_meta_on_every_run()
+    public async Task What_did_not_fit_in_the_daily_limit_goes_out_when_places_free_up_asking_meta_once_an_hour()
     {
         await using var app = await QuotaHost.StartAsync(limit: 3);
         // La organización le escribió ayer a tres personas y hoy suma una difusión a otras dos. Su vecina tiene lugar.
         var (tenantId, number) = await app.OrganizationAsync();
         await app.AddAsync(tenantId, contacts: 3);
-        await app.RunAsync();
-        await app.DeliverAsync();
-        app.Clock.Advance(TimeSpan.FromHours(20));
+        await app.AdvanceAsync(TimeSpan.FromHours(20));
+        app.Limits.Asked.Clear();
         var waiting = await app.AddAsync(tenantId, contacts: 2);
         var (neighborId, _) = await app.OrganizationAsync();
         var neighbor = await app.AddAsync(neighborId, contacts: 1);
 
-        app.Limits.Asked.Clear();
-        for (var run = 0; run < 4; run++)
-        {
-            await app.RunAsync();
-            app.Clock.Advance(TimeSpan.FromMinutes(5));
-        }
-
+        await app.AdvanceAsync(TimeSpan.FromMinutes(59));
         Assert.Equal(1, app.Limits.Asked.Count(asked => asked == number));
         Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, waiting));
-        Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Queued"), await app.StateAsync(neighborId, neighbor));
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent"), await app.StateAsync(neighborId, neighbor));
 
-        // A las 24 horas de aquellos envíos se liberan sus lugares: la difusión sigue sola, dentro de su plazo.
-        app.Clock.Advance(TimeSpan.FromHours(4));
-        await app.RunAsync();
-        await app.DeliverAsync();
-        await app.RunAsync();
-        await app.DeliverAsync();
+        // Meta puede subir el tope sin avisar: se le vuelve a preguntar cada hora. A las 24 horas de aquellos envíos se liberan sus lugares y
+        // la difusión sigue sola, dentro de su plazo.
+        await app.AdvanceAsync(TimeSpan.FromHours(2.5));
+        Assert.Equal(4, app.Limits.Asked.Count(asked => asked == number));
+        Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, waiting));
+        await app.AdvanceAsync(TimeSpan.FromHours(1));
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await app.StateAsync(tenantId, waiting));
-        Assert.Equal(2, app.Limits.Asked.Count(asked => asked == number));
+        // La de la cuarta hora y la de cuando se liberó el lugar.
+        Assert.Equal(6, app.Limits.Asked.Count(asked => asked == number));
         Assert.Equal(6, app.Meta.Total);
+        app.AssertOnlyClosings();
     }
 
     [Fact]
@@ -62,40 +62,50 @@ public sealed partial class WhatsAppBroadcastTests
         await using var app = await QuotaHost.StartAsync(limit: 2);
         var (tenantId, number) = await app.OrganizationAsync();
         var open = await app.AddAsync(tenantId, contacts: 3);
-        await app.RunAsync();
-        await app.DeliverAsync();
-        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
         var closing = await app.AddAsync(tenantId, contacts: 2, TimeSpan.FromMinutes(30));
-        await app.RunAsync();
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
         Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, closing));
 
-        // El aviso de cierre se perdió y el cupo lo tiene lleno una difusión más vieja, que sigue esperando.
+        // El aviso de cierre se pierde con la cola, y el cupo lo tiene lleno una difusión más vieja, que sigue esperando.
+        app.Limits.Asked.Clear();
+        app.Signals.Lose();
         app.Clock.Advance(TimeSpan.FromMinutes(30));
-        await app.RunAsync();
+        await app.RecoverAsync();
         Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.WindowExpired, "Pending, Pending"),
             await app.StateAsync(tenantId, closing));
         Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Pending, Sent, Sent"), await app.StateAsync(tenantId, open));
+        // Solo por la que sigue abierta.
         Assert.Equal([number], app.Limits.Asked);
         Assert.Equal(2, app.Meta.Total);
     }
 
+    /// <summary>
+    /// Plataforma acorta la vigencia con la difusión en curso: se cierra a la hora nueva y no a la que se programó al crearla, tenga lugar en
+    /// el cupo o no. Si ya pasó, en el momento.
+    /// </summary>
     [Theory]
-    [InlineData(10)]
-    [InlineData(1)]
-    public async Task Shortening_the_validity_closes_the_broadcast_on_the_next_run_with_or_without_room(int limit)
+    [InlineData(10, 2)]
+    [InlineData(1, 2)]
+    [InlineData(1, 4)]
+    public async Task Shortening_the_validity_moves_the_close_of_the_open_broadcasts(int limit, int hours)
     {
         await using var app = await QuotaHost.StartAsync(limit);
         var (tenantId, _) = await app.OrganizationAsync();
         await app.AddAsync(tenantId, contacts: 1);
-        await app.RunAsync();
-        await app.DeliverAsync();
-        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        app.HoldLimit = true;
         var broadcast = await app.AddAsync(tenantId, contacts: 2);
+        await app.AdvanceAsync(TimeSpan.FromHours(3));
+        Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, broadcast));
 
-        app.Clock.Advance(TimeSpan.FromHours(3));
-        app.Validity.Broadcasts = TimeSpan.FromHours(2);
-        await app.RunAsync();
-        await app.DeliverAsync();
+        await app.ShortenValidityAsync(TimeSpan.FromHours(hours));
+        await app.AdvanceAsync(TimeSpan.Zero);
+        if (hours > 3)
+        {
+            Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, broadcast));
+            await app.AdvanceAsync(TimeSpan.FromHours(hours - 3) + TimeSpan.FromSeconds(5));
+        }
         Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.WindowExpired, "Pending, Pending"),
             await app.StateAsync(tenantId, broadcast));
         Assert.Equal(1, app.Meta.Total);
@@ -112,7 +122,7 @@ public sealed partial class WhatsAppBroadcastTests
         await using var app = await QuotaHost.StartAsync(limit: 1);
         var (tenantId, _) = await app.OrganizationAsync();
         var broadcast = await app.AddAsync(tenantId, contacts: 2);
-        await app.RunAsync();
+        await app.SignalsAsync();
         Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Pending, Queued"), await app.StateAsync(tenantId, broadcast));
 
         var first = await app.QueuedRecipientAsync(tenantId, broadcast);
@@ -121,8 +131,8 @@ public sealed partial class WhatsAppBroadcastTests
         if (outcome == WhatsAppRecipientStatus.Uncertain) app.Meta.Answers[first.WaId] = (HttpStatusCode.OK, "{}");
         await app.DeliverAsync();
 
-        await app.RunAsync();
-        await app.DeliverAsync();
+        // Quien devuelve su lugar avisa: el siguiente entra enseguida, sin esperar a mañana.
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
         string[] expected = [outcome.ToString(), freesThePlace ? "Sent" : "Pending"];
         Assert.Equal((freesThePlace ? WhatsAppBroadcastStatus.Sent : WhatsAppBroadcastStatus.Sending, null, string.Join(", ", expected.Order())),
             await app.StateAsync(tenantId, broadcast));
@@ -131,7 +141,7 @@ public sealed partial class WhatsAppBroadcastTests
 
     /// <summary>
     /// Meta pausa la plantilla con la cola llena: lo encolado se frena antes de llamarla, así que no ocupa el límite. Otra difusión, con su
-    /// plantilla aprobada, sale en la vuelta siguiente.
+    /// plantilla aprobada, sale en cuanto se liberan los lugares.
     /// </summary>
     [Fact]
     public async Task A_template_paused_with_the_queue_full_leaves_the_daily_limit_to_another_broadcast()
@@ -139,16 +149,18 @@ public sealed partial class WhatsAppBroadcastTests
         await using var app = await QuotaHost.StartAsync(limit: 2);
         var (tenantId, _) = await app.OrganizationAsync();
         var paused = await app.AddAsync(tenantId, contacts: 2);
-        await app.RunAsync();
+        await app.SignalsAsync();
         Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Queued, Queued"), await app.StateAsync(tenantId, paused));
-        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
         var other = await app.AddAsync(tenantId, contacts: 2);
+        await app.SignalsAsync();
 
         await app.PauseTemplateAsync(tenantId, paused);
         await app.DeliverAsync();
         Assert.Equal((0, "Failed, Failed"), (app.Meta.Total, (await app.StateAsync(tenantId, paused)).Recipients));
-        await app.RunAsync();
-        await app.DeliverAsync();
+        // Los dos que dejaron su lugar piden lo mismo: alcanza con un aviso.
+        Assert.Single(app.Signals.Pending, signal => signal.Message is CheckWhatsAppBroadcasts && signal.DueAt < app.Clock.GetUtcNow().AddMinutes(1));
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
 
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await app.StateAsync(tenantId, other));
         Assert.Equal(2, app.Meta.Total);
@@ -166,44 +178,59 @@ public sealed partial class WhatsAppBroadcastTests
         app.Meta.ToEveryone = (HttpStatusCode.BadRequest, $"{{\"error\":{{\"code\":{error}}}}}");
 
         // El 131048 es pasajero y la cola lo reintenta antes de darlo por fallido; los otros dos fallan en el momento.
-        for (var hour = 0; hour < 23; hour++)
-        {
-            await app.RunAsync();
-            await app.DeliverAsync();
-            app.Clock.Advance(TimeSpan.FromHours(1));
-        }
+        for (var hour = 0; hour < 23; hour++) await app.AdvanceAsync(TimeSpan.FromHours(1));
 
         Assert.Equal(2, app.Meta.People);
         Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Failed, Failed, Pending, Pending, Pending, Pending"),
             await app.StateAsync(tenantId, broadcast));
     }
 
-    /// <summary>Una instalación aislada con su reloj, su tope de Meta y su Cloud API simulados. La vuelta y la cola corren a mano.</summary>
+    /// <summary>
+    /// Una instalación aislada con su reloj, su tope de Meta y su Cloud API simulados. Los avisos los entrega la prueba a su hora, y después de
+    /// cada uno corre la cola de salida.
+    /// </summary>
     private sealed class QuotaHost : IAsyncDisposable
     {
         private readonly ApiFactory _factory = new() { BackgroundJobs = false };
         private readonly WebApplicationFactory<Program> _host;
 
-        private QuotaHost(int limit)
+        private QuotaHost(Func<int> limit, Action<IWebHostBuilder>? configure)
         {
-            Limits = new CountedLimit(limit);
-            _host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            Limits = new CountedLimit(() => HoldLimit ? 0 : limit());
+            _host = _factory.WithWebHostBuilder(builder =>
             {
-                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
-                services.Replace(ServiceDescriptor.Singleton<IWhatsAppTemplateClient>(Limits));
-                services.Replace(ServiceDescriptor.Singleton<IOutboxValidityPolicy>(Validity));
-                services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => Meta);
-            }));
+                SignalQueue.Install(builder, TimeSpan.Zero, BroadcastSignals);
+                builder.ConfigureTestServices(services =>
+                {
+                    services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+                    services.Replace(ServiceDescriptor.Singleton<IWhatsAppTemplateClient>(Limits));
+                    services.Replace(ServiceDescriptor.Singleton<IOutboxValidityPolicy>(Validity));
+                    services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => Meta);
+                });
+                configure?.Invoke(builder);
+            });
         }
+
+        internal WebApplicationFactory<Program> Host => _host;
+
+        internal SignalQueue Signals => SignalQueue.Of(_host);
+
+        /// <summary>Meta no le deja lugar a nadie, sea cual sea el tope.</summary>
+        internal bool HoldLimit { get; set; }
 
         internal FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
         internal FakeMeta Meta { get; } = new();
         internal CountedLimit Limits { get; }
         internal ChangingValidity Validity { get; } = new();
 
-        internal static async Task<QuotaHost> StartAsync(int limit)
+        /// <summary>Cuántas copias atienden cada aviso a la vez, como si el transporte lo entregara repetido.</summary>
+        internal int Copies { get; set; } = 1;
+
+        internal static Task<QuotaHost> StartAsync(int limit) => StartAsync(() => limit);
+
+        internal static async Task<QuotaHost> StartAsync(Func<int> limit, Action<IWebHostBuilder>? configure = null)
         {
-            var app = new QuotaHost(limit);
+            var app = new QuotaHost(limit, configure);
             await app._factory.InitializeAsync();
             return app;
         }
@@ -212,17 +239,97 @@ public sealed partial class WhatsAppBroadcastTests
             WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(_factory, coexistence: false, 0, 0, Clock.GetUtcNow().UtcDateTime);
 
         /// <summary>Una difusión inmediata a contactos nuevos que aceptan promociones, con las 24 horas de plazo o con uno más corto.</summary>
-        internal async Task<Guid> AddAsync(Guid tenantId, int contacts, TimeSpan? window = null)
+        internal async Task<Guid> AddAsync(Guid tenantId, int contacts, TimeSpan? window = null, TimeSpan startsIn = default)
         {
             await using var scope = _host.Services.CreateAsyncScope();
             var nowUtc = Clock.GetUtcNow().UtcDateTime;
             return await WhatsAppBroadcastPacingTests.AddBroadcastAsync(scope.ServiceProvider, tenantId, contacts, nowUtc,
-                sendUntilUtc: nowUtc + window);
+                sendUntilUtc: nowUtc + startsIn + window, notify: true, startsIn: startsIn, validity: Validity.Broadcasts);
         }
 
-        internal Task RunAsync() => DispatchAsync(_host);
+        /// <summary>La cuenta de Meta de ese número.</summary>
+        internal static Task<string> AccountAsync(IServiceProvider services, string phoneNumberId) =>
+            services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
+                .Where(channel => channel.PhoneNumberId == phoneNumberId).Select(channel => channel.WabaId).SingleAsync(Ct);
+
+        /// <summary>Lo que llega de Meta o hace Plataforma, sin entrar en ninguna organización.</summary>
+        internal async Task OnPlatformAsync(Func<IServiceProvider, CancellationToken, Task> change)
+        {
+            await using var scope = _host.Services.CreateAsyncScope();
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await change(scope.ServiceProvider, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        }
+
+        internal Task ChangeOrganizationAsync(Guid tenantId, Func<Tenant, Result> change) => OnPlatformAsync(async (services, ct) =>
+            Assert.True(change((await services.GetRequiredService<ITenantRepository>().GetByIdAsync(tenantId, ct))!).IsSuccess));
+
+        /// <summary>Alguien de la organización toca «Cancelar difusión».</summary>
+        internal async Task CancelAsync(Guid tenantId, Guid broadcastId)
+        {
+            await using var scope = _host.Services.CreateAsyncScope();
+            using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var version = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking()
+                .Where(value => value.Id == broadcastId).Select(value => value.Version).SingleAsync(Ct);
+            var cancelled = await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastService>()
+                .CancelAsync(broadcastId, new CancelWhatsAppBroadcastRequest(version), Ct);
+            Assert.True(cancelled.IsSuccess);
+        }
+
+        /// <summary>Entrega los avisos que vencieron, sin correr la cola de salida.</summary>
+        internal Task SignalsAsync() => DispatchAsync(_host);
 
         internal Task DeliverAsync() => WhatsAppBroadcastTests.DeliverAsync(_host);
+
+        /// <summary>Pasa el tiempo: cada aviso se entrega a su hora, y lo que deja en la cola sale.</summary>
+        internal async Task AdvanceAsync(TimeSpan by)
+        {
+            Signals.Copies = Copies;
+            await SignalsAsync();
+            await DeliverAsync();
+            await Signals.AdvanceAsync(_host, Clock, by, Ct, DeliverAsync);
+            await DeliverAsync();
+        }
+
+        /// <summary>
+        /// La revisión que vale para la organización: la de su marca. Una que quedó reemplazada por otra más temprana llega a su hora y no hace nada.
+        /// </summary>
+        internal async Task<SignalQueue.Signal> ReviewAsync(Guid tenantId)
+        {
+            await using var admin = NpgsqlDataSource.Create(_factory.AdminConnectionString);
+            await using var mark = admin.CreateCommand(
+                "SELECT turn_id FROM dispatch.turn_reservations WHERE contract = 'whatsapp.check-broadcasts' AND tenant_key = $1");
+            mark.Parameters.AddWithValue(tenantId);
+            var turnId = Assert.IsType<Guid>(await mark.ExecuteScalarAsync(Ct));
+            return Assert.Single(Signals.Pending, signal => signal.Message is CheckWhatsAppBroadcasts check && check.TurnId == turnId);
+        }
+
+        /// <summary>Arranca una copia: retoma todo lo que quedó sin aviso.</summary>
+        internal async Task RecoverAsync()
+        {
+            await using (var scope = _host.Services.CreateAsyncScope())
+                Assert.True((await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastTriggerService>().RequestRecoveryAsync(Ct)).IsSuccess);
+            await AdvanceAsync(TimeSpan.Zero);
+        }
+
+        /// <summary>Plataforma guarda una vigencia más corta y lo avisa en la misma transacción.</summary>
+        internal async Task ShortenValidityAsync(TimeSpan broadcasts)
+        {
+            Validity.Broadcasts = broadcasts;
+            await using var scope = _host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                foreach (var observer in scope.ServiceProvider.GetServices<IOutboxValidityObserver>())
+                    await observer.OnValidityShortenedAsync(OutboxValidityCategory.Broadcasts, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        /// <summary>No quedó nadie esperando: solo los cierres, que llegan a su hora y no encuentran nada.</summary>
+        internal void AssertOnlyClosings() =>
+            Assert.All(Signals.Pending, signal => Assert.True(signal.Message is TriggerWhatsAppBroadcast { Closing: true }, signal.Message.ToString()));
 
         internal Task<(WhatsAppBroadcastStatus Status, WhatsAppBroadcastPauseReason? Reason, string Recipients)> StateAsync(Guid tenantId, Guid broadcastId) =>
             BroadcastStateAsync(_host, tenantId, broadcastId);
@@ -268,14 +375,21 @@ public sealed partial class WhatsAppBroadcastTests
     }
 
     /// <summary>El tope de Meta de cada número, que anota cada vez que se lo preguntan.</summary>
-    private sealed class CountedLimit(int limit) : IWhatsAppTemplateClient
+    private sealed class CountedLimit(Func<int?> limit) : IWhatsAppTemplateClient
     {
         internal ConcurrentQueue<string> Asked { get; } = new();
 
-        public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct)
+        /// <summary>Lo que contesta en lugar del tope.</summary>
+        internal Error? Failure { get; set; }
+
+        /// <summary>Lo que pasa, una vez, mientras Meta contesta.</summary>
+        internal Func<Task>? Meanwhile;
+
+        public async Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct)
         {
             Asked.Enqueue(phoneNumberId);
-            return Task.FromResult(Result.Success<int?>(limit));
+            if (Interlocked.Exchange(ref Meanwhile, null) is { } change) await change();
+            return Failure is { } failure ? Result.Failure<int?>(failure) : Result.Success(limit());
         }
 
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>

@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -16,11 +15,15 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Números de la organización del claim: alta embebida, medio de pago, a quién atienden y desconexión (D7).</summary>
+/// <summary>
+/// Números de la organización del claim: alta embebida, medio de pago, a quién atienden y desconexión (D7). Conectar, revisar o desconectar
+/// uno cambia por dónde salen las difusiones, así que deja el aviso para mirarlas (trabajo 12).
+/// </summary>
 internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhatsAppChannelRepository channels,
-    WhatsAppChannelCreator creator, WhatsAppChannelAuditWriter audit, ICompanyReader companies,
+    WhatsAppChannelCreator creator, ICompanyReader companies,
     IWhatsAppChannelSettings settings, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
-    WhatsAppTemplateOperationWriter templateOperations, ILogger<WhatsAppNumberService> logger) : IWhatsAppNumberService
+    WhatsAppTemplateOperationWriter templateOperations, WhatsAppBroadcastTriggerIssuer broadcasts,
+    ILogger<WhatsAppNumberService> logger) : IWhatsAppNumberService
 {
     public Task<Result<WhatsAppNumberListResponse>> ListAsync(WhatsAppNumberListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppNumberListResponse>(logger, clock, "WhatsAppNumberList", async () =>
@@ -72,7 +75,11 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 {
                     var connected = await creator.ConnectOrganizationAsync(request.CompanyId, step.Value.Input, step.Value.Connected!, ct,
                         step.Value.FromSelection);
-                    if (connected.IsSuccess) await templateOperations.ReconnectAsync(connected.Value.Channel, ct);
+                    if (connected.IsSuccess)
+                    {
+                        await templateOperations.ReconnectAsync(connected.Value.Channel, ct);
+                        await broadcasts.RecheckAsync(ct);
+                    }
                     return await refresh.ConnectedAsync(connected, platform: false, ct);
                 }, CommitPolicy.OnSuccess, cancellationToken);
             }
@@ -99,7 +106,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 await channels.LockNumberAsync(sending.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
-                creator.ApplyCheck(channel, outcome.Value);
+                if (creator.ApplyCheck(channel, outcome.Value)) await broadcasts.RecheckAsync(ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
             return saved.IsFailure ? saved.Error : await FindAsync(id, cancellationToken);
@@ -117,11 +124,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 await channels.LockNumberAsync(target.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
-                var changes = new SecurityEventChanges();
-                changes.AddBoolean("whatsappNumberServesCompany", channel.CompanyId is not null, request.CompanyId is not null);
-                channel.ServeCompany(request.CompanyId);
-                channels.MarkUpdated(channel);
-                audit.Record(channel, "WhatsApp number company changed", changes);
+                creator.ServeCompany(channel, request.CompanyId);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
             return saved.IsFailure ? saved.Error : await FindAsync(id, cancellationToken);
@@ -140,6 +143,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure<WhatsAppWabaAccess?>(WhatsAppErrors.NumberNotFound);
                 await templateOperations.DisconnectAsync(channel, ct);
+                await broadcasts.RecheckAsync(ct);
                 return Result.Success(creator.Disconnect(channel, "WhatsApp number disconnected"));
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;

@@ -21,6 +21,11 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
     private static readonly IReadOnlyList<TimeSpan> WaitingRetries =
         QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1));
 
+    /// <summary>
+    /// El plazo de un tramo de difusiones: el tiempo en que puede empezar otra tanda y el de la última, que le pregunta el tope a Meta.
+    /// </summary>
+    private static readonly TimeSpan BroadcastTimeout = TimeSpan.FromMinutes(2);
+
     /// <summary>El tramo del turno de descargas: 5 archivos o 20 s, lo que llegue primero (ADR 0080 §2).</summary>
     internal const int ChatMediaFilesPerTurn = 5;
 
@@ -115,11 +120,29 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
-            DefaultRetries,
+            WaitingRetries,
             requiresKeyRing: true,
             queue: "whatsapp",
-            fairness: QueuedMessageFairness.Bounded("Una señal por difusión programada; los envíos salen por el outbox, que reparte por organización."))
-            with { IsDrainSignal = true },
+            executionTimeout: BroadcastTimeout,
+            fairness: QueuedMessageFairness.Bounded("Una señal para el inicio y otra para el cierre de cada difusión, y una cada cinco minutos, hasta dos, si Meta no dice su tope; los envíos salen por el outbox, que reparte por organización."))
+            // Repetirla no repite un envío: cada tanda pasa sus destinatarios de pendientes a encolados junto con sus mensajes.
+            with { IsDrainSignal = true, RetriesFailures = true },
+        QueuedMessageDefinition.For<CheckWhatsAppBroadcasts>(
+            "whatsapp.check-broadcasts",
+            WaitingRetries,
+            requiresKeyRing: true,
+            queue: "whatsapp",
+            executionTimeout: BroadcastTimeout,
+            fairness: QueuedMessageFairness.Bounded("A lo sumo una sin empezar por organización, con la marca del turno: la más temprana reemplaza a la que esperaba el cupo. Cada una trabaja un tramo y, si queda más, sigue otra al final de la cola. Al arrancar una copia, a la hora y al acortar la vigencia, una más por organización con difusiones abiertas, que solo vuelve a dejar los avisos."))
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
+        QueuedMessageDefinition.For<RecheckWhatsAppBroadcasts>(
+            "whatsapp.recheck-broadcasts",
+            WaitingRetries,
+            requiresKeyRing: true,
+            runsAsPlatform: true,
+            queue: "whatsapp",
+            fairness: QueuedMessageFairness.Bounded("Una por cambio del módulo, de la organización, de un número o de una plantilla. Al arrancar una copia, a la hora y al acortar la vigencia, una cada cien organizaciones con difusiones abiertas."))
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

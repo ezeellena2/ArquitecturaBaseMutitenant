@@ -7,67 +7,55 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
-/// <summary>El cupo diario de una difusión: cuántos salen ahora y cuándo hace falta volver a preguntarle el tope a Meta.</summary>
+/// <summary>El tope diario que Meta le da a un número: qué hace la difusión si lo dice, si rechaza el token y si no contesta.</summary>
 public sealed class WhatsAppBroadcastBudgetTests
 {
-    private const int BatchSize = 500;
-    private static readonly DateTime NowUtc = new(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task A_full_daily_limit_is_asked_again_when_a_place_frees_up_or_an_hour_after_the_last_answer()
+    [Theory]
+    [InlineData(250)]
+    [InlineData(null)]
+    public async Task The_answer_of_meta_is_the_limit_of_this_run_and_nobody_waits(int? limit)
     {
-        var (used, limit, asked) = (250, 250, 0);
-        var budgets = Budgets(() => { asked++; return Result.Success<int?>(limit); }, () => used);
-        var channel = Channel();
-        Task<WhatsAppBroadcastBudget> AtAsync(int minutes) =>
-            budgets.ResolveAsync(Guid.NewGuid(), channel, BatchSize, NowUtc.AddMinutes(minutes), Ct);
+        var budgets = Budgets(() => Result.Success(limit));
 
-        // Con el cupo lleno, la respuesta de Meta no cambia nada en las vueltas de cada cinco minutos, tampoco para otra difusión.
-        for (var minutes = 0; minutes < 60; minutes += 5)
-            Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(minutes)).Kind);
-        Assert.Equal(1, asked);
+        var budget = await budgets.ResolveAsync(Guid.NewGuid(), Channel(), failures: 2, Ct);
 
-        // Se libera un lugar: se vuelve a preguntar y sale lo que entra.
-        used = 249;
-        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, 1, 250), await AtAsync(59));
-        Assert.Equal(2, asked);
-
-        // Meta pudo subir el tope: a la hora de su última respuesta se le vuelve a preguntar aunque el cupo siga lleno.
-        used = 250;
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(118)).Kind);
-        limit = 2_000;
-        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, BatchSize, 2_000), await AtAsync(119));
-        Assert.Equal(3, asked);
+        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Known, limit), budget);
+        Assert.Empty(budgets.Skipped);
     }
 
     [Fact]
-    public async Task The_answer_of_one_number_does_not_hold_another_and_is_dropped_when_meta_removes_the_limit()
+    public async Task Without_an_answer_only_that_broadcast_waits_and_the_third_time_in_a_row_it_is_paused()
     {
-        var answers = new Queue<int?>([250, 250, null, null]);
-        var budgets = Budgets(() => Result.Success(answers.Dequeue()), () => 250);
-        var channel = Channel();
-        async Task<WhatsAppBroadcastBudget> AtAsync(WhatsAppBroadcastChannelRow number, DateTime nowUtc) =>
-            await budgets.ResolveAsync(Guid.NewGuid(), number, BatchSize, nowUtc, Ct);
+        var budgets = Budgets(() => Error.Conflict("Test.Meta.Unavailable", "Sin respuesta."));
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
 
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(channel, NowUtc)).Kind);
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(Channel(), NowUtc)).Kind);
-        for (var run = 0; run < 2; run++)
-            Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, BatchSize), await AtAsync(channel, NowUtc.AddHours(1)));
-        Assert.Empty(answers);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await budgets.ResolveAsync(first, Channel(), failures: 0, Ct)).Kind);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await budgets.ResolveAsync(second, Channel(), failures: 1, Ct)).Kind);
+        Assert.Equal([first, second], budgets.Skipped);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Unavailable, (await budgets.ResolveAsync(Guid.NewGuid(), Channel(), failures: 2, Ct)).Kind);
+        Assert.Equal(2, budgets.Skipped.Count);
     }
 
-    private static WhatsAppBroadcastBudgetResolver Budgets(Func<Result<int?>> limit, Func<int> used) => new(
+    [Fact]
+    public async Task A_token_that_cannot_be_opened_waits_and_one_that_meta_rejects_asks_to_reconnect()
+    {
+        var unreadable = Budgets(() => throw new InvalidOperationException("No se pregunta sin token."), token: null);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await unreadable.ResolveAsync(Guid.NewGuid(), Channel(), failures: 0, Ct)).Kind);
+
+        var rejected = Budgets(() => WhatsAppErrors.NumberMetaRejected("190"));
+        Assert.Equal(WhatsAppBroadcastBudgetKind.ReconnectRequired,
+            (await rejected.ResolveAsync(Guid.NewGuid(), Channel(), failures: 0, Ct)).Kind);
+        Assert.Empty(rejected.Skipped);
+    }
+
+    private static WhatsAppBroadcastBudgetResolver Budgets(Func<Result<int?>> limit, string? token = "token") => new(
         InterfaceStub.Of<IWhatsAppTemplateClient>(new()
         {
             [nameof(IWhatsAppTemplateClient.GetMessagingLimitAsync)] = _ => Task.FromResult(limit()),
         }),
-        InterfaceStub.Of<IWhatsAppTokenProtector>(new() { [nameof(IWhatsAppTokenProtector.TryUnprotect)] = _ => "token" }),
-        InterfaceStub.Of<IWhatsAppBroadcastReader>(new()
-        {
-            [nameof(IWhatsAppBroadcastReader.CountContactsSentSinceAsync)] = _ => Task.FromResult(used()),
-        }),
-        new WhatsAppBroadcastLimitGuard());
+        InterfaceStub.Of<IWhatsAppTokenProtector>(new() { [nameof(IWhatsAppTokenProtector.TryUnprotect)] = _ => token }));
 
     private static WhatsAppBroadcastChannelRow Channel() =>
         new(Guid.NewGuid(), "pn" + Guid.NewGuid().ToString("N")[..8], "+54 9 11 5555-0000", WhatsAppNumberStatus.Connected, null, false, [1, 2, 3]);

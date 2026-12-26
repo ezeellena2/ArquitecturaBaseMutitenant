@@ -76,6 +76,14 @@ internal sealed class OrganizationTurnQueue(IMessageQueue queue, QueuedMessageCa
         return ReserveAsync(turn, turnId, "consume", TimeSpan.Zero, duration + MarkMargin, ct);
     }
 
+    public async Task<bool> TryStartAsync(IOrganizationTurnMessage turn, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(turn);
+        db.RequireTransaction();
+        var turnId = turn.TurnId ?? Guid.NewGuid();
+        return await TryHoldAsync(turn, turnId, TimeSpan.Zero, ct) && await ReleaseAsync(turn, turnId, ct);
+    }
+
     public Task<bool> TryReleaseForHandoffAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct)
     {
         db.RequireTransaction();

@@ -6,6 +6,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 /// <summary>El envío de las difusiones de la organización actual, por tandas, desde el worker.</summary>
 public interface IWhatsAppBroadcastDispatchService
 {
+    /// <summary>
+    /// Deja la señal para mirar todas las de la organización. Con <paramref name="rearm"/>, esa señal vuelve a dejar antes el inicio y el cierre
+    /// de cada una, por si se perdieron.
+    /// </summary>
+    Task<Result> RequestReviewAsync(bool rearm, CancellationToken cancellationToken);
+
+    /// <summary>Empieza la revisión de la organización; false si ya la reemplazó otra, que mira lo mismo.</summary>
+    Task<Result<bool>> StartReviewAsync(CheckWhatsAppBroadcasts review, CancellationToken cancellationToken);
+
     /// <summary>Manda una tanda de la difusión que más espera; true si hizo algo (puede quedar más).</summary>
     Task<Result<bool>> DispatchNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null);
 

@@ -8,10 +8,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Lee solo resultados firmes del outbox, después de su commit. Primero bloquea la campaña, después los destinatarios
-/// todavía vinculados. No toma el lock del outbox ni conserva la transacción durante una llamada a Meta.
+/// todavía vinculados. No toma el lock del outbox ni conserva la transacción durante una llamada a Meta. Si alguien devuelve su lugar del
+/// cupo, avisa a la organización: puede haber otra difusión esperándolo.
 /// </summary>
 internal sealed class WhatsAppBroadcastSettlementWriter(IWhatsAppBroadcastRepository broadcasts, IWhatsAppBroadcastDeliveryReader reader,
-    WhatsAppBroadcastChannelResolver channels, ITenantContext tenant, TimeProvider clock)
+    WhatsAppBroadcastChannelResolver channels, WhatsAppBroadcastTriggerIssuer triggers, ITenantContext tenant, TimeProvider clock)
 {
     internal async Task RecordAsync(Guid outboxMessageId, CancellationToken ct)
     {
@@ -55,6 +56,7 @@ internal sealed class WhatsAppBroadcastSettlementWriter(IWhatsAppBroadcastReposi
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var current = false;
         TimeSpan? validity = null;
+        var placed = recipients.Where(recipient => recipient.QueuedAtUtc is not null).ToArray();
         foreach (var recipient in recipients)
         {
             if (recipient.OutboxMessageId is not { } id || !outcomes.TryGetValue(id, out var outcome)) continue;
@@ -86,6 +88,8 @@ internal sealed class WhatsAppBroadcastSettlementWriter(IWhatsAppBroadcastReposi
             recipient.ConsolidateOutbox(outcome.RecipientStatus, changedAtUtc, outcome.FailureReason);
         }
 
+        if (placed.Any(recipient => recipient.QueuedAtUtc is null))
+            await triggers.ReviewAsync(ct, WhatsAppBroadcastTriggerIssuer.BurstDelay);
         // EF todavía no envió los cambios de esta tanda. Se comprueba en memoria y en la base el resto de la audiencia.
         if (!current || campaign is null || recipients.Any(row => row.Status is WhatsAppRecipientStatus.Pending or WhatsAppRecipientStatus.Queued))
             return;

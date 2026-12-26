@@ -25,6 +25,7 @@ using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -603,6 +604,8 @@ public sealed class WhatsAppOutboxValidityTests
                 Task.FromResult<IReadOnlyList<WhatsAppBroadcastRecipient>>([broadcastRecipient]),
         });
         var resolver = new WhatsAppBroadcastChannelResolver(broadcastReader, broadcastTemplateReader, OutboxValidityPolicy.Default, clock);
+        var triggers = new WhatsAppBroadcastTriggerIssuer(tenantContext, InterfaceStub.Of<IMessageQueue>([]),
+            InterfaceStub.Of<IOrganizationTurnQueue>([]), clock);
         var broadcastDispatch = new WhatsAppBroadcastDispatchService(
             broadcastReader, repository, resolver,
             new WhatsAppBroadcastBudgetResolver(
@@ -613,10 +616,8 @@ public sealed class WhatsAppOutboxValidityTests
                 InterfaceStub.Of<IWhatsAppTokenProtector>(new()
                 {
                     [nameof(IWhatsAppTokenProtector.TryUnprotect)] = _ => "token",
-                }),
-                broadcastReader,
-                new WhatsAppBroadcastLimitGuard()),
-            new WhatsAppChannelUsageWriter(InterfaceStub.Of<IWhatsAppChannelRepository>([]), channelAudit, zones, clock),
+                })),
+            new WhatsAppChannelUsageWriter(InterfaceStub.Of<IWhatsAppChannelRepository>([]), channelAudit, triggers, zones, clock),
             new WhatsAppBroadcastQueueWriter(broadcastReader, InterfaceStub.Of<IWhatsAppContactReader>(new()
             {
                 [nameof(IWhatsAppContactReader.ListConsentsAsync)] = _ =>
@@ -624,8 +625,13 @@ public sealed class WhatsAppOutboxValidityTests
                         new Dictionary<Guid, WhatsAppConsent> { [customerId] = WhatsAppConsent.Accepted }),
             }),
             outbox, new WhatsAppBroadcastSettlementWriter(repository, InterfaceStub.Of<IWhatsAppBroadcastDeliveryReader>([]),
-                resolver, tenantContext, clock), new WhatsAppBroadcastTriggerIssuer(tenantContext, InterfaceStub.Of<IMessageQueue>([]), clock)),
-            EnabledModulePolicy(clock, tenantId),
+                resolver, triggers, tenantContext, clock), triggers),
+            triggers,
+            new WhatsAppBroadcastPolicy(EnabledModulePolicy(clock, tenantId), InterfaceStub.Of<ITenantReader>(new()
+            {
+                [nameof(ITenantReader.FindByIdAsync)] = _ => Task.FromResult<TenantRow?>(
+                    new TenantRow(tenantId, TenantKind.Business, TenantStatus.Active, "Prueba")),
+            }), tenantContext),
             new FakeUnitOfWork(),
             clock,
             NullLogger<WhatsAppBroadcastDispatchService>.Instance);
@@ -654,7 +660,11 @@ public sealed class WhatsAppOutboxValidityTests
                 [nameof(ITenantFeatureCache.ListAsync)] = _ => Task.FromResult<IReadOnlyList<TenantFeatureRow>>(
                     [new TenantFeatureRow(WhatsAppFeature.Key, true, TenantFeatureSource.Manual, null, 1)]),
             }),
-            InterfaceStub.Of<ITenantFeatureReader>([]),
+            InterfaceStub.Of<ITenantFeatureReader>(new()
+            {
+                [nameof(ITenantFeatureReader.ListAsync)] = _ => Task.FromResult<IReadOnlyList<TenantFeatureRow>>(
+                    [new TenantFeatureRow(WhatsAppFeature.Key, true, TenantFeatureSource.Manual, null, 1)]),
+            }),
             InterfaceStub.Of<IFeatureCatalog>(new()
             {
                 ["get_All"] = _ => (IReadOnlyList<FeatureDefinition>)
