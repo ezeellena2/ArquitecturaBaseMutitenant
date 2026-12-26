@@ -144,16 +144,20 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
     }
 
     public async Task<IReadOnlyList<AssistantPersonDailyUsageRow>> ListDailyAsync(IReadOnlyCollection<Guid> userIds,
-        AssistantMode mode, DateOnly dayUtc, CancellationToken cancellationToken)
+        AssistantMode mode, DateOnly day, DateTime nowUtc, CancellationToken cancellationToken)
     {
-        if (mode == AssistantMode.PlatformKey)
-            return await db.Set<AssistantPlatformKeyDailyQuota>().AsNoTracking().Where(value => value.OrganizationId == tenant.RequiredTenantId
-                    && userIds.Contains(value.UserId) && value.DayUtc == dayUtc)
-                .Select(value => new AssistantPersonDailyUsageRow(value.UserId, value.ConsumedQueries, value.ReservedQueries)).ToArrayAsync(cancellationToken);
         var organizationId = tenant.RequiredTenantId;
+        if (mode == AssistantMode.PlatformKey)
+            return await db.Set<AssistantPlatformKeyDailyQuota>().AsNoTracking()
+                .Where(value => value.OrganizationId == organizationId && userIds.Contains(value.UserId)).CountingFrom(day, nowUtc)
+                .Select(value => new AssistantPersonDailyUsageRow(value.UserId,
+                    new AssistantDailyQuotaUsageRow(value.DayUtc, value.ConsumedQueries, value.ReservedQueries, value.ExpiresAtUtc)))
+                .ToArrayAsync(cancellationToken);
         return await db.Set<AssistantOwnKeyDailyQuota>().AsNoTracking()
-            .Where(value => value.TenantId == organizationId && userIds.Contains(value.UserId) && value.DayUtc == dayUtc)
-            .Select(value => new AssistantPersonDailyUsageRow(value.UserId, value.ConsumedQueries, value.ReservedQueries)).ToArrayAsync(cancellationToken);
+            .Where(value => value.TenantId == organizationId && userIds.Contains(value.UserId)).CountingFrom(day, nowUtc)
+            .Select(value => new AssistantPersonDailyUsageRow(value.UserId,
+                new AssistantDailyQuotaUsageRow(value.DayUtc, value.ConsumedQueries, value.ReservedQueries, value.ExpiresAtUtc)))
+            .ToArrayAsync(cancellationToken);
     }
 
     private IQueryable<AssistantFinancialOperation> Completed() => db.Set<AssistantFinancialOperation>().AsNoTracking()

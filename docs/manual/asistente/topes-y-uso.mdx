@@ -70,6 +70,9 @@ Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que s
   <Accordion title="Lo intentado cuenta">
     Una consulta cuenta aunque el proveedor no llegue a confirmar la respuesta. Solo vuelve al cupo si venció sin llegar a enviarse al proveedor.
   </Accordion>
+  <Accordion title="Cambiar la zona horaria no suma consultas">
+    Si cambiás la zona horaria a mitad del día, la de la organización o la de tu perfil, lo que ya usaste sigue contando hasta que ese día termine en las dos zonas. La hora que dice **Consultas de hoy** ya lo tiene en cuenta, así que puede no ser la próxima medianoche.
+  </Accordion>
   <Accordion title="El uso no muestra conversaciones">
     La pantalla **Uso** muestra cantidades, personas y costos. Nunca muestra qué preguntó cada persona. El costo se conserva aunque se borren las conversaciones.
   </Accordion>
@@ -86,6 +89,8 @@ Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que s
 ## Para probar
 
 En una organización de prueba con la clave propia, poné **Consultas por persona por día** en 2. Hacé dos consultas: después de la segunda tiene que aparecer **Consultas de hoy** con la fecha y la hora en que vuelven. Desde otra organización, la misma cuenta tiene que poder seguir consultando. Volvé el tope a su valor anterior.
+
+En una organización con la clave propia donde todavía no hayas consultado hoy, y con la zona de Buenos Aires, poné el tope en 2. Entre las 21 y la medianoche hacé una consulta y cambiá la zona horaria de la organización a **UTC**, donde ya es el día siguiente. Hacé otra consulta: sale. Hacé una tercera: no tiene que salir, y **Consultas de hoy** tiene que decir que vuelven a la medianoche de Buenos Aires. Al terminar, volvé la zona y el tope a su valor.
 
 En **Uso** de una organización que pasó el 80 % del tope tiene que decir «Estás cerca del tope mensual.» y, al 100 %, «Llegaste al tope mensual. Las consultas rápidas siguen disponibles.», con el destinatario del aviso según la clave. En Plataforma, tocá un renglón con clave propia: tiene que aclarar que ese costo no lo paga Plataforma.
 
