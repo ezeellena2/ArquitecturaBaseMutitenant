@@ -18,7 +18,7 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | `platform_helpdesk_summary@1` | cuántos llegaron, siguen abiertos y falta pasar a Jira, por organización y fecha. Sin títulos ni personas | `platform.helpdesk.read` | el Asistente de Plataforma y, con E5, el operador por WhatsApp o desde su propio programa |
 | `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | igual |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
-| `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp; MCP guarda directo, si el rol de la integración trae el permiso [3] |
+| `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp; MCP guarda directo, si el rol de la integración trae el permiso |
 
 **Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 
@@ -52,7 +52,7 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | Ver uno · `GET requests/{id}` | la regla D1 | el panel | estado y enlace (e) | estado y enlace (e) | no (b) | no (c) | no (a). El de todos, en S2 | SP-02 |
 | Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | no (e) | SP-02 y SP-09 |
 | Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | «De todos», con fecha, estado y persona | tarjeta y planilla | resumen y enlace | no (b) | no (c) | hasta 50 filas | SP-13 |
-| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) | no (b) | no (c) | guarda directo, sin capturas y nunca privado [3] | SP-01, SP-10 y SP-14 |
+| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) | no (b) | no (c) | guarda directo, sin capturas y nunca privado | SP-01, SP-10 y SP-14 |
 | Reportar una falla · la misma ruta | igual | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | igual que arriba | SP-12 |
 | Saber los topes · `GET limits` | igual | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | consulta | SP-13 |
 | Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | `org_help_v1` | SP-13 |
@@ -146,8 +146,8 @@ Con datos ficticios. Lucía pide. Valeria suma `helpdesk.readall`. Martín es op
 |---|---|---|---|---|---|---|
 | 1 | ¿En qué quedó mi pedido de la planilla? | Lucía, ícono en Respuestas | «“No puedo exportar la planilla” está en curso desde el 26/12/2026, 16:20» y «Ver pedido». Con varios, hasta 5 | igual, con el enlace a ese pedido | no existe (a). Con lectura total, `org_helpdesk_requests_v1` | M |
 | 2 | ¿Cuántos pedidos abrimos este mes? | Valeria, Inicio | «Del 01/12/2026 al 31/12/2026 abrieron 12: 9 problemas y 3 mejoras. De esos, siguen abiertos 3» y la planilla | los números y el enlace | `helpdesk_requests_v1`: 12, 9, 3 | solo los suyos: «Vos abriste 3. Para ver los de todos hace falta el permiso “Ver los pedidos de todos”» |
-| 3 | No me anda la planilla → sigue igual | Lucía, ícono en Respuestas | primero los pasos; después, la tarjeta | pregunta en qué formulario; después, la tarjeta con dos botones | «Stock» lo abre directo con `helpdesk_create_v1` [3] | ayuda igual, y M |
-| 4 | Avisale a soporte que el comprobante sale en blanco | Lucía, Inicio | la tarjeta; al tocarla, «Listo. Soporte ya tiene tu pedido» | igual | `helpdesk_create_v1` [3] | M |
+| 3 | No me anda la planilla → sigue igual | Lucía, ícono en Respuestas | primero los pasos; después, la tarjeta | pregunta en qué formulario; después, la tarjeta con dos botones | «Stock» lo abre directo con `helpdesk_create_v1` | ayuda igual, y M |
+| 4 | Avisale a soporte que el comprobante sale en blanco | Lucía, Inicio | la tarjeta; al tocarla, «Listo. Soporte ya tiene tu pedido» | igual | `helpdesk_create_v1` | M |
 | 5 | Si lo marco privado, ¿mis compañeros lo ven? | Lucía, «Nuevo pedido» | «No. Lo ven soporte y quienes pueden ver los pedidos de todos» | «En el pedido, no. Pero lo que escribas acá lo lee quien atiende este número: cargalo en la app» y el enlace | `org_help_v1` | M |
 | 6 | ¿Qué sigue abierto y desde cuándo? | Valeria, «De todos» | los tres, con su fecha. El que es privado y no es suyo, «Pedido privado» | los tres y el enlace | `org_helpdesk_requests_v1` | P |
 | 7 | ¿Qué pidió Bruno? ¿Quién pide más? | Valeria, Inicio | «Bruno pidió 2: …», y la tarjeta con cada persona y cuántos pidió | igual, hasta 5 y el enlace | `org_helpdesk_requests_v1` por persona y `helpdesk_requests_v1` por quién | P, haya o no |

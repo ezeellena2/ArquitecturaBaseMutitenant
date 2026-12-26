@@ -20,15 +20,17 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 4. **Código para copiar:** `BusinessFormEntryController` (alta con fotos que no se duplica), `FormsFileUseContributor`, `FormsQueuedMessageContributor`, `PlatformRecoveriesController`, `PlatformFormSettingsController`, `WhatsAppWebhookController`, `FormReadSource` y `FormCatalogDatasetSource`.
 5. **Referencia de producto:** ArquitecturaBase ya tiene las siete fases. Qué hace cada una está en el [traspaso](traspaso.md) y qué no copiar, en la [revisión](revision.md).
 
-## Qué está decidido y qué se propone
+## Qué está decidido
 
-**Decidido por Ezequiel.** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios. Del 26/12: Soporte no espera la etapa 10 ni a todo Notificaciones; tiene que andar por pantalla, Asistente, WhatsApp y MCP; lo simple se confirma con un botón en el chat; y todavía no se programa. El mismo día aprobó los cuatro tableros que faltaban y, con ellos, dos cosas que en ArquitecturaBase son distintas: quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace; y un pedido que nadie movió en un año se borra, aunque siga abierto. También decidió que **puede pedir ayuda toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular. Y, sumado a D3, **el pedido también se manda desde el WhatsApp de la organización:** es el mismo Asistente de la app. El número de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización.
+Lo decidió Ezequiel. No se vuelve a preguntar.
 
-**Propuesto, por preguntar.** Está escrito con lo recomendado y marcado con su número donde aplica.
-
-| # | Decisión | Ejemplo | Recomendado |
-|---|---|---|---|
-| 3 | ¿Un sistema externo conectado por MCP puede abrir pedidos? | El de stock de Delta deja de poder leer respuestas y abre un pedido como «Integración Stock» | Sí, si el Dueño le da ese permiso. Solo abrir, siempre a la vista de la organización y con su nombre. Lo sigue y lo contesta una persona que puede ver los de todos |
+- **Antes del 26/12:** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios.
+- **Cuándo y por dónde.** Soporte no espera la etapa 10 ni a todo Notificaciones. Anda por pantalla, Asistente, WhatsApp y MCP. Lo simple se confirma con un botón en el chat. Todavía no se programa.
+- **Quién pide.** Toda persona de la organización, sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular.
+- **Un sistema externo** conectado por MCP, solo si el Dueño le da el permiso. Solo abre, con su nombre, nunca privado y a la vista de la organización. Lo sigue una persona que puede ver los de todos.
+- **Desde qué WhatsApp.** También desde el de la organización, que es el mismo Asistente de la app. El número de la plataforma (D3) queda para quien no puede entrar o no tiene WhatsApp en su organización.
+- **Qué se guarda.** Quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace. Un pedido que nadie movió en un año se borra, aunque siga abierto. En ArquitecturaBase las dos son distintas.
+- **Diseño.** Los cuatro tableros que faltaban, además de los 36.
 
 ## Las entregas y qué espera cada una
 
@@ -65,7 +67,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 | Un operador con `platform.helpdesk.read` | Lo que cada organización le mandó a la plataforma | Leer. Contesta en Jira |
 | Un cliente, una persona en su acceso personal o la página pública | Nada | — |
 
-- **`helpdesk.request` lo tiene toda persona activa de la organización.** Es el «permiso» de los compañeros en D1. Una integración lo tiene solo si el Dueño lo suma a su rol [3]. `helpdesk.readall` no lo incluye, así ninguna que ya exista gana nada.
+- **`helpdesk.request` lo tiene toda persona activa de la organización.** Es el «permiso» de los compañeros en D1. Una integración lo tiene solo si el Dueño lo suma a su rol. `helpdesk.readall` no lo incluye, así ninguna que ya exista gana nada.
 - **«Privado»** se elige al pedir y después no cambia. Deja al compañero afuera. No esconde el pedido a quien tiene `helpdesk.readall` ni al equipo de soporte, y la pantalla lo dice antes de enviar.
 - **Lo que no se ve no existe:** 404 por identificador, por captura y por enlace. No suma en los totales, no llega en un aviso en vivo y no queda en la auditoría, que la lee otra gente.
 - **La organización sale de la sesión.** Con dos empresas adentro, el pedido es de la organización, no de una empresa.
