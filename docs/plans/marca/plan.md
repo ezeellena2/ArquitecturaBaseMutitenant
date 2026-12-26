@@ -1,0 +1,156 @@
+# Marca de cada organización · Plan
+
+**Estado:** pendiente · cuatro entregas, sin programar. Los tableros de la primera están aprobados (Ezequiel, 26/12/2026). Arranca con el aviso del coordinador.
+
+**Spec:** [principal](spec.md) · [Colores](spec-parte-colores.md) · [Imágenes](spec-parte-imagenes.md) · [Canales](spec-parte-canales.md) · [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+
+**Resultado exigido.** Una organización elige sus colores y su letra, los ve antes de guardar, los aplica para todos y puede volver atrás. Elija lo que elija, todo se lee. Quien está en dos organizaciones nunca ve mezcladas las dos.
+
+## Las entregas
+
+| Entrega | Sirve para | Tareas | Espera |
+|---|---|---|---|
+| **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B6, F1–F6 | Carpetas en `main` para F2 y F3. Los tableros MO1 a MO4 y MO7 ya están aprobados |
+| **2 · Logo e ícono** | que se vea su logo en el menú, en la pestaña y donde hoy sale el de Página pública | K2, B7–B9, F7–F8 | la 1, los tableros MO5 y MO6 (el logo en Página pública) y Base de IA E1b |
+| **3 · Hacia afuera** | que sus clientes lo reconozcan en la página, los correos y los PDF | K3, B10–B12, F9–F10 | la 2 y el tablero MO6 |
+| **4 · Colores por pieza** | marcas que quieren elegir hasta el borde de un campo (294) | K4, B13, F11 | la 1, un tablero nuevo y haber usado la 1 con marcas reales |
+
+**La primera entrega ya sirve sola,** aunque la Base de IA no esté. B4, B5, B6 y el botón de F5 la esperan. La entrega se da por terminada con sus canales.
+
+## En todas las tareas
+
+Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negocian). Lo que acá se olvida fácil:
+
+- **La [receta de un área](../../guides/agregar-un-area.md):** puerto en `Interfaces/`, servicio con su `Registration`, validador en `Validation/Branding/`, una sola unidad de trabajo por guardado, `OperationLog` en cada método público y `ToString()` sin datos en los pedidos.
+- **Cada carpeta nueva** lleva su `AGENTS.md` de una línea, su `CLAUDE.md` y su fila en `arbol.md`: `Branding` en Domain, en Application y en Infrastructure; `shared/brand` y `business/brand` en el front (`HarnessTests` y `harness.test.ts`).
+- **Cada archivo con lógica** dice arriba, en una o dos líneas, para qué existe.
+- **El núcleo no nombra módulos** (`CoreTextsNeutralTests`). Quién guardó sale de los textos de Auditoría, y los correos y los PDF son «lo que manda la organización».
+- **Cada commit que se nota** trae su manual con «Para probar» y su prueba, o `QA-interno` (`scripts/docs-site/impacto.mjs`).
+- **Ninguna prueba se afloja ni sube una línea base.** Si algo no entra en `MethodSizeTests` o `DuplicateCodeTests`, se parte o se comparte.
+
+## Entrega 1 · Colores y letra
+
+### K1 · Contrato (R) · pendiente
+
+> Chat Contrato. Ejecutá K1 de `docs/plans/marca/plan.md`. Contrastá la spec con el código de hoy y anotá las diferencias. Declará las dos rutas y el campo de `/api/me`, pasá `casos-de-color.json` a `docs/contracts/brand-palette.json` y dejá el cliente generado en el front. No empieces B1 ni F1.
+
+- `GET` y `PUT /api/organization/brand`, en 501 hasta B3 y anotadas en `ClosedStageNo501ContractTests`. `organizationBrand` en `MeResponse`, optativo. La respuesta del `PUT` lleva `[ResponseVersion("Version")]`. El `openapi.json` lo escribe el build.
+- `brand-palette.json` con los casos, los pares y la lista de tokens. Lo cuidan `BrandPaletteRuleTests` en el back y `palette.test.ts` en el front, que lee el archivo del repo hermano.
+- **Prueba:** `ExplicitRouteInventoryTests`, `VersionedContractTests` y `npm run contracts:check`.
+
+### Back
+
+> Chat Back. Desde el commit de K1, ejecutá B1 a B6 en orden. Copiá el archivo que nombra cada fila. Una migración sola, en B2, y avisá al coordinador antes de generarla.
+
+| Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
+|---|---|---|---|---|
+| B1 · La regla · pendiente | Los colores, las letras y la cuenta que los hace legibles, sin base de datos | `Domain/ValueObjects/BrandColor.cs` · `Domain/Branding/` nuevo: `BrandPalette.cs`, `BrandPaletteRule.cs`, `BrandAdjustment.cs`, `BrandFont.cs`, `BrandErrors.cs`. La cuenta, de `<regla>` en `escenas.js` de MO-Marca, partida en métodos chicos y con `AwayFromZero`. El color se escribe con `Convert.ToHexString`: `NoManualFormattingTests` no admite otro formato · `Errors.resx` y `.en.resx` · las carpetas `Branding` en `scripts/tocado/destinos.mjs` | K1 | `BrandPaletteRuleTests`: los veinte casos dan **exactamente** esos tokens y avisos. Con 2.000 marcas al azar y semilla fija se cumplen los 22 pares. `ErrorCodeTests` y `destinos.test.mjs` |
+| B2 · Guardar y leer (R) · pendiente | Las dos tablas, con su aislamiento, y la lectura con caché | `OrganizationBrand.cs`, de `TenantSettings.cs` · `OrganizationBrandRevision.cs`, de `FormPdfDesignRevision.cs`: sin `IAuditable`, con persona o integración · `Persistence/Configurations/Tenant/`, `Repositories/`, `Readers/OrganizationBrandReader.cs` con su cargador, de `TenantSettingsReader.cs` · `UniqueKeys`, para el 409 de dos primeros guardados · `CacheTags`, `CacheKeys` y su fila en la ADR 0052. La marca avanza también `PublicSites`: la etiqueta va un despliegue antes que quien la lee · la migración con `EnableTenantRls` y el `GRANT` a `mt_app` | B1 | `OrganizationBrandPersistenceTests`: RLS entre dos organizaciones y el tope de diez versiones. `OrganizationBrandCacheTests`: con la caché caliente, un guardado en una copia se ve en la otra, Acme nunca recibe la de Beta y con Redis caído se lee de la base |
+| B3 · Rutas, sesión y MCP (R) · pendiente | Ver, guardar, volver atrás, `/api/me`, la auditoría en palabras y la acción con su escritor | `Services/Branding/OrganizationBrandService.cs` y su `Writer`, de `OrganizationSettingsService.cs`; el primer guardado, de `PublicPageService.cs` · `UpdateOrganizationBrandRequestValidator.cs` · `OrganizationBrandController.cs`, de `OrganizationSettingsController.cs`, con `maxItems` en `revisions` y `adjustments` · la marca se lee en `ProfilePreferencesResolver.cs`: `ProfileSnapshotBuilder` ya tiene sus ocho dependencias · `Audit.resx` y `.en.resx`: los siete campos · `brand.edit@1` en `OrganizationBrandActionSource.cs`, de `FormSettingsActionSource.cs` (también una fila por organización, versión 0 si no hay), y su escritor, de `FormSettingsMcpWriter.cs`, al lado de `RoleMcpWriter.cs`, con su ejemplo en `docs/features/mcp.md` · `Resources/Branding.resx` y `.en.resx` | B2 | `OrganizationBrandEndpointTests`: 200, 400 en su campo, 403, 409 en la edición y en dos primeros guardados a la vez; guardar lo mismo no suma versión y veinte de un programa cuentan una. `MeTests`: `null` en Personal, Plataforma y organización suspendida. `OrganizationBrandAuditTests`: «Color principal: antes → después», en **un** renglón. `CapabilityCoverageTests`, `McpDocumentationTests` y `GrowingCollectionContractTests`. `BrandActionSourceTests`: cambiar un solo color deja los otros como estaban |
+| B4 · Preguntar · pendiente | `org_brand@1`, `org_brand_preview@1`, la pantalla y la ayuda | `Services/Branding/OrganizationBrandReadSource.cs`, de `RoleReadSource.cs` · `OrganizationBrandScreenSource.cs` · `Help/Articles/brand/`, para cualquier miembro | B3 y Base de IA E1a; las palabras de la ayuda, E1b | `OrganizationBrandReadSourceTests` y las preguntas 1, 4, 6, 8 y 10, con y sin permiso |
+| B5 · Confirmar con el botón (R) · pendiente | `brand.edit@1` con botón y `brand.restore@1` | `OrganizationBrandActionSource.cs` y su escritor, que pasa a `IAssistantActionWriter` y sirve también para WhatsApp · sus casos y su escenario | B4 y Base de IA E3 | La batería común y las preguntas 2, 3, 5 y 7. Dos toques guardan una vez. Con un «volvé» y la tarjeta sin confirmar no propone la anterior |
+| B6 · La imagen de cómo queda · pendiente | Un PNG de la vista previa, para WhatsApp y MCP | puerto `IBrandPreviewRenderer` en `Interfaces/Integrations/Branding/` · `Infrastructure/Branding/BrandPreviewRenderer.cs`, con SkiaSharp y la letra que ya usa el PDF | B1. Para salir, que la base admita la vista previa | `BrandPreviewTests`: la imagen de tres marcas tiene los colores de la regla en puntos fijos, incluye un botón y un enlace, pesa menos de 200 KB y las personas son inventadas |
+
+**Controles que B2 tiene que dejar en verde** porque hay tablas y un cargador nuevos: `StorageLocationTests` (las dos tablas, `central`, en el inventario), `DataClassificationTests`, `TableRetentionTests` (se conservan: una fila y hasta diez, no crecen con el uso), `PersonalDataPurgeTests` (quién guardó), `CacheArchitectureTests` y `TenantScopeUsageTests` (el cargador entra a la organización). Nada consulta cada tanto: no hay trabajos ni mensajes nuevos.
+
+### Front
+
+> Chat Front. Desde el commit de K1, ejecutá F1 a F6. F1 puede ir ya. F2 y F3 tocan el menú y el marco: esperan a Carpetas en `main`. Copiá los tableros MO1 a MO4.
+
+| Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
+|---|---|---|---|---|
+| F1 · Los tokens · pendiente | La hoja de estilos lista para cualquier marca, **sin un cambio a la vista** salvo dos textos que ganan contraste | `src/index.css`: `--marca-boton` y los suyos, `--portada-fin`, `--cab-acento` y `--cabecera-titulo`, con el valor de hoy; el borde, `rgba(0,0,0,0)` · las seis reglas de [la barra de color](spec-parte-colores.md#la-barra-de-arriba-de-color), y `BrandProvider.tsx` pone `data-cabecera` con la muestra Del Sud · `button.tsx`, `Fab.tsx`, `ErrorPageFrame.tsx` y el botón de la página pública usan `--marca-boton` · `DataTable.tsx`: la columna que ordena · `PhoneHomeSheet.tsx`, `OptionsDialog.tsx` y `CatalogFieldsDialog.tsx`: los dos arreglos de contraste · con `[data-enlaces]`, lo que lleva `text-[var(--marca-tx)]` **y** `hover:underline` va siempre subrayado: un nombre de un listado o un botón, no. Se suma la segunda clase a `PendingIdentity.tsx`, `PhoneHome.tsx` y la acción de la barra del celular, en `Page.tsx` · `docs/architecture/tema.md` | K1 | `theme-tokens.test.ts`: los tokens nuevos valen lo mismo que los de hoy, un enlace de texto en `--marca-tx` lleva `hover:underline`, un fondo con `--marca-boton` lleva siempre `--marca-boton-tx`, `--t3` no va sobre `--cab`, y se actualiza la línea que fija el degradé. La pasada visual en las cuatro marcas no cambia |
+| F2 · Aplicar la marca (R) · pendiente | La app se pinta con la marca de la organización y se despinta al salir | `src/shared/brand/` nuevo: `palette.ts` (la regla), `palette.json` (los ejemplos y los valores de fábrica) y `applyBrand.ts`. Escribe una hoja dentro de `@media screen`, con más peso que `:root[data-brand]`: en línea le ganaría a la de impresión · `BrandProvider.tsx` y `brandContext.ts`: en Empresa, la de `/api/me`; en Personal, Plataforma y sin sesión, la de siempre. Pone `data-enlaces` si la regla lo pide. **Con sesión, `data-brand` es siempre `generico`:** hoy la muestra elegida en el ingreso queda pegada adentro. Nada se guarda en el navegador | K1 y Carpetas | `palette.test.ts`: los mismos veinte casos, los 22 pares con 2.000 al azar y solo los tokens de la lista. `BrandProvider.test.tsx`: Acme → Beta → Personal sin restos, dos pestañas, recarga, salida, y muestra elegida en el ingreso. Los valores de `palette.json` son los de `index.css`: así `theme-tokens.test.ts` no se afloja. `npm run tamano`: la entrada no pasa su tope |
+| F3 · El editor · pendiente | Administración › Marca completa | `src/areas/business/brand/` nuevo, de `settings/pages/SettingsPage.tsx`: `BrandPage`, `BrandHistory` y `api/brand.ts`, con `useEditPage`, `ConcurrencyBanner` y `Picker` para la letra · `shared/ui/fields/ColorField.tsx`, nuevo, sobre `ParsedTextField`: hoy el único color se elige de una lista · «Nueva» y «La de ahora» son dos vistas de lo mismo: `SegmentedControl`, sumada a `picker-usage.test.ts` · `src/shared/brand/BrandPreview.tsx`, que no hereda nada de la marca puesta y se redibuja una vez por cuadro: arrastrar el selector no la traba · `navigation/business.ts` y `src/app/routes.tsx` · `locales/{es,en}/brand.json` | F2 | `BrandPage.test.tsx`: elegir, ejemplo y «Volver a lo que tenías», código inválido, avisos, guardar, deshacer, usar una versión, 409 con lo mío intacto, solo lectura y permiso retirado. Con una barra de color puesta, la vista previa de «la de fábrica» sale sin ella. Cargando, error con «Reintentar» y sin permiso. **axe** en cada estado, teclado, y a 390 y 320 |
+| F4 · Las letras · pendiente | Las siete, cada una con su ajuste de ancho | `src/shared/brand/fonts.ts` · los paquetes `@fontsource` · `size-adjust` de cada una | F1 | `fonts.test.ts`: se baja solo la elegida, ninguna pasa el 1 % del ancho de Inter ya ajustada y las cifras miden igual. La pasada visual con la más ancha no corta nada |
+| F5 · La propuesta en el chat · pendiente | Primero, abrir Marca con lo propuesto cargado, como hoy. Después, la tarjeta con el antes, el después, la vista previa y su botón | `areas/business/brand/assistantActions.ts`, de `roles/assistantActions.ts` · `app/assistantActionComposition.ts` · después, `save` y `refresh` | F3 y B3; el botón, B5 y Base de IA E3 | `coverage.test.ts` pide un adaptador por acción: la primera parte entra **junto con el contrato de B3**. El adaptador dibuja todo lo que se guarda y manda lo que se ve |
+| F6 · Sacar las muestras · pendiente | Las cuatro marcas de ejemplo ya no están adentro de la aplicación | `Topbar.tsx` y `MorePage.tsx` sin `BrandSelector`. Queda en el ingreso y la portada · `matriz-cierre.mjs` y `prueba-usuarios.mjs` cambian de marca con `organizationBrand` en lugar del selector, y suman cuatro marcas difíciles | F2. Ezequiel lo aprobó el 26/12/2026 | Ninguna pantalla privada muestra el selector. La pasada de cierre recorre ocho marcas y no agrega avisos |
+
+**Antes de dar por buena F2,** pasar la prueba de contraste del diseño sobre la app (`pruebas/contraste.mjs` de [MO-Marca](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md#la-regla-de-colores)), sin lo que hoy simula: quince pantallas, dos anchos y diez marcas, más el Inicio de un miembro en el celular y los dos diálogos de F1. Cero textos nuevos por debajo del mínimo.
+
+## Entrega 2 · Logo e ícono
+
+**K2.** Las rutas de imágenes, y `logo` e `icon` en `GET /brand` y en `/api/me`. El detalle, en [Imágenes](spec-parte-imagenes.md#rutas).
+
+| Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
+|---|---|---|---|---|
+| B7 · Las imágenes (R) · pendiente | El uso `brand:image`, redibujado, con sus medidas y la luz del logo | `BrandFileUseContributor.cs`, de `FormsFileUseContributor.cs` · `OrganizationBrandImage.cs`, auditable, y su tabla, nueva y en una sola migración. Avanza las mismas etiquetas que la marca · `Audit.resx` y `.en.resx`: logo e ícono · en Infrastructure, con SkiaSharp: volver a dibujar, achicar y medir la luz, declarado en el uso como hoy la miniatura · en el inventario, `StoredFiles` y `StoredFileLinks` pasan a `quien confirma` y salen sus cinco líneas de `StorageCrossings.txt` | la 1 | `BrandImageTests`: un SVG con otro nombre, un archivo dañado, 5 MB, 1 × 5000 y un ícono que no es cuadrado no entran. Una foto con su ubicación y un PNG con algo pegado al final entran limpios. Un logo de 4.000 píxeles queda en 800. Auditoría dice qué imagen cambió y quién, también si fue el sistema. Los controles de B2, otra vez |
+| B8 · Subir, quitar y volver (R) · pendiente | Las rutas, la acción de quitar y las exclusiones | `OrganizationBrandImagesController.cs` · `BrandUploadSlotAttribute.cs`, de `FormsEntryUploadSlotAttribute.cs`, con `[RequestSizeLimit]`, `[RequestFormLimits]`, sus dos 429 y su fila en [cuotas](../../rules/cuotas.md): el tope por defecto es 1 MB para todo el pedido · `StoredFileWriter` para liberar la que sobra · `StoredFileResults` suma la variante con ETag · `brand.image.remove@1` · `CapabilityCoverage/brand.tsv` | B7 y Base de IA E1b: hoy la lista de motivos está llena | `BrandImageEndpointTests`: dos subidas a la vez, 404 con la imagen de otra organización, con una clave vieja y con una quitada, 304 si no cambió, y la anterior solo con `settings.read`. `RequestBodyLimitTests`. Las exclusiones se prueban llamándolas |
+| B9 · El logo de siempre (R) · pendiente | El de la marca sale donde hoy sale el de Página pública, y los ya cargados pasan solos | `PublicPages` guarda el identificador de la imagen vigente, y de ahí salen `DirectoryReader.cs`, `logoUrl`, `?v=` y el ETag · crear la página copia la imagen vigente, si ya hay una · `PublicSiteService.cs` y la ruta del directorio entran a esa organización para abrir el archivo, con su alta en `TenantScopeUsageTests` · respaldo en `PublicPageReader`, `FormPdfOrganizationBuilder` y `FormEmailBrandingBuilder` · en `EmailTemplateRenderer.cs`, el logo con su proporción y su fondo · `BrandLogoWriter` escribe en los dos lugares y pasa el viejo: lo usan el primer cambio en Marca y, un despliegue después, el pase | B8 | `BrandLogoMigrationTests`: dos copias a la vez, corte en el medio, organización con logo nuevo, quitar antes y después, página en borrador, bloqueada y creada después del logo. **La versión anterior, leyendo la misma base, muestra el logo nuevo y no uno quitado.** Con un logo nuevo, quien ya visitó la página lo ve. MO-06 |
+| F7 · Subirlos · pendiente | «Logo e ícono» en el editor | `BrandImageField.tsx`, con `useFileUpload` · en Página pública, el logo sin botones y, según el permiso, «Cambiar en Marca» o quién lo cambia | K2 y F3 | Dice que se guarda al subirlo. Lo que está sin guardar en los colores no se pierde. Error debajo del campo, quitar, volver al anterior y borrarlo |
+| F8 · Verlos · pendiente | Menú, menú contraído, «Más» y la pestaña | `BrandLogo.tsx`: fondo si se pierde y nombre al lado si es casi cuadrado. Pide la imagen con `httpClient` y la pinta como `data:` · título e ícono de la pestaña, que vuelven a los de siempre al salir | F7 | Logo apaisado, cuadrado, oscuro y blanco, en menú claro y oscuro. Si la imagen no carga, se ve el nombre. **Con la política de seguridad de producción,** como `pdf-preview-csp.test.mjs` |
+
+**Los pasos que siguen** para el logo viejo van en tareas aparte, con su fecha: el pase un despliegue después de B9 (sin reloj: al arrancar, una señal, y un mensaje por organización que tenga uno sin pasar, de `WhatsAppFlowRetirementSafetyNetParticipant.cs`, con su alta en `BackgroundCatalogTests`), dejar de leer y escribir la columna con cero pendientes, y borrarla recién en el siguiente. Si se borra antes, falla la versión anterior, que todavía atiende.
+
+## Entrega 3 · Hacia afuera
+
+**K3.** `brand` en `GET /api/public-site`, `GET /api/public-site/icon` y las rutas del logo de Plataforma.
+
+| Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
+|---|---|---|---|---|
+| B10 · Página pública (R) · pendiente | Los colores, la letra y el ícono en el sitio, leídos sin sesión y solo si está publicada | `PublicSiteService.cs`, con el alcance que dejó B9 y clave de caché `s:` · etiqueta `PublicSites` · `brand.edit@1` y `brand.restore@1` pasan a `ConfirmIn = Screen` | la 2 | `PublicSiteTests`: borrador, suspendida y bloqueada responden 404 sin la marca. Con sesión de Acme, el sitio de Beta se ve con la de Beta |
+| B11 · Correos y PDF (R) · pendiente | El logo adentro del correo de una regla, la línea de color y «El de la marca» en los PDF, con el freno de Plataforma | `EmailMessage` suma el logo y `EmailChannelSender.cs` lo abre al despachar, como un adjunto · `MimeMessageFactory.cs`: imagen adentro del cuerpo · `EmailTemplateRenderer.Notice.cs`: la cabecera · `FormEmailBrandingBuilder` y `FormPdfOrganizationBuilder`, sin depender de la publicación y sí del bloqueo · `PlatformPublicSiteWriter.cs`: bloquear sin página creada · `FormPdfDesignPolicy.cs`: un dato aparte para «El de la marca», porque el color vacío ya quiere decir el del sistema. Los dos se aprenden a leer un despliegue antes: el canal, a poner el logo, y el PDF, a tomar el color | B10 | Correos con logo apaisado, cuadrado, claro y sin logo; bloqueada entre encolar y mandar. La invitación y los códigos salen idénticos a hoy. Un diseño viejo no cambia de color. MO-07 |
+| B12 · Logo de Plataforma · pendiente | Se sube en lugar de escribir una dirección, y va adentro del correo | `PlatformSettings` con su vínculo en dos migraciones, `PlatformStoredFiles` y su `SecurityEvent` | B11 y el turno de `PlatformSettings` | Se ve el de antes hasta subir uno. Pide motivo y segundo factor. `EmailLogoUrl` se deja de leer un despliegue después y se borra en el siguiente |
+| F9 · El sitio con su marca · pendiente | `SiteLayout`, `PublicPageCard`, la página y su pestaña | aplica la regla con la marca del sitio, nunca con la de la sesión: ahí no hay `BrandProvider` | K3 y F8 | MO-02 con la sesión de otra organización abierta |
+| F10 · Las pantallas que lo eligen · pendiente | El color de la marca en Diseño del PDF y el logo subido en Configuración de Plataforma | `PdfDesignPage.tsx` · `PlatformSettingsPage.tsx` y `EmailPreview.tsx` | B11 y B12 | Un diseño que ya existe no cambia de color, y uno nuevo arranca como hoy |
+
+## Entrega 4 · Colores por pieza
+
+**K4.** Suma `pieces` a `GET` y `PUT /brand`: unas 45 claves, cada una con su token de Tema. **Si no llega, las piezas quedan como están:** un front viejo guarda sin borrarlas.
+
+| Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
+|---|---|---|---|---|
+| B13 · Piezas · pendiente | La tabla de piezas y sus pares de contraste | `Domain/Branding/BrandPiece.cs` · `tenant.OrganizationBrandPieces` · `brand.pieces.edit@1`, con pantalla | la 1 y su tablero | Un par propio que no se lee da 400 con el color más parecido que sí. Lo automático nunca falla. Las versiones incluyen las piezas: volver a una las trae, y la de fábrica las borra |
+| F11 · La lista · pendiente | Los grupos plegables con «Automático» y «Propio» | dentro de `areas/business/brand/` | K4 | «Usar el más parecido» resuelve cada error. Los avisos siguen distinguiéndose entre sí |
+
+**Antes de K4 hay que dibujarla** y nombrar los tokens que faltan: gráficos y burbujas del chat no tienen hoy uno propio.
+
+## Casos y tareas
+
+| Caso | Tareas responsables |
+|---|---|
+| [MO-01](spec.md#aceptación-de-contrato) | B1, F1–F3 |
+| [MO-02](spec.md#aceptación-de-contrato) | B2, B3, B8, B10, F2, F9 |
+| [MO-03](spec.md#aceptación-de-contrato) | B2, B3, F3 |
+| [MO-04](spec.md#aceptación-de-contrato) | B3, B8, F3 |
+| [MO-05](spec.md#aceptación-de-contrato) | B3–B5, F3, F5 |
+| [MO-06](spec.md#aceptación-de-contrato) | B9, F7 |
+| [MO-07](spec.md#aceptación-de-contrato) | B9, B11 |
+
+## Qué va a la par y con quién choca
+
+- **Entrega 1:** después de K1, el back y F1 y F4 van a la vez. F2 y F3 esperan a Carpetas. B3 y la primera parte de F5 entran juntas.
+- **Entregas 2 y 4** no se tocan entre sí, salvo la migración. La 3 va después de la 2.
+
+| Dónde | Con quién | Cómo se evita |
+|---|---|---|
+| `navigation/business.ts`, `common.json`, `Sidebar.tsx`, `MorePage.tsx` | Carpetas, y después Módulos, Notificaciones y Soporte | Marca suma **una** entrada, entre Configuración y Página pública, con Carpetas ya en `main` |
+| `Topbar.tsx` | Base de IA (E1a), que suma su ícono en la misma barra | F6 entra antes o en el mismo momento, avisado |
+| Migraciones | todos | una en cada una de las entregas 1, 2 y 4, y dos en la 3. Dos abiertas como mucho en todo el proyecto. La segunda en entrar se rehace |
+| `openapi.json`, `assistant-actions.json`, `schema.d.ts` | todos | se regeneran, no se mezclan a mano |
+| `PlatformSettings` | Módulos, paneles y Soporte | solo B12, en su turno |
+| El correo: `EmailTemplateRenderer`, `EmailChannelSender` | Notificaciones y Soporte | B9 y B11 avisan antes: es la pieza que usan todos |
+| La ubicación de `StoredFiles` | E10-H, H02 a H09 | B7 avisa antes de cambiarla: suma un lado a las tablas que viven en las dos bases |
+| `PublicPages` y el logo | KAN-453 y KAN-334 | B9 resuelve el logo. KAN-453 conserva los adjuntos del Asistente |
+
+## Revisión y cierre
+
+La [de siempre](../../guides/conducir-una-etapa.md), una por entrega. Temas de riesgo: **aislamiento** (caché, RLS y el sitio público), **archivos** (entrega 2) y **efectos** (correos, entrega 3).
+
+Con cada entrega: ficha `docs/features/marca.md`, con la matriz vigente; manual `docs/manual/organizacion/marca.mdx`, con «Para probar» y capturas, y el de Integraciones, porque un programa con «Cambiar la configuración» recibe solo la herramienta nueva; `tema.md` del front; `organizaciones.md` y `sitio-publico.md` por el logo; el artículo de ayuda y las herramientas MCP con su ejemplo.
+
+## Verificación de la etapa
+
+| Qué | Entrega 1 |
+|---|---|
+| E2E real | guardar y ver en otra sesión, dos organizaciones con caché caliente, 409, permiso retirado y volver atrás |
+| Galería | MO1 a MO4 y MO7, a 1440 y 390, y a 320 contra el de 390. A 768, el salto |
+| Contraste | la prueba del diseño sobre la app: cero textos nuevos por debajo del mínimo |
+| Recorrido | elegir un amarillo, guardar, mirar cinco pantallas, pasar a otra organización y a Personal, deshacer, volver a la de fábrica, imprimir una respuesta. Intentar romperla: doble toque, código inválido, dos pestañas y el celular a la vez |
+| Las diez preguntas | en los canales que la base tenga prendidos, con y sin permiso, y lo que una persona también dice |
+
+Las entregas 2 a 4 suman sus tableros, sus casos y las preguntas 6, 9 y 10 con su respuesta nueva.
+
+## Cambios al contrato
+
+Ninguno todavía.
