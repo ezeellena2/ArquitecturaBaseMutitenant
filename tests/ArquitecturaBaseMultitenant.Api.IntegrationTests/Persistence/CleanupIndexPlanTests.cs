@@ -10,7 +10,7 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 
 /// <summary>
-/// Lo que buscan dos trabajos por reloj no crece con lo que ya terminaron. Se mira el plan real de la consulta que arma el
+/// Lo que buscan la recuperación de las bajas y la purga de envíos no crece con lo que ya terminaron. Se mira el plan real de la consulta que arma el
 /// repositorio (<c>auto_explain</c> en su conexión), con miles de filas que no le tocan.
 /// </summary>
 public sealed class CleanupIndexPlanTests
@@ -20,9 +20,9 @@ public sealed class CleanupIndexPlanTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Una cuenta eliminada conserva la fecha de su baja: la búsqueda de cada hora no las vuelve a recorrer a todas.</summary>
+    /// <summary>Una cuenta eliminada conserva la fecha de su baja: la búsqueda de cada arranque no las vuelve a recorrer a todas.</summary>
     [Fact]
-    public async Task The_hourly_search_for_a_due_deletion_does_not_read_the_accounts_already_deleted()
+    public async Task The_search_for_requested_deletions_does_not_read_the_accounts_already_deleted()
     {
         await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
@@ -45,13 +45,9 @@ public sealed class CleanupIndexPlanTests
 
         var plans = new List<string>();
         await using var context = await ExplainingContextAsync(isolated, plans);
-        await using (var transaction = await context.Database.BeginTransactionAsync(Ct))
-        {
-            Assert.NotNull(await new AccountDeletionRepository(context).ClaimAsync(Guid.CreateVersion7(), NowUtc, NowUtc.AddMinutes(15), Ct));
-            await transaction.CommitAsync(Ct);
-        }
+        Assert.Equal(2, (await new AccountDeletionRepository(context).ListScheduledAsync(after: null, limit: 100, Ct)).Count);
 
-        AssertReads(plans, "SKIP LOCKED", "AspNetUsers", "IX_AspNetUsers_DeletionDue", largestRead: 1);
+        AssertReads(plans, "DeletionLeaseExpiresAtUtc", "AspNetUsers", "IX_AspNetUsers_DeletionDue", largestRead: 2);
     }
 
     /// <summary>

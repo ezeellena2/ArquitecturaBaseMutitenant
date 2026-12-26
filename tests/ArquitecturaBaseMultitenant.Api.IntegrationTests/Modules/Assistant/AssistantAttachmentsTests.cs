@@ -14,7 +14,6 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
@@ -76,9 +75,8 @@ public sealed class AssistantAttachmentsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         using var expiredReplay = await UploadAsync(client, conversation.Id, conversation.Version, key, Png, "image/png", boundary);
         Assert.Equal(HttpStatusCode.NotFound, expiredReplay.StatusCode);
-        var worker = ActivatorUtilities.CreateInstance<AssistantRetentionJob>(factory.Services);
-        await worker.RunAsync(Ct);
-        Assert.Null(await factory.Services.GetRequiredService<IFileStore>().OpenReadAsync(storageKey, Ct));
+        // Sale del almacén por RabbitMQ, sin esperar a la limpieza diaria.
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, storageKey);
     }
 
     [Fact]

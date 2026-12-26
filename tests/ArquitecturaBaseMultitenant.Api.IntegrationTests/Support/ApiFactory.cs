@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -250,7 +251,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         if (PreparingSchema || OmittedModuleDataSeed is not null)
         {
-            builder.ConfigureTestServices(services => services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null)));
+            // Esa base va a bajar de versión y sus rutas están apagadas: una invitación o una baja deja su aviso acá, y no sale.
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null));
+                services.Replace(ServiceDescriptor.Singleton<IMessageQueue, SilentQueue>());
+            });
         }
         if (!BackgroundJobs)
         {

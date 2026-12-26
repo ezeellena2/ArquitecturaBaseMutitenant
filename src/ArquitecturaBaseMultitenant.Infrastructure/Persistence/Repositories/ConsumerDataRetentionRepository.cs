@@ -20,7 +20,7 @@ internal sealed class ConsumerDataRetentionRepository(ApplicationDbContext datab
         var rows = await database.ConsumerDataRetentions.FromSqlInterpolated($"""
             SELECT * FROM identity."ConsumerDataRetentions"
             WHERE "Id" = {expired.RetentionId} AND "ConsumerTenantId" = {expired.ConsumerTenantId}
-              AND "CopyReplacedAtUtc" IS NULL AND "RetainUntilUtc" <= {nowUtc}
+              AND "CopyReplacedAtUtc" IS NULL AND "RetainUntilUtc" <= {nowUtc} AND ("RetryAtUtc" IS NULL OR "RetryAtUtc" <= {nowUtc})
             FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(cancellationToken);
         return rows.SingleOrDefault();

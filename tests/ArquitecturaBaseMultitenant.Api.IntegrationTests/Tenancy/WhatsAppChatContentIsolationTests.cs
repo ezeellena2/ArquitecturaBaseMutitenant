@@ -337,10 +337,9 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
         var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
             NullLogger<WhatsAppMessageRetentionJob>.Instance);
-        var cleared = 0;
-        await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
-        Assert.True(cleared >= a.Marks.Length + 3);
-        await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => Assert.Equal(0, await worker.PurgeOrganizationAsync(services, ct)), Ct);
+        var clock = host.Services.GetRequiredService<TimeProvider>();
+        Assert.True(await worker.PurgeOrganizationsAsync([a.TenantId, b.TenantId], clock, Ct) >= a.Marks.Length + 3);
+        Assert.Equal(0, await worker.PurgeOrganizationsAsync([a.TenantId, b.TenantId], clock, Ct));
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var retention = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>();

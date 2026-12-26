@@ -8,7 +8,15 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed class CleanupLoopArchitectureTests
 {
     [Fact]
-    public void Background_jobs_do_not_loop_until_empty_on_their_own()
+    public void Background_jobs_do_not_loop_until_empty_on_their_own() =>
+        Assert.Empty(FilesWithLine(line => line.StartsWith("while (", StringComparison.Ordinal) || line is "do" or "do {"));
+
+    /// <summary>Con una pasada por día, lo que no entró espera hasta mañana: el resultado de la limpieza dice si quedó algo, y va al registro.</summary>
+    [Fact]
+    public void Background_jobs_do_not_hide_that_they_ran_out_of_time() =>
+        Assert.Empty(FilesWithLine(line => line.StartsWith("await CleanupDrain.", StringComparison.Ordinal)));
+
+    private static string?[] FilesWithLine(Func<string, bool> forbidden)
     {
         var sources = Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Infrastructure"),
                 "*.cs", SearchOption.AllDirectories)
@@ -18,10 +26,6 @@ public sealed class CleanupLoopArchitectureTests
             .ToArray();
 
         Assert.NotEmpty(sources);
-        Assert.Empty(sources
-            .Where(path => File.ReadLines(path).Select(line => line.TrimStart())
-                .Any(line => line.StartsWith("while (", StringComparison.Ordinal) || line is "do" or "do {"))
-            .Select(Path.GetFileName));
+        return [.. sources.Where(path => File.ReadLines(path).Any(line => forbidden(line.TrimStart()))).Select(Path.GetFileName)];
     }
-
 }

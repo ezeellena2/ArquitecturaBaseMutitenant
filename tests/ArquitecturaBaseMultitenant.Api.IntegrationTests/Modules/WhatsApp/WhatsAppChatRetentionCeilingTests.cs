@@ -83,9 +83,11 @@ public sealed class WhatsAppChatRetentionCeilingTests
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
         var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
             NullLogger<WhatsAppMessageRetentionJob>.Instance);
+        Task<int> PurgeAsync(params Guid[] organizations) =>
+            worker.PurgeOrganizationsAsync(organizations, host.Services.GetRequiredService<TimeProvider>(), Ct);
 
         // Con el máximo de entrada (3650), nadie vacía un mensaje antes del plazo que eligió.
-        await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => Assert.Equal(0, await worker.PurgeOrganizationAsync(services, ct)), Ct);
+        Assert.Equal(0, await PurgeAsync(a.TenantId, b.TenantId));
 
         var before = await JsonAsync(a.Client.GetAsync("/api/organization/whatsapp/customers/conversations", Ct));
         Assert.Contains(aOld.Mark, before.GetRawText(), StringComparison.Ordinal);
@@ -112,18 +114,16 @@ public sealed class WhatsAppChatRetentionCeilingTests
             Assert.Single(conversations.GetProperty("items").EnumerateArray());
         }
 
-        var cleared = 0;
-        await runner.RunAsync([a.TenantId], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
-        Assert.True(cleared > 0);
+        Assert.True(await PurgeAsync(a.TenantId) > 0);
         Assert.Equal(new string?[] { null }, await TextsAsync(host.Services, a.TenantId, aOld.Id));
         Assert.Equal(new string?[] { aYoung.Mark }, await TextsAsync(host.Services, a.TenantId, aYoung.Id));
         Assert.Equal(new string?[] { bOld.Mark }, await TextsAsync(host.Services, b.TenantId, bOld.Id));
         Assert.Equal(60, await SavedAsync(host.Services, a.TenantId));
 
         // La pasada de B vacía lo suyo con su menor; repetir no cambia nada.
-        await runner.RunAsync([b.TenantId], async (services, ct) => Assert.True(await worker.PurgeOrganizationAsync(services, ct) > 0), Ct);
+        Assert.True(await PurgeAsync(b.TenantId) > 0);
         Assert.Equal(new string?[] { null }, await TextsAsync(host.Services, b.TenantId, bOld.Id));
-        await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => Assert.Equal(0, await worker.PurgeOrganizationAsync(services, ct)), Ct);
+        Assert.Equal(0, await PurgeAsync(a.TenantId, b.TenantId));
         Assert.Equal(new string?[] { aYoung.Mark }, await TextsAsync(host.Services, a.TenantId, aYoung.Id));
 
         await using (var scope = host.Services.CreateAsyncScope())

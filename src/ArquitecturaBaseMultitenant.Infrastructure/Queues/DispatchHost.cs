@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,7 +96,8 @@ internal sealed partial class DispatchHost(
         var health = services.GetRequiredService<RabbitMqHealthCheck>();
         health.Expect(subscriptions.Values.Count(value => value > 0));
         var consumer = new DispatchSubscription(settings.Broker, metrics, clock, runner.SharedSubscriptions(catalog),
-            environment.IsDevelopment() || environment.IsEnvironment("Testing"), health);
+            environment.IsDevelopment() || environment.IsEnvironment("Testing"), health,
+            services.GetService<BackgroundWakeupBootstrap>() is { } wakeup ? wakeup.RecoverAfterReconnection : null);
         var publisher = new DispatchPublisher(settings.Publisher, settings.Origin, settings.Broker, clock, metrics,
             services.GetService<LocalQueueCutover>(), health);
         var tasks = new List<Task> { publisher.RunAsync(token) };

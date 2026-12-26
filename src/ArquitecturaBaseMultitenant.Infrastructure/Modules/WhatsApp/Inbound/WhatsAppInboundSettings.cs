@@ -2,6 +2,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 
+/// <summary>
+/// Los plazos de la cola de entrada salen de la configuración, y si se atiende o no, de lo que Plataforma eligió para el número.
+/// </summary>
 internal sealed class WhatsAppInboundSettings(IOptions<WhatsAppOptions> options, IWhatsAppChannelSettings channel) : IWhatsAppInboundSettings
 {
     public bool IsEnabled => channel.IsAttending;

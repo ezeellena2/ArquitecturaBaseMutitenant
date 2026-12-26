@@ -57,8 +57,9 @@ internal sealed partial class AssistantSnapshotRetentionJob(
         };
         progress.Completed = await CleanupDrain.RunAsync(clock, [next], ct);
 
-        if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
-        return progress.Finish();
+        var cleared = progress.Finish();
+        if (cleared != 0) LogCleared(logger, cleared);
+        return cleared;
     }
 
     private async Task PurgeAsync(AssistantSnapshotRetentionCandidate[] batch, AssistantRetentionProgress progress, CancellationToken ct)
@@ -92,8 +93,8 @@ internal sealed partial class AssistantSnapshotRetentionJob(
 
     private static void Count(AssistantRetentionProgress progress, int cleared, int attempted)
     {
-        progress.Cleared += cleared;
-        progress.Skipped += attempted - cleared;
+        progress.AddCleared(cleared);
+        progress.AddSkipped(attempted - cleared);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Assistant retention cleared {Count} expired snapshots")]

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
+/// <summary>Busca por su índice las respuestas vencidas y las vacía en la base sin traer su contenido.</summary>
 internal sealed class AssistantSnapshotRetentionRepository(ApplicationDbContext db, ITenantContext tenant)
     : IAssistantSnapshotRetentionRepository
 {

@@ -29,4 +29,21 @@ public sealed partial class CleanupCapacityTests
             await world.CopyAsync("tenant", "StoredFileLinks", link.Id, 5_000, ("FileId", World.CopyId("StoredFiles")),
                 ("ResourceId", World.CopyId("FormDocuments")));
         });
+
+    /// <summary>Un empleado que cargó veinte formularios por día durante cuatro años.</summary>
+    [Fact(Explicit = true)]
+    public async Task An_account_with_years_of_responses_is_deleted_within_one_notice()
+    {
+        const int Responses = 20_000;
+        await using var world = await World.StartAsync(organizations: 2);
+        var (userId, _) = await world.RegisterMemberAsync();
+        var submittedAtUtc = World.UtcNow.AddDays(-40);
+        var record = FormRecord.CreateMember(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "medicion", "whatsapp", userId, [], submittedAtUtc,
+            submittedAtUtc);
+        await world.SaveAsync(record);
+        await world.CopyAsync("tenant", "FormRecords", record.Id, Responses, ("TenantId", "(@organizations)[1]"), ("Number", "n + 1"),
+            ("SourceKey", "'medicion-' || n"));
+
+        await MeasureDeletionAsync(world, userId, $"{Responses:N0} responses in one organization");
+    }
 }

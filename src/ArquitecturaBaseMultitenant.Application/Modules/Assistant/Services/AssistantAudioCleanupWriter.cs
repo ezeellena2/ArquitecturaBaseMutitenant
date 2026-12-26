@@ -2,30 +2,17 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Saca las grabaciones de una conversación, de una cuenta o de una carga que quedó suelta. Las de una conversación o una cuenta salen juntas:
+/// quien le habla al Asistente por años junta miles.
+/// </summary>
 internal sealed class AssistantAudioCleanupWriter(IAssistantAudioRepository repository, AssistantAudioWriter writer)
 {
-    internal Task RemoveConversationAsync(Guid owner, Guid conversationId, CancellationToken ct) =>
-        RemoveOwnedAsync(owner, conversationId, ct);
+    /// <summary>Las que una consulta nombró: ya se transcribieron y su cobro está cerrado.</summary>
+    internal Task RemoveConversationAsync(Guid owner, Guid conversationId, CancellationToken ct) => writer.RemoveOwnedAsync(owner, conversationId, ct);
 
-    internal Task RemoveAccountAsync(Guid owner, CancellationToken ct) => RemoveOwnedAsync(owner, null, ct);
-
-    private async Task RemoveOwnedAsync(Guid owner, Guid? conversationId, CancellationToken ct)
-    {
-        Guid? after = null;
-        while (true)
-        {
-            var rows = await repository.ListForCleanupAsync(owner, conversationId, null, after, ct);
-            if (rows.Count == 0) return;
-            foreach (var candidate in rows)
-            {
-                var row = await repository.FindAsync(candidate.RequestId, true, ct);
-                if (row is not null && row.Id == candidate.Id && row.OwnerUserId == owner
-                    && (conversationId is null || row.ConversationId == conversationId))
-                    await writer.RemoveAsync(row, ct);
-            }
-            after = rows[^1].Id;
-        }
-    }
+    /// <summary>También la que quedó a medio transcribir: su cobro lo cierra la baja, con los demás que hayan quedado abiertos.</summary>
+    internal Task RemoveAccountAsync(Guid owner, CancellationToken ct) => writer.RemoveOwnedAsync(owner, conversationId: null, ct);
 
     internal async Task<int> RemoveUnboundAsync(Guid requestId, DateTime beforeUtc, CancellationToken ct)
     {

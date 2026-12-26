@@ -4,13 +4,17 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 
-/// <summary>Resultado de una pasada secuencial. Cada fila conserva su propia transacción y su reintento por antigüedad.</summary>
+/// <summary>Resultado de una pasada, que puede limpiar varios alcances a la vez. Cada fila conserva su propia transacción y su reintento por antigüedad.</summary>
 internal sealed partial class AssistantRetentionProgress(ILogger logger, string job)
 {
     private int _failures;
-    public int Cleared { get; set; }
-    public int Skipped { get; set; }
+    private int _cleared;
+    private int _skipped;
     public bool Completed { get; set; }
+
+    public void AddCleared(int count) => Interlocked.Add(ref _cleared, count);
+
+    public void AddSkipped(int count) => Interlocked.Add(ref _skipped, count);
 
     public async Task<TResult?> TryAsync<TResult>(Func<Task<TResult>> work, CancellationToken ct) where TResult : Result
     {
@@ -19,7 +23,7 @@ internal sealed partial class AssistantRetentionProgress(ILogger logger, string 
         {
             var result = await work();
             if (result.IsSuccess) return result;
-            _failures++;
+            Interlocked.Increment(ref _failures);
             LogFailure(logger, job, result.Error.Code);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -31,15 +35,15 @@ internal sealed partial class AssistantRetentionProgress(ILogger logger, string 
 
     public void Fail(Exception exception)
     {
-        _failures++;
+        Interlocked.Increment(ref _failures);
         ExceptionLog.Write(logger, job, exception);
     }
 
     public int Finish()
     {
-        if (!Completed || _failures > 0 || Skipped > 0)
-            LogPartial(logger, job, Cleared, Skipped, _failures, !Completed);
-        return Cleared;
+        if (!Completed || _failures > 0 || _skipped > 0)
+            LogPartial(logger, job, _cleared, _skipped, _failures, !Completed);
+        return _cleared;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Assistant retention {Job} failed: {Code}")]
