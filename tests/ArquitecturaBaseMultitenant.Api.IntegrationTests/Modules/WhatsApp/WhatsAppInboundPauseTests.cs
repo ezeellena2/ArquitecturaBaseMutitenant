@@ -69,20 +69,18 @@ public sealed class WhatsAppInboundPauseTests
         // Diez vueltas, más que los ocho intentos que tiene una entrada. En cada una, todo espera a la próxima hora de su pausa.
         for (var round = 0; round < 10; round++)
         {
-            await AssertWaitsAsync(world, paused, entries: 4);
-            var hour = Assert.Single((await QueuedAsync(world, paused)).Select(entry => entry.NextAttemptAtUtc!.Value).Distinct());
+            var (hour, _) = await AssertWaitsAsync(world, paused, entries: 4);
             Assert.Equal(0, hour.Ticks % WaitOf(state).Ticks);
-            Assert.InRange(hour, UtcNow, UtcNow + WaitOf(state));
+            Assert.True(hour <= UtcNow + WaitOf(state), $"It waits until {hour:O}, more than one round.");
             await world.AdvanceAsync(RoundOf(state));
         }
 
-        await AssertWaitsAsync(world, paused, entries: 4);
+        var (_, signal) = await AssertWaitsAsync(world, paused, entries: 4);
         Assert.All(await QueuedAsync(world, paused), entry => Assert.NotNull(entry.EncryptedText));
         Assert.Empty(await TextsAsync(world, paused));
         Assert.Equal(["Hola, vecina"], await TextsAsync(world, neighbor));
 
         // Vuelve. La señal llega por RabbitMQ y otras dos veces a la vez, una a cada copia, y Meta repite un aviso.
-        var signal = Assert.Single(await SignalsAsync(world, paused)).Message;
         _availability.Reopen(paused.Id);
         await world.AdvanceAsync(RoundOf(state));
         await Task.WhenAll(DrainAsync(world.Host, signal), DrainAsync(second, signal));
@@ -249,27 +247,27 @@ public sealed class WhatsAppInboundPauseTests
     {
         var postponing = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppMessage>()
             .Any(entry => entry.Entity is { Status: WhatsAppMessageStatus.Pending, LeaseId: null }));
+        var clock = new RoundClock();
         await using var world = await FlowRetirementWorld.StartAsync(transport: false, builder =>
         {
             Simulate(builder);
             postponing.Install(builder);
+            clock.Install(builder);
         });
         var organization = await world.OrganizationAsync();
         await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
         await ReceiveAsync(world, organization, Text(NewPhone(), "Buenas", 9));
         _availability.Set(organization.Id, state);
-        var (first, second) = (await ClaimAsync(world), await ClaimAsync(world));
 
-        // Las dos tienen que caer en la misma vuelta: si falta poco para la próxima, empiezan después.
-        var left = WaitOf(state) - TimeSpan.FromTicks(UtcNow.Ticks % WaitOf(state).Ticks);
-        if (left < TimeSpan.FromSeconds(5)) await Task.Delay(left, Ct);
+        // Las dos tienen que caer en la misma vuelta: la empiezan juntas.
+        clock.StartRound(WaitOf(state));
+        var (first, second) = (await ClaimAsync(world), await ClaimAsync(world));
         var (one, two) = await postponing.RaceAsync(world.Host.Services, () => ProcessAsync(world, first), () => ProcessAsync(world, second), Ct);
 
         Assert.True((await one).IsSuccess);
         Assert.True((await two).IsSuccess);
         Assert.True(postponing.SecondWaited);
         await AssertWaitsAsync(world, organization, entries: 2);
-        Assert.Single((await QueuedAsync(world, organization)).Select(entry => entry.NextAttemptAtUtc).Distinct());
     }
 
     /// <summary>
@@ -307,8 +305,11 @@ public sealed class WhatsAppInboundPauseTests
 
         _availability.Set(organization.Id, state);
         await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 5));
-        await world.QuietAsync();
-        Assert.Single(await SignalsAsync(world, organization));
+        Assert.True(await FlowRetirementWorld.TryUntilAsync(async () =>
+        {
+            await world.QuietAsync();
+            return (await SignalsAsync(world, organization)).Count == 1;
+        }), "The paused organization does not have exactly one signal.");
 
         _availability.Reopen(organization.Id);
         await world.AdvanceAsync(RoundOf(state));
@@ -419,15 +420,27 @@ public sealed class WhatsAppInboundPauseTests
     private void Simulate(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
         services.Replace(ServiceDescriptor.Singleton<ITenantAvailability>(_availability)));
 
-    /// <summary>Todo lo suyo sigue en la cola sin intentos gastados, con una sola señal que lo va a retomar.</summary>
-    private static async Task AssertWaitsAsync(FlowRetirementWorld world, ConnectedOrganization organization, int entries)
+    /// <summary>
+    /// Todo lo suyo sigue en la cola sin intentos gastados, a la misma hora y con una sola señal que lo va a retomar. Entrega las dos. El
+    /// tiempo también corre de verdad: si la hora se cumple justo mientras se mira, empieza otra vuelta y se mira de nuevo.
+    /// </summary>
+    private static async Task<(DateTime Hour, DrainWhatsAppInbound Signal)> AssertWaitsAsync(FlowRetirementWorld world,
+        ConnectedOrganization organization, int entries)
     {
-        await world.QuietAsync();
-        var waiting = await QueuedAsync(world, organization);
-        Assert.Equal(entries, waiting.Length);
-        Assert.All(waiting, entry => Assert.Equal((0, WhatsAppMessageStatus.Pending, null, null),
-            (entry.Attempts, entry.Status, entry.LeaseId, entry.ProcessedAtUtc)));
-        Assert.Single(await SignalsAsync(world, organization));
+        WhatsAppMessage[] waiting = [];
+        IReadOnlyList<(DrainWhatsAppInbound Message, DateTime? DeliveryAtUtc)> signals = [];
+        var settled = await FlowRetirementWorld.TryUntilAsync(async () =>
+        {
+            await world.QuietAsync();
+            waiting = await QueuedAsync(world, organization);
+            signals = await SignalsAsync(world, organization);
+            return signals.Count == 1 && waiting.Length == entries
+                && waiting.All(entry => entry is { Attempts: 0, Status: WhatsAppMessageStatus.Pending, LeaseId: null, ProcessedAtUtc: null })
+                && waiting.Select(entry => entry.NextAttemptAtUtc).Distinct().Count() == 1;
+        });
+        Assert.True(settled, $"{entries} entries should wait together with one signal. Signals: {signals.Count}. Entries: "
+            + string.Join("; ", waiting.Select(entry => $"{entry.Status}, attempts {entry.Attempts}, lease {entry.LeaseId}, next {entry.NextAttemptAtUtc:O}")));
+        return (Assert.NotNull(waiting[0].NextAttemptAtUtc), signals[0].Message);
     }
 
     /// <summary>A qué hora se vuelve a probar lo único que tiene esperando.</summary>
@@ -600,6 +613,22 @@ public sealed class WhatsAppInboundPauseTests
         {
             // La otra copia tiene tomada la última entrada: el transporte devolvería la señal.
         }
+    }
+
+    /// <summary>
+    /// El reloj de una copia, que se puede llevar al comienzo de una vuelta. Solo sin transporte: PostgreSQL y RabbitMQ siguen con el suyo, y
+    /// una señal que llega antes de la hora se vuelve a mandar.
+    /// </summary>
+    private sealed class RoundClock : TimeProvider
+    {
+        private TimeSpan _ahead;
+
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + _ahead;
+
+        public void Install(IWebHostBuilder builder) =>
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(this)));
+
+        public void StartRound(TimeSpan wait) => _ahead += wait - TimeSpan.FromTicks(GetUtcNow().Ticks % wait.Ticks);
     }
 
     /// <summary>Corre después de lo que escribe la entrada en la organización, dentro de su misma transacción.</summary>
