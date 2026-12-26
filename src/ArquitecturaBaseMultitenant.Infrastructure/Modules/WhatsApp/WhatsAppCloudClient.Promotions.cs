@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
+/// <summary>El último control antes de mandar una promoción de un chat: la persona pudo darse de baja con el mensaje ya en la cola.</summary>
 internal sealed partial class WhatsAppCloudClient
 {
     /// <summary>

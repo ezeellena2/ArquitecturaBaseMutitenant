@@ -1,8 +1,21 @@
 # Datos de referencia
 
-> Documento canónico de los datos **transversales** que usa todo el sistema (ADR 0036). Complementa a [`backend.md`](backend.md) §11, §12 y §18 y a `formatos.md` del front. **Regla de oro: nada de esto se escribe a mano en el código.** Son datos que salen de estándares oficiales, viven en tablas con sus traducciones y se cargan con un seed idempotente. Sumar una moneda, un país, una zona o un idioma es cambiar datos, nunca código.
+Las listas que usa todo el sistema: monedas, países, zonas horarias, idiomas y tipos de identificación fiscal (ADR 0036). Salen de estándares oficiales y viven en la base con sus traducciones. **Regla de oro: nada de esto se escribe a mano en el código.** Sumar una moneda o un país es cambiar datos.
 
-Esta página explica lo común a los cinco catálogos. Cada uno tiene la suya, con sus tablas, su fuente, cómo se usa y cómo se suma un valor:
+## De la fuente oficial a la pantalla
+
+```mermaid
+flowchart TD
+  A["Fuentes oficiales: ISO, IANA y CLDR"] --> B["Un generador arma los archivos"]
+  B --> C["Al arrancar, se cargan en la base"]
+  C --> D["La API los entrega traducidos"]
+  D --> E["La pantalla arma sus listas y sus formatos"]
+  C --> F["El backend valida lo que llega"]
+```
+
+**Por ejemplo:** hoy se ofrecen el peso y el dólar, y las demás monedas están cargadas sin habilitar. Para ofrecer el real, se habilita en `scripts/datos-de-referencia/habilitados.json` y se regeneran los archivos. El próximo arranque lo carga.
+
+Esta página explica lo común a los cinco catálogos. Cada uno tiene la suya, con sus tablas, su fuente, cómo se usa y cómo se suma un valor. Cómo se muestra cada dato está en [`backend.md`](backend.md) §11, §12 y §18 y en `formatos.md` del front.
 
 | Catálogo | Página | Fuente oficial |
 |---|---|---|

@@ -2,6 +2,18 @@
 
 **Regla:** Usá `TaxId` con **país, tipo y número**. El número se guarda como texto de dígitos ASCII para conservar los ceros iniciales. Validar el formato o el dígito verificador no acredita la identidad de la persona.
 
+**Qué se hace con un CUIT o DNI hasta guardarlo:**
+
+```mermaid
+flowchart TD
+  A["Llega el número; el tipo se indica o sale del país"] --> B["Se comprueba que el tipo esté habilitado y corresponda"]
+  B -->|"No"| E["Rechazo: identificación inválida"]
+  B -->|"Sí"| C["Se quitan guiones, puntos y espacios"]
+  C --> D["Se comprueba el largo o el dígito verificador"]
+  D -->|"No pasa"| E
+  D -->|"Pasa"| F["Se guardan país, tipo y solo los dígitos"]
+```
+
 ## Cómo se hace
 1. **Entrada:** `{ "type": "AR-CUIT", "number": "20123456786" }`. `TaxIdTypes.Code` es único por país y tipo; Application busca ese código y deriva el país del catálogo. Si recibe también `country`, comprueba que coincida con `TaxIdTypes.CountryCode`.
 2. **Tipo habilitado.** Para un dato nuevo Application consulta `ITaxIdTypeCatalog` y comprueba que el tipo esté habilitado y corresponda al uso ([datos-de-referencia](datos-de-referencia.md)). `TaxId.Create` no comprueba la habilitación.

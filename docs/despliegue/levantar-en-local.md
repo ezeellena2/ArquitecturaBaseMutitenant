@@ -2,6 +2,19 @@
 
 En local todo lo levanta Aspire: un solo comando arranca PostgreSQL, Redis y RabbitMQ en contenedores, la Api y el front de Vite. La Api prepara la base sola la primera vez: crea los roles, la base con collation ICU `es-AR`, aplica las migraciones, instala Hangfire y siembra los datos de referencia y el operador inicial. Vos tenés que dejar listos los requisitos, cargar unos pocos secretos y las tres contraseñas de la base.
 
+## Qué pasa con `aspire run`
+
+```mermaid
+flowchart TD
+  A["Cargás los secretos, una sola vez"] --> B["Corrés aspire run"]
+  B --> C["Arrancan PostgreSQL, Redis y RabbitMQ"]
+  C --> D["Arranca la Api y prepara la base"]
+  D --> E["Arranca el front"]
+  E --> F["Abrís https://localtest.me:5174"]
+```
+
+**Por ejemplo:** la primera vez pedís el código para entrar como operador y no llega a ningún correo. Queda en un archivo de tu PC, y el paso 5 trae el comando que lo muestra.
+
 ## Requisitos
 
 - **.NET SDK 10.0.400** o un parche posterior de esa banda (lo fija [`global.json`](../../global.json)).

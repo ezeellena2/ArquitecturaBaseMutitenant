@@ -6,6 +6,20 @@ Módulo quitable `integrations`: una organización les da a sistemas externos cr
 
 La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) describe un diseño aparte para las conexiones salientes del Asistente. El servidor de Integraciones sigue la [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) y su enmienda en el índice de decisiones. Cómo lo usa una persona: [Conectar un sistema externo por MCP](../manual/organizacion/integraciones.mdx).
 
+## El recorrido de un pedido
+
+```mermaid
+flowchart TD
+  A["La organización crea una credencial con sus roles"] --> B["El sistema externo se conecta con ella"]
+  B --> C["Ve solo las herramientas que sus roles permiten"]
+  C --> D["Pide un dato, un reporte o un cambio"]
+  D -->|"La credencial y el permiso valen"| E["Se hace igual que en la web"]
+  D -->|"Ya no valen"| X["Se rechaza"]
+  E --> F["Un cambio queda en la auditoría, a su nombre"]
+```
+
+**Por ejemplo:** un programa de la organización pide las invitaciones pendientes con `org_invitations_v1`. Si ninguno de los roles de su credencial tiene `users.read`, esa herramienta ni figura en la lista.
+
 ## Quién puede qué
 
 **El cliente externo inicia la conexión** al servidor de la aplicación. Las credenciales que se crean en Integraciones no permiten conectar el Asistente a una base SQL Server externa ni ejecutar SQL libre. Para comprobar el alcance real, [consultá las herramientas del cliente](../manual/organizacion/conectar-un-cliente-mcp.mdx#qué-herramientas-expone) y [probá dos empresas con la misma credencial](../manual/pruebas/organizacion.mdx#integraciones).
@@ -37,6 +51,18 @@ La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) descr
 | `POST /mcp` | la credencial | El servidor MCP ([abajo](#conectar-un-cliente)). |
 
 ## Credenciales
+
+**La vida de una credencial:**
+
+```mermaid
+flowchart TD
+  A["Secreto nuevo, que se muestra una sola vez"] --> B["Activa"]
+  B -->|"Rotar"| A
+  B -->|"Llega su fecha"| C["Vencida: no entra"]
+  C -->|"Rotar"| A
+  B -->|"Dar de baja"| D["De baja, para siempre"]
+  C -->|"Dar de baja"| D
+```
 
 - **Los roles** son de organización o de empresa, como los de una persona. Desde la organización solo se dan permisos que quien pide tiene ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)). Una credencial nunca recibe el rol Dueño (`Integrations.Credential.OwnerRoleNotAllowed`) ni ejerce `integrations.manage`, aunque un rol lo traiga (`Permissions.IntegrationEffective`).
 - **El nombre** es único entre las credenciales activas (`Integrations.Credential.NameTaken`).
@@ -276,7 +302,7 @@ Llamada `{"name":"assistants_create_v1","arguments":{"name":"Pedidos","idempoten
 
 Da de baja un asistente secundario activo. Requiere `whatsapp.manage` y la versión vigente. Los equipos que lo usaban pasan al principal.
 
-Llamada `{"name":"assistants_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"assistants_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
 
 ### `whatsappteams_assistant_edit_v1`
 
@@ -294,13 +320,13 @@ Llamada `{"name":"whatsappattention_edit_v1","arguments":{"target":"00000000-000
 
 Descarta un tema de preguntas sin respuesta de la organización de la credencial. Requiere Asistente y WhatsApp habilitados y `whatsapp.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/whatsapp/unanswered-topics`.
 
-Llamada `{"name":"unansweredtopics_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"unansweredtopics_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
 
 ### `missingforms_dismiss_v1`
 
 Descarta un tema de formularios que faltan de la organización de la credencial. Requiere Asistente y Formularios habilitados y `forms.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/forms/missing`.
 
-Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
 
 ### `org_form_folders_v1`
 

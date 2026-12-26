@@ -6,6 +6,19 @@ Los documentos que llegan por WhatsApp y su lectura con IA, las sugerencias de o
 
 ## Documentos recibidos
 
+**La vida de un documento:**
+
+```mermaid
+flowchart TD
+  A["Llega por WhatsApp una foto, un PDF, un Word o un Excel"] --> B["La IA lo lee"]
+  B -->|"Reconoce el formulario"| C["Propuesta para revisar"]
+  B -->|"No lo reconoce"| D["Sin clasificar"]
+  B -->|"Es seguro, y así se eligió"| E["Se carga solo"]
+  C -->|"Una persona confirma"| F["Se guarda como respuesta"]
+  D -->|"Se elige el formulario"| F
+  C -->|"Se descarta"| G["Descartado: se puede volver a abrir"]
+```
+
 - Un documento (foto, PDF, Word o Excel) llega por WhatsApp por `IStructuredDocumentSink`; la bandeja `documents` lo lista con filtros en el cuerpo y abre el original privado (`forms:document`).
 - Estados: `Received`, `Proposed`, `Unclassified`, `Confirmed`, `AutoLoaded` y `Discarded`. Cuando la lectura no sale, la fila dice el motivo (`FormDocumentUnreadReason`).
 - La lectura se configura en el borrador del formulario y publicar la sella; la hacen los mensajes `ReadFormDocument` y `ExtractFormDocument` en la cola `forms` ([ADR 0056](../decisions/0056-lectura-de-documentos-con-ia.md)).

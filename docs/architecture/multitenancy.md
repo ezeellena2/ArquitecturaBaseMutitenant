@@ -1,6 +1,20 @@
 # Organizaciones y aislamiento
 
-> Complementa a [`backend.md`](backend.md). Un cambio que toca el modelo de accesos o el aislamiento requiere un ADR; un cambio técnico, como la CSP o la caché, no lo necesita y se actualiza junto con el código. Rehecho el 2026-09-27 con la definición del usuario (ADR 0030).
+Una persona tiene una sola cuenta y la usa de dos formas que no se mezclan: como persona y como empresa. Todas las organizaciones comparten la base, y cada una ve solo lo suyo.
+
+## Quién ve qué
+
+```mermaid
+flowchart TD
+  A["Una persona, una sola cuenta"] --> B["Entra como persona"]
+  A --> C["Entra como empresa"]
+  B --> D["Su espacio personal"]
+  C --> E["La organización que eligió, según su rol"]
+  D --> F["La base devuelve solo lo de ese espacio"]
+  E --> G["La base devuelve solo lo de esa organización"]
+```
+
+**Por ejemplo:** alguien trabaja en la Empresa A y además es cliente de la Empresa B. Tiene **una** cuenta. Como **empresa** ve lo de la Empresa A según su rol. Como **persona** ve lo que le pidió a la Empresa B. Si abre la dirección de algo que no es suyo, recibe un 404, como si no existiera.
 
 ## 1. Qué es, en simple
 
@@ -34,7 +48,6 @@ Dentro de una organización, los usuarios se diferencian **solo por rol**: el **
 - **Al ingresar se elige el acceso, con dos puertas:** "Ingresá" (`/login`, como persona) e "Ingresá como empresa" (`/login/empresa`). No se vuelve "al último lado": se entra al de la puerta elegida. Las páginas públicas llevan a la puerta de personas; la portada ofrece las dos. Por la puerta de empresas, con una sola organización entra directo; con varias, a la última que usó dentro del lado empresa. Si hay varias membresías activas y nunca usó una organización en el lado empresa, se elige la membresía activa con `JoinedAtUtc` más antiguo; un empate se resuelve por nombre de organización. Sin ninguna, ve el estado sin empresa del tablero: ve el enlace "Registrá tu empresa" (`/registro/empresa`). Si su única membresía está de baja, ve "Estás de baja en esta organización." (`Tenancy.Member.Inactive`), con "Ingresá como persona". Con otra membresía activa, entra a esa.
 - **Cambiar de acceso** (de paciente a médico) no pide ingresar de nuevo: el menú de la cuenta muestra «Perfiles», con Personal («Tu perfil personal») y cada organización de la que es miembro, con su rol. El activo lleva ✓ y las suspendidas aparecen con «Suspendida» y no se pueden elegir. La lista es la misma en los dos lados. Elegir otro perfil cambia de lado o de organización. Por dentro, son tokens nuevos del otro acceso.
 - **Lo que ve cada acceso no se mezcla:** el espacio personal **no muestra organizaciones** (la lista «Perfiles» del menú de la cuenta es de la cuenta, no del lado), y la empresa no ve lo personal.
-- **Ejemplo:** alguien trabaja en la Empresa A y además es cliente de la Empresa B. Tiene **una** cuenta. Como **empresa** ve lo de la Empresa A según su rol. Como **persona** ve lo que le pidió a la Empresa B.
 
 ### 3.1 Métodos de ingreso: la cuenta no depende de un solo correo
 
@@ -98,6 +111,8 @@ Todo dato nuevo se clasifica **antes** de escribir su entidad:
 - **Después, opcional:** dominio propio de una empresa (`www.empresa-a.com.ar`), que es la misma resolución por host, con una tabla de dominios verificados.
 
 ## 6. Decisiones
+
+El modelo es el que definió el usuario el 2026-09-27 (ADR 0030). Un cambio que toca los accesos o el aislamiento requiere un ADR. Un cambio técnico, como la CSP o la caché, no: se actualiza junto con el código.
 
 | Decisión | Valor |
 |---|---|

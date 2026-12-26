@@ -1,6 +1,6 @@
 # Módulos y suscripciones
 
-**Diseño aprobado de producto · implementación pendiente.** Hoy Plataforma puede prender un módulo por organización y ponerle fecha de fin, y el sistema combina las distintas vías por las que un módulo está prendido. La organización todavía no tiene dónde verlo ni cómo pedirlo. Todo lo que sigue corresponde a la [etapa MS](../plans/modulos-y-suscripciones/plan.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
+Un módulo es una parte del sistema que se prende por organización, como Formularios, WhatsApp o el Asistente. **Hoy lo prende Plataforma**, con o sin fecha de fin, y la organización no tiene dónde verlo ni cómo pedirlo. Verlo, pedirlo, probarlo y pagarlo desde la aplicación tiene el diseño aprobado y **todavía no está programado**: es la [etapa MS](../plans/modulos-y-suscripciones/plan.md), y es lo que describe esta página. Qué se puede comprobar hoy y qué no está en [operación y pruebas](modulos-operacion.md). Va en cinco entregas:
 
 | Entrega | Qué suma |
 | --- | --- |
@@ -10,7 +10,17 @@
 | 4 · Mercado Pago | Suscribirse, cambiar la tarjeta y darse de baja. Con plata real, recién cuando Plataforma pueda facturar |
 | 5 · Exportar y borrar | Llevarse los datos de un módulo apagado. Hasta entonces no se borra nada |
 
-**Diseño de las listas.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con la etapa MS. Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago.
+## Qué pasa hoy cuando se prende un módulo
+
+```mermaid
+flowchart TD
+  A["Plataforma lo prende y escribe el motivo"] --> B["Aparece en el menú de esa organización"]
+  B --> C["Lo usa quien tiene un rol que lo permite"]
+  C --> D["Plataforma lo apaga, o llega la fecha de fin"]
+  D --> E["Deja de verse, y sus datos se conservan"]
+```
+
+**Por ejemplo:** Plataforma le prende Formularios a Grupo Delta como prueba, con fecha de fin. Al terminar ese día, el módulo sale del menú y sus rutas responden 404. Si después lo vuelve a prender, los formularios y los permisos de cada rol siguen ahí.
 
 ## Qué ve cada persona
 
@@ -135,6 +145,10 @@ Los 18 ejemplos incluyen variantes de pedido y vigencia. Las seis plantillas de 
 Una organización tiene un plan de 500 respuestas diarias, una excepción de 800 y un máximo de 2.000. Al terminar la excepción, la consulta «¿Cuántas respuestas podemos registrar por día?» devuelve 500. Si Plataforma reduce el máximo a 350, pasan a regir 350. Se conservan los registros anteriores.
 
 La lectura segura excluye referencias financieras, medios de pago, motivos internos y archivos. Una proyección agregada tampoco puede revelarlos mediante filtros. Una credencial revocada pierde descubrimiento y ejecución. Un documento externo o una respuesta de otro MCP no concede derechos comerciales.
+
+## Diseño aprobado
+
+**Diseño de las listas.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con la etapa MS. Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago.
 
 ## Carpetas
 

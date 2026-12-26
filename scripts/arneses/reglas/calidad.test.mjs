@@ -155,6 +155,15 @@ test('el formato distingue fichas, índices, planes, documentos vivos y tareas d
   assert.match(avisos.at(-1).real,/60/);
 });
 
+test('el dibujo de una ficha no cuenta como renglones ni como un cambio de la regla', async t=>{
+  const {dir,escribir,commit} = await entorno(t);
+  const larga = ficha+'\ntexto'.repeat(60-ficha.split('\n').length);
+  await escribir(regla,larga); await commit();
+  const dibujo = '**Qué pasa al guardar:**\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\n';
+  await escribir(regla,larga.replace('## Cómo se hace',dibujo+'## Cómo se hace'));
+  assert.deepEqual(await controlar(dir),[]);
+});
+
 test('los enlaces nuevos se resuelven en el índice o commit, con anclas, espacios y bloques de ejemplo',async t=>{
   const {dir,escribir,commit,run} = await entorno(t);
   const destino = 'docs/guides/otra guía.md';

@@ -15,6 +15,19 @@ La mecánica (el puerto, el registro, las piezas de IA, la tarjeta y la batería
 
 ## Pasos
 
+**Cómo se suma una acción:**
+
+```mermaid
+flowchart TD
+  A["Querés que la IA prepare un cambio"] -->|"No hay pantalla ni ruta"| B["No es una acción"]
+  A -->|"Crea, edita o elimina"| C["La declarás en la fuente del área"]
+  C --> D["Resolvés y validás, sin guardar"]
+  D --> E["Sumás los textos y el adaptador de la pantalla"]
+  E --> F["Escribís sus casos y su escenario"]
+  F --> G["Se califica con un modelo real, con visto bueno"]
+  G --> H["Se ofrece en el despliegue siguiente"]
+```
+
 1. **Declarala en la fuente del área.**
    - **Dónde:** `Application/Services/<Área>/<Área>ActionSource.cs`, o la carpeta del área en su módulo. Implementa `IAssistantActionSource`, y sus `Definitions` son estáticas.
    - **Por cada acción:**

@@ -2,6 +2,18 @@
 
 **Regla:** Redis es la caché compartida de datos de la aplicación ([ADR 0052](../decisions/0052-cache-compartida-redis.md)). Las lecturas cacheadas pasan por `SharedCache` desde el inventario cerrado. Para datos sensibles la clave incluye las **generaciones** de sus etiquetas. Para los datos comunes enumerados abajo se invalida la clave al confirmar. El mismo commit que cambia los datos avanza esas generaciones, incluso cuando una migración debe hacerlo por SQL.
 
+**Cómo se lee un dato de la caché y qué pasa cuando cambia:**
+
+```mermaid
+flowchart TD
+  A["Se pide un dato que se guarda en la caché"] --> B["¿Hay una copia que todavía sirva?"]
+  B -->|"Sí"| C["Se entrega la copia"]
+  B -->|"No, o Redis no responde"| D["Se lee de la base y se intenta guardar la copia"]
+  E["Alguien cambia ese dato"] --> F["El mismo guardado lo marca como cambiado"]
+  F -->|"Ya confirmado"| G["La copia vieja se borra o se deja de usar"]
+  G -->|"Si Redis falla justo ahí"| H["Un dato común puede verse viejo hasta que vence"]
+```
+
 ## Cómo se hace
 1. **La entrada:** `new CacheEntry(CacheKeys.Platform("settings"), [CacheTags.PlatformConfiguration], TimeSpan.FromMinutes(5))`. La clave lógica sale de `CacheKeys` (`t:`, `s:`, `u:`, `p:`) y las etiquetas, de `CacheTags`. Las de membresías, roles, asignaciones y empresas son por organización, nunca por persona.
 2. **La lectura:** `cache.GetOrLoadAsync(entry, estado, static (services, estado, ct) => …, ct)`. La carga corre en un scope propio, sin el tracker ni la transacción de quien llama. Con una clave privada (`t:`), primero se verifica que el pedido esté en esa organización.

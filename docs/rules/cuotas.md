@@ -2,6 +2,19 @@
 
 **Regla:** las rutas de `/api` cuentan en las **cuotas generales compartidas** que les corresponden. El perfil específico se suma en `/api` y también puede aplicarse fuera, por ejemplo en `/mcp`. Los perfiles de `RateLimitProfile` se configuran en Plataforma con versión y motivo. Un rechazo devuelve 429 con `retryAfter` y `Retry-After`. El código por defecto es `Security.RateLimit.Exceeded` y una ruta puede conservar el suyo.
 
+**Qué pasa con un pedido a `/api` según los límites:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] --> B["Se cuentan la IP, la persona y el límite de la ruta"]
+  B -->|"Alguno está lleno"| R["Responde 429 y dice cuánto esperar"]
+  B -->|"Hay lugar"| C["Se comprueba la organización y la membresía"]
+  C -->|"No tiene organización"| E
+  C -->|"Tiene organización"| D["¿Queda lugar en el cupo de la organización?"]
+  D -->|"No"| R
+  D -->|"Sí"| E["El pedido sigue"]
+```
+
 ## Cómo se hace
 1. **Perfiles generales.** `RateLimitMiddleware` corre después de autenticar, en dos tramos: la IP y la identidad firmada antes de resolver la organización o el sitio público, y la organización después de validar la membresía, así un ex-miembro no gasta la cuota de su ex-organización. Cuenta:
    - la IP real (`ip`, o `publicIp` en una ruta `[PublicSite]`);

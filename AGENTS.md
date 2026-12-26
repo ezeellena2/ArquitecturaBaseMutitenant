@@ -44,7 +44,7 @@ Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/
 | configurar Google, Gmail o WhatsApp, o cargar secretos | [configuracion](docs/despliegue/README.md) (nunca un secreto en el repo) |
 | poner un tope, un plazo, un cupo o un valor por defecto de negocio | [reglas de negocio en pantalla](docs/despliegue/en-pantalla.md) (nunca fijo en el código ni en `appsettings`) |
 | escribir tests | [tests](docs/rules/tests.md) |
-| crear un servicio, un helper, un puerto o un controller | [capas-y-flujo](docs/rules/capas-y-flujo.md) (la lista cerrada de sufijos de los helpers) |
+| crear una clase: un servicio, un helper, un puerto, un controller u otra | [capas-y-flujo](docs/rules/capas-y-flujo.md) (la lista cerrada de sufijos de los helpers y el resumen que lleva arriba cada archivo) |
 | copiar un bloque o repetir una lógica que ya existe | [duplicacion](docs/rules/duplicacion.md) (las piezas compartidas y la línea base de copias, que solo baja) |
 | empezar una funcionalidad, integración, módulo o traspaso | usá [nuevo-desarrollo](.agents/skills/nuevo-desarrollo/SKILL.md) (spec, matriz de permisos, Asistente, reportes y MCP, pruebas y ficha funcional) y, para un área, [agregar-un-area](docs/guides/agregar-un-area.md) |
 | que la IA cree, edite, elimine, arme reportes o se exponga por MCP | [agregar-una-accion-al-asistente](docs/guides/agregar-una-accion-al-asistente.md) ([ADR 0068](docs/decisions/0068-acciones-del-asistente.md), [ADR 0074](docs/decisions/0074-ia-integral-reportes-y-mcp.md)), skill [`/arquitectura-ia`](.agents/skills/arquitectura-ia/SKILL.md) |

@@ -2,6 +2,18 @@
 
 **Regla:** toda entidad que se edita desde una pantalla lleva **versión**. Si dos personas la editan a la vez, la segunda que guarda recibe 409 `General.ConcurrencyConflict` y **no pisa** los cambios de la primera.
 
+**Qué pasa cuando dos personas editan lo mismo:**
+
+```mermaid
+flowchart TD
+  A["Dos personas abren la misma ficha"] --> B["La primera guarda: la ficha cambia de versión"]
+  B --> C["La segunda guarda con la versión vieja"]
+  C --> D["409: no pisa lo que guardó la primera"]
+  D --> E["La pantalla avisa que otra persona la cambió"]
+  E -->|"Ver lo nuevo"| F["Trae lo guardado; si había cambios, confirma"]
+  E -->|"Seguir editando"| G["Conserva lo que escribió en el formulario"]
+```
+
 ## Cómo se hace
 1. **La entidad** implementa `IVersioned` (`uint Version { get; }`). La convención de EF la mapea a la columna de sistema `xmin` de PostgreSQL con `IsRowVersion()`: no hace falta una columna nueva.
 2. **La lectura:** el `*Response` de la ficha trae `version`.

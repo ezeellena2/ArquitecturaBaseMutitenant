@@ -2,6 +2,20 @@
 
 La instalación vive en un **dominio principal**, donde están el ingreso, las cuentas, las organizaciones y Plataforma. Cada organización que publica su página tiene además un subdominio, `<slug>.<dominio>`, que sirve solo lo público. El front y la Api comparten el origen en cada host, sin CORS, y delante puede haber un proxy o una CDN. Esta página dice qué tiene que cumplir cada pieza.
 
+## Un dominio, dos entradas
+
+```mermaid
+flowchart TD
+  A["Alguien abre una dirección"] --> B["Dominio principal"]
+  A --> C["Subdominio de una organización"]
+  B --> D["Ingreso, cuentas, organizaciones y Plataforma"]
+  C --> E["Solo la página pública de esa organización"]
+  D --> F["La misma Api y el mismo front"]
+  E --> F
+```
+
+**Por ejemplo:** en tu PC, `https://localtest.me:5174` es el dominio principal y `https://acme.localtest.me:5174` es la página pública de `acme`. Entrar por el subdominio no da acceso a esa organización: eso sale de la sesión.
+
 ## El dominio principal
 
 El dominio principal es el de `Authentication:Issuer` ([Identidad y certificados](identidad-y-certificados.md)). De ahí salen:

@@ -8,6 +8,7 @@ import { esControlador } from './http.mjs';
 import { revisarPlantillas } from './modulos.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
+import { revisarResumen } from './resumen.mjs';
 
 function esFuente(archivo) {
   return /^(?:src|tests)\/.*\.cs$/.test(archivo) && !/\/(?:Migrations|bin|obj)\//.test(archivo);
@@ -145,7 +146,8 @@ export async function controlar(raiz, revisiones = ['--cached']) {
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
     if (ruta && (esFuente(ruta) || esConfiguracion(ruta)) && filas.length) {
       const catalogo = ruta.startsWith('src/') && esFuente(ruta) ? await codigos(filas.filter(l => l.startsWith('+')).join('\n')) : undefined;
-      salida.push(...revisarArchivo(ruta,version('+'),parche,catalogo,copias));
+      salida.push(...revisarArchivo(ruta,version('+'),parche,catalogo,copias),
+        ...revisarResumen(ruta,version('+'),anterior !== ruta));
     }
   }
   return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos));
