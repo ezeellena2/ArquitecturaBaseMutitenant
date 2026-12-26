@@ -6,8 +6,9 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 | Parte | Qué contiene |
 |---|---|
-| Esta página | el ícono en cada pantalla, Plataforma, el control automático, datos, pasos y el cuadro de qué funciona hoy |
-| [Cómo declara un área lo suyo](spec-parte-declaracion.md) | el contrato que usan los demás desarrollos |
+| Esta página | qué se construye, Plataforma, el control automático, el contrato, los datos, los pasos y el cuadro de qué funciona hoy |
+| [Cómo declara un área lo suyo](spec-parte-declaracion.md) | el contrato que usan los demás desarrollos, y qué prueba falla si les falta algo |
+| [El ícono en cada pantalla](spec-parte-icono.md) | dónde está, qué viaja, cómo lo relee el servidor y dónde no va |
 | [Ver el catálogo y el MCP](spec-parte-catalogo.md) | las dos pantallas que pidió Ezequiel y lo que le falta a MCP para guardar |
 | [Hacer con un botón](spec-parte-acciones.md) | qué se confirma en el chat y qué en la pantalla, las acciones de hoy clasificadas y cuánto cuesta probarlas |
 | [WhatsApp del empleado](spec-parte-whatsapp.md) | quién puede preguntar, cómo se permite, quién paga, la empresa, qué se ve en Internos y el botón |
@@ -45,40 +46,9 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 ## El ícono en cada pantalla
 
-**Dónde está.** En la compu, en la barra de arriba, antes de la campana, con su nombre. En el teléfono, en la barra de la pantalla, a la derecha. Abre un panel: al costado desde 1280 px, encima del contenido por debajo de ese ancho y a pantalla completa en el teléfono. Al costado, el segundo menú se pliega y, por debajo de 1440, también el primero: las pantallas se acomodan por el ancho de la ventana y no por el que les queda, así que nunca reciben menos de 800 px. Al cerrar, los menús vuelven como estaban. La pantalla de atrás queda como estaba, con lo escrito y el desplazamiento. `Esc` y «Volver» lo cierran y el foco vuelve al ícono.
+Está en todas las pantallas con sesión de los tres accesos, y abre un panel con la misma conversación del Inicio. Dice dónde está parada la persona («Estás en Roles · Vendedores») y ella lo puede quitar.
 
-**Qué muestra al abrir.** «Estás en Roles · Vendedores», con una ✕ para quitar la referencia; hasta tres preguntas sugeridas de esa pantalla; «Qué podés pedirme»; y la caja de escribir, con audio donde ya hay. Abrirlo no gasta. Es la misma conversación del Inicio: se puede seguir allá.
-
-**Qué viaja.** Con cada mensaje va `context`: la clave de la pantalla y, si es la ficha de algo, el tipo y el identificador. Suma dos avisos de sí o no, hay un filtro puesto y hay cambios sin guardar, que salen de piezas compartidas (`useFilters` y `unsavedWork`) y no de cada página. Con ellos aclara «Conté todos, sin tu filtro» o «Es lo guardado, sin lo que estás cambiando». **Nunca** viajan el nombre, lo que se ve, lo escrito, cuál es el filtro, el HTML ni una captura.
-
-**Cómo lo relee el servidor.** Al empezar el turno:
-
-1. Busca la pantalla en el catálogo. Tiene que ser del acceso de quien pregunta, con su permiso y su módulo prendido.
-2. Si hay registro, corre la lectura que esa pantalla declaró, por el mismo camino que una herramienta: con los permisos de ese momento, en solo lectura y dejando anotadas las personas que nombra.
-3. Le pasa al modelo el resultado y los títulos de ayuda de esa pantalla, como dato y nunca como instrucción.
-
-| Si… | Pasa |
-|---|---|
-| el registro no existe, es de otra organización o ya no tiene permiso | el turno sigue sin él y se contesta «Ya no puedo ver eso». No se dice cuál de las tres fue |
-| la pantalla no existe en esta versión, o es de otro acceso | se contesta sin referencia, y el mensaje no la muestra. No se dice cuál de las dos fue |
-| el tipo no es el de la pantalla | 400 `Assistant.Context.Invalid` |
-| la persona cambia de pantalla con el panel abierto | la conversación sigue, y el mensaje siguiente lleva la pantalla nueva |
-| cambia de organización o de acceso, o cierra la sesión | el panel se cierra y no deja nada a la vista |
-
-**De dónde salió la respuesta.** Debajo va hasta tres «Ver…» a las pantallas de las lecturas que se usaron. Los arma el servidor.
-
-**En qué pantallas va.** En todas las privadas de Organización, Personal y Plataforma. **No va** en:
-
-| Pantalla | Motivo |
-|---|---|
-| Ingreso, registro, invitación, recuperación, legales y página pública | no hay sesión, y el Asistente exige una cuenta |
-| Aceptar términos y cuenta en baja | el Asistente pide los documentos aceptados y una cuenta activa |
-| Inicio y la sección Asistente del teléfono | el chat ya está ahí. En el Inicio el ícono lleva a la caja |
-| Páginas de error e impresión | no hay una pantalla de la que hablar |
-
-En las pantallas con claves (credenciales, métodos de ingreso, configuración de la IA) va sin registro: explica, y ninguna lectura devuelve un secreto. Con un diálogo abierto, el ícono queda atrás.
-
-**Fichas que ya se pueden releer:** rol, formulario y respuesta. Para que ande en las demás se suman lecturas por identificador: `org_user@1`, `org_company@1`, `platform_organization@1` y `platform_account@1`. Con las que le [faltan a MCP para guardar](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) entran también catálogos, asistentes y equipos de WhatsApp. Donde falte la lectura, el ícono sabe la pantalla y no el registro. Difusiones, números, plantillas y plazos de conservación no tienen ninguna: van en una tarea propia, después del trabajo 12. Con ella una organización puede preguntar «¿por qué no salió mi difusión?» y «¿cuándo se borran mis chats?».
+Con cada mensaje viaja la clave de la pantalla y el identificador de lo que se está viendo, nunca lo que se ve. El servidor lo vuelve a leer con los permisos de ese momento. **Las páginas no se tocan:** todo sale de la dirección. El detalle, y las pantallas donde no va, están en [su parte](spec-parte-icono.md).
 
 ## Ver el catálogo y el MCP
 
@@ -87,7 +57,7 @@ Dos pantallas, con su detalle en [su parte](spec-parte-catalogo.md):
 - **«Qué podés pedirme»:** todo lo que se le puede preguntar y pedir a la IA, por área, con un ejemplo y por dónde anda. Cada persona ve lo suyo; el operador, todo, con lo apagado y por qué.
 - **«Conectar por MCP»:** la dirección, la configuración lista para pegar, qué herramientas ve cada credencial y una prueba de conexión.
 
-Y las ocho consultas que faltan para que las [17 herramientas que guardan](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) anden solas: hoy andan siete.
+Y las consultas que faltan para que las [17 herramientas que guardan](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) anden solas: hoy andan siete.
 
 ## Plataforma
 
@@ -107,7 +77,8 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 4. **Una acción que edita o quita** tiene una lectura, por sus mismos canales, que devuelve el `id` y la `version` de lo que cambia.
 5. **Una función inventada** en el proyecto de pruebas aparece en los canales que declara, desaparece al apagar su módulo y nunca exige tocar el motor. Con una personal, `tools/list` no la muestra y `tools/call` la rechaza.
 6. **La batería de preguntas:** cada área carga las suyas y se hacen por los tres canales con el modelo simulado, y otra vez sin el permiso.
-7. **En el front,** una ruta privada que no es de ninguna pantalla declarada falla, salvo la lista de arriba. Las páginas no se editan: la pantalla y el registro salen de la dirección.
+7. **Una dirección privada nueva** que no es de ninguna pantalla declarada falla, salvo [las que van sin ícono](spec-parte-icono.md#en-qué-pantallas-va). Se compara con `frontend-routes.json`, la lista de direcciones que el front ya mantiene.
+8. **La matriz la escribe el build,** en `docs/contracts/assistant-capabilities.json`, y GitHub la compara: un cambio de canal se ve en el PR.
 
 ## Pantallas ✓
 
@@ -149,7 +120,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 - El evento `tool` suma `label`, el texto en el idioma de quien pregunta. `labelKey` se sigue mandando un despliegue más.
 - **La prueba de conexión no suma rutas:** la pantalla llama a `/mcp` con el secreto que tiene a la vista.
 - **Errores nuevos:** `Assistant.Context.Invalid` (400). Los demás son los de hoy.
-- **Contratos generados:** `assistant-screens.json`, con las claves de pantalla, sus tipos y sus rutas. `assistant-actions.json` suma `confirmIn` y `channels`, y `screen` pasa a ser la clave declarada.
+- **Contratos que escribe el build,** como hoy `assistant-actions.json`: `assistant-screens.json`, con las claves de pantalla, sus tipos y sus rutas, y `assistant-capabilities.json`, con cada lectura, reporte y acción, sus canales, su permiso y el motivo de lo que no sale. `assistant-actions.json` suma `confirmIn`, y `screen` pasa a ser la clave declarada.
 - Los listados de capacidades no se paginan: salen del código y son menos de 500. Si se pasan, la prueba falla y se pagina.
 - **Cuotas:** una pregunta desde el ícono es una consulta más del cupo diario. Los catálogos no gastan IA.
 

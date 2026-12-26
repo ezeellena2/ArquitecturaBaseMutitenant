@@ -147,7 +147,8 @@ El usuario aprobó ver y pedir como primera entrega, sin precio ni cobro. No esp
 - **D7 suma WhatsApp y el botón.** El Asistente y el WhatsApp del empleado consultan igual. Pedir un módulo se confirma con un botón en la conversación, según la [0068](0068-acciones-del-asistente.md). Por MCP solo se consulta: un pedido compromete a la organización y lo confirma una persona. Contratar, probar, pagar, dar de baja, exportar y administrar siguen en la pantalla.
 - **Dos permisos en lugar de uno.** «Ver módulos» consulta y «Administrar módulos» lo incluye, pide y cancela. De entrada los tiene el Dueño. Así, preguntar hasta cuándo se tiene algo no obliga a poder pedirlo.
 - **Se puede volver a pedir antes de que venza,** para que no haya un corte en el medio.
-- **Se avisa el final:** un correo una semana antes y otro ese día, desde la segunda entrega.
+- **Se avisa el final:** un correo una semana antes y otro ese día, o cuando lo apaga Plataforma antes de su fecha. Desde la segunda entrega.
+- **«Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que prendió un pedido aprobado.** Hoy la ficha solo edita la fila de Plataforma: el módulo seguiría prendido después de apagarlo, y una fecha mal puesta no se podría corregir.
 - **`Approved` se escribe desde la primera entrega** y no recién con el cobro (§8): todas las copias ya lo leen.
 - **Sin recorridos periódicos** (§3 y §5). Conciliar, avisar y borrar se agendan por mensaje cuando nace el hecho, como pide la [0083](0083-transporte-rabbitmq.md). Reemplaza «otro trabajo concilia cada tanto».
 - **Un aviso del proveedor es único por modo, cuenta y evento,** no solo por proveedor y evento: así un aviso de Prueba nunca tapa a uno Real.

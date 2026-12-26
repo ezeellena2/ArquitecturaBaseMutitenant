@@ -38,7 +38,8 @@ En Configuración › Integraciones, con `integrations.manage`. Hoy la direcció
 
 ## Lo que le falta a MCP para guardar
 
-De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y casi todas la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman ocho lecturas, con el permiso de su pantalla y para todos los canales:
+De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y casi todas la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman nueve lecturas, con el permiso de su pantalla y para todos los canales. Las dos últimas no son para guardar por MCP: completan lo que una organización pregunta de lo suyo.
+
 
 | Lectura | Le sirve a |
 |---|---|
@@ -49,7 +50,8 @@ De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el id
 | `org_whatsapp_teams@1` | `whatsappteams.assistant.edit` |
 | `org_whatsapp_attention@1` | `whatsappattention.edit` |
 | `org_whatsapp_unanswered_topics@1` | `unansweredtopics.dismiss` |
-| `org_form_documents@1` | no guarda por MCP. Les sirve a las tres acciones de documentos en el chat, y contesta «¿ya leyeron mi documento?» |
+| `org_form_documents@1` | las tres acciones de documentos en el chat, y «¿ya leyeron mi documento?» |
+| `org_whatsapp_settings@1` | «¿cuándo se borran mis chats?», con `settings.read` |
 
 De paso, el Asistente encuentra «el catálogo Repuestos» sin adivinar y contesta «¿qué preguntas quedaron sin respuesta?».
 

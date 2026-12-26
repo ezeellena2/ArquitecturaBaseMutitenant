@@ -4,12 +4,12 @@
 
 ## Forma de trabajo
 
-Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del back primero y el del front después. La revisión, los arreglos y el cierre siguen [conducir una etapa](../../../../guides/conducir-una-etapa.md). **(R)** marca lo que lleva revisión adversarial.
+Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del back primero y el del front después. El cierre sigue [conducir una etapa](../../../../guides/conducir-una-etapa.md). **(R)** marca lo que lleva revisión adversarial.
 
 | Entrega | Qué se puede hacer al terminar | Después de |
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | K1 y Carpetas |
-| **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP, que MCP complete solo las 17 que guarda y que nadie se olvide de un canal | E1a |
+| **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta desde su teléfono | E1a |
 | **E3 · Hacer con un botón** | «invitá a Ana», en la app y por WhatsApp | E1a; su parte de WhatsApp, E2 |
 | **E4 · Plataforma completa** | reportes del operador y cambios preparados | E1a; los cambios, H1 |
@@ -22,11 +22,11 @@ E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez en chats distintos
 - Qué dejó Carpetas: `AnyOfPermissions`, el parámetro de sí o no, `McpHelpTool`, `HelpArticleMetadata.IsVisibleTo`, cuatro lecturas y siete acciones.
 - Qué dejó K1 en `McpToolEndpoint` y `WhatsAppInboundService`.
 - Dónde quedaron la campana y las herramientas en `Topbar.tsx` y `AppBar.tsx`.
-- Los tableros de la entrega, aprobados.
+- Los tableros, aprobados.
 
 ## Contrato
 
-Las rutas, los campos y los errores están en [la spec](spec.md#contrato-); la declaración, en [su parte](spec-parte-declaracion.md). Se programan primero, en A1, A3 y A4, y se regeneran `openapi.json`, `assistant-actions.json` y `assistant-screens.json`. Con eso arranca el front.
+Las rutas, los campos y los errores están en [la spec](spec.md#contrato-); la declaración, en [su parte](spec-parte-declaracion.md). Se programan primero, en A1, A3 y A4: el build deja los contratos generados y con eso arranca el front.
 
 ## Back
 
@@ -40,7 +40,7 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 |---|---|---|---|
 | **A1 · El contrato** (R) | `CapabilityExposure`, `CapabilityChannel`, `CapabilityScreen` y `CapabilitySubject` en `Application/Models/Capabilities/`. `ReadCapability`, `ReportDatasetDefinition` y `AssistantActionDefinition` suman `Exposure`, `Routes` y `Screen`; la acción, `ConfirmIn` y `AssistantActionRequirement.Self`. Se completan las fuentes de hoy. El canal se sella en el turno y viaja en `ExecutionActor`, porque cada herramienta corre en un alcance propio; `CapabilityInvoker` lo aplica. `McpCapabilityCatalog` publica por `Exposure` y no por `Access.Business`. Un permiso de empresa filtra siempre por empresa: hoy `SemanticReportExecutor` solo mira que la empresa pedida sea de la organización | `CapabilityDeclarationTests` (ArchitectureTests) y `CapabilityInvokerTests`, nuevas: un canal excluido no lista ni ejecuta, tampoco desde el alcance de la herramienta; una empresa sin permiso no suma | K0 |
 | **A2 · Textos por área** | `Texts` en cada fuente. Salen `Tool.*` de `Assistant.resx` y `Read.*` de `McpTexts.resx`. `AssistantToolCatalog`, `AssistantCapabilityTool` y `McpCapabilityCatalog` los piden a la fuente. Los ejemplos arrancan de los de `catalogo.mjs`. El evento `tool` suma `label` | `ResourceParityTests`; `McpDocumentationTests` busca en todas las fichas; una fuente de prueba en `TestFeatures/` aparece sin tocar el motor | A1 |
-| **A3 · Pantallas** | `AssistantScreen` e `IAssistantScreenSource` en el núcleo; una `<Área>ScreenSource` por área y módulo, con las rutas de hoy. `AssistantScreenCatalog` en el módulo: busca por acceso y dirección, y gana la escrita entera. `assistant-screens.json` lo escribe un generador como `Api/OpenApi/AssistantActionContractWriter.cs`. El sufijo `ScreenSource` va a [capas y flujo](../../../../rules/capas-y-flujo.md) | `CapabilityDeclarationTests`: el registro usa una lectura que existe, con el permiso de la pantalla y sin otro dato obligatorio; cada pantalla tiene textos | A1 |
+| **A3 · Pantallas** | `AssistantScreen` e `IAssistantScreenSource` en el núcleo; una `<Área>ScreenSource` por área y módulo, con las rutas de hoy. `AssistantScreenCatalog` en el módulo: busca por acceso y dirección, y gana la escrita entera. `assistant-screens.json` y `assistant-capabilities.json` los escribe el build como `assistant-actions.json`, y se comparan igual (`Program.cs`, el `.csproj`, `ci.yml` y `scripts/tocado.mjs`) | `CapabilityDeclarationTests`: cada dirección privada de `frontend-routes.json` es de una pantalla o está en la lista sin ícono, con su motivo; el registro usa una lectura que existe, con el permiso de la pantalla y sin otro dato obligatorio; cada pantalla tiene textos | A1 |
 | **A4 · El contexto** (R) | `Context` en `SendAssistantMessageRequest`. Columnas `ContextJson` y `SubjectMemberIds`, con su migración y las dos consultas de columnas fijas (`TenantAssistantTurnStore.cs`, `PlatformAssistantTurnStore.cs`). `AssistantScreenContextResolver` corre la lectura declarada por el camino de una herramienta, así las personas quedan anotadas, y completa página y tamaño. Versión 6 en `AssistantTurnWork`, con `Assistant:Context:WritesEnabled` apagado y `context` en el estado del chat; las comparaciones exactas con la 5 miran lo sellado. La respuesta guarda sus fuentes y qué consultas usó | `AssistantContextTests` (Api.IntegrationTests): dos organizaciones, permiso quitado entre preguntar y contestar, identificador ajeno, tipo que no es, pantalla desconocida y de otro acceso; con el interruptor apagado no escribe 6; una copia 5 no lo contesta; un turno fallido se cierra en cada acceso; la baja de una cuenta y de una invitación | A3 |
 | **A5 · Lo que ve el modelo** (R) | Cada fuente devuelve su `CapabilityAssistantProjection`, con las personas y los textos con que se las nombró. `AssistantToolDataBuilder` queda solo para `AssistantQuickService`. Personas e invitaciones suman correo y roles; auditoría, qué registro cambió y sus filtros; `my_organizations`, si es miembro o invitado; `platform_organizations`, desde cuándo espera; todas, `partial`. Lecturas nuevas: `org_user@1`, `org_company@1`, `org_assistant_usage@1`, `platform_organization@1` y `platform_account@1`, con el servicio de su ficha | `AssistantSnapshotPrivacyTests`: después de una baja, la conversación y su exportación no la nombran; ninguna proyección lleva teléfono ni identificación; las preguntas 1, 3, 4 y 9 | A1 |
 
@@ -52,7 +52,7 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 | **B2 · Los catálogos** | `GET …/capabilities` en los tres controllers del Asistente, `assistant_catalog@1`, `GET /api/platform/assistant/catalog` y `GET /api/organization/integrations/tools`. Un `AssistantCapabilityCatalogBuilder`, sin llamar a la IA y con una sola lectura de permisos. El motivo de lo apagado sale de `AssistantActionQualifications`, del módulo y de `Exposure`. `ForDiscoveryAsync` acepta la credencial elegida. `IntegrationCredentialActivityService` anota el uso una vez por minuto, no por hora | `AssistantCapabilitiesEndpointTests` e `IntegrationToolsEndpointTests`: con y sin permiso, módulo apagado, `all` sin su permiso da 403; una acción sin calificar sale apagada y con su motivo; nada de otro acceso; una credencial ve lo mismo que en `tools/list`, y una de otra organización da 404 | A2, A3 |
 | **B3 · Cuando no se puede** | `CapabilityInvoker` completa `companyId` si hay una sola empresa posible y, si hay varias, devuelve `Capability.CompanyRequired` con ellas. `Choices` en la proyección, guardadas con la respuesta. Los textos fijos de [canales](spec-parte-canales.md#qué-contesta-cada-canal-cuando-no-puede) | `CapabilityInvokerTests`: ninguna, una, dos y una ajena; la pregunta 6 | A1 |
 | **B4 · El control** | `McpWriteCoverage.tsv` se reparte en `CapabilityCoverage/<área>.tsv`. `CapabilityCoverageTests` suma los `GET` y las rutas de Plataforma, con la lista de partida que solo baja. La batería de preguntas en `TestFeatures/ChannelQuestions/<área>` por Asistente y MCP | las mismas pruebas, con una infracción de cada tipo; la función inventada, también personal: `tools/list` no la muestra y `tools/call` la rechaza | A2 |
-| **B5 · Que MCP pueda completar lo que guarda** | Las [ocho lecturas](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar), en las `ReadSource` de Formularios y en una nueva de WhatsApp, con el servicio de su pantalla. `McpActionArguments` acepta `version` optativa en las acciones de clase `Other` con destino. `McpCapabilityCatalog` suma `readOnlyHint` y `destructiveHint`, y marca los campos con texto de terceros | por cada acción que edita o quita: MCP lista, toma `id` y `version` y guarda, sin otro dato; una versión vieja no guarda, y sin versión las tres `Other` siguen como hoy; `CapabilityDeclarationTests` cruza `Target` con `Routes` | A1, A2 |
+| **B5 · Que MCP pueda completar lo que guarda** | Las [nueve lecturas](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar), en las `ReadSource` de Formularios y en una nueva de WhatsApp, con el servicio de su pantalla. `McpActionArguments` acepta `version` optativa en las acciones de clase `Other` con destino. `McpCapabilityCatalog` suma `readOnlyHint` y `destructiveHint`, y marca los campos con texto de terceros | por cada acción que edita o quita: MCP lista, toma `id` y `version` y guarda, sin otro dato; una versión vieja no guarda, y sin versión las tres `Other` siguen como hoy; `CapabilityDeclarationTests` cruza `Target` con `Routes` | A1, A2 |
 
 ### E2
 
@@ -94,7 +94,7 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 
 | Tarea | Qué | Depende |
 |---|---|---|
-| **L1** | Lecturas de difusiones, números, plantillas y plazos de conservación | trabajo 12 |
+| **L1** | Lecturas de difusiones, números y plantillas | trabajo 12 |
 | **C1**, optativa | Caché de instrucciones dentro del turno: estima bajar a la mitad el costo de cada consulta | A5 |
 
 ## Front
@@ -102,7 +102,7 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 | Tarea | Qué se hace y dónde | Prueba | Depende |
 |---|---|---|---|
 | **F1 · Contrato** (E1a) | tipos nuevos, y `scripts/generate-contracts.mjs` trae `assistant-screens.json`. `modules/assistant/api/stream.ts` y `types.ts` leen `label`, `context`, `sources` y `choices`. `ToolStatus.tsx` deja su lista cerrada. «Ver…» y las opciones en `AssistantThread.tsx` | sus pruebas; un evento sin `label` sigue andando | A2, A4 |
-| **F2 · Dónde está parado** (E1a) | `shared/assistant-context/`: compara acceso y dirección con el contrato y toma el nombre de la miga (`useCurrentBreadcrumbLeaf`). `useAssistantContext`, para lo que no está en la dirección. Que hay un filtro lo avisa `useFilters`, y que hay cambios sin guardar, `unsavedWork.ts`: ninguna página se toca | `screens.architecture.test.ts`: cada ruta privada de `src/app/routes.tsx` es de una pantalla o está en la lista sin ícono, con su motivo; las que sirven a dos accesos dan la de cada uno | A3 |
+| **F2 · Dónde está parado** (E1a) | `shared/assistant-context/`: compara acceso y dirección con el contrato y toma el nombre de la miga (`useCurrentBreadcrumbLeaf`). `useAssistantContext`, para lo que no está en la dirección. Que hay un filtro lo avisa `useFilters`, y que hay cambios sin guardar, `unsavedWork.ts`: ninguna página se toca | una dirección con identificador, con parámetro y una que sirve a dos accesos dan la suya; una desconocida, ninguna | A3 |
 | **F3 · El ícono y el panel** (E1a) | un lugar nuevo, `panel`, en `ModuleRegistration`. `Topbar.tsx`, `AppBar.tsx` y `PrivateLayoutFrame.tsx` lo muestran sin conocer el módulo. `modules/assistant/panel/AssistantPanel.tsx` reusa `AssistantThread` y `useAssistantSession`, y se baja al abrirlo. Al cambiar de organización o de acceso se cierra y se vacía | teclado, foco y lector; lo escrito atrás no se pierde; sin el módulo no hay ícono ni pedido; con `context: false` anda sin referencia; tres anchos | F1, F2 |
 | **F4 · «Qué podés pedirme»** (E1b) | `modules/assistant/pages/AssistantCapabilitiesPage.tsx`, sus tres rutas y el catálogo de Plataforma con lo apagado | buscar, tocar un ejemplo, `all` sin permiso, lo apagado con su motivo, vacío y error | B2 |
 | **F5 · «Conectar por MCP»** (E1b) | `modules/integrations/pages/IntegrationConnectPage.tsx`, desde el listado y la ficha. «Probar la conexión» en `IntegrationSecret.tsx`, al crear y al rotar | copiar, elegir credencial, sin credenciales, el aviso si conviene separarla; el secreto no queda en la dirección, en el almacenamiento ni en los registros | B2 |
@@ -113,9 +113,25 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 
 Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada.
 
+## Reglas que cruzan las tareas
+
+| Regla | Cómo se cumple acá |
+|---|---|
+| Capas y módulos | Los puertos nuevos van en Application. Asistente, WhatsApp, Formularios e Integraciones no se nombran entre sí, ni los nombra el núcleo. La guía para quitar cada uno suma lo que le tocó |
+| Nombres | `ScreenSource`, y `ActionWriter` en lugar de `McpWriter`, entran en la tabla de [capas y flujo](../../../../rules/capas-y-flujo.md) en el mismo commit |
+| Guardado | Un servicio que escribe abre una transacción. Un `POST` que crea lleva `[Idempotent]`; un `PUT`, su versión |
+| Listas | Lo que crece va por páginas, también las nueve lecturas. El catálogo, las fuentes y las opciones son listas cerradas: su motivo va en `GrowingCollectionContractTests` |
+| Cuotas | Preguntar, `AssistantConversation`; la credencial del operador, `integrationCall`; lo demás, las generales |
+| Formatos | Fechas, montos y tamaños que salen por WhatsApp pasan por `DisplayFormatter`, con la cultura y la zona de quien pregunta. Un teléfono se muestra a medias |
+| Registros | Cada método público, con `OperationLog`. Lo que lleva nombres, preguntas o secretos redefine `ToString` (`SensitiveToStringLoggingTests`) |
+| Caídas | Sin RabbitMQ, la pregunta y el botón quedan guardados y salen al volver. Sin Redis, el cupo cuenta en PostgreSQL, como hoy |
+| Volver atrás | Las migraciones solo agregan. Antes de volver a la versión anterior se apaga el interruptor de esa entrega |
+| Carpetas y archivos | Cada carpeta nueva, también las de pruebas, con su `AGENTS.md` y su `CLAUDE.md`. Cada clase, y cada archivo del front con lógica, dice arriba en una o dos líneas para qué existe |
+| Manual | En el mismo commit que la pantalla, con su «Para probar». Desde dónde se puede pedir va en `docs/manual/asistente/index.mdx` |
+
 ## Texto para los chats
 
-**Para todos:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec y la parte de tu entrega en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales.»
+**Para todos:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec, la parte de tu entrega y «Reglas que cruzan las tareas», en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales.»
 
 - **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisá al empezar y al terminar, porque las demás áreas esperan eso.»
 - **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»
@@ -129,20 +145,19 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 La revisión suma a su lista: un identificador ajeno en el contexto; texto con instrucciones en un nombre, un artículo o un mensaje; una lectura con menos permiso que su pantalla, o de una empresa sin permiso; lo personal por MCP; una respuesta de WhatsApp leída por otro o por quien tiene el celular; un botón que guarda algo distinto de lo que mostró; dos copias con versiones distintas; y cero consultas periódicas nuevas.
 
-El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/asistente.md) y sus partes, [MCP](../../../../features/mcp.md), [reportes](../../../../features/reportes.md) y [WhatsApp](../../../../features/whatsapp-atencion.md); la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md), la [de acciones](../../../../guides/agregar-una-accion-al-asistente.md) y la [de áreas](../../../../guides/agregar-un-area.md); [capas y flujo](../../../../rules/capas-y-flujo.md); el manual con su «Para probar»; y las guías para quitar el Asistente, WhatsApp e Integraciones.
+El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/asistente.md) y sus partes, [MCP](../../../../features/mcp.md), [reportes](../../../../features/reportes.md) y [WhatsApp](../../../../features/whatsapp-atencion.md); la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md), la [de acciones](../../../../guides/agregar-una-accion-al-asistente.md) y la [de áreas](../../../../guides/agregar-un-area.md). Y recorre la condición de cierre del proyecto, fila por fila: la mira otro agente antes de darla por cumplida.
 
 ## Verificación de la etapa
 
 - **E2E real:** `scripts/test-e2e-real-assistant.mjs` y `scripts/e2e/mcp.mjs` suman las diez preguntas con el modelo simulado. WhatsApp, con Meta simulado.
-- **Recorrido:** abrir el ícono en Usuarios, un rol, un formulario, Mi cuenta y una organización de Plataforma; quitar la referencia; cambiar de pantalla con el panel abierto; quitar el permiso desde otra sesión; permitir y cortar WhatsApp; pedir «invitá a Ana» y «mandale también a Pedro», confirmarlas y verlas en el listado; apagar el módulo.
-- **Galería,** a 1440, 390 y 320: los tableros `IA-Ctx` de cada entrega.
+- **Recorrido:** el ícono en Usuarios, un rol, un formulario, Mi cuenta y una organización de Plataforma; quitar la referencia; cambiar de pantalla con el panel abierto; quitar el permiso desde otra sesión; permitir y cortar WhatsApp; «invitá a Ana» y «mandale también a Pedro», hasta verlas en el listado; apagar el módulo.
+- **Galería,** a 1440, 390 y 320 y en las cuatro marcas: los tableros `IA-Ctx` de cada entrega.
 - **Con el visto bueno de Ezequiel:** un teléfono real con WhatsApp Web y la primera tanda de la calificación, con su tope.
 
 ## Relación con otras etapas
 
 - **Usa de las anteriores:** K1 y Carpetas; el Asistente, MCP, reportes y WhatsApp como están.
-- **Deja para las siguientes:** el contrato para Módulos, Marca, Notificaciones, Soporte y Paneles; el contexto con tipo e identificador para P1; `ILinkedPersonAssistant` y la empresa por canal para P4; la separación entre lo personal y lo de la organización para P5.
-- Cada área declara lo suyo en su propia entrega. Las que ya están escritas antes de E1a suman una línea por lectura.
+- **Deja para las siguientes:** el contrato para Módulos, Marca, Notificaciones, Soporte y Paneles, que declaran lo suyo en su propia entrega; y lo que [toman P1, P4 y P5](spec.md#qué-se-construye).
 
 ## Cambios al contrato
 
@@ -152,11 +167,11 @@ Vacía al empezar.
 
 Se escribió con lo recomendado. Ninguna frena E1a.
 
-| Decisión | Ejemplo | Recomendado |
-|---|---|---|
-| ¿Quién lee en Internos lo que el Asistente le contestó a un empleado? | Ana pregunta por WhatsApp quiénes tienen invitaciones vencidas. Bruno atiende ese chat y no puede ver usuarios | solo Ana. Bruno ve la pregunta y «El Asistente le respondió en privado» |
-| ¿Cada organización prende el WhatsApp de sus empleados, o viene prendido? | Grupo Delta usa WhatsApp para vender. Un día un empleado pregunta ahí por las invitaciones | cada una lo prende. Viene apagado, y además cada empleado lo permite una vez desde la app |
-| ¿Cuánto se gasta para probar las acciones con la IA de verdad? | una tanda de tres acciones de Usuarios cuesta menos de USD 5; las 35, unos USD 43 | USD 5 primero; si da lo esperado, hasta USD 60 en total |
-| Los tableros del ícono, los catálogos, WhatsApp, el botón y el operador | capturas en el front | aprobarlos por entrega |
+| Decisión | Recomendado |
+|---|---|
+| ¿Quién lee en Internos lo que el Asistente le contestó a un empleado? Ana pregunta por WhatsApp qué invitaciones se vencieron, y Bruno, que atiende ese chat, no puede ver usuarios | solo Ana. Bruno ve la pregunta y «El Asistente le respondió en privado» |
+| ¿Cada organización prende el WhatsApp de sus empleados? | sí: viene apagado, y además cada empleado lo permite una vez desde la app |
+| ¿Cuánto se gasta para probar las acciones con la IA de verdad? Tres de Usuarios, menos de USD 5; las 35, unos USD 43 | USD 5 primero; si da lo esperado, hasta USD 60 en total |
+| Los tableros | aprobarlos por entrega |
 
 **Ya contestada:** los operadores preguntan por WhatsApp y desde su propio Claude, solo para consultar (26/12). Es E5.

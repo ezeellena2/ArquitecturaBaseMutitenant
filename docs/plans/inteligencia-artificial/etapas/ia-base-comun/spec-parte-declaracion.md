@@ -204,12 +204,26 @@ Un motivo dice por qué ese canal no puede, no que falta programarlo. Las rutas 
 
 Cada herramienta nueva se documenta en la ficha funcional **de su área**, con una llamada y una respuesta, como en [mcp.md](../../../../features/mcp.md#herramientas). La prueba la busca en todas las fichas.
 
-## Con esto se cierra un área
+## Cómo cumple un área «Asistente, WhatsApp y MCP»
 
-1. Diez preguntas de verdad en su spec, con la respuesta esperada. Van también en `TestFeatures/ChannelQuestions/<área>`: la batería las hace por el Asistente, por WhatsApp y por MCP, compara los datos y las repite sin el permiso. Las personales se prueban sin MCP.
-2. La fila de cada operación en su [matriz](../../../../guides/nuevo-desarrollo.md#matriz-por-operación), con la columna de WhatsApp.
-3. Un artículo de ayuda por pantalla nueva.
-4. Sus acciones con botón o con pantalla, y sus casos para calificar.
+Es una fila de la condición con que se cierra cualquier desarrollo. **No se recorre a mano:** si falta algo, no compila o falla una prueba que dice qué falta y dónde.
+
+| Qué tiene que estar | Dónde lo escribís | Qué falla si no está |
+|---|---|---|
+| Por dónde sale cada cosa y cómo se confirma | `Exposure` y `ConfirmIn` | no compila |
+| Cada ruta de Empresa o de Plataforma, en una lectura, un reporte o una acción, o su motivo para no estar | `Routes`, `SaveRoute` o `CapabilityCoverage/<área>.tsv` | `CapabilityCoverageTests` |
+| Quién puede: los permisos de la ruta, por empresa si corresponde | sale de la ruta | `CapabilityDeclarationTests` |
+| Nombre, descripción, ejemplo y botón, en es y en | los recursos del área | `ResourceParityTests` y `CapabilityDeclarationTests` |
+| La pantalla de cada dirección | `<Área>ScreenSource` | `CapabilityDeclarationTests`, contra `frontend-routes.json` |
+| El artículo de ayuda, con sus pasos | `Help/Articles/<área>/` | `HelpArticleCatalogTests` |
+| Quién guarda por WhatsApp o MCP, y el adaptador de la tarjeta | `<Área>ActionWriter` y `assistantActions.ts` | `CapabilityDeclarationTests` y `coverage.test.ts` |
+| La herramienta de MCP, con su llamada y su respuesta | la ficha del área | `McpDocumentationTests` |
+| Diez preguntas de verdad, por los tres canales y otra vez sin el permiso | `TestFeatures/ChannelQuestions/<área>` | `ChannelQuestionsTests`: un área con lecturas y sin preguntas falla |
+| Que el motor no nombre al área | nada | `CapabilityArchitectureTests` |
+
+**La matriz tampoco se copia.** El build escribe `docs/contracts/assistant-capabilities.json`: cada lectura, reporte y acción con sus canales, su permiso, cómo se confirma y el motivo de lo que no sale. GitHub lo compara, así que un cambio de canal se ve en el PR. En la spec, la [matriz](../../../../guides/nuevo-desarrollo.md#matriz-por-operación) se escribe antes de programar; en la ficha, después, va el enlace a ese archivo y solo lo que hay que explicar.
+
+**Dos cosas sí las hace alguien:** decidir que las diez respuestas son las que espera una persona, y correr la calificación con el modelo real, que gasta y pide el visto bueno de Ezequiel.
 
 ## Qué se puede escribir hoy
 
