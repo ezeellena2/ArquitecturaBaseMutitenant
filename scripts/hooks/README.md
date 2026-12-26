@@ -1,12 +1,12 @@
 # Guarda de main
 
-main estuvo días en rojo sin que nadie lo viera, con 11 commits que nunca se habían subido (13/12/2026). Como todas
-las sesiones commitean en main, desde entonces lo cuidan cuatro piezas:
+Los cambios entran a main [por PR](../../AGENTS.md#forma-de-trabajo). Estas cuatro piezas mantienen el main de la PC igual al de
+GitHub y avisan si queda en rojo:
 
 | Pieza | Qué hace |
 |---|---|
 | `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice. Ejecuta las pruebas de comportamiento asociadas a las fuentes preparadas y comprueba el formato de los `.cs` que entran (`dotnet format whitespace --folder` sobre una copia de esos archivos y sus `.editorconfig` del índice). |
-| `post-commit` | Después de cada commit en main corre `sincronizar-main.sh` en segundo plano: integra lo nuevo de GitHub y sube main, así el CI corre sobre cada commit. |
+| `post-commit` | Solo actúa si alguien commitea en main, que no corresponde: corre `sincronizar-main.sh` y ese commit **se sube a GitHub sin PR**. |
 | `sincronizar-main.sh` | Deja main local igual a GitHub sin tocar el trabajo sin commitear: adelanta main si GitHub tiene commits nuevos, mezcla si los dos tienen commits propios y no hay conflictos ni archivos traídos con cambios sin commitear, y sube lo que falta. Si no puede, no toca nada y lo anota. |
 | `aviso-main` (en `ci.yml`) | Si el CI de un push a main falla, abre el issue «main en rojo» en GitHub (o le suma la corrida). También si falla la pasada completa de la noche. Lo cierra el verde que vuelve a probar lo que falló. |
 
@@ -15,7 +15,7 @@ historial en `.local/hooks/sincronizar.log`.
 
 ## Instalación
 
-Una vez por clon, en PowerShell:
+Una vez, en las carpetas principales y no en las copias de trabajo, en PowerShell:
 
 ```powershell
 pwsh scripts/hooks/instalar.ps1
@@ -39,6 +39,5 @@ La limpieza consulta la fila compartida del back, la fila local del front, las r
 
 ## Lo que no cubre
 
-- Un commit armado con un índice propio (`git commit-tree` y `git update-ref`) no pasa por los hooks: lo sube la tarea
-  programada en los 15 minutos siguientes, y quien lo armó corre `dotnet format` antes.
+- Una copia de trabajo no tiene los hooks. Ahí las reglas del cambio y el formato los comprueba [`tocado.mjs`](../arneses/README.md#turnos-de-pruebas), antes de subir.
 - La suite completa corre de noche en CI; al subir, solo [lo que toca el cambio](../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci). El control de reglas compara la punta anterior del push con la nueva. En un PR usa el primer padre del merge.

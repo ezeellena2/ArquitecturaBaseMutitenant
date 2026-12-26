@@ -86,7 +86,7 @@ El coordinador nunca escribe en Jira ni en GitHub, y `ticket.mjs` borra esas tre
 
 ## El recorrido de un ticket
 
-Cada chat toma **un ticket de To Do** y lo entrega por pull request, según la excepción de [AGENTS.md](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md). Pueden trabajar varios chats a la vez con reservas compatibles.
+Cada chat toma **un ticket de To Do** y lo entrega por pull request, como [cualquier cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md#forma-de-trabajo). Pueden trabajar varios chats a la vez con reservas compatibles.
 
 ### Antes de repartir el trabajo
 
@@ -118,7 +118,7 @@ Por ejemplo, dos cambios en pantallas distintas pueden necesitar la misma págin
    - **Arreglar:** actualizá la prueba y, si cambia lo que usa una persona, la tarea del manual y su caso **Para probar**. Si cambia la pantalla, renová la captura. Corré `revisar`, `verificar` y `entregar` para el ticket. Los ensayos de `rojo` y `verificar` usan copias con los cambios reservados. El coordinador pide un [turno de pruebas](../../scripts/arneses/README.md#turnos-de-pruebas) pesado si la reserva incluye archivos .NET del back y rápido en los demás casos.
    - **Entregar para revisión:** informá las rutas exactas por repositorio. Si hay un cruce, revisalo con el dueño antes de seguir. Al entregar o desistir, `ticket.mjs liberar` quita tu reserva. La entrega verificada y la liberación son pasos distintos.
 5. **Pull request.**
-   - Claude Code lo arma con [`/pr`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/.agents/skills/pr/SKILL.md), sin cambiar de rama en el checkout compartido.
+   - Se abre desde la copia y la rama del ticket, con [`/pr`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/.agents/skills/pr/SKILL.md).
    - Antes de subir, `ticket.mjs validar-pr` compara cada commit con lo entregado.
 6. **In Review** (transición 31), cuando están abiertos todos los PR que hacen falta.
 7. **Revisión cruzada.**
@@ -126,7 +126,7 @@ Por ejemplo, dos cambios en pantallas distintas pueden necesitar la misma págin
    - `ticket.mjs revision` la registra.
    - Si pide correcciones, el ticket vuelve a En curso.
 8. **Cerrar.**
-   - Con la revisión aprobada y el CI en verde, se mergea con `gh pr merge --match-head-commit`.
+   - Con la revisión aprobada, el CI en verde y el visto bueno del dueño, se integra con `gh pr merge --match-head-commit`.
    - Va un comentario con lo resuelto y el ticket pasa a **Listo** (transición 41), que lleva a Finalizada.
 
 Consultá los [comandos y límites del coordinador](../../scripts/arneses/README.md#flujo-de-un-ticket) para retomar una devolución o comprobar qué versión se verificó. Los [arneses del cambio](../guides/reglas-del-cambio.md) explican dónde leer los hallazgos de ambos repositorios.
