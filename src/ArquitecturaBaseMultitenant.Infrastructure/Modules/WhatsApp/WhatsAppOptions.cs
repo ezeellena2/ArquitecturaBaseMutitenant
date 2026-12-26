@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
+/// <summary>La configuración de WhatsApp que se carga al desplegar: el número y las claves de Meta, y los topes técnicos.</summary>
 internal sealed class WhatsAppOptions
 {
     public const string SectionName = "WhatsApp";
@@ -37,6 +38,8 @@ internal sealed class WhatsAppOptions
     public bool SendArgentineMobilesWithoutNine { get; init; }
     public WhatsAppTemplateOptions Templates { get; init; } = new();
 }
+
+/// <summary>El nombre en Meta de cada plantilla propia de la plataforma.</summary>
 internal sealed class WhatsAppTemplateOptions
 {
     public string LoginCode { get; init; } = "codigo_ingreso";

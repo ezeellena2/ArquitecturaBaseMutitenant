@@ -9,6 +9,10 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Dice si un bot puede contestar por un canal y cuánto le queda a la persona hoy, antes de gastar una consulta en alguien que no va a tener
+/// respuesta.
+/// </summary>
 internal sealed class AssistantChannelAvailabilityGuard(AssistantChannelContextResolver context, AssistantChannelModelPolicy models,
     AssistantLimitGuard limits, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, ICurrentUser user,
     ITenantContext tenant, TimeProvider clock)

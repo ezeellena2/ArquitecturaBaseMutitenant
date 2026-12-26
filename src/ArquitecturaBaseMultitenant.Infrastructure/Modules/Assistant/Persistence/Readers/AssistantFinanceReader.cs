@@ -9,6 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
+/// <summary>
+/// Lee el cupo del día y el gasto del mes del Asistente sin tomar bloqueos: para mostrarlos y para avisar antes de admitir una consulta.
+/// </summary>
 internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantContext tenant) : IAssistantFinanceReader
 {
     public async Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListDailyQuotaAsync(Guid userId, Guid? organizationId, AssistantMode mode,

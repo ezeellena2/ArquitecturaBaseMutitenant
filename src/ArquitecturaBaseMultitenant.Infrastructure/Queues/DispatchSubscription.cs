@@ -4,6 +4,7 @@ using RabbitMQ.Client.Events;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
+/// <summary>Atiende una entrega y dice qué hacer con ella: confirmarla, dejarla para más tarde o rechazarla.</summary>
 internal delegate Task<DispatchDecision> DispatchHandler(
     string origin, Guid lineage, string queue, Guid eventId, string contract, CancellationToken ct);
 

@@ -11,6 +11,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Retention;
 
+/// <summary>
+/// Una vez por día vence los documentos que nadie cargó y borra los que cumplieron su plazo, solo en las organizaciones que tienen alguno.
+/// </summary>
 internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scopes, TenantJobRunner tenants, TimeProvider clock,
     ILogger<FormDocumentRetentionJob> logger)
     : IScheduledJob

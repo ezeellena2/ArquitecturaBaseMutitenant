@@ -8,6 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 
+/// <summary>
+/// Bloquea, lee y limpia lo que una cuenta dejó en Formularios cuando se cumple su baja: las respuestas se conservan, sin su nombre ni su
+/// ubicación.
+/// </summary>
 internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext db, ITenantContext tenant)
     : IFormsAccountDeletionCleanupRepository
 {
