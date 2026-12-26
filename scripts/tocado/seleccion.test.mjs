@@ -141,6 +141,14 @@ test('una clase más larga que un trabajo se parte por método sin perder casos'
   assert.deepEqual(ultima, ['--filter-class', PREFIJO + larga, '--filter-not-method', ...anteriores]);
 });
 
+test('un mensaje nuevo de un módulo corre las pruebas que recorren todo el catálogo de mensajes', () => {
+  // Viven en el núcleo y no nombran el mensaje: el PR 202 sumó uno, ninguna corrió y la falla llegó a main.
+  const s = seleccionar([{ ruta: `${src}Application/Modules/WhatsApp/Models/AvisoNuevo.cs`, tipos: ['AvisoNuevo'] }], real, duraciones);
+
+  assert.deepEqual(['Hosting.BackgroundCatalogTests', 'Hosting.DispatchMessageReaderTests', 'Hosting.QueuedMessageRetryJitterTests', 'Persistence.MessagingSchemaDriftTests']
+    .filter((clase) => !s.clases.has(clase)), []);
+});
+
 test('un cambio en un módulo usa pocos trabajos y uno de documentación, ninguno', () => {
   const ruta = `${src}Application/Services/Legal/LegalService.cs`;
   const s = seleccionar([{ ruta, tipos: ['LegalService'] }], real, duraciones);

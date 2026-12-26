@@ -13,9 +13,14 @@
 export const PRUEBAS = 'tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/';
 export const MODULOS = ['Assistant', 'Forms', 'Integrations', 'WhatsApp'];
 
-/** Corren con cualquier cambio de producto: aislamiento, permisos, rutas, arranque y modelo. Suman menos de dos minutos. */
+/**
+ * Corren con cualquier cambio de producto: aislamiento, permisos, rutas, arranque, modelo y el catálogo de mensajes y horarios,
+ * que un módulo cambia sin que esas pruebas lo nombren. Suman menos de dos minutos.
+ */
 export const SIEMPRE = [
   'Contracts.ExplicitRouteInventoryTests', 'Contracts.OpenApiContractTests', 'Hosting.ServiceProviderValidationTests',
+  'Hosting.BackgroundCatalogTests', 'Hosting.DispatchMessageReaderTests', 'Hosting.QueuedMessageRetryJitterTests',
+  'Persistence.MessagingSchemaDriftTests',
   'Organization.PermissionAuthorizationTests', 'Persistence.ModelFiltersTests', 'Persistence.ModelSnapshotTests',
   'Persistence.TenantStampTests', 'Persistence.UnitOfWorkTests', 'Tenancy.AccessTests', 'Tenancy.CrossTenantIsolationTests',
   'Tenancy.PersonalIsolationTests', 'Tenancy.PublicAndSharedRowsTests', 'Tenancy.RlsBarrierTests',
