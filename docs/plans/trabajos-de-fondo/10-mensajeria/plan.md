@@ -26,11 +26,17 @@ El [inventario de trabajos](../../../architecture/trabajos-de-fondo.md#3-trabajo
 
 | Trabajo | Por qué sigue y qué demostrar antes de retirarlo |
 |---|---|
-| `whatsapp.broadcast` | [Un aviso por cada espera y recuperación al arrancar](../10-tareas-de-plataforma/job-12-difusiones-de-whatsapp.md). La copia anterior mantiene el calendario mientras conviven. |
-| `whatsapp.waiting-notice` | [Avisos por señal y recuperación al arrancar](../10-tareas-de-plataforma/job-11-chats-esperando.md). La copia anterior mantiene el calendario mientras conviven. |
 | `files.safety-net` · diario | Los borrados se recuperan por RabbitMQ, al arrancar y en la pasada diaria ([job 9](../10-tareas-de-plataforma/job-09-archivos.md)). Esa pasada también concilia el diario de cargas y se hará configurable. |
 | `integrations.feedback-retention` · diario | Limpieza de comentarios, que [se hará configurable](../10-tareas-de-plataforma/job-10-integraciones.md). El aviso de credencial ya sale aparte, a su hora. |
 | `whatsapp.template-sync` · diario | [Job 15](../10-tareas-de-plataforma/job-15-sincronizacion-de-plantillas-de-whatsapp.md). Independizar altas y bajas por RabbitMQ antes de habilitar el control de la conciliación con Meta. |
+
+## Qué salió del calendario
+
+La copia anterior mantiene estos horarios mientras conviven las dos versiones.
+
+### Job 11 · Chats esperando
+
+**Retirado el 26/12/2026.** Cada equipo se mira cuando vence su plazo o cambia algo que lo afecta, y lo que se pierde lo retoma el arranque. [Qué vuelve a revisar cada espera y qué falta](../10-tareas-de-plataforma/job-11-chats-esperando.md).
 
 ### Job 12 · Difusiones de WhatsApp
 

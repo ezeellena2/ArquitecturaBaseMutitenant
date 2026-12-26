@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** pendiente · Corte en revisión. La versión anterior todavía necesita su consulta. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
+**Estado:** pendiente · Falta borrar una función en el próximo despliegue y comprobarlo en destino. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
 
 ## Señales y avisos
 
