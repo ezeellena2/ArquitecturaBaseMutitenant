@@ -116,6 +116,8 @@ Es lo que pidió Ezequiel: que «no me anda la planilla» termine resuelto o en 
 | Ya anda, dejalo | «No puedo cerrarlo desde acá. ¿Le aviso a soporte, con otro pedido, que ya anda?» | responde en el mismo |
 | Dice resuelto y sigue igual | «Figura resuelto desde el 27/12. Si sigue pasando, te preparo otro que lo nombre.» | «Sigue pasando» |
 | Agregale esta foto | «La foto que mandaste acá no va en el pedido. Para sumarla, abrilo en la app antes de enviarlo.» | igual |
+| Ya lo mandé ayer, y no salió | «No veo ninguno tuyo de ayer: el que preparamos quedó sin enviar. ¿Lo armo de nuevo?» | igual |
+| ¿Qué quiere decir «Eliminado»? | «El equipo lo sacó de su sistema y no lo va a seguir.» | igual |
 
 **Cómo se logra sin tocar el Asistente.** La descripción de la acción dice qué hace y cuándo usarla: «Le manda un pedido al equipo que mantiene la aplicación. Para algo que no anda o una mejora, después de intentar resolverlo con la ayuda y de mirar si ya tiene uno abierto, o si la persona lo pide». Que lo cumpla se comprueba al calificarla, con estos casos:
 
