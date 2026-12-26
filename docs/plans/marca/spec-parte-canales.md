@@ -24,13 +24,18 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 | Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | `brand.restore@1`: igual | igual | no (a) | no (b) | `brand_restore_v1`, 1 | `BrandActionSourceTests` · B5 |
 | Saber cómo se hace o por qué cambió un color | cualquier miembro | la (i) y el aviso, 1 | ayuda `business.brand`, 1 | 1 | no (a) | no (b) | `org_help_v1`, 1 | `HelpArticleCatalogTests` · B4 |
 | Saber quién la cambió | `settings.read`; el detalle, `audit.read` | «Volver atrás», 1; Auditoría | `org_brand@1` y `org_audit@1`, 1 | 1 | no (a) | no (b) | 1 | `OrganizationBrandAuditTests` · B3 |
-| Ver la marca puesta (`GET /api/me`) | cualquier miembro | 1 | no es una consulta: es lo que pinta la pantalla | — | — | — | — | `MeTests` · B3 |
+| Ver la marca puesta (`GET /api/me`) | cualquier miembro | 1 | no es una consulta: es lo que pinta la pantalla | no hay pantalla que pintar | no (a) | no (b) | no: es la sesión de una persona | `MeTests` · B3 |
 | Subir o reemplazar el logo o el ícono (`PUT …/images`) | `settings.manage` | 2 | explica y lleva a la pantalla (c) | explica y manda el enlace (c) | no (a) | no (b) | no (c) | `CapabilityCoverageTests` · B8 |
 | Quitar el logo o el ícono (`DELETE …/images`) | `settings.manage` | 2 | `brand.image.remove@1`, abre la pantalla, 2 | el enlace, 2 | no (a) | no (b) | no (d) | `BrandActionSourceTests` · B8 |
 | Volver al anterior o borrarlo (`…/previous`) | `settings.manage` | 2 | explica y lleva a la pantalla (c) | el enlace (c) | no (a) | no (b) | no (c) | `CapabilityCoverageTests` · B8 |
 | Bajar la imagen (`GET …/images`) | cualquier miembro | 2 | no (e) | no (e) | no (a) | no (b) | no (e) | `CapabilityCoverageTests` · B8 |
 | Ver la página pública con la marca | cualquiera, si está publicada | 3 | `org_brand@1` dice qué se ve afuera, 3 | 3 | la dirección, si la organización la cargó | — | `org_brand_v1`, 3 | `PublicSiteTests` · B10 |
-| Cambiar el logo de los correos de Plataforma | `platform.settings.manage` y segundo factor | 3 | solo ayuda (f) | — | — | la pantalla, 3 | no (b) | `PlatformSettingsTests` · B12 |
+| Ver el logo y el ícono de una página publicada (`GET /api/public-site/logo`, `/icon` y el del directorio) | cualquiera, si está publicada | 2 y 3 | no: es la imagen que pinta la página | no | no | no | no | `PublicSiteTests` · B9 y B10 |
+| Cambiar una pieza (4) (`PUT /brand` con `pieces`) | `settings.manage` | 4 | `brand.pieces.edit@1`, abre la pantalla: son más de ocho datos. `org_brand@1` las cuenta | el enlace, 4 | no (a) | no (b) | `brand_pieces_edit_v1`, con versión, 4 | `BrandActionSourceTests` · B13 |
+| Ver, cambiar o quitar el logo de los correos de Plataforma (`…/email-logo`) | `platform.settings.manage` y segundo factor; verlo, `platform.settings.read` | 3 | solo ayuda (f) | no: un operador no entra por WhatsApp | no (a) | la pantalla, 3 | no (b) | `PlatformSettingsTests` · B12 |
+| Pasar los logos viejos, una vez (automático) | el sistema | — | no: nadie lo pide. Auditoría dice que fue el sistema | no | no | no | no | `BrandLogoMigrationTests` · B9 |
+
+**Reportes:** ninguno. La marca no se cuenta ni se agrupa: se consulta con `org_brand@1`.
 
 ## Cómo se declara
 

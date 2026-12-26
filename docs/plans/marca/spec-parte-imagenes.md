@@ -32,7 +32,7 @@
 ## Qué sale hacia afuera
 
 - **La página pública** usa los colores, la letra, el logo y el ícono de **su** dirección. Nunca los de quien la mira.
-- **El correo que manda la regla de un formulario** lleva el logo y una línea arriba en el color principal. El logo va **adentro del correo**, como el PDF adjunto. Así no hace falta una dirección abierta a cualquiera. El remitente sigue siendo el de la aplicación (282).
+- **El correo que manda la regla de un formulario** lleva el logo y una línea arriba en el color principal. El logo va **adentro del correo**, como el PDF adjunto. Así no hace falta una dirección abierta a cualquiera. Quien lo manda aprende a ponerlo un despliegue antes de que el correo lo pida: si no, saldría una imagen rota. El remitente sigue siendo el de la aplicación (282).
 - **La invitación, los avisos y los correos de la cuenta no cambian:** llevan el encabezado de la aplicación (282). Con el alta de empresas abierta, una invitación con la cara de un banco sería un engaño creíble, y saldría del mismo remitente que manda los códigos de ingreso de todos.
 - **Los PDF** toman el logo de la marca. En el diseño de cada formulario se suma el color «El de la marca». Los diseños nuevos siguen arrancando con el del sistema (82), y un PDF ya armado no cambia.
 - **El logo de los correos de Plataforma** (273) deja de ser una dirección escrita a mano: se sube, y va adentro del correo.
@@ -44,8 +44,8 @@
 Hoy vive como bytes en `PublicPages`. Pasa a la marca en cuatro despliegues, uno por paso ([convivencia](../../guides/migracion.md#convivencia-de-versiones)):
 
 1. **Marca escribe en los dos lugares.** Lo que se sube, se quita o se recupera en Marca queda también donde vive el viejo, en el mismo guardado. Así la versión anterior y una vuelta atrás muestran lo mismo, y quitar o borrar nunca hace reaparecer nada. Mientras la organización no toque el logo, se usa el viejo; la primera vez que alguien lo toca, el viejo entra antes como anterior. Página pública deja de ofrecerlo.
-2. **Un trabajo diario pasa los que quedan,** cuando ya ninguna copia acepta un logo por Página pública. Es un `IScheduledJob`: primero descubre qué organizaciones tienen uno sin pasar y entra solo a esas, con una sola copia a la vez. Entran por la misma puerta que una subida, y el viejo no se toca. El de una página publicada queda puesto. El de un borrador o una bloqueada queda como anterior, para que lo decida quien puede cambiar la marca. El que no sirve se anota y no frena a los demás.
-3. **El código deja de leer y de escribir la columna,** con cero pendientes, y se retira el trabajo.
+2. **La versión siguiente pasa los que quedan,** cuando ya ninguna copia acepta un logo por Página pública. Al arrancar deja una señal y sale un mensaje por organización que tenga uno sin pasar: sin reloj, y si se repite no hace nada. Entran por la misma puerta que una subida, y el viejo no se toca. El de una página publicada queda puesto. El de un borrador o una bloqueada queda como anterior, para que lo decida quien puede cambiar la marca. El que no sirve se anota y no frena a los demás. Si durante el despliegue una copia vieja aceptó otro logo, no coincide con el de Marca: queda como anterior, y no se pierde.
+3. **El código deja de leer y de escribir la columna,** con cero pendientes, y se retira el pase.
 4. **Se borra la columna.**
 
 `EmailLogoUrl` sigue lo mismo, sin el trabajo: vale hasta que se sube un logo, después se deja de leer y después se borra.
@@ -78,7 +78,7 @@ Hoy vive como bytes en `PublicPages`. Pasa a la marca en cuatro despliegues, uno
 | Tabla o columna | Qué guarda | Entrega |
 |---|---|---|
 | `tenant.OrganizationBrandImages` | hasta cuatro filas por organización: logo o ícono, puesta o anterior. El vínculo a `StoredFiles` (uso `brand:image`), las medidas, la luz, y quién y cuándo | 2 |
-| `public_site.PublicPages`: `LogoImageId` e `IconImageId` | el identificador de las vigentes, que es un dato público. Lo escribe el mismo guardado de la marca. De ahí salen el directorio, `logoUrl` y `?v=`, sin abrir la marca a lectores sin sesión | 2 y 3 |
+| `public_site.PublicPages`: `LogoImageId` e `IconImageId` | el identificador de las vigentes, que es un dato público. Lo escribe el mismo guardado de la marca. De ahí salen el directorio, `logoUrl` y `?v=`, sin abrir la marca a lectores sin sesión. Si la página se crea después, los copia al nacer | 2 y 3 |
 | `PlatformSettings.EmailLogoFileId` | el vínculo a `PlatformStoredFiles` | 3 |
 
 - **Una tabla nueva y no columnas en la marca:** entra en una sola migración, cada imagen tiene su versión y Auditoría puede decir cuál cambió.

@@ -13,6 +13,7 @@ Nunca rechaza un color y nunca deja una pantalla ilegible. Los mínimos son los 
 | Si elige… | La app hace | Y avisa |
 |---|---|---|
 | **Un principal oscuro** (`#A4452C`) | lo usa tal cual, con letra blanca | nada |
+| **Un principal casi tan oscuro como los textos** (`#1B3A7A`, el negro) | lo usa tal cual y subraya los enlaces: por el color solo no se notarían | «Tu color se parece al de los textos: los enlaces van subrayados, para que se noten.» |
 | **Un principal medio** (`#2F80ED`: con letra blanca da entre 3 y 4,5) | oscurece apenas el botón, hasta que la letra blanca se lee | «Los botones van en `#2B74D8`, apenas más oscuro, para que se lea la letra blanca.» |
 | **Un principal claro** (`#FFD400`: con letra blanca no llega a 3) | deja el botón en ese color, con letra oscura y un borde fino. En enlaces, lo marcado y el foco usa el tono más oscuro. La franja de la pantalla sale del menú, si es oscuro, con el dibujo en el color elegido: del amarillo saldría parda | «Los botones quedan `#FFD400`, con letra oscura. Los enlaces y lo marcado van en `#7D6800`, el mismo tono más oscuro: el tuyo no se lee sobre blanco. ¿No te convence? Poné un principal oscuro y este color en el acento del menú.» |
 | **Cualquier menú** | elige letra clara u oscura, y de ahí saca el texto suave, las líneas y los realces. Un gris medio, donde no se lee ninguna, se corre lo justo | solo si se corrió |
@@ -76,7 +77,7 @@ Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</re
 - **`superficie(color, acento)`** arma el menú y la barra. Corrige el acento hacia **la letra de esa superficie,** y no hacia el negro o el blanco: en un tono medio esos no llegan.
 - **`derivar(marca)`** devuelve los tokens y los avisos. Siempre colores en `#RRGGBB`.
 
-[casos-de-color.json](casos-de-color.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 21 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
+[casos-de-color.json](casos-de-color.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 22 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
 
 ## Cómo se probó
 
@@ -85,7 +86,7 @@ Antes de escribir esto, sin tocar el código del producto. Las dos pruebas queda
 | Prueba | Resultado |
 |---|---|
 | **La app real,** compilada con datos ficticios y pintada con diez marcas difíciles: amarillo, lima, naranja, blanco, negro, gris medio, menú amarillo, menú y barra de color, rojo con encabezados oscuros. Quince pantallas, a 1440 y 390 | 13.500 textos medidos, **ninguno nuevo por debajo del mínimo** |
-| **Marcas al azar,** con los 21 pares | 20.000 marcas, **ninguna falla** |
+| **Marcas al azar,** con los 22 pares | 20.000 marcas, **ninguna falla** |
 
 Las dos encontraron errores que después se corrigieron, y por eso quedan como pruebas del producto:
 
@@ -106,6 +107,7 @@ Las dos encontraron errores que después se corrigieron, y por eso quedan como p
 - La vista previa se lee como una sola imagen con nombre, y no como otra aplicación.
 - Ningún estado se dice solo con color: «En uso», «Automático» y los avisos llevan su palabra. Las muestras de la vista previa dicen «Un botón» y «Un enlace», para que nadie las confunda con el botón de guardar.
 - En el celular, los campos miden 48 y todo lo que se toca, 44. Se prueba a 390 y a 320.
+- **Un enlace no se distingue solo por el color.** Adentro de un texto va siempre subrayado. En una lista o como acción, cuando el color no llega a 1,8 contra el de los textos: así pasa con el negro, el gris muy oscuro y los azules y bordós profundos.
 - **Una marca roja se parece al rojo de borrar.** No se corrige: es su color. Lo que destruye lo dice siempre con su palabra, pide confirmar en un diálogo aparte y no se distingue solo por el color.
 
 ## La letra

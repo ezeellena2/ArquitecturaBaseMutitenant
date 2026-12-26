@@ -34,7 +34,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, para demostraciones, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | aprobado el 26/12 |
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
-| Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase, que ya usan clientes que van a pasar, más la que pidió uno | aprobado el 26/12 con la lámina 1 |
+| Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
 | Viene incluida para todas las organizaciones. No es un módulo ni se cobra | no hace falta |
 
 ## Qué se puede cambiar y qué no
@@ -79,7 +79,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 En **Administración › Marca**, entre Configuración y Página pública. Tiene cuatro partes: Colores, Letra, Volver atrás y Vista previa. En la segunda entrega se suma Logo e ícono, arriba de todo.
 
-- **Empezar de un ejemplo.** Cinco combinaciones: Petróleo (la de fábrica), Lima, Noche, Cielo y Terracota. Se cargan en la vista previa y se pueden seguir ajustando. Si tapan algo que la persona había elegido, aparece «Volver a lo que tenías».
+- **Empezar de un ejemplo.** Cinco combinaciones: Petróleo (la de fábrica), Lima, Noche, Cielo y Terracota. Se cargan en la vista previa y se ajustan. Si tapan algo que la persona había elegido, aparece «Volver a lo que tenías».
 - **Cada color** se elige con la muestra o se escribe con su código. Uno propio trae ↺ para volverlo a «Automático» o al de fábrica. Un código mal escrito se marca en su campo y dice cómo elegirlo.
 - **Vista previa.** Muestra la aplicación en la compu y en el celular, un botón, un enlace, un campo y lo marcado. «Nueva» y «La de ahora» permiten comparar. Arriba dice siempre quién la ve: «Todavía la ves solo vos, hasta que guardes» o «Así la ven todos ahora». En el celular queda fija mientras se elige.
 - **Guardar** aplica a todos: «Guardamos la marca. Los demás la ven al recargar o en unos minutos», con «Deshacer». Sin cambios, el botón está apagado.
@@ -108,7 +108,7 @@ La segunda entrega suma el logo y el ícono en la app. La tercera lleva la marca
 
 ### Colores por pieza (cuarta entrega)
 
-La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una en «Automático» o «Propio». Va última porque la regla de colores resuelve sola la mayoría de las marcas. Acá sí se revisa antes de guardar: si la persona elige el texto **y** el fondo y no se leen, el campo lo marca y ofrece «Usar el más parecido que se lee».
+La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una en «Automático» o «Propio». Va última porque la regla de colores resuelve sola la mayoría de las marcas. Acá sí se revisa antes de guardar: si la persona elige el texto **y** el fondo y no se leen, el campo lo marca y ofrece «Usar el más parecido que se lee». Las versiones las incluyen, y la de fábrica las borra.
 
 ## Quién puede
 
@@ -127,7 +127,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 
 ## Pantallas ✓
 
-**Ezequiel aprobó el 26/12/2026 los cinco pares de la primera entrega:** MO1 a MO4 y MO7. MO5 y MO6 se aprueban antes de la suya. Son siete pares del Estudio, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. En MO2 falta que confirme el subrayado de los enlaces. MO5 y MO6 se aprueban antes de la suya. Son siete pares, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 | Tablero | Qué muestra | Entrega |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 | `MO-Canales` · `M-MO-Canales` | Las mismas preguntas en el Asistente, WhatsApp y un programa conectado, y sin permiso | 1 |
 
 - **Dos excepciones que quedaron aprobadas con el tablero:** la vista previa va al lado, a media pantalla, y una frase dice quién la ve y qué color se corrigió.
-- **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos son para aprobar y no van.
+- **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos no van.
 - **Por dibujar,** antes de cada entrega: «Más» del celular con el logo (2), el logo subido en Configuración de Plataforma (3) y Colores por pieza (4).
 
 ## Contrato ✓
@@ -177,7 +177,7 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 - **Caché:** `t:<organización>:brand`, cinco minutos, con su etiqueta. `/api/me` suma esa sola lectura. El sitio público usa su clave `s:`.
 - **Ubicación (H01): central,** como `TenantSettings` y `PublicPages`, porque la usan el sitio público, el directorio y los correos.
 - **Datos personales:** quién guardó cada versión. Si esa cuenta se da de baja, se ve «Cuenta borrada».
-- **Volumen:** una fila y hasta diez versiones por organización, y como mucho cuatro imágenes chicas. No crece con el uso, y las diez versiones van declaradas como tope en el contrato. El único trabajo por reloj es temporal, en la segunda entrega.
+- **Volumen:** una fila y hasta diez versiones por organización, y como mucho cuatro imágenes chicas. No crece con el uso, y el tope de diez va en el contrato. No hay trabajos por reloj.
 
 ### Dos versiones conviviendo
 
@@ -208,7 +208,7 @@ El detalle, con archivos, dependencias y pruebas, está en el [plan](plan.md).
 
 **Prueba.** Guardar `#FFD400` como color principal, y después blanco, negro y gris medio en el principal y el menú.
 
-**Resultado exigido.** Todo texto queda en 4,5:1 o más sobre su fondo, y los bordes y lo marcado, en 3:1. El guardado nunca se rechaza por el color y `adjustments` dice qué se corrigió.
+**Resultado exigido.** Todo texto queda en 4,5:1 o más sobre su fondo, y el borde del botón, el foco y lo marcado, en 3:1. Con un color casi negro, los enlaces van subrayados. El guardado nunca se rechaza por el color y `adjustments` dice qué se corrigió.
 
 ### MO-02 · Dos organizaciones no se mezclan
 
