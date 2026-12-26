@@ -18,9 +18,10 @@ Empezá el chat con la clave y el título. Las acciones de abajo se ejecutan des
 
 **Dónde se trabaja.** Se programa [en tu copia y tu rama](../../../AGENTS.md#forma-de-trabajo), como cualquier cambio. El coordinador se ejecuta siempre desde la carpeta principal del back, porque ahí están las reservas de todos los chats, y mira los cambios de las dos carpetas principales. Por eso, para `rojo`, `revisar`, `verificar` y `entregar`:
 
-1. copiá a la carpeta principal solo los archivos que reservaste;
-2. ejecutá el comando;
-3. dejala como estaba enseguida: `git restore --worktree -- <rutas>`, y borrá los archivos que hayas agregado.
+1. comprobá que `git status --porcelain -- <rutas>` no muestre nada: si otro chat tocó uno de esos archivos, frená y hablalo con su dueño;
+2. con `main` al día y la aplicación apagada, copiá ahí solo los archivos que reservaste;
+3. ejecutá el comando;
+4. dejala como estaba enseguida: `git restore --worktree -- <rutas>`, y borrá los archivos que hayas agregado.
 
 Es la única excepción a no tocar las carpetas principales. No commitees ahí.
 
@@ -122,7 +123,7 @@ Con autorización, publicá el análisis en Jira. Esperá la decisión del usuar
 - **Más adelante:** comentá el motivo, bajale la prioridad si corresponde y devolvelo a «To Do».
 - **Arreglar.** Respetá los prerrequisitos del plan y reutilizá las piezas del paso 2.5.
   1. Para lógica escribí la prueba permanente antes de implementar. En un error obtené el `rojo` del paso 2.3. Conservá el mismo caso al corregir y sumá el freno transversal si corresponde. No dejes el caso solo en una copia, en el piloto de Excel o en `.local/`.
-  2. Ejecutá `node scripts/arneses/coordinador/ticket.mjs revisar KAN-<n>` y revisá las reglas y riesgos del diff. Después ejecutá `node scripts/arneses/coordinador/ticket.mjs verificar KAN-<n>`. Cuenta como las pruebas, build y lint que efectivamente ejecutó. Las suites completas van en la revisión y en CI. Si cambia el código, verificá de nuevo lo afectado.
+  2. Ejecutá `node scripts/arneses/coordinador/ticket.mjs revisar KAN-<n>` y revisá las reglas y riesgos del diff. Después ejecutá `node scripts/arneses/coordinador/ticket.mjs verificar KAN-<n>`. Cuenta como las pruebas, build y lint que efectivamente ejecutó. Las suites completas corren de noche en CI. Si cambia el código, verificá de nuevo lo afectado.
   3. Si se ve en pantalla, repetí la reproducción del paso 3 sobre una copia que incluya el cambio. Guardá el después junto al antes en `despues/`. Mostrá al usuario las pruebas y sus límites. La evidencia queda fuera del repo. Con autorización dejá en Jira un resumen y las rutas.
   4. Corré `node scripts/arneses/coordinador/ticket.mjs entregar KAN-<n>`. Si entró código ajeno después de las pruebas, revisá el cambio con coordinación. Para revisar solo el corte original usá `entregar KAN-<n> --base-verificada` y comunicá los commits probados. El PR sigue sujeto a `validar-pr` y CI. Si falla la entrega, el trabajo sigue pendiente. Commiteá en tu rama exactamente lo que entregaste, un commit por repo, y dejá la carpeta principal como estaba. Pasá al usuario la evidencia, la pieza reutilizada o el motivo de una decisión local y cualquier cambio ajeno.
 

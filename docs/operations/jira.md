@@ -86,7 +86,7 @@ El coordinador nunca escribe en Jira ni en GitHub, y `ticket.mjs` borra esas tre
 
 ## El recorrido de un ticket
 
-Cada chat toma **un ticket de To Do** y lo entrega por pull request, según la excepción de [AGENTS.md](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md). Pueden trabajar varios chats a la vez con reservas compatibles.
+Cada chat toma **un ticket de To Do** y lo entrega por pull request, como [cualquier cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md#forma-de-trabajo). Pueden trabajar varios chats a la vez con reservas compatibles.
 
 ### Antes de repartir el trabajo
 
