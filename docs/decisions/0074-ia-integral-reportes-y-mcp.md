@@ -100,6 +100,6 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 
 **2026-12-26. Los operadores de Plataforma también preguntan por WhatsApp y desde su propio programa, solo para consultar.** Lo decidió el dueño del producto. Falta programarlo: es la entrega E5 de la [base común de IA](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-operadores.md).
 
-- **Lo permite cada operador desde la app,** con su segundo factor recién puesto, por 30 días. Ni el teléfono ni una credencial piden ese factor: por eso se pide al permitirlo y vence. Lo cortan él mismo o quien administra operadores.
-- **Solo consultas, con sus permisos de ese momento,** y ninguna que nombre personas. Un cambio se sigue confirmando en la app con el segundo factor ([0068](0068-acciones-del-asistente.md)).
+- **Lo permite cada operador desde la app,** con su segundo factor recién puesto, por 30 días. Ni el teléfono ni una credencial piden ese factor: por eso se pide al permitirlo y vence. Lo cortan él mismo o quien administra operadores, y se corta solo cuando se le cierran las sesiones.
+- **Solo consultas, con sus permisos de ese momento.** Lo de Plataforma nace cerrado fuera de la web, y se abre consulta por consulta si no nombra a nadie. Un cambio se sigue confirmando en la app con el segundo factor ([0068](0068-acciones-del-asistente.md)).
 - **Por WhatsApp,** únicamente en el número de Plataforma. **Por MCP,** con una credencial propia del operador, distinta de las de integración de una organización.

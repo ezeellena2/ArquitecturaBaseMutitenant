@@ -18,7 +18,7 @@ El número identifica el chat. Los permisos son de la cuenta. Tiene que pasar to
 | Nadie tomó el chat ni está esperando a una persona que pidió | «Este chat lo está atendiendo una persona. Para consultarle a tu Asistente, entrá a la app», una vez y con el enlace |
 | Sin documentos legales por aceptar | «Antes tenés que aceptar los términos nuevos», con el enlace |
 
-**Anda también cuando a Internos lo atienden personas,** que es como viene de fábrica. La consulta la contesta su Asistente y no queda esperando a nadie. Lo demás va a quien atiende, como hoy.
+**Anda también cuando a Internos lo atienden personas,** que es como viene de fábrica. La consulta la contesta su Asistente; lo demás va a quien atiende, como hoy. Si el chat ya esperaba por otra cosa, sigue esperando: contestar una consulta no lo da por atendido.
 
 Se mira al recibir, antes y después de cada herramienta y otra vez justo antes de mandar.
 
@@ -26,11 +26,18 @@ Se mira al recibir, antes y después de cada herramienta y otra vez justo antes 
 
 Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp». Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
 
-**A quien no lo permitió no se le lee con IA nada que hoy no se lea.** Si a Internos lo atiende el asistente, ya clasifica cada mensaje: cuando es una consulta manda el enlace, hasta una vez por día. Si lo atienden personas, el enlace va una sola vez, con un texto fijo y sin leer la pregunta. Recién al permitirlo se clasifica el último mensaje.
+**Qué se hace con cada mensaje** depende de quién atiende Internos. A quien no lo permitió no se le lee con IA nada que hoy no se lea:
+
+| A Internos lo atiende | Quien no lo permitió | Quien lo permitió |
+|---|---|---|
+| el asistente | se clasifica, como hoy. Si es una consulta, le llega el enlace, hasta una vez por día | se clasifica. La consulta va a su Asistente |
+| una persona | no se clasifica. El enlace le llega una sola vez, con un texto fijo | se clasifica. La consulta va a su Asistente; lo demás, a quien atiende |
+
+**No suma dónde guardar.** La pregunta que espera es el último mensaje del chat, si tiene menos de una hora: se clasifica al permitirlo. Cada aviso (el enlace, o que lo atiende una persona) deja su fila en `WhatsAppAssistantActions`, sin contenido, y antes de mandar otro se mira la última.
 
 **No alcanza con el vínculo de hoy.** Se puede hacer con un botón en el mismo chat, y muchos se hicieron solo para ver «Mensajes». Los que ya existen no ganan nada hasta que la persona lo permita. Por eso tampoco se acepta el aviso con un botón de WhatsApp: podría tocarlo otra persona.
 
-Se corta desde esa misma pantalla. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja.
+Se corta desde esa misma pantalla. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja. Se corta solo al desvincular el chat, al cambiar de teléfono y al dejar la organización: quien vuelve lo permite de nuevo.
 
 ### Un número que también está en un celular
 
@@ -38,12 +45,12 @@ Si la organización usa el mismo número en la app WhatsApp Business de un celul
 
 ## Qué pasa con cada mensaje
 
-1. **Se clasifica,** si la persona ya lo permitió. Hoy eso depende de tener prendido Formularios y un modelo apto para armarlos: se separa. La paga la organización, con el modelo de «Conversaciones de WhatsApp».
+1. **Se clasifica,** según [quién atiende y si lo permitió](#la-primera-vez). Hoy eso depende de tener prendido Formularios y un modelo apto para armarlos: se separa. La paga la organización, con el modelo de «Conversaciones de WhatsApp».
 
    | Pide | Contesta |
    |---|---|
    | crear un formulario o un catálogo | el camino de hoy, con su borrador y su botón |
-   | un dato, un reporte, cómo se hace algo o un cambio | su Asistente |
+   | un dato, un reporte, cómo se hace algo, un cambio, o algo que no le anda («no me anda la planilla», «avisale a soporte que…») | su Asistente |
    | lo demás, o si no está claro | quien contesta hoy |
 
    **Si lo último que recibió fue de su Asistente, hace menos de una hora,** lo que no está claro va a su Asistente: «Norte», «1», «dale» o lo que sigue a «Cambiar algo».
@@ -122,7 +129,7 @@ Al tocar «Invitar»:
 | El texto por mandar | el envío pendiente, cifrado, que se vacía al terminar | — |
 
 - **La cola.** `messaging.route_message` tiene la lista cerrada de mensajes: cada uno nuevo lleva su migración. Se declaran en el núcleo, porque Asistente y WhatsApp no se conocen. Van uno por pregunta, uno por respuesta y uno por botón, con el cupo de la persona como tope.
-- **Datos personales:** la exportación, la baja de la cuenta y el borrado son los del Asistente. Borrar la conversación en la app no borra lo que ya llegó al teléfono, y se avisa ahí.
+- **Datos personales:** la exportación, la baja de la cuenta y el borrado son los del Asistente. Al dejar la organización, las conversaciones se borran: lo trae el [período de membresía](../../../notificaciones/etapas/n00-cimientos/spec.md) de Notificaciones, que va antes. Borrar la conversación en la app no borra lo que ya llegó al teléfono, y se avisa ahí.
 - **Dos versiones:** `Assistant:Channel:PersonQuestionsEnabled` se prende un despliegue después. Hasta entonces la configuración no muestra la opción y nadie clasifica como consulta, así que una copia vieja nunca recibe un botón que no conoce.
 - **Ubicación (H01):** la organización guarda sus conversaciones. El vínculo, los teléfonos y la aceptación del aviso siguen donde están.
 
@@ -136,7 +143,7 @@ Al tocar «Invitar»:
 
 - Las [diez preguntas](spec-parte-canales.md#diez-preguntas) dan los mismos datos que en el Inicio, y sin el permiso no dan ninguno.
 - Otro empleado no ve nada de lo que mandó el Asistente: ni por la API, la búsqueda, los avisos en vivo, la exportación o el modelo. Con el número también en un celular, no sale ningún dato.
-- Un vínculo de antes no consulta nada hasta que la persona lo permite. Con Internos atendido por personas, su mensaje no llega a la IA.
+- Un vínculo de antes no consulta nada hasta que la persona lo permite. Con Internos atendido por personas, su mensaje no se clasifica.
 - Quitar el permiso, la empresa, el vínculo o el módulo entre preguntar y mandar deja la respuesta sin salir.
 - «Norte», «1» y «dale» llegan a su Asistente después de una pregunta suya, y a quien atiende si no.
 - Cada fila de la tabla del botón, con dos copias de la Api y con el mensaje repetido por la cola.

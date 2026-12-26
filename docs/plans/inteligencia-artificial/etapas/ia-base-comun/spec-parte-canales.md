@@ -42,7 +42,8 @@ E1 a E5 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | Respuestas: las cuatro `org_form_record…` | `formrecords.read` | hoy | hoy, sin los textos (h) | E2, sin los textos (h) | no (c) | no (d) | hoy | ídem |
 | Reportes: `members`, `audit_entries`, `form_catalogs`, `form_submissions`, `whatsapp_chats` | el de cada uno | hoy | hoy, con tarjeta y planilla | resumen y enlace, E2 | no (c) | no (d) | hoy | ídem |
 | Lo personal: `my_account`, `my_organizations`, `my_interactions` | la propia persona, en Personal | hoy | hoy | no (b) | no (c) | no (d) | no (a) | `CapabilityDeclarationTests` |
-| Plataforma: las seis `platform_…` | el permiso individual de cada una | hoy | — | del operador, E5: las tres que no nombran personas (e) | no (c) | hoy | igual que WhatsApp, E5 (e) | ídem |
+| Plataforma: las seis `platform_…`, y `platform_organization` y `platform_account` nuevas | el permiso individual de cada una | hoy; las nuevas, E1 | — | no: nombran personas (e) | no (c) | hoy; las nuevas, E1 | no (e) | ídem |
+| Estado de una organización, sin su Dueño: `platform_organization_status`, nueva | `platform.tenants.read` | hoy | — | del operador, E5 | no (c) | E5 | del operador, E5 | `PlatformOperatorChannelTests` |
 | Crear un formulario o un catálogo conversando | `forms.manage` o `formcatalogs.manage` | hoy | hoy | hoy | no (c) | no (d) | no (i) | las de hoy |
 | 1 acción con botón que MCP completa solo: `users.invite` | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | guarda directo, hoy | `ActionSaveInvokerTests` |
 | 3 acciones con botón que a MCP le falta el dato: `catalogoptions.edit`, `forms.settings.edit` (1 y 2) | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | guarda directo; [solo, desde E1](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) | ídem |
@@ -114,7 +115,7 @@ Hoy la 3, la 4 y la 9 **no** se pueden contestar en el chat aunque MCP las dé: 
 | b | La cuenta personal, por el WhatsApp de la organización | es otro acceso, y ese número es de la organización | `Exposure` del acceso Personal |
 | c | Datos internos, por el WhatsApp de un cliente | su número no prueba quién es. Contesta lo que la organización cargó para clientes. Sus trámites son de [P4](../ia-p4-gestiones/spec.md) | el asistente de Clientes no recibe herramientas |
 | d | Datos de una organización, para un operador | Plataforma no entra a mirar lo de una organización | `Access.Platform` no ve lecturas de Empresa |
-| e | Plataforma, por WhatsApp o MCP, hasta E5, y siempre lo que nombra personas | su cuenta entra con segundo factor, y ni el número ni una credencial lo piden. Desde E5 cada operador [lo permite con ese factor y vence](spec-parte-operadores.md), solo para consultar | `CapabilityExposure.Platform` |
+| e | Plataforma, por WhatsApp o MCP: todo hasta E5, y siempre lo que nombra personas | su cuenta entra con segundo factor, y ni el número ni una credencial lo piden. Desde E5 cada operador [lo permite con ese factor y vence](spec-parte-operadores.md), solo para consultar | nace cerrado (`CapabilityExposure.Platform`), y una prueba con datos |
 | f | Credenciales y claves, por MCP | una credencial no puede ver ni dar otras | `integrations.manage` no llega a una credencial |
 | g | Guardar un cambio de Plataforma desde el chat, WhatsApp o MCP | pide el segundo factor y el motivo, en la pantalla | `ConfirmIn` distinto de `Screen` no compila en Plataforma |
 | h | Lo que un cliente escribió en un formulario, en el chat | puede nombrar a otra persona, y no se podría borrar de una conversación guardada si esa persona pide la baja. Se contesta cuántas hay y el enlace a la planilla | la proyección de `FormRecordReadSource` |

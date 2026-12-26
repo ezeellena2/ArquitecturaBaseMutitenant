@@ -72,7 +72,7 @@ Y las consultas que faltan para que las [17 herramientas que guardan](spec-parte
 Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo. Se suma:
 
 1. **No compila** una lectura, un reporte o una acción sin sus canales. Una acción, tampoco sin cómo se confirma.
-2. **`CapabilityDeclarationTests`:** lo personal no declara MCP; una lectura pide al menos los permisos de las rutas que copia; una con permiso de empresa filtra por empresa; los nombres llevan su prefijo; el registro de una pantalla se relee con su solo identificador; cada pantalla tiene ayuda con pasos, y cada texto está en es y en.
+2. **`CapabilityDeclarationTests`:** lo personal no declara MCP; una lectura pide al menos los permisos de las rutas que copia; una con permiso de empresa filtra por empresa; lo de Plataforma no sale de la web si nombra personas; los nombres llevan su prefijo; el registro de una pantalla se relee con su solo identificador; cada pantalla tiene ayuda con pasos, y cada texto está en es y en.
 3. **`CapabilityCoverageTests`, también lecturas y Plataforma:** cada ruta nueva está en el catálogo o en el archivo de exclusiones del área con su motivo. Lo que falta hoy queda en una lista de partida que solo baja.
 4. **Una acción que edita o quita** tiene una lectura, por sus mismos canales, que devuelve el `id` y la `version` de lo que cambia.
 5. **Una función inventada** en el proyecto de pruebas aparece en los canales que declara, desaparece al apagar su módulo y nunca exige tocar el motor. Con una personal, `tools/list` no la muestra y `tools/call` la rechaza.
@@ -114,7 +114,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 | `GET` y `PUT /api/organization/assistant/settings` | `assistant.configure` | suma `employeeWhatsAppEnabled` (E2) |
 | `GET /api/platform/assistant/reports/{id}`, `POST …/export` | el del dataset | como en Organización |
 | `GET /api/platform/assistant/proposals/{id}`, `POST …/attempts`, `POST …/applied` | el de la acción | como en Organización |
-| `GET` y `POST /api/platform/assistant/channels`, `PUT` y `DELETE …/{id}` | la propia persona, con segundo factor reciente para escribir; cortar el de otra, `platform.operators.manage` | permitir, renovar y cortar WhatsApp o una credencial (E5) |
+| `GET` y `POST /api/platform/assistant/channels`, `PUT` y `DELETE …/{id}` | la propia persona, con segundo factor reciente para permitir y renovar; cortar el de otra, `platform.operators.manage` | permitir, renovar y cortar WhatsApp o una credencial (E5) |
 
 - La auditoría suma `channel` a cada fila y a sus filtros (E3).
 - El evento `tool` suma `label`, el texto en el idioma de quien pregunta. `labelKey` se sigue mandando un despliegue más.
@@ -202,7 +202,7 @@ Técnicas, para no volver a preguntarlas:
 
 ## Fuera de esta etapa
 
-MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
+MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, vista previa en imagen por WhatsApp o MCP, datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
 
 ## Cómo se cierra ✓
 

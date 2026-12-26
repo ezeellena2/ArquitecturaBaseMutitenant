@@ -13,35 +13,40 @@ A Plataforma se entra con segundo factor. Ni un teléfono ni un programa lo pide
 | | WhatsApp | Su propio programa, por MCP |
 |---|---|---|
 | Dónde | Plataforma › Asistente › «Preguntar fuera de la web» | la misma página |
-| Qué pide | `platform.assistant.use` y el segundo factor, puesto hace menos de diez minutos (`RecentPlatformProof`) | lo mismo |
+| Qué pide permitirlo o renovarlo | `platform.assistant.use` y el segundo factor, puesto hace menos de diez minutos (`RecentPlatformProof`) | lo mismo |
 | Qué lo identifica | el teléfono verificado de su cuenta. Si no tiene, lo agrega ahí con el código de siempre | una credencial propia. Se ve una sola vez, con la configuración para pegar |
 | Dónde escribe | solo en el número de Plataforma, nunca en el de una organización | la misma dirección `/mcp` |
-| Cuánto dura | 30 días. Se renueva en la misma página, con el segundo factor | 30 días |
-| Quién lo corta | él, o quien tiene `platform.operators.manage` | lo mismo |
-| Cuándo se corta solo | si lo suspenden o deja de ser operador, si cambia de teléfono o si le restablecen el autenticador | lo mismo, menos el teléfono |
+| Cuánto dura | 30 días. Se renueva en la misma página | 30 días |
+| Quién lo corta | él, o quien tiene `platform.operators.manage`. **Cortar no pide el segundo factor:** quien perdió el autenticador también tiene que poder | lo mismo |
+
+**Se corta solo cuando se le cierran las sesiones:** al suspenderlo o quitarlo, al restablecerle el autenticador y con «Cerrar sesiones». Para no depender de que cada lugar avise, se guarda el sello de la cuenta (`SecurityStamp`) con que se permitió, y en cada uso se comparan el sello y el vencimiento. Por WhatsApp se compara también el teléfono.
 
 Permitirlo, renovarlo y cortarlo queda en Auditoría. A quien no lo permitió se le sigue contestando la frase de hoy, sin decirle más.
 
 ## Qué puede preguntar
 
-- **Las consultas y los reportes de Plataforma, con sus permisos de ese momento,** y la ayuda. Se vuelven a mirar en cada pregunta y antes de mandar.
-- **Nada que nombre personas.** `platform_accounts`, `platform_recoveries` y `platform_security` siguen solo en la web. Contesta «Eso se ve en la web», con el enlace. Cada área que tenga una así la saca con su motivo.
+- **Solo lo que su área declaró que no nombra a nadie** (`CapabilityExposure.PlatformWithoutPeople`), con sus permisos de ese momento, y la ayuda. Se vuelven a mirar en cada pregunta y antes de mandar.
+- **Lo demás de Plataforma sigue cerrado.** Contesta «Eso se ve en la web», con el enlace. Son `platform_accounts`, `platform_recoveries` y `platform_security`, y también `platform_organizations` y `platform_find_organization`: traen el nombre y el correo del Dueño, y la búsqueda los mira.
+- **Una consulta nueva para estos canales,** `platform_organization_status@1`: el nombre de la organización, su estado, desde cuándo espera y sus módulos. Busca solo por el nombre de la organización.
 - **Ninguna acción.** «Aprobá Gamma S.A.» recibe el enlace a la pantalla, donde pone el motivo y el segundo factor.
 - **Nada de una organización,** como en la web.
+
+**Lo frenan dos cosas, por si un área se equivoca:** `CapabilityInvoker` no entrega por estos canales una respuesta con personas anotadas, y una prueba corre cada consulta abierta con datos y falla si aparece el nombre o el correo de alguien.
 
 Gasta su cupo y el presupuesto de Plataforma, como el chat de hoy. Una consulta por MCP no gasta IA nuestra: la pone su programa.
 
 ## Cómo se hace
 
-- **WhatsApp:** las piezas de E2. La pregunta corre en el Asistente de Plataforma, y en la bandeja de Consultas queda «El Asistente le respondió en privado». Si el número de Plataforma también está en un celular, va solo el enlace.
-- **MCP:** otro prefijo de credencial, que entra como `ICapabilityCaller` de Plataforma. Es el mismo servidor y la misma lista por permisos. No figura ninguna herramienta que guarde.
-- **`CapabilityExposure.Platform`** es lo único que prende los dos canales: las áreas no declaran nada más. La que nombra personas suma `.Without(canal, "nombra personas")`.
-- **Un solo dato nuevo:** `platform.PlatformOperatorChannels`, central. Guarda el operador, el canal, el teléfono o la huella de la credencial, desde cuándo, hasta cuándo y el último uso. Se borra con la baja del operador.
+- **WhatsApp:** las piezas de E2, con el Asistente de Plataforma. Se decide **antes del bot,** en los dos caminos de hoy. Con Consultas prendidas (`PlatformWhatsAppInboundWriter`), en la bandeja queda «El Asistente le respondió en privado». Con Consultas apagadas (`WhatsAppSignInReplyIssuer`) no hay bandeja, y queda solo en su conversación. Si el número de Plataforma también está en un celular, va solo el enlace.
+- **MCP:** un camino propio al lado del de las integraciones, que hoy exige una organización activa con el módulo prendido. Otro esquema reconoce su prefijo y entra como un `ICapabilityCaller` de Plataforma. No figura ninguna herramienta que guarde. `/mcp` es del módulo Integraciones: si se quita, esto se va con él y la página deja de ofrecerlo.
+- **Un solo dato nuevo:** `platform.PlatformOperatorChannels`, central. Guarda el operador, el canal, el teléfono o la huella de la credencial, el sello, desde cuándo, hasta cuándo y el último uso. Se borra con la baja del operador.
 
 ## Qué verificar
 
 - Sin permitirlo, vencido o cortado no contesta nada, y la frase es la misma en los tres casos.
-- Un teléfono que cambió de dueño, un operador suspendido y un permiso quitado entre la pregunta y la respuesta.
+- Restablecerle el autenticador, cerrar sus sesiones o suspenderlo corta los dos canales en el uso siguiente, también con una pregunta en curso.
+- Un teléfono que cambió de dueño, y un permiso quitado entre la pregunta y la respuesta.
 - La credencial de un operador no ve nada de una organización, y la de una organización no ve nada de Plataforma: ni en la lista ni llamándola por su nombre.
-- Ninguna respuesta por estos canales lleva el nombre ni el correo de una persona.
-- Permitirlo sin el segundo factor reciente se rechaza.
+- Ninguna respuesta por estos canales lleva el nombre ni el correo de una persona, y buscar un correo no devuelve su organización.
+- Permitirlo sin el segundo factor reciente se rechaza. Cortarlo sin él, no.
+- Con Consultas prendidas y apagadas, y con Integraciones quitado.

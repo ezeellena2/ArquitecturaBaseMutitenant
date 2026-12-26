@@ -54,10 +54,11 @@ Se agregan a `ReadCapability` tres datos **obligatorios**: sin ellos no compila.
   |---|---|---|---|
   | `CapabilityExposure.Organization` | sí | sí | sí |
   | `CapabilityExposure.Person` | sí | sí, si es del acceso Empresa | **nunca** |
-  | `CapabilityExposure.Platform` | sí, en Plataforma | solo del operador, [desde E5](spec-parte-operadores.md) | solo del operador, desde E5 |
+  | `CapabilityExposure.Platform` | sí, en Plataforma | no | no |
+  | `CapabilityExposure.PlatformWithoutPeople` | sí, en Plataforma | del operador, [desde E5](spec-parte-operadores.md) | del operador, desde E5 |
   | `….Without(canal, "motivo")` | saca un canal y dice por qué | | |
 
-  Una de Plataforma que nombra personas suma `.Without` en esos dos canales. Es de la persona todo lo que cambia según quién mira: mis avisos, mis pedidos, mis pendientes por aprobar. Una credencial no es una persona, así que esas nunca se publican por MCP. Una clave `my_…` con otro valor rompe el build.
+  **Lo de Plataforma no sale de la web** hasta que el área declare que no nombra a nadie: ni un nombre, ni un correo, ni una búsqueda por ellos. Si se equivoca, `CapabilityInvoker` la frena al ver personas anotadas, y una prueba la corre con datos. Es de la persona todo lo que cambia según quién mira: mis avisos, mis pedidos, mis pendientes por aprobar. Una credencial no es una persona, así que esas nunca se publican por MCP. Una clave `my_…` con otro valor rompe el build.
 - **`Routes`: las rutas `GET` que muestran lo mismo.** Con esto una prueba sabe qué pantallas ya contesta la IA, cuáles no y si una acción tiene de dónde sacar lo que cambia.
 - **`Screen`: la pantalla donde se ve.** Arma el enlace «Ver…» de la respuesta y el grupo en «Qué podés pedirme». El modelo no escribe direcciones. Si no hay pantalla, va `null` escrito. Una que vale en varios accesos, como los avisos, dice una por acceso: `CapabilityScreen.PerAccess(business: "business.notices", consumer: "personal.notices", platform: "platform.notices")`.
 
@@ -133,7 +134,7 @@ La fuente puede **subir** una propuesta a pantalla al resolverla (`NeedsScreen =
 | `….Effect` | «Le llega un correo con el enlace.» | obligatorio si sale del sistema o alarga cuánto se guarda algo |
 | `….Empty.roles` | «Sin roles» | para un dato que no se propuso y conviene que se vea |
 
-La tarjeta de la app y la de WhatsApp usan estos mismos textos, que manda el servidor.
+La tarjeta de la app y la de WhatsApp usan estos mismos textos, que manda el servidor. **Si conviene verlo antes de guardar,** como los colores de una marca, el adaptador del front trae `Preview`: una pieza que se muestra dentro de la tarjeta. Por WhatsApp y MCP van el antes y el después en texto.
 
 **Quién guarda.** En la app, la ruta de siempre: el adaptador del front suma `save`, con la misma función de API que usa la pantalla. Por WhatsApp y por MCP, el servidor: un `<Área>ActionWriter` de la Api que implementa `IAssistantActionWriter` y llama al mismo `I<X>Service` que el controller. Es el `McpWriter` de hoy con otro nombre, y un solo escritor sirve para los dos. Toda acción con botón, y las que crean o salen del sistema, dejan su recibo con `BindReceipt` en la misma transacción: es lo que evita repetir y permite contestar «Eso ya está hecho».
 
@@ -169,6 +170,7 @@ internal sealed class RoleScreenSource : IAssistantScreenSource
 }
 ```
 
+- Es el único lugar del back, además de `ReturnUrls.cs`, donde se escribe una dirección del front: E1a lo suma a [la regla](../../../../rules/api-http.md) y a su prueba.
 - `Record` nombra una lectura que ya existe. El servidor la vuelve a correr con los permisos de ese momento: por eso alcanza con mandar el tipo y el identificador. La lectura no puede pedir otro dato obligatorio; la página y el tamaño los completa el servidor.
 - **Una dirección que usan dos accesos** (`/cuenta`, `/avisos`) se declara una vez por cada uno. Si dos coinciden, gana la escrita entera: `/org/roles/nuevo` antes que `/org/roles/{id}`.
 - **Si hay algo que la IA todavía no hace,** la pantalla igual se declara. Con eso contesta «Eso todavía no lo hago yo. Se hace en Empresas», con el enlace, en vez de decir que no existe.
@@ -206,24 +208,34 @@ Cada herramienta nueva se documenta en la ficha funcional **de su área**, con u
 
 ## Cómo cumple un área «Asistente, WhatsApp y MCP»
 
-Es una fila de la condición con que se cierra cualquier desarrollo. **No se recorre a mano:** si falta algo, no compila o falla una prueba que dice qué falta y dónde.
+Es una fila de la condición con que se cierra cualquier desarrollo. **Casi todo lo mira una prueba:** si falta algo, no compila o falla, y dice qué falta y dónde.
 
-| Qué tiene que estar | Dónde lo escribís | Qué falla si no está |
-|---|---|---|
-| Por dónde sale cada cosa y cómo se confirma | `Exposure` y `ConfirmIn` | no compila |
-| Cada ruta de Empresa o de Plataforma, en una lectura, un reporte o una acción, o su motivo para no estar | `Routes`, `SaveRoute` o `CapabilityCoverage/<área>.tsv` | `CapabilityCoverageTests` |
-| Quién puede: los permisos de la ruta, por empresa si corresponde | sale de la ruta | `CapabilityDeclarationTests` |
-| Nombre, descripción, ejemplo y botón, en es y en | los recursos del área | `ResourceParityTests` y `CapabilityDeclarationTests` |
-| La pantalla de cada dirección | `<Área>ScreenSource` | `CapabilityDeclarationTests`, contra `frontend-routes.json` |
-| El artículo de ayuda, con sus pasos | `Help/Articles/<área>/` | `HelpArticleCatalogTests` |
-| Quién guarda por WhatsApp o MCP, y el adaptador de la tarjeta | `<Área>ActionWriter` y `assistantActions.ts` | `CapabilityDeclarationTests` y `coverage.test.ts` |
-| La herramienta de MCP, con su llamada y su respuesta | la ficha del área | `McpDocumentationTests` |
-| Diez preguntas de verdad, por los tres canales y otra vez sin el permiso | `TestFeatures/ChannelQuestions/<área>` | `ChannelQuestionsTests`: un área con lecturas y sin preguntas falla |
-| Que el motor no nombre al área | nada | `CapabilityArchitectureTests` |
+| Qué tiene que estar | Dónde lo escribís | Qué falla si no está | Desde |
+|---|---|---|---|
+| Por dónde sale cada cosa y cómo se confirma | `Exposure` y `ConfirmIn` | no compila | E1a |
+| Cada ruta de Empresa o de Plataforma, en una lectura, un reporte o una acción, o su motivo para no estar | `Routes`, `SaveRoute` o `CapabilityCoverage/<área>.tsv` | `CapabilityCoverageTests` | lo que guarda, hoy; lo que consulta, E1b |
+| Quién puede: los permisos de la ruta, por empresa si corresponde | sale de la ruta | `CapabilityDeclarationTests` | E1a |
+| Nombre, descripción, ejemplo y botón, en es y en | los recursos del área | `ResourceParityTests` y `CapabilityDeclarationTests` | E1a |
+| La pantalla de cada dirección, en cada acceso que la usa | `<Área>ScreenSource` | `CapabilityDeclarationTests`, contra `frontend-routes.json` | E1a |
+| El artículo de ayuda, con sus pasos | `Help/Articles/<área>/` | `HelpArticleCatalogTests` | E1b |
+| Quién guarda por WhatsApp o MCP, y el adaptador de la tarjeta | `<Área>ActionWriter` y `assistantActions.ts` | `CapabilityDeclarationTests` y `coverage.test.ts` | E3; el adaptador, hoy |
+| La herramienta de MCP, con su llamada y su respuesta | la ficha del área | `McpDocumentationTests` | hoy |
+| Diez preguntas de verdad, y otra vez sin el permiso | `TestFeatures/ChannelQuestions/<área>` | `ChannelQuestionsTests`: un área con lecturas y sin preguntas falla | Asistente y MCP, E1b; WhatsApp, E2 |
+| Que el motor no nombre al área | nada | `CapabilityArchitectureTests` | E1a |
+
+**La fila se da por cumplida con las entregas que usa el área,** no antes: hasta entonces, una prueba en verde puede querer decir que todavía no mira.
+
+**Lo que ninguna prueba ve, y mira quien revisa cada desarrollo:**
+
+- si `ConfirmIn` está bien elegido, con los [seis criterios](#una-acción-botón-o-pantalla);
+- si un campo trae texto de alguien de afuera y no lleva `ExternalText`;
+- si falta anotar a una persona que la respuesta nombra;
+- si algo de cada persona se declaró como de la organización: por MCP lo vería cualquier credencial;
+- si las diez respuestas son las que espera una persona.
+
+La calificación con el modelo real es aparte: gasta y pide el visto bueno de Ezequiel.
 
 **La matriz tampoco se copia.** El build escribe `docs/contracts/assistant-capabilities.json`: cada lectura, reporte y acción con sus canales, su permiso, cómo se confirma y el motivo de lo que no sale. GitHub lo compara, así que un cambio de canal se ve en el PR. En la spec, la [matriz](../../../../guides/nuevo-desarrollo.md#matriz-por-operación) se escribe antes de programar; en la ficha, después, va el enlace a ese archivo y solo lo que hay que explicar.
-
-**Dos cosas sí las hace alguien:** decidir que las diez respuestas son las que espera una persona, y correr la calificación con el modelo real, que gasta y pide el visto bueno de Ezequiel.
 
 ## Qué se puede escribir hoy
 
