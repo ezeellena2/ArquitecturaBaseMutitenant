@@ -1,8 +1,8 @@
 # ADR 0081 · Almacenamiento híbrido por organización
 
-**Estado:** vigente · **Programada:** no (E10-H) · **Aceptada:** 2026-12-12
+**Estado:** vigente · **Programada:** parcial (E10-H) · **Aceptada:** 2026-12-12
 
-Amplía la topología de la 0008. Implementación pendiente en [E10-H](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
+Amplía la topología de la 0008. Está hecho el [contrato](../features/contrato-http.md#la-organización-no-está-disponible): qué responde el sistema mientras se mudan los datos de una organización o si su base no contesta. Lo demás está pendiente en [E10-H](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
 
 ## Contexto
 

@@ -111,23 +111,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next, ITenantStat
         };
         if (tenantError is not null)
         {
-            if (tenantStatus is TenantStatus.Suspended or TenantStatus.PendingApproval
-                or TenantStatus.Provisioning or TenantStatus.Closed)
-            {
-                var tenant = await tenantReader.FindByIdAsync(tenantId, context.RequestAborted);
-                if (tenant is not null)
-                {
-                    tenantError = tenantError with
-                    {
-                        Metadata = new Dictionary<string, object?>(StringComparer.Ordinal)
-                        {
-                            ["organizationName"] = tenant.Name,
-                            ["tenantId"] = tenantId.ToString("D", CultureInfo.InvariantCulture),
-                        },
-                    };
-                }
-            }
-
+            if (tenantStatus is not null)
+                tenantError = await tenantError.WithOrganizationAsync(tenantId, tenantReader, context.RequestAborted);
             await RejectAsync(context, tenantError);
             return;
         }

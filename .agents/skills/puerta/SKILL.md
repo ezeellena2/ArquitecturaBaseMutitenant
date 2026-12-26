@@ -41,7 +41,7 @@ Va con `clave` o con `plan` (su ruta, aunque ya esté retirado), y con `corte: {
    | Paso | Dónde | Comando | Pasa si |
    |---|---|---|---|
    | Build del back (etapa) | back | `dotnet build ArquitecturaBaseMultitenant.slnx`, por la fila: el E2E y el recorrido arrancan el AppHost sin compilar | 0 errores y 0 advertencias |
-   | Tests del back | back | `dotnet test --no-build`; necesita Docker | 0 fallidos |
+   | Tests del back | back | `dotnet test --no-build`, con `--entera "prueba del bloque"` en la fila; necesita Docker | 0 fallidos |
    | Build del front | front | `npm run build` | sale 0 |
    | Lint | front | `npm run lint` | 0 errores |
    | Tests del front | front | `npm test`, **solo**, porque con la suite del back en paralelo los tests con axe pasan los 5 s | 0 fallidos |
