@@ -166,6 +166,105 @@ public sealed class DispatchOutboxMigrationTests
             """).SingleAsync(ct);
     }
 
+    /// <summary>
+    /// Lo que tiene que pasar dentro de semanas no sale hacia RabbitMQ: si la cola se pierde en el medio, no se entera. Sale un día antes,
+    /// con su fecha exacta. Lo que vence antes de un día sale enseguida, como siempre. El publicador es el mismo de la versión anterior.
+    /// </summary>
+    [Fact]
+    public async Task A_distant_delivery_waits_in_the_database_until_a_day_before_its_date()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var context = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = context.GetService<IMigrator>();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, name => name.EndsWith("_HoldDistantDeliveries", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        await using var db = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await using (var owner = db.CreateCommand("INSERT INTO dispatch.dispatch_owner(origin) VALUES ('test')")) await owner.ExecuteNonQueryAsync(ct);
+
+        var now = await EmitAsync(null);
+        var soon = await EmitAsync(TimeSpan.FromHours(23));
+        var distant = await EmitAsync(TimeSpan.FromDays(30));
+        Assert.Equal(TimeSpan.Zero, await SleepAsync());
+        Assert.Equal(new[] { now, soon }.Order(), (await SelectAsync()).Order());
+
+        // Publicado lo demás, duerme hasta un día antes de la fecha: sin mirar la base en el medio.
+        await RunAsync("UPDATE dispatch.dispatch_events SET published_at=now(),published_by=1 WHERE retry_at IS NULL");
+        Assert.InRange(await SleepAsync(), TimeSpan.FromDays(28.9), TimeSpan.FromDays(29));
+        Assert.Empty(await SelectAsync());
+
+        // Quien recupera al arrancar lo vuelve a pedir, con otro rastro y el reloj apenas corrido: ya está guardado. Otro aviso, no.
+        Assert.Null(await TryEmitAsync(TimeSpan.FromDays(30) + TimeSpan.FromSeconds(1), "distant", "otro pedido"));
+        Assert.NotNull(await TryEmitAsync(TimeSpan.FromDays(30), "another", null));
+        Assert.NotNull(await TryEmitAsync(TimeSpan.FromDays(30) + TimeSpan.FromMinutes(1), "distant", null));
+        await RunAsync("DELETE FROM dispatch.dispatch_events WHERE retry_at IS NOT NULL AND event_id<>'" + distant + "'");
+
+        // Pasan veintinueve días.
+        await RunAsync("UPDATE dispatch.dispatch_events SET delivery_at=delivery_at-interval '29 days',retry_at=retry_at-interval '29 days' WHERE retry_at IS NOT NULL");
+        Assert.Equal(distant, Assert.Single(await SelectAsync()));
+        await using (var due = db.CreateCommand("SELECT delivery_at-clock_timestamp() FROM dispatch.dispatch_events WHERE event_id=$1"))
+        {
+            due.Parameters.AddWithValue(distant);
+            Assert.InRange(Assert.IsType<TimeSpan>(await due.ExecuteScalarAsync(ct)), TimeSpan.FromHours(23.9), TimeSpan.FromHours(24));
+        }
+
+        // Al volver atrás, lo retenido espera su salida y lo nuevo se comporta como antes.
+        var held = await EmitAsync(TimeSpan.FromDays(10));
+        await migrator.MigrateAsync(migrations[index - 1], ct);
+        var immediate = await EmitAsync(TimeSpan.FromDays(10));
+        var pending = await SelectAsync();
+        Assert.Contains(immediate, pending);
+        Assert.DoesNotContain(held, pending);
+        await migrator.MigrateAsync(null, ct);
+        Assert.False(context.Database.HasPendingModelChanges());
+
+        async Task<Guid> EmitAsync(TimeSpan? delay) => Assert.IsType<Guid>(await TryEmitAsync(delay, "distant", null));
+
+        // Como messaging.route_message: la clave del efecto es la del evento. Null si ya había uno igual guardado.
+        async Task<object?> TryEmitAsync(TimeSpan? delay, string subject, string? trace)
+        {
+            await using var emit = db.CreateCommand("""
+                INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,delivery_at)
+                SELECT key,'test',key,1,'example.signal',1,'work',
+                    convert_to(jsonb_strip_nulls(jsonb_build_object('Subject',$2,'$traceparent',$3))::text,'UTF8'),clock_timestamp()+$1
+                FROM gen_random_uuid() AS key RETURNING event_id
+                """);
+            emit.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Interval, (object?)delay ?? DBNull.Value);
+            emit.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text, subject);
+            emit.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text, (object?)trace ?? DBNull.Value);
+            return await emit.ExecuteScalarAsync(ct);
+        }
+
+        async Task<TimeSpan> SleepAsync()
+        {
+            await using var next = db.CreateCommand(DispatchSql.NextWork);
+            next.Parameters.AddWithValue("test");
+            return Assert.IsType<TimeSpan>(await next.ExecuteScalarAsync(ct));
+        }
+
+        async Task<Guid[]> SelectAsync()
+        {
+            await using var select = db.CreateCommand(DispatchSql.SelectPage);
+            select.Parameters.AddWithValue("test");
+            select.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, DBNull.Value);
+            select.Parameters.AddWithValue(64);
+            var found = new List<Guid>();
+            await using var reader = await select.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) found.Add(reader.GetGuid(0));
+            return [.. found];
+        }
+
+        async Task RunAsync(string sql)
+        {
+            await using var command = db.CreateCommand(sql);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     private static async Task AssertDispatchAsync(string connectionString, CancellationToken ct)
     {
         await using var db = new NpgsqlConnection(connectionString);

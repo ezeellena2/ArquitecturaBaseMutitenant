@@ -9,18 +9,20 @@ internal delegate Task<DispatchDecision> DispatchHandler(
 
 /// <summary>Una suscripción explícita. El llamador solo habilita las colas que esta copia puede ejecutar.</summary>
 internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMetrics metrics, TimeProvider clock,
-    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false, RabbitMqHealthCheck? health = null)
+    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false, RabbitMqHealthCheck? health = null,
+    Action? resumed = null)
 {
     public async Task RunAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfZero(concurrency);
         if (!QueuedMessageDefinition.IsValidQueueName(queue)) throw new ArgumentException("Unknown queue.", nameof(queue));
         if (factory.AutomaticRecoveryEnabled) throw new InvalidOperationException("Use explicit channel recovery.");
+        var before = false;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await ConsumeAsync(origin, queue, concurrency, handler, ct);
+                await ConsumeAsync(origin, queue, concurrency, handler, Subscribed, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -37,9 +39,17 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             }
         }
+
+        // La cola pudo volver vacía. Un simple corte de red también avisa: quien recupera mira los datos, no la cola.
+        void Subscribed()
+        {
+            if (before) resumed?.Invoke();
+            before = true;
+        }
     }
 
-    private async Task ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
+    private async Task ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, Action subscribed,
+        CancellationToken ct)
     {
         using var lifetime = new CancellationTokenSource();
         var inFlight = new InFlight();
@@ -92,6 +102,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
                 await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
             health?.Subscribed();
+            subscribed();
             try { await ended.Task.WaitAsync(ct); }
             finally { health?.Disconnected(); }
         }
