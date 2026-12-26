@@ -6,14 +6,14 @@ Cada entrega confirma su contrato en su propio K, contra el código de ese momen
 
 ## Contrato de las entregas siguientes
 
-Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. Todo `POST` lleva `[Idempotent]`.
+Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. Todo `POST` que escribe lleva `[Idempotent]`.
 
 ### Conversar · S2
 
 | Ruta | Quién | Entra | Sale |
 |---|---|---|---|
 | `GET requests/{id}/messages` | D1 | `after?`, `pageSize` | 200 · mensajes en orden: de quién, cuándo, si se editó y si ya salió. Cursor y comprobante de lectura (H5) |
-| `POST requests/{id}/replies` | autor o quien lo sigue, si no está eliminado. Si lo abrió una integración o el autor ya no está, quien tiene `helpdesk.readall` | `text` (4.000) | 202 · el mensaje |
+| `POST requests/{id}/replies` | autor o quien lo sigue, si no está borrado. Si lo abrió una integración o el autor ya no está, quien tiene `helpdesk.readall` | `text` (4.000) | 202 · el mensaje |
 | `PUT requests/{id}/seen` | participante | `seenRevision`, `receipt` | 204 |
 | `POST requests/{id}/confirmation` | el autor, un problema resuelto y en plazo | `fixed`, `resolution` y `text` si sigue pasando | 202 |
 | `POST requests/{id}/refresh` | D1 | — | 202 · se vuelve a leer el ticket |
@@ -43,10 +43,10 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 
 | Ruta | Quién | Entra | Sale |
 |---|---|---|---|
-| `GET requests/similar` | `helpdesk.request` | `title`, de 3 a 120 | 200 · hasta tres, compartidos y abiertos |
+| `POST requests/similar/search` | `helpdesk.request` | `title`, de 3 a 120, en el cuerpo | 200 · hasta tres, compartidos y abiertos. Solo lee |
 | `POST requests/{id}/joins` | un compañero, si está compartido y abierto | `text?`, `version` | 202 |
 
-Busca por palabras en título y detalle, sin acentos y desde el comienzo de cada una, con índice GIN. Nunca devuelve un privado, ni a su autor. Lo que se busca no se registra. Sumarse deja una fila en participantes y un comentario en Jira. No se puede dar por resuelto el pedido de otro.
+Busca por palabras en título y detalle, sin acentos y desde el comienzo de cada una, con índice GIN. Nunca devuelve un privado, ni a su autor. Lo que se busca va en el cuerpo, nunca en la dirección, y no se registra. Sumarse deja una fila en participantes y un comentario en Jira. No se puede dar por resuelto el pedido de otro.
 
 ### Fallas automáticas · S6
 
@@ -85,9 +85,9 @@ Que Jira conteste 404 no quiere decir que se borró: puede ser un permiso o un c
 
 | Qué se sabe | Qué queda | Qué ve la persona |
 |---|---|---|
-| 404, sin permiso o un vínculo que no coincide | se conserva todo; se frenan envíos, borrado y limpieza de ese pedido | el último estado y, desde S2, que no se puede responder por ahora |
+| 404, sin permiso o un vínculo que no coincide | se conserva todo; se frenan envíos, borrado y limpieza de ese pedido, hasta que venza el plazo sin cambios | el último estado y, desde S2, que no se puede responder por ahora |
 | Volvió el acceso | se contrasta sitio, proyecto, id y etiquetas, se recupera lo que pasó y se manda solo lo que faltaba | lo de siempre |
-| Se comprobó que se eliminó | señal firmada de eliminación, o Plataforma lo confirma | «Eliminado», sin respuestas nuevas |
+| Se comprobó que se eliminó | señal firmada de eliminación, o Plataforma lo confirma | «Borrado», sin respuestas nuevas |
 
 Si la duda sigue, la resuelve un operador en la bandeja, con motivo, versión, segundo factor y su evento de seguridad. Ese permiso, `platform.helpdesk.manage`, entra en S2 con esa operación. Que pase el tiempo nunca es una prueba.
 
@@ -106,7 +106,7 @@ El plazo de «¿Se arregló?» dice si se puede contestar, no hasta cuándo se r
 
 ### H3 · Período de membresía · S1–S7
 
-El período es `Member.PeriodId`, de [N0](../notificaciones/etapas/n00-cimientos/spec.md). Soporte lo lee en el servidor con `IMemberReader.FindByUserIdAsync` y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que se conserva al volver (`Member.Activate`), ni se lo pide al front. Es un valor sin clave foránea, porque la fila del miembro es central. Vacío quiere decir que no hay período abierto: no se hace nada. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto. **La conversación con el Asistente también es de su período:** al terminar la membresía se borra con sus propuestas. Lo hace la Base común de IA, porque vale para todas las áreas.
+El período es `Member.PeriodId`, de [N0](../notificaciones/etapas/n00-cimientos/spec.md). Soporte lo lee en el servidor con `IMemberReader.FindByUserIdAsync` y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que se conserva al volver (`Member.Activate`), ni se lo pide al front. Es un valor sin clave foránea, porque la fila del miembro es central. Vacío quiere decir que no hay período abierto: no se hace nada. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto. **La conversación con el Asistente también es de su período:** al terminar la membresía se borra con sus propuestas. Lo hace N0 (AV-00J), porque vale para todas las áreas.
 
 **Prueba.** Quitar e invitar de nuevo a la misma cuenta con una propuesta, una conversación, una subida y un aviso a medio camino. Ninguno revive. Con suspensión y vuelta, siguen.
 
@@ -127,7 +127,7 @@ Cada página de mensajes trae un comprobante de hasta dónde se mostró sin huec
 - **Permiso.** Nada se graba por abrir el pedido ni por haber dado permiso antes. Hace falta tocar «Grabar» y aceptar en el navegador. Cancelar o negar no deja nada prendido.
 - **Repetir y renovar.** La misma clave devuelve el mismo permiso, sin gastar otro. Vencido, se pide otro: si el archivo ya estaba completo se usa; si no, empieza de nuevo en otro lugar. Nunca se mezclan partes.
 - **Sin la ubicación.** Un video del teléfono trae dónde se grabó. Se guarda sin ese dato; si no se puede sacar, no se acepta. La grabación de pantalla no toma el micrófono.
-- **No se copia a Jira.** Muestra todo lo que había en la pantalla, y de ahí no se podría borrar. El ticket lleva el enlace a la bandeja, donde lo ve un operador con el permiso y queda registrado. Se borra con el pedido o al año sin cambios, como las capturas.
+- **No se copia a Jira,** como las capturas: muestra todo lo que había en la pantalla, y de ahí no se podría borrar. Se ve desde la bandeja, con el permiso, y queda registrado. Se borra con el pedido.
 - **Ver.** Por rangos y sin bajar todo. Se vuelve a autorizar en cada rango. Si el archivo no se puede leer por partes, se resuelve en el puerto común, no cargándolo entero en memoria.
 
 **Prueba.** Cortar después de subir y antes de saberlo, renovar dos veces a la vez, vencer a mitad de una parte y perder el acceso entre dos rangos.

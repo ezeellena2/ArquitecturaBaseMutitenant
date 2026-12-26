@@ -18,7 +18,7 @@ El marco, los colores y las piezas ya son los de la app. Se programa lo que mues
 |---|---|---|
 | `V3F-Nuevo` | S1 | Todo menos el video, que llega con S3 |
 | `V3F-Detalle` | S1 y S2 | En S1, el pedido y sus capturas. En S2, la conversación. «Avisos del pedido» es de S2b |
-| `V3F-Borrar` | S2 | Todo |
+| `V3F-Borrar` | S2 | Todo, con «Borrar» |
 | `V3F-Resolucion` | S2 | Todo menos el aviso por WhatsApp, que es de S2b |
 | `LC3-V3F-Similares` · `V3F-Adhesion` | S4 | Todo |
 | `V3F-Sistema` | S6 | Todo |
@@ -32,8 +32,8 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | Tablero | Entrega | Qué cambia |
 |---|---|---|
 | `LC3-V3F-Pedidos` · `V3F-Pedidos` | S1 | Filtros y «Ordenar por» dentro de la tarjeta de la lista. «Míos / De todos» con `SegmentedControl`. «Estado» suma «Abiertos» y «De todos» suma la fecha y la persona. El detalle abre en `SidePanel`, encima de la lista; en el teléfono, en su propia página. Sin «Enviando» ni «Envío incierto»: apenas se guarda, está recibido |
-| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. El pedido se abre encima, sin salir, porque cambiar de pantalla perdería lo que se estaba cargando. Así quedó en `SO-Reporte` |
-| `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Pedidos cerrados». Cada entrega suma su tarjeta |
+| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. El pedido se abre encima, sin salir, porque cambiar de pantalla perdería lo que se estaba cargando. Lo muestra `SO-Reporte`, que falta aprobar |
+| `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Conservación»: es «Pedidos cerrados» más otro plazo, sin cambios en cualquier estado. Cada entrega suma su tarjeta |
 | `V3F-Avisos` · `LC3-V3F-Avisos` | S2, y después N1 | En S2 la novedad sale en la campana de hoy. El historial con cada entrega llega con la bandeja de Notificaciones |
 | `V3F-Preferencias` | S2b | Queda lo de Soporte: respuesta, resolución y reapertura. El resumen y los otros canales son de Notificaciones |
 | `V3F-WhatsApp` | S7 | El mismo guion, de a un paso y con botones, sin IA |
@@ -46,6 +46,7 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | «Lo que recibe el proveedor» | «Lo que recibe soporte». Para una organización, un proveedor es quien le vende |
 | «quienes tienen lectura total» | «quienes pueden ver los pedidos de todos» |
 | «esta nueva membresía» | «Acá ves lo que pediste desde que volviste a entrar» |
+| «Eliminar» y «Eliminado» | «Borrar» y «Borrado», como en toda la app |
 | Nada, antes de enviar | «Después de enviarlo no se puede cambiar ni borrar» |
 | Nada, junto a las capturas y al video | «Revisá que no muestren datos de otras personas» |
 
@@ -56,7 +57,8 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | Tablero | Entrega | Estado | Qué resuelve |
 |---|---|---|---|
 | **`SO-Ayuda`** | S1 | **falta aprobar** | El Asistente ayuda primero, ofrece el pedido con lo ya contado y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio`, que siempre mandaba al editor |
-| **`Plat-SO-Pedidos`** | S1 | **falta aprobar** | Lo que mandó cada organización, esté o no en Jira, y un pedido abierto. No había ninguna pantalla para verlos |
+| **`Plat-SO-Pedidos`** | S1 | **falta aprobar** | Lo que mandó cada organización, esté o no en Jira, y un pedido abierto, con sus capturas de a una. No había ninguna pantalla para verlos |
+| **`SO-Reporte`** | S1 | **falta aprobar** | Pone al día `V3F-Falla`: el pedido se abre encima y lo cargado sigue ahí |
 | La opción «Soporte» en «Respuestas automáticas» | S7 | se dibuja antes de S7 | `V3F-Agente` muestra un asistente con casos, y ese número hoy es un menú con opciones |
 
 [Láminas para aprobar y recorridos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/SO-Canales/README.md): el Asistente y WhatsApp, la bandeja de Plataforma y el aviso de error.

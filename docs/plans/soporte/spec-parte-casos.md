@@ -20,15 +20,15 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-03 · Dos organizaciones
 
-**Prueba.** Lucía trabaja en Delta y en Bosque. Abrir en una lo de la otra por lista, búsqueda, enlace, captura y miniatura, y cambiar de organización con la lista abierta. En Delta tiene roles en dos empresas: mirar desde las dos.
+**Prueba.** Lucía trabaja en Delta y en Bosque. Abrir en una lo de la otra por lista, búsqueda, enlace, captura y miniatura, y cambiar de organización con la lista abierta. Con Bosque abierto, crear y mover un pedido suyo de Delta. En Delta tiene roles en dos empresas: mirar desde las dos.
 
-**Resultado exigido.** 404 y cero filas ajenas. La pantalla no deja nada de la anterior, tampoco una captura ya vista. Desde las dos empresas ve lo mismo.
+**Resultado exigido.** 404 y cero filas ajenas. La pantalla no deja nada de la anterior, tampoco una captura ya vista, y a la de Bosque no le llega ningún aviso de Delta. Desde las dos empresas ve lo mismo.
 
 ### SP-04 · Vuelve a entrar
 
-**Prueba.** Quitar a Lucía e invitarla de nuevo con el mismo rol. Mirar «Míos», abrir su privado viejo y sus capturas, repetir el envío anterior con su clave, abrir la conversación con el Asistente donde lo contó y tocar la tarjeta y el botón de WhatsApp de antes. Aparte, suspenderla y reactivarla.
+**Prueba.** Quitar a Lucía e invitarla de nuevo con el mismo rol, sin cerrar la app. Mirar «Míos» y sus totales, buscar por el título viejo, abrir su privado y sus capturas, mover ese pedido en Jira, repetir el envío anterior con su clave, abrir la conversación con el Asistente donde lo contó y tocar la tarjeta y el botón de WhatsApp de antes. Aparte, suspenderla y reactivarla.
 
-**Resultado exigido.** «Míos» vacío, con su explicación; 404 en el privado, en sus capturas y en la repetición; la conversación vieja no está y ningún botón envía. Tras la suspensión conserva todo.
+**Resultado exigido.** «Míos» y la búsqueda, vacíos y en cero, con su explicación; 404 en el privado, en sus capturas y en la repetición; ningún aviso en vivo de lo viejo; la conversación vieja no está y ningún botón envía. Tras la suspensión conserva todo.
 
 ### SP-05 · Jira caído
 
@@ -38,27 +38,27 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-06 · Jira contestó y no nos enteramos
 
-**Prueba.** Cortar después de crear el ticket y después de subir la segunda captura. Repetir con dos copias.
+**Prueba.** Cortar después de crear el ticket y antes de guardar su número. Repetir con dos copias.
 
-**Resultado exigido.** Se encuentra el ticket y se sube solo lo que faltaba. Dos tickets con la misma etiqueta frenan ese pedido y avisan a Plataforma, sin mandar más datos. Se destraba en S2.
+**Resultado exigido.** Se encuentra el ticket y no se crea otro. Dos tickets con la misma etiqueta frenan ese pedido y avisan a Plataforma, sin mandar más datos. Se destraba en S2.
 
 ### SP-07 · Cambia de estado
 
-**Prueba.** Mover el ticket a En curso y a Resuelto, también con capturas todavía por subir. Mandar la señal repetida, desordenada, con mala firma, sin secreto cargado y de otra instalación. Cerrar otro **sin** mandar la señal y esperar la lectura diaria.
+**Prueba.** Mover el ticket a En curso y a Resuelto. Mandar la señal repetida, desordenada, con mala firma, sin secreto cargado y de otra instalación. Cerrar otro **sin** mandar la señal y esperar la lectura diaria.
 
-**Resultado exigido.** La lista y el panel se actualizan solos, sin volver atrás. Las capturas suben igual. Mala firma, 401. La ajena no guarda ni consulta nada. El que perdió la señal figura Resuelto al día siguiente y se borra a su plazo.
+**Resultado exigido.** La lista y el panel se actualizan solos, sin volver atrás. Mala firma, 401. La ajena no guarda ni consulta nada. El que perdió la señal figura Resuelto al día siguiente y se borra a su plazo.
 
 ### SP-08 · Plataforma
 
-**Prueba.** Un operador con `platform.helpdesk.read` abre un pedido privado y una captura. Otro sin el permiso lo intenta por pantalla, por la ruta y por la campana.
+**Prueba.** Un operador con `platform.helpdesk.read` abre un pedido privado y dos capturas. Otro sin el permiso lo intenta por pantalla, por la ruta y por la campana.
 
-**Resultado exigido.** El primero los ve y queda un evento de seguridad por apertura, que dice cuál y que era privado, sin su título. El segundo recibe 403 y ningún aviso. Ninguno puede cambiar nada.
+**Resultado exigido.** El primero los ve y quedan tres eventos de seguridad, uno por apertura, que dicen cuál y que era privado, sin su título. El segundo recibe 403 y ningún aviso. Ninguno puede cambiar nada.
 
 ### SP-09 · Capturas
 
 **Prueba.** Subir un ejecutable renombrado, una de 6 MB, seis juntas, la misma dos veces y una foto girada y con ubicación. Repetir sin almacenamiento. Mandar treinta envíos a la vez con imágenes enormes de un solo color y poco peso.
 
-**Resultado exigido.** Cada rechazo en su campo, sin perder lo escrito. La foto se guarda y se manda derecha, sin la ubicación ni su nombre. Sin almacenamiento se puede enviar el texto. En la tanda, los que no entran reciben 429, la memoria no crece y otra organización sigue enviando.
+**Resultado exigido.** Cada rechazo en su campo, sin perder lo escrito. La foto se guarda derecha y sin la ubicación. Al ticket no van las capturas ni quién pidió. Sin almacenamiento se puede enviar el texto. En la tanda, los que no entran reciben 429, la memoria no crece y otra organización sigue enviando.
 
 ### SP-10 · Tope por hora
 
@@ -86,14 +86,14 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-14 · Pedir desde el chat
 
-**Prueba.** Contar un problema, seguir la ayuda, decir que sigue igual y tocar «Enviar a soporte» dos veces. Repetir escribiendo «sí», sin nombrar el formulario, con uno igual ya abierto, pidiéndolo privado y con una propuesta vieja.
+**Prueba.** Contar un problema, seguir la ayuda, decir que sigue igual y tocar «Enviar a soporte» dos veces. Repetir hablándolo, escribiendo «sí», sin nombrar el formulario, con uno igual ya abierto, pidiéndolo privado y con una propuesta vieja.
 
-**Resultado exigido.** Un pedido con las palabras de la persona y sin datos inventados: si falta saber dónde, pregunta. Un «sí» no envía. Si ya tiene uno abierto por lo mismo, se lo dice antes. El privado abre la pantalla. La vieja no envía nada.
+**Resultado exigido.** Un pedido con las palabras de la persona y sin datos inventados: si falta saber dónde, pregunta. Hablado o escrito, la misma tarjeta. Un «sí» no envía. Si ya tiene uno abierto por lo mismo, se lo dice antes. El privado abre la pantalla. La vieja no envía nada.
 
 ### SP-15 · Baja y conservación
 
-**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer un pedido cerrado y otro que se reabrió ese día. Dejar uno abierto un año sin cambios. Repetir con la organización suspendida.
+**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer uno cerrado, uno que se reabrió ese día con la lectura de Jira caída, uno abierto que no tuvo cambios y uno dudoso. Repetir con la organización suspendida, con una cerrada y con el módulo apagado.
 
-**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borra solo el cerrado, con sus capturas, sus miniaturas y su fila de la bandeja. El que lleva un año pierde las capturas y conserva el texto. Jira no se toca.
+**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borran enteros el cerrado, el que no tuvo cambios y el dudoso, con sus capturas, sus miniaturas y su fila de la bandeja. El que se reabrió, no. Jira no se toca.
 
 **Dónde quedan D1 a D5.** D1, en SP-02. D2 y D4, en [S6 y S2](spec-parte-contratos-y-pruebas.md). D3, en S7. D5, en SP-04 y sus [reglas](spec-parte-contratos-y-pruebas.md#d5-historial-al-volver-a-la-organización).

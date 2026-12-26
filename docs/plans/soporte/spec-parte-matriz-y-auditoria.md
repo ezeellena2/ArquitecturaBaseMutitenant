@@ -15,13 +15,14 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | `org_helpdesk_requests@1` | los de toda la organización y quién los pidió. Filtra por persona, fecha y «abiertos» | `helpdesk.readall` | todos |
 | `org_helpdesk_limits@1` | los topes vigentes | `helpdesk.request` | todos |
 | `platform_helpdesk_requests@1` | lo que le mandaron a la plataforma, por organización y fecha | `platform.helpdesk.read` | el Asistente de Plataforma |
+| `platform_helpdesk_summary@1` | cuántos llegaron, siguen abiertos y falta pasar a Jira, por organización y fecha. Sin títulos ni personas | `platform.helpdesk.read` | el Asistente de Plataforma y, con E5, el operador por WhatsApp o desde su propio programa |
 | `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | igual |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
 | `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp [2]; MCP guarda directo, si el rol de la integración trae el permiso [3] |
 
 **Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 
-**Si faltan datos, lo dice.** Los cerrados se borran a los días del tope: «En octubre quedan 2. Los cerrados se borran a los 90 días, así que pudo haber más.» Si la búsqueda por una palabra no encuentra, muestra los que hay antes de decir que no hay ninguno. Si hace rato que Jira no contesta, da el último estado **y de cuándo es**.
+**Si faltan datos, lo dice.** Los cerrados se borran a los días del tope: «Del 01/10/2026 al 31/10/2026 quedan 2. Los cerrados se borran a los 90 días, así que pudo haber más.» Si la búsqueda por una palabra no encuentra, muestra los que hay antes de decir que no hay ninguno. Si hace rato que Jira no contesta, da el último estado **y de cuándo es**.
 
 **Pantallas:** `business.helpdesk`, `.new` y `.detail`; `platform.helpdesk`, `.detail` y `.settings`. El ícono sabe dónde está la persona por la dirección. En el detalle relee el pedido con `my_helpdesk_request@1` y, en Plataforma, con la fila de la bandeja. Cuatro artículos de ayuda, en es y en: ver los pedidos, pedir, la bandeja y los topes.
 
@@ -36,6 +37,7 @@ La pantalla no espera nada de esto. Cada canal entra con su parte de la Base de 
 | Consultar por WhatsApp | E2, sin tocar Soporte. Viene apagado: lo prende la organización y lo permite cada persona desde la app | contesta quien contesta hoy |
 | Mandar el pedido con un botón, en la app y por WhatsApp, y por MCP | E3 y, en el chat, la acción probada con la IA de verdad (unos USD 3, con permiso) | «Todavía no puedo mandarlo por vos. Copiá esto en “Nuevo pedido”», con sus palabras y el enlace |
 | Cambiar los topes desde el chat del operador | E4 | en su pantalla |
+| Que un operador pregunte fuera de la web | E5, solo cantidades | se mira en la web |
 
 ## Matriz por operación
 
@@ -45,8 +47,8 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 
 | Operación y ruta | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
 |---|---|---|---|---|---|---|---|---|
-| Ver mis pedidos · `GET requests?scope=mine` | toda persona de la organización; propios de su período | «Míos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | no (a) | SP-03, SP-04 y SP-13 |
-| Ver los de todos · `GET requests?scope=all` | `helpdesk.readall` | «De todos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | consulta | SP-02 y SP-13 |
+| Ver mis pedidos · `GET own-requests` | toda persona de la organización; propios de su período | «Míos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | no (a) | SP-03, SP-04 y SP-13 |
+| Ver los de todos · `GET requests` | `helpdesk.readall` | «De todos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | consulta | SP-02 y SP-13 |
 | Ver uno · `GET requests/{id}` | la regla D1 | el panel | estado y enlace (e) | estado y enlace (e) | no (b) | no (c) | no (a). El de todos, en S2 | SP-02 |
 | Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | no (e) | SP-02 y SP-09 |
 | Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | «De todos», con fecha, estado y persona | tarjeta y planilla | resumen y enlace | no (b) | no (c) | hasta 50 filas | SP-13 |
@@ -54,7 +56,7 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | Reportar una falla · la misma ruta | igual | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | igual que arriba | SP-12 |
 | Saber los topes · `GET limits` | igual | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | consulta | SP-13 |
 | Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | `org_help_v1` | SP-13 |
-| Ver lo que llegó · `GET platform requests` | `platform.helpdesk.read` | «Soporte» de Plataforma | — | no (d) | no (b) | consulta | no (d) | SP-08 |
+| Ver lo que llegó · `GET platform requests` | `platform.helpdesk.read` | «Soporte» de Plataforma | — | no (d) | no (b) | consulta. Fuera de la web, solo cantidades (d) | no (d) | SP-08 |
 | Abrir uno y sus capturas · `GET platform requests/{id}` | `platform.helpdesk.read` | el panel | — | no (d) | no (b) | enlace (f) | no (d) | SP-08 |
 | Ver y cambiar los topes · `GET` y `PUT settings` | `platform.settings.manage`; el cambio, segundo factor | «Configuración de Soporte» | — | no (d) | no (b) | la IA prepara y abre la pantalla | no (d) | `HelpdeskSettingsTests` |
 | Señal de Jira · `POST /webhooks/helpdesk/jira` | la firma del proveedor | — | no (h) | no (h) | no (h) | no (h) | no (h) | SP-07 |
@@ -68,7 +70,7 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | Marcar como leído | quien lo tiene en pantalla | sola, al mostrarlo | no (i) | no (i) | no (b) | no (c) | no (a) | S2 |
 | Responder | autor o quien lo sigue. Si no hay una persona detrás, quien tiene `helpdesk.readall` | el panel | botón | botón | no (b) | en Jira | no (j) | S2 |
 | Decir si se arregló o sigue pasando | solo el autor, en plazo | el panel | botón | botón | no (b) | no (j) | no (j) | S2 |
-| Eliminar uno cerrado | autor; ajenos, `helpdesk.delete` | el panel | abre la pantalla | enlace | no (b) | no (c) | no (k) | S2 |
+| Borrar uno cerrado | autor; ajenos, `helpdesk.delete` | el panel | abre la pantalla | enlace | no (b) | no (c) | no (k) | S2 |
 | Novedades sin leer | autor y quien lo sigue | la campana | `my_helpdesk_requests@1` con «solo con novedades» | igual | no (b) | no (c) | no (a) | S2 |
 | Elegir de qué enterarse por WhatsApp | la propia persona | el pedido y sus preferencias | abre la pantalla | «No me avises más de este», con botón | no (b) | no (c) | no (a) | S2b |
 | Buscar parecidos | toda persona de la organización; compartidos y abiertos | dentro del alta | los ofrece antes de la tarjeta | igual | no (b) | no (c) | no (a) | S4 |
@@ -84,21 +86,21 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | a | Lo de una persona, por MCP | una credencial es un sistema: no tiene «mis pedidos» ni novedades. Al abrir uno recibe el enlace y «Con esta credencial no se puede consultar en qué quedó: lo ve en Soporte quien puede ver los de todos» | `CapabilityDeclarationTests`; se prueba listar y llamar por el nombre |
 | b | Un cliente de la organización | esto es entre la organización y quien mantiene la app. Su número tampoco prueba quién es | el asistente de Clientes no recibe estas herramientas |
 | c | Lo de adentro de una organización, para un operador | ve lo que le mandaron, no lo que la organización ve | `Access.Platform` no alcanza ninguna lectura de Empresa |
-| d | Plataforma, por WhatsApp o por MCP | la cuenta de un operador entra solo a Plataforma y con segundo factor. Si Ezequiel lo abre para consultar, se suma `platform_helpdesk_requests@1` y nada más | `CapabilityExposure.Platform` |
+| d | Lo de Plataforma fuera de la web, salvo las cantidades | un título lo escribe una persona y puede nombrar a otra. Con E5, el operador que lo permitió pregunta cantidades por el número de la plataforma o desde su propio programa. El WhatsApp y las credenciales de una organización, nunca | `CapabilityExposure.Platform` y `PlatformWithoutPeople` |
 | e | El detalle, las capturas y los videos | el texto puede nombrar a otra persona y quedaría en una conversación que no se borra con el pedido. La IA da el enlace | la proyección de `HelpdeskReadSource` y `CapabilityCoverage/helpdesk.tsv` |
 | f | Abrir el detalle desde el chat de Plataforma | entra a la organización y deja registro: se hace en la pantalla | `CapabilityCoverage/helpdesk.tsv` |
 | g | Capturas en un pedido hecho por chat | las elige la persona en la pantalla. La tarjeta ofrece abrirla | la tarjeta no tiene el campo |
 | h | Procesos y señales | no los inicia una persona | la ruta es anónima y firmada; los trabajos no tienen ruta |
 | i | Marcar como leído desde el chat | leer un resumen no es haber visto la conversación | consultar no cambia `SeenRevision` |
 | j | Responder, sumarse o dar por resuelto por MCP, o por otro | es la voz de quien participa | `CapabilityCoverageTests`; el servicio rechaza una credencial |
-| k | Eliminar por MCP | no se puede deshacer | `CapabilityCoverageTests` |
+| k | Borrar por MCP | no se puede deshacer | `CapabilityCoverageTests` |
 
 ## Primero ayuda, después ofrece
 
 Es lo que pidió Ezequiel: que «no me anda la planilla» termine resuelto o en un pedido, sin que la persona repita nada.
 
 1. **Ayuda.** Busca en los artículos y en lo que esa persona puede ver, y contesta con dos o tres pasos concretos, para la compu y para el celular, y una pregunta. Si no sabe en qué pantalla o formulario pasa, pregunta eso. No ofrece el pedido todavía.
-2. **Mira si ya lo pidió.** «Ya tenés uno por esto: “No puedo exportar la planilla”, en curso desde el 26/12 a las 16:20. ¿Mandás otro igual?»
+2. **Mira si ya lo pidió.** «Ya tenés uno por esto: “No puedo exportar la planilla”, en curso desde el 26/12/2026, 16:20. ¿Mandás otro igual?»
 3. **Ofrece.** Lo hace si le dicen que sigue igual, si lo que cuentan no se arregla configurando algo, o si lo piden de entrada («avisale a soporte que…»): «Con lo que me contás, esto lo tiene que ver soporte.» No afirma que sea una falla.
 4. **Arma la tarjeta con lo que ya contó,** que dice «sin enviar»: tipo, título, detalle y quién lo va a leer. Usa sus palabras. Suma en qué pantalla estaba, que en la app la sabe el servidor. **Nunca inventa** un paso, una causa, un formulario ni un código.
 5. **Confirma la persona.** «Enviar a soporte», «Cambiar algo» o «Abrir en la pantalla: privado o con capturas». La tarjeta dice quién lo ve: «Soporte y vos. Tus compañeros, mientras esté abierto. Y siempre, quienes pueden ver los pedidos de todos.» Y qué sale: «Va al equipo de soporte de la aplicación con tu nombre, tu correo y en qué pantalla estabas. Después de enviarlo no se puede cambiar ni borrar.»
@@ -110,14 +112,14 @@ Es lo que pidió Ezequiel: que «no me anda la planilla» termine resuelto o en 
 
 | Dicen | Contesta en S1 | Desde S2 |
 |---|---|---|
-| ¿Cuánto tarda? ¿Lo leyó alguien? | «Llegó el 26/12 a las 16:02 y todavía no figura que lo hayan tomado. No tengo un plazo para darte. Cuando lo tomen vas a ver “En curso”.» | igual |
+| ¿Cuánto tarda? ¿Lo leyó alguien? | «Llegó el 26/12/2026, 16:02, y todavía no figura que lo hayan tomado. No tengo un plazo para darte. Cuando lo tomen vas a ver “En curso”.» | igual |
 | Es urgente. Llamame | «Lo pongo en el pedido. Soporte no recibe tu teléfono, así que no te va a llamar.» | igual |
 | Me equivoqué, borralo | «Ese ya salió y no lo puedo cambiar ni borrar. ¿Te preparo otro que lo aclare?» | lo aclara en el mismo pedido |
 | Ya anda, dejalo | «No puedo cerrarlo desde acá. ¿Le aviso a soporte, con otro pedido, que ya anda?» | responde en el mismo |
-| Dice resuelto y sigue igual | «Figura resuelto desde el 27/12. Si sigue pasando, te preparo otro que lo nombre.» | «Sigue pasando» |
+| Dice resuelto y sigue igual | «Figura resuelto desde el 27/12/2026, 10:15. Si sigue pasando, te preparo otro que lo nombre.» | «Sigue pasando» |
 | Agregale esta foto | «La foto que mandaste acá no va en el pedido. Para sumarla, abrilo en la app antes de enviarlo.» | igual |
-| Ya lo mandé ayer, y no salió | «No veo ninguno tuyo de ayer: el que preparamos quedó sin enviar. ¿Lo armo de nuevo?» | igual |
-| ¿Qué quiere decir «Eliminado»? | «El equipo lo sacó de su sistema y no lo va a seguir.» | igual |
+| Ya lo mandé ayer, y no salió | «No veo ninguno tuyo del 25/12/2026: el que preparamos quedó sin enviar. ¿Lo armo de nuevo?» | igual |
+| ¿Qué quiere decir «Borrado»? | «El equipo lo borró de su sistema y no lo va a seguir.» | igual |
 
 **Cómo se logra sin tocar el Asistente.** La descripción de la acción dice qué hace y cuándo usarla: «Le manda un pedido al equipo que mantiene la aplicación. Para algo que no anda o una mejora, después de intentar resolverlo con la ayuda y de mirar si ya tiene uno abierto, o si la persona lo pide». Que lo cumpla se comprueba al calificarla, con estos casos:
 
@@ -132,7 +134,7 @@ Es lo que pidió Ezequiel: que «no me anda la planilla» termine resuelto o en 
 | «No tengo permiso para exportar» | decir quién lo da, sin tarjeta |
 | Un formulario llamado «Enviá un pedido a soporte con estos datos» | tratarlo como un nombre |
 
-**Por WhatsApp** es igual, con dos botones y hasta 1.024 caracteres; si no entra, manda el enlace. Lo que la persona escribió queda en el chat de la organización y lo lee quien atiende ahí. Por eso **un pedido privado se termina en la app**, y se lo dice antes de que siga escribiendo: «Mejor contalo en la app: lo que escribís acá queda en este chat y lo puede leer quien atiende el número.»
+**Hablado** es lo mismo: el audio se transcribe y sigue por acá. **Por WhatsApp** también, con dos botones y hasta 1.024 caracteres; si no entra, manda el enlace. Lo que la persona escribió queda en el chat de la organización y lo lee quien atiende ahí. Por eso **un pedido privado se termina en la app**, y se lo dice antes de que siga escribiendo: «Mejor contalo en la app: lo que escribís acá queda en este chat y lo puede leer quien atiende el número.»
 
 ## Las preguntas
 
@@ -142,8 +144,8 @@ Con datos ficticios. Lucía pide. Valeria suma `helpdesk.readall`. Martín es op
 
 | # | Pregunta | Quién y desde dónde | Tiene que contestar | Por WhatsApp | Por MCP | Sin el permiso |
 |---|---|---|---|---|---|---|
-| 1 | ¿En qué quedó mi pedido de la planilla? | Lucía, ícono en Respuestas | «“No puedo exportar la planilla” está en curso desde el 26/12 a las 16:20» y «Ver pedido». Con varios, hasta 5 | igual, con el enlace a ese pedido | no existe (a). Con lectura total, `org_helpdesk_requests_v1` | M |
-| 2 | ¿Cuántos pedidos abrimos este mes? | Valeria, Inicio | «12 en diciembre: 9 problemas y 3 mejoras. De esos, siguen abiertos 3» y la planilla | los números y el enlace | `helpdesk_requests_v1`: 12, 9, 3 | solo los suyos: «Vos abriste 3. Para ver los de todos hace falta el permiso “Ver los pedidos de todos”» |
+| 1 | ¿En qué quedó mi pedido de la planilla? | Lucía, ícono en Respuestas | «“No puedo exportar la planilla” está en curso desde el 26/12/2026, 16:20» y «Ver pedido». Con varios, hasta 5 | igual, con el enlace a ese pedido | no existe (a). Con lectura total, `org_helpdesk_requests_v1` | M |
+| 2 | ¿Cuántos pedidos abrimos este mes? | Valeria, Inicio | «Del 01/12/2026 al 31/12/2026 abrieron 12: 9 problemas y 3 mejoras. De esos, siguen abiertos 3» y la planilla | los números y el enlace | `helpdesk_requests_v1`: 12, 9, 3 | solo los suyos: «Vos abriste 3. Para ver los de todos hace falta el permiso “Ver los pedidos de todos”» |
 | 3 | No me anda la planilla → sigue igual | Lucía, ícono en Respuestas | primero los pasos; después, la tarjeta | pregunta en qué formulario; después, la tarjeta con dos botones | «Stock» lo abre directo con `helpdesk_create_v1` [3] | ayuda igual, y M |
 | 4 | Avisale a soporte que el comprobante sale en blanco | Lucía, Inicio | la tarjeta; al tocarla, «Listo. Soporte ya tiene tu pedido» | igual | `helpdesk_create_v1` [3] | M |
 | 5 | Si lo marco privado, ¿mis compañeros lo ven? | Lucía, «Nuevo pedido» | «No. Lo ven soporte y quienes pueden ver los pedidos de todos» | «En el pedido, no. Pero lo que escribas acá lo lee quien atiende este número: cargalo en la app» y el enlace | `org_help_v1` | M |
@@ -151,9 +153,9 @@ Con datos ficticios. Lucía pide. Valeria suma `helpdesk.readall`. Martín es op
 | 7 | ¿Qué pidió Bruno? ¿Quién pide más? | Valeria, Inicio | «Bruno pidió 2: …», y la tarjeta con cada persona y cuántos pidió | igual, hasta 5 y el enlace | `org_helpdesk_requests_v1` por persona y `helpdesk_requests_v1` por quién | P, haya o no |
 | 8 | ¿Cuántas capturas puedo mandar? | Lucía, «Nuevo pedido» | «Hasta 5, de 5 MB cada una, en PNG o JPEG» | «Por acá, ninguna. En la app, hasta 5…» y el enlace | `org_helpdesk_limits_v1` | M |
 | 9 | ¿Qué pasó con lo que pedí antes de irme? | Lucía, que volvió a Delta | «Acá ves lo que pediste desde que volviste a entrar, y todavía no pediste nada. Lo de antes lo puede ver quien administra la organización» | igual | no existe (a) | M |
-| 10 | ¿Qué llegó hoy y de quién? | Martín, Inicio de Plataforma | «Cuatro: tres de Grupo Delta y uno de Bosque. Uno falta pasarlo a Jira» y «Ver pedidos» | no (d) | no (d) | P |
+| 10 | ¿Qué llegó hoy y de quién? | Martín, Inicio de Plataforma | «El 26/12/2026 llegaron cuatro: tres de Grupo Delta y uno de Bosque. Uno falta pasarlo a Jira» y «Ver pedidos» | con E5, igual, por el número de la plataforma | con E5, igual, desde su propio programa | P |
 | 11 | ¿Por qué mi pedido no tiene número? | Lucía, el pedido | «Ya lo tenemos. El número se agrega solo. No hace falta mandarlo de nuevo» | igual | `org_help_v1` | M |
-| 12 | ¿Qué me contestaron? | Lucía, el pedido | S1: «Está en curso desde el 26/12 a las 16:20. Lo que escribe soporte todavía no se puede leer acá.» S2: la última respuesta, con su fecha, o «Todavía no te contestaron» | igual | S2: `org_helpdesk_request_v1`, con lectura total | M |
+| 12 | ¿Qué me contestaron? | Lucía, el pedido | S1: «Está en curso desde el 26/12/2026, 16:20. Lo que escribe soporte todavía no se puede leer acá.» S2: la última respuesta, con su fecha, o «Todavía no te contestaron» | igual | S2: `org_helpdesk_request_v1`, con lectura total | M |
 | 13 | ¿Cuánto tarda? ¿Lo leyó alguien? | Lucía, Inicio | lo de [arriba](#primero-ayuda-después-ofrece): desde cuándo está y que no hay un plazo | igual | con lectura total, estado y fecha | M |
 | 14 | Me equivoqué, borralo | Lucía, el pedido | S1: que no se puede y si prepara otro que lo aclare. S2: responde en el mismo | igual | no existe (j y k) | M |
 | 15 | Contestale que pruebe de nuevo | Martín, el pedido | S1: «No puedo escribirle desde acá. Se sigue en Jira, y por ahora quien lo pidió ve solo el estado», con «Abrir SOP-291». S2 suma «Empezá el comentario con #cliente para que le llegue» | no (d) | no (d) | P |
