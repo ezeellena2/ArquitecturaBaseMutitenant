@@ -2,7 +2,9 @@
 
 **Estado:** pendiente · nada programado. Arranca con el aviso del coordinador, cuando K1 y Carpetas estén en `main`.
 
-**Spec:** [principal](spec.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md).
+**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [principal](spec.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
 ## Forma de trabajo
 
@@ -17,7 +19,7 @@ Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del 
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
-E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez en chats distintos. **Un solo dueño** en cada momento para el catálogo y `McpToolEndpoint` (E1b) y para la entrada de WhatsApp (E2, después E3 y E5). Cada entrega tiene **una migración,** menos E1b: se regeneran en el orden en que entran.
+E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez. **Un solo dueño** en cada momento para el catálogo y `McpToolEndpoint` (E1b) y para la entrada de WhatsApp (E2, después E3 y E5). Cada entrega tiene **una migración,** menos E1b: se regeneran en el orden en que entran.
 
 ### K0 · Al arrancar
 
@@ -151,13 +153,13 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 | [IA-11](spec-parte-casos.md#aceptación-de-contrato) | O1, O3, F9 |
 | [IA-12](spec-parte-casos.md#aceptación-de-contrato) | A3, W3, W5, H2, O3, F3 |
 
-## Texto para los chats
+## Cómo arrancar cada parte
 
-**Para todos:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec, la parte de tu entrega y «Reglas que cruzan las tareas», en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales.»
+**Vale para todas las partes:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec, la parte de tu entrega y «Reglas que cruzan las tareas», en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales. Los avisos que pide cada parte son al coordinador.»
 
-- **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisá al empezar y al terminar, porque las demás áreas esperan eso.»
+- **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisale al coordinador al empezar y al terminar, porque las demás áreas esperan eso.»
 - **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»
-- **E1b:** «Hacé B1 a B5 y después F4 y F5. Sos el único que toca el catálogo y `McpToolEndpoint` mientras dure.»
+- **E1b:** «Hacé B1 a B5 y después F4 y F5. Mientras dure, nadie más toca el catálogo ni `McpToolEndpoint`.»
 - **E2:** «Hacé W1 a W5 y F6; W6, con E1b adentro. La respuesta vive en la conversación de la persona: si te encontrás escondiendo un texto en el chat, pará. Queda apagado por configuración y por organización.»
 - **E3:** «Hacé H1, H2 y F7; después H3 y, con E2 adentro, H4. H5 deja todo listo y no llama al modelo real.»
 - **E4:** «Hacé P1 y, con H1 adentro, P2 y F8. Ninguna acción guarda desde el chat.»
@@ -167,7 +169,7 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 La revisión suma a su lista las [amenazas de la spec](spec.md#amenazas-y-qué-las-frena), dos copias con versiones distintas y cero consultas periódicas nuevas.
 
-El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/asistente.md) y sus partes, [MCP](../../../../features/mcp.md), [reportes](../../../../features/reportes.md) y [WhatsApp](../../../../features/whatsapp-atencion.md); la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md), la [de acciones](../../../../guides/agregar-una-accion-al-asistente.md) y la [de áreas](../../../../guides/agregar-un-area.md). Y recorre la condición de cierre del proyecto, fila por fila: la mira otro agente antes de darla por cumplida.
+El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/asistente.md) y sus partes, [MCP](../../../../features/mcp.md), [reportes](../../../../features/reportes.md) y [WhatsApp](../../../../features/whatsapp-atencion.md); la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md), la [de acciones](../../../../guides/agregar-una-accion-al-asistente.md) y la [de áreas](../../../../guides/agregar-un-area.md). Y recorre [cómo se cierra](spec-parte-cierre.md), fila por fila, contra la [condición de cierre](../../../../guides/condicion-de-cierre.md) del proyecto: la mira otro agente antes de darla por cumplida.
 
 ## Verificación de la etapa
 

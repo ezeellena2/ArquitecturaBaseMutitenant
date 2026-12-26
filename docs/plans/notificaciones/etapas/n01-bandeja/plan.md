@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · [spec](spec.md) · [plan del área](../../plan.md)
 
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
 **Spec:** [Historial de avisos](spec.md)
 
 **Al terminar:** Lucía se entera de que le aprobaron la S-082, la encuentra un mes después y lo puede preguntar. También puede preguntar qué sigue esperando.

@@ -7,7 +7,7 @@ Para identificar qué corre hoy, consultá el [inventario de trabajos](../../arc
 | Trabajo | Tareas | Especificación |
 |---|---|---|
 | E10 · Mensajería por eventos | [Plan](10-mensajeria/plan.md) | [Contrato técnico](10-mensajeria/contrato-tecnico.md) |
-| Trabajos de Plataforma · los dos paneles, sin esperar la etapa 10 | [Plan](10-tareas-de-plataforma/plan.md) | [Spec](10-tareas-de-plataforma/spec.md), [catálogo](10-tareas-de-plataforma/spec-parte-catalogo.md), [canales](10-tareas-de-plataforma/spec-parte-canales.md), [contrato](10-tareas-de-plataforma/spec-parte-contrato.md) y [casos](10-tareas-de-plataforma/spec-parte-casos.md) |
+| Trabajos de Plataforma · los dos paneles, sin esperar la etapa 10 | [Plan](10-tareas-de-plataforma/plan.md) | [Spec](10-tareas-de-plataforma/spec.md), [catálogo](10-tareas-de-plataforma/spec-parte-catalogo.md), [canales](10-tareas-de-plataforma/spec-parte-canales.md), [contrato](10-tareas-de-plataforma/spec-parte-contrato.md), [casos](10-tareas-de-plataforma/spec-parte-casos.md) y [cómo se cierra](10-tareas-de-plataforma/spec-parte-cierre.md) |
 
 **Fichas de los 20 trabajos, un archivo por job:**
 

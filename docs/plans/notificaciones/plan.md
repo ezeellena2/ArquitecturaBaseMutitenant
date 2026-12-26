@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · 26/12/2026. El código arranca cuando avise el coordinador · [spec](spec.md)
 
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
 **Spec:** [Notificaciones](spec.md) · [Canales](spec-parte-canales.md) · [Decisiones](spec-parte-decisiones.md)
 
 Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otros. Las tareas, con sus archivos y pruebas, están en el plan de cada una: juntos, los cuatro primeros tienen unas 4.100 palabras.
@@ -18,7 +20,7 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 | 6 | [N3 A · Cómo lo recibo](etapas/n03-correo/plan.md) | un correo por día y «¿por qué no me llegó?» | 5 | sí |
 | 7 | [N3 B · Qué salió](etapas/n03-correo/plan.md) | entregas, revisión y remitentes | 6 | sí |
 
-**La primera entrega es 1 y 3,** con 2 apenas esté la base. La 1 puede salir ya y no choca con nadie. La 4 y la 5 van a la par, con dos chats. Con eso se contestan las tres preguntas que pidió Ezequiel.
+**La primera entrega es 1 y 3,** con 2 apenas esté la base. La 1 puede salir ya y no choca con nadie. La 4 y la 5 van a la par. Con eso se contestan las tres preguntas que pidió Ezequiel.
 
 ## Qué espera de verdad cada etapa
 
@@ -58,7 +60,7 @@ Vale para todas las etapas, así no se repite en cada una:
 
 ## Qué regla cumple cada tarea
 
-Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en Notificaciones. Al cerrar una entrega se recorre la tabla, y otro agente la recorre sin leer esa conclusión.
+Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en Notificaciones. Al cerrar una entrega se recorre la tabla contra la [condición de cierre](../../guides/condicion-de-cierre.md), y otro agente la recorre sin leer esa conclusión.
 
 | Regla | Dónde se cumple |
 |---|---|
@@ -80,6 +82,12 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 | Resumen en cada archivo | todas: una o dos líneas arriba que dicen para qué existe y por qué |
 | Documentación | «Manual», en la verificación de cada etapa, con su «Para probar», y la ficha |
 | Pruebas | cada tarea nombra la suya. No sube ninguna línea base |
+
+## Dónde mirar con más cuidado
+
+- **N2 y N3** son las etapas que más cambiaron en la última revisión, y esas correcciones no las volvió a revisar nadie. N0 se puede empezar igual.
+- Lo más serio que ya apareció, para probarlo de nuevo con el código: recordatorios que no se reponen si se pierde la cola, un control del correo que frenaba todos los resúmenes y un solo permiso con el que se deducía qué pasaba en Formularios.
+- Los planes todavía no se probaron andando: no hay código.
 
 ## Qué necesito de otros
 

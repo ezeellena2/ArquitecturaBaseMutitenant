@@ -12,5 +12,6 @@ Qué módulos tiene cada organización, cómo pide uno, y después la prueba, lo
 - [Lo que no se puede romper](spec-parte-invariantes.md)
 - [WhatsApp de vuelta y qué comprobar con Mercado Pago](spec-parte-pasos-y-verificar.md)
 - [Recorrido visual](diseno.md)
+- [Cómo se cierra](spec-parte-cierre.md)
 
 [Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)

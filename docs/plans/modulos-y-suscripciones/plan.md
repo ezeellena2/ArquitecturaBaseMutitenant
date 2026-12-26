@@ -2,9 +2,11 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · rehecho el 26/12/2026. La entrega 1 está lista para programarse apenas el trabajo 11 entre en `main`. Ninguna tarea empezó.
+**Estado:** pendiente · rehecho el 26/12/2026. La entrega 1 está lista para programarse: el trabajo 11 ya está en `main`. Ninguna tarea empezó.
 
-**Spec:** [Módulos y suscripciones](spec.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md).
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [Módulos y suscripciones](spec.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
 
 [ADR 0069](../../decisions/0069-modulos-y-suscripciones.md) · [Diseño](diseno.md) · [Hoja de ruta](../plan-de-desarrollo.md)
 
@@ -97,11 +99,11 @@ El contrato y los datos están en la [spec](spec.md#contrato-), y los casos VP-0
 | [VP-13](spec-parte-casos.md#aceptación-de-contrato) | B4, B5, F3 |
 | [VP-14](spec-parte-casos.md#aceptación-de-contrato) | B5, B8, F5 |
 
-### Textos para los chats
+### Cómo arrancar cada parte
 
 **Contrato y back.**
 
-> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec, sus casos y su parte de canales. Respetá lo que vale para todas las tareas. No sumes precio, prueba, suscripción ni borrado. B8 va por partes, según la tabla de canales: usá la declaración de la Base de IA y no edites sus archivos centrales. Avisá cuando el contrato se pueda tomar.
+> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec, sus casos y su parte de canales. Respetá lo que vale para todas las tareas. No sumes precio, prueba, suscripción ni borrado. B8 va por partes, según la tabla de canales: usá la declaración de la Base de IA y no edites sus archivos centrales. Avisale al coordinador cuando el contrato se pueda tomar: el front arranca desde ahí.
 
 **Front.**
 
@@ -163,7 +165,7 @@ Hasta que se decida KAN-573 no se programa. Esa decisión dice qué respuestas d
 
 ## Revisión y cierre
 
-**Primero, las reglas del proyecto, una por una.** Quien programó dice dónde se cumple cada ficha de `docs/rules/` que toca. Otro agente las revisa sin leer esa conclusión. Una que no se cumple se arregla, o Ezequiel acepta la excepción y queda escrita.
+**Primero, las reglas del proyecto, una por una,** con [cómo se cierra](spec-parte-cierre.md). Quien programó dice dónde se cumple cada ficha de `docs/rules/` que toca. Otro agente las revisa sin leer esa conclusión. Una que no se cumple se arregla, o Ezequiel acepta la excepción y queda escrita.
 
 Además, la revisión de la entrega 1 busca tres cosas:
 

@@ -51,7 +51,7 @@ Lo decidió Ezequiel. No se vuelve a preguntar.
 
 **Con gente de verdad, junto con S2.** En S1 la persona ve en qué está su pedido, pero no lo que le contestan: alcanza para probarlo con el simulado.
 
-**Orden:** S1 → S2 → S4 y S2b a la par → S6 y S7 a la par → S3 → S5. S2b y S7 tocan el WhatsApp de la plataforma: van en el mismo chat, una detrás de la otra.
+**Orden:** S1 → S2 → S4 y S2b a la par → S6 y S7 a la par → S3 → S5. S2b y S7 tocan el WhatsApp de la plataforma: las hace quien programa Soporte, una detrás de la otra.
 
 **Qué espera a un tercero.** Usarlo en serio, a Jira; avisar por WhatsApp pasadas las 24 horas, a Meta ([lo que hay que hacer](plan.md#para-usarlo-en-serio)). Antes, todo se prueba con el simulado.
 

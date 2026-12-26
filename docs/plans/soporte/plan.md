@@ -4,7 +4,9 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** pendiente · rehecho el 26/12/2026. S1 se programa apenas esté en `main` el período de membresía (N0 de Notificaciones). Sus canales entran detrás, con la Base común de IA. Ninguna tarea empezó.
 
-**Spec:** [Soporte](spec.md) · [Casos de S1](spec-parte-casos.md) · [Canales y preguntas](spec-parte-matriz-y-auditoria.md) · [H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) · [Diseño](diseno-v3f.md).
+**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [Soporte](spec.md) · [Casos de S1](spec-parte-casos.md) · [Canales y preguntas](spec-parte-matriz-y-auditoria.md) · [H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) · [Cómo se cierra](spec-parte-cierre.md) · [Diseño](diseno-v3f.md).
 
 ## Las entregas
 
@@ -96,7 +98,7 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 - **Sin N0** se adelanta lo que no guarda autoría: K1, B3, el doble de Jira con su cliente y la limpieza de imágenes.
 - **Sin la Base de IA** va todo menos B8a, B8b, B8c y F7, y la pantalla se puede usar. S1 no se da por terminada sin B8a, B8b y F7.
 
-### Textos para los chats
+### Cómo arrancar cada parte
 
 **Contrato y back.**
 
@@ -108,7 +110,7 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 ## Las entregas siguientes
 
-[Su contrato](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes) se confirma contra el código en cada K.
+[Su contrato](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes) se confirma contra el código en cada K. «¿Se arregló?» y borrar son de S2 (KAN-812), aunque sus tickets los repartían con S6 (KAN-816) y S3 (KAN-813): se ajustan al tomarlos.
 
 ### S2 · Conversar
 
@@ -151,7 +153,7 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 No frena la programación. Lo hace o lo autoriza Ezequiel.
 
-- **Ya:** mandar a aprobar `soporte_novedad` en los dos idiomas.
+- **`soporte_novedad`,** en los dos idiomas: en la cuenta de prueba se mandó a revisión el 26/12/2026. Se aprueba otra vez en la de producción, cuando haya cuenta y dirección, porque su botón lleva fija la dirección. Al programar S2b, sus filas van en [las plantillas](../../operations/whatsapp-plantillas.md).
 - **Con S1 lista:** crear en Atlassian una cuenta de servicio que vea solo SOP y cargar su clave en el lugar de los secretos. Autorizar unos USD 3 para probar la acción con la IA de verdad. Publicar la privacidad nueva, que cada persona acepta al entrar.
 - **Con una dirección pública:** crear la señal de Jira con su secreto, filtrada por la etiqueta de esta instalación. Antes, probar con dos instalaciones que ninguna recibe lo de la otra.
 - **Con S2:** prenderlo con organizaciones de verdad.
@@ -164,11 +166,11 @@ No frena la programación. Lo hace o lo autoriza Ezequiel.
 | `LiveNotice.cs`, `LiveNoticeStreamResult.cs` y `liveNotices.ts` | Contrato de almacenamiento, Módulos y Notificaciones | El valor nuevo, al final |
 | `PlatformActionGuard.cs` y `PlatformScopeAccessService.cs` | Módulos y N5 de Notificaciones | El dato nuevo es optativo: quien ya los usa no cambia |
 | `route_message` y `hold_turn` | Trabajos de fondo | Una migración abierta por vez, sobre la última versión de la función |
-| `Sidebar.tsx`, `shared/modules/types.ts` y «Más» | Carpetas | Después de ella, una entrada por chat |
+| `Sidebar.tsx`, `shared/modules/types.ts` y «Más» | Carpetas | Después de ella, una entrada por vez |
 
 ## Revisión y cierre
 
-La revisión de cada entrega busca, además de lo de siempre: que nada delate un privado (un total, un error, un aviso en vivo, la auditoría, una conversación); que nada del período anterior reviva; que a Jira no vayan capturas, quién pidió ni un dato que la pantalla no mostró, y que los logs no tengan títulos, textos ni enlaces.
+La revisión de cada entrega recorre [cómo se cierra](spec-parte-cierre.md) fila por fila y busca, además de lo de siempre: que nada delate un privado (un total, un error, un aviso en vivo, la auditoría, una conversación); que nada del período anterior reviva; que a Jira no vayan capturas, quién pidió ni un dato que la pantalla no mostró, y que los logs no tengan títulos, textos ni enlaces.
 
 **Cambios al contrato.** Vacío al empezar.
 

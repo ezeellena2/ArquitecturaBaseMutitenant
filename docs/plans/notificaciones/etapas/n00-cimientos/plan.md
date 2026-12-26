@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · [spec](spec.md) · [plan del área](../../plan.md)
 
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
 **Spec:** [Período de membresía](spec.md)
 
 **Al terminar:** quien vuelve a una organización empieza de cero, también en el chat del Asistente, y cualquier área puede preguntarlo. Una entrega chica: un PR, tres migraciones y solo back.

@@ -4,20 +4,22 @@ _Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
 **Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. **No se programa hasta que lo avise el coordinador.** [Hoja de ruta](../../plan-de-desarrollo.md).
 
-**Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md).
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
 **De dónde viene:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) · [Calendario](../10-mensajeria/plan.md).
 
 ## Forma de trabajo
 
-Contrato primero y después back y front a la par, con respuestas de prueba. Cada entrega entra sola a `main` y sirve sin la que sigue. La 1 va en un solo chat. La 2 y la 3 pueden ir en dos, porque tocan archivos distintos.
+Contrato primero y después back y front a la par, con respuestas de prueba. Cada entrega entra sola a `main` y sirve sin la que sigue. La 1 la lleva un solo dueño, de punta a punta. La 2 y la 3 pueden ir a la par, porque tocan archivos distintos.
 
 **En todas las tareas:**
 - cada clase nueva, y cada archivo del front con lógica, dice arriba, en una o dos líneas, para qué existe y por qué;
 - cada carpeta nueva lleva `AGENTS.md`, `CLAUDE.md` y su fila en `docs/architecture/arbol.md`;
 - cada tabla nueva lleva su `GRANT` a `mt_app` y deja en verde `RuntimeRoleTableGrantsTests` y `DataClassificationTests`; cada método público de un servicio nuevo, `OperationLog`. Ninguna línea base sube;
 - cada pantalla se prueba con axe y con teclado;
-- **la entrega se cierra contra las reglas del proyecto, fila por fila.** La recorre quien la hizo y después un agente que no la hizo. Lo que no se cumple no se cierra.
+- **la entrega se cierra contra las reglas del proyecto, fila por fila.** La recorre quien la hizo y después un agente que no la hizo. Lo que no se cumple no se cierra. Qué tarea cumple cada fila está en [cómo se cierra](spec-parte-cierre.md).
 
 | Paso | Espera | Salida comprobable | Tareas |
 |---|---|---|---|
@@ -35,7 +37,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 | Qué | De quién | Frena |
 |---|---|---|
 | K1 y Carpetas en `main` | Almacenamiento y Carpetas | Todo el código. Tocan `openapi.json`, el menú y el inventario |
-| El punto 7 cerrado | Codex y el chat del punto 7 | B2, B3 y B5: tocan los mismos trabajos y sus descubrimientos |
+| El punto 7 cerrado | Quien cierre el punto 7 | B2, B3 y B5: tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -101,11 +103,13 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 | E2E real y recorrido en los dos anchos | Las preguntas en la pantalla y en el Asistente |
 | Galería en las cuatro marcas, y los textos en los dos idiomas | Igual a los tableros aprobados. El inglés dice lo mismo |
 
-**Texto para el chat de back**
+### Cómo arrancar cada parte
 
-> Leé la spec con sus partes y este plan. Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 y avisale al front. Después B1 a B6 en orden, cada una con su prueba y el build. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
+**Contrato y back.**
 
-**Texto para el chat de front**
+> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
+
+**Front.**
 
 > Con K1 en `main`, hacé F1 y F2 con respuestas de prueba. Copiá los tableros aprobados. Mostrá solo lo que manda el servidor: los nombres, los motivos y los dos renglones no se escriben en el front, salvo las palabras de estado.
 
@@ -130,7 +134,7 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 - **B9 y B10.** Después del commit no se hace nada a mano: el mensaje guardado asegura que se aplique o se corra aunque la copia se caiga. A pedido, en pausa o apagado, el trabajo queda en el calendario con una fecha que no llega.
 - **B10.** Al empezar se vuelve a mirar que el operador siga activo y con permiso, que no hayan pasado 10 minutos y que el trabajo no esté frenado. Si no, Omitida. El evento se guarda también cuando el pedido se une a otra corrida.
 
-**Enmienda que pide la 2** a la [0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md), que escribe el chat Base de IA:
+**La enmienda que pide la 2** ya está escrita en la [0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md#enmiendas):
 - §1: «Correr un trabajo a pedido es la excepción a “lo que sale de un hecho no se encola en Hangfire”: lo dispara un mensaje guardado con el pedido»;
 - §5: «El horario puede salir de lo guardado, en la zona elegida. El catálogo repone el del código solo si no hay nada guardado»;
 - §7: «Cambiar un horario y correr un trabajo se hacen desde Trabajos, con su permiso, segundo factor, motivo y evento. `/ops/hangfire` sigue de solo lectura».

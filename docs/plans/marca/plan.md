@@ -2,7 +2,9 @@
 
 **Estado:** pendiente · cuatro entregas, sin programar. Los tableros de la primera están aprobados (Ezequiel, 26/12/2026). Arranca con el aviso del coordinador.
 
-**Spec:** [principal](spec.md) · [Colores](spec-parte-colores.md) · [Imágenes](spec-parte-imagenes.md) · [Canales](spec-parte-canales.md) · [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [principal](spec.md) · [Colores](spec-parte-colores.md) · [Imágenes](spec-parte-imagenes.md) · [Canales](spec-parte-canales.md) · [Cómo se cierra](spec-parte-cierre.md) · [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 **Resultado exigido.** Una organización elige sus colores y su letra, los ve antes de guardar, los aplica para todos y puede volver atrás. Elija lo que elija, todo se lee. Quien está en dos organizaciones nunca ve mezcladas las dos.
 
@@ -17,6 +19,8 @@
 
 **La primera entrega ya sirve sola,** aunque la Base de IA no esté. B4, B5 y el botón de F5 la esperan. La entrega se da por terminada con sus canales.
 
+**Antes de programar la 2 y la 3 se le pregunta a Ezequiel** lo de [quién cambia el logo y si sale sin página publicada](spec-parte-cierre.md#dónde-mirar-con-más-cuidado). No frena la 1.
+
 ## En todas las tareas
 
 Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negocian). Lo que acá se olvida fácil:
@@ -30,9 +34,13 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 ## Entrega 1 · Colores y letra
 
-### K1 · Contrato (R) · pendiente
+### Cómo arrancar cada parte
 
-> Chat Contrato. Ejecutá K1 de `docs/plans/marca/plan.md`. Contrastá la spec con el código de hoy y anotá las diferencias. Declará las dos rutas y el campo de `/api/me`, pasá `casos-de-color.json` a `docs/contracts/brand-palette.json` y dejá el cliente generado en el front. No empieces B1 ni F1.
+**Contrato.**
+
+> Ejecutá K1 de `docs/plans/marca/plan.md`. Contrastá la spec con el código de hoy y anotá las diferencias. Declará las dos rutas y el campo de `/api/me`, pasá `casos-de-color.json` a `docs/contracts/brand-palette.json` y dejá el cliente generado en el front. No empieces B1 ni F1.
+
+### K1 · Contrato (R) · pendiente
 
 - `GET` y `PUT /api/organization/brand`, en 501 hasta B3 y anotadas en `ClosedStageNo501ContractTests`. `organizationBrand` en `MeResponse`, optativo. La respuesta del `PUT` lleva `[ResponseVersion("Version")]`. El `openapi.json` lo escribe el build.
 - `brand-palette.json` con los casos, los pares y la lista de tokens. Lo cuidan `BrandPaletteRuleTests` en el back y `palette.test.ts` en el front, que lee el archivo del repo hermano.
@@ -40,7 +48,9 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 ### Back
 
-> Chat Back. Desde el commit de K1, ejecutá B1 a B5 en orden, y B6 solo si Ezequiel eligió la foto. Copiá el archivo que nombra cada fila. Una migración sola, en B2, y avisá al coordinador antes de generarla.
+**Back.**
+
+> Desde el commit de K1, ejecutá B1 a B5 en orden, y B6 solo si Ezequiel eligió la foto. Copiá el archivo que nombra cada fila. Una migración sola, en B2, y avisá al coordinador antes de generarla.
 
 | Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
 |---|---|---|---|---|
@@ -55,7 +65,9 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 ### Front
 
-> Chat Front. Desde el commit de K1, ejecutá F1 a F6. F1 puede ir ya. F2 y F3 tocan el menú y el marco: esperan a Carpetas en `main`. Copiá los tableros MO1 a MO4.
+**Front.**
+
+> Desde el commit de K1, ejecutá F1 a F6. F1 puede ir ya. F2 y F3 tocan el menú y el marco: esperan a Carpetas en `main`. Copiá los tableros MO1 a MO4.
 
 | Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
 |---|---|---|---|---|
@@ -135,7 +147,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 ## Revisión y cierre
 
-La [de siempre](../../guides/conducir-una-etapa.md), una por entrega. Temas de riesgo: **aislamiento** (caché, RLS y el sitio público), **archivos** (entrega 2) y **efectos** (correos, entrega 3).
+La [de siempre](../../guides/conducir-una-etapa.md), una por entrega, con [cómo se cierra](spec-parte-cierre.md) fila por fila. Temas de riesgo: **aislamiento** (caché, RLS y el sitio público), **archivos** (entrega 2) y **efectos** (correos, entrega 3).
 
 Con cada entrega: ficha `docs/features/marca.md`, con la matriz vigente; manual `docs/manual/organizacion/marca.mdx`, con «Para probar» y capturas, y el de Integraciones, porque un programa con «Cambiar la configuración» recibe solo la herramienta nueva; `tema.md` del front; `organizaciones.md` y `sitio-publico.md` por el logo; el artículo de ayuda y las herramientas MCP con su ejemplo.
 

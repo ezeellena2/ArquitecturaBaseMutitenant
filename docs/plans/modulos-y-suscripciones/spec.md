@@ -39,7 +39,7 @@ Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 
 1. **El código de hoy:** [`PlatformFeatureWriter.cs`](../../../src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformFeatureWriter.cs), [`TenantFeatureRow.cs`](../../../src/ArquitecturaBaseMultitenant.Application/Models/Features/TenantFeatureRow.cs), [`TenantFeatureRepository.cs`](../../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/TenantFeatureRepository.cs) y [`TenantFeatureMultipleSourcesTests.cs`](../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Features/TenantFeatureMultipleSourcesTests.cs).
 2. **Decisiones:** [0069](../../decisions/0069-modulos-y-suscripciones.md), [0060](../../decisions/0060-dos-versiones-conviven.md), [0068](../../decisions/0068-acciones-del-asistente.md) y [0074](../../decisions/0074-ia-integral-reportes-y-mcp.md).
-3. **Cómo se declara lo de cada canal:** `ia-base-comun/spec-parte-declaracion.md`, del chat Base de IA.
+3. **Cómo se declara lo de cada canal:** `ia-base-comun/spec-parte-declaracion.md`, de la Base común de IA.
 4. **Fichas:** [módulos habilitados](../../rules/modulos-habilitados.md), [permisos](../../rules/permisos.md), [guardado](../../rules/guardado.md), [concurrencia](../../rules/concurrencia.md), [idempotencia](../../rules/idempotencia.md), [multitenancy](../../rules/multitenancy.md), [fechas y zonas](../../rules/fechas-y-zonas.md) y [migración](../../guides/migracion.md).
 5. **Código para copiar:** un pedido que resuelve Plataforma, de `AccountRecoveryRequest.cs`, `PlatformRecoveryDecisionService.cs`, `PlatformRecoveriesController.cs` y, en el front, `src/areas/platform/recoveries/`. Una tabla global que administra cada organización, de `TenantDomain` y su reader.
 
