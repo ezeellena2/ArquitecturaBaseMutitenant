@@ -26,6 +26,22 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
              && message.NextAttemptAtUtc <= untilUtc
          select message.NextAttemptAtUtc).MinAsync(ct);
 
+    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return context.Database.ExecuteSqlAsync($"""
+            WITH ready AS (
+                SELECT m."Id" FROM identity."WhatsAppMessages" m
+                JOIN identity."WhatsAppChannels" c ON c."Id" = m."ChannelId"
+                WHERE c."OrganizationId" = {organizationId} AND m."Id" <> {claimedId} AND m."ProcessedAtUtc" IS NULL
+                  AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
+                ORDER BY m."Id" LIMIT {limit} FOR UPDATE OF m SKIP LOCKED
+            )
+            UPDATE identity."WhatsAppMessages" SET "NextAttemptAtUtc" = {resumeAtUtc}
+            WHERE "Id" IN (SELECT "Id" FROM ready)
+            """, ct);
+    }
+
     public Task<DateTime?> FindInboundWakeupAsync(DateTime nowUtc, CancellationToken ct)
     {
         var pending = PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking());

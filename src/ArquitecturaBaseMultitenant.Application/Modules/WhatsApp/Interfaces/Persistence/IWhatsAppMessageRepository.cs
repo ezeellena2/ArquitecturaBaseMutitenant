@@ -14,6 +14,11 @@ public interface IWhatsAppMessageRepository
     Task<DateTime?> FindInboundWakeupAsync(DateTime nowUtc, CancellationToken ct);
     Task<WhatsAppInboundHint?> GetProcessingHintAsync(Guid messageId, CancellationToken ct);
     Task<DateTime?> FindNextPostponedAsync(Guid organizationId, DateTime afterUtc, DateTime untilUtc, CancellationToken ct);
+    /// <summary>
+    /// Pasa a <paramref name="resumeAtUtc"/> hasta <paramref name="limit"/> entradas de la organización que ya se podían reclamar, sin
+    /// tocar sus intentos. Saltea <paramref name="claimedId"/>, que tiene tomada quien llama, y lo que tenga tomado otra copia.
+    /// </summary>
+    Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct);
     Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct);
     /// <summary>

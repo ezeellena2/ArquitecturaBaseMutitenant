@@ -9,8 +9,9 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 
 /// <summary>
-/// Recupera una entrada vencida o programa el vencimiento de la primera reserva. El receptor verifica las claves
-/// antes de consumir el aviso, incluso si esta copia todavía no puede procesarlo.
+/// Recupera una entrada vencida o programa el vencimiento de la primera reserva. Al arrancar deja además otra vuelta para lo de una
+/// organización en pausa, por si su señal se perdió con las colas. El receptor verifica las claves antes de consumir el aviso, incluso si
+/// esta copia todavía no puede procesarlo.
 /// </summary>
 internal sealed partial class WhatsAppInboundSafetyNetParticipant(
     IServiceScopeFactory scopes,
@@ -32,15 +33,25 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
             return;
         }
 
+        var messages = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRepository>();
+        var settings = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundSettings>();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var next = await scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRepository>().FindInboundWakeupAsync(nowUtc, cancellationToken);
-        if (next is null) return;
-
-        var enqueued = await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>()
-            .EnqueueSignalAsync(next.Value - nowUtc, cancellationToken);
-        if (enqueued.IsFailure)
+        // Lo de una pausa (E10-H, K1) vence dentro de una vuelta: mirando solo lo vencido no se ve.
+        DateTime[] moments = startedAtUtc is null ? [nowUtc] : [nowUtc, nowUtc + settings.PauseDelay + settings.PauseClockMargin];
+        var wakeups = new HashSet<DateTime>();
+        foreach (var moment in moments)
         {
-            LogFailed(logger, enqueued.Error.Code);
+            if (await messages.FindInboundWakeupAsync(moment, cancellationToken) is { } wakeup) wakeups.Add(wakeup);
+        }
+
+        foreach (var wakeup in wakeups)
+        {
+            var enqueued = await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>()
+                .EnqueueSignalAsync(wakeup - nowUtc, cancellationToken);
+            if (enqueued.IsFailure)
+            {
+                LogFailed(logger, enqueued.Error.Code);
+            }
         }
     }
 

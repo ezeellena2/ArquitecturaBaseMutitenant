@@ -1,0 +1,546 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ConnectedOrganization = ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp.FlowRetirementWorld.ConnectedOrganization;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+
+/// <summary>
+/// A una organización en mantenimiento o con sus datos sin responder (E10-H, K1) le siguen escribiendo. El webhook lo acepta y lo guarda,
+/// espera sin gastar intentos y entra solo cuando vuelve, una vez y en orden. Las demás se atienden mientras tanto. Va con RabbitMQ real y el
+/// tiempo de <see cref="FlowRetirementWorld"/>.
+/// </summary>
+public sealed class WhatsAppInboundPauseTests
+{
+    private const string Contract = "whatsapp.drain-inbound";
+
+    /// <summary>La espera de una vuelta, ya vencida.</summary>
+    private static readonly TimeSpan Round = TimeSpan.FromSeconds(61);
+
+    private readonly SimulatedTenantAvailability _availability = new();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(TenantAvailabilityState.Maintenance)]
+    [InlineData(TenantAvailabilityState.DataUnavailable)]
+    public async Task What_it_receives_waits_without_spending_attempts_and_enters_once_and_in_order_when_it_is_back(TenantAvailabilityState state)
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(configure: Simulate);
+        await using var second = world.NewHost(configure: Simulate);
+        await Task.WhenAll(FlowRetirementWorld.RunAsync(world.Host), FlowRetirementWorld.RunAsync(second));
+        var paused = await world.OrganizationAsync();
+        var neighbor = await world.OrganizationAsync("Vecina");
+        _availability.Set(paused.Id, state);
+
+        // Una persona escribe tres veces y otra una, y Meta repite cada aviso.
+        var (insistent, other) = (NewPhone(), NewPhone());
+        string[] texts = ["Hola", "Quería hacer un pedido", "Dos bolsas"];
+        object[] received = [.. texts.Select((text, index) => Text(insistent, text, secondsAgo: 30 - index)), Text(other, "¿Están abiertos?", 20)];
+        foreach (var message in received)
+            for (var delivery = 0; delivery < 2; delivery++) await ReceiveAsync(world, paused, message);
+        await ReceiveAsync(world, neighbor, Text(insistent, "Hola, vecina", 10));
+
+        // Diez vueltas, más que los ocho intentos que tiene una entrada.
+        for (var round = 0; round < 10; round++)
+        {
+            await AssertWaitsAsync(world, paused, entries: 4);
+            await world.AdvanceAsync(Round);
+        }
+
+        await AssertWaitsAsync(world, paused, entries: 4);
+        Assert.All(await QueuedAsync(world, paused), entry => Assert.NotNull(entry.EncryptedText));
+        Assert.Empty(await TextsAsync(world, paused));
+        Assert.Equal(["Hola, vecina"], await TextsAsync(world, neighbor));
+
+        // Vuelve. La señal llega por RabbitMQ y otras dos veces a la vez, una a cada copia, y Meta repite un aviso.
+        var signal = Assert.Single(await SignalsAsync(world, paused)).Message;
+        _availability.Reopen(paused.Id);
+        await world.AdvanceAsync(Round);
+        await Task.WhenAll(DrainAsync(world.Host, signal), DrainAsync(second, signal));
+        await ReceiveAsync(world, paused, received[0]);
+        await world.QuietAsync();
+
+        Assert.Equal(texts.Append("¿Están abiertos?").Order(), (await TextsAsync(world, paused)).Order());
+        var entries = await QueuedAsync(world, paused);
+        Assert.Equal(4, entries.Length);
+        Assert.All(entries, entry => Assert.Equal((1, WhatsAppMessageStatus.Processed), (entry.Attempts, entry.Status)));
+        AssertEnteredInOrder(entries, received[..3]);
+        Assert.Empty(await SignalsAsync(world, paused));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Losing_its_data_halfway_through_an_entry_is_not_an_attempt_either(bool formReply)
+    {
+        var halfway = new HalfwayConsumer();
+        await using var world = await FlowRetirementWorld.StartAsync(configure: builder =>
+        {
+            Simulate(builder);
+            halfway.Install(builder);
+        });
+        await FlowRetirementWorld.RunAsync(world.Host);
+        var organization = await world.OrganizationAsync();
+        var falls = 0;
+        void Fall()
+        {
+            falls++;
+            _availability.Set(organization.Id, TenantAvailabilityState.DataUnavailable);
+        }
+
+        // Cuando se pregunta, la organización responde. Se cae mientras guarda.
+        var send = await world.SendAsync(organization, await world.FlowAsync(organization, Guid.CreateVersion7(), retired: false), TimeSpan.FromHours(3));
+        if (formReply)
+        {
+            world.Records.Receiving = Fall;
+            world.Records.Failure = Error.ServiceUnavailable("Test.DataUnavailable", "The database went away.");
+            await ReceiveAsync(world, organization, FormReply(send));
+        }
+        else
+        {
+            halfway.Consuming = () =>
+            {
+                Fall();
+                throw new TimeoutException("The database went away.");
+            };
+            await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        }
+
+        for (var round = 1; round <= 10; round++)
+        {
+            await AssertWaitsAsync(world, organization, entries: 1);
+            Assert.Equal(round, falls);
+            _availability.Set(organization.Id, TenantAvailabilityState.Available);
+            await world.AdvanceAsync(Round);
+        }
+
+        await AssertWaitsAsync(world, organization, entries: 1);
+        (halfway.Consuming, world.Records.Receiving, world.Records.Failure) = (null, null, null);
+        _availability.Set(organization.Id, TenantAvailabilityState.Available);
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+
+        var entry = Assert.Single(await QueuedAsync(world, organization));
+        Assert.Equal((1, WhatsAppMessageStatus.Processed), (entry.Attempts, entry.Status));
+        if (formReply) Assert.Equal([$"whatsapp:{send.SessionId:D}"], world.Records.Saved);
+        else Assert.Equal(["Hola"], await TextsAsync(world, organization));
+        Assert.Empty(await SignalsAsync(world, organization));
+    }
+
+    [Fact]
+    public async Task A_form_reply_a_button_and_delivery_statuses_wait_too_and_the_reply_is_not_given_up_for_being_old()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(configure: Simulate);
+        await FlowRetirementWorld.RunAsync(world.Host);
+        var organization = await world.OrganizationAsync();
+        var send = await world.SendAsync(organization, await world.FlowAsync(organization, Guid.CreateVersion7(), retired: false), TimeSpan.FromHours(3));
+        var (sentId, sentWamid) = await SentAsync(world, organization);
+        _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+
+        await ReceiveAsync(world, organization, FormReply(send), Button(NewPhone(), "Ventas"));
+        using (var client = WhatsAppAttentionJourney.Client(world.Host))
+        using (var statuses = await WhatsAppAttentionJourney.WebhookAsync(client, WhatsAppAttentionJourney.Statuses(organization.Channel.PhoneNumberId,
+            WhatsAppAttentionJourney.Status(sentWamid, "delivered"), WhatsAppAttentionJourney.Status(sentWamid, "read")), Ct))
+            Assert.Equal(HttpStatusCode.OK, statuses.StatusCode);
+
+        // Dieciocho minutos. Una respuesta que falla se da por perdida a los quince, si ya gastó sus intentos.
+        for (var round = 0; round < 9; round++)
+        {
+            await AssertWaitsAsync(world, organization, entries: 4);
+            await world.AdvanceAsync(TimeSpan.FromMinutes(2));
+        }
+
+        await AssertWaitsAsync(world, organization, entries: 4);
+        Assert.Empty(world.Records.Saved);
+        Assert.Empty(await TextsAsync(world, organization));
+        Assert.Equal(WhatsAppChatMessageStatus.Pending, await StatusAsync(world, organization, sentId));
+
+        // Al volver, Forms falla una vez: la respuesta gasta un intento y le quedan los demás.
+        world.Records.Failure = Error.ServiceUnavailable("Test.Transient", "The first try failed.");
+        _availability.Reopen(organization.Id);
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+        Assert.Equal(["Ventas"], await TextsAsync(world, organization));
+        Assert.Equal(WhatsAppChatMessageStatus.Read, await StatusAsync(world, organization, sentId));
+        var reply = Assert.Single(await QueuedAsync(world, organization), entry => entry.ProcessedAtUtc is null);
+        Assert.Equal((true, 1), (reply.IsFlowReply, reply.Attempts));
+        Assert.NotNull(reply.NextAttemptAtUtc);
+
+        world.Records.Failure = null;
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+        Assert.Equal([$"whatsapp:{send.SessionId:D}"], world.Records.Saved);
+        Assert.All(await QueuedAsync(world, organization), entry => Assert.Equal(WhatsAppMessageStatus.Processed, entry.Status));
+    }
+
+    [Fact]
+    public async Task A_long_queue_costs_a_couple_of_claims_and_one_signal_per_round_and_never_holds_up_another_organization()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var paused = await world.OrganizationAsync();
+        var neighbor = await world.OrganizationAsync("Vecina");
+        _availability.Set(paused.Id, TenantAvailabilityState.Maintenance);
+        // Más de lo que se mueve de una vez, y todo llegó antes que lo de la vecina.
+        await SeedAsync(world, paused, people: 30, textsEach: 2, statuses: 1_050);
+        await SeedAsync(world, neighbor, people: 1, textsEach: 1, statuses: 1);
+        var drain = Assert.IsType<WhatsAppInboundDrain>(world.Host.Services.GetRequiredService<IWhatsAppInboundDrain>());
+
+        var (claimed, _) = await drain.ProcessBatchAsync(Ct);
+
+        Assert.Equal(2 + 2, claimed);
+        Assert.All(await QueuedAsync(world, neighbor), entry => Assert.Equal(WhatsAppMessageStatus.Processed, entry.Status));
+        var waiting = await QueuedAsync(world, paused);
+        Assert.Equal(1_110, waiting.Length);
+        Assert.All(waiting, entry => Assert.Equal((0, null, null), (entry.Attempts, entry.LeaseId, entry.ProcessedAtUtc)));
+        Assert.Single(waiting.Select(entry => entry.NextAttemptAtUtc).Distinct());
+        Assert.Single(await SignalsAsync(world, paused));
+
+        // La vuelta siguiente cuesta lo mismo. Nadie consumió la señal anterior, así que ahora hay dos.
+        await world.AdvanceAsync(Round);
+        (claimed, _) = await drain.ProcessBatchAsync(Ct);
+        Assert.Equal(2, claimed);
+        Assert.Equal(2, (await SignalsAsync(world, paused)).Count);
+
+        // Al volver, lo que escribieron entra primero y cada persona conserva su orden.
+        _availability.Reopen(paused.Id);
+        await world.AdvanceAsync(Round);
+        await drain.ProcessBatchAsync(Ct);
+        await drain.ProcessBatchAsync(Ct);
+        var texts = (await QueuedAsync(world, paused)).Where(entry => entry.EventType == WhatsAppMessage.InboundEventType).ToArray();
+        Assert.Equal(60, texts.Length);
+        Assert.All(texts, entry => Assert.Equal((1, WhatsAppMessageStatus.Processed), (entry.Attempts, entry.Status)));
+        Assert.All(texts.GroupBy(entry => entry.Wamid.Split(':')[0]), person =>
+            Assert.Equal(person.OrderBy(entry => entry.ReceivedAtUtc), person.OrderBy(entry => entry.ProcessedAtUtc)));
+    }
+
+    [Fact]
+    public async Task Two_copies_that_make_it_wait_at_once_agree_on_the_hour_and_leave_one_signal()
+    {
+        var postponing = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppMessage>()
+            .Any(entry => entry.Entity is { Status: WhatsAppMessageStatus.Pending, LeaseId: null }));
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, builder =>
+        {
+            Simulate(builder);
+            postponing.Install(builder);
+        });
+        var organization = await world.OrganizationAsync();
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Buenas", 9));
+        _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        var (first, second) = (await ClaimAsync(world), await ClaimAsync(world));
+
+        var (one, two) = await postponing.RaceAsync(world.Host.Services, () => ProcessAsync(world, first), () => ProcessAsync(world, second), Ct);
+
+        Assert.True((await one).IsSuccess);
+        Assert.True((await two).IsSuccess);
+        Assert.True(postponing.SecondWaited);
+        await AssertWaitsAsync(world, organization, entries: 2);
+        Assert.Single((await QueuedAsync(world, organization)).Select(entry => entry.NextAttemptAtUtc).Distinct());
+    }
+
+    [Fact]
+    public async Task A_copy_running_behind_puts_the_signal_back_for_its_hour_instead_of_losing_it()
+    {
+        // La copia que la hizo esperar adelanta 40 segundos: a las demás, su señal les llega antes de la hora.
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, builder =>
+        {
+            Simulate(builder);
+            WhatsAppFlowRetirementClockTests.Shift(builder, TimeSpan.FromSeconds(40));
+        });
+        var organization = await world.OrganizationAsync();
+        _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+
+        await using var next = world.NewHost(configure: Simulate);
+        await FlowRetirementWorld.RunAsync(next);
+        await world.AdvanceAsync(Round);
+        await AssertWaitsAsync(world, organization, entries: 1);
+        var hour = Assert.Single(await QueuedAsync(world, organization)).NextAttemptAtUtc!.Value;
+        Assert.True(hour > FlowRetirementWorld.UtcNow);
+        Assert.InRange(Assert.NotNull(Assert.Single(await SignalsAsync(world, organization)).DeliveryAtUtc), hour.AddSeconds(-5), hour.AddSeconds(5));
+
+        // Con la hora cumplida sigue en pausa: empieza otra vuelta, sin que quede la señal de la anterior.
+        for (var round = 0; round < 3; round++)
+        {
+            await world.AdvanceAsync(Round);
+            await AssertWaitsAsync(world, organization, entries: 1);
+        }
+
+        _availability.Reopen(organization.Id);
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+        Assert.Equal(["Hola"], await TextsAsync(world, organization));
+        Assert.Empty(await SignalsAsync(world, organization));
+    }
+
+    [Fact]
+    public async Task Turning_the_module_off_and_on_during_the_pause_loses_nothing_that_was_waiting()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(configure: Simulate);
+        await FlowRetirementWorld.RunAsync(world.Host);
+        var organization = await world.OrganizationAsync();
+        _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Antes de apagarlo", 10));
+        await AssertWaitsAsync(world, organization, entries: 1);
+
+        // Manda el módulo apagado: lo nuevo se descarta, y lo que esperaba queda sin señal hasta que lo prendan.
+        await world.SetModuleAsync(organization, enabled: false);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Con el módulo apagado", 5));
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+        var held = Assert.Single(await QueuedAsync(world, organization));
+        Assert.Equal((0, null), (held.Attempts, held.ProcessedAtUtc));
+        Assert.True(held.NextAttemptAtUtc > FlowRetirementWorld.UtcNow.AddMinutes(10));
+        Assert.Empty(await SignalsAsync(world, organization));
+
+        // Prendido y todavía en pausa, vuelve a la espera de la pausa.
+        await world.SetModuleAsync(organization, enabled: true);
+        await world.AdvanceAsync(TimeSpan.FromMinutes(15));
+        await AssertWaitsAsync(world, organization, entries: 1);
+
+        _availability.Reopen(organization.Id);
+        await world.AdvanceAsync(Round);
+        await world.QuietAsync();
+        Assert.Equal(["Antes de apagarlo"], await TextsAsync(world, organization));
+        Assert.Empty(await SignalsAsync(world, organization));
+    }
+
+    [Fact]
+    public async Task What_was_waiting_when_the_queues_were_lost_is_taken_up_when_a_copy_starts()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var organization = await world.OrganizationAsync();
+        _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+        await AssertWaitsAsync(world, organization, entries: 1);
+        await world.LoseQueuesAsync();
+
+        // Arranca antes de que se cumpla la hora: en ese momento no hay nada vencido.
+        await using var next = world.NewHost(configure: Simulate);
+        await FlowRetirementWorld.RunAsync(next);
+        await FlowRetirementWorld.RecoverAsync(next);
+        await world.QuietAsync();
+        Assert.Empty(await TextsAsync(world, organization));
+
+        _availability.Reopen(organization.Id);
+        await world.AdvanceAsync(TimeSpan.FromMinutes(2));
+        await world.QuietAsync();
+        Assert.Equal(["Hola"], await TextsAsync(world, organization));
+    }
+
+    private void Simulate(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
+        services.Replace(ServiceDescriptor.Singleton<ITenantAvailability>(_availability)));
+
+    /// <summary>Todo lo suyo sigue en la cola sin intentos gastados, con una sola señal que lo va a retomar.</summary>
+    private static async Task AssertWaitsAsync(FlowRetirementWorld world, ConnectedOrganization organization, int entries)
+    {
+        await world.QuietAsync();
+        var waiting = await QueuedAsync(world, organization);
+        Assert.Equal(entries, waiting.Length);
+        Assert.All(waiting, entry => Assert.Equal((0, WhatsAppMessageStatus.Pending, null, null),
+            (entry.Attempts, entry.Status, entry.LeaseId, entry.ProcessedAtUtc)));
+        Assert.Single(await SignalsAsync(world, organization));
+    }
+
+    /// <summary>Lo que entró por la cola de esa organización, por orden de llegada. La aceptación de un envío no pasa por la cola.</summary>
+    private static async Task<WhatsAppMessage[]> QueuedAsync(FlowRetirementWorld world, ConnectedOrganization organization)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+            .Where(message => message.ChannelId == organization.Channel.Id && message.EventType != "accepted")
+            .OrderBy(message => message.ReceivedAtUtc).ThenBy(message => message.OccurredAtUtc).ToArrayAsync(Ct);
+    }
+
+    /// <summary>Las señales que faltan consumir para retomar a esa organización. La que deja cada webhook no nombra a ninguna.</summary>
+    private static async Task<IReadOnlyList<(DrainWhatsAppInbound Message, DateTime? DeliveryAtUtc)>> SignalsAsync(
+        FlowRetirementWorld world, ConnectedOrganization organization) =>
+        [.. (await world.PendingAsync<DrainWhatsAppInbound>(Contract)).Where(signal => signal.Message.ReactivatedOrganizationId == organization.Id)];
+
+    /// <summary>Lo que escribió la otra parte, como lo ve la organización en sus chats.</summary>
+    private static async Task<string?[]> TextsAsync(FlowRetirementWorld world, ConnectedOrganization organization)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organization.Id);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.Direction == WhatsAppMessageDirection.Inbound && message.Kind == WhatsAppChatMessageKind.Text)
+            .OrderBy(message => message.CreatedAtUtc).Select(message => message.Text).ToArrayAsync(Ct);
+    }
+
+    private static async Task<WhatsAppChatMessageStatus?> StatusAsync(FlowRetirementWorld world, ConnectedOrganization organization, Guid messageId)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organization.Id);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.Id == messageId).Select(message => (WhatsAppChatMessageStatus?)message.Status).SingleAsync(Ct);
+    }
+
+    /// <summary>Los mensajes de una misma persona se procesaron en el orden en que los mandó.</summary>
+    private static void AssertEnteredInOrder(IReadOnlyCollection<WhatsAppMessage> entries, object[] sent)
+    {
+        var processed = sent.Select(message => JsonSerializer.SerializeToElement(message).GetProperty("id").GetString())
+            .Select(wamid => entries.Single(entry => entry.Wamid == wamid).ProcessedAtUtc!.Value).ToArray();
+        Assert.Equal(processed.Order(), processed);
+    }
+
+    /// <summary>Un aviso firmado de Meta con esos mensajes, que siempre recibe 200.</summary>
+    private static async Task ReceiveAsync(FlowRetirementWorld world, ConnectedOrganization organization, params object[] messages)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[] { new { id = organization.Channel.WabaId, changes = new[] { new { field = "messages", value = new
+            {
+                messaging_product = "whatsapp",
+                metadata = new { display_phone_number = "5491100000000", phone_number_id = organization.Channel.PhoneNumberId },
+                messages,
+            } } } } },
+        });
+        using var client = WhatsAppAttentionJourney.Client(world.Host);
+        using var received = await WhatsAppAttentionJourney.WebhookAsync(client, body, Ct);
+        Assert.Equal(HttpStatusCode.OK, received.StatusCode);
+    }
+
+    private static object Text(string from, string text, int secondsAgo) =>
+        new { from = from.TrimStart('+'), id = NewWamid(), timestamp = At(secondsAgo), type = "text", text = new { body = text } };
+
+    private static object Button(string from, string title) => new
+    {
+        from = from.TrimStart('+'),
+        id = NewWamid(),
+        timestamp = At(5),
+        type = "interactive",
+        interactive = new { type = "button_reply", button_reply = new { id = BotButtons.Option(Guid.NewGuid()), title } },
+    };
+
+    private static object FormReply(FlowRetirementWorld.Send send) => new
+    {
+        from = send.Phone.Value.TrimStart('+'),
+        id = NewWamid(),
+        timestamp = At(5),
+        type = "interactive",
+        interactive = new
+        {
+            type = "nfm_reply",
+            nfm_reply = new { name = "flow", body = "Sent", response_json = JsonSerializer.Serialize(new { flow_token = send.FlowToken }) },
+        },
+    };
+
+    private static string NewWamid() => "wamid.pausa." + Guid.NewGuid().ToString("N");
+
+    private static string At(int secondsAgo) => new DateTimeOffset(FlowRetirementWorld.UtcNow.AddSeconds(-secondsAgo)).ToUnixTimeSeconds()
+        .ToString(CultureInfo.InvariantCulture);
+
+    private static string NewPhone() => WhatsAppAttentionJourney.NewPhone();
+
+    /// <summary>Un mensaje que la organización ya mandó y Meta aceptó, todavía sin noticias de su entrega.</summary>
+    private static async Task<(Guid MessageId, string Wamid)> SentAsync(FlowRetirementWorld world, ConnectedOrganization organization)
+    {
+        var (phone, outboxId, wamid) = (PhoneNumber.Create(NewPhone()).Value, Guid.CreateVersion7(), NewWamid());
+        var sentAtUtc = FlowRetirementWorld.UtcNow.AddMinutes(-1);
+        var messageId = Guid.Empty;
+        await world.SaveAsync(organization.Id, (services, _) =>
+        {
+            var customer = WhatsAppCustomer.Create(phone, sentAtUtc);
+            var chat = WhatsAppChat.ForCustomer(organization.Channel.Id, phone, customer.Id, sentAtUtc);
+            var message = WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, organization.OwnerId, "Dueña", "Ya sale", outboxId, null, sentAtUtc);
+            messageId = message.Id;
+            services.GetRequiredService<ApplicationDbContext>().AddRange(customer, chat, message);
+            return Task.CompletedTask;
+        });
+        await world.SaveAsync(null, (services, _) =>
+        {
+            var accepted = WhatsAppMessage.Create(organization.Channel.PhoneNumberId, wamid, "accepted", WhatsAppMessageDirection.Outbound,
+                WhatsAppMessageKind.Text, WhatsAppMessageStatus.Sent, sentAtUtc, sentAtUtc, outboxMessageId: outboxId, channelId: organization.Channel.Id);
+            accepted.MarkOutboundAccepted(sentAtUtc);
+            services.GetRequiredService<ApplicationDbContext>().Add(accepted);
+            return Task.CompletedTask;
+        });
+        return (messageId, wamid);
+    }
+
+    /// <summary>Una cola larga, como la que deja una difusión: varias personas que escriben y muchos avisos de entrega.</summary>
+    private static Task SeedAsync(FlowRetirementWorld world, ConnectedOrganization organization, int people, int textsEach, int statuses) =>
+        world.SaveAsync(null, (services, _) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var receivedAtUtc = FlowRetirementWorld.UtcNow.AddMinutes(-1);
+            for (var person = 0; person < people; person++)
+            {
+                var contact = WhatsAppContact.Create(PhoneNumber.Create(NewPhone()).Value, receivedAtUtc);
+                db.Add(contact);
+                for (var text = 0; text < textsEach; text++)
+                    db.Add(WhatsAppMessage.Create(organization.Channel.PhoneNumberId, $"{contact.Id:N}:{text}", WhatsAppMessage.InboundEventType,
+                        WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, receivedAtUtc.AddSeconds(text),
+                        receivedAtUtc.AddSeconds(text), contact.Id, channelId: organization.Channel.Id));
+            }
+
+            for (var status = 0; status < statuses; status++)
+                db.Add(WhatsAppMessage.DeliveryStatus(organization.Channel.PhoneNumberId, NewWamid(), Guid.CreateVersion7(), organization.Channel.Id,
+                    WhatsAppMessageStatus.Delivered, receivedAtUtc, receivedAtUtc));
+            return Task.CompletedTask;
+        });
+
+    private static async Task<WhatsAppInboundClaim> ClaimAsync(FlowRetirementWorld world)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        return Assert.IsType<WhatsAppInboundClaim>((await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().ClaimAsync(Ct)).Value);
+    }
+
+    private static async Task<Result> ProcessAsync(FlowRetirementWorld world, WhatsAppInboundClaim claim)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        using var organization = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(claim.OrganizationId!.Value);
+        return await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().ProcessAsync(claim, Ct);
+    }
+
+    /// <summary>La misma señal, otra vez.</summary>
+    private static async Task DrainAsync(WebApplicationFactory<Program> host, DrainWhatsAppInbound signal)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        try
+        {
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<DrainWhatsAppInbound>>().ConsumeAsync(signal, Ct)).IsSuccess);
+        }
+        catch (InvalidOperationException error) when (error.Message == "WhatsApp inbound work is still locked.")
+        {
+            // La otra copia tiene tomada la última entrada: el transporte devolvería la señal.
+        }
+    }
+
+    /// <summary>Corre después de lo que escribe la entrada en la organización, dentro de su misma transacción.</summary>
+    private sealed class HalfwayConsumer : IWhatsAppInboundConsumer
+    {
+        public Action? Consuming { get; set; }
+
+        public void Install(IWebHostBuilder builder) =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IWhatsAppInboundConsumer>(this));
+
+        public Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
+        {
+            Consuming?.Invoke();
+            return Task.CompletedTask;
+        }
+    }
+}
