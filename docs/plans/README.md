@@ -68,7 +68,7 @@ Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las
 - la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md), con las decisiones técnicas `C1`–`C14` y `T1`–`T27` que cita el código;
 - el [backlog](../backlog.md), con lo que espera a la prueba integral y a Meta real.
 
-[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y revisada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta la verificación de la etapa. La 191 queda en listas dependientes para los casos de ARCA de la 253. [Módulos y suscripciones](modulos-y-suscripciones/spec.md) no espera la E10: va en cinco entregas y la primera es ver y pedir, sin cobrar.
+[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y verificada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta retirar su plan. La 191 queda en listas dependientes para los casos de ARCA de la 253. [Módulos y suscripciones](modulos-y-suscripciones/spec.md) no espera la E10: va en cinco entregas y la primera es ver y pedir, sin cobrar.
 
 **En la columna «Tableros»** de una spec abierta, cada estado va con su etiqueta, y `alinear-etapas` la compara con el lienzo:
 - **Aprobados:** listos y al día.
