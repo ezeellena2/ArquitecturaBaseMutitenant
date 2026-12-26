@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 /// <summary>
 /// Qué tablas usa junto el código, leído del IL: las de cada consulta de Infrastructure, las que escribe cada transacción y
 /// las de cada función que las migraciones dejan en la base. Lo usa <c>StorageLocationTests</c> para encontrar lo que hoy
-/// depende de que todo viva en una sola base (ADR 0081).
+/// depende de que todo viva en una sola base (ADR 0081), y <c>BackgroundAvailabilityTests</c>, para lo que alcanza cada trabajo de fondo.
 /// <para>
 /// <b>Consulta.</b> Las tablas que nombra un método (un <c>DbSet</c>, <c>Set&lt;T&gt;()</c> o SQL) más las de los métodos que
 /// le devuelven un <c>IQueryable</c>, porque EF las une en una sola sentencia.
@@ -61,6 +61,9 @@ internal sealed partial class StorageGraph : IDisposable
 
     private readonly record struct TableUse(string Table, UseKind Kind);
 
+    /// <summary>El código que se recorre.</summary>
+    public ExternalWaitGraph Code => _graph;
+
     public void Dispose() => _graph.Dispose();
 
     /// <summary>Las tablas que una consulta de <paramref name="assembly"/> usa juntas, con el tipo que la arma.</summary>
@@ -90,13 +93,28 @@ internal sealed partial class StorageGraph : IDisposable
                     continue;
                 }
 
-                var name = $"{ExternalWaitGraph.SourceType(method.DeclaringType).Name}.{ExternalWaitGraph.SourceName(method)}";
+                var name = NameOf(method);
                 var work = NoExternalCallInsideTransactionTests.WorkDelegates(_graph, method, index)
                     ?? throw new InvalidOperationException($"Cannot read the work of {name}.");
                 var (written, locked) = Effects(work);
                 yield return (name, written, locked);
             }
         }
+    }
+
+    /// <summary>
+    /// Cada tabla que usan <paramref name="entries"/> y todo lo que llaman, con el primer método que la nombra, y si algo de eso llama a
+    /// <paramref name="port"/>. Lo que dice <paramref name="skips"/> no se sigue: una llamada, o el delegado que arma un <c>ldftn</c>.
+    /// </summary>
+    public (Dictionary<string, string> Tables, bool CallsPort) Reach(IEnumerable<MethodDefinition> entries, Func<Instruction, bool> skips, Type port)
+    {
+        // Cambiar una entidad no suma: para cambiarla hubo que leerla, y una clase base compartida nombra las tablas de todas.
+        var reached = Reached(entries, (body, index) => skips(body.Body.Instructions[index]));
+        return (
+            reached.SelectMany(body => UsesOf(body).Where(use => use.Kind != UseKind.Mutation).Select(use => (use.Table, Where: NameOf(body))))
+                .DistinctBy(use => use.Table, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal),
+            reached.Any(body => body.HasBody && body.Body.Instructions.Any(item =>
+                item.Operand is MethodReference called && called.DeclaringType.FullName == port.FullName)));
     }
 
     /// <summary>
@@ -158,11 +176,14 @@ internal sealed partial class StorageGraph : IDisposable
     private static string? MigrationId(TypeDefinition type) => type.CustomAttributes
         .FirstOrDefault(attribute => attribute.AttributeType.Name == "MigrationAttribute")?.ConstructorArguments[0].Value as string;
 
+    private static string NameOf(MethodDefinition method) =>
+        $"{ExternalWaitGraph.SourceType(method.DeclaringType).Name}.{ExternalWaitGraph.SourceName(method)}";
+
     private static string FunctionName(Match match) => $"{match.Groups["schema"].Value}.{match.Groups["name"].Value}";
 
     private (HashSet<string> Written, HashSet<string> Locked) Effects(IEnumerable<MethodDefinition> work)
     {
-        var uses = Reached(work).SelectMany(body => UsesOf(body)).ToHashSet();
+        var uses = Reached(work, LeavesTransaction).SelectMany(body => UsesOf(body)).ToHashSet();
         var written = uses.Where(use => use.Kind == UseKind.Write
                 || (use.Kind == UseKind.Mutation && uses.Contains(use with { Kind = UseKind.Read })))
             .Select(use => use.Table)
@@ -173,13 +194,13 @@ internal sealed partial class StorageGraph : IDisposable
         return (written, locked);
     }
 
-    private HashSet<MethodDefinition> Reached(IEnumerable<MethodDefinition> work)
+    private HashSet<MethodDefinition> Reached(IEnumerable<MethodDefinition> work, Func<MethodDefinition, int, bool> skips)
     {
         var reached = work.Select(Body).ToHashSet();
         var pending = new Queue<MethodDefinition>(reached);
         while (pending.TryDequeue(out var body))
         {
-            foreach (var target in Called(body).Select(Body).Where(reached.Add))
+            foreach (var target in Called(body, skips).Select(Body).Where(reached.Add))
             {
                 pending.Enqueue(target);
             }
@@ -188,7 +209,7 @@ internal sealed partial class StorageGraph : IDisposable
         return reached;
     }
 
-    private IEnumerable<MethodDefinition> Called(MethodDefinition body)
+    private IEnumerable<MethodDefinition> Called(MethodDefinition body, Func<MethodDefinition, int, bool> skips)
     {
         if (!body.HasBody)
         {
@@ -198,10 +219,7 @@ internal sealed partial class StorageGraph : IDisposable
         var instructions = body.Body.Instructions;
         for (var index = 0; index < instructions.Count; index++)
         {
-            var opCode = instructions[index].OpCode;
-            if (instructions[index].Operand is not MethodReference called
-                || OpensTransaction(called)
-                || ((opCode == OpCodes.Ldftn || opCode == OpCodes.Ldvirtftn) && _graph.DeferredDelegate(instructions, index)))
+            if (instructions[index].Operand is not MethodReference called || skips(body, index))
             {
                 continue;
             }
@@ -221,6 +239,15 @@ internal sealed partial class StorageGraph : IDisposable
         var overload = targets.Where(target => target.Parameters.Zip(called.Parameters)
             .All(pair => pair.First.ParameterType.FullName == pair.Second.ParameterType.FullName)).ToArray();
         return overload.Length > 0 ? overload : targets;
+    }
+
+    // Al recorrer una transacción no se sigue ni la llamada que abre otra ni el delegado de lo que corre afuera de esta.
+    private bool LeavesTransaction(MethodDefinition body, int index)
+    {
+        var instructions = body.Body.Instructions;
+        var opCode = instructions[index].OpCode;
+        return OpensTransaction((MethodReference)instructions[index].Operand)
+            || ((opCode == OpCodes.Ldftn || opCode == OpCodes.Ldvirtftn) && _graph.DeferredDelegate(instructions, index));
     }
 
     // Lo que corre afuera de esta transacción: lo que espera al commit y el trabajo de otra, que nunca es la misma porque

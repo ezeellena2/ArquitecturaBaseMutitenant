@@ -22,8 +22,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class StorageLocationTests
 {
     private const string Central = "central";
-    private const string Operational = "operativa";
-    private const string WithTheCommit = "quien confirma";
+    internal const string Operational = "operativa";
+    internal const string WithTheCommit = "quien confirma";
     private const string Reference = "referencia";
     private const string CrossingsFile = "StorageCrossings.txt";
     private const string InventoryFile = "docs/plans/almacenamiento/10-almacenamiento-hibrido/inventario.md";
@@ -61,10 +61,7 @@ public sealed partial class StorageLocationTests
         var located = Located(File.ReadLines(InventoryPath)).ToDictionary(row => row.Table, StringComparer.Ordinal);
         var foreignKeys = context.Model.GetEntityTypes().SelectMany(entity => entity.GetForeignKeys())
             .Select(key => (From: TableOf(key.DeclaringEntityType), To: TableOf(key.PrincipalEntityType)));
-        var tables = context.Model.GetEntityTypes().Where(entity => !entity.IsOwned())
-            .ToDictionary(entity => entity.ClrType, TableOf);
-        using var graph = new StorageGraph(
-            [.. Production.SelectMany(assembly => assembly.GetTypes()).Where(type => !IsMigration(type))], Production, tables);
+        using var graph = ProductionGraph();
         var functions = StorageGraph.Functions(StorageGraph.MigrationSql(typeof(ApplicationDbContext).Assembly));
         var transactions = graph.Transactions().ToArray();
 
@@ -217,6 +214,19 @@ public sealed partial class StorageLocationTests
         Assert.StartsWith("transacción | Accesos.QuitarAsync -> platform.PlatformPedidos: dependencia nueva", issue, StringComparison.Ordinal);
         Assert.Equal([new Dependency(Transaction, "Accesos.QuitarAsync -> tenant.Clientes")], TransactionCrossings([operation], SampleLocations, []));
     }
+
+    /// <summary>El código de producción con la tabla de cada entidad del modelo. <paramref name="others"/> suma ensamblados.</summary>
+    internal static StorageGraph ProductionGraph(params Assembly[] others)
+    {
+        using var context = ArchitectureModel.CreateContext();
+        Assembly[] assemblies = [.. Production, .. others];
+        return new StorageGraph([.. assemblies.SelectMany(assembly => assembly.GetTypes()).Where(type => !IsMigration(type))], assemblies,
+            context.Model.GetEntityTypes().Where(entity => !entity.IsOwned()).ToDictionary(entity => entity.ClrType, TableOf));
+    }
+
+    /// <summary>Las tablas que el inventario ubica en alguna de <paramref name="locations"/>.</summary>
+    internal static IEnumerable<string> TablesIn(params string[] locations) =>
+        Located(File.ReadLines(InventoryPath)).Where(row => locations.Contains(row.Where, StringComparer.Ordinal)).Select(row => row.Table);
 
     private static string InventoryPath => Path.Combine(SolutionRoot.FullPath, InventoryFile);
 
