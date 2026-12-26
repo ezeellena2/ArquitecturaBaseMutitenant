@@ -2,11 +2,11 @@
 
 **Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-Va sola, en su propia entrega, antes que la bandeja. No se ve en ninguna pantalla. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec.md) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
+Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec.md) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
 
 ## Qué leer
 
-1. **Código:** `Member`, `OrganizationUserAccessRemover`, `InvitationAcceptanceWriter`, `LoginInvitationAcceptanceWriter`, `OrganizationUserStatusEditor`, `TenantSpaceProvisioner`, `PlatformTenantActivator` y `MembershipDeletionParticipant`.
+1. **Código:** `Member`, `OrganizationUserRemover` (la salida más común), `OrganizationUserAccessRemover`, `InvitationAcceptanceWriter`, `LoginInvitationAcceptanceWriter`, `OrganizationUserStatusEditor`, `TenantSpaceProvisioner`, `PlatformTenantActivator` y `MembershipDeletionParticipant`. Para el chat, `AssistantAccountDeletionParticipant` y su repositorio.
 2. **Fichas:** [multitenancy](../../../../rules/multitenancy.md), [persistencia-ef](../../../../rules/persistencia-ef.md), [auditoria](../../../../rules/auditoria.md), [concurrencia](../../../../rules/concurrencia.md) y [migracion](../../../../guides/migracion.md).
 3. **Decisiones:** NOT-003 y D5-A de Soporte, en [decisiones](../../spec-parte-decisiones.md).
 
@@ -30,6 +30,8 @@ Va sola, en su propia entrega, antes que la bandeja. No se ve en ninguna pantall
 - Quien todavía no aceptó la invitación no tiene período.
 - Alcanza con comparar el identificador. No hacen falta un número de generación ni una tabla de períodos: la auditoría ya cuenta cada entrada y cada salida.
 
+**El chat del Asistente también se va.** Hoy quien vuelve encuentra ahí sus conversaciones de antes, con lo que haya leído: un aviso, un pedido privado a Soporte, un reporte. Lo demás empezaría de cero y el chat no. Al terminar la membresía se borran las de esa organización, también las guardadas, con sus propuestas, reportes y audios. El consumo de la organización y el cupo del día quedan. Sin esto, ninguna área publica una lectura personal.
+
 ## Pantallas
 
 Sin pantallas.
@@ -41,8 +43,9 @@ Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 | Pieza | Cambio |
 |---|---|
 | `Member.PeriodId` (`Guid?`) | `Activate` pone uno nuevo si venía de invitado o no tenía. `Deactivate` no lo toca. `Remove` lo vacía. Lleva `[NotAudited]`, como `InvitedContact` |
-| `MemberRow.PeriodId` | lo devuelve `IMemberReader.FindByUserIdAsync`. Es la única forma de conocer el vigente |
-| `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró |
+| `MemberRow.PeriodId` | lo devuelve `IMemberReader.FindByUserIdAsync`. Es la única forma de conocer el vigente. Buscar a alguien por su período llega con N2, que es quien lo usa |
+| `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
+| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos |
 
 Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con un período y ya no lo encuentra abierto no hace nada.
 
@@ -53,20 +56,20 @@ Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con u
 | Columna | `tenant.Members."PeriodId" uuid NULL` |
 | Índice | único `(TenantId, PeriodId)` donde no es nulo: un trabajo demorado busca por ahí. Va solo, en su propia migración y con `CONCURRENTLY` |
 | Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no. **`Members` tiene RLS forzada:** sin levantarla dentro de la migración, el reparto no toca a nadie y no avisa |
-| Ubicación (H01) | central, con su tabla. Lo operativo lo guarda como un valor, sin clave foránea |
+| Ubicación (H01) | central, con su tabla. Lo operativo lo guarda como un valor, sin clave foránea. Borrar el chat al irse alguien cruza las dos bases, como ya pasa con los datos de las personas: suma sus filas `fin-de-membresia` en `StorageCrossings.txt` |
 | Aislamiento | el de la tabla: filtro y RLS de siempre |
 | Datos personales | no identifica a nadie fuera de su fila y se vacía con la baja. No va en la exportación |
-| Volumen | una fila por miembro. Ninguna consulta nueva por pedido |
+| Volumen | una fila por miembro. Ninguna consulta nueva por pedido. El chat, lo que una persona juntó en una organización: es lo que hoy borra la baja |
 
 **Dos versiones conviviendo** ([0060](../../../../decisions/0060-dos-versiones-conviven.md)). La copia vieja no conoce la columna:
 
 | Lo hace la vieja | Queda | Se arregla |
 |---|---|---|
 | Activa a alguien | sin período | la migración de la primera área que lo use (N1 o Soporte S1) repite el reparto. Recién ahí alguien lo lee |
-| Quita a alguien | con el período viejo, aunque ya no está | el mismo reparto se lo saca. Si vuelve antes, la nueva le pone otro |
+| Quita a alguien, y tal vez lo vuelven a invitar | con el período viejo, aunque ya no está | el mismo reparto se lo saca. Si entra antes, la nueva le pone otro |
 | Quita a alguien y lo vuelve a activar, todo durante el despliegue | con el período viejo | no importa: todavía nadie guardó nada con un período |
 
-Por eso va un despliegue antes que quien lo use. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área, en dos pasos (`NOT VALID` y después `VALIDATE`): puesta ahora, frenaría a la copia vieja. El reparto se puede repetir: le da uno a quien está activo o suspendido y no tiene, y se lo saca a quien ya no está. No cambia el de nadie más. Sin la segunda parte, la restricción no entraría. Volver atrás no pide nada: la columna se ignora.
+Por eso, si ya hay un ambiente con datos, va un despliegue antes que quien lo use. Mientras no haya producción alcanza con que esté en `main`: no ata N1 a la etapa 10. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área, en dos pasos (`NOT VALID` y después `VALIDATE`): puesta ahora, frenaría a la copia vieja. El reparto se puede repetir: le da uno a quien está activo o suspendido y no tiene, y se lo saca a todo el que no esté activo ni suspendido. No cambia el de nadie más. Sin la segunda parte, la restricción no entraría. Volver atrás no pide nada: la columna se ignora.
 
 ## Pasos
 
@@ -108,13 +111,21 @@ Están en el [plan](plan.md#back).
 
 **Cambio.** Agregado
 
-**Prueba.** Migrar una base con miembros de los cuatro estados. Activar a uno y quitar a otro con el SQL de la versión anterior, correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno.
+**Prueba.** Migrar una base con miembros de los cuatro estados. Con el SQL de la versión anterior, activar a uno, quitar a otro y volver a invitar a un tercero que se quitó. Correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno.
 
 **Resultado exigido.** Nadie activo queda sin período, nadie que se fue lo conserva, nadie cambia el que tenía y la restricción entra. Desde otra organización no se ve.
 
+### AV-00J · El chat también empieza de cero
+
+**Cambio.** Agregado
+
+**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes.
+
+**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después.
+
 ## Cómo se cierra
 
-Los cuatro casos en verde sobre una base con miembros de todos los estados, y la suite de aislamiento. No hay pantalla que recorrer. Se despliega sola: recién en el despliegue siguiente alguien la usa.
+Los cinco casos en verde sobre una base con miembros de todos los estados, y la suite de aislamiento. No hay pantalla nueva que recorrer. Entra sola a `main`, antes que quien la use.
 
 ## Qué verificar al arrancar
 
