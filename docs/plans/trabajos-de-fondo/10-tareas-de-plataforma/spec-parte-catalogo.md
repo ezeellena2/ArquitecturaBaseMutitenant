@@ -57,7 +57,7 @@ Lo declara cada mensaje. La lista de avisos y turnos sale de lo que ya declara h
 
 ## Trabajos
 
-«Protegido» quiere decir que se ve y no se toca, con este motivo. **Los nombres cambian los de JP1:** empiezan con lo que hace el trabajo, no repiten el de una función y no usan palabras del código.
+«Protegido» quiere decir que se ve y no se toca, con este motivo. **Los nombres cambian los de JP1,** y los aprobó Ezequiel el 26/12: empiezan con lo que hace el trabajo, no repiten el de una función y no usan palabras del código.
 
 | N.º e ID | Nombre, y el de JP1 | Para qué sirve | Si no corre | Se puede cambiar |
 |---|---|---|---|---|

@@ -24,7 +24,7 @@ Una fila por operación. El MCP interno es el mismo catálogo que usa el Asisten
 **Por qué no:**
 
 - **① Es infraestructura de todo el servicio.** Un trabajo limpia lo de todas las organizaciones a la vez. A un empleado o a un cliente se le contesta con lo suyo, con las lecturas de cada módulo. Nunca se nombra un trabajo.
-- **② Preparado** quiere decir que la lectura ya queda declarada una vez para todos los canales. Falta reconocer al operador fuera de la web, una pieza común a toda Plataforma que espera la decisión de Ezequiel. Hoy el número de Plataforma le contesta «Para entrar, usá la web.», y este desarrollo no lo cambia.
+- **② Preparado** quiere decir que la lectura ya queda declarada una vez para todos los canales. Falta reconocer al operador fuera de la web, una pieza común a toda Plataforma. Ezequiel dijo que sí el 26/12, solo para preguntar, y la hace la Base de IA. Hoy el número de Plataforma le contesta «Para entrar, usá la web.», y este desarrollo no lo cambia.
 - **③ Pide el segundo factor,** que se pone en la pantalla. La IA prepara y la persona guarda. Por MCP no hay cómo pedirlo.
 - **④ No hay nada para preparar.** La confirmación solo pide el motivo, que escribe el operador, y su segundo factor. Como borra o tiene un efecto que no se deshace, la IA explica qué va a pasar y deja el enlace con el trabajo o el caso elegido.
 - **⑤ Entrar a una organización pide un motivo y deja un evento** antes de leer. El catálogo de la IA lee en una transacción de solo lectura y no puede escribirlo ([0068](../../../decisions/0068-acciones-del-asistente.md), punto 11).
@@ -34,7 +34,7 @@ Una fila por operación. El MCP interno es el mismo catálogo que usa el Asisten
 - todo lo que declara esta área es `Access.Platform` con `CapabilityExposure.Platform`. Si alguien le abre otro canal, falla;
 - una ruta con una exclusión en `CapabilityCoverage/jobs.tsv` no puede estar a la vez declarada para ese canal. Ahí van ③ a ⑥, con su motivo.
 
-**Qué cambia si Ezequiel dice que sí a WhatsApp o a MCP para operadores.** Nada en este desarrollo: lo habilita la Base de IA en un solo lugar y las filas ② se prenden juntas. Se contesta con la función, la cantidad, desde cuándo y el enlace.
+**Cuando la Base de IA habilite WhatsApp y MCP para operadores,** acá no cambia nada: las filas ② se prenden juntas desde un solo lugar. Se contesta con la función, la cantidad, desde cuándo y el enlace.
 
 ### Lo que declara el área
 

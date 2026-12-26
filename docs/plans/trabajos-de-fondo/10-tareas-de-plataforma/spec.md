@@ -24,7 +24,7 @@ Un operador entra a **Administración → Trabajos** y encuentra dos vistas.
 | **3 · Casos de una organización** | Elegir una organización con un motivo y ver qué tiene trabado | La 1 y el trabajo 12 en `main` |
 | **4 · Intervenir** | Tomar un caso, conciliar un resultado dudoso y volver a pedir un borrado | La 3 |
 
-**Por WhatsApp y desde su propio Claude, un operador todavía no recibe respuesta:** queda preparado y lo decide Ezequiel.
+**Por WhatsApp y desde su propio Claude, un operador todavía no recibe respuesta:** queda preparado, y lo habilita la Base de IA solo para preguntar.
 
 ## Qué leer
 
@@ -41,7 +41,7 @@ Un operador entra a **Administración → Trabajos** y encuentra dos vistas.
 
 Una entrada en el menú, **Administración → Trabajos**, y adentro el selector de dos vistas que ya usa la app en Chats («Clientes | Internos»). Las pantallas de Horarios son las 13 parejas JP1 aprobadas, con [unos cambios](#pantallas). El tablero técnico `/ops/hangfire` sigue de solo lectura.
 
-Las dos vistas dicen lo mismo arriba: «1 trabajo y 3 funciones requieren atención». Así se sabe a la mañana si salió todo bien. El mismo renglón va en Inicio, en «Para resolver», y desaparece cuando no hay nada.
+Las dos vistas dicen lo mismo arriba: «1 trabajo y 3 funciones requieren atención». Así se sabe a la mañana si salió todo bien. En Inicio, «Para resolver» suma arriba el grupo Trabajos, con un renglón: lo más urgente y cuántas cosas más hay. Sin nada, desaparece.
 
 ### Permisos
 
@@ -139,13 +139,14 @@ Vale lo aprobado para la 319: guardar no ejecuta, y correr ahora es otra acción
 | Tablero | Estado | Qué muestra |
 |---|---|---|
 | `JP1-Tareas`, `JP1-Historial` y otras 11 parejas | Aprobadas el 23/12 en Genérico | Horarios. En la 1 se usan el estado «Solo consulta» y el historial. El resto, en la 2 |
-| `ARQ-Horarios` | A aprobar | Horarios en su lugar nuevo, con los cambios de abajo (1) |
-| `ARQ-Resumen` | A aprobar | Qué está trabado, para todo el servicio (1) |
-| `ARQ-Diagnostico` | A aprobar | Detalle técnico (1) |
-| `ARQ-Colas`, `ARQ-Operacion`, `ARQ-Salidas` | A aprobar | Una organización, un caso y los envíos de una difusión (3) |
+| `ARQ-Horarios` | Aprobado el 26/12 | Horarios en su lugar nuevo, con los cambios de abajo (1) |
+| `ARQ-Resumen` | Aprobado el 26/12 | Qué está trabado, para todo el servicio (1) |
+| `ARQ-Diagnostico` | Aprobado el 26/12 | Detalle técnico (1) |
+| `ARQ-Inicio` | Decidido. El dibujo es posterior | El renglón en Inicio (1) |
+| `ARQ-Colas`, `ARQ-Operacion`, `ARQ-Salidas` | Aprobados el 26/12 | Una organización, un caso y los envíos de una difusión (3) |
 | `ARQ-Revisar`, `ARQ-Confirmar` | Dibujados, para después | Intervenir (4) |
 
-Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. Falta dibujar el renglón de Inicio, si Ezequiel dice que sí.
+Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. La aprobación es en Genérico.
 
 **Qué cambia sobre JP1:**
 - el lugar y el título: «Trabajos», antes «Tareas automáticas»;
@@ -269,14 +270,11 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 
 **Nuestras, técnicas.** Un solo permiso para ver. La lista única de palabras. El cruce por función. Que cada trabajo devuelva cómo terminó y se guarde desde la primera entrega. Que Correos y mensajes lea lo suyo.
 
-**Por confirmar con Ezequiel.** Está escrito con lo recomendado, que en las cuatro es que sí.
-
-| Qué | Ejemplo | Frena |
-|---|---|---|
-| Las pantallas y los nombres nuevos | A la mañana lee «1 trabajo y 3 funciones requieren atención», lo toca y ve que una limpieza falló en una organización y que no hay que hacer nada | Las pantallas de la 1 |
-| Un renglón en Inicio | Si no entra a Trabajos, igual se entera | Nada |
-| Operadores por WhatsApp y desde su propio Claude, solo para preguntar | Escribe «¿falló algo anoche?» y hoy recibe «Para entrar, usá la web.» | Nada. La hace la Base de IA |
-| Que el 8 y el 14 se pausen hasta siete días en vez de apagarse sin fecha | Apagado un año, quedarían un año de textos de chats sin cifrar | La 2 |
+**También de Ezequiel, el 26/12, que dijo que sí a las cuatro:**
+- las seis pantallas de consulta y los nombres nuevos;
+- un renglón en Inicio cuando algo requiere atención;
+- operadores por WhatsApp y desde su propio Claude, solo para preguntar. Lo hace la Base de IA;
+- que el 8 y el 14 se pausen hasta siete días, en vez de poder apagarse sin fecha.
 
 ## Fuera de esta etapa
 

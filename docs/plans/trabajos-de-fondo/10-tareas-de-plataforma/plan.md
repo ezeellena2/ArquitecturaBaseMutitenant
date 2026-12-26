@@ -15,7 +15,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 | Paso | Espera | Salida comprobable | Tareas |
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos. Al arrancar se vuelve a contrastar con lo que dejó el punto 7 | — |
-| JP1 · Producto | JP0 | Hechas las decisiones y las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)). Falta aprobar las seis `ARQ` de consulta | — |
+| JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las seis `ARQ` de consulta | — |
 | JP2 · Contrato | JP1 | Rutas, permisos, textos, ejemplos y dobles. Es propio: no espera el K1 de almacenamiento | K1, K2, K3 |
 | JP3 · Horario guardado | JP2 | Manda lo guardado aunque arranque una copia vieja | B8, B9 |
 | JP4 · Ejecución, historial y lo trabado | JP2 | Cada corrida dice cómo terminó. Lo trabado se cuenta una vez. Correr ahora deja un solo efecto | B1–B7, B10, B11 |
@@ -31,7 +31,6 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 | El punto 7 cerrado | Codex y el chat del punto 7 | B2, B3 y B5: tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
-| Aprobar los tableros `ARQ` | Ezequiel | Solo F1 en lo que cambia, F2 y F4 |
 
 **Como mucho una migración abierta** de este desarrollo. La 1 lleva dos, en serie: la de B1 y después la de B5.
 
@@ -74,7 +73,7 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 
 | Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
 |---|---|---|---|
-| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. Un renglón en `PlatformToResolve.tsx`. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», y `ARQ-Horarios`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
+| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. En `PlatformToResolve.tsx`, el grupo Trabajos: si su consulta falla, los otros dos siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
 | F2 · Qué está trabado | `/plataforma/trabajos/trabados`, el detalle de una función y `/plataforma/trabajos/tecnico` | `ARQ-Resumen` y `ARQ-Diagnostico`. `QuickDetail.tsx` y `DetailGrid.tsx` | `StuckWorkPage.test.tsx`: orden, los dos filtros, buscar «código» desde el filtro de atención y encontrarlo, todo al día, error que no dice «al día», y 20 idas y vueltas sin pedidos en reposo |
 
 Buscar mira todas las funciones y también lo que incluyen, aunque el filtro esté puesto. «Ver por organización» no va en la 1: aparece con la 3 y su permiso.
