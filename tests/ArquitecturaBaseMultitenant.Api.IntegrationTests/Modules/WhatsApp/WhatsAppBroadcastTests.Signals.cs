@@ -6,8 +6,10 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -84,6 +86,45 @@ public sealed partial class WhatsAppBroadcastTests
         await app.SignalsAsync();
 
         Assert.Equal((WhatsAppBroadcastStatus.Paused, reason, "Pending, Sent"), await app.StateAsync(tenantId, broadcast));
+    }
+
+    public enum PersonChange { DisconnectsTheNumber, ChecksANumberWithoutPayment, DeletesTheTemplate }
+
+    /// <summary>
+    /// Lo que alguien de la organización cambia mientras una difusión solo espera el cupo se nota en el momento: sin número o sin medio de pago
+    /// queda en pausa, y sin su plantilla termina con los que faltan como no enviados.
+    /// </summary>
+    [Theory]
+    [InlineData(PersonChange.DisconnectsTheNumber, WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending, Sent")]
+    [InlineData(PersonChange.ChecksANumberWithoutPayment, WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelPaymentMissing, "Pending, Sent")]
+    [InlineData(PersonChange.DeletesTheTemplate, WhatsAppBroadcastStatus.Sent, null, "Failed, Sent")]
+    public async Task What_a_person_changes_reaches_at_once_the_broadcast_that_only_waits_for_the_daily_limit(PersonChange change,
+        WhatsAppBroadcastStatus status, WhatsAppBroadcastPauseReason? reason, string recipients)
+    {
+        await using var app = await QuotaHost.StartAsync(() => 1, builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IWhatsAppGraphClient>(new FakeGraph { HasPayment = false, Token = "token-fixture" }))));
+        var (tenantId, _) = await app.OrganizationAsync();
+        var broadcast = await app.AddAsync(tenantId, contacts: 2);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Pending, Sent"), await app.StateAsync(tenantId, broadcast));
+
+        await app.AsPersonAsync(tenantId, async (services, ct) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            if (change == PersonChange.DeletesTheTemplate)
+            {
+                var template = await db.Set<WhatsAppTemplate>().AsNoTracking().SingleAsync(ct);
+                return (await services.GetRequiredService<IWhatsAppTemplateService>().DeleteAsync(template.Id, new(template.Version), ct)).IsSuccess;
+            }
+            var number = await db.Set<WhatsAppChannel>().AsNoTracking().SingleAsync(channel => channel.OrganizationId == tenantId, ct);
+            var numbers = services.GetRequiredService<IWhatsAppNumberService>();
+            return change == PersonChange.DisconnectsTheNumber
+                ? (await numbers.DisconnectAsync(number.Id, new(number.Version), ct)).IsSuccess
+                : (await numbers.CheckAsync(number.Id, new(number.Version), ct)).IsSuccess;
+        });
+        await app.SignalsAsync();
+
+        Assert.Equal((status, reason, recipients), await app.StateAsync(tenantId, broadcast));
     }
 
     /// <summary>Meta le sube el tope al número con la difusión esperando: el resto sale en el momento, sin esperar la hora ni el día siguiente.</summary>
@@ -246,6 +287,31 @@ public sealed partial class WhatsAppBroadcastTests
     }
 
     /// <summary>
+    /// Termina el plazo de una difusión que todavía tenía a los suyos en la cola: los lugares que deja son de la que espera el cupo, que sale en
+    /// el momento y no cuando se le vuelva a preguntar el tope a Meta.
+    /// </summary>
+    [Fact]
+    public async Task The_close_of_a_broadcast_gives_its_places_to_the_one_that_waits()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 2);
+        var (tenantId, _) = await app.OrganizationAsync();
+        var closing = await app.AddAsync(tenantId, contacts: 2, TimeSpan.FromMinutes(30));
+        await app.SignalsAsync();
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        var waiting = await app.AddAsync(tenantId, contacts: 2);
+        await app.Signals.AdvanceAsync(app.Host, app.Clock, TimeSpan.FromMinutes(29), Ct);
+        Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Queued, Queued"), await app.StateAsync(tenantId, closing));
+        Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending, Pending"), await app.StateAsync(tenantId, waiting));
+
+        await app.Signals.AdvanceAsync(app.Host, app.Clock, TimeSpan.FromMinutes(2), Ct);
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.WindowExpired, "Pending, Pending"),
+            await app.StateAsync(tenantId, closing));
+        await app.DeliverAsync();
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await app.StateAsync(tenantId, waiting));
+        Assert.Equal(2, app.Meta.Total);
+    }
+
+    /// <summary>
     /// Se pierde RabbitMQ con su cola, o una copia de la versión anterior dejó difusiones sin aviso: al arrancar se retoma lo que ya toca, lo
     /// que espera el cupo y lo programado para dentro de semanas, cada cosa a su hora y una sola vez, aunque se arranque dos veces.
     /// </summary>
@@ -261,6 +327,10 @@ public sealed partial class WhatsAppBroadcastTests
         var scheduled = await app.AddAsync(scheduledId, contacts: 1, startsIn: TimeSpan.FromDays(20));
         var (dueId, _) = await app.OrganizationAsync();
         var due = await app.AddAsync(dueId, contacts: 1);
+        // En pausa también tiene plazo: al terminar se puede reprogramar.
+        var (stoppedId, _) = await app.OrganizationAsync();
+        var stopped = await app.AddAsync(stoppedId, contacts: 1, TimeSpan.FromHours(20));
+        await PauseAsync(app.Host, stoppedId, stopped);
         var (idleId, _) = await app.OrganizationAsync();
 
         app.Signals.Lose();
@@ -273,6 +343,7 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.DoesNotContain(app.Signals.Pending, signal => signal.Message.ToString()!.Contains(idleId.ToString(), StringComparison.Ordinal));
         await app.AdvanceAsync(TimeSpan.FromDays(1));
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent, Sent"), await app.StateAsync(waitingId, waiting));
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.WindowExpired, "Pending"), await app.StateAsync(stoppedId, stopped));
         Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending"), await app.StateAsync(scheduledId, scheduled));
         await app.AdvanceAsync(TimeSpan.FromDays(19));
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent"), await app.StateAsync(scheduledId, scheduled));

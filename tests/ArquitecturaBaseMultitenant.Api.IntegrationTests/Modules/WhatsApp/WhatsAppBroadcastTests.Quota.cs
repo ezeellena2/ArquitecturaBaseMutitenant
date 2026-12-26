@@ -267,15 +267,20 @@ public sealed partial class WhatsAppBroadcastTests
             Assert.True(change((await services.GetRequiredService<ITenantRepository>().GetByIdAsync(tenantId, ct))!).IsSuccess));
 
         /// <summary>Alguien de la organización toca «Cancelar difusión».</summary>
-        internal async Task CancelAsync(Guid tenantId, Guid broadcastId)
+        internal Task CancelAsync(Guid tenantId, Guid broadcastId) => AsPersonAsync(tenantId, async (services, ct) =>
+        {
+            var version = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking()
+                .Where(value => value.Id == broadcastId).Select(value => value.Version).SingleAsync(ct);
+            return (await services.GetRequiredService<IWhatsAppBroadcastService>()
+                .CancelAsync(broadcastId, new CancelWhatsAppBroadcastRequest(version), ct)).IsSuccess;
+        });
+
+        /// <summary>Lo que hace alguien de la organización, por el servicio de su pantalla.</summary>
+        internal async Task AsPersonAsync(Guid tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> change)
         {
             await using var scope = _host.Services.CreateAsyncScope();
             using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-            var version = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>().AsNoTracking()
-                .Where(value => value.Id == broadcastId).Select(value => value.Version).SingleAsync(Ct);
-            var cancelled = await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastService>()
-                .CancelAsync(broadcastId, new CancelWhatsAppBroadcastRequest(version), Ct);
-            Assert.True(cancelled.IsSuccess);
+            Assert.True(await change(scope.ServiceProvider, Ct));
         }
 
         /// <summary>Entrega los avisos que vencieron, sin correr la cola de salida.</summary>
@@ -395,7 +400,7 @@ public sealed partial class WhatsAppBroadcastTests
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult(Result.Success());
         public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
             throw new NotSupportedException();
     }

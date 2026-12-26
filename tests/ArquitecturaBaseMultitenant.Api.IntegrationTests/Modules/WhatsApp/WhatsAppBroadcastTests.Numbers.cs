@@ -212,8 +212,11 @@ public sealed partial class WhatsAppBroadcastTests
             Assert.False(await CanResumeAsync(owner, id));
         }
 
+        SignalQueue.Of(host).Lose(message => message is RecheckWhatsAppBroadcasts);
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
             Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        Assert.Equal(new RecheckWhatsAppBroadcasts(tenantId), Assert.Single(SignalQueue.Of(host).Pending,
+            signal => signal.Message is RecheckWhatsAppBroadcasts).Message);
         if (pausedMeanwhile)
         {
             Assert.True(await CanResumeAsync(owner, id));
