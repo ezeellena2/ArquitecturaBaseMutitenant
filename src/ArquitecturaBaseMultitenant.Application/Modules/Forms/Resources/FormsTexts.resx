@@ -416,4 +416,36 @@
   <data name="AuditSummary.FormFolder.FormsAssigned" xml:space="preserve"><value>Cambió los formularios de una carpeta</value></data>
   <data name="AuditSummary.FormDefinition.FoldersAssigned" xml:space="preserve"><value>Cambió las carpetas de un formulario</value></data>
   <data name="AuditSummary.FormCatalog.FoldersAssigned" xml:space="preserve"><value>Cambió las carpetas de un catálogo</value></data>
+  <data name="Action.formfolders.create@1.Name" xml:space="preserve"><value>Crear una carpeta</value></data>
+  <data name="Action.formfolders.create@1.Description" xml:space="preserve"><value>Crea una carpeta de primer nivel o una subcarpeta para ordenar formularios y catálogos.</value></data>
+  <data name="Action.formfolders.create@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Action.formfolders.create@1.Field.parentFolder" xml:space="preserve"><value>Carpeta padre</value></data>
+  <data name="Action.formfolders.create@1.Field.icon" xml:space="preserve"><value>Ícono (emoji)</value></data>
+  <data name="Action.formfolders.edit@1.Name" xml:space="preserve"><value>Editar una carpeta</value></data>
+  <data name="Action.formfolders.edit@1.Description" xml:space="preserve"><value>Cambia el nombre o el emoji de una carpeta existente. Lo que no mandes queda como está.</value></data>
+  <data name="Action.formfolders.edit@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Action.formfolders.edit@1.Field.icon" xml:space="preserve"><value>Ícono (emoji)</value></data>
+  <data name="Action.formfolders.move@1.Name" xml:space="preserve"><value>Mover una carpeta</value></data>
+  <data name="Action.formfolders.move@1.Description" xml:space="preserve"><value>Mueve una carpeta al primer nivel o adentro de otra carpeta de primer nivel. Indicá siempre el destino.</value></data>
+  <data name="Action.formfolders.move@1.Field.parentFolder" xml:space="preserve"><value>Carpeta destino. Va siempre: vacía es el primer nivel</value></data>
+  <data name="Action.formfolders.move@1.Field.icon" xml:space="preserve"><value>Ícono (emoji)</value></data>
+  <data name="Action.formfolders.TopLevel" xml:space="preserve"><value>Primer nivel</value></data>
+  <data name="Action.formfolders.remove@1.Name" xml:space="preserve"><value>Borrar una carpeta</value></data>
+  <data name="Action.formfolders.remove@1.Description" xml:space="preserve"><value>Borra la carpeta y sus subcarpetas sin borrar ningún formulario ni catálogo. Antes mirá en org_form_folder cuántas subcarpetas, formularios y catálogos tiene.</value></data>
+  <data name="Action.formfolders.remove@1.Detail" xml:space="preserve"><value>{0}, {1} y {2}. Los formularios y los catálogos se conservan.</value></data>
+  <data name="Action.formfolders.remove@1.Subfolders.Singular" xml:space="preserve"><value>{0} subcarpeta</value></data>
+  <data name="Action.formfolders.remove@1.Subfolders.Plural" xml:space="preserve"><value>{0} subcarpetas</value></data>
+  <data name="Action.formfolders.remove@1.Forms.Singular" xml:space="preserve"><value>{0} formulario</value></data>
+  <data name="Action.formfolders.remove@1.Forms.Plural" xml:space="preserve"><value>{0} formularios</value></data>
+  <data name="Action.formfolders.remove@1.Catalogs.Singular" xml:space="preserve"><value>{0} catálogo</value></data>
+  <data name="Action.formfolders.remove@1.Catalogs.Plural" xml:space="preserve"><value>{0} catálogos</value></data>
+  <data name="Action.formfolders.forms.assign@1.Name" xml:space="preserve"><value>Asignar formularios a una carpeta</value></data>
+  <data name="Action.formfolders.forms.assign@1.Description" xml:space="preserve"><value>Agrega o quita formularios dentro de una carpeta existente. No agregues y quites el mismo en un pedido.</value></data>
+  <data name="Action.formfolders.forms.assign@1.Field.forms" xml:space="preserve"><value>Formularios</value></data>
+  <data name="Action.forms.folders.assign@1.Name" xml:space="preserve"><value>Asignar carpetas a un formulario</value></data>
+  <data name="Action.forms.folders.assign@1.Description" xml:space="preserve"><value>Agrega o quita carpetas asignadas a un formulario. No agregues y quites la misma en un pedido. Por MCP, version es foldersVersion de org_forms o la version que devolvió la última asignación.</value></data>
+  <data name="Action.forms.folders.assign@1.Field.folders" xml:space="preserve"><value>Carpetas</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Asignar carpetas a un catálogo</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Agrega o quita carpetas asignadas a un catálogo. No agregues y quites la misma en un pedido. Por MCP, version es foldersVersion de org_form_catalogs o la version que devolvió la última asignación.</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Carpetas</value></data>
 </root>

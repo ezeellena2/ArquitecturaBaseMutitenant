@@ -277,5 +277,7 @@ public static class FormsModule
         services.AddScoped<IFormFolderAssignmentService, FormFolderAssignmentService>();
         services.AddScoped<IDurableIdempotencyContributor, FormFolderCreateIdempotencyContributor>();
         services.AddScoped<FormTemplateFolderWriter>();
+        services.AddScoped<IAssistantActionSource, FormFolderActionSource>();
+        services.AddScoped<IReadCapabilitySource, FormFolderReadSource>();
     }
 }

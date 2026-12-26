@@ -31,11 +31,11 @@ public static class CapabilitySchema
 
     private static object ScalarSchema(CapabilityParameter parameter) => new
     {
-        type = parameter.Type == "integer" ? "integer" : "string",
+        type = parameter.Type switch { "integer" => "integer", "boolean" => "boolean", _ => "string" },
         format = parameter.Type == "uuid" ? "uuid" : parameter.Type == "utc" ? "date-time" : null,
         minimum = parameter.Type == "integer" ? 1 : (int?)null,
         maximum = parameter.Name == "pageSize" ? CapabilityLimits.PageRows : parameter.Type == "integer" ? MaxInteger(parameter) : (int?)null,
-        maxLength = parameter.Type == "integer" ? (int?)null : MaxLength(parameter),
+        maxLength = parameter.Type is "integer" or "boolean" ? (int?)null : MaxLength(parameter),
         anyOf = parameter.Name == "pageSize" ? new[] { new { @const = CapabilityLimits.SmallPageRows }, new { @const = CapabilityLimits.PageRows } } : null,
         @enum = parameter.Values,
     };

@@ -36,6 +36,10 @@ public sealed record AssistantCapabilityProjectionToolData(object Data, [propert
 public sealed record AssistantToolRejectionData(string Code) : AssistantToolData
 {
     public string Outcome { get; } = AssistantActionToolData.Rejected;
+
+    /// <summary>El motivo de cada argumento que no sirve: sin eso, el modelo sabe que algo está mal pero no qué cambiar.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string[]>? Errors { get; init; }
 }
 
 /// <summary>

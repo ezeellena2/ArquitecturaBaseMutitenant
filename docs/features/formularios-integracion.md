@@ -1,14 +1,16 @@
 # Integración
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-25
 
-Cómo se enchufa el módulo con el resto: las acciones del Asistente, los datasets de reportes, MCP, los puertos neutrales con el núcleo y el retiro de datos. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
+Cómo se enchufa el módulo con el resto: las acciones del Asistente, los datasets de reportes, MCP, la ayuda embebida, los puertos neutrales con el núcleo y el retiro de datos. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
-## Asistente, reportes y MCP
+## Asistente, reportes, ayuda y MCP
 
-- Las acciones del Asistente las declaran las fuentes `Form*ActionSource` del módulo (catálogos, propuestas de catálogo, datos de las personas, ciclo de vida, configuración, anular respuestas y documentos); la persona confirma en la pantalla o el diálogo habitual ([ADR 0068](../decisions/0068-acciones-del-asistente.md)).
+- Las acciones del Asistente las declaran las fuentes `Form*ActionSource` del módulo (catálogos, propuestas de catálogo, datos de las personas, ciclo de vida, configuración, anular respuestas, documentos y carpetas — `FormFolderActionSource` con las 7 acciones de crear, editar, mover, borrar, asignar formularios a una carpeta y asignar carpetas a un formulario o catálogo); la persona confirma en la pantalla o el diálogo habitual ([ADR 0068](../decisions/0068-acciones-del-asistente.md)).
+- Lecturas de capacidades (`FormReadSource` y `FormFolderReadSource`): `org_forms` (con filtro `folderId`/`withoutFolder` y chips de carpetas), `org_form_folders`, `org_form_folder`, `org_form_folder_menu` y `org_form_catalogs` (con filtro por carpeta o sin carpeta).
+- Ayuda embebida: los artículos `forms/folders.es.md` y `.en.md` (`topicKey: forms.folders`) se ofrecen al Asistente interno (`help_article`) y a clientes MCP externos (`org_help_v1` y recursos `help://forms.folders`), siempre filtrados y revalidados por permisos y módulo `forms` encendido.
 - Datasets ([Reportes](reportes.md)): `form_catalogs` (`FormCatalogDatasetSource`, `formcatalogs.read`) y las respuestas (`FormSubmissionDatasetSource`). Las preguntas de archivo llevan solo cantidad y si se respondieron.
-- MCP expone esas acciones y datasets por el catálogo común ([MCP](mcp.md)).
+- MCP expone las lecturas, las acciones de escritura (incluido `FormFolderMcpWriter`), los datasets y la ayuda por el catálogo común ([MCP](mcp.md)).
 
 ## Puertos con el núcleo y retiro
 
