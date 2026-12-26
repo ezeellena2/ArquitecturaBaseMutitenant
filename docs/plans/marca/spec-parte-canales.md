@@ -81,7 +81,7 @@ Grupo Delta tiene principal azul, menú blanco y barra azul, guardados por Lucí
 | Dice | Tiene que contestar |
 |---|---|
 | «quedó horrible, volvé», con la tarjeta **sin confirmar** | «No guardé nada: siguen los colores de ahora. ¿Probamos otro?» No propone la versión anterior |
-| «hacelo un poco más oscuro», desde el ícono y con colores sin guardar en el editor | «Te hablo de la marca guardada. Lo que estás eligiendo no lo veo: decime qué color oscurezco» |
+| «hacelo un poco más oscuro», desde el ícono y con colores sin guardar en el editor | «Te hablo de la marca guardada. Lo que estás eligiendo no lo veo: decime qué color oscurezco». Si confirma ahí, el editor se actualiza solo cuando no tiene nada sin guardar |
 | «poneme los colores de la empresa» | «¿Cuáles son? Decímelos con palabras, como “amarillo y negro”.» La marca es una para toda la organización: no pregunta de qué empresa |
 | «volvé todo como estaba ayer» | la tarjeta con la versión de ayer, y «Vuelvo los colores y la letra. El logo se cambia en Marca» |
 | «no me deja cambiar el logo, ayer estaba acá» (2) | «El logo ahora es el de toda la aplicación: sale también en el menú, los correos y los PDF. Lo cambia quien tiene el permiso “Cambiar la configuración”.» Igual en Página pública, en Marca y en el chat |
