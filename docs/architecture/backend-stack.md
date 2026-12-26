@@ -12,6 +12,8 @@ Parte de la [arquitectura del backend](backend.md). Las herramientas que usa el 
 | Identidad | ASP.NET Core Identity (solo usuarios, sin roles de Identity) + OpenIddict 7 (servidor y validación en la misma Api) |
 | Validación | FluentValidation 12 |
 | Caché | Redis como única caché compartida entre instancias, detrás de `HybridCache` sin copia local y con generaciones durables ([ADR 0052](../decisions/0052-cache-compartida-redis.md)) |
+| Mensajes | RabbitMQ, con el mensaje guardado en la misma transacción ([ADR 0083](../decisions/0083-transporte-rabbitmq.md)) |
+| Trabajos con horario | Hangfire sobre PostgreSQL, una vez entre copias ([Hangfire](hangfire.md)) |
 | Orquestación local | Aspire 13.6 (AppHost + ServiceDefaults) |
 | Observabilidad | `Microsoft.Extensions.Logging` + OpenTelemetry (sin Serilog) |
 | Tests | xUnit v3, Testcontainers (`postgres:18.x`), NetArchTest + Mono.Cecil, `FakeTimeProvider`, dobles a mano (sin Moq ni FluentAssertions) |
@@ -42,6 +44,6 @@ ArquitecturaBaseMultitenant.slnx
 **`tools/` solo tiene el soporte del E2E real**, nunca algo para operar ([ADR 0017](../decisions/README.md)):
 - El primer operador de plataforma sale del seed (`Seed:PlatformOwner`), como el `InitialAdmin` de la base.
 - El rol de base de datos en runtime lo crea el bootstrap de desarrollo, o el DBA en producción.
-- Las migraciones fuera de Development se aplican con un migration bundle.
+- Las migraciones fuera de Development las va a aplicar un comando de la misma imagen, que [todavía no existe](../despliegue/base-de-datos.md#el-migrador-planeado-b11).
 
 Si más adelante hace falta una CLI, la decisión va con su ADR.
