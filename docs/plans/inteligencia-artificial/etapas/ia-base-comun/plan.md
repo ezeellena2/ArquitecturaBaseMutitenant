@@ -189,9 +189,14 @@ Vacía al empezar.
 
 ## Decidido
 
-Ezequiel contestó todo el 26/12, con lo recomendado. No se vuelve a preguntar.
+Ezequiel lo contestó el 26/12, con lo recomendado. No se vuelve a preguntar.
 
 - La respuesta por WhatsApp la lee solo quien preguntó.
 - El WhatsApp de los empleados lo prende cada organización. Viene apagado.
 - La calificación con la IA real: USD 5 primero y hasta USD 60 en total.
 - Los tableros de E1 a E5, aprobados.
+
+**Quedan dos por preguntar.** Ninguna frena la E1:
+
+- antes de la E2, [dónde lo permite quien entró por una invitación](spec-parte-whatsapp.md#la-primera-vez);
+- antes de la E3, [si hay botón cuando el turno leyó texto de alguien de afuera](spec-parte-acciones.md#la-tarjeta).

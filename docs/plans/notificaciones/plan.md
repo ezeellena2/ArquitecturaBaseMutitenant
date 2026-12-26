@@ -132,6 +132,8 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 
 El mismo día decidió, además, que «Reanudar» va en el ⋮ de la fila (N2).
 
+[N4](etapas/n04-politicas/plan.md#antes-de-programarla), [N5](etapas/n05-plataforma/plan.md#antes-de-programarla) y [N6](etapas/n06-clientes/plan.md#antes-de-programarla) tienen anotado lo que falta cerrar antes de programarlas.
+
 ## Qué pasó con los 41 documentos
 
 Eran 118.054 palabras. Una de cada cuatro, en las etapas, estaba repetida palabra por palabra.

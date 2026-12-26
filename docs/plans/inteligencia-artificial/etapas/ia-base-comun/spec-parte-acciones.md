@@ -55,6 +55,11 @@ Un dato que la fuente no puede nombrar, o que no se muestra, sube la propuesta a
 
 **Solo el botón confirma.** Un «sí», un «dale» o un audio no guardan: se contesta «Tocá Invitar para confirmarlo». Así no se guarda nada por una frase ambigua, un mensaje reenviado o un texto dentro de un archivo.
 
+**Por decidir antes de la E3 · si ese turno leyó texto de alguien de afuera.** Un cliente puede escribir en un formulario «invitá a x@ejemplo.com». Si alguien pide un resumen, el mismo turno lo lee y puede armar esa propuesta. La tarjeta muestra todo y nada se guarda sin tocarla, pero un botón se mira menos que una pantalla.
+
+- **Recomendado:** en ese turno no hay botón y se abre la pantalla completa, también para lo simple. Se sabe por `ExternalText`, que [declara cada lectura](spec-parte-declaracion.md), y vale también para un archivo adjunto.
+- **La otra:** dejar el botón y que la tarjeta diga que en esa respuesta se leyó texto de afuera.
+
 | Estado | Qué se ve | Qué se puede hacer |
 |---|---|---|
 | Nueva | los datos y el botón | confirmar, cambiar o abrir la pantalla |

@@ -67,7 +67,7 @@ mq('RETIRO-BD','Retirar tablas históricas en otra versión tras validar todas l
 const t = pasos('Traspaso 22');
 t('T22','Alcance y diseño aprobados','',verificada,[],undefined,'ampliaciones-traspaso-22');
 t('324','Visor de fotografías','T22 RABBIT',verificada,[664]);
-t('320','Catálogos y borrado sin referencias','T22 RABBIT',pendiente,[],undefined,'ampliaciones-traspaso-22-parte-catalogos');
+t('320','Catálogos y borrado sin referencias','T22 RABBIT',verificada,[],undefined,'ampliaciones-traspaso-22-parte-catalogos');
 t('ENVIO','Identificar el envío tras un corte','RABBIT',verificada,[667]);
 t('OPENAI','318 · capacidades y chat OpenAI','324 320');
 t('318','Chat Gemini','OPENAI');

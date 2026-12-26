@@ -145,6 +145,14 @@ for (const [id,ticket,requisitos,siguientes] of [
   });
 }
 
+test('320 verificada deja arrancar OpenAI y las plantillas fuera de ventana',()=>{
+  assert.equal(programa.find(f=>f.id==='320').estado,'verificada');
+  for (const siguiente of ['OPENAI','321']) {
+    assert.deepEqual(evaluar(programa).find(f=>f.id===siguiente).faltan,[]);
+    assert.deepEqual(evaluar(reabrir('320')).find(f=>f.id===siguiente).faltan,['320']);
+  }
+});
+
 // Una entrega verificada no puede apoyarse en algo que falta: al reabrirlo se reabren también las que lo usan.
 function reabrir(id) {
   const abiertas=new Set([id]);

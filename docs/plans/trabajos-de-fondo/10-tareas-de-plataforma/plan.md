@@ -114,6 +114,8 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 
 ## Entrega 2 · Cambiar 7, 8 y 14
 
+**Antes de programarla,** decir en un solo lugar qué publica cada contrato. El de la [etapa 10](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) describe las mismas rutas que K2. Falta también el identificador de la limpieza de comentarios (el 10).
+
 **Dos publicaciones, en este orden.** B8 trae todo lo que hay que saber leer, y nadie lo escribe todavía. Recién cuando todas las copias tienen B8 entra lo demás ([0060](../../../decisions/0060-dos-versiones-conviven.md)). En local alcanza con dos PR seguidos.
 
 | Tarea | Qué hace y archivos | Copia de | Prueba dirigida |

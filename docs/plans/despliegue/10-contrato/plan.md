@@ -89,6 +89,11 @@ Al cumplirse la fecha, la pausa deja de regir aunque la API esté apagada. Regis
   | 19 | `POST /api/platform/assistant/settings/retention-preview` | `PlatformPermissions.Assistant.Configure` |
   | 20 | `POST /api/platform/scheduled-jobs/assistant.snapshot-retention/preview` | Administrar el calendario |
 
+**Antes de programarlos,** sin resolver al 26/12/2026:
+- cómo cuentan entre organizaciones. Entrar a cada una deja un evento, y acá no pueden escribir nada;
+- con qué permiso. El [inventario](../../almacenamiento/10-almacenamiento-hibrido/inventario.md) dice el de la tarea, y esta tabla, el de Configuración;
+- la ruta del job 1 y la de las bajas, que no están.
+
 ### Retención del Outbox y simulador de impacto
 
 **JP2 · [Job 1](../../trabajos-de-fondo/10-tareas-de-plataforma/job-01-retencion-del-outbox.md).** En «Privacidad y retención», incorporar `outboxRetentionDays` a `GET` y `PUT /api/platform/settings` con `platform.settings.read` y `platform.settings.manage`, respectivamente. Inicialmente 30 días. Validar en pantalla y servidor enteros de 7 a 90 inclusive. Conservar el valor si un cliente anterior omite el campo.

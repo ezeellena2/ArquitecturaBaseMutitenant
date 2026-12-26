@@ -6,6 +6,16 @@
 
 **Resultado exigido.** Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado.
 
+## Antes de programarla
+
+Comprobado contra esta spec el 26/12/2026, y sin resolver. Cada punto se cierra en K0.
+
+- **No dice dónde se guarda el correo de un contacto de afuera,** con cifrado, plazo y borrado. Es la misma pieza que necesita [N5](../n05-plataforma/plan.md#antes-de-programarla).
+- **La bandeja personal no tiene tarea.** La spec la promete para las cuentas vinculadas y nadie escribe ahí.
+- **El enlace de baja no dice cuánto dura ni qué muestra vencido.** La respuesta es siempre la misma: con uno vencido, la persona cree que se dio de baja.
+- **Ninguna tarea registra `automations.campaigns.manage` ni `automations.channels.manage`.**
+- **Dos cosas de la pantalla no están en el contrato:** cada cuánto se le puede escribir a alguien en una campaña, y qué columna del archivo es cada dato al importar.
+
 ## Contrato
 
 ### K0 · Lo que dejaron las etapas anteriores

@@ -26,6 +26,11 @@ Se mira al recibir, antes y después de cada herramienta y otra vez justo antes 
 
 Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp». Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
 
+**Por decidir antes de la E2 · quien entró por una invitación.** Es el caso común de un empleado, y su cuenta no tiene espacio Personal: no llega a esa pantalla, y sin ese espacio hoy tampoco se prepara el vínculo de su chat (`WhatsAppConversationLinkWriter`).
+
+- **Recomendado:** que lo permita también desde Mi cuenta, en Empresa. Hay que dibujarlo.
+- **La otra:** que el enlace lo lleve a Personal, que se crea al entrar por primera vez. No suma pantallas, pero le pide ingresar de nuevo y le abre un espacio que no pidió.
+
 **Qué se hace con cada mensaje** depende de quién atiende Internos. A quien no lo permitió no se le lee con IA nada que hoy no se lea:
 
 | A Internos lo atiende | Quien no lo permitió | Quien lo permitió |

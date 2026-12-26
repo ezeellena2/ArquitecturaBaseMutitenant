@@ -4,6 +4,8 @@
 
 La [decisión del 29/11/2026](https://ezequielellena0003.atlassian.net/browse/KAN-65) difiere el autoservicio. En el lanzamiento rige el [procedimiento manual](../../../operations/runbook.md). Las claves originales B1, B2, F1 y F2 se conservan para retomar el trabajo. Quedan fuera de K1, ARCHIVOS e I1. B3 sigue en [E10](plan.md#archivos-y-privacidad).
 
+**Por decidir antes de programarla:** si se entrega lo que una persona le respondió a una empresa. Acá figura que sí. La [regla](../../../rules/datos-personales.md) y la [atención manual](../../../operations/runbook.md) dicen que solo lo de su cuenta, su espacio personal y su lado de lo compartido. Conviene verlo con quien asesore en datos personales.
+
 ## Contrato previsto
 
 ### Exportar mis datos

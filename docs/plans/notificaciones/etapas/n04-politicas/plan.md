@@ -6,6 +6,16 @@
 
 **Resultado exigido.** Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas.
 
+## Antes de programarla
+
+Comprobado contra esta spec el 26/12/2026, y sin resolver. Cada punto se cierra en K0.
+
+- **Quien prepara no ve si se la devolvieron.** Las lecturas de aprobaciones piden el permiso de aprobar. Falta que el autor vea las suyas.
+- **Lo que se aprueba no guarda la fecha ni a quiénes.** La solicitud guarda una huella, y ninguna tabla guarda lo que devolvió la vista previa (`impactRef`): quien aprueba no puede verlo, y al programar no se puede decir qué cambió.
+- **Una política propuesta no se distingue de la vigente.** Las dos tablas tienen revisión y ninguna tiene estado.
+- **Simular el impacto de una política no tiene ruta.** Está en la pantalla y no en el contrato.
+- **Ninguna tarea registra `automations.approve`.**
+
 ## Contrato
 
 ### K0 · Lo que dejaron las etapas anteriores

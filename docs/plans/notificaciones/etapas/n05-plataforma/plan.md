@@ -6,6 +6,15 @@
 
 **Resultado exigido.** Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo.
 
+## Antes de programarla
+
+Comprobado contra esta spec el 26/12/2026, y sin resolver. Cada punto se cierra en K0.
+
+- **Detener un comunicado pide otra aprobación.** Con un solo operador, uno equivocado sigue saliendo.
+- **El contrato no guarda todo lo que muestra el editor.** Faltan los canales y el plazo para acusar. Al editar tampoco se puede cambiar el tema ni la severidad.
+- **Ninguna tarea manda el correo.** N3 guarda las entregas en Automatizaciones, que se puede quitar, y un comunicado tiene que salir igual sin ese módulo.
+- **No dice dónde se guarda el correo institucional.** La tabla tiene una referencia y nada más. Falta dónde vive, cifrado, cuánto dura y cuándo se borra. Es la misma pieza que necesita [N6](../n06-clientes/plan.md#antes-de-programarla).
+
 ## Contrato
 
 ### K0 · Lo que dejaron las etapas anteriores
