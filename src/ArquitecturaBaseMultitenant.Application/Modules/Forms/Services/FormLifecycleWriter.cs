@@ -20,6 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormLifecycleWriter(
     IFormPublicationRepository publications,
     IFormDefinitionRepository definitions,
+    IFormFolderRepository folders,
     IFormReader reader,
     IStructuredFormChannel channel,
     IAuditLog auditLog,
@@ -62,6 +63,7 @@ internal sealed class FormLifecycleWriter(
 
         auditLog.Record(AuditAction.Updated, nameof(FormDefinition), formId,
             new Dictionary<string, object?>(StringComparer.Ordinal) { [DeactivatedAuditKey] = true });
+        versionCreator.StageNotice(formId);
         await channel.ScheduleRetirementCheckAsync(formId, ct);
         return new FormDeactivationResponse(nowUtc);
     }
@@ -98,7 +100,18 @@ internal sealed class FormLifecycleWriter(
         if (state.LastRecordNumber > 0) return FormDefinitionErrors.HasRecords;
         if (await publications.FindOpenIdAsync(formId, ct) is { } openId) return FormPublicationErrors.InProgress(openId);
 
+        // Las carpetas van después de la fila de estado. Antes de bloquearlas se leen solo sus identificadores: si a la vez se borra una,
+        // la base ya se llevó el vínculo, y con él en el contexto este borrado daría un 409 falso.
+        var folderIds = await folders.ListFolderIdsForFormAsync(formId, ct);
+        if (folderIds.Count > 0)
+        {
+            var affected = await folders.LockFoldersAsync(folderIds, ct);
+            folders.RemoveFormLinks(await folders.ListFormLinksForFormAsync(formId, ct));
+            foreach (var folder in affected.Values) folders.MarkUpdated(folder);
+        }
+
         definitions.Remove(definition);
+        versionCreator.StageNotice(formId);
         StageBellNotice(formId);
         if ((await reader.ListVersionIdsAsync(formId, ct)).Count > 0)
         {

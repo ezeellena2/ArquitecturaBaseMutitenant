@@ -1,6 +1,18 @@
-# API HTTP: controllers, contratos, status y OpenAPI
+# Rutas, contratos y respuestas
 
 **Regla:** el controller recibe el contrato HTTP, arma el modelo de Application, llama al servicio y traduce el resultado. En la API de negocio los errores son ProblemDetails con `code` y `traceId`.
+
+**Cómo recorre un pedido el controller:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] -->|"No tiene sesión o permiso"| X["Se rechaza: 401, 403 o 404"]
+  A -->|"Puede pasar"| B["Se leen los datos que mandó"]
+  B -->|"No se pueden leer"| Y["Responde 400"]
+  B -->|"Se leen"| C["El controller llama al servicio"]
+  C -->|"Sale bien"| D["Responde 200, 201, 202 o 204"]
+  C -->|"El servicio devuelve error"| E["Responde el error, con su código y número de traza"]
+```
 
 ## Cómo se hace
 1. `public sealed class XController(IXService service) : ControllerBase`, con `[ApiController]`, `[Route("api/<recurso>")]` y `[Tags]`.
@@ -13,7 +25,7 @@
    - se devuelve un modelo de Application (`*Response`) o, si lleva value objects o es de protocolo, un `*HttpResponse` de `Api/Contracts`; nunca una entidad ni un tipo de Infrastructure.
 6. **Atributos:** el acceso y el permiso ([multitenancy](multitenancy.md), [permisos](permisos.md)), `[Idempotent]` en un `POST` que crea o envía ([idempotencia](idempotencia.md)), `[FeatureGate]` en un módulo ([modulos-habilitados](modulos-habilitados.md)), `[ProducesResponseType<T>(status)]` y `[ProducesProblem(status)]` para cada error extra.
 7. **Rutas.** Nombrá el recurso en inglés, en plural y en kebab-case, sin versión. Conservá las rutas publicadas, como `api/roles`. Para recursos de organización usá `api/organization/<recurso>` y para Plataforma `api/platform/...`. El acceso lo declara `[Access]`.
-8. **Después de cambiar un contrato:** el build regenera `docs/contracts/openapi.json`; se avisa al front (`npm run contracts`). Si solo cambia el nombre de una clase ya publicada, `[HttpContractSchemaName]` conserva su nombre en OpenAPI.
+8. **Después de cambiar un contrato:** el build regenera `docs/contracts/openapi.json`; se avisa al front (`npm run contracts`). Si solo cambia el nombre de una clase ya publicada, `[HttpContractSchemaName]` conserva su nombre en OpenAPI. Cada error documentado muestra su texto en español y en inglés, nunca su código.
 
 ### Protocolo, antiforgery y encabezados
 - **Protocolo OpenIddict:** `ConnectController` expone `/connect/*` con `[AllowAnonymous]`, `[OwnProtocol]` y `[ApiExplorerSettings(IgnoreApi = true)]`; sus rutas están en `ExplicitRouteInventoryTests`.
@@ -46,7 +58,7 @@
 - `Api/Controllers/Organization/RolesController.cs` y `Api/Contracts/Organization/*Role*`
 
 ## Lo verifica
-- `ControllerInputContractTests` (E1) y `ControllerOutputContractTests` (E7): solo contratos y respuestas admitidas, sin validar a mano.
+- `ControllerInputContractTests` (E1) y `ControllerOutputContractTests` (E7): solo contratos y respuestas admitidas, sin validar a mano. `OpenApiErrorTextsTests` (E18): ningún error publicado muestra su código en lugar del texto.
 - `ControllerServiceRepositoryTests` (E0): un controller depende de un servicio y de nada más fuera de su lista cerrada.
 - `SensitiveToStringLoggingTests` (E1): ningún contrato con datos sensibles los muestra al loguearse.
 - `RequestBodyLimitTests` (E0, KAN-685): el tope por defecto puesto en Kestrel, el 413 al pasarlo y un tope propio en toda ruta que recibe archivos.

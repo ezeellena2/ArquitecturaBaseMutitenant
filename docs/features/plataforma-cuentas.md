@@ -28,6 +28,20 @@ Cuentas y el filtro de operadores comparten la misma lista. El nombre abre un de
 
 ### Suspender, reactivar, cerrar sesiones y dar de baja
 
+**Cómo cambia de estado una cuenta:**
+
+```mermaid
+flowchart TD
+  A["Activa"] -->|"Plataforma suspende"| B["Suspendida"]
+  B -->|"Plataforma reactiva"| A
+  A -->|"La persona o Plataforma"| C["Por borrar"]
+  C -->|"La persona cancela"| A
+  B -->|"Plataforma da de baja"| D["Suspendida, con fecha de borrado"]
+  D -->|"Plataforma reactiva"| C
+  C -->|"Pasa el plazo"| E["Borrada"]
+  D -->|"Pasa el plazo"| E
+```
+
 | Acción | Ruta (`/api/platform/accounts/{id}`) | Regla de estado | Evento |
 |---|---|---|---|
 | Suspender | `POST /suspend` | solo una cuenta activa | `AccountSuspended` |

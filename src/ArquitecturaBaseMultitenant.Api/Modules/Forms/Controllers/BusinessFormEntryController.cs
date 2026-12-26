@@ -44,6 +44,8 @@ public sealed partial class BusinessFormEntryController(IFormEntryService entry,
             Search = query.Search,
             Sort = query.Sort,
             Status = query.Status,
+            FolderId = query.FolderId,
+            WithoutFolder = query.WithoutFolder ?? false,
         }, ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/entry")]

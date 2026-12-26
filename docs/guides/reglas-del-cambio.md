@@ -69,17 +69,12 @@ En las [fichas](../rules/README.md), leé la columna «Lo frena». Distingue las
 
 ```mermaid
 flowchart TD
-  A["18 casos revisados"] --> B["2 ya tenían un control"]
-  A --> C["2 errores que Vitest ya detectaba"]
-  A --> D["6 avisos nuevos"]
-  A --> E["8 decisiones de revisión humana"]
-  B --> F["Tipado y snapshots"]
-  C --> G["Corregí antes del commit"]
-  D --> H["Revisá la línea y el contexto"]
-  E --> I["Contrastá con el diseño, el flujo o el servidor"]
-  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
-  style D fill:#fef3c7,stroke:#b45309,color:#78350f
-  style E fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  A["18 casos revisados"] --> B["4 ya tenían un control"]
+  A --> C["6 avisos nuevos"]
+  A --> D["8 decisiones de revisión humana"]
+  B --> E["2 en tipado y snapshots y 2 en Vitest: corregí antes del commit"]
+  C --> F["Revisá la línea y el contexto"]
+  D --> G["Contrastá con el diseño, el flujo o el servidor"]
 ```
 
 Los números de las tablas corresponden al inventario de reglas del front. El [arnés del cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) usa el código TypeScript y JSX ya preparado. En un ticket revisa lo modificado dentro de la reserva. Estos controles no agregan pruebas a la [selección de Vitest](#los-12-casos-de-comportamiento-del-front).
@@ -410,7 +405,7 @@ flowchart TD
 | 1 · Claves anidadas | **Error** si agregás, modificás o quitás una clave y queda sin pareja en español o inglés, incluso dentro de subcarpetas de módulos. | `parity.test.ts` comprueba los recursos cargados. El hook también considera qué versión preparaste. |
 | 2 · Variables | **Error** si una traducción pierde o cambia una variable como `{{nombre}}`. Podés reordenarlas o repetirlas. | Comparte con `parity.test.ts` la lista de nombres. Leé la frase para validar su sentido. |
 | 3 · Permisos planos | **Aviso** al leer, por ejemplo, `me.permissions`. Para decidir acceso usá `usePermissions`. | `usePermissions.test.ts` prueba el permiso efectivo. Revisá si la lectura decide acceso o muestra información. `role.permissions` puede describir un catálogo. |
-| 4 · Accesibilidad | **Error** al crear o renombrar un test de pantalla sin axe o quitar su comprobación, incluso fuera de `pages/`. | `harness.test.ts` amplió su alcance a nombres con inicial mayúscula y sufijo `Page.test.tsx` o `Page.spec.tsx`. `FormSettingsPage` ahora ejecuta axe en Vitest. El teclado, el foco y el contraste se prueban en navegador. |
+| 4 · Accesibilidad | **Error** al crear o renombrar un test de pantalla sin axe o quitar su comprobación, incluso fuera de `pages/`. | `harness.test.ts` amplió su alcance a nombres con inicial mayúscula y terminados en `Page.test.tsx`, o en `.spec.tsx` con el mismo nombre. `FormSettingsPage` ahora ejecuta axe en Vitest. El teclado, el foco y el contraste se prueban en navegador. |
 | 5 · Columnas móviles | **Error** si un array estático de columnas de `DataTable` o de `columns.tsx` queda sin una única columna principal. | `columns-mobile.test.ts` ahora cubre módulos además de áreas. Las columnas calculadas se comprueban al construir la tabla. |
 | 6 · Sesión | **Error** por acceso directo a `sessionStorage` fuera de los adaptadores y las excepciones de ingreso. | `datos-y-api-guard.test.ts` comparte la lista de excepciones. Revisá qué se conserva al salir o cambiar de acceso. |
 | 7 · Errores de la API | **Error** por decidir según el texto de un error, leer `traceId` o repetir el código de conflicto fuera de la capa correspondiente. | `error-usage.test.ts` revisa el proyecto. Probá la recuperación del formulario ante un conflicto. |
@@ -430,7 +425,7 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 
 | Ficha del front | Qué frena el commit | Qué queda por comprobar |
 |---|---|---|
-| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
+| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature, cruzar módulos por alias o ruta relativa, o crear o mover un archivo con lógica sin su resumen | Que la dependencia compartida tenga un dueño claro y que el resumen diga algo que el nombre no dice |
 | [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
 | [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
 | [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` o `sessionStorage` fuera de las excepciones permitidas, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
@@ -539,7 +534,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 |---|---|---|
 | [Persistencia EF](../rules/persistencia-ef.md) | Llamar a `ExecuteSqlRawAsync`, comparar `ConstraintName` con un literal o declarar `Get…` con `Task` en un puerto de lectura de persistencia | `EF.CompileQuery` y `EF.CompileAsyncQuery` pueden dejar a un conversor sin el contexto de la operación |
 | [API HTTP](../rules/api-http.md) | Registrar una ruta con `MapPost` o sus equivalentes, quitar el límite del cuerpo o exponer `DateTimeOffset` en un contrato | Un parámetro `[FromBody]` o `[FromQuery]` con nombre de tipo terminado en `Request` sin `HttpRequest` puede ser un modelo de Application. El test de arquitectura comprueba el tipo |
-| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico o inyectar un reader o repositorio en un controller | El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
+| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico, inyectar un reader o repositorio en un controller, o crear o mover un archivo sin su resumen | Tocar un archivo viejo que no tiene resumen. El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
 
 ### Módulos, módulos habilitados y duplicación
 
@@ -554,7 +549,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
 | [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real, afirmar enseguida cuántos consumidores tiene una cola o pasar `CancellationToken.None` directamente en una llamada con `await` |
-| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
+| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas sin contar el dibujo, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
 
 ## Cómo corregir una prueba y su explicación
 

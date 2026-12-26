@@ -2,6 +2,20 @@
 
 **Regla:** se guarda **solo** con `IUnitOfWork.ExecuteInTransactionAsync(trabajo, CommitPolicy, ct)`, **una vez** por cada método público de un servicio que escribe.
 
+**Qué pasa cuando algo se guarda:**
+
+```mermaid
+flowchart TD
+  A["Llega un pedido que guarda algo"] --> B["Se revisan los datos, sin abrir nada todavía"]
+  B -->|"Hay errores"| C["Se responde el error sin tocar la base"]
+  B -->|"Está bien"| D["Se abre una sola transacción"]
+  D --> E["Adentro: bloqueos, lecturas, reglas y escrituras"]
+  E -->|"Una regla dice que no"| F["Se deshace, salvo que se pida guardar igual"]
+  E -->|"Se rompe algo"| I["Se deshace siempre"]
+  E -->|"Sale bien"| G["Se confirma todo junto"]
+  G -->|"Recién después"| H["Se limpia la caché y se anota en el log"]
+```
+
 ## Cómo se hace
 1. **Validar afuera, antes de abrir nada:** `await validator.ValidateAsync(request, ct)`. Si falla, se devuelve el `ValidationError` sin tocar la base.
 2. **Abrir un solo límite:** `unitOfWork.ExecuteInTransactionAsync(ct => UpdateCoreAsync(request, ct), CommitPolicy.OnSuccess, ct)`.
@@ -34,7 +48,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 - **`CommitPolicy.OnAnyResult`:** solo si también hay que guardar cuando la regla falla (intentos, códigos consumidos, auditoría de seguridad).
 - **Locks:** `AdvisoryLockKeys.For(tenantId, recurso, id)` o `FOR NO KEY UPDATE`, siempre dentro de la transacción. Si hace falta leer para saber qué bloquear, se lee una proyección sin tracking y se relee la entidad después del lock.
 - **Helpers:** trabajan dentro de la transacción que abrió el método público y nunca reciben `IUnitOfWork`. El tope de 8 dependencias cuenta solo las de negocio ([ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)).
-- **Mensajes de fondo:** se encolan con `IMessageQueue` dentro del límite y salen con el commit ([trabajos-de-fondo](trabajos-de-fondo.md)). El correo y WhatsApp salen por el outbox ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)).
+- **Mensajes de fondo:** se encolan con `IMessageQueue` dentro del límite y salen con el commit ([trabajos-de-fondo](trabajos-de-fondo.md)). El correo y WhatsApp salen por el outbox, y cada envío dice hasta cuándo sirve (`DiscardAfterUtc`): lo vencido no sale ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)).
 - **Robustez proporcional al efecto:** leases, reconciliación y estado incierto son solo para lo que sale del sistema (Meta, correo, almacenamiento, un LLM). Guardar algo interno usa esta forma, con versión y 409 ([concurrencia](concurrencia.md)).
 ## Prohibido
 | Qué | Por qué | Lo frena |
@@ -50,7 +64,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.
 ## Lo verifica
 - `TransactionBoundaryTests` (E0): un solo límite por método público, sin `SaveChanges` sueltos y con las excepciones declaradas.
-- `NoExternalCallInsideTransactionTests` (E18): nada espera a un proveedor dentro del límite.
+- `NoExternalCallInsideTransactionTests` (E18): nada espera a un proveedor dentro del límite. `OutboxValidityArchitectureTests` (E18): ningún envío se encola sin su vencimiento.
 - `AfterCommitInterceptorTests` (E13): lo que corre después del commit no deshace lo guardado.
 - `NetworkFaultTests` (E18, KAN-729): la base cortada adentro del límite no deja nada a medias, responde 503 `Http.ServiceUnavailable` con `traceId` y, como la conexión rota vacía el pool (`BrokenConnectionPoolInterceptor`), el reintento con la misma clave lo guarda una vez.
 - `EmailQuotaAdversarialTests` (E12): un aviso que depende de lo guardado no sale si la transacción se deshace.

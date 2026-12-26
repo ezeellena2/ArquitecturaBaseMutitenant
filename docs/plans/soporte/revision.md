@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** insumo · se retira cuando la [spec de Soporte](spec.md) y sus pruebas permanentes cubran las diferencias. Corte del 16/12/2026. [Hoja de ruta](../plan-de-desarrollo.md) · [Traspaso y matriz HTTP](traspaso.md).
+**Estado:** insumo · se retira cuando la [spec de Soporte](spec.md) y sus pruebas permanentes cubran las diferencias. Corte del 16/12/2026: lo que acá espera a N1 o al Centro de avisos cambió el 26/12, y [manda la spec](spec.md#las-entregas-y-qué-espera-cada-una). [Hoja de ruta](../plan-de-desarrollo.md) · [Traspaso y matriz HTTP](traspaso.md).
 
 ## Dictamen
 
@@ -73,4 +73,4 @@ Segunda revisión del 16/12/2026 sobre Multitenant `7cc7c80b7` y front `e3da0f55
 
 El [contrato del front](https://github.com/ezeellena2/ArquitecturaBaseFront/blob/8e59b0d7eecdbd4064a9ca0a07de3829408c579b/src/features/helpdesk/api/helpdeskHttpContract.test.ts) tiene 22 ejemplos JSON en su carpeta, además de procedencia. Hay 63 archivos `*Tests.cs` bajo `Modules/Helpdesk` y 17 archivos de prueba en la feature del front, aparte de [escenas visuales](https://github.com/ezeellena2/ArquitecturaBaseFront/blob/8e59b0d7eecdbd4064a9ca0a07de3829408c579b/src/test/visual/helpdesk.spec.ts) y dependencias compartidas. Son inventarios, no conteos de casos aprobados. Los antecedentes con Jira, WhatsApp e IA están en el [traspaso](traspaso.md). [Producción de origen](https://github.com/ezeellena2/ArquitecturaBase/blob/5407226e8be5a1684f9777d03c77eeee570b2d57/docs/plans/verificacion-y-produccion.md#L567-L596) deja tres recorridos manuales y una cuarta comprobación, la convivencia del caso y la propuesta de fase 7 al desplegar.
 
-**Diseño aprobado el 16/12/2026.** Los 36 tableros de la [spec](spec.md) cubren las siete familias en cuatro marcas y dos idiomas. El [plan ejecutable](plan.md) asigna H1–H9 y las [pruebas cruzadas](spec-parte-contratos-y-pruebas.md#pruebas-cruzadas-de-las-siete-fases) a contrato, back y front. El siguiente paso técnico es K0, después de los prerrequisitos. La aprobación visual no acredita implementación ni pruebas de integración.
+**Diseño aprobado el 16/12/2026.** Los 36 tableros de la [spec](spec.md) cubren las siete familias en cuatro marcas y dos idiomas. El [plan ejecutable](plan.md) asigna H1–H9 y las [pruebas cruzadas](spec-parte-contratos-y-pruebas.md#pruebas-cruzadas-de-las-siete-fases) a contrato, back y front. El siguiente paso técnico es K0, cuando esté lo que [espera S1](spec.md#requisitos-previos). La aprobación visual no acredita implementación ni pruebas de integración.

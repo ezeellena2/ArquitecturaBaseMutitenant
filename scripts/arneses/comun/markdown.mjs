@@ -89,6 +89,9 @@ export function estaCerrada(rangos, cerradas) {
 }
 
 /** Líneas cuya mención es de una etapa que no cerró (D3): la propia línea o el encabezado de su sección. */
+// Una línea que dice «planeado (B4)» o «(tarea B4)» nombra lo que va a crear esa tarea del plan.
+const tareaPlaneada = /\bplanead[oa]s? \([A-Z]\d+\)|\(tarea [A-Z]\d+\)/i;
+
 export function lineasPlaneadas(texto, cerradas) {
   const planeadas = new Set();
   let nivelPlaneado = null;
@@ -102,7 +105,7 @@ export function lineasPlaneadas(texto, cerradas) {
     }
     if (nivelPlaneado !== null) planeadas.add(l.n);
     const marcas = marcasEtapa(l.contenido);
-    if (marcas.length && !estaCerrada(marcas, cerradas)) planeadas.add(l.n);
+    if (tareaPlaneada.test(l.contenido) || (marcas.length && !estaCerrada(marcas, cerradas))) planeadas.add(l.n);
   }
   return planeadas;
 }

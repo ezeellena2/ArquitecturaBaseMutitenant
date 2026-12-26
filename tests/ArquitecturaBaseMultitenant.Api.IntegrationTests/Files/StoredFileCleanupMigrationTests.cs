@@ -123,23 +123,96 @@ public sealed class StoredFileCleanupMigrationTests
             return [.. found.Order(StringComparer.Ordinal)];
         }
 
-        Task<string> DefinitionsAsync() => db.Database.SqlQuery<string>($"""
-            SELECT pg_get_functiondef('messaging.route_files(uuid[],uuid,interval)'::regprocedure)
-                || pg_get_functiondef('messaging.can_rescue_file(uuid,uuid)'::regprocedure)
-                || pg_get_viewdef('dispatch.file_history'::regclass) AS "Value"
-            """).SingleAsync(ct);
-
-        Task<string> FunctionIdsAsync() => db.Database.SqlQuery<string>($"""
-            SELECT 'messaging.route_files(uuid[],uuid,interval)'::regprocedure::oid::text || ' '
-                || 'messaging.can_rescue_file(uuid,uuid)'::regprocedure::oid::text AS "Value"
-            """).SingleAsync(ct);
-
-        Task<bool> PrivateHistoryAsync() => db.Database.SqlQuery<bool>($"""
-            SELECT has_function_privilege('mt_app','messaging.route_files(uuid[],uuid,interval)','EXECUTE')
-                AND has_function_privilege('mt_app','messaging.can_rescue_file(uuid,uuid)','EXECUTE')
-                AND NOT has_table_privilege('mt_app','dispatch.file_history','SELECT') AS "Value"
-            """).SingleAsync(ct);
+        Task<string> DefinitionsAsync() => ReadDefinitionsAsync(db, ct);
+        Task<string> FunctionIdsAsync() => ReadFunctionIdsAsync(db, ct);
+        Task<bool> PrivateHistoryAsync() => ReadHistoryPrivacyAsync(db, ct);
     }
+
+    [Fact]
+    public async Task Rescuing_lost_deletions_keeps_the_functions_both_versions_call_and_reverts_exactly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory { ManualDispatch = true };
+        await isolated.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new TenantContext());
+        var migrator = db.GetService<IMigrator>();
+        var migrations = db.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, name => name.EndsWith("_RescueLostFileDeletions", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        await migrator.MigrateAsync(migrations[index - 1], ct);
+
+        string[] states = ["unpublished", "recent", "later", "retrying", "lost", "forgotten", "finished"];
+        var files = states.ToDictionary(state => state, _ => Guid.CreateVersion7(), StringComparer.Ordinal);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local');
+            UPDATE dispatch.routes SET generation=2,rabbit=true,origin='local' WHERE family='files';
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,route_generation,
+                published_at,published_by,delivery_at)
+            SELECT gen_random_uuid(),'local',id,1,'files.delete-stored-files',1,'files',
+                convert_to(jsonb_build_object('TenantId',null,'FileIds',ARRAY[id])::text,'UTF8'),2,
+                CASE state WHEN 'unpublished' THEN NULL WHEN 'recent' THEN clock_timestamp() ELSE clock_timestamp()-interval '2 days' END,
+                CASE WHEN state<>'unpublished' THEN 1 END,CASE state WHEN 'later' THEN clock_timestamp()+interval '1 hour' END
+            FROM unnest({files.Values.ToArray()},{files.Keys.ToArray()}) f(id,state);
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,not_before,resolved_at)
+            SELECT 'local',id,1,CASE state WHEN 'finished' THEN 'done' ELSE 'ready' END,
+                CASE state WHEN 'retrying' THEN clock_timestamp()+interval '1 hour' WHEN 'forgotten' THEN clock_timestamp()-interval '25 hours' END,
+                CASE state WHEN 'finished' THEN clock_timestamp()-interval '2 days' END
+            FROM unnest({files.Values.ToArray()},{files.Keys.ToArray()}) f(id,state) WHERE state IN ('retrying','forgotten','finished')
+            """, ct);
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(isolated.RuntimeConnectionString, null, ct);
+        var original = await DefinitionsAsync();
+        var called = await FunctionIdsAsync();
+        Assert.Empty(await RescuableAsync());
+
+        await migrator.MigrateAsync(migrations[index], ct);
+        Assert.Equal(["forgotten", "lost"], await RescuableAsync());
+        Assert.Equal(called, await FunctionIdsAsync());
+        Assert.True(await IsHistoryPrivateAsync());
+
+        await migrator.MigrateAsync(migrations[index - 1], ct);
+        Assert.Empty(await RescuableAsync());
+        Assert.Equal(original, await DefinitionsAsync());
+        Assert.True(await IsHistoryPrivateAsync());
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Equal(["forgotten", "lost"], await RescuableAsync());
+
+        async Task<string[]> RescuableAsync()
+        {
+            var found = new List<string>();
+            foreach (var (state, id) in files)
+            {
+                await using var ask = new NpgsqlCommand("SELECT messaging.can_rescue_file($1,NULL)", runtime);
+                ask.Parameters.AddWithValue(id);
+                if (await ask.ExecuteScalarAsync(ct) is true) found.Add(state);
+            }
+
+            return [.. found.Order(StringComparer.Ordinal)];
+        }
+
+        Task<string> DefinitionsAsync() => ReadDefinitionsAsync(db, ct);
+        Task<string> FunctionIdsAsync() => ReadFunctionIdsAsync(db, ct);
+        Task<bool> IsHistoryPrivateAsync() => ReadHistoryPrivacyAsync(db, ct);
+    }
+
+    private static Task<string> ReadDefinitionsAsync(ApplicationDbContext db, CancellationToken ct) => db.Database.SqlQuery<string>($"""
+        SELECT pg_get_functiondef('messaging.route_files(uuid[],uuid,interval)'::regprocedure)
+            || pg_get_functiondef('messaging.can_rescue_file(uuid,uuid)'::regprocedure)
+            || pg_get_viewdef('dispatch.file_history'::regclass) AS "Value"
+        """).SingleAsync(ct);
+
+    private static Task<string> ReadFunctionIdsAsync(ApplicationDbContext db, CancellationToken ct) => db.Database.SqlQuery<string>($"""
+        SELECT 'messaging.route_files(uuid[],uuid,interval)'::regprocedure::oid::text || ' '
+            || 'messaging.can_rescue_file(uuid,uuid)'::regprocedure::oid::text AS "Value"
+        """).SingleAsync(ct);
+
+    private static Task<bool> ReadHistoryPrivacyAsync(ApplicationDbContext db, CancellationToken ct) => db.Database.SqlQuery<bool>($"""
+        SELECT has_function_privilege('mt_app','messaging.route_files(uuid[],uuid,interval)','EXECUTE')
+            AND has_function_privilege('mt_app','messaging.can_rescue_file(uuid,uuid)','EXECUTE')
+            AND NOT has_table_privilege('mt_app','dispatch.file_history','SELECT') AS "Value"
+        """).SingleAsync(ct);
 
     private static async Task AddAsync(ApplicationDbContext db, Guid owner, DateTime releasedAtUtc, string status, CancellationToken ct)
     {

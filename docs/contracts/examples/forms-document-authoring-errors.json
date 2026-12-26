@@ -225,6 +225,72 @@
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Template.CatalogPermissionRequired"
       }
+    },
+    {
+      "name": "La carpeta elegida para la copia ya no está",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "La copia de un estándar solo va a su carpeta del sistema",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La copia de una plantilla estándar debe guardarse en su carpeta del sistema.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.SystemDestinationRequired",
+        "errors": {
+          "folderId": [
+            "La copia de una plantilla estándar debe guardarse en su carpeta del sistema."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Otra carpeta del sistema tiene el nombre de la de este estándar",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya existe una carpeta con ese nombre en este nivel.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NameTaken",
+        "errors": {
+          "folderId": [
+            "Ya existe una carpeta con ese nombre en este nivel."
+          ]
+        }
+      }
+    },
+    {
+      "name": "No queda lugar para crear la carpeta del estándar",
+      "method": "POST",
+      "path": "/api/organization/forms/documents/{id}/form-drafts",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La organización alcanzó el límite de 500 carpetas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.LimitReached"
+      }
     }
   ]
 }

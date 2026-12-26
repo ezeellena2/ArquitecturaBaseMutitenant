@@ -1,5 +1,21 @@
 # Inventario de trabajos y colas
 
+Lo que el sistema hace sin que nadie lo espere en la pantalla: mandar un correo, bajar una foto de WhatsApp o borrar lo vencido. Arranca de dos formas: **por un mensaje**, apenas pasa algo, o **por reloj**, a una hora fija. Esta página los lista todos.
+
+## Los dos caminos
+
+```mermaid
+flowchart TD
+  A["Alguien guarda un cambio"] --> B["Con el cambio se guarda un mensaje"]
+  B --> C["RabbitMQ se lo entrega a una copia de la API"]
+  C --> D["La copia hace el trabajo"]
+  D -->|"Si hay un error técnico"| E["Se reintenta, hasta un tope"]
+  F["Llega la hora"] --> G["Hangfire lo corre en una sola copia"]
+  G -->|"Si falla"| H["Queda anotado y espera la próxima vuelta"]
+```
+
+**Por ejemplo:** al invitar a alguien se guardan juntos la invitación y su correo. La pantalla responde enseguida y el correo sale después. Si no hay conexión con el proveedor de correo, se reintenta el envío, sin volver a invitar.
+
 | Si querés entender… | Leé |
 |---|---|
 | cuánto trabajo queda en reposo y qué puede aumentar la factura | [Workers y consumo de recursos](workers-y-consumo.md) |
@@ -15,15 +31,13 @@ La API procesa mensajes de [RabbitMQ](rabbitmq.md), ejecuta los trabajos de [Han
 En Aspire, la API prepara las rutas de las familias instaladas. Si hay rutas pausadas, mensajes históricos sin resolver o archivos liberados todavía recuperables sin historial en RabbitMQ, el corte local se detiene. Revisá las rutas y, si hay trabajo del transporte anterior, drenalo con la versión indicada en el error antes de volver a iniciar. Ninguna copia actual lo consume.
 
 ```mermaid
-flowchart LR
-  Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
-  Pendiente --> Turno[Turno de descarga en RabbitMQ]
-  Inicio[Arranque de la API] --> Buscar{¿Falta un turno?}
-  Buscar -->|Sí| Turno
-  Buscar -->|No| Fin[Fin de la revisión]
-  Turno --> Guardado[Archivo disponible en el chat]
-  Turno --> Reintento[Próximo intento del archivo]
-  Reintento --> Turno
+flowchart TD
+  A["Llega una foto por el chat"] --> B["Queda pendiente de bajar"]
+  B --> C["Se pide un turno de descarga en RabbitMQ"]
+  D["Arranca una copia de la API"] --> E["Busca fotos pendientes sin turno"]
+  E -->|"Si hay alguna"| C
+  C --> F["La foto queda disponible en el chat"]
+  C -->|"Si falla"| G["Se agenda otro intento"]
 ```
 
 Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp y los dos avisos de WhatsApp en `work`. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
@@ -94,25 +108,25 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `identity.retention` | `10 3 * * *` | borra códigos, ingresos, tokens y comprobantes para cancelar una baja vencidos | `IdentityRetentionJob` |
 | `invitations.expiry` | `15 * * * *` | registra en la auditoría de cada organización, en cualquier estado, las invitaciones que vencieron | `InvitationExpiryJob` |
 | `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
-| `notifications.read-cleanup` | `25 * * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
-| `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
-| `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
-| `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a pedir los borrados que fallaron, quedaron en revisión o tienen la reserva vencida | `StoredFileSafetyNetJob` |
+| `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
+| `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
+| `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
+| `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar y una hora después. La conciliación del diario, no | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
-| `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
+| `whatsapp.flow-session-cleanup` | `50 3 * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
-| `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
+| `forms.document-retention` | `0 4 * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
 | `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
-| `assistant.snapshot-retention` | `7,22,37,52 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
+| `assistant.snapshot-retention` | `7 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 
 ## 4. Procesos de la Api
 
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
 | `DispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
-| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los turnos y los avisos del tope del Asistente, y las publicaciones y acciones de Formularios. Los avisos del tope, las esperas de equipos y los retiros de Flows se miran una vez más a la hora, por lo que haya cambiado una copia de la versión anterior. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing y una hora después | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los turnos y los avisos del tope del Asistente, los borrados de archivos liberados, y las publicaciones y acciones de Formularios. La vuelta de la hora toma lo que haya dejado una copia de la versión anterior. Los avisos del tope, las esperas de equipos y los retiros de Flows la dejan guardada en la cola al arrancar. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
 | `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |

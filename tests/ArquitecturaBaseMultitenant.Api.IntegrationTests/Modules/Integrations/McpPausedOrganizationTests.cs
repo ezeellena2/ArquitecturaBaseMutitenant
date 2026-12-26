@@ -55,6 +55,7 @@ public sealed class McpPausedOrganizationTests(ApiFactory factory)
             ("members_v1", new { metrics = new[] { new { key = "count" } } }),
             ("roles_create_v1", create),
             ("submit_feedback_v1", new { kind = "missing", detail = "Falta una herramienta" }),
+            ("org_help_v1", new { search = "inicio" }),
             // El motivo llega antes de leer los argumentos.
             ("org_users_v1", new { page = "uno" }),
         ];
@@ -72,6 +73,17 @@ public sealed class McpPausedOrganizationTests(ApiFactory factory)
                 Assert.Equal(body.GetRawText(), Assert.Single(result.GetProperty("content").EnumerateArray()).GetProperty("text").GetString());
             }
         }
+
+        // Una guía como recurso no tiene otro resultado que su texto: el motivo va como error, y a la que no existe le sigue diciendo que no está.
+        foreach (var (language, reason) in new[] { ("es", spanish), ("en", english) })
+        {
+            var error = (await CallAsync(mcp, secret, "resources/read", new { uri = "help://business.home" }, language)).GetProperty("error");
+            Assert.StartsWith(reason, error.GetProperty("message").GetString(), StringComparison.Ordinal);
+            Assert.Equal(code, error.GetProperty("data").GetProperty("code").GetString());
+        }
+
+        var unknown = (await CallAsync(mcp, secret, "resources/read", new { uri = "help://no.existe" })).GetProperty("error");
+        Assert.Equal("Integrations.Resource.NotFound", unknown.GetProperty("data").GetProperty("code").GetString());
 
         // Nada se guardó, y la clave sigue sin usar.
         Assert.Empty(await RolesAsync(owner, create.name));
@@ -130,6 +142,8 @@ public sealed class McpPausedOrganizationTests(ApiFactory factory)
             .Select(tool => tool.GetProperty("name").GetString()).ToArray();
         Assert.Contains("org_users_v1", tools);
         Assert.Contains("roles_create_v1", tools);
+        Assert.Contains("help://business.home", (await CallAsync(mcp, secret, "resources/list")).GetProperty("result").GetProperty("resources")
+            .EnumerateArray().Select(resource => resource.GetProperty("uri").GetString()));
 
         var neighbor = (await CallAsync(mcp, otherSecret, "tools/call",
             new { name = "org_users_v1", arguments = new { page = 1, pageSize = 10 } })).GetProperty("result");

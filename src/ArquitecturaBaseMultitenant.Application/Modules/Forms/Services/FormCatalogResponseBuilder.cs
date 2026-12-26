@@ -17,8 +17,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// lo que no entra (<see cref="FormCatalogPresentationBuilder"/>), y los avisos de presentación por página de opciones.
 /// </summary>
 internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFormReader formReader,
-    FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters, IUserDisplayNameReader names,
-    IPermissionService permissions, ICurrentUser user)
+    IFormFolderReader folderReader, FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters,
+    IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user)
 {
     public Task<bool> CanReadFormsAsync(CancellationToken ct) =>
         user.UserId is { } me ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct) : Task.FromResult(false);
@@ -32,10 +32,14 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         var usedByCounts = canReadForms && catalogs.Count > 0
             ? await formReader.ListCatalogUsageCountsAsync([.. catalogs.Select(catalog => catalog.Id)], ct)
             : null;
+        var badges = catalogs.Count > 0
+            ? await folderReader.ListCatalogBadgesAsync([.. catalogs.Select(catalog => catalog.Id)], FormFolderLimits.MaxRowFolderBadges, ct)
+            : null;
         return [.. catalogs.Select(catalog => ToRow(
             catalog,
             states[catalog.Id].Reason,
-            usedByCounts is null ? null : usedByCounts.GetValueOrDefault(catalog.Id, 0)))];
+            usedByCounts is null ? null : usedByCounts.GetValueOrDefault(catalog.Id, 0),
+            badges?.GetValueOrDefault(catalog.Id)))];
     }
 
     /// <summary>El detalle completo de un catálogo leído, con filtros, muestra, permisos, campos, presentación, avisos y «Lo usan».</summary>
@@ -75,11 +79,16 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         CancellationToken ct) =>
         presentations.WithIssuesAsync(catalog, page, ct);
 
-    private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount) =>
+    private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount,
+        FormFolderBadgesRow? badges) =>
         new(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
             reason, usedByCount)
-        { IsProposal = catalog.IsPendingProposal };
+        {
+            IsProposal = catalog.IsPendingProposal,
+            Folders = badges?.Badges ?? [],
+            FolderCount = badges?.TotalCount ?? 0,
+        };
 
     /// <summary>
     /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente, cuántas opciones

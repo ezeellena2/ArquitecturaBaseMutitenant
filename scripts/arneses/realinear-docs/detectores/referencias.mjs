@@ -6,10 +6,29 @@ import { estiloDe, mapaDeCapas, resolverValor } from '../../comun/rutas.mjs';
 export const nombre = 'referencias';
 
 // Valores que parecen ruta y no lo son: carpetas generadas, secretos locales, extensiones sueltas, imports (@) y plantillas.
-const ignorarRuta = /(^|\/)(\.local|bin|obj|node_modules|dist|\.git|wwwroot)(\/|$)|^appsettings|\.local\.json$|^\.env|\.\.\.|…|^@|[\\%]|^\.[\w.]+$|NNNN|AAAA|(^|\/)I?X(Service|Repository|Reader|Errors|Controller|Request)\b|(^|\/)X\.[\w.]+$/;
+const ignorarRuta = /(^|\/)(\.local|\.claude|\.codex-attachments|bin|obj|node_modules|dist|\.git|wwwroot)(\/|$)|^appsettings|\.local\.json$|^\.env|\.\.\.|…|^@|[\\%]|^\.[\w.]+$|NNNN|AAAA|(^|\/)I?X(Service|Repository|Reader|Errors|Controller|Request)\b|(^|\/)X\.[\w.]+$/;
 
 // Nombres que se repiten en muchas carpetas: un único candidato no prueba que sea un renombre.
 const nombreGenerico = /(^|\/)(README|AGENTS|CLAUDE|index|package|HarnessStage)\.[a-z]+$/;
+
+/**
+ * Los nombres sueltos que un script escribe o lee fuera del repo, como `corte.json`. Vale también la terminación:
+ * `KAN-90001.devuelta.json` es el `.devuelta.json` del coordinador.
+ */
+async function nombresDeScripts(ctx) {
+  const scripts = ctx.archivos.archivos.filter((a) => /^scripts\/.*\.mjs$/.test(a));
+  const codigo = (await Promise.all(scripts.map((a) => ctx.leer(a)))).join('\n').replaceAll('\\', '');
+  return (valor) => !valor.includes('/') && (codigo.includes(valor)
+    || (valor.split('.').length > 2 && codigo.includes(`.${valor.split('.').slice(-2).join('.')}`)));
+}
+
+/** `back/…` y `front/…` es como las reservas del coordinador nombran una ruta: vale si existe en ese repo. */
+function esDeReserva(ctx, valor) {
+  const [, repo, ruta] = valor.match(/^(back|front)\/(.*)$/) ?? [];
+  if (repo === undefined) return false;
+  const archivos = repo === ctx.repo ? ctx.archivos : ctx.hermano;
+  return !ruta || !archivos || archivos.existe(ruta.replace(/\/$/, ''));
+}
 
 function similares(ancla, existentes) {
   return [...existentes].filter((a) => a.includes(ancla.slice(0, 6)) || ancla.includes(a.slice(0, 6))).slice(0, 5);
@@ -18,6 +37,7 @@ function similares(ancla, existentes) {
 export async function detectar(ctx) {
   const out = [];
   const capas = mapaDeCapas(ctx.archivos);
+  const deUnScript = await nombresDeScripts(ctx);
   const cacheAnclas = new Map();
   const anclasDe = async (ruta) => {
     if (!cacheAnclas.has(ruta)) cacheAnclas.set(ruta, anclas(await ctx.leer(ruta)));
@@ -56,9 +76,9 @@ export async function detectar(ctx) {
     }
 
     for (const b of rutasEnBackticks(texto)) {
-      if (planeadas.has(b.linea) || ignorarRuta.test(b.valor)) continue;
+      if (planeadas.has(b.linea) || ignorarRuta.test(b.valor) || esDeReserva(ctx, b.valor)) continue;
       const r = resolverValor(b.valor, resolverCtx);
-      if (r.estado !== 'falta') continue;
+      if (r.estado !== 'falta' || deUnScript(b.valor)) continue;
       out.push(hallazgoFalta(ctx, { archivo, linea: b.linea, texto, valor: b.valor, resultado: r, esEnlace: false, capas }));
     }
   }

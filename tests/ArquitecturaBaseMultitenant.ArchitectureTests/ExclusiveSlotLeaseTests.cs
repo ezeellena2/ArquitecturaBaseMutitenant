@@ -16,8 +16,6 @@ public sealed class ExclusiveSlotLeaseTests
         ["ArquitecturaBaseMultitenant.Infrastructure/Caching/RedisExclusiveSlots.cs"] = "lo implementa y señala la pérdida.",
         ["ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormPublicationChannelGuard.cs"] =
             "devuelve el lugar a FormPublicationService.ResolveAsync, que ata LeaseLost.",
-        ["ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppTemplateSyncJob.cs"] =
-            "lo usa a través de ExclusiveCycle, que ata LeaseLost.",
     };
 
     [Fact]

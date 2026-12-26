@@ -1,6 +1,6 @@
 # ADR 0068 · Las acciones del asistente: la IA prepara y la pantalla de siempre confirma
 
-**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-11-23
+**Estado:** enmendada · **Programada:** parcial · **Aceptada:** 2026-11-23
 
 ## Contexto
 
@@ -237,3 +237,14 @@ Cada `McpWriter` adapta el pedido validado de su `SaveRoute` y llama al mismo se
 Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. El caso de uso guarda el vínculo durable en la misma transacción del cambio. Después del commit, el borde completa la reserva con una referencia técnica. Una repetición vuelve a autorizar y recupera el mismo recibo incluso si se perdió la reserva de transporte. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
 
 En el chat, confirma siempre la persona ([ficha del MCP](../features/mcp.md)).
+
+**2026-12-26. Lo simple se confirma con un botón en el mismo chat.** Lo decidió el dueño del producto. Falta programarlo: el contrato y las entregas están en la [base común de IA](../plans/inteligencia-artificial/etapas/ia-base-comun/spec.md). Cambia los puntos 1, 9 y 11, la alternativa descartada «que la IA guarde, aunque sea con confirmación en el chat» y la decisión 268.
+
+- **Qué cambia.** Cada acción declara cómo se confirma. `Chat` es un botón en la conversación, con todo lo que se va a guardar a la vista. `Screen` es la pantalla de siempre, ya completa. Va con `Screen` lo que quita, borra, da de baja, anula o descarta, o hace que algo se borre antes; lo que cambia permisos o accesos; lo que mueve plata, planes o topes que gastan; lo que cambia lo que ven o reciben los clientes; lo que no entra en la tarjeta, y todo lo de Plataforma. Invitar a alguien va con botón solo si todos los permisos de sus roles están en una lista corta sin datos sensibles. La fuente puede subir una propuesta de botón a pantalla, nunca al revés, y se vuelve a mirar al confirmar.
+- **Qué no cambia.** La IA prepara y nunca guarda: no recibe ninguna herramienta que escriba. Un «sí» escrito o hablado no confirma. La tarjeta la arma el servidor con lo que resolvió la fuente, no con texto del modelo. Siguen la versión esperada, un solo uso y el vencimiento. La propuesta sella los identificadores y las versiones de lo que nombra: se guarda eso y no se busca de nuevo por el nombre.
+- **En la app** guarda la ruta de siempre, llamada desde la tarjeta con la clave del intento.
+- **Por WhatsApp** guarda el servidor, en nombre del empleado: la misma fuente valida y el mismo servicio guarda, con sus permisos mirados antes y después. El teléfono identifica el chat; los permisos son de la cuenta. Lo delicado manda el enlace a la pantalla. Hace falta que la organización lo haya prendido y que la persona lo haya permitido una vez desde la app, con su sesión: el vínculo del chat solo no alcanza. Si el número también está en la app de WhatsApp de un celular, va únicamente el enlace. Lo que se le contesta lo lee solo esa persona: quien atiende la bandeja ve que se le respondió en privado.
+- **Un solo escritor para MCP y WhatsApp.** `IMcpActionWriter` pasa a Application como `IAssistantActionWriter`, y lo que coordina `McpActionInvoker` se comparte. Por MCP, una credencial autorizada sigue guardando directo.
+- **Plataforma.** Se puede declarar una acción cuya ruta pide el segundo factor, siempre con `Screen`. El motivo llega vacío y lo escribe el operador; el código nunca pasa por el chat. Siguen sin declararse los operadores y sus permisos, los autenticadores, las recuperaciones, las claves, las credenciales y los documentos legales.
+- **Por qué.** La pantalla se exigía para que la persona viera todo antes de guardar, y en lo simple la tarjeta ya lo muestra. Obligar a abrirla frenaba lo cotidiano y por WhatsApp lo impedía. En lo delicado la pantalla sigue haciendo falta: muestra a quién más afecta.
+- **Qué riesgo suma.** Un teléfono prestado puede consultar y confirmar lo simple mientras esté permitido. Se acepta porque lo delicado pide entrar en la app, invitar con botón no da acceso a datos sensibles, lo cortan en el momento la persona y quien administra usuarios, y la auditoría dice que el cambio fue por WhatsApp.

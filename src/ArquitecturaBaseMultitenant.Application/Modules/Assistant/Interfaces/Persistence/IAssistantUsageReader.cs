@@ -8,6 +8,7 @@ public interface IAssistantUsageReader
         int page, int pageSize, DateTime nowUtc, CancellationToken cancellationToken);
     Task<AssistantUsageReadPage> ListPlatformAsync(DateOnly month, int page, int pageSize,
         CancellationToken cancellationToken);
+    /// <summary>Las filas del cupo de varias personas de la organización, con el mismo criterio que la admisión de cada una.</summary>
     Task<IReadOnlyList<AssistantPersonDailyUsageRow>> ListDailyAsync(IReadOnlyCollection<Guid> userIds,
-        AssistantMode mode, DateOnly dayUtc, CancellationToken cancellationToken);
+        AssistantMode mode, DateOnly day, DateTime nowUtc, CancellationToken cancellationToken);
 }

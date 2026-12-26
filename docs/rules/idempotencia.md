@@ -2,6 +2,19 @@
 
 **Regla:** todo `POST` que crea o dispara un envío lleva `[Idempotent]`, incluso si responde 200 o 204. Un `POST` de consulta sin efectos no lo necesita. El front genera `Idempotency-Key` al abrir el formulario y la repite en cada reintento de la misma operación.
 
+**Qué pasa cuando el mismo pedido llega otra vez:**
+
+```mermaid
+flowchart TD
+  A["Llega un pedido que crea o envía, con su clave"] --> B["¿La clave ya se usó?"]
+  B -->|"No"| C["Se ejecuta y se recuerda el resultado, salvo un 5xx"]
+  B -->|"Sí"| D["¿Es el mismo contenido y la misma ruta?"]
+  D -->|"No"| E["422: la clave ya se usó para otro pedido"]
+  D -->|"Sí"| F["¿El primero ya terminó?"]
+  F -->|"Todavía no"| G["409: la pantalla espera y reintenta"]
+  F -->|"Sí"| H["Devuelve lo ya hecho sin repetirlo, si todavía puede verlo"]
+```
+
 ## Cómo se hace
 1. **Back:** `[Idempotent]` en la acción; `IdempotencyFilter` hace el resto, con `IIdempotencyStore` (el puerto de Application que implementa Infrastructure).
 2. **Reserva:** `(TenantId?, UserId, Key)` en `platform.IdempotencyKeys`, con índice único, **en su propia transacción**, junto con el hash del cuerpo y la ruta.
@@ -32,7 +45,7 @@
 - Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`.
 
 ### Vencimiento
-- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por hora entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
+- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por día entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |

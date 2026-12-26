@@ -1,6 +1,6 @@
 # ADR 0076 · Mensajería con Wolverine y trabajos programados con Hangfire
 
-**Estado:** enmendada · **Programada:** sí · **Aceptada:** 2026-12-07
+**Estado:** enmendada · **Programada:** parcial · **Aceptada:** 2026-12-07
 
 ## Contexto
 
@@ -185,3 +185,9 @@
 **2026-12-15.** La [0083](0083-transporte-rabbitmq.md) define el traspaso por familia a RabbitMQ. En M1 siguen vigentes todas las rutas anteriores y Hangfire conserva los trabajos recurrentes.
 
 **2026-12-17.** En el §6, `ScheduledJobs:SchedulePollSeconds` pasa de 15 a 60 segundos por defecto. Cada copia coordina dos revisiones de Hangfire, para recurrentes y diferidos. Hacerlas cuatro veces por minuto genera bloqueos y transacciones incluso en reposo. Los horarios tienen al menos cinco minutos de separación por trabajo. El intervalo de detección puede crecer hasta 45 segundos adicionales. Se conservan la espera de la cola, los latidos, los controles de cancelación y la exclusión entre copias. Las instalaciones que fijaron un valor explícito lo conservan.
+
+**2026-12-26. Horarios y corridas desde Plataforma.** Los pide la entrega 2 de [Trabajos](../plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md) y falta programarlos.
+
+- **§1:** correr un trabajo a pedido es la excepción a «lo que sale de un hecho no se encola en Hangfire». Lo dispara un mensaje guardado con el pedido.
+- **§5:** el horario puede salir de lo guardado, en la zona elegida. El catálogo repone el del código solo si no hay nada guardado.
+- **§7:** cambiar un horario y correr un trabajo se hacen desde Trabajos, con su permiso, segundo factor, motivo y evento. `/ops/hangfire` sigue de solo lectura.

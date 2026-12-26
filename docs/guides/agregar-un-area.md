@@ -8,6 +8,19 @@ Para un módulo B2C, seguí [Personal](../features/personal.md): el dato privado
 
 ## Pasos
 
+**Cómo se suma un área, de punta a punta:**
+
+```mermaid
+flowchart TD
+  A["Clasificás el dato y quién entra"] --> B["Escribís el dominio y sus errores"]
+  B --> C["Sumás la base: aislamiento y migración"]
+  C --> D["Armás pedidos, servicio y permisos"]
+  D --> E["Exponés las rutas"]
+  E --> F["Probás la conducta y actualizás el contrato"]
+  F --> G["Programás la pantalla con su tablero aprobado"]
+  G --> H["Sumás Asistente, MCP y documentación"]
+```
+
 1. **Clasificá el dato y la puerta.** Decidí si es privado del tenant (`ITenantOwned` + esquema `tenant` + RLS), público (`IPublishedByBusiness` + `public_site`) o compartido (`IConsumerBusinessShared` + `engagement`). La ruta B2B declara `[Access(Access.Business)]`; la B2C declara Consumer. Un subdominio solo resuelve contenido público publicado. Definí también la [ubicación de los datos](../rules/persistencia-ef.md) y anotá la tabla en el [inventario](../plans/almacenamiento/10-almacenamiento-hibrido/inventario.md#tablas).
 2. **Dominio primero.** Creá `Domain/<Área>/<Entidad>.cs` y `<Entidad>Errors.cs`; expresá las reglas en métodos de la entidad y devolvé `Result`. Cada código de error lleva su texto en `Errors.resx` y `Errors.en.resx`. Probá transiciones y límites en `Domain.UnitTests` antes del código.
 3. **Persistencia y aislamiento.** Creá los puertos específicos en `Application/Interfaces/Persistence`, la configuración EF y el repositorio/lector en Infrastructure. Para datos privados, usá el helper RLS del tipo correcto; no asignes columnas de tenant a mano ni ignores filtros. Sumá el `DbSet` a `ApplicationDbContext`. Generá la migración, con el `GRANT` a `mt_app` de cada tabla y los índices de cada orden y búsqueda ([migración](migracion.md)), leé su SQL y probá RLS con PostgreSQL aislado. Registrá el repositorio y el lector en `Infrastructure/Persistence/PersistenceRegistration.cs`. Si un índice único traduce una regla (un nombre repetido), su nombre va en `UniqueKeys` y el servicio traduce el choque a su `Error` ([persistencia-ef](../rules/persistencia-ef.md)).
@@ -40,7 +53,7 @@ Para un módulo B2C, seguí [Personal](../features/personal.md): el dato privado
 | una escritura de empresa | su acción y su escritor MCP | `CapabilityCoverageTests` |
 | un permiso de organización | `organizationPermissions`, en `src/auth/usePermissions.ts` del front | `usePermissions.test.ts` |
 | una ruta del front | `docs/contracts/frontend-routes.json`. Se regenera desde el front con `UPDATE_FRONTEND_ROUTES=1` y `npx vitest run src/test/frontend-routes-contract.test.ts` | ese mismo test |
-| una ficha en `docs/features/` | el menú de la web, en [`build.mjs`](../../scripts/docs-site/build.mjs) | el trabajo «Manual y QA» del CI |
+| una ficha en `docs/features/` | el menú de la web, en [`menu.mjs`](../../scripts/docs-site/menu.mjs), con su nombre corto, su ícono y una línea | el trabajo «Manual y QA» del CI |
 
 ## Cuando el área genera avisos
 

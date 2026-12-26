@@ -61,6 +61,14 @@ test('una parte de la spec que contiene la matriz avisa si queda solo la plantil
   await escribir(parte,texto);
   await escribir('docs/plans/formularios/99-cerrada.md',texto.replace('pendiente','cerrado'));
   assert.deepEqual((await controlar(dir)).map(h=>h.archivo),[parte]);
+  // También vale con una columna por canal, si están todos: sin WhatsApp no dice por dónde no anda.
+  const porCanal = '# Soporte\n**Estado:** pendiente\n## Matriz por operación\n'+
+    '| Operación | Quién | Pantalla | Asistente | WhatsApp del empleado | MCP externo | Prueba y tarea |\n|---|---|---|---|---|---|---|\n'+
+    '| Ver | Leer | La lista | Consulta | Resumen | Lectura | A · B1 |';
+  await escribir(parte,porCanal);
+  assert.deepEqual(await controlar(dir),[]);
+  await escribir(parte,porCanal.replace('WhatsApp del empleado','Otro'));
+  assert.deepEqual((await controlar(dir)).map(h=>h.archivo),[parte]);
 });
 
 test('una spec o ficha nueva necesita su matriz, también si se retira la última fila', async t=>{
@@ -145,6 +153,15 @@ test('el formato distingue fichas, índices, planes, documentos vivos y tareas d
   assert.deepEqual(avisos.map(h=>[h.archivo,h.aviso]),[[guia,true],['docs/manual/a/tarea.mdx',false],
     ['docs/plans/area/a.md',false],[regla,false]]);
   assert.match(avisos.at(-1).real,/60/);
+});
+
+test('el dibujo de una ficha no cuenta como renglones ni como un cambio de la regla', async t=>{
+  const {dir,escribir,commit} = await entorno(t);
+  const larga = ficha+'\ntexto'.repeat(60-ficha.split('\n').length);
+  await escribir(regla,larga); await commit();
+  const dibujo = '**Qué pasa al guardar:**\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\n';
+  await escribir(regla,larga.replace('## Cómo se hace',dibujo+'## Cómo se hace'));
+  assert.deepEqual(await controlar(dir),[]);
 });
 
 test('los enlaces nuevos se resuelven en el índice o commit, con anclas, espacios y bloques de ejemplo',async t=>{

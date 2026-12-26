@@ -109,6 +109,12 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 ### Al desplegar
 
+**Antes de abrir el servicio**
+
+- **Si alguien pide sus datos, hoy no hay con qué sacarlos.** El [procedimiento](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y B5 del [plan de despliegue](plans/despliegue/10-despliegue/plan.md) solo lo documenta y lo ensaya. Falta una extracción mínima, con permiso propio, segundo factor, motivo y evento de seguridad.
+- **Al cerrar una organización, sus respuestas y archivos quedan guardados.** La decisión 23 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se borran. `PlatformTenantStateWriter` solo cambia el estado. Va con KAN-573, que hoy mira la pérdida de un módulo y no el cierre.
+- **Borrar un catálogo está apagado fuera de la PC de desarrollo.** Nadie tiene la tarea de habilitarlo. `FormCatalogDeletionReader`.
+
 <a id="verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire"></a><a id="verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo"></a>
 
 - Dos copias de verdad no hacen dos veces el mismo trabajo programado.
@@ -130,7 +136,6 @@ Las claves son las parejas de la [tabla del front](https://github.com/ezeellena2
 | F114–F116 | Revisar, responder o descartar lo que quedó sin atender con WhatsApp apagado | [KAN-825, decisión 323](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) |
 | F143 y F144 | Permisos de conexiones salientes en el rol y en la cuenta de Plataforma | [KAN-476](decisions/0079-conexiones-mcp-salientes-del-asistente.md) y F141 |
 | F145 y F146 | Elegir proveedor y calificar modelos por finalidad | Decisión 318 y [P2](plans/inteligencia-artificial/etapas/ia-p2-proveedores/spec.md) |
-| G002–G007 | Carpetas de formularios y catálogos | [E26](plans/formularios/etapas/26-carpetas/spec.md) |
 | G033 | **Probar lectura** con un documento de muestra | Un ticket propio: necesita servidor y gasta IA |
 | G041 y G051–G053 | Elegir la modalidad y cargar por conversación | [Decisión 317](plans/traspasos/22/spec.md#conversación-y-ventana) |
 | G090 y G094–G096 | Crear y editar una plantilla oficial desde el celular. En la computadora ya se puede | Que el contrato [reciba el motivo](features/formularios-diseno.md#biblioteca-de-plantillas) |
@@ -147,7 +152,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 | Al apagar el servicio, el turno del Asistente que quedó a medias lo dice en el chat (`Assistant.Turn.Interrupted`) y lo que no empezó vuelve a pendiente (KAN-120, [ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §8) | B6 de la E10 |
 | Con dos versiones a la vez, una salida de WhatsApp que esta versión no entiende vuelve a pendiente para otra copia, hasta 10 minutos ([ADR 0060](decisions/0060-dos-versiones-conviven.md)) | B6 de la E10 |
 | **Archivos en producción:** el almacén en la nube y el antivirus. Hoy solo Formularios se frena si no hay almacén; WhatsApp no lo mira, y el disco local queda registrado en todo entorno (`LocalFileStorageStatus.cs`). Borrar por el ETag del listado va en ese mismo adaptador | B3 de la E10 |
-| Lo que falta de KAN-462, y borrar `ExclusiveCycle` (KAN-418), el canal de Plataforma en `SharedCache` (KAN-425) y el filtro «solo equipos con espera» (KAN-419) | El primer despliegue y la B6 de la E10 |
+| Lo que falta de KAN-462, el canal de Plataforma en `SharedCache` (KAN-425) y el filtro «solo equipos con espera» (KAN-419) | El primer despliegue y la B6 de la E10 |
 | Los adjuntos del Asistente en la pieza común de archivos: se van `AssistantFileCleanup`, su limpieza y `AssistantFileResults` ([ADR 0075](decisions/0075-archivos-en-el-nucleo.md)) | Una tarea propia |
 | Conectar el Asistente a otros sistemas (KAN-476) y a bases externas (KAN-477) | [ADR 0079](decisions/0079-conexiones-mcp-salientes-del-asistente.md) y [túnel](plans/integraciones/bases-externas-por-tunel/plan.md) |
 | Conservar la prueba del envío tras un corte (KAN-667) al sumar el envío por plantilla | [Decisión 321](plans/traspasos/22/spec.md#secuencia-de-implementación) |
@@ -192,12 +197,23 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Si otra persona cambió para qué se usa un campo, la comparación no lo muestra.** `CatalogConflictDialog.tsx` (`fieldSummary`).
 - **En la Biblioteca de la organización no se pueden ordenar los catálogos por cantidad de opciones;** en Plataforma, sí. `TemplatePage.tsx`.
 
+**Carpetas** (de la revisión de la E26)
+
+- **Al pasar de «Respuestas» a «Diseño», las migas dejan de nombrar la carpeta por la que entraste.** Las pestañas navegan sin llevar de dónde se vino. `FormRecordsPage.tsx`, `FormEditorPage.tsx`, `folderNavigation.ts`.
+- **Si alguien le cambia el nombre a una carpeta, el menú se actualiza solo pero las etiquetas de «Cargar», «Pendientes» y «Catálogos», no.** Se corrigen al volver a la ventana. El tema `forms` no refresca esas listas. `F/src/shared/api/liveNotices.ts`.
+- **Si otra persona mueve la carpeta que tenés abierta adentro de otra, dice «Esta carpeta ya no existe.».** Existe, pero ya no en el menú: conviene «Esta carpeta ya no está en tu menú.», también en el manual. `FolderPanelContent.tsx`.
+- **En «Más», la primera vez, las carpetas aparecen tarde y corren «Mi cuenta» y «Cerrar sesión».** No se guarda el lugar mientras se leen. `MorePage.tsx`, `FormsFolderMoreSection.tsx`.
+- **Si borrás un catálogo con el panel de su carpeta abierto, editar la carpeta avisa que cambió, y la cambiaste vos.** Borrar un catálogo no manda aviso ni refresca las carpetas. Hoy solo se puede en desarrollo. `CatalogDeletionDialog.tsx`, `FormCatalogDeletionService.cs`.
+- **Una plantilla estándar se queda con tu carpeta del mismo nombre, y ya no la podés mover ni borrar.** Falta avisarlo antes en el diálogo y devolver su id en la propuesta. Hoy ninguna plantilla la usa: va con ARCA. `FormTemplateFolderWriter.cs`.
+- **Pedirle al Asistente o por MCP que ponga cientos de formularios en una carpeta por su nombre tarda.** Cada nombre es una búsqueda entera; por identificador se leen juntos. `FormFolderActionSource.cs`.
+
 ## WhatsApp
 
 <a id="para-después-de-la-etapa-arreglos-revision"></a>
 
 **Mandar y recibir formularios**
 
+- **Si la persona pide por su nombre un formulario «Solo en la app», no recibe el enlace.** Queda anotado en «Formularios que faltan», aunque la decisión 302 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se contesta con el enlace a su carga. `WhatsAppAssistantTurnWriter.cs`.
 - **Si la persona escribe «1.500» en un número, la respuesta no se guarda y nadie le avisa.** La pregunta queda marcada para el equipo, pero falta mandarle el mensaje o el formulario otra vez, como hace ArquitecturaBase (O30). `WhatsAppFlowReplyClaimWriter.cs`.
 - **Una pregunta que pide dos archivos o más y ya tiene uno guardado no se puede completar.** El selector se oculta y la verificación rechaza (O38). Confirmarlo con una prueba. `WhatsAppFlowReplyVerifier.Files.cs`, `WhatsAppFlowBuilder.DocumentData.cs`.
 - **Si el formulario cambió justo antes de mandarlo, «demasiadas opciones» puede no decir el máximo.** El error no lleva `maxOptions`. `WhatsAppFormSendService.OfferProblemError`, `SendFormDialog.tsx`.
@@ -250,6 +266,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **La lista de modelos dice «US$ 0,13» y el editor «US$ 0,125».** `ModelCatalog.tsx`.
 - **No se puede ordenar por columnas el uso del Asistente ni el catálogo de modelos.** Las rutas no aceptan `sort`. `AssistantUsageRows.tsx`, `ModelCatalog.tsx`.
 - **Quien solo puede ver la configuración de WhatsApp no recibe la ayuda «Administrar WhatsApp».** Pide `whatsapp.manage`. `Help/Articles/index.json`.
+- **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
 - **Una conversación guardada puede fallar mientras conviven dos versiones:** el turno nuevo no saltea un rol o un estado que no conoce ([ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §6). `AssistantTurnWriter.cs`.
 - **Un programa que exporta un reporte sin decir el formato recibe un Excel y no un error.** `AssistantReportExportHttpRequest.cs`.
 - **Volver a una respuesta en camino tardó una vez casi 9 segundos,** con la red lenta simulada.

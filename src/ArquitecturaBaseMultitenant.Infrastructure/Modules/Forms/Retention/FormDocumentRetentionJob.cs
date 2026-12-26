@@ -16,7 +16,7 @@ internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scop
     : IScheduledJob
 {
     public static string Id => "forms.document-retention";
-    public static string Cron => "11,26,41,56 * * * *";
+    public static string Cron => "0 4 * * *";
 
     public Task RunAsync(CancellationToken ct) => DrainAsync(TimeSpan.FromMinutes(10), ct);
 

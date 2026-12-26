@@ -8,17 +8,19 @@ _Fecha de origen · 2026-10-16_
 
 El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. Las rutas de empresa ya declaran los errores temporales de E10-H. Se excluyen del contrato y de los stubs las rutas y tipos de la [exportación personal posterior al lanzamiento](../10-despliegue/exportar-mis-datos.md). Turnstile suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](../10-borde-y-bots/plan.md#32-contrato-va-en-k1)).
 
-Coordinar con MS-K1 un único responsable de los cambios a `PlatformSettings`, su migración y DTO. Aplicar el segundo contrato sobre el primero sin perder campos. Conservar la lectura con `platform.settings.read` y la modificación con `platform.settings.manage`. Antes de cerrar K1, contrastar con la decisión 191 qué requiere el canal de WhatsApp. No habilitar un endpoint nuevo sin contrato y controles de borde.
+Coordinar con [quienes también la tocan](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) un único responsable de los cambios a `PlatformSettings`, su migración y DTO. Aplicar el segundo contrato sobre el primero sin perder campos. Conservar la lectura con `platform.settings.read` y la modificación con `platform.settings.manage`. Antes de cerrar K1, contrastar con la decisión 191 qué requiere el canal de WhatsApp. No habilitar un endpoint nuevo sin contrato y controles de borde.
 
 ### Tareas configurables de Plataforma
 
-[Decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) · K1, B13, F8 e I1 de [E10](../10-despliegue/plan.md). [Diseño aprobado de la decisión 319](../../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) en `T22R-Tareas` y `T22R-Horario` con sus pares móviles. Conservar el panel técnico de solo lectura. En Configuración de Plataforma ofrecer únicamente los trabajos que el registro declare configurables, con operaciones y frecuencias permitidas por tarea. Sin invocación arbitraria por nombre, código o parámetros libres. Las obligaciones de seguridad, retención, recuperación y conciliación no se pueden anular. Los horarios propios de una organización siguen en su módulo.
+[Decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) · K1, B13, F8 e I1 de [E10](../10-despliegue/plan.md). [Diseño aprobado de la decisión 319](../../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22) en `T22R-Tareas` y `T22R-Horario` con sus pares móviles. Conservar el panel técnico de solo lectura. En **Administración → Trabajos** ofrecer únicamente los trabajos que el registro declare configurables, con operaciones y frecuencias permitidas por tarea. Sin invocación arbitraria por nombre, código o parámetros libres. Las obligaciones de seguridad, retención, recuperación y conciliación no se pueden anular. Los horarios propios de una organización siguen en su módulo.
 
 **Limpiezas configurables.** Declarar políticas independientes para [contadores vencidos](../../trabajos-de-fondo/10-tareas-de-plataforma/job-07-limpieza-de-contadores-vencidos.md) (`rate-limit.counter-cleanup`), [claves de idempotencia](../../trabajos-de-fondo/10-tareas-de-plataforma/job-08-limpieza-de-claves-de-idempotencia.md) (`idempotency.cleanup`) y [cargas sin confirmar](../../trabajos-de-fondo/10-tareas-de-plataforma/job-09-archivos.md) (`files.safety-net`). Habilitar la edición de esta última solo cuando todas las copias hayan separado la recuperación de borrados. Admitir los modos automático con [horario editable](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#horarios-desde-plataforma) y frecuencia diaria inicial, manual y desactivado sin fecha de reactivación. Con permiso de administración se puede apagar o reactivar cada tarea. En modo desactivado rechazar el disparo manual. La aplicación de límites, la protección contra duplicados y los borrados por RabbitMQ siguen activos.
 
+**La limpieza de claves de idempotencia (8) y la de sesiones de WhatsApp (14) no se apagan sin fecha ni quedan a pedido.** Se pausan hasta siete días y se reactivan solas: guardan textos de chats y ubicaciones. Decidido por Ezequiel el 26/12/2026.
+
 **[Comentarios de integraciones](../../trabajos-de-fondo/10-tareas-de-plataforma/job-10-integraciones.md).** Dar a la limpieza diaria un ID estable propio y los mismos modos y permisos de las otras limpiezas. Exponerla solo tras separarla del aviso de vencimiento. Conservar el plazo de retención en Configuración de Plataforma. El Centro gestionará la anticipación del aviso como una política independiente editable desde Plataforma.
 
-**[Sesiones de formularios de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md).** Incluir `whatsapp.flow-session-cleanup` con los mismos modos y permisos de las limpiezas configurables y frecuencia diaria inicial. La programación afecta solo al mantenimiento por lotes. Conservar siempre el procesamiento de respuestas pendientes y la limpieza inmediata al cerrar la respuesta.
+**[Sesiones de formularios de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md).** Incluir `whatsapp.flow-session-cleanup` con los mismos permisos de las limpiezas configurables, frecuencia diaria inicial y pausa de hasta siete días. La programación afecta solo al mantenimiento por lotes. Conservar siempre el procesamiento de respuestas pendientes y la limpieza inmediata al cerrar la respuesta.
 
 **[Plantillas de WhatsApp](../../trabajos-de-fondo/10-tareas-de-plataforma/job-15-sincronizacion-de-plantillas-de-whatsapp.md).** Habilitar los mismos modos, horarios y permisos para la conciliación diaria de `whatsapp.template-sync` cuando todas las copias recuperen altas y bajas por RabbitMQ incluso con la tarea desactivada.
 
@@ -44,9 +46,10 @@ Fuente de los modos aprobados por ID para JP1, JP2, B13 y F8. Las tareas instala
 
 | ID · job | Frecuencia inicial | Programación editable | Pausa y desactivación | Ejecutar ahora | Se habilita cuando |
 |---|---|---|---|---|---|
-| `rate-limit.counter-cleanup` (7), `idempotency.cleanup` (8), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9, cuando todas las copias separaron la recuperación de borrados. El 10, tras separarse del aviso. |
-| `whatsapp.flow-session-cleanup` (14) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación, con advertencia por datos sensibles acumulados | Sí | JP3 y el arreglo inmediato que protege respuestas recibidas a tiempo. |
-| `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», tras reemplazar el ciclo exclusivo de una hora por la reserva común. |
+| `rate-limit.counter-cleanup` (7), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9, cuando todas las copias separaron la recuperación de borrados. El 10, tras separarse del aviso. |
+| `idempotency.cleanup` (8) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia y reactivación automática. No admite desactivación indefinida | Sí | JP3 |
+| `whatsapp.flow-session-cleanup` (14) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia por datos sensibles acumulados y reactivación automática. No admite desactivación indefinida | Sí | JP3 y el arreglo inmediato que protege respuestas recibidas a tiempo. |
+| `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», con la reserva común de JP4. |
 | `whatsapp.message-retention` (16) | Diaria, 03:45 UTC | Hora y zona | Hasta 7 días, con reactivación automática. No admite desactivación indefinida. | Sí, con confirmación | JP3, protección de pendientes y lectura de la pausa por todas las versiones activas. |
 | `forms.document-retention` (17) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el reparto por organización del job 17. |
 | `assistant.retention` (19) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el borrado de archivos liberados por RabbitMQ en todas las copias. |
@@ -85,6 +88,11 @@ Al cumplirse la fecha, la pausa deja de regir aunque la API esté apagada. Regis
   | 17 | `POST /api/platform/forms/settings/document-retention-preview` | `platform.settings.manage` |
   | 19 | `POST /api/platform/assistant/settings/retention-preview` | `PlatformPermissions.Assistant.Configure` |
   | 20 | `POST /api/platform/scheduled-jobs/assistant.snapshot-retention/preview` | Administrar el calendario |
+
+**Antes de programarlos,** sin resolver al 26/12/2026:
+- cómo cuentan entre organizaciones. Entrar a cada una deja un evento, y acá no pueden escribir nada;
+- con qué permiso. El [inventario](../../almacenamiento/10-almacenamiento-hibrido/inventario.md) dice el de la tarea, y esta tabla, el de Configuración;
+- la ruta del job 1 y la de las bajas, que no están.
 
 ### Retención del Outbox y simulador de impacto
 
@@ -138,7 +146,7 @@ Si reducir la gracia invalida recordatorios, señalar cuáles y bloquear el guar
 
 Para recordatorios, exigir destinos verificados y habilitados. WhatsApp requiere módulo activo y plantilla disponible. Usar la alternativa solo ante indisponibilidad del principal, nunca tras aceptación o resultado incierto. Con todos los canales, procesar cada destino una vez. Registrar omisiones sin depender de la campana tras revocar sesiones.
 
-El [Centro de avisos](../../notificaciones/plan-maestro.md) gestiona plantillas, textos, variables, traducciones es/en, historial, estado de entrega y la alerta interna opcional configurable ante errores de eliminación. Reutilizar la política y programación de E10. Mantener fuera de la pantalla las reservas y reintentos técnicos, el adelanto de bajas aceptadas y la desactivación de garantías.
+El [Centro de avisos](../../notificaciones/plan.md) gestiona plantillas, textos, variables, traducciones es/en, historial, estado de entrega y la alerta interna opcional configurable ante errores de eliminación. Reutilizar la política y programación de E10. Mantener fuera de la pantalla las reservas y reintentos técnicos, el adelanto de bajas aceptadas y la desactivación de garantías.
 
 **Simulador antes de guardar.** «Ver simulación» usa el borrador, fecha y hora ficticias, zona, origen, estado y métodos ficticios. Compartir con producción el cálculo y la selección de destinos. Mostrar una cronología con fecha local, evento, canal y motivo de omisión. Distinguir vencimiento de confirmación tras el cierre. Sin cuentas reales, escrituras, encolado ni envíos. Advertir que solo afecta solicitudes nuevas.
 

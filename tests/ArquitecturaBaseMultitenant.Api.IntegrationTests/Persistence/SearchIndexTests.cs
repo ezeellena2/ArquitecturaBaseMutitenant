@@ -72,6 +72,8 @@ public sealed class SearchIndexTests(ApiFactory factory)
             new("tenant", "FormPersonDataDefinitions", "Name"),
             new("tenant", "FormPersonDataDefinitions", "Key"),
             new("tenant", "FormDocuments", "SearchText"),
+            // E26: las opciones de carpetas buscan por su nombre y por el de la que las contiene.
+            new("tenant", "FormFolders", "Name"),
         ],
         // E15 (B6): las opciones de catálogo de «Filtros» se buscan por su última etiqueta sellada, una proyección agrupada por
         // opción sobre las filas de una sola pregunta, que ya acota (TenantId, FieldId, ChoiceId). Un índice trigram sobre

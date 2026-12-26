@@ -5,9 +5,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 
 public interface IAssistantSnapshotRetentionRepository
 {
-    Task<IReadOnlyList<AssistantSnapshotRetentionCandidate>> ListExpiredAsync(DateTime nowUtc, CancellationToken ct,
+    Task<IReadOnlyList<AssistantSnapshotRetentionCandidate>> ListExpiredAsync(DateTime nowUtc, int limit, CancellationToken ct,
         AssistantSnapshotRetentionCandidate? after = null);
-    Task<AssistantSnapshotCleanupRow> LockExpiredAsync(AssistantSnapshotRetentionCandidate candidate, DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// Vacía de una vez las copias vencidas del alcance activo y quita sus índices, sin leer su contenido. Saltea las que otro tiene
+    /// tomadas. Un documento ocupado hace fallar el lote entero. Devuelve cuántas quedaron resueltas.
+    /// </summary>
+    Task<int> PurgeExpiredAsync(IReadOnlyCollection<Guid> operationIds, DateTime nowUtc, CancellationToken ct);
     Task RemoveIndicesAsync(IReadOnlyList<Guid> operationIds, CancellationToken ct);
     Task<IReadOnlyList<AssistantDurableOperationBase>> LockAccountOperationsAsync(Guid userId, CancellationToken ct);
     void RemoveOperation(AssistantDurableOperationBase operation);

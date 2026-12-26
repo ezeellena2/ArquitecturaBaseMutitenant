@@ -137,6 +137,32 @@ Estos casos prueban que un formulario se carga una sola vez, con la versión pub
 |---|---|---|
 | Usá una plantilla con un catálogo, cambiá una opción del catálogo creado y volvé a abrir la plantilla. | La plantilla sigue como estaba. | El cambio en tu catálogo no toca la plantilla de la biblioteca. |
 
+## Carpetas
+
+### Carpetas según el permiso
+
+[Carpetas](/manual/formularios/carpetas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con **Diseño**, creá «Compras» con «Pedido de repuestos» publicado y «Archivo» sin nada. Entrá con **Carga** y con **Aprobación**. | **Carga** ve «Compras» y el nombre abre la carga. **Aprobación** abre sus respuestas. | Ninguna de las dos ve «Archivo», el **⋮** ni **Nueva carpeta**. La organización B no ve ninguna carpeta. |
+
+### Dos personas ordenan lo mismo
+
+[Carpetas](/manual/formularios/carpetas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Abrí **Carpetas…** de «Pedido de repuestos» en dos sesiones. Sumá «Ventas» en una y guardá. En la otra sumá «Archivo» y guardá. | La segunda avisa que cambió. **Volver a leer** muestra «Ventas» tildada y conserva «Archivo». Al guardar quedan las dos. | No se pierde lo que guardó la primera ni lo que marcó la segunda. |
+
+### Borrar una carpeta que cambió
+
+[Carpetas](/manual/formularios/carpetas)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Abrí **Borrar** en «Compras» y dejalo abierto. Desde otra sesión, sumale una subcarpeta con un formulario. Volvé y confirmá. | Avisa que cambió y pide volver a leer. Con los números nuevos, se borra. | No se borra con los números viejos. Los formularios y sus respuestas siguen en **Formularios**. |
+
 ## Documentos y sugerencias
 
 ### Planilla con una fila de total

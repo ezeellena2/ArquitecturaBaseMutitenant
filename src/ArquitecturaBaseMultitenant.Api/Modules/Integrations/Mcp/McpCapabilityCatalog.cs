@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -17,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 /// <summary>Proyecta el catálogo vivo a los nombres y esquemas del protocolo MCP.</summary>
 internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> reads, ReportQueryPolicy reports,
     IntegrationCapabilityCaller caller, ICapabilityReadOnlyScope readOnly, IEnumerable<IAssistantActionSource> actions,
-    IEnumerable<IMcpActionWriter> writers)
+    IEnumerable<IMcpActionWriter> writers, IHelpArticleReader help)
 {
     public async Task<IReadOnlyList<McpCapability>> ListAsync(CancellationToken ct, string? toolName = null)
     {
@@ -76,11 +77,20 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 }, Action: new McpAction(source, action)));
             }
 
-        if ((toolName is null or McpFeedbackTool.Name)
-            && await organization.CanInvokeAsync(Access.Business, [], null, null, ct))
-            list.Add(new McpCapability(McpFeedbackTool.Describe()));
+        await AddBuiltInToolsAsync(list, toolName, organization, ct);
 
         return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
+    }
+
+    private async Task AddBuiltInToolsAsync(List<McpCapability> list, string? toolName,
+        ICapabilityCaller organization, CancellationToken ct)
+    {
+        if (toolName is not (null or McpFeedbackTool.Name or McpHelpTool.Name)
+            || !await organization.CanInvokeAsync(Access.Business, [], null, null, ct)) return;
+        if (toolName is null or McpFeedbackTool.Name) list.Add(new McpCapability(McpFeedbackTool.Describe()));
+        // Los artículos vienen con un módulo que puede no estar instalado: sin ninguno para la organización, no hay qué consultar.
+        if (toolName is null or McpHelpTool.Name && help.Catalog.Any(article => article.Accesses.Contains(Access.Business)))
+            list.Add(new McpCapability(McpHelpTool.Describe()));
     }
 
     private static string ReportDescription(ReportDatasetDefinition report)

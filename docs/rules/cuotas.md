@@ -1,6 +1,19 @@
-# Cuotas: límites de pedidos compartidos entre réplicas
+# Límites de uso
 
 **Regla:** las rutas de `/api` cuentan en las **cuotas generales compartidas** que les corresponden. El perfil específico se suma en `/api` y también puede aplicarse fuera, por ejemplo en `/mcp`. Los perfiles de `RateLimitProfile` se configuran en Plataforma con versión y motivo. Un rechazo devuelve 429 con `retryAfter` y `Retry-After`. El código por defecto es `Security.RateLimit.Exceeded` y una ruta puede conservar el suyo.
+
+**Qué pasa con un pedido a `/api` según los límites:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] --> B["Se cuentan la IP, la persona y el límite de la ruta"]
+  B -->|"Alguno está lleno"| R["Responde 429 y dice cuánto esperar"]
+  B -->|"Hay lugar"| C["Se comprueba la organización y la membresía"]
+  C -->|"No tiene organización"| E
+  C -->|"Tiene organización"| D["¿Queda lugar en el cupo de la organización?"]
+  D -->|"No"| R
+  D -->|"Sí"| E["El pedido sigue"]
+```
 
 ## Cómo se hace
 1. **Perfiles generales.** `RateLimitMiddleware` corre después de autenticar, en dos tramos: la IP y la identidad firmada antes de resolver la organización o el sitio público, y la organización después de validar la membresía, así un ex-miembro no gasta la cuota de su ex-organización. Cuenta:
@@ -29,7 +42,7 @@
 | Consultas a Meta de Formularios | `Forms:MetaCalls:PerOrganizationPerMinute`, en la base | [Formularios](../features/formularios.md) |
 
 - `IWindowQuotaCounter` admite todos los cubos o rechaza el lote en la unidad de trabajo que guarda el pedido; si el pedido vence antes de llegar al proveedor, devuelve la reserva en una sola transacción. Las ventanas civiles salen de `WindowQuotaWindowResolver`, con la zona vigente al reservar.
-- **En `IWindowQuotaCounter`, cambiar la zona de la organización no habilita más pedidos que el cupo:** cada reserva suma a su cubo lo gastado por el mismo sujeto en los otros días civiles que todavía no terminaron, con un turno por sujeto para dos copias que vean zonas distintas. El cubo se identifica por la fecha: si la zona nueva está más atrás, lo gastado con la fecha adelantada cuenta también cuando esa fecha empieza ahí. `WindowQuotaCounterIntegrationTests` prueba los dos sentidos. Después de un cambio de zona, una relectura sin cupo puede esperar hasta el fin del día nuevo aunque el lugar se libere antes. El cupo diario de IA no usa este contador: al cambiar la zona abre otro día con el cupo entero ([pendiente](../plans/trabajos-de-fondo/10-tareas-de-plataforma/job-07-limpieza-de-contadores-vencidos.md)).
+- **En `IWindowQuotaCounter`, cambiar la zona de la organización no habilita más pedidos que el cupo:** cada reserva suma a su cubo lo gastado por el mismo sujeto en los otros días civiles que todavía no terminaron, con un turno por sujeto para dos copias que vean zonas distintas. El cubo se identifica por la fecha: si la zona nueva está más atrás, lo gastado con la fecha adelantada cuenta también cuando esa fecha empieza ahí. `WindowQuotaCounterIntegrationTests` prueba los dos sentidos. Después de un cambio de zona, una relectura sin cupo puede esperar hasta el fin del día nuevo aunque el lugar se libere antes. El cupo diario de IA no usa este contador, pero cumple la misma regla con sus propias filas (`AssistantQuotaDayResolver.Tally`, probado en `AssistantFinanceTests`).
 
 ## Prohibido
 | Qué | Por qué | Lo frena |

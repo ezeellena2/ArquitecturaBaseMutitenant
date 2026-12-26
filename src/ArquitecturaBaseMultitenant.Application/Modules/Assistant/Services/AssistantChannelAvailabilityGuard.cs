@@ -32,9 +32,11 @@ internal sealed class AssistantChannelAvailabilityGuard(AssistantChannelContextR
         if (place is null) return null;
         var model = await models.ResolveAsync(ct);
         if (model.IsFailure) return null;
-        var day = days.Of(tenant.RequiredTenantId, clock.GetUtcNow().UtcDateTime, place.TimeZoneId);
-        var usage = await finance.FindDailyQuotaAsync(userId, day.OrganizationId, model.Value.Binding.Mode, day.Day, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var day = days.Of(tenant.RequiredTenantId, nowUtc, place.TimeZoneId);
+        var usage = days.Tally(day, await finance.ListDailyQuotaAsync(userId, day.OrganizationId, model.Value.Binding.Mode, day.Day, nowUtc, ct),
+            model.Value.DailyLimit, nowUtc);
         var monthly = await limits.CheckChannelMonthAsync(model.Value, day.TimeZoneId, true, ct);
-        return new(usage.ConsumedQueries + usage.ReservedQueries, model.Value.DailyLimit, day.ResetAtUtc, day.TimeZoneId, monthly.IsFailure);
+        return new(usage.ConsumedQueries + usage.ReservedQueries, model.Value.DailyLimit, usage.ResetAtUtc, day.TimeZoneId, monthly.IsFailure);
     }
 }
