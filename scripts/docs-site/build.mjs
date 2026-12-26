@@ -16,11 +16,12 @@ const explicitPages = tabs.flatMap(t => [t.home, ...(t.start ?? []), ...(t.group
 // Las carpetas de docs/ que van a la web. Lo demás (planes, revisiones, backlog, contratos) es material de trabajo: sus links
 // apuntan a GitHub.
 const publishedDirs = new Set([...explicitPages.map(p => path.posix.dirname(p.path)), ...tabs.flatMap(t => t.dir ?? [])]);
-// El color de un dibujo (mermaid) es el de su pestaña: fondo, borde y texto. En la página se escribe solo el dibujo.
+// El color de un dibujo (mermaid) es el de su pestaña: fondo, borde y texto. Las cajas van angostas y juntas, para que se lea en el
+// celular. En la página se escribe solo el dibujo.
 const drawingOf = new Map(tabs.flatMap(t => [t.home, ...(t.start ?? []), ...(t.groups ?? []).flatMap(g => docsOf(g.pages))].map(p => [p.path, t.drawing])));
 const drawingTheme = key => {
   const [fill, line, text] = drawingOf.get(key) ?? tabs.find(t => key.startsWith(`${t.dir}/`))?.drawing ?? tabs[0].drawing;
-  return `%%{init: {'theme':'base','themeVariables':{'primaryColor':'${fill}','primaryBorderColor':'${line}','primaryTextColor':'${text}','lineColor':'${line}','fontSize':'15px'}}}%%`;
+  return `%%{init: {'theme':'base','themeVariables':{'primaryColor':'${fill}','primaryBorderColor':'${line}','primaryTextColor':'${text}','lineColor':'${line}','edgeLabelBackground':'${fill}','fontSize':'15px'},'flowchart':{'nodeSpacing':24,'rankSpacing':34,'padding':9,'wrappingWidth':150}}}%%`;
 };
 // Cómo se presenta cada página: nombre corto, ícono y la línea de abajo del título.
 const lookOf = new Map([
