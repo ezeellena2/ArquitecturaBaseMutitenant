@@ -49,12 +49,11 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         using var logFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
         var job = new RetentionJob(services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<TenantJobRunner>(),
             logFactory.CreateLogger<RetentionJob>());
-        await using var scope = services.CreateAsyncScope();
-        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
-        Assert.Equal(1, await job.PurgeOrganizationAsync(scope.ServiceProvider, Ct));
+        var clock = services.GetRequiredService<TimeProvider>();
+        Assert.Equal(1, await job.PurgeOrganizationsAsync([organizationId], clock, Ct));
         Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning && entry.Text.Contains("WhatsApp retention partial", StringComparison.Ordinal));
         await locks.CommitAsync(Ct);
-        Assert.Equal(100, await job.PurgeOrganizationAsync(scope.ServiceProvider, Ct));
+        Assert.Equal(100, await job.PurgeOrganizationsAsync([organizationId], clock, Ct));
     }
 
     [Fact]
