@@ -66,10 +66,8 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
     public async Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        var conversations = await db.Set<AssistantConversation>().Where(row => row.OwnerUserId == userId && row.TenantId == tenantId).ToArrayAsync(ct);
-        var released = false;
-        foreach (var row in conversations) released |= await AssistantFileCleanupWriter.StageAsync(db, userId, row.Id, false, nowUtc, ct);
-        db.RemoveRange(conversations);
+        var released = await AssistantFileCleanupWriter.StageAsync(db, userId, conversationId: null, false, nowUtc, ct);
+        db.RemoveRange(await db.Set<AssistantConversation>().Where(row => row.OwnerUserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
         db.RemoveRange(await db.Set<AssistantUsageFact>().Where(row => row.UserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
         db.RemoveRange(await db.Set<AssistantOwnKeyDailyQuota>().Where(row => row.UserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
         return released;
@@ -77,10 +75,8 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
     public async Task<bool> RemoveGlobalContentAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        var conversations = await db.Set<PlatformAssistantConversation>().Where(row => row.OwnerUserId == userId).ToArrayAsync(ct);
-        var released = false;
-        foreach (var row in conversations) released |= await AssistantFileCleanupWriter.StageAsync(db, userId, row.Id, true, nowUtc, ct);
-        db.RemoveRange(conversations);
+        var released = await AssistantFileCleanupWriter.StageAsync(db, userId, conversationId: null, true, nowUtc, ct);
+        db.RemoveRange(await db.Set<PlatformAssistantConversation>().Where(row => row.OwnerUserId == userId).ToArrayAsync(ct));
         db.RemoveRange(await db.Set<AssistantNoticeAcceptance>().Where(row => row.OwnerUserId == userId).ToArrayAsync(ct));
         db.RemoveRange(await db.Set<AssistantPlatformKeyDailyQuota>().Where(row => row.UserId == userId).ToArrayAsync(ct));
         return released;

@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
 /// Un adjunto ligado a un mensaje no impide borrar ni vencer su conversación, y su archivo sale del almacén apenas se borra, sin esperar a la
-/// limpieza diaria.
+/// limpieza diaria. Sus grabaciones también, y lo de otra conversación de la misma persona no se toca.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
@@ -35,11 +35,13 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         var expired = await AssistantTestData.ConversationAsync(factory, tenant, owner.UserId, Access.Business);
         var cutoff = Now().AddDays(-30);
         string[] files = [await LinkAsync(tenant, deleted.Id, expiresAtUtc: null), await LinkAsync(tenant, expired.Id, cutoff)];
+        string[] recordings = [await RecordAsync(tenant, deleted), await RecordAsync(tenant, expired)];
 
         using var response = await client.DeleteAsync($"/api/organization/assistant/conversations/{deleted.Id}?version={deleted.Version}", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[0]);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[0], recordings[0]);
+        Assert.All([files[1], recordings[1]], key => Assert.True(AssistantReleasedFiles.IsStored(factory.Services, key)));
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
@@ -51,7 +53,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         Assert.False(await db.Set<AssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<AssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<AssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
-        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[1]);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[1], recordings[1]);
     }
 
     [Fact]
@@ -70,6 +72,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         await AssistantReleasedFiles.AssertGoneAsync(factory.Services, deletedFile);
+        Assert.True(AssistantReleasedFiles.IsStored(factory.Services, expiredFile));
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         var candidate = Assert.Single(await services.GetRequiredService<IAssistantRetentionRepository>().ListExpiredAsync(cutoff, null, Ct),
@@ -113,6 +116,21 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
                 db.Entry(row).Property(row => row.CreatedAtUtc).CurrentValue = cutoff.AddDays(-1);
             }
             return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        return file;
+    }
+
+    private async Task<string> RecordAsync(Guid tenant, AssistantConversation conversation)
+    {
+        var file = await AssistantReleasedFiles.StoreAsync(factory.Services);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().AddRange(
+                AssistantReleasedFiles.Recording(file, conversation.OwnerUserId, Now(), conversation.Id));
+            return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         return file;
     }

@@ -92,9 +92,7 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
         var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
             NullLogger<WhatsAppMessageRetentionJob>.Instance);
-        var cleared = 0;
-        await runner.RunAsync([tenant], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
-        Assert.True(cleared > 0);
+        Assert.True(await worker.PurgeOrganizationsAsync([tenant], host.Services.GetRequiredService<TimeProvider>(), Ct) > 0);
         Assert.Equal(new string?[] { null }, await TextsAsync(host, tenant, expired.Id));
         Assert.Equal(new string?[] { kept.Mark }, await TextsAsync(host, tenant, kept.Id));
         Assert.Equal(rows, await CountAsync(host, tenant));

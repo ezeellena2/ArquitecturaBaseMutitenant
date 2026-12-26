@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **17 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
+Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **15 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
 
 ## 1. Qué estamos contando
 
@@ -11,7 +11,7 @@ Un **job** es una tarea, por ejemplo eliminar invitaciones antiguas. Un **worker
 | [Hangfire](hangfire.md) | El calendario compartido dispara limpiezas, avisos y recuperaciones. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
 | [RabbitMQ](rabbitmq.md) | La transacción guarda un evento y avisa al publicador por PostgreSQL. El broker distribuye las entregas. | Cada réplica escucha sus colas habilitadas. Una sola publica por origen. Las demás esperan el bloqueo de PostgreSQL para tomar el relevo. |
 
-El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 30 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
+El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 34 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
 
 Cada suscripción habilitada abre una conexión AMQP. La copia que publica abre otra al enviar. Las suscripciones comparten un único pool de recepción de PostgreSQL por copia. Para registrar y ejecutar encargos se consulta la ruta, se reservan los efectos y se guardan los resultados. El costo varía según el tipo de mensaje, los lotes y los reintentos. Un aviso de recuperación puede llegar cuando el trabajo ya terminó.
 

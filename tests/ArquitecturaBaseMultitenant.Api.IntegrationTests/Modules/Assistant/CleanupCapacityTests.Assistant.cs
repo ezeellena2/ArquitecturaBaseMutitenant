@@ -1,5 +1,7 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -63,8 +65,8 @@ public sealed partial class CleanupCapacityTests
         }, organizations: 2_000);
 
     /// <summary>
-    /// Quien hizo cincuenta consultas por día, el tope de fábrica, durante dos años y en una sola organización, y guardó mil quinientas
-    /// conversaciones con un archivo cada una.
+    /// Quien hizo cincuenta consultas por día, el tope de fábrica, durante dos años y en una sola organización, todas hablando, y guardó mil
+    /// quinientas conversaciones con un archivo cada una.
     /// </summary>
     [Fact(Explicit = true)]
     public async Task An_account_with_years_of_questions_is_deleted_within_one_notice()
@@ -111,7 +113,18 @@ public sealed partial class CleanupCapacityTests
             ("Id", World.CopyId("AssistantConversations")));
         await world.CopyAsync("tenant", "AssistantAttachments", attachment.Id, Conversations, ("TenantId", FirstOrganization),
             ("ConversationId", World.CopyId("AssistantConversations")), ("StorageKey", "'medicion-' || n"));
+        await AddRecordingsAsync();
 
-        await MeasureDeletionAsync(world, userId, $"{Questions:N0} questions and {Conversations:N0} files in one organization");
+        await MeasureDeletionAsync(world, userId, $"{Questions:N0} spoken questions and {Conversations:N0} files in one organization");
+
+        async Task AddRecordingsAsync()
+        {
+            var recording = AssistantReleasedFiles.Recording("grabacion-0", userId, createdAtUtc, conversation.Id);
+            await world.SaveAsync(recording);
+            await world.CopyAsync("tenant", "StoredFiles", recording.OfType<StoredFile>().Single().Id, Questions, ("TenantId", FirstOrganization),
+                ("StorageKey", "'grabacion-' || n"));
+            await world.CopyAsync("tenant", "AssistantAudios", recording.OfType<AssistantAudio>().Single().Id, Questions, ("TenantId", FirstOrganization),
+                ("RequestId", "gen_random_uuid()"), ("FileId", World.CopyId("StoredFiles")));
+        }
     }
 }

@@ -516,8 +516,8 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         return closed;
     }
 
-    private Task PurgeAsync(Guid tenantId) => factory.Services.GetRequiredService<TenantJobRunner>().RunAsync([tenantId],
-        ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).PurgeOrganizationAsync, Ct);
+    private Task PurgeAsync(Guid tenantId) =>
+        ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).PurgeAsync([tenantId], Ct);
 
     /// <summary>Las vencidas de la organización, de a una como el trabajo, y cuántas borró esta purga.</summary>
     private static async Task<int> PurgeExpiredAsync(IServiceProvider services, Guid tenantId)

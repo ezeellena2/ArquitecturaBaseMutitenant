@@ -171,7 +171,7 @@ internal sealed class AssistantRetentionJob(
     private static async Task<Guid?> PurgeUnboundAudioAsync(IAssistantAudioRepository audio, IAssistantRetentionService service,
         DateTime beforeUtc, Guid? after, AssistantRetentionProgress progress, CancellationToken ct)
     {
-        var rows = await audio.ListForCleanupAsync(null, null, beforeUtc, after, ct);
+        var rows = await audio.ListUnboundAsync(beforeUtc, after, ct);
         foreach (var row in rows)
             await progress.TryAsync(() => service.PurgeUnboundAudioAsync(row.RequestId, beforeUtc, ct), ct);
 

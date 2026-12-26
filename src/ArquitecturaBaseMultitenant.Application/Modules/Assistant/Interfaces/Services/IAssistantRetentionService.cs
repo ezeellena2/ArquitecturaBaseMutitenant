@@ -13,7 +13,8 @@ public interface IAssistantRetentionService : IQueuedMessageConsumer<DeleteRelea
     Task<Result<int>> PurgeAsync(AssistantConversationRetentionRow candidate, DateTime cutoffUtc, CancellationToken ct);
     /// <summary>Si en el alcance activo quedan archivos soltados sin borrar, vuelve a pedirlo.</summary>
     Task<Result> RequestReleasedFilesAsync(CancellationToken ct);
-    /// <summary>Borra un adjunto que quedó sin mensaje y deja su archivo en la limpieza; 0 si un mensaje lo ató o ya no está.</summary>
+    /// <summary>Borra una grabación que nadie usó en una consulta y suelta su archivo; 0 si una consulta la tomó o ya no está.</summary>
     Task<Result<int>> PurgeUnboundAudioAsync(Guid requestId, DateTime beforeUtc, CancellationToken ct);
+    /// <summary>Borra un adjunto que quedó sin mensaje y deja su archivo en la limpieza; 0 si un mensaje lo ató o ya no está.</summary>
     Task<Result<int>> PurgeUnboundAttachmentAsync(AssistantUnboundAttachmentRetentionRow candidate, CancellationToken ct);
 }
