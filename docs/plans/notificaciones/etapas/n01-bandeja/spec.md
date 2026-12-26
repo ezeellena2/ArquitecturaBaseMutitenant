@@ -1,168 +1,163 @@
-# N1 · Bandeja e historial del núcleo (spec)
+# N1 · Historial de avisos (spec)
 
-_Consolidación · 2026-12-20 · Clave `n1-bandeja`_
+**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+Es la primera entrega que ve una persona. Suma el historial a la campana que ya existe.
 
 ## Qué leer
 
-1. [N0 · Preparación, identidad y contratos de extensión](../n00-cimientos/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [multitenancy](../../../../rules/multitenancy.md), [datos-personales](../../../../rules/datos-personales.md), [paginado-y-busqueda](../../../../rules/paginado-y-busqueda.md), [permisos](../../../../rules/permisos.md), [cache](../../../../rules/cache.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Services/Notifications/NotificationService.cs`, `Application/Services/Invitations/InvitationIssuer.cs`, `src/layouts/notifications/NotificationsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N1 y a las funciones ya disponibles.
+1. **Antes:** [N0](../n00-cimientos/spec.md) y [cómo declara un área lo suyo](../../../inteligencia-artificial/README.md) (base común de IA).
+2. **Código:** `NotificationService`, `INotificationSource`, `FormApprovalService.DecideAsync`, `FormApprovalsNotificationSource`, `OrganizationAuditReader` con `CursorCodec`, `NotificationReadCleanupJob` y, en el front, `layouts/notifications/` y `AuditPage` con `useCursorList`.
+3. **Fichas:** [guardado](../../../../rules/guardado.md), [paginado-y-busqueda](../../../../rules/paginado-y-busqueda.md), [multitenancy](../../../../rules/multitenancy.md), [datos-personales](../../../../rules/datos-personales.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md) y [textos-y-traducciones](../../../../rules/textos-y-traducciones.md).
+4. **Decisiones:** NOT-003, 004, 006, 017 a 019, 027, 029, 038 y 039, en [decisiones](../../spec-parte-decisiones.md).
 
 ## Qué se construye
 
-Separar atención, historia y lectura. Conservar la experiencia de Plataforma y permitir guardar una decisión más antigua que el resumen.
+**Hoy.** La campana calcula hasta 50 avisos cada vez que se abre. Muestra lo que está esperando a alguien, y cuando se resuelve desaparece. Nada queda guardado: Lucía carga la solicitud S-082, se la aprueban y no se entera por la app.
 
-Una persona que vuelve a la misma organización conserva su cuenta y comienza otro período de avisos.
+**Con N1:**
 
-**Condición de seguridad.** La fila Member y JoinedAtUtc permanecen al volver. Capturar MembershipPeriodId desde la autoridad de membresía, nunca del cliente. Cerrar el período previo antes de abrir otro. Suspender oculta, la baja termina. Revalidar al abrir y al entregar.
+1. **Avisos tiene dos partes.** *Atención*, lo que te espera, igual que hoy. *Novedades*, lo que ya pasó, guardado.
+2. **La primera novedad** es la decisión sobre una solicitud tuya: «Se aprobó tu solicitud S-082» o «Se rechazó…». Una por decisión, a quien la cargó. Si la decidiste vos, no.
+3. **En la campana** van primero los pendientes y después las novedades, hasta 50. Abajo, «Ver avisos». La 51 sigue en el historial.
+4. **En Novedades** se busca, se filtra por sin leer y por guardados, y se guarda o se quita de guardados. Abrir una la marca leída, en la campana y en el historial.
+5. **Dura 90 días.** Guardar no la extiende, y la pantalla lo dice.
+6. **Quien se fue y volvió** ve solo lo que pasó desde que volvió.
+7. **Si algo no se pudo leer,** la campana y la pantalla dicen «Información parcial», con «Reintentar». Nunca «No hay avisos».
+
+**Qué se guarda de cada una:** el tipo, el número visible, el nombre del formulario y la fecha. Nunca el motivo, quién decidió ni las respuestas. Al leer se vuelve a mirar si esa persona todavía puede abrir su solicitud: sin permiso, o con Formularios apagado, la novedad no aparece ni se cuenta.
+
+**Lo que se agrega después sin tocar esto:** cada área suma una novedad con una línea en su transición y su texto. Ya están dibujadas «Se corrigió la rendición R-016» y «Te sumaste a Delta Centro». Módulos deja [ocho hechos](../../../modulos-y-suscripciones/spec-parte-invariantes.md) listos para tomar.
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-01C](#aceptación-de-contrato) · F1–F3.** 01–03. Desde V2G y D65–68, separar lectura, guardado y retorno al origen. Conservar grupo y filtros al volver. Para Formularios usar G086 y los pares V4D-Campana y LC3-V4D-Campana. El dato retirado o ajeno desaparece sin revelar asunto ni convertir la lectura en decisión. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+| Tablero | Qué muestra |
+|---|---|
+| `NT1-Avisos` · `M-NT1-Avisos` | lo que se programa: la lista compacta aprobada, con el menú de hoy y solo lo que existe en N1. **Falta que la apruebe Ezequiel** |
+| `V3B-Bandeja` · `M-V3B-Bandeja` | las demás situaciones, aprobadas: parcial, sin coincidencias, sin conexión, aviso abierto y vista de la campana |
+| `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12 |
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Campana`, `NA-Forms`, `NA-Baja`, `NA-Cuenta`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. E10 conserva la política de baja y la fecha de la cuenta.
-
-**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 01–03 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Bandeja`, `V3B-Preferencias`, `V3B-Abrir` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n01-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n01-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 01–03 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Bandeja` / `M-NT-Bandeja` · `NT-Preferencias` / `M-NT-Preferencias` · `NT-Abrir` / `M-NT-Abrir`.
-
-| Escena | Entrada, campos y acción | Estado alternativo y móvil |
-|---|---|---|
-| `NT-Bandeja` | Campana → Avisos. Mostrar el acceso y dos secciones del área, Atención con grupos por origen y Novedades por cursor. Buscador, área, estado, tipo y Guardados en Más filtros. Fecha, origen, asunto, lectura y acción en celdas distintas. Abrir y volver conserva posición. | S-082 sale del resumen, sigue localizable y se puede guardar. En teléfono mostrar asunto, fecha y menú de fila. Ante 404 retirar la fila. Una fuente caída muestra cobertura parcial y reintento sin borrar el resto. |
-| `NT-Preferencias` | Desde Avisos, indicar si se incluyen novedades opcionales en la campana y mostrar ejemplo del resultado. Guardar con versión, descartar o volver. Distinguir el perfil activo. | Alternar en Personal no modifica Delta. En móvil la explicación precede al control. Conflicto ofrece «Ver lo nuevo» y mantiene el valor aún no aplicado. |
-| `NT-Abrir` | Desde un vínculo interno pasar por la resolución de acceso existente. Mantener la referencia opaca, pedir ingreso o cambio explícito antes de resolver detalle. | Probar desde Bosque un vínculo de Delta en teléfono. Cancelar devuelve a la sesión anterior. Vencido, inexistente y ajeno muestran la misma salida segura. Nunca mostrar el asunto antes de autorizar. |
-
-### Navegación propuesta
-
-| Referencia | Ruta o anfitrión | Componente de la tarea |
-|---|---|---|
-| `NT-Bandeja` | `/avisos` | `F1` · `NotificationHistory.tsx` |
-| `NT-Preferencias` | `/avisos/preferencias` | `F2` · `NoticePreferences.tsx` |
-| `NT-Abrir` | `/avisos/abrir/{ref}` | `F3` · `NoticeReturn.tsx` |
-
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
+En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, con los módulos de todos los días. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan. El detalle de cada pareja, en [diseño](../../diseno.md).
 
 ## Contrato
 
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
+| Método y ruta | Acceso | Entra | Sale |
+|---|---|---|---|
+| `GET /api/notifications` | Personal, Empresa y Plataforma | — | la lista de hoy. Cada aviso suma `text`, en el idioma de quien mira, y `group`: `Attention` o `News`. La respuesta suma `partial` |
+| `POST /api/notifications/{id}/read` | los tres | — | 204, como hoy. Si el aviso es una novedad, marca la guardada |
+| `GET /api/notifications/entries` | Empresa | `after?`, `limit?`, `search?`, `state?` (`Unread`, `Saved`) | `items`, `nextCursor`, `hasMore` y `partial`. Cada una: `id`, `kind`, `text`, `occurredAtUtc`, `read`, `saved`, `link` y `expiresAtUtc` |
+| `PUT` y `DELETE /api/notifications/entries/{id}/saved` | Empresa | — | 204, también si ya estaba así |
 
-| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
-|---|---|---|---|---|
-| `GET /api/notifications` | C/B/P · `propio+Platform` | — | 200 lista actual + partial opcional | `GET` |
-| `POST /api/notifications/{id}/read` | C/B/P · `propio+Platform` | — | 204 incluso si ya no está | `H` |
-| `GET /api/notifications/entries` | C/B · `propio` | `after?, search?, area?, state?, kind?, saved?` | 200 cursor de Entry | `GET` |
-| `GET /api/notifications/entries/{id}` | C/B · `propio` | — | 200 Entry con destino autorizado | `GET` |
-| `GET /api/notifications/links/{ref}` | C/B · `propio` | — | 200 entryId y acción registrada | `GET` |
-| `PUT /api/notifications/entries/{id}/read` | C/B · `propio` | — | 204 | `H` |
-| `PUT /api/notifications/entries/{id}/saved` | C/B · `propio` | — | 204 | `H` |
-| `DELETE /api/notifications/entries/{id}/saved` | C/B · `propio` | — | 204 | `H` |
-| `GET /api/me/notifications/preferences` | C · `propio` | — | 200 showOptionalInBell,version | `GET` |
-| `GET /api/organization/me/notifications/preferences` | B · `propio` | — | 200 showOptionalInBell,version | `GET` |
-| `PUT /api/me/notifications/preferences` | C · `propio` | `showOptionalInBell, version` | 200 versión | `A personalnoticepreferences.edit@1` |
-| `PUT /api/organization/me/notifications/preferences` | B · `propio` | `showOptionalInBell, version` | 200 versión | `H` |
+- **Sin permiso propio:** es de la persona. Alcanza con ser miembro activo, aunque solo tenga roles en una empresa.
+- **Errores:** `Notifications.Entry.NotFound` (404: no existe, es de otro o es de otro período) y `Notifications.Entry.InvalidCursor` (400).
+- `text`, `group` y `partial` se suman: el front viejo los ignora y sigue armando el texto.
+- Personal y Plataforma no tienen historial todavía: ningún área les produce una novedad. Su campana gana `text` y `partial`.
 
-### Errores propios
+**Cómo suma una novedad un área.** Dentro de su transacción llama a `INoticeHistoryWriter.AddAsync` con el tipo, la cuenta, la referencia, el identificador del hecho y las dos etiquetas. El núcleo busca el miembro y su período, no escribe si no está vigente, guarda una sola por hecho y manda el aviso en vivo a esa cuenta. Para mostrarla, el área implementa `INoticeHistorySource`: qué tipos son suyos, cuáles puede ver todavía esa persona (de a lotes, nunca una por una), el enlace y el texto.
 
-- `Notifications.Entry.NotFound` · 404 por acceso, período o recurso ausente
-- `Notifications.Entry.InvalidCursor` · 400 si el orden o contexto cambió
-- `Notifications.Preference.Stale` · 409 para política incompatible.
-
-**Entry.** id, kind, params tipados, occurredAtUtc, read, saved, linkRef y expiresAtUtc. `search` solo abarca valores autorizados e indexables. La respuesta incluye nextCursor y partial. Resolver linkRef con la autoridad del origen después de seleccionar el acceso. Una alerta local de actualización nunca se persiste como una entrada laboral.
+**Lo parcial.** Hoy `NotificationService` atrapa la falla de una fuente y sigue, sin decirlo. Dentro de una consulta de la IA, que corre en una sola transacción, la primera falla de SQL hace fallar a todas las siguientes y la respuesta quedaría vacía. Desde N1 cualquier fuente que falle prende `partial`.
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+**Tabla `tenant.NoticeEntries`.**
 
-| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
-|---|---|---|---|
-| C | `MembershipPeriods` | `MemberId:g, PeriodId:g, StartedAtUtc:t, EndedAtUtc:t?, Generation:i` | Única abierta por miembro, conservar cierre hasta purgar trabajo referenciado |
-| P | `PersonalNoticeEntries` | `OwnerId:g, Kind:k, OriginId:g, OccurrenceId:g, OccurredAtUtc:t, ReadAtUtc:t?, SavedAtUtc:t?, ExpiresAtUtc:t` | Única propietario, tipo y ocurrencia. Cursor propietario, fecha e Id |
-| T | `MemberNoticeEntries` | `MemberId:g, MembershipPeriodId:g, Kind:k, OriginId:g, OccurrenceId:g, OccurredAtUtc:t, ReadAtUtc:t?, SavedAtUtc:t?, ExpiresAtUtc:t` | Única período, tipo y ocurrencia. Historial por período, fecha e Id. Índice parcial guardados |
-| P | `PersonalNoticePreferences` | `OwnerId:g, ShowOptionalInBell:b` | Única por titular, borrar con el espacio |
-| T | `MemberNoticePreferences` | `MembershipPeriodId:g, ShowOptionalInBell:b` | Única por período. No heredar en el reingreso |
+| Columna | Regla |
+|---|---|
+| `Id`, `TenantId` | la fila y su organización |
+| `MembershipPeriodId` | de N0. Sin clave foránea |
+| `Kind`, `OccurrenceId` | qué pasó y cuál. Única por período, tipo y hecho |
+| `OriginId`, `SubjectId` | el formulario y la respuesta |
+| `Label`, `SubjectLabel` | «Solicitud de compra» y «S-082». Es donde se busca |
+| `OccurredAtUtc`, `ExpiresAtUtc` | cuándo pasó y hasta cuándo se ve |
+| `ReadAtUtc`, `SavedAtUtc` | nulas al nacer |
 
-**Despliegue y reversión.** Partir de una copia anterior con un miembro activo. Abrir el período inicial una única vez, sin reconstruir decisiones privadas del pasado. Poner los lectores antes del primer evento nuevo. La reversión detiene la proyección y deja operativa la campana original.
+| Tema | Cómo |
+|---|---|
+| Índices | `(TenantId, MembershipPeriodId, OccurredAtUtc, Id)` para la lista; `(ExpiresAtUtc)` para la limpieza. La búsqueda va sobre las filas de una sola persona: se declara en `SearchIndexTests` |
+| Aislamiento | `ITenantOwned`, filtro y RLS. Además, siempre por el período de la sesión, que nunca viene del pedido |
+| Ubicación (H01) | operativa. Se anota en el inventario. No suma cruces: el miembro se pregunta aparte |
+| Datos personales | al terminar la membresía, un `IMembershipEndParticipant` borra las de ese período. La baja de la cuenta pasa por ahí. No van a la exportación personal: son datos de la organización |
+| Limpieza | vencidas, en `notifications.read-cleanup`, con una consulta previa que dice en qué organizaciones hay. Fila en `TableRetention.txt` |
+| Volumen | una fila por decisión. Con 1.000 por día, unas 90.000 vivas por organización y pocas por persona. La campana suma una consulta |
+| Período (N0) | la migración vuelve a repartir a quien falte y agrega la restricción «activo o suspendido ⇔ tiene período» |
 
-**Carga y aislamiento.** Filtrar por propietario antes del cursor y reautorizar por lotes. Acotar el trabajo aunque haya páginas enteras invisibles y devolver continuación sin revelar cuántas se descartaron.
+**El plazo.** Va como `NoticeEntry.RetentionDays = 90`, igual que la marca de leído de hoy. La [regla](../../../../despliegue/en-pantalla.md) pide que esté en pantalla. Es una excepción con fecha: pasa a Configuración de Plataforma, entre 30 y 365, cuando Módulos suelte esa tabla. Cada fila guarda su vencimiento, así que cambiarlo vale para las nuevas.
+
+**Dos versiones.** La copia vieja no escribe novedades: una decisión tomada ahí durante el despliegue no deja aviso. Se acepta. Volver atrás deja la tabla sin uso y la campana de siempre.
 
 ## Pasos
 
-1. Forms produce una novedad para el autor humano autorizado al confirmar aprobación o rechazo, una por decisión. Sin motivo privado. Una transacción revertida no deja entrada. El detalle lo vuelve a habilitar Forms. La referencia caduca si el caso se invalida. Una cuenta sin origen compatible ve la explicación de la vista vacía.
-
-2. La campana conserva un máximo de 50. Reservar primero los pendientes vivos visibles y completar con novedades recientes, deduplicar por clase e identidad y ordenar el resultado por fecha e ID. El indicador cuenta únicamente lo visible sin leer. Conservar el aviso local de actualización del front. Separar la marca global de aviso vivo del estado personal de una entrada. El cliente anterior que abre una entrada visible mediante la ruta antigua debe actualizar la misma marca.
-
-3. El historial usa cursor de fecha e ID. Guardar no extiende la vigencia ni concede visibilidad. La preferencia inicial permite incluir u ocultar novedades opcionales en el resumen, sin borrar el historial. Personal y Business independientes. Desde una señal SSE se invalidan las consultas del ámbito afectado. Una falla de una fuente deja indicador parcial sin nombrar orígenes ajenos.
-
-### Orden de implementación
-
-El [plan de N1](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Tenancy/Member.cs` y termina la parte específica en `Infrastructure/Persistence/Readers/NoticeHistoryReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
+Están en el [plan](plan.md#back). Los canales, antes que la tabla: «¿qué avisos tengo?» no necesita guardar nada.
 
 ## Acciones del asistente
 
-Propuesta de preferencia en NT-Preferencias por acceso, sin exponer datos de bandeja ni operaciones de sesión a credenciales. Leer y guardar son marcas del titular. Sin dataset de entradas personales.
+La matriz completa está en [canales](../../spec-parte-canales.md). De N1:
 
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
+| Lectura | Qué contesta | Por dónde |
+|---|---|---|
+| `my_notices@1` | la campana de quien pregunta, en los tres accesos. No marca leído | Asistente, ícono y WhatsApp del empleado |
+| `my_notice_history@1` | «¿me aprobaron la 82?». Busca también lo que ya salió de la campana | ídem, en Empresa |
+| `my_approvals@1` | «¿qué quedó sin aprobar?», para quien aprueba | ídem, con `formapprovals.decide` |
+| `form_submissions@1`, con el estado como dimensión | «¿cuántas quedaron sin aprobar?», para quien ve las respuestas | todos, también MCP |
+
+Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
 
 ## Aceptación de contrato
 
-### AV-01A · Campana y novedad 51
+### AV-01A · La 51 no se pierde
 
-Conservar la lectura rápida y su POST sin requisito nuevo de clave. El detalle paginado se consulta por cursor estable sujeto al acceso, filtros y período. Guardado, leído y resolución del objeto son estados independientes. SSE solo indica que corresponde releer.
+**Cambio.** Modificado
 
-**Prueba.** Crear 51 novedades, empatar las dos últimas por fecha, desconectar una pestaña y marcar una entrada desde el cliente anterior. Repetir el leído cuando ya salió de la lista.
+**Prueba.** Con 50 pendientes y dos novedades de la misma hora, abrir la campana y el historial en dos pestañas. Marcar una leída desde un front anterior. Cortar y recuperar los avisos en vivo.
 
-**Resultado exigido.** El POST devuelve 204. El cursor recupera la novedad desplazada una sola vez. Tras reconectar coinciden pestañas, sin duplicados, falsa resolución del pendiente ni inclusión de elementos revocados.
+**Resultado exigido.** La campana muestra 50 con los pendientes primero. El historial trae las dos, una sola vez. Las pestañas coinciden al reconectar. Leer no resuelve el pendiente.
 
-### AV-01B · Retorno autorizado
+### AV-01B · Solo lo mío y de ahora
 
-El vínculo opaco no contiene asunto, URL arbitraria ni autorización. Antes de resolver, pasar por ingreso y selección explícita de acceso ya existentes. En el contexto elegido, el resolvedor valida titular, período activo, vigencia, origen y permiso. Obtiene el ID de entrada y una acción interna registrada. El detalle reautoriza. Evitar registrar la referencia. Limpiar las consultas del acceso saliente.
+**Cambio.** Modificado
 
-**Prueba.** Abrir desde Bosque el vínculo de Delta. Cancelar, repetir, completar el cambio y después dar de baja y reinvitar al mismo miembro. Repetir desde una pestaña anterior y desde Personal.
+**Prueba.** Quitar a Lucía de Delta, volver a invitarla y abrir con su dirección una novedad de antes. Repetir desde otra organización, con otra cuenta, suspendida y con Formularios apagado.
 
-**Resultado exigido.** Al cancelar se vuelve sin detalle. Solo el período original autorizado resuelve la referencia. Vencida, ajena o anterior devuelven 404 con la misma salida segura. Sin sesión se requiere ingreso. Ningún período hereda caché, contadores o enlaces.
+**Resultado exigido.** 404 en todos, con la misma respuesta. No aparece, no suma en el número y no llega en vivo. Al reactivarla de una suspensión, vuelve a ver las suyas.
 
-### AV-01C · Historial y bajas protegidas
+### AV-01D · Una por decisión
 
-Proyectar solo hechos autorizados por E10. Separar lectura de una entrada, confirmación de recepción y cierre. El aviso de seguridad conserva sus destinos aun si se revocaron sesiones.
+**Cambio.** Agregado
 
-**Prueba y resultado exigido.** Cruzar una solicitud iniciada por Plataforma, cancelación y nueva solicitud con igual fecha. La referencia anterior queda inválida. Revocar el período laboral oculta la proyección y sus contadores sin generar envíos.
+**Prueba.** Decidir la misma solicitud desde dos copias a la vez. Hacer fallar el guardado después de escribir la novedad. Decidir una propia, una de un cliente y una de alguien que ya se fue.
 
-**Comprobación visual.** Abrir S-082 desde la campana, retirar el acceso y volver con foco seguro. Probar el historial protegido de baja sin sesión válida y sin exponer contactos. Los acuses de avisos puntuales se agregan en N4.
+**Resultado exigido.** Una novedad por decisión válida. Ninguna si se deshace, si la decidiste vos, si la cargó un cliente o si quien la cargó ya no está.
+
+### AV-01E · Nunca «no hay avisos» si algo falló
+
+**Cambio.** Agregado
+
+**Prueba.** Romper la consulta de la primera fuente y de una del medio. Mirar la campana, la pantalla y preguntar «¿qué avisos tengo?».
+
+**Resultado exigido.** Se ve lo que sí se pudo leer y se dice que falta. Con todo caído, «No pude leerlo ahora».
+
+### AV-01F · Las preguntas, por cada canal
+
+**Cambio.** Agregado
+
+**Prueba.** Las preguntas 1 a 5 de [canales](../../spec-parte-canales.md#preguntas-que-cierran-el-desarrollo), y otra vez sin el permiso.
+
+**Resultado exigido.** Los mismos datos en el Asistente y por WhatsApp. Por MCP, lo personal no figura y llamarlo contesta como algo que no existe.
 
 ## Qué verificar al arrancar
 
-N0 resuelve las parejas. Inventariar accesos, altas y reingresos, destino híbrido de cada tabla, cierre y baja, tarea de Forms y autorización actual de campana. Conservar la lista de 50 y la ruta antigua de leído.
+| Qué | Qué asume esta spec |
+|---|---|
+| Carpetas y K1 en `main` | tocan el menú, el marco y los avisos en vivo |
+| E1 y E2 de la base común de IA | traen `Exposure`, `Screen` y la pregunta por WhatsApp. Lo demás de N1 no las espera |
+| `my_notices` | la base la usa de ejemplo. La escribe quien llegue primero, con esta conducta |
 
 ## Decisiones tomadas
 
-Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia.
-
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-003, NOT-004, NOT-006, NOT-007, NOT-013, NOT-014, NOT-015, NOT-017, NOT-018, NOT-019, NOT-027, NOT-028, NOT-029, NOT-038, NOT-039.
+- Solo Empresa: es el único acceso donde hoy alguien produce una novedad. Personal suma su tabla cuando tenga la primera.
+- El texto lo arma el servidor, porque WhatsApp no tiene front. Los diez tipos de hoy pasan sus textos a los recursos de su área.
+- Las etiquetas se guardan al pasar el hecho: si después renombran el formulario, el historial conserva el nombre de entonces.
 
 ## Fuera de esta etapa
 
-Motores de reglas, entrega externa nueva e historia persistida de operadores.
-
-## Cómo se cierra
-
-Aprobar S-082 en otra copia, abrir el aviso 51, guardarlo y retirar el permiso. Probar rollback, lecturas simultáneas, ID de otra cuenta, fuente caída, reconexión SSE y reingreso con nueva membresía. Verificar que el cliente anterior no pierda avisos vivos.
-
-| Dado | Cuando | Entonces |
-|---|---|---|
-| Aprobación en una copia y rechazo en otra | Intentar decidir la misma tarea | Solo la transición válida produce entrada y el otro intento devuelve conflicto |
-| Resumen lleno de tareas vigentes | Recibir la novedad 51 y guardarla desde el historial | La campana conserva 50 y el cursor recupera la entrada sin doble marca |
-| Lucía se retira y vuelve a Delta | Abrir el ID de su período anterior en otro navegador | 404, sin conteo, enlace ni notificación en vivo del período anterior |
-| Solicitud visible al cargar | Quitar permiso antes del clic y volver atrás | El listado se invalida y no conserva el asunto |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+Preferencias (02) y abrir desde afuera con cambio de acceso (03) van con [N3](../n03-correo/spec.md): hacen falta cuando haya correos. El historial de bajas de cuenta espera el trabajo 2. Los operadores siguen con la campana.

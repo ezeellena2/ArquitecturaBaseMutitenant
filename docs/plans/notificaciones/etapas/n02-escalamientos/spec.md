@@ -1,192 +1,171 @@
-# N2 · Recordatorios y escalamientos (spec)
+# N2 · Recordatorios y demoras (spec)
 
-_Consolidación · 2026-12-20 · Clave `n2-escalamientos`_
+**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+Son dos entregas. **A · Recordatorios:** propios y gratis, en el núcleo. **B · Demoras:** «avisame si una aprobación se demora dos horas», en el módulo Automatizaciones y campañas.
 
 ## Qué leer
 
-1. [N1 · Bandeja e historial del núcleo](../n01-bandeja/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [concurrencia](../../../../rules/concurrencia.md), [modulos](../../../../rules/modulos.md), [modulos-habilitados](../../../../rules/modulos-habilitados.md), [fechas-y-zonas](../../../../rules/fechas-y-zonas.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Forms/Services/FormApprovalService.cs`, `Application/Modules/Forms/Services/FormApprovalsNotificationSource.cs`, `src/modules/forms/pages/FormRulesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N2 y a las funciones ya disponibles.
+1. **Antes:** [N1](../n01-bandeja/spec.md), que da dónde guardar el aviso, y D4 a D7 en [decisiones](../../spec-parte-decisiones.md).
+2. **Código:** `WhatsAppBroadcastTriggerIssuer` (una fecha y su revisión), `WhatsAppWaitingNoticeTriggerIssuer` (esperas que se cancelan), `FormActionTurnWriter` (turno por organización), `FormApprovalService` y `FormApprovalAccessGuard`.
+3. **Fichas:** [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [fechas-y-zonas](../../../../rules/fechas-y-zonas.md), [concurrencia](../../../../rules/concurrencia.md), [modulos](../../../../rules/modulos.md), [modulos-habilitados](../../../../rules/modulos-habilitados.md) y [permisos](../../../../rules/permisos.md).
 
 ## Qué se construye
 
-Entregar recordatorios gratuitos y un primer escalamiento de aprobaciones por campana. Instalar y retirar la automatización sin afectar al núcleo.
+### A · Recordatorios
 
-Cada escalamiento consulta al dueño del caso al abrir, al vencer y antes de mostrar.
+- Desde un aviso o una solicitud, «Recordarme»: día, hora y zona. Muestra cuándo va a avisar antes de guardar. Sin texto libre: el asunto es la solicitud elegida (decidido el 16/12).
+- Llegada la hora, una sola novedad: «Hora de revisar la solicitud S-082», con su enlace. Si para entonces no la puede abrir, no avisa.
+- Se cambia o se cancela mientras no pasó. Moverlo del lunes al martes y otra vez al lunes deja un solo aviso.
+- Una hora que no existe por el cambio de horario se corre a la primera que sí y se avisa antes de guardar. Una repetida usa la primera.
+- Hasta un año adelante y cien pendientes por persona.
+- Funciona sin módulos pagos. Personal, con «Revisar mis pendientes» como asunto fijo, va después: hoy no tiene dónde guardar una novedad.
 
-**Condición de seguridad.** Usar TenantId del espacio Personal con el turno registrado y guardar propietario en la fila. Reservar Lane a definiciones que lo declaren. La espera por hora no ocupa hilo ni conexión. Para una fecha conocida, el outbox registra la entrega diferida al guardar. El calendario calcula recurrencias. El rescate técnico depende de la familia de transporte.
+### B · Demoras
+
+Una regla dice: **si una solicitud de [formulario] sigue sin decidirse después de [2 horas], avisar a [mí · un rol].**
+
+| | A mí | A un rol |
+|---|---|---|
+| Quién la crea | quien puede ver esas solicitudes: `formapprovals.decide` o `formrecords.read` | `automations.manage` |
+| Quién la ve y la cambia | solo esa persona | quien tiene `automations.read` y `.manage` |
+| Cómo empieza | andando, al confirmarla | en borrador. La activa una persona en la pantalla, después de probarla |
+| Cuándo termina | cuando la borra o deja la organización | sigue aunque se vaya quien la hizo (D4) |
+
+- **«Avisame» es la regla para uno mismo.** «Avisale a Supervisión» es la de un rol. Se adelanta de N8: la regla personal ya está aprobada en `NA-Condiciones`.
+- **Vale para las solicitudes que lleguen desde que empieza.** Al crearla se dice cuántas hay esperando hoy, con su enlace. Incluir las que ya esperaban (D7) va en la segunda vuelta de B.
+- **A quién le llega,** en un rol: a quienes lo tienen y pueden ver esa solicitud en ese momento. Nunca a quien la cargó. Si no queda nadie, la regla muestra «Sin destinatarios habilitados» y no se desvía a otro.
+- **Se corta sola** si la deciden, la corrigen o la anulan antes. Corregida, empieza otra espera.
+- **Un aviso por solicitud y persona** (D5). Si otra regla salta después, ese aviso se actualiza, suma el motivo y vuelve a figurar sin leer.
+- **Al pausar,** se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas. Es el texto aprobado de la 06.
+- **Probar sin enviar** toma una solicitud real que la persona puede ver y dice qué pasaría. No guarda ni avisa.
+- Son horas corridas. Las hábiles llegan con el calendario de [N8](../n08-secuencias/spec.md).
+
+**El módulo** se llama `automations`, arranca apagado y lo prende Plataforma por organización, como hoy Formularios. No espera el cobro. Al apagarlo, las reglas quedan en pausa, sus avisos pendientes se cancelan y los recordatorios siguen. Al volver a prenderlo no manda atrasados.
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-02C](#aceptación-de-contrato) · F3–F6.** 06–09. Diferenciar titular, autor y autoridad de la regla. Al retirarse el autor, mostrar continuidad o pausa por falta de autoridad. Simular y comparar alcance, fecha local y UTC antes de publicar. Mantener la pausa corregida de 06 y la reanudación solo para hechos nuevos. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+Todas aprobadas. La lista compacta manda sobre la fila y V3B, sobre lo demás.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Condiciones`, `NA-Impacto`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Conservar la pausa de 06 y la opción inicial «Solo nuevos».
+| Tablero | Entrega |
+|---|---|
+| `LC2-V3B-Recordatorios` · `V3B-Recordatorios` | A |
+| `V3B-Recordatorio` | A. Es un diálogo |
+| `LC3-V3B-Reglas` · `V3B-Reglas` | B |
+| `V3B-Regla`, con «A mí» en «Entonces avisá a» | B. **Falta mostrarle ese agregado** |
+| `V3B-Simulacion` · `V3B-Agenda` (`LC2-V3B-Agenda`) | B |
+| `NA-Condiciones` · `NA-Impacto` | B, solo el autor que se fue y la regla personal. El impacto, en la segunda vuelta |
 
-**Presentación de base.** [V3B](../../diseno/n1-n3.md) aprobada el 17/12/2026. Pasos 04–09 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/recorridos/v3b-telefono.json) en las cuatro marcas. Usar `V3B-Recordatorios`, `V3B-Recordatorio`, `V3B-Reglas`, `V3B-Regla`, `V3B-Simulacion`, `V3B-Agenda` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/4e24969db7befa02e90204ebdecc91e3a0eb398f/docs/design/estudio/V3B-Notificaciones/canvas.json). El paso 118 conserva la pausa corregida de la pantalla 06. Los identificadores NT de abajo mantienen la trazabilidad con la decisión de origen.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n02-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 04–09 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido con el texto corregido de la pantalla 06 · `NT-Recordatorios` / `M-NT-Recordatorios` · `NT-Recordatorio` / `M-NT-Recordatorio` · `NT-Reglas` / `M-NT-Reglas` · `NT-Regla` / `M-NT-Regla` · `NT-Simulacion` / `M-NT-Simulacion` · `NT-Agenda` / `M-NT-Agenda`.
-
-En «Pausar regla» y en «Pausa de la regla» se aprobó el mismo mensaje. «Al pausar, se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas.»
-
-| Escena | Entrada, campos y acción | Estado alternativo y móvil |
-|---|---|---|
-| `NT-Recordatorios` | Avisos → Mis recordatorios. Buscar por recurso permitido y filtrar próximos, cumplidos y cancelados. Mostrar fecha local, zona, origen y estado. Acción de editar o cancelar sobre pendientes. | En teléfono agrupar por fecha civil con más resultados al final. Al vencer durante una edición cerrar el editor con el estado actual sin crear otra ocurrencia. |
-| `NT-Recordatorio` | Desde un recurso registrado o desde Personal, elegir día, hora y zona. Mostrar el próximo instante efectivo y el vínculo al recurso. Confirmar, reprogramar o cancelar con versión. | En teléfono usar controles de fecha del sistema. Fecha pasada, hora inexistente, recurso revocado y doble toque tienen explicación y salida. Mostrar la corrección por cambio horario antes de guardar. |
-| `NT-Reglas` | Organización → Automatizaciones y campañas → Reglas. Filtrar por origen, estado y vigencia. Mostrar revisión activa y borrador, próxima evaluación y menú de acciones. Referenciar reglas inmediatas de Forms en su editor. | Sin módulo se retira la navegación. En teléfono distinguir el estado activo del borrador. Pausar exige leer el efecto sobre el trabajo recuperable. |
-| `NT-Regla` | Elegir formulario con aprobación, demora y rol de organización. Leer la frase resultante, ver vigencia y exclusiones. Guardar borrador, probar y activar desde revisión humana. | En móvil una decisión por sección. Duplicado abre la definición accesible. Si falta el rol, impedir activación y permitir corregir. No revelar miembros. |
-| `NT-Simulacion` | Desde el borrador seleccionar caso autorizado, instante y zona. Presentar cronología con decisiones de ejecutar, omitir o esperar, sin listar personas ni destinos. | En móvil lista vertical. Revocar el caso durante la vista y eliminar los datos. Volver al editor sin producir entradas, cuota de envío ni auditoría de entrega. |
-| `NT-Agenda` | Desde una regla o el área listar próxima fecha efectiva, origen, revisión y estado. Filtrar por rango, regla y estado. Abrir detalle autorizado de la causa. | En móvil fecha y estado primero. Mostrar atraso, cancelación por corrección y cambio de revisión. La agenda vacía explica si nunca hubo un caso elegible. |
-
-### Navegación propuesta
-
-| Referencia | Ruta o anfitrión | Componente de la tarea |
-|---|---|---|
-| `NT-Recordatorios` | `/avisos/recordatorios` | `F1` · `ReminderList.tsx` |
-| `NT-Recordatorio` | Diálogo de recordatorio en `/avisos/recordatorios` | `F2` · `ReminderEditor.tsx` |
-| `NT-Reglas` | `/automatizaciones/reglas` | `F3` · `AutomationRulesPage.tsx` |
-| `NT-Regla` | `/automatizaciones/reglas/{id}` | `F4` · `AutomationRuleEditorPage.tsx` |
-| `NT-Simulacion` | Panel de prueba en `/automatizaciones/reglas/{id}` | `F5` · `AutomationPreviewPage.tsx` |
-| `NT-Agenda` | `/automatizaciones/agenda` | `F6` · `AutomationSchedulePage.tsx` |
-
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
+Recordatorios va en Avisos. Reglas y Agenda, en Administración → Automatizaciones.
 
 ## Contrato
 
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
+**A,** en `/api/organization/me/notifications/reminders`: `GET` (paginado, con `state?`), `POST` con `Idempotency-Key`, `PUT /{id}` y `DELETE /{id}` con `version`. Entran `subject` (tipo e identificador), `localDate`, `time` y `zone`. Sale además `dueAtUtc`, `state` y `text`. Sin permiso propio.
 
-| Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
-|---|---|---|---|---|
-| `GET /api/me/notifications/reminders` | C · `propio` | `state?, from?, to?, page` | 200 página de Reminder | `GET` |
-| `GET /api/organization/me/notifications/reminders` | B · `propio` | `state?, from?, to?, page` | 200 página de Reminder | `GET` |
-| `GET /api/me/notifications/reminders/{id}` | C · `propio` | — | 200 Reminder,version | `GET` |
-| `GET /api/organization/me/notifications/reminders/{id}` | B · `propio` | — | 200 Reminder,version | `GET` |
-| `POST /api/me/notifications/reminders` | C · `propio` | `origin?, localDate, time, zone` | 201 Reminder | `A personalreminders.create@1` |
-| `POST /api/organization/me/notifications/reminders` | B · `propio` | `origin, localDate, time, zone` | 201 Reminder | `H` |
-| `PUT /api/me/notifications/reminders/{id}` | C · `propio` | `localDate, time, zone, version` | 200 versión | `A personalreminders.edit@1` |
-| `PUT /api/organization/me/notifications/reminders/{id}` | B · `propio` | `localDate, time, zone, version` | 200 versión | `H` |
-| `DELETE /api/me/notifications/reminders/{id}` | C · `propio` | `version` | 204 | `A personalreminders.remove@1` |
-| `DELETE /api/organization/me/notifications/reminders/{id}` | B · `propio` | `version` | 204 | `H` |
-| `GET /api/organization/automations/rules` | B+ · `automations.read` | `search?, state?, source?, page` | 200 página de Rule | `GET` |
-| `GET /api/organization/automations/rules/{id}` | B+ · `automations.read` | — | 200 Rule,activeRevision?,draftRevision?,version | `GET` |
-| `POST /api/organization/automations/rules` | B+ · `automations.manage` | `name, formId, delayMinutes, roleId` | 201 borrador | `W rules.create@1` |
-| `PUT /api/organization/automations/rules/{id}` | B+ · `automations.manage` | `name, formId, delayMinutes, roleId, version` | 200 versión | `W rules.edit@1` |
-| `DELETE /api/organization/automations/rules/{id}` | B+ · `automations.manage` | `version` | 204 solo borrador | `W rules.remove@1` |
-| `POST /api/organization/automations/rules/{id}/activate` | B+ · `automations.manage` | `revision, version, reason, mode?, impactRef?, approvalRef?` | 200 versión | `H` |
-| `POST /api/organization/automations/rules/{id}/pause` | B+ · `automations.manage` | `revision, version, reason` | 200 versión | `H` |
-| `POST /api/organization/automations/rules/{id}/resume` | B+ · `automations.manage` | `revision, version, reason` | 200 versión | `H` |
-| `POST /api/organization/automations/rules/preview` | B+ · `automations.manage` | `draft, sampleId?, atUtc, mode?, baseRevision?` | 200 eligible,steps,reason,impactRef | `L` |
-| `GET /api/organization/automations/schedule` | B+ · `automations.read` | `from, to, state?, ruleId?, page` | 200 página de próximas ocurrencias | `GET` |
+**B,** en `/api/organization/automations`, con el módulo prendido:
 
-### Propiedad y publicación
+| Ruta | Permiso |
+|---|---|
+| `GET rules`, `GET rules/{id}`, `GET schedule` | `automations.read` |
+| `POST rules`, `PUT rules/{id}`, `DELETE rules/{id}` (solo borrador), `POST rules/preview` | `automations.manage` |
+| `POST rules/{id}/activate`, `/pause` y `/resume`, con `version` y motivo | `automations.manage` |
+| `GET`, `POST`, `PUT` y `DELETE me/delay-alerts` | el de ver esas solicitudes |
 
-Aplicar [D4 y D7](../../reglas-y-avisos.md#d7--qué-cambia-para-los-casos-abiertos). La organización conserva el mandato y la traza del autor. El recordatorio propio termina al perder su autoridad. La simulación devuelve una referencia al impacto reproducible, ligada a revisión, ámbito, corte y casos elegibles. El modo omitido equivale a solo nuevos. Para migrar exigir impacto vigente, confirmación del grupo y, desde N4, aprobación por riesgo. Rechazar con 409 si cambió el corte. Guardar fecha y revisión anteriores para los que quedarían vencidos. Al confirmar una excepción sobre ese grupo volver a comparar, autorizar y versionar por separado. Reanudar solo afecta hechos futuros.
+**Errores:** `Notifications.Reminder.Past` (422), `Notifications.Reminder.SubjectNotFound` (404), `Notifications.Reminder.LimitReached` (409), `Notifications.Rule.Duplicate` (409), `Notifications.Rule.InvalidRole` (422) y `General.ConcurrencyConflict` (409).
 
-### Errores propios
-
-- `Notifications.Reminder.OriginRequired` · 400 ante falta de origen en Organización
-- `Notifications.Rule.Duplicate` · 409 ante la misma firma activa
-- `Notifications.Rule.InvalidOrigin` · 422 por rol u origen incompatible
-- `Notifications.Reminder.Past` · 422 si ya venció
-- `Notifications.Rule.Resolved` · 409 al actuar sobre un episodio cerrado.
-
-**Reminder y Rule.** Un recordatorio conserva id, origin opcional en Personal, localDate, time, zone, dueAtUtc, state y version. La regla devuelve id, name, formId, delayMinutes, roleId, estado, revisión activa y revisión editable. El servidor deriva la firma. La simulación responde pasos con fecha prevista, estado y motivo seguro. No devuelve integrantes del rol.
+**Entre módulos.** Formularios no conoce Automatizaciones. Al abrir y al cerrar una aprobación avisa a `IWaitingEpisodeObserver`, del núcleo. Automatizaciones pregunta si sigue abierta y quién puede verla por `IWaitingEpisodeSource`. Sin alguno de los dos módulos, el otro sigue andando.
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
+Todas operativas, con `ITenantOwned`, filtro, RLS y su fila en el inventario y en `TableRetention.txt`.
 
-| Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
-|---|---|---|---|
-| P | `PersonalReminders` | `OwnerId:g, OriginId:g?, OccurrenceId:g, DueAtUtc:t, Zone:k, State:k` | Única propietario y ocurrencia. Índice activo DueAtUtc,Id |
-| T | `MemberReminders` | `MembershipPeriodId:g, OriginId:g, OccurrenceId:g, DueAtUtc:t, Zone:k, State:k` | Índice por período y fecha. Cancelar al cerrar |
-| T | `AutomationRules` | `Name:s, ActiveRevision:i?, DraftRevision:i?, State:k` | Índice estado y nombre. Única firma funcional activa en la revisión |
-| T | `AutomationRuleRevisions` | `RuleId:g, Revision:i, FormId:g, RoleId:g, DelayMinutes:i, Signature:h, EffectiveAtUtc:t?` | Única regla y revisión. Evitar dos activas con firma idéntica |
-| T | `AutomationScheduledSteps` | `RuleId:g, Revision:i, EpisodeId:g, EpisodeGeneration:i, OccurrenceId:g, StepKey:k, DueAtUtc:t, State:k, Attempts:i, NextAttemptAtUtc:t?` | Única por regla, revisión, episodio, generación, ocurrencia y paso. Índice parcial vencimientos y reintentos |
-| T | `AutomationRuleTransitions` | `RuleId:g, Revision:i, BaseRevision:i, Mode:k, CutoffUtc:t, ImpactDigest:h, Cursor:s?, State:k` | Única regla y revisión. Conservar corte y reanudar solo lo pendiente |
-| T | `AutomationNoticeMatches` | `EpisodeId:g, StepId:g, EffectKey:h, RuleRevisionId:g, Reason:k` | Única contribución por paso y efecto. Conservar todas las causas sin duplicar admisión |
+| Tabla | Qué guarda | Claves |
+|---|---|---|
+| `NoticeReminders` (A) | período, asunto y sus etiquetas, fecha local, hora, zona, `DueAtUtc`, `ScheduleRevision` y estado | por período y fecha |
+| `AutomationRules` (B) | nombre, revisión activa y en borrador, estado y `OwnerPeriodId`, vacío si es de la organización | una activa por misma condición y destino |
+| `AutomationRuleRevisions` (B) | formulario, demora y rol. No se editan | regla y número |
+| `AutomationWaits` (B) | regla y revisión, solicitud, `DueAtUtc`, estado, intentos | una por regla y solicitud. Índice por lo que vence |
 
-**Despliegue y reversión.** Probar la instalación sin reglas y con una aprobación abierta anterior al alta. Sembrar solo el catálogo y los límites en pantalla. Activar para episodios posteriores. Al retirar Automations invalidar su agenda, mantener los recordatorios y ejecutar la guía de retiro con base vacía.
+**Quién despierta.** A: un mensaje con demora por recordatorio, guardado en la misma transacción, con la revisión. El que llega con una revisión vieja no hace nada. B: un turno por organización que se agenda para la espera más próxima ([0080](../../../../decisions/0080-turno-por-organizacion-en-las-colas.md)), porque una carga de mil solicitudes abre mil esperas. Nada mira el reloj cada tanto.
 
-**Carga y aislamiento.** Separar turnos del núcleo y del módulo. Reclamar lotes por destino, guardar cursor de expansión y resolver roles por página. Sin recorrido ciego de organizaciones.
+**Datos personales.** Al terminar la membresía se borran los recordatorios y las reglas propias de ese período. Las de la organización quedan, sin nombre de autor si borra su cuenta.
+
+**Dos versiones.** Los mensajes nuevos se consumen un despliegue antes de emitirse. La copia vieja no abre esperas: una solicitud que entró por ahí durante el despliegue no avisa.
+
+**Volumen.** Una espera por solicitud y regla del mismo formulario. Se borran 90 días después de resueltas.
 
 ## Pasos
 
-1. El recordatorio pertenece al propietario del acceso actual. Admite una fecha futura y un recurso que declare el origen. Personal puede crear uno sin recurso con asunto fijo «Revisar mis pendientes». En Organización se vincula también al período de membresía. Al vencer, producir una sola entrada o suprimir si ya no corresponde. Es independiente del módulo pago.
-
-2. La organización elige formulario, espera y un rol de organización. El disparador es una tarea de aprobación efectivamente abierta desde la activación. La política del origen separa seguimiento y facultad de decidir. Si el rol queda vacío, mostrar «Sin destinatarios habilitados». No redirigir. Detectar duplicados exactos por formulario, rol, demora, propósito y canal.
-
-3. La simulación valida el caso sin grabar, reservar envíos ni mostrar preferencias, cantidades privadas o miembros. En el vencimiento, serializar con Forms siguiendo su orden de locks. Corrección y anulación reemplazan o cancelan el episodio. La pausa cancela pendientes recuperables. La reanudación cubre hechos nuevos.
-
-### Orden de implementación
-
-El [plan de N2](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/PersonalReminder.cs` y termina la parte específica en `Infrastructure/Modules/Automations/AutomationsInfrastructureModule.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
+Están en el [plan](plan.md#back).
 
 ## Acciones del asistente
 
-NT-Recordatorio prepara operaciones propias. NT-Regla permite writer sobre el borrador apagado. NT-Simulacion usa org_automation_preview y el origen autoriza la muestra. org_automation_rules y org_automation_schedule consultan estado. Dataset automation_schedule por estado, tipo y día con cantidad de ocurrencias. Activar, pausar y reanudar conservan intervención humana.
+La matriz completa, en [canales](../../spec-parte-canales.md).
 
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
+| Clave | Confirma con | MCP externo |
+|---|---|---|
+| `my_reminders@1`, `my_delay_alerts@1` | es una lectura | no: es de la persona |
+| `reminders.create@1`, `reminders.edit@1`, `delayalerts.create@1`, `notices.save@1` | botón: es propio y se deshace | no |
+| `reminders.cancel@1`, `delayalerts.remove@1` | pantalla: quita algo | no |
+| `org_automation_rules@1`, `org_automation_schedule@1`, `org_automation_preview@1` y el reporte `automation_waits@1` | es una lectura | sí |
+| `automations.rules.create@1`, `automations.rules.edit@1` | botón. Queda en borrador, sin avisar a nadie | sí, el borrador |
+| `automations.rules.remove@1`, activar, pausar y reanudar | pantalla: avisa a muchos o quita | no: lo decide una persona |
 
 ## Aceptación de contrato
 
-### AV-02A · Recurso del recordatorio
+### AV-02A · Un recordatorio, un aviso
 
-Personal permite omitir el recurso con el asunto fijo aprobado. Organización requiere referencia resoluble y período activo, incluso al confirmar una propuesta. Al vencer se revalida el origen en el contexto de creación. No asociar por coincidencia de identificadores.
+**Cambio.** Modificado
 
-**Prueba.** Omitir el origen en ambos accesos, usar un recurso ajeno y perder permiso después de crear uno válido.
+**Prueba.** Crear para el lunes a las 9, pasarlo al martes y volver al lunes. Dejar llegar los tres mensajes, en dos copias. Repetir perdiendo el permiso antes de la hora, y con una solicitud ajena.
 
-**Resultado exigido.** Personal crea «Revisar mis pendientes». En Organización el faltante se rechaza como entrada inválida, el ajeno devuelve 404 y una pérdida posterior suprime el aviso. Ningún rechazo registra una fecha de ejecución.
+**Resultado exigido.** Una sola novedad, el lunes. Sin permiso, ninguna. La ajena da 404 y no agenda nada.
 
-### AV-02B · Identidad del episodio
+### AV-02B · La demora se corta
 
-Forms entrega una referencia estable de la transición que abre la aprobación y su generación. Repetir el mismo hecho conserva ambas. Una corrección que reabre crea una identidad nueva y cierra la anterior. El paso se identifica por ámbito, regla y revisión, episodio, generación, paso y ocurrencia. Serializar vencimiento y resolución con el orden de locks del origen. No depende del registro general de secuencias.
+**Cambio.** Modificado
 
-**Prueba.** Disputar en dos copias un vencimiento, el cierre y la pausa de la pantalla 06. Corregir y reabrir, reanudar la regla y repetir el primer hecho.
+**Prueba.** Con una regla de dos horas, decidir una solicitud a la hora y 59, otra justo al vencer desde otra copia, corregir una tercera y pausar la regla con una cuarta esperando.
 
-**Resultado exigido.** El cierre o pausa que gana impide admisión nueva. La admisión previa se revalida antes de salir. No se repone lo cancelado. Solo una apertura posterior habilitada produce otro paso. Rol vacío no redirige.
+**Resultado exigido.** Avisa solo por la que sigue abierta. La que se decide en el mismo instante tiene un solo resultado. La corregida espera de nuevo. Al reanudar, la cuarta no avisa.
 
-### AV-02C · Propiedad y vencimientos
+### AV-02C · De quién es la regla
 
-D4 y D7. El propietario de la regla es la organización. La revisión de cada episodio se fija al admitirlo. Vincular cada paso con una identidad y fecha, independientemente de la última revisión publicada. D5 conserva la contribución de cada regla equivalente al mismo aviso.
+**Cambio.** Modificado
 
-**Prueba y resultado exigido.** Retirar al autor con autoridad institucional válida y después revocar la autoridad indispensable. Continuar en el primer caso y pausar en el segundo. Ejecutar la prueba D7 de 48 a 24 horas, incluida resolución antes del plazo conservado y redelivery concurrente.
+**Prueba.** Que se vaya quien hizo una regla de rol y quien hizo una para sí. Vaciar el rol. Hacer coincidir una regla propia y una de rol sobre la misma solicitud.
 
-**Comprobación visual.** En 08/09 probar «Solo nuevos» e inclusión compatible. Al bajar de 48 a 24 h, el caso de 30 h conserva su revisión y vence en 18 h. El de 10 h se mueve a 14 h. Sin envío al publicar. Mostrar el grupo protegido y exigir su confirmación aparte.
+**Resultado exigido.** La de rol sigue y la propia termina. Sin nadie en el rol no se desvía. La coincidencia deja un aviso con los dos motivos.
+
+### AV-02D · «Avisame si se demora dos horas»
+
+**Cambio.** Agregado
+
+**Prueba.** Decirlo en el Asistente, por WhatsApp y con una credencial MCP. Repetirlo sin el permiso, con el módulo apagado, y tocando el botón dos veces.
+
+**Resultado exigido.** En los dos primeros, una regla propia andando. Con la credencial, la personal no existe y la de rol queda en borrador. Sin permiso o sin módulo lo dice y ofrece recordarle una solicitud puntual. Dos toques, una regla.
+
+### AV-02E · Sin módulo no se rompe nada
+
+**Cambio.** Agregado
+
+**Prueba.** Apagar Automatizaciones con reglas y esperas vivas, y después sacarlo del código con la base vacía.
+
+**Resultado exigido.** Los recordatorios, el historial y Formularios siguen. Las rutas del módulo dan 404. Al prenderlo de nuevo no llegan atrasados.
 
 ## Qué verificar al arrancar
 
-N1 verificada en el contrato. Confirmar el turno vigente, la exclusión de autor y la disponibilidad del catálogo comercial.
+| Qué | Qué asume esta spec |
+|---|---|
+| Acciones propias en Empresa | la base común de IA suma un requisito «de la propia persona». Hoy una acción de Empresa sin permiso no pasa `AssistantActionDeclarationTests`. Sin eso, A sale con su lectura y su pantalla |
+| Demora máxima de RabbitMQ | se prueba un año con la versión instalada. Si no llega, se parte en tramos |
+| Módulos | cómo se declara un módulo para poder venderlo |
 
 ## Decisiones tomadas
 
-El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta.
-
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-001, NOT-004, NOT-005, NOT-006, NOT-010, NOT-014, NOT-018, NOT-022, NOT-024, NOT-035, NOT-046, NOT-048, NOT-054.
+- `automations.rules.*` y no `rules.*`: Formularios ya habla de reglas.
+- Los recordatorios no usan el turno por organización: son de a uno y los pide una persona.
 
 ## Fuera de esta etapa
 
-Condiciones sobre respuestas, correo y programación por empresa.
-
-## Cómo se cierra
-
-Crear recordatorio A → B → A. Decidir antes, durante y después del plazo. Corregir el formulario, quitar el rol y retirar el módulo. Encolar 600 ítems frente a uno de otra organización con Redis caído. Confirmar que recordar sigue funcionando sin el módulo.
-
-| Dado | Cuando | Entonces |
-|---|---|---|
-| A las 9 fijar el lunes, pasar al martes y volver al lunes | Llegan los tres vencimientos | Solo la identidad final genera la novedad |
-| Rol sin miembros vigentes | Vencer la espera | Supresión explícita y ninguna derivación al autor |
-| Tarea en aprobación | Corregir o resolver en el mismo instante | Coordinar por episodio, descartar trabajo recuperable y aceptar un solo resultado |
-| Suscripción cancelada | Crear un recordatorio y consultar reglas | Recordatorio funciona y el módulo responde 404 |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
+Correo ([N3](../n03-correo/spec.md)), horas hábiles, varios pasos y reglas por empresa ([N8](../n08-secuencias/spec.md)).
