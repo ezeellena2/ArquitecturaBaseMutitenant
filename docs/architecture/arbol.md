@@ -76,7 +76,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   ├── despliegue/
 │   ├── docs-site/  convierte docs/ en la web de Mintlify; lo corre el CI y escribe la rama docs-site
 │   ├── hooks/  hooks de git que mantienen juntos main local y GitHub
-│   └── secretos/
+│   ├── secretos/
+│   └── tocado/  elige qué pruebas corresponden a cada cambio, en la PC y en el CI
 ├── src/
 │   ├── ArquitecturaBaseMultitenant.Api/
 │   │   ├── Authentication/
