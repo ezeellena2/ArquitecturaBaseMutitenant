@@ -1,6 +1,6 @@
 # Contrato HTTP y errores técnicos
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Los errores generales del contrato HTTP, que no son de ningún área. Lo usan quienes programan controllers, exportadores y fuentes de acciones; las reglas están en [API HTTP](../rules/api-http.md) y [Result y errores](../rules/result-y-errores.md).
 
@@ -16,6 +16,21 @@ Los errores generales del contrato HTTP, que no son de ningún área. Lo usan qu
 - Hoy el 501 lo declaran los contribuidores del contrato de los módulos (Asistente, Formularios y WhatsApp) solo para las rutas que todavía no responden. Al programar una ruta se retira su 501 y su descripción temporal del exportado.
 - Las fuentes de acciones del asistente devuelven `ContractErrors.NotImplemented` como `Result` cuando una acción no arma sus campos desde su destino; no llega a HTTP.
 - Su traducción y el mapper a ProblemDetails son del núcleo. Toda respuesta de error lleva `code` y `traceId` y nunca incluye códigos de ingreso, tokens ni secretos.
+
+## La organización no está disponible
+
+Mientras se mudan los datos de una organización a otra base (E10-H), o si esa base no responde, todo su acceso de empresa contesta uno de estos errores, siempre 503. Hoy hay una sola base: nadie los recibe fuera de las pruebas.
+
+| Código | Cuándo | Qué se garantiza |
+|---|---|---|
+| `Tenancy.Tenant.Maintenance` | sus datos se están moviendo | el pedido no hizo nada ni gastó su clave de idempotencia |
+| `Tenancy.Tenant.ReloadRequired` | ya terminó, pero la sesión entró antes | lo mismo. Hay que volver a entrar |
+| `Tenancy.Tenant.DataUnavailable` | su base no responde | nada: puede cortarse a la mitad. Repetir con la misma clave o la misma `version` no duplica |
+
+- Además de `code` y `traceId` llevan `organizationName` y `tenantId`, como una organización suspendida. No llevan `Retry-After`, porque no se sabe cuánto falta.
+- Primero se autoriza: 401, 403 y 404 responden como siempre. Recién después sale el 503, igual para un id propio, uno ajeno y uno inventado.
+- Los declara toda operación que admite el acceso de empresa, menos `GET /api/me`, que hace falta para cambiar de perfil. El front lee sus ejemplos en `docs/contracts/examples/organization-availability.json`.
+- Dónde se decide y qué sigue funcionando: [Multitenancy](../rules/multitenancy.md) y [sesiones](identidad.md#sesiones).
 
 ## Carpetas
 
@@ -33,3 +48,4 @@ Los errores generales del contrato HTTP, que no son de ningún área. Lo usan qu
 - `OpenApiContractTests`: el exportado es igual al contrato versionado.
 - `Etapa8ContractTests`: formas de contacto, enlaces de persona, errores bilingües y sin metadata temporal.
 - `ClosedStageNo501ContractTests`: ninguna ruta programada ni etapa cerrada declara 501.
+- `TenantAvailabilityContractTests`: las rutas que rechazan de verdad en mantenimiento son las que lo declaran, y graba los ejemplos.
