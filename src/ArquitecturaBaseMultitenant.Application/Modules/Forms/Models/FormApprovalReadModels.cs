@@ -6,7 +6,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 /// <summary>Alcance asignado por el servicio, con los roles vigentes del miembro.</summary>
 public sealed record FormApprovalViewer(Guid UserId, IReadOnlyList<Guid> RoleIds, bool CanReadRecords);
 
-public sealed record FormApprovalPageRequest : PagedRequest;
+public sealed record FormApprovalPageRequest : PagedRequest
+{
+    public Guid? FolderId { get; init; }
+    public bool WithoutFolder { get; init; }
+}
 
 public sealed record FormApprovalContinuationRequest(string Direction = "next", int Limit = FormApprovalContinuationRequest.MaxLimit)
 {

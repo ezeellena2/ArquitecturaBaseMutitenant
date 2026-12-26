@@ -1,14 +1,14 @@
 # Formularios
 
-**Revisado:** 2026-12-24
+**Revisado:** 2026-12-26
 
 Al descargar una exportación se vuelve a comprobar la cuenta y el acceso a la organización, al módulo y a los datos. Una publicación pendiente vuelve a controlar el permiso antes del envío. Para publicar solo en la aplicación, consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
-**En pantalla.** En Formularios, Catálogos, Biblioteca y Datos de las personas, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En Documentos recibidos, abre el panel del documento. Al responder, tocar el nombre de una opción la elige: su detalle se lee en la misma fila. El submenú de Gestión de formularios muestra los destinos según el permiso. Las carpetas son de la (E26): hasta entonces, la fila de un formulario muestra su estado donde el diseño ubica la carpeta. En el editor, las preguntas son una lista numerada y cada una se abre en su lugar con la vista previa al lado; **Probar cálculo** simula la cuenta sin guardar nada. La conversación de ejemplo que el [diseño aprobado](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) muestra en Sugerencias es una ilustración y no se programa.
+**En pantalla.** En Formularios, Catálogos, Biblioteca y Datos de las personas, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En Documentos recibidos, abre el panel del documento. Al responder, tocar el nombre de una opción la elige: su detalle se lee en la misma fila. El submenú de Gestión de formularios muestra los destinos según el permiso. Las [carpetas](formularios-carpetas.md) van en el menú lateral, entre los módulos y Administración, y cada persona ve las que tienen algo para ella; los listados suman el filtro «Carpeta» y las carpetas de cada fila. En el editor, las preguntas son una lista numerada y cada una se abre en su lugar con la vista previa al lado; **Probar cálculo** simula la cuenta sin guardar nada. La conversación de ejemplo que el [diseño aprobado](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) muestra en Sugerencias es una ilustración y no se programa.
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Para quien usa el producto: [el manual](../manual/formularios/index.mdx).
 
-**Referencia visual aprobada · 17/12/2026.** [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) reúne los listados, carpetas, catálogos, biblioteca, personas y límites de Organización. A13 distingue pegar de reemplazar por archivo y A19 conserva la carpeta al reintentar la copia. Las [carpetas E26](../plans/formularios/etapas/26-carpetas/spec.md) y el [borrado de catálogos de la decisión 320](../plans/traspasos/22/spec.md) siguen planificados. El [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v4-por-tarea-y-acceso) separa la aprobación del desarrollo.
+**Referencia visual aprobada · 17/12/2026.** [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) reúne los listados, carpetas, catálogos, biblioteca, personas y límites de Organización. A13 distingue pegar de reemplazar por archivo y A19 conserva la carpeta al reintentar la copia. Las carpetas de A01 a A08 ya están programadas, con un emoji en lugar de los doce íconos dibujados ([carpetas](formularios-carpetas.md)). El [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v4-por-tarea-y-acceso) separa la aprobación del desarrollo.
 
 **Editor y ciclo de vida · 17/12/2026.** [V4B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/43dcafcd5f74151b3bb38a9feb4c5ef48e696426/docs/design/estudio/V4B-Editor/README.md) es la referencia visual aprobada para borrador, reglas y publicación. En B09 separar la oferta del formulario de la gestión de sugerencias posteriores. B12 conserva el pedido por WhatsApp y la revisión del borrador en el editor. B17–B18 separan publicación de disponibilidad por modalidad. B19–B21 mantienen los bloqueos históricos. Ver [ampliaciones pendientes](../plans/traspasos/22/spec.md).
 
@@ -27,8 +27,9 @@ Se habla con WhatsApp y con el Asistente solo por puertos del núcleo: el núcle
 
 | Controller | Ruta base | Permiso de la clase o de cada ruta |
 |---|---|---|
-| `BusinessFormCatalogsController` | `catalogs` | `formcatalogs.read` / `formcatalogs.manage`; `used-by` pide `forms.read` |
-| `BusinessFormsController` | `/` (lista, borrador, publicación, ciclo de vida) | `forms.read`, `forms.manage`, `forms.publish`; `overview` pide `formrecords.read` |
+| `BusinessFormCatalogsController` | `catalogs`, `catalogs/{id}/folders` | `formcatalogs.read` / `formcatalogs.manage`; `used-by` pide `forms.read` |
+| `BusinessFormFoldersController` | `folders` (`menu`, `{id}/panel`, `options`, CRUD, `parent`, `{id}/forms`) | `menu`/`panel`: cualquier permiso de uso de formularios; `options`: suma `formcatalogs.read`/`manage`; gestión: `forms.manage` |
+| `BusinessFormsController` | `/` (lista, borrador, publicación, ciclo de vida, `{id}/folders`) | `forms.read`, `forms.manage`, `forms.publish`; `overview` pide `formrecords.read` |
 | `BusinessFormRecordsController` | `{id}/records`, `{id}/dashboard-settings` | `formrecords.read`; `export` pide `formrecords.export` |
 | `BusinessFormEntryController` | `entry`, `{id}/entry`, `{id}/records` (POST), `{id}/own-records` | `formrecords.create` |
 | `BusinessFormCorrectionsController` | `{id}/records/{recordId}/correction`, `corrections`, `void` | `formrecords.correct` |
@@ -51,6 +52,7 @@ Cada parte del módulo tiene su página:
 | Parte | Página | Qué cubre |
 |---|---|---|
 | Catálogos | [Catálogos](formularios-catalogos.md) | orígenes, guardar, importar y exportar, vista previa por permiso, propuestos, «Lo usan» y campos de un catálogo |
+| Carpetas | [Carpetas](formularios-carpetas.md) | dos niveles, qué ve cada permiso, asignar formularios y catálogos, bloqueos, menú y filtros |
 | Datos de personas | [Datos de personas](formularios-personas.md) | datos de los miembros y filtros por destinatario al publicar y al mandar |
 | Diseño y publicación | [Diseño y publicación](formularios-diseno.md) | borrador, publicación y su circuito, condiciones, cálculos e ítems, ciclo de vida y copiar, biblioteca de plantillas |
 | Respuestas | [Respuestas](formularios-respuestas.md) | captura, planilla, Excel y tablero, carga web y respuestas propias, archivos, corregir y anular |
@@ -103,9 +105,9 @@ El front vive en `ArquitecturaBaseMutitenantFront/src/modules/forms`.
 
 - Al reactivar Formularios, `FormActivationWriter` reanuda por páginas las publicaciones y las acciones pendientes de la organización. `FormActionFairnessTests` comprueba la continuación de 101 acciones y la paginación de publicaciones entre réplicas.
 
-- Domain: `FormCatalogTests`, `FormCatalogFieldTests`, `FormDefinitionStateTests`, `FormDraftLogicTests`, `FormFormulaTests` y `FormApprovalDocumentTests` frenan las reglas puras; `PermissionInclusionsTests`, las inclusiones de `Permissions.Forms`.
-- Application: `FormCatalogFiltersPolicyTests` (qué ve cada permiso), `FormCatalogImportPolicyTests`, `FormRecipientFilterPolicyTests`, `FormLogicPolicyTests`, `FormRecordSheetBuilderTests` y `FormSuggestionPolicyTests`.
-- API: `FormCatalogConcurrencyTests`, `FormPersonDataTests` y `FormLifecycleTests` (cada bloqueo con dos actores); `FormPublicationsTests` (el circuito de la publicación); `FormRecordsTests` y `FormRecordExportTests`; `FormRuleManagementTests`, `FormActionExecutionTests` y `FormRecordVoidTests`; `FormTemplateUseTests`; `FormDocumentRecordTests` y `FormDocumentAutoLoadTests`.
+- Domain: `FormCatalogTests`, `FormCatalogFieldTests`, `FormDefinitionStateTests`, `FormDraftLogicTests`, `FormFormulaTests`, `FormApprovalDocumentTests`, `FormIconTests` y `FormFolderTests` frenan las reglas puras; `PermissionInclusionsTests`, las inclusiones de `Permissions.Forms`.
+- Application: `FormCatalogFiltersPolicyTests` (qué ve cada permiso), `FormCatalogImportPolicyTests`, `FormRecipientFilterPolicyTests`, `FormLogicPolicyTests`, `FormRecordSheetBuilderTests`, `FormSuggestionPolicyTests` y `FormFolderQueryServiceTests`.
+- API: `FormCatalogConcurrencyTests`, `FormPersonDataTests` y `FormLifecycleTests` (cada bloqueo con dos actores); `FormPublicationsTests` (el circuito de la publicación); `FormRecordsTests` y `FormRecordExportTests`; `FormRuleManagementTests`, `FormActionExecutionTests` y `FormRecordVoidTests`; `FormTemplateUseTests`; `FormDocumentRecordTests` y `FormDocumentAutoLoadTests`; las de [carpetas](formularios-carpetas.md#lo-verifica).
 - Aislamiento y volumen: `FormCatalogIsolationTests`, `FormRecordIsolationTests` (también archivos y alcance propio), `RouteIsolationMatrixTests`, `FormCatalogVolumeTests` y `FormRecordsVolumeTests` (con `EXPLAIN`).
 - Datos personales y retiro: `FormsMembershipEndTests`, `FormsAccountDeletionTests`, `FormsModuleOffKeepsDataTests` (apagar no borra), `FormsPersonalDataPurgeTests` (cada tabla tiene quién la purga), `ModuleIsolationTests` (Forms no referencia WhatsApp) y `ModuleRemovalGuideTests` (la guía de retiro nombra lo que usa el módulo).
-- Contrato: `FormsContractExamplesTests` graba `docs/contracts/examples/forms.json`, `FormsContractExamplesCoverageTests` exige un ejemplo por ruta y `AssistantActionContractTests` cubre las acciones del Asistente; en el front, `contracts:check` valida esos ejemplos contra `openapi.json`.
+- Contrato: `FormsContractExamplesTests` graba `docs/contracts/examples/forms.json`, `FormFolderCrudTests` graba `docs/contracts/examples/forms-folders.json`, `FormsContractExamplesCoverageTests` exige un ejemplo por ruta y `AssistantActionContractTests` cubre las acciones del Asistente; en el front, `contracts:check` valida esos ejemplos contra `openapi.json`.

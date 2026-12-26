@@ -27,7 +27,7 @@ export const sections = [
       { group: 'Plataforma', icon: 'shield', pages: ['features/plataforma', 'features/plataforma-operadores', 'features/plataforma-segundo-factor', 'features/plataforma-organizaciones', 'features/plataforma-cuentas', 'features/plataforma-recuperaciones', 'features/plataforma-legales-y-auditoria', 'features/plataforma-configuracion'] }] },
     { group: 'Módulos y contratos', dir: 'features', pages: [
       { group: 'Módulos y suscripciones', icon: 'boxes', pages: ['features/modulos-y-suscripciones', 'features/modulos-operacion'] },
-      { group: 'Formularios', icon: 'clipboard-list', pages: ['features/formularios', 'features/formularios-catalogos', 'features/formularios-personas', 'features/formularios-diseno', 'features/formularios-respuestas', 'features/formularios-reglas', 'features/formularios-documentos', 'features/formularios-integracion'] },
+      { group: 'Formularios', icon: 'clipboard-list', pages: ['features/formularios', 'features/formularios-catalogos', 'features/formularios-carpetas', 'features/formularios-personas', 'features/formularios-diseno', 'features/formularios-respuestas', 'features/formularios-reglas', 'features/formularios-documentos', 'features/formularios-integracion'] },
       { group: 'WhatsApp', icon: 'message-circle', pages: ['features/whatsapp', 'features/whatsapp-numeros', 'features/whatsapp-atencion', 'features/whatsapp-contactos', 'features/whatsapp-plantillas-y-difusiones', 'features/whatsapp-flows', 'features/whatsapp-entrega', 'features/whatsapp-privacidad'] },
       { group: 'Asistente', icon: 'sparkles', pages: ['features/asistente', 'features/asistente-configuracion', 'features/asistente-turnos', 'features/asistente-conversaciones', 'features/asistente-acciones', 'features/asistente-whatsapp'] },
       'features/reportes', 'features/mcp', 'features/contrato-http'] },
@@ -61,7 +61,8 @@ const manualForFeature = {
   'plataforma-organizaciones': 'plataforma/organizaciones', 'plataforma-cuentas': 'plataforma/cuentas',
   'plataforma-recuperaciones': 'plataforma/recuperaciones', 'plataforma-legales-y-auditoria': 'plataforma/documentos-legales',
   'plataforma-configuracion': 'plataforma/configuracion',
-  'formularios-catalogos': 'formularios/catalogos', 'formularios-personas': 'formularios/datos-de-las-personas',
+  'formularios-catalogos': 'formularios/catalogos', 'formularios-carpetas': 'formularios/carpetas',
+  'formularios-personas': 'formularios/datos-de-las-personas',
   'formularios-diseno': 'formularios/publicar', 'formularios-respuestas': 'formularios/respuestas',
   'formularios-reglas': 'formularios/aprobar', 'formularios-documentos': 'formularios/documentos',
   'whatsapp-numeros': 'whatsapp/conectar-un-numero', 'whatsapp-atencion': 'whatsapp/chats',

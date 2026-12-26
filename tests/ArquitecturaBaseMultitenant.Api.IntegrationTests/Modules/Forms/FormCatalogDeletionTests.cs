@@ -159,6 +159,44 @@ public sealed class FormCatalogDeletionTests(ApiFactory factory)
         await AssertBlockedAsync(owner, catalog, 1, "Used");
     }
 
+    [Fact]
+    public async Task Folder_assignment_does_not_mark_catalog_used_and_preserves_continuity_triggers()
+    {
+        var (client, tenant, _) = await FormsTestData.BusinessAsync(factory, "Carpetas y continuidad 320");
+        using var owner = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenant, "Centros de costo", ("A", "Casa central"));
+
+        using var createdFolder = await FormsTestData.PostIdempotentAsync(owner, FormFolderTestData.Folders, new { name = "Contabilidad", icon = "🧾" });
+        Assert.Equal(HttpStatusCode.Created, createdFolder.StatusCode);
+        var folderId = (await createdFolder.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+
+        var rev = (await owner.GetFromJsonAsync<JsonElement>($"{FormsTestData.Catalogs}/{catalog.Id:D}/folders", Ct)).GetProperty("revision").GetString()!;
+        using var assigned = await owner.PutAsJsonAsync($"{FormsTestData.Catalogs}/{catalog.Id:D}/folders",
+            new { revision = rev, folderIds = new[] { folderId } }, Ct);
+        Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+
+        await using var connection = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var scope = new NpgsqlCommand("SELECT set_config('app.tenant_id', @org, false)", connection);
+        scope.Parameters.AddWithValue("org", tenant.ToString());
+        await scope.ExecuteNonQueryAsync(Ct);
+
+        // Asignar a carpeta NO crea evidencia histórica de uso y mantiene intacta la firma de triggers de continuidad (320).
+        await using var usesCount = new NpgsqlCommand("""SELECT count(*) FROM tenant."FormCatalogUses" WHERE "CatalogId" = @catalog""", connection);
+        usesCount.Parameters.AddWithValue("catalog", catalog.Id);
+        Assert.Equal(0L, await usesCount.ExecuteScalarAsync(Ct));
+
+        await using var writers = new NpgsqlCommand("SELECT tenant.catalog_capture_writers()", connection);
+        var writersHash = Assert.IsType<string>(await writers.ExecuteScalarAsync(Ct));
+        Assert.Equal(64, writersHash.Length);
+
+        // Un catálogo con uso real asignado a carpeta sigue bloqueando el borrado y conserva su vínculo en la carpeta.
+        _ = await CreateDraftAsync(owner, catalog.Id);
+        await AssertBlockedAsync(owner, catalog, 1, "Used");
+        var stillAssigned = await owner.GetFromJsonAsync<JsonElement>($"{FormsTestData.Catalogs}/{catalog.Id:D}/folders", Ct);
+        Assert.Equal([folderId], stillAssigned.GetProperty("folderIds").EnumerateArray().Select(id => id.GetGuid()));
+    }
+
     private static async Task<JsonElement> CreateDraftAsync(HttpClient owner, Guid catalogId)
     {
         using var created = await FormsTestData.PostIdempotentAsync(owner, FormsTestData.Forms, new

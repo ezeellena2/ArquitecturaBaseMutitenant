@@ -43,7 +43,7 @@ public sealed record RecordFormDocumentMultipartHttpRequest(uint Version, bool? 
     public override string ToString() => nameof(RecordFormDocumentMultipartHttpRequest);
 }
 
-public sealed record CreateFormDocumentDraftHttpRequest(Guid? ProposalId, Guid? TemplateId, string? Name, string? Prefix);
+public sealed record CreateFormDocumentDraftHttpRequest(Guid? ProposalId, Guid? TemplateId, string? Name, string? Prefix, Guid? FolderId = null);
 
 public sealed record CreateFormFromAssistantHttpRequest(Guid TurnId, Guid ProposalId);
 

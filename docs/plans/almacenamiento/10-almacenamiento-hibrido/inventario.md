@@ -107,6 +107,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `tenant.FormDocuments`, `tenant.FormDocumentCorrections`, `tenant.FormAuthoringOutcomes` | operativa | Documentos recibidos, lo que leyó la IA y lo que se creó con ellos | `autoría` · quién lo mandó y lo que leyó la IA |
 | `tenant.FormPersonDataDefinitions`, `tenant.FormPersonDataValues` | operativa | Datos que la organización carga de su gente para filtrar opciones: la oferta los cruza con sus catálogos | `empresa` · datos de cada miembro |
 | `tenant.FormMissingTopics`, `tenant.FormMissingTopicReporters`, `tenant.FormDashboardSettings`, `tenant.FormOrganizationSettings` | operativa | Temas pedidos por chat, tableros y límites propios | `técnico` · seudónimo de quien preguntó y preferencias |
+| `tenant.FormFolders`, `tenant.FormFolderForms`, `tenant.FormFolderCatalogs` | operativa | Carpetas en dos niveles y sus vínculos con formularios y catálogos de la organización (E26) | `empresa` · autoría |
 
 ### WhatsApp
 
@@ -271,7 +272,7 @@ Ubicaciones que declararon las [ampliaciones del traspaso 22](../../traspasos/22
 | Módulos y suscripciones | Oferta, precios, pedidos, cobros y límites, central. Exportación y avance de la purga, operativa | Lo que confirma la central lleva ahí su idempotencia, su comprobante y su auditoría |
 | Concesiones de IA (P1) | Central | Son accesos: se revocan donde vive el permiso |
 | Notificaciones | Clases C, P y G, central. T, operativa. D, `quien confirma` | El período de la membresía lo emite la central, el mismo de `fin-de-membresia` |
-| E26 · carpetas de formularios | Operativa | Con sus formularios |
+| E26 · carpetas de formularios | Operativa | Con sus formularios: `tenant.FormFolders`, `tenant.FormFolderForms` y `tenant.FormFolderCatalogs` |
 
 ## Qué deja a cada tarea
 

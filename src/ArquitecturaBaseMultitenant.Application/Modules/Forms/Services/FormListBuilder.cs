@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// cada uno; sin ese permiso, como en la E14 (79). El ciclo de vida (E17, B12): los envíos abiertos de una publicada o dada de baja,
 /// para el motivo de «Borrar», y el retiro de WhatsApp de una dada de baja, con una sola pregunta al canal por página.
 /// </summary>
-internal sealed class FormListBuilder(IFormReader reader, IPermissionService permissions, ICurrentUser user,
+internal sealed class FormListBuilder(IFormReader reader, IFormFolderReader folderReader, IPermissionService permissions, ICurrentUser user,
     FormRetirementBuilder retirement, IStructuredFormChannel formChannel, FormApprovalAccessGuard approvals)
 {
     public async Task<Result<PagedResult<FormSummaryResponse>>> BuildAsync(ListFormsRequest request, CancellationToken ct)
@@ -34,7 +34,12 @@ internal sealed class FormListBuilder(IFormReader reader, IPermissionService per
         // Sin formrecords.read la lista sigue como en la E14 (79): sin la cantidad ni la última respuesta, y un orden por respuestas
         // vuelve al de siempre, como «Lo usan» en los catálogos, para que el orden tampoco deje ver los conteos.
         var page = await reader.ListAsync(effective, ct);
-        return await WithChannelAsync(canReadRecords ? page : page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
+        var withChannel = await WithChannelAsync(canReadRecords ? page : page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
+        if (withChannel.Items.Count == 0) return withChannel;
+        var badges = await folderReader.ListFormBadgesAsync([.. withChannel.Items.Select(form => form.Id)], ct);
+        return withChannel.Map(form => badges.TryGetValue(form.Id, out var summary)
+            ? form with { Folders = summary.Badges, FolderCount = summary.TotalCount }
+            : form);
     }
 
     public async Task<Result<PagedResult<FormOverviewResponse>>> BuildOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)
@@ -45,7 +50,17 @@ internal sealed class FormListBuilder(IFormReader reader, IPermissionService per
             return FormApprovalAccessGuard.Forbidden;
         var page = await reader.ListOverviewAsync(request with { ApprovalViewer = viewer }, ct);
         var connected = await HasConnectedNumberAsync(ct);
-        return page.Map(form => form with { WhatsAppConnected = connected });
+        var badges = page.Items.Count == 0 ? null : await folderReader.ListFormBadgesAsync([.. page.Items.Select(form => form.Id)], ct);
+        return page.Map(form =>
+        {
+            var summary = badges?.GetValueOrDefault(form.Id);
+            return form with
+            {
+                WhatsAppConnected = connected,
+                Folders = summary?.Badges ?? [],
+                FolderCount = summary?.TotalCount ?? 0,
+            };
+        });
     }
 
     private async Task<FormApprovalViewer?> ApprovalViewerAsync(bool canReadRecords, CancellationToken ct) =>

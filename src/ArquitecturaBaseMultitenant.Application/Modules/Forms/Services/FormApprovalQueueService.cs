@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormApprovalQueueService(IFormApprovalReader reader, FormApprovalAccessGuard approvals,
+internal sealed class FormApprovalQueueService(IFormApprovalReader reader, IFormFolderReader folderReader, FormApprovalAccessGuard approvals,
     FormRecordRespondentResolver respondents, ICurrentUser currentUser, IRequestValidator validator, TimeProvider clock,
     ILogger<FormApprovalQueueService> logger) : IFormApprovalQueueService
 {
@@ -20,9 +20,20 @@ internal sealed class FormApprovalQueueService(IFormApprovalReader reader, FormA
         OperationLog.RunAsync<PagedResult<PendingFormApprovalsResponse>>(logger, clock, "ListPendingFormApprovals", async () =>
         {
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (request.FolderId is not null && request.WithoutFolder) return FormFolderErrors.InvalidFilter;
             if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
             var page = await reader.ListPendingAsync(viewer, request, ct);
-            return page.Map(row => new PendingFormApprovalsResponse(row.DefinitionId, row.Name, row.Count));
+            var badges = page.Items.Count == 0 ? null
+                : await folderReader.ListFormBadgesAsync([.. page.Items.Select(row => row.DefinitionId)], ct);
+            return page.Map(row =>
+            {
+                var summary = badges?.GetValueOrDefault(row.DefinitionId);
+                return new PendingFormApprovalsResponse(row.DefinitionId, row.Name, row.Count)
+                {
+                    Folders = summary?.Badges ?? [],
+                    FolderCount = summary?.TotalCount ?? 0,
+                };
+            });
         });
 
     public Task<Result<PagedResult<FormApprovalItemResponse>>> ListAsync(Guid definitionId, FormApprovalPageRequest request, CancellationToken ct) =>

@@ -65,7 +65,7 @@ Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las
 - la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md), con las decisiones técnicas `C1`–`C14` y `T1`–`T27` que cita el código;
 - el [backlog](../backlog.md), con lo que espera a la prueba integral y a Meta real.
 
-[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) tiene [spec funcional](formularios/etapas/26-carpetas/spec.md) y seis pares CM1–CM6 aprobados. Completar contrato y plan durante E10/MS. Programación pendiente, en paralelo con Centro o Soporte. La 191 queda en listas dependientes para los casos de ARCA de la 253. La preparación de [Módulos y suscripciones](modulos-y-suscripciones/spec.md) se coordina con E10 según el [orden aprobado](plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).
+[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y revisada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta la verificación de la etapa. La 191 queda en listas dependientes para los casos de ARCA de la 253. La preparación de [Módulos y suscripciones](modulos-y-suscripciones/spec.md) se coordina con E10 según el [orden aprobado](plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).
 
 **En la columna «Tableros»** de una spec abierta, cada estado va con su etiqueta, y `alinear-etapas` la compara con el lienzo:
 - **Aprobados:** listos y al día.

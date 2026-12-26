@@ -191,7 +191,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         DescribeLibraryOperations(document);
         DescribeSuggestionsOperations(document);
 
-        foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))
+        foreach (var (path, item) in document.Paths.Where(pair => IsCatalogPath(pair.Key)))
             foreach (var (method, operation) in item.Operations ?? [])
             {
                 if (DocumentPermissions(path, method).Length != 0) continue;
@@ -210,6 +210,9 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
             }
         DescribeDocumentOperations(document);
     }
+
+    private static bool IsCatalogPath(string path) =>
+        path.StartsWith(Prefix, StringComparison.Ordinal) && !IsFolderPath(path);
 
     /// <summary>Los POST que crean o aplican llevan Idempotency-Key; las vistas previas no escriben y no la llevan.</summary>
     private static bool IsIdempotent(string path, HttpMethod method) =>

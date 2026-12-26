@@ -125,7 +125,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | Fo
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRecordsByIdsAsync(IReadOnlyCollection<Guid>, CancellationToken) | - | 93
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRows(Guid, string?, FormStatusFilter?, FormApprovalViewer?, bool) | 29 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardAsync(FormRecordQuery, FormDashboardQuery, CancellationToken) | - | 76
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardBreakdownAsync(FormRecordQuery, FormDashboardShownQuery, CancellationToken) | - | 65
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Detail.cs | FormRecordReader.FindAsync(FormRecordQuery, Guid, CancellationToken) | - | 79

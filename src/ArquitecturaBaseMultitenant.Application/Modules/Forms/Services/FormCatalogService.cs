@@ -32,6 +32,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         return OperationLog.RunAsync(logger, clock, "ListFormCatalogs", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (request.FolderId is not null && request.WithoutFolder) return FormFolderErrors.InvalidFilter;
             var sort = SortDescriptor.Parse(request.Sort);
             var canReadForms = await responses.CanReadFormsAsync(cancellationToken);
             var effectiveRequest = !canReadForms && string.Equals(sort?.Field, "usedByCount", StringComparison.OrdinalIgnoreCase)

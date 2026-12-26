@@ -25,7 +25,14 @@ internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermission
         if (delivery.Notice.Kind == LiveNoticeKind.FormWorkflowNotification)
             return await permissions.HasPermissionAsync(userId, Permissions.Forms.ApprovalsDecide, ct)
                 || await permissions.HasPermissionAsync(userId, Permissions.Forms.RulesManage, ct);
-        var permission = delivery.Notice.Kind == LiveNoticeKind.Forms ? Permissions.Forms.Read : Permissions.Forms.Publish;
-        return await permissions.HasPermissionAsync(userId, permission, ct);
+        if (delivery.Notice.Kind == LiveNoticeKind.Forms)
+        {
+            return await permissions.HasPermissionAsync(userId, Permissions.Forms.Read, ct)
+                || await permissions.HasPermissionAsync(userId, Permissions.Forms.RecordsRead, ct)
+                || await permissions.HasPermissionAsync(userId, Permissions.Forms.RecordsCreate, ct)
+                || await permissions.HasPermissionAsync(userId, Permissions.Forms.ApprovalsDecide, ct);
+        }
+
+        return await permissions.HasPermissionAsync(userId, Permissions.Forms.Publish, ct);
     }
 }

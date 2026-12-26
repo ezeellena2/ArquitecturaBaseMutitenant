@@ -14,6 +14,8 @@ public sealed record ListFormsRequest : PagedRequest
         ["name", "questionCount", "status", "updatedAtUtc", FormListSortFields.AppOnly, FormListSortFields.Pending, .. FormListSortFields.Records];
 
     public FormStatusFilter? Status { get; init; }
+    public Guid? FolderId { get; init; }
+    public bool WithoutFolder { get; init; }
     [JsonIgnore]
     public FormApprovalViewer? ApprovalViewer { get; init; }
 }
@@ -28,6 +30,8 @@ public sealed record ListFormOverviewRequest : PagedRequest
 
     /// <summary>Los activos (<c>null</c> o <see cref="FormOverviewStatusFilter.Active"/>) o los dados de baja (E17).</summary>
     public FormOverviewStatusFilter? Status { get; init; }
+    public Guid? FolderId { get; init; }
+    public bool WithoutFolder { get; init; }
     [JsonIgnore]
     public FormApprovalViewer? ApprovalViewer { get; init; }
 }

@@ -25,14 +25,19 @@ internal sealed class FormEntryReader(ApplicationDbContext context, ITenantConte
         CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var ownRecords = context.Set<FormRecord>().AsNoTracking()
-            .Where(record => record.TenantId == tenantId && record.RespondentUserId == memberUserId && record.SupersededAtUtc == null);
-        var current = ownRecords.Where(record => record.VoidedAtUtc == null);
+        var current = FormAvailabilityQueryFilters.OwnRecords(context, tenantId, memberUserId)
+            .Where(record => record.VoidedAtUtc == null);
         var deactivated = request.Status == ListFormEntriesRequest.Deactivated;
         var forms = deactivated
-            ? FormAvailabilityQueryFilters.Published(context, tenantId).Where(row => row.DeactivatedAtUtc != null
-                && ownRecords.Any(record => record.DefinitionId == row.Form.Id))
+            ? FormAvailabilityQueryFilters.DeactivatedWithOwnRecords(context, tenantId, memberUserId)
             : FormAvailabilityQueryFilters.Available(context, tenantId);
+        if (request.FolderId is not null || request.WithoutFolder)
+        {
+            var allowedFormIds = FormFolderQueryFilters.FilterForms(
+                context, tenantId, context.Set<FormDefinition>().AsNoTracking().Where(f => f.TenantId == tenantId),
+                request.FolderId, request.WithoutFolder).Select(f => f.Id);
+            forms = forms.Where(row => allowedFormIds.Contains(row.Form.Id));
+        }
         var rows = from form in forms
                    from last in current.Where(record => record.DefinitionId == form.Form.Id)
                        .OrderByDescending(record => record.Number).Take(1).DefaultIfEmpty()

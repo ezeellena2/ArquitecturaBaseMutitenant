@@ -34,4 +34,8 @@ public static class UniqueKeys
     /// Una sola fila de valores por miembro (E16): dos primeros guardados de la misma persona a la vez son una edición simultánea.
     /// </summary>
     public const string FormPersonDataMember = "IX_FormPersonDataValues_TenantId_MemberId";
+    /// <summary>Nombre único de carpeta por nivel/padre dentro de la organización (<c>NULLS NOT DISTINCT</c>, E26).</summary>
+    public const string FormFolderName = "UX_FormFolders_TenantId_Parent_Name";
+    /// <summary>Clave única de carpeta del sistema por organización (E26).</summary>
+    public const string FormFolderSystemKey = "UX_FormFolders_TenantId_SystemKey";
 }
