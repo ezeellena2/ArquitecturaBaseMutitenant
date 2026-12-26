@@ -19,6 +19,11 @@ internal sealed class WhatsAppModuleActivationObserver(
     IMessageQueue messageQueue,
     TimeProvider clock) : IModuleActivationObserver
 {
+    public Task OnModuleChangedAsync(Guid tenantId, string featureKey, bool enabled, DateTime? expiresAtUtc, CancellationToken cancellationToken) =>
+        string.Equals(featureKey, "assistant", StringComparison.Ordinal)
+            ? messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId, Rearm: true), cancellationToken)
+            : Task.CompletedTask;
+
     public async Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
     {
         if (!string.Equals(featureKey, WhatsAppFeature.Key, StringComparison.Ordinal))
@@ -27,7 +32,7 @@ internal sealed class WhatsAppModuleActivationObserver(
         }
 
         await messageQueue.SendAsync(new DrainOutbox(null), cancellationToken);
-        await messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId), cancellationToken);
+        await messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId, Rearm: true), cancellationToken);
         await messageQueue.SendAsync(new CheckWhatsAppFlowDeprecation(tenantId), cancellationToken);
 
         var accounts = await channels.ListTemplateAccountsAsync(false, cancellationToken);
