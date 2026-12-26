@@ -40,7 +40,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 
 | Entrega | Qué puede hacer la gente | Decía | Espera | Con qué arranca, sin rehacer después |
 |---|---|---|---|---|
-| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | N12, etapa 10, Módulos y Jira | **La pantalla:** el período de membresía (N0, chica y sin esperas) y Carpetas. **Los canales:** la parte de la Base de IA que trae cada uno | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
+| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | N12, etapa 10, Módulos y Jira | **La pantalla:** solo el período de membresía (N0, chica y sin esperas). Su lugar en el menú, Carpetas. **Los canales:** la parte de la Base de IA que trae cada uno | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
 | **S2 · Conversar** | Leer lo que contesta Soporte, responder, decir si se arregló y borrar lo cerrado, con aviso en la campana | N1, N8, N11 y N12 | S1 | Cada respuesta, resolución y reapertura se guarda con id, episodio y fecha. Si N1 ya está, van a su historial; si no, la campana de hoy las arma al leer |
 | **S4 · Parecidos** | Encontrar un pedido igual y sumarse | S3, N8 y N11 | S2, porque sumarse deja un mensaje | Búsqueda en PostgreSQL y D1. Nada de terceros |
 | **S2b · Avisos por WhatsApp** | Enterarse sin abrir la app y elegir de qué | N8, N11 y Meta | S2. **Meta, solo para avisar pasadas las 24 horas** | Un interruptor propio detrás de un puerto del núcleo, que después implementan N8 y N11 |
@@ -242,4 +242,4 @@ Cada entrega cierra con sus casos, sus preguntas por canal y su documentación: 
 
 ## Requisitos previos
 
-Para la pantalla: el período de membresía (N0) y Carpetas en `main`, y `Plat-SO-Pedidos` aprobado. Para los canales: la Base común de IA y `SO-Ayuda` aprobado. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.
+Para la pantalla: el período de membresía (N0) en `main` y `Plat-SO-Pedidos` aprobado. Su lugar en el menú espera a Carpetas. Para los canales: la Base común de IA y `SO-Ayuda` aprobado. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.

@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · rehecho el 26/12/2026. S1 se programa apenas estén en `main` el período de membresía (N0 de Notificaciones) y Carpetas. Sus canales entran detrás, con la Base común de IA. Ninguna tarea empezó.
+**Estado:** pendiente · rehecho el 26/12/2026. S1 se programa apenas esté en `main` el período de membresía (N0 de Notificaciones). Sus canales entran detrás, con la Base común de IA. Ninguna tarea empezó.
 
 **Spec:** [Soporte](spec.md) · [Casos de S1](spec-parte-casos.md) · [Canales y preguntas](spec-parte-matriz-y-auditoria.md) · [H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) · [Diseño](diseno-v3f.md).
 
@@ -12,7 +12,7 @@ Qué suma cada una está en la [spec](spec.md#las-entregas-y-qué-espera-cada-un
 
 | Entrega | Arranca con |
 |---|---|
-| S1 · Pedir y ver | N0 y Carpetas. Los canales, con cada parte de la Base de IA |
+| S1 · Pedir y ver | N0. El lugar en el menú, Carpetas. Los canales, cada parte de la Base de IA |
 | S2 · Conversar | S1 en `main` |
 | S4 · Parecidos | S2 en `main` |
 | S2b · Avisos por WhatsApp | S2 en `main`. La plantilla, solo para después de 24 horas |
@@ -64,7 +64,7 @@ En `src/modules/helpdesk/`.
 
 | Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
 |---|---|---|---|---|
-| F1 · Módulo y contrato | `registration.ts`, `paths.ts` (`/org/soporte` y `/plataforma/soporte`), los clientes y los textos es y en. Un lugar nuevo al pie del menú, sobre Administración: `placement` en `shared/modules/types.ts` y `Sidebar.tsx`; en el teléfono, en «Más» | `modules/integrations/` | Zod estricto contra los ejemplos. El menú con y sin módulo y con un panel abierto, en las cuatro marcas | K1 y Carpetas |
+| F1 · Módulo y contrato | `registration.ts`, `paths.ts` (`/org/soporte` y `/plataforma/soporte`), los clientes y los textos es y en. Un lugar nuevo al pie del menú, sobre Administración: `placement` en `shared/modules/types.ts` y `Sidebar.tsx`; en el teléfono, en «Más» | `modules/integrations/` | Zod estricto contra los ejemplos. El menú con y sin módulo y con un panel abierto, en las cuatro marcas | K1. El menú, Carpetas |
 | F2 · R · La lista y un pedido | `HelpdeskPage.tsx` con «Míos / De todos», filtros en la dirección y aviso en vivo (`liveNotices.ts`), y `RequestPanel.tsx`. «Estado» suma «Abiertos», y «De todos», la fecha y la persona | La lista de Usuarios, el panel de Documentos recibidos y `SegmentedControl.tsx` | SP-02 a SP-04 y SP-07 desde la pantalla: vacío inicial y tras volver, enlace directo, 403, 404, cambio de organización, teclado y 320 px | F1 |
 | F3 · R · Nuevo pedido | `NewRequestPage.tsx` y su formulario, que F4 vuelve a usar: privacidad y lo que recibe soporte antes de enviar, capturas, revisión en el teléfono y borrador en memoria | `useFormEntryUpload.ts`, `useFileUpload.ts` y `useIdempotentMutation.ts` | SP-01, SP-09 y SP-10. Corregir y reintentar conserva lo escrito. Cerrar sesión lo borra | F1 |
 | F4 · R · Reportar una falla | El aviso de error admite una acción que aporta un módulo (`queryClient.ts`, `sonner.tsx` y `shared/modules/types.ts`) y el marco monta lo que abre (`PrivateLayoutFrame.tsx`). «Reportar el problema» muestra el formulario de F3 en `SidePanel` o, en el teléfono, en `Sheet`, sin navegar | `toastErrorWithCode` y `EntryPanel.tsx`, que ya carga una respuesta en un panel | SP-12. Sin el módulo, con un diálogo abierto o en una validación queda «Copiar código», como hoy | F3 |
@@ -95,7 +95,7 @@ En `src/modules/helpdesk/`.
 ### Si algo se demora
 
 - **Sin N0** se adelanta lo que no guarda autoría: K1, B3, el doble de Jira con su cliente y la limpieza de imágenes. B1 espera: sin el período habría que rehacer «Míos» y la privacidad.
-- **Sin Carpetas** va todo el back. Del front espera F1, y con ella lo demás.
+- **Sin Carpetas** va todo menos el lugar en el menú.
 - **Sin la Base de IA** va todo menos B8a, B8b, B8c y F7, y la pantalla se puede usar. S1 no se da por terminada sin B8a, B8b y F7.
 
 ### Textos para los chats
