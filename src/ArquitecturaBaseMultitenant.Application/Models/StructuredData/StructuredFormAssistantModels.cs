@@ -22,6 +22,12 @@ public sealed record StructuredMissingForm(Guid TurnId, Guid ChannelConversation
     public override string ToString() => nameof(StructuredMissingForm);
 }
 
+/// <summary>Un formulario que ya existe y se completa únicamente en la app.</summary>
+public sealed record StructuredAppOnlyForm(Guid DefinitionId, string Name)
+{
+    public override string ToString() => nameof(StructuredAppOnlyForm);
+}
+
 public enum StructuredSuggestionMode
 {
     Assistant,

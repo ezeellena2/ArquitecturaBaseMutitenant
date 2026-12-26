@@ -239,6 +239,7 @@ Sumar los casos manuales y bloqueados del informe del front en `docs/design/capt
 
 - **Código listo.** Revisar los dos repos con las suites completas una vez. Build sin advertencias, tests con Docker, build, lint y tests de front, detectores y contratos. Conservar las guardas de retiro de módulos ya verificadas.
 - **Costos.** Antes de promover la imagen, pasar la [puerta de costos](#puerta-de-costos-en-producción-obligatoria): ningún ticket abierto de KAN-842 sin arreglar o sin descartar por el usuario.
+- **Borrado de catálogos (320).** Hoy `FormCatalogDeletionReader` lo admite solo en `Development`. Habilitarlo después de comprobar que la instalación crea sus claves de alta y que nada las trajo de otra base. Hasta entonces, un catálogo sin uso se puede dar de baja. [Cómo se comprueba](../../../features/formularios-catalogos.md#comprobar-el-borrado-320).
 - **Verificada.** Aplicar `/puerta` y `/recorrido` al corte con la integración de I1. Contrato cruzado, E2E real y galería de tareas y estados cambiados. Corregir con la prueba afectada. Dejar las salidas en `.local/`, tabla final corta y apagar Aspire. Promover el mismo artefacto verificado con cuentas y presupuesto aprobados.
 
 ## Instrucciones para implementar

@@ -906,6 +906,8 @@
   <data name="Authoring.PermissionCatalog" xml:space="preserve"><value>You don’t have permission to design catalogs.</value></data>
   <data name="Authoring.ExistingForm" xml:space="preserve"><value>That form already exists.</value></data>
   <data name="Authoring.ExistingCatalog" xml:space="preserve"><value>That catalog already exists.</value></data>
+  <data name="Assistant.AppOnlyForm" xml:space="preserve"><value>The form “{0}” already exists and is filled in from the app.</value></data>
+  <data name="Assistant.AppOnlyFormLink" xml:space="preserve"><value>The form “{0}” already exists and is filled in from the app:&#10;{1}</value></data>
   <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>That form already exists. You can open it on the web.&#10;{0}</value></data>
   <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>That catalog already exists. You can open it on the web.&#10;{0}</value></data>
   <data name="Document.ChooseRecognition" xml:space="preserve"><value>What is this document?</value></data>

@@ -113,7 +113,6 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 - **Si alguien pide sus datos, hoy no hay con qué sacarlos.** El [procedimiento](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y B5 del [plan de despliegue](plans/despliegue/10-despliegue/plan.md) solo lo documenta y lo ensaya. Falta una extracción mínima, con permiso propio, segundo factor, motivo y evento de seguridad.
 - **Al cerrar una organización, sus respuestas y archivos quedan guardados.** La decisión 23 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se borran. `PlatformTenantStateWriter` solo cambia el estado. Va con KAN-573, que hoy mira la pérdida de un módulo y no el cierre.
-- **Borrar un catálogo está apagado fuera de la PC de desarrollo.** Nadie tiene la tarea de habilitarlo. `FormCatalogDeletionReader`.
 
 <a id="verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire"></a><a id="verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo"></a>
 
@@ -213,7 +212,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 **Mandar y recibir formularios**
 
-- **Si la persona pide por su nombre un formulario «Solo en la app», no recibe el enlace.** Queda anotado en «Formularios que faltan», aunque la decisión 302 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se contesta con el enlace a su carga. `WhatsAppAssistantTurnWriter.cs`.
 - **Si la persona escribe «1.500» en un número, la respuesta no se guarda y nadie le avisa.** La pregunta queda marcada para el equipo, pero falta mandarle el mensaje o el formulario otra vez, como hace ArquitecturaBase (O30). `WhatsAppFlowReplyClaimWriter.cs`.
 - **Una pregunta que pide dos archivos o más y ya tiene uno guardado no se puede completar.** El selector se oculta y la verificación rechaza (O38). Confirmarlo con una prueba. `WhatsAppFlowReplyVerifier.Files.cs`, `WhatsAppFlowBuilder.DocumentData.cs`.
 - **Si el formulario cambió justo antes de mandarlo, «demasiadas opciones» puede no decir el máximo.** El error no lleva `maxOptions`. `WhatsAppFormSendService.OfferProblemError`, `SendFormDialog.tsx`.

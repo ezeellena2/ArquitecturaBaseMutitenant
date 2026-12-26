@@ -606,6 +606,16 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .SingleOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormAppOnlyNameRow>> ListAppOnlyNamesAsync(
+        IReadOnlyCollection<FormAudience> audiences, int take, CancellationToken ct)
+    {
+        FormAudience[] allowed = [.. audiences.Distinct()];
+        return await FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => row.Version.AppOnly && allowed.Contains(row.Version.Audience))
+            .OrderBy(row => row.Form.Id).Take(take)
+            .Select(row => new FormAppOnlyNameRow(row.Form.Id, row.Version.Name)).ToArrayAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormStoredPublishedVersionRow>> ListOfferCandidateVersionsAsync(
         IReadOnlyCollection<FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct)
     {
