@@ -44,6 +44,8 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
         Host = _origin.WithWebHostBuilder(builder =>
         {
             configure?.Invoke(builder);
+            // Acá los mensajes quedan en memoria: si esta copia consumiera de RabbitMQ, se quedaría con la señal de una que sí lo usa.
+            builder.UseSetting("FileDispatch:Enabled", "false");
             builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(this));

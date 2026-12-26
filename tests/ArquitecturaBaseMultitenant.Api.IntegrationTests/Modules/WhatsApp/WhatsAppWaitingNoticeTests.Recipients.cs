@@ -59,7 +59,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await ChangeAssistantAsync(world, desk, enabled: true, DateOnly.FromDateTime(world.Now.UtcDateTime).AddDays(30));
         await world.DeliverAsync(Ct);
-        await desk.WaitAsync(await desk.TeamAsync(60, Ct), minutesAgo: 3, Ct);
+        await desk.WaitAsync(await desk.TeamAsync(30, Ct), minutesAgo: 3, Ct);
         var scheduled = Scheduled();
         Assert.Equal(2, scheduled.Length);
         Assert.Single(scheduled, signal => signal.AssistantExpiryUtc is not null);
