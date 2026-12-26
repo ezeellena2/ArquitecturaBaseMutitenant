@@ -121,6 +121,36 @@ public sealed class AccountDeletionNoticeTests
         Assert.Equal(left.Count, (await NoticesAsync(factory, account.UserId)).Count);
     }
 
+    /// <summary>
+    /// Alguien está escribiendo en la cuenta justo cuando llega su hora: el aviso no se queda esperando ni se da por hecho. Deja otro para
+    /// enseguida, y ese cumple la baja.
+    /// </summary>
+    [Fact]
+    public async Task An_account_somebody_is_writing_on_is_looked_at_again_shortly()
+    {
+        await using var factory = await StartAsync();
+        using var client = Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await ChangeAsync(factory, account.UserId, user => user.RequestDeletion("Cuenta ocupada", Now(factory).AddDays(-31), 30));
+        var notice = new ProcessAccountDeletion(AccountDeletionStage.Account, account.UserId, Now(factory));
+        await using (var admin = NpgsqlDataSource.Create(factory.AdminConnectionString))
+        await using (var connection = await admin.OpenConnectionAsync(Ct))
+        await using (var writing = await connection.BeginTransactionAsync(Ct))
+        {
+            await using var hold = new NpgsqlCommand("""SELECT 1 FROM identity."AspNetUsers" WHERE "Id" = $1 FOR UPDATE""", connection, writing);
+            hold.Parameters.AddWithValue(account.UserId);
+            Assert.NotNull(await hold.ExecuteScalarAsync(Ct));
+
+            Assert.True((await DueDeletions.ConsumeAsync(factory.Services, notice, Ct)).IsSuccess);
+        }
+
+        Assert.Equal(UserStatus.PendingDeletion, (await FindAsync(factory, account.UserId)).Status);
+        var again = Assert.Single(await NoticesAsync(factory, account.UserId)).Message;
+        Assert.InRange(again.DueUtc, notice.DueUtc.AddSeconds(20), notice.DueUtc.AddMinutes(1));
+        Assert.True((await DueDeletions.ConsumeAsync(factory.Services, again with { DueUtc = Now(factory) }, Ct)).IsSuccess);
+        Assert.Equal(UserStatus.Deleted, (await FindAsync(factory, account.UserId)).Status);
+    }
+
     private static async Task<ApiFactory> StartAsync()
     {
         var factory = new ApiFactory { BackgroundJobs = false };

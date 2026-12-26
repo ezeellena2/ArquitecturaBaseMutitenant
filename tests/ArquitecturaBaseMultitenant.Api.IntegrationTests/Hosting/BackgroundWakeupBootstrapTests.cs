@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -108,6 +110,45 @@ public sealed partial class BackgroundWakeupBootstrapTests(ApiFactory factory)
 
         // Cada una recibe la hora en que volvió: lo publicado antes pudo perderse con la cola.
         Assert.Equal([startedAtUtc, startedAtUtc.AddMinutes(5), startedAtUtc.AddMinutes(10.5)], recorded.Runs);
+    }
+
+    /// <summary>De punta a punta: a esta copia se le corta RabbitMQ y, cuando sus colas se vuelven a suscribir, sale la pasada.</summary>
+    [Fact]
+    public async Task A_copy_that_loses_rabbit_runs_the_rescue_when_its_queues_subscribe_again()
+    {
+        var broker = new Uri(factory.DispatchSettings.Single(setting => setting.Key == "ConnectionStrings:file-broker").Value!);
+        await using var proxy = TcpFaultProxy.Start(broker.Host, broker.Port);
+        using var recorded = new RecordingParticipant();
+        using var clock = new ObservedClock(TimeProvider.System.GetUtcNow());
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:file-broker", new UriBuilder(broker) { Host = "127.0.0.1", Port = proxy.Port }.Uri.AbsoluteUri);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IBackgroundSafetyNetParticipant>(recorded);
+                services.Replace(ServiceDescriptor.Singleton(provider =>
+                    ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(provider, (TimeProvider)clock)));
+            });
+        });
+        var bootstrap = host.Services.GetRequiredService<BackgroundWakeupBootstrap>();
+        var health = host.Services.GetRequiredService<RabbitMqHealthCheck>();
+        try
+        {
+            await StartAsync(bootstrap, recorded, clock);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(30));
+            while ((await health.CheckHealthAsync(new HealthCheckContext(), Ct)).Status != HealthStatus.Healthy) await Task.Delay(50, limit.Token);
+
+            Assert.NotEqual(0, proxy.CutAll());
+            await clock.WaitForTimerAsync(Ct);
+            Assert.Single(recorded.Runs);
+            clock.Advance(BackgroundWakeupBootstrap.ReconnectionDelay);
+            await recorded.WaitAsync(2, Ct);
+        }
+        finally
+        {
+            await StopAsync(bootstrap);
+        }
     }
 
     /// <summary>
