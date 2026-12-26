@@ -53,7 +53,7 @@ public sealed partial class BackgroundCatalogTests
             queue: "whatsappassistant", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2)));
         messages.Add(ExpectedQueuedMessage.For<SyncWhatsAppTemplates>(
             "whatsapp.sync-templates",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             queue: "whatsapp", runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(3)));
         messages.Add(ExpectedQueuedMessage.For<TranscribeWhatsAppChatAudio>(
             "whatsapp.transcribe-chat-audio",

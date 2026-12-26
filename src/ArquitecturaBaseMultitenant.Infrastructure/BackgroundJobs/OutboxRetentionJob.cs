@@ -67,7 +67,7 @@ internal sealed partial class OutboxRetentionJob(
             }
             return after is not null;
         };
-        await CleanupDrain.RunAsync(clock, [batch], ct);
+        if (!await CleanupDrain.RunAsync(clock, [batch], ct)) CleanupDrain.LogUnfinished(logger, Id);
         if (removed > 0) LogRemoved(logger, removed);
         return removed;
     }

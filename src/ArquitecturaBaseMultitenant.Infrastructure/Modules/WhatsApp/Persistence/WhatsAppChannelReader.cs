@@ -188,16 +188,13 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) =>
-        Accounts(await (platform ? Active().Where(value => value.OrganizationId == null) : Organization()).OrderBy(value => value.ConnectedAtUtc)
-            .ThenBy(value => value.Id).Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
+        Accounts(await UsableFirst(platform ? Active().Where(value => value.OrganizationId == null) : Organization())
+            .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct) =>
         string.IsNullOrWhiteSpace(wabaId)
             ? []
-            : await Organization().Where(value => value.WabaId == wabaId)
-                .OrderBy(value => value.Status != WhatsAppNumberStatus.Connected)
-                .ThenBy(value => value.ConnectedAtUtc)
-                .ThenBy(value => value.Id)
+            : await UsableFirst(Organization().Where(value => value.WabaId == wabaId))
                 .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId })
                 .ToArrayAsync(ct);
 
@@ -208,11 +205,9 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         var pending = context.Set<WhatsAppTemplateState>().AsNoTracking()
             .Where(state => state.OperationId != null || state.PendingDeletion || state.Status == WhatsAppTemplateStatus.Pending)
             .Select(state => state.WabaId);
-        return Accounts(await Active()
-            // La de Plataforma es una sola y va siempre: sus plantillas del sistema también se crean a mano en Meta.
-            .Where(value => value.OrganizationId == null || pending.Contains(value.WabaId)
-                || (value.OrganizationId != null && missing.Contains(value.OrganizationId.Value)))
-            .OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id)
+        // La de Plataforma es una sola y va siempre: sus plantillas del sistema también se crean a mano en Meta.
+        return Accounts(await UsableFirst(Active().Where(value => value.OrganizationId == null || pending.Contains(value.WabaId)
+                || (value.OrganizationId != null && missing.Contains(value.OrganizationId.Value))))
             .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
     }
 
@@ -230,6 +225,13 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                 .OrderBy(value => value.Id)
                 .Select(value => new WhatsAppWabaOwnerRow(value.OrganizationId))
                 .FirstOrDefaultAsync(ct);
+
+    // Con el token de qué número se le habla a Meta por una cuenta: uno conectado; si no hay, otro que todavía sirve, y último el que
+    // hay que reconectar.
+    private static IOrderedQueryable<WhatsAppChannel> UsableFirst(IQueryable<WhatsAppChannel> numbers) =>
+        numbers.OrderBy(value => value.Status != WhatsAppNumberStatus.Connected)
+            .ThenBy(value => value.Status == WhatsAppNumberStatus.ReconnectRequired)
+            .ThenBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id);
 
     private static WhatsAppTemplateAccountRow[] Accounts(WhatsAppTemplateAccountRow[] rows) =>
         [.. rows.DistinctBy(row => row.WabaId, StringComparer.Ordinal)];

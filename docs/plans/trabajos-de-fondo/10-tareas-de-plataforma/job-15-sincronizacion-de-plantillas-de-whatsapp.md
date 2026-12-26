@@ -6,21 +6,21 @@ _Fecha de origen · 2026-12-18_
 
 **Alternativa B aprobada, pendiente de implementación.** Conservar `whatsapp.template-sync` en Hangfire para conciliar con Meta una vez al día por defecto. En Plataforma permitir cambiar frecuencia, días, hora y zona, previsualizar, ejecutar manualmente con confirmación, desactivar y reactivar. Advertir que al apagarlo pueden faltar cambios externos. Mantener los webhooks, la actualización al conectar un número o abrir la pantalla y la recuperación por RabbitMQ.
 
-## Defectos actuales
+## Qué dispara cada cambio
 
-Siguen pendientes. Se corrigen con la pasada diaria activa, antes de ofrecer la desactivación.
+Cada alta y cada baja deja su aviso por RabbitMQ y se retoma sola durante un día, con esperas que se duplican hasta una hora. Cada aviso retoma solo su operación: uno que se rinde no deja en revisión a las demás de la cuenta, y uno general, como el de abrir la pantalla, no deja ninguna. La pasada diaria concilia lo que Meta cambió por fuera y lo que se rindió.
 
-| Defecto | Hoy | Paso |
-|---|---|---|
-| Revisión sin salida | Una plantilla que queda en revisión (`ReviewReason`: nombre tomado, titularidad sin comprobar, reintentos agotados) no se ve en ninguna pantalla ni se puede resolver. Queda bloqueada. La que frenó desconectar la cuenta se destraba cuando la reconecta la misma organización, salvo que la plantilla ya no esté en la app. | 2 |
-| Aviso por operación apagado | `WhatsApp:EnableTemplateOperationMessages` está en `false` y el aviso sale por cuenta. | 1 |
-| Ejecución manual | `ExclusiveCycle` de una hora en `WhatsAppTemplateSyncJob` rechazaría una ejecución manual cercana a la automática. | 3 |
+Una plantilla es de la cuenta y de su dueño, no del número. La termina cualquier número de la cuenta que todavía sirva: primero uno conectado y último el que hay que reconectar.
+
+## Defecto actual
+
+Se corrige con la pasada diaria activa, antes de ofrecer la desactivación. Una plantilla que queda en revisión (`ReviewReason`: nombre tomado, titularidad sin comprobar, reintentos agotados) no se ve en ninguna pantalla ni se puede resolver. Queda bloqueada. La que frenó desconectar la cuenta se destraba cuando la reconecta la misma organización, salvo que la plantilla ya no esté en la app. Lo resuelve el paso 2.
 
 ## Pasos
 
-1. **Aviso por operación.** Activar `WhatsApp:EnableTemplateOperationMessages` cuando todos los consumidores admitan el identificador.
+1. **Reintentos de un día.** Hecho el 26/12/2026 (`BackgroundCatalogTests`), igual que terminar una plantilla por cualquier número de su cuenta (`WhatsAppTemplateSyncTests`).
 2. **Revisión manual.** Mostrar las plantillas en revisión con cuenta, idioma, ID y motivo. Un operador autorizado del ámbito verifica la titularidad y registra la resolución con fecha y motivo. Sin evidencia suficiente sigue bloqueada, sin adopción, borrado ni reintentos automáticos. La revisión no autoriza operar sobre una plantilla ajena.
-3. **Ejecución manual.** Reemplazar `ExclusiveCycle` por la reserva común de JP4 antes de habilitar «Ejecutar ahora», para que la ejecución manual y la automática coincidentes produzcan un solo efecto.
+3. **Ejecución manual.** Ya se puede correr cerca de la automática: el bloqueo de cada trabajo evita que se crucen, y si igual se cruzan, la reserva de cada operación deja un solo pedido en Meta (`WhatsAppTemplateSyncTests`). Falta la reserva común de JP4 para informar el resultado del pedido.
 4. **Cruce con difusiones.** Una plantilla que Meta rechaza, pausa o da de baja en una cuenta hace fallar hoy a cada destinatario pendiente de una difusión en curso (`WhatsAppBroadcastChannelResolver`). Con la plantilla en revisión de Meta, la difusión queda en pausa. Lo resuelve [J12.4](../10-mensajeria/plan.md#job-12--difusiones-de-whatsapp) con la revalidación de plantilla antes del envío. Prueba compartida: con la plantilla pausada en una cuenta, la difusión se pausa y retoma sin fallar destinatarios.
 5. **Corte.** Conciliar pendientes históricos. Ampliar `WhatsAppTemplateSyncTests`, `WhatsAppTemplateClientTests` y `BackgroundCatalogTests`. Con el job apagado probar:
    - fallos parciales y totales;

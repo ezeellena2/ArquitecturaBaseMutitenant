@@ -12,8 +12,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Primer intento y reentrega comparten la misma reserva y el mismo cierre por variante.</summary>
 internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationService operations,
     IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector, WhatsAppModulePolicy module,
-    ITenantContext tenant, ILogger<WhatsAppTemplateIssuer> logger)
+    ITenantContext tenant, TimeProvider clock, ILogger<WhatsAppTemplateIssuer> logger)
 {
+    /// <summary>
+    /// Lo que tiene un alta desde que sale hacia Meta hasta que queda guardada: con un PDF son tres pedidos de hasta 30 s (abrir la
+    /// subida, subirlo y crear), y el margen para guardar. No la corta la copia que se apaga ni la que pierde su turno, y entra en su
+    /// reserva (<see cref="WhatsAppTemplateOperationWriter.RecoveryDelay"/>).
+    /// </summary>
+    internal static readonly TimeSpan CreationTimeout = TimeSpan.FromSeconds(100);
+
     internal async Task<Result> SubmitAsync(IReadOnlyList<(WhatsAppTemplateAccountRow Account, Guid Id)> requests, CancellationToken ct)
     {
         Error? first = null;
@@ -30,7 +37,7 @@ internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationS
     internal async Task<Result> SubmitMissingAsync(WhatsAppTemplateAccountRow account, CancellationToken ct)
     {
         Error? first = null;
-        var pending = await templates.ListOperationsAsync(account.WabaId, account.ChannelId, tenant.TenantId, ct);
+        var pending = await templates.ListOperationsAsync(account.WabaId, tenant.TenantId, ct);
         foreach (var id in pending)
         {
             var result = await ExecuteAsync(account, id, true, ct);
@@ -73,14 +80,17 @@ internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationS
             if (deleted.IsFailure) return await FailedAsync(account, id, op, deleted.Error, ct);
             return await operations.FinishAsync(account, id, null, null, false, ct);
         }
-        var created = await client.CreateAsync(account.WabaId, token, op.Submission!, ct);
+        // Cortada a la mitad, la vuelta siguiente la encontraría en Meta sin poder acreditar que es nuestra, y quedaría en revisión.
+        ct.ThrowIfCancellationRequested();
+        using var creation = new CancellationTokenSource(CreationTimeout, clock);
+        var created = await client.CreateAsync(account.WabaId, token, op.Submission!, creation.Token);
         if (created.IsFailure)
         {
             if (created.Error.Code == WhatsAppErrors.TemplateNameTakenCode && op.Interrupted
-                && await ReconcileAsync(account, id, op, token, ct) is { } reconciled) return reconciled;
-            return await FailedAsync(account, id, op, created.Error, ct);
+                && await ReconcileAsync(account, id, op, token, creation.Token) is { } reconciled) return reconciled;
+            return await FailedAsync(account, id, op, created.Error, creation.Token);
         }
-        return await operations.FinishAsync(account, id, created.Value, null, false, ct);
+        return await operations.FinishAsync(account, id, created.Value, null, false, creation.Token);
     }
 
     private async Task<Result?> ReconcileAsync(WhatsAppTemplateAccountRow account, Guid id, WhatsAppTemplateOperation op,

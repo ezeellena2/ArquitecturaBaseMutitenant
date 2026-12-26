@@ -42,7 +42,7 @@ Cubre el webhook y la cola de entrada, la salida por el outbox con lo que pasa c
 |---|---|---|
 | `WhatsAppBroadcastJob` | 5 min | respaldo del despacho de difusiones |
 | `WhatsAppWaitingNoticeJob` | 15 min | respaldo de «Chats esperando» |
-| `WhatsAppFlowSessionCleanupJob` | cada hora, a los :50 | borra ofertas de Flow vencidas |
+| `WhatsAppFlowSessionCleanupJob` | diario, 03:50 | borra ofertas de Flow vencidas |
 | `WhatsAppTemplateSyncJob` | diario, 04:55 | sincroniza las plantillas pendientes con Meta, una copia |
 | `WhatsAppMessageRetentionJob` | diario, 03:45 | retención de chats y de la copia técnica |
 

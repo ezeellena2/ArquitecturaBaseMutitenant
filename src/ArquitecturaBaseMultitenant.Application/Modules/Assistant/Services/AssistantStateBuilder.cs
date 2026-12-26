@@ -27,8 +27,9 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         // 271: el mismo día que admite un turno; sin una sesión que se pueda leer, el de UTC.
         var day = await days.CurrentAsync(nowUtc, ct) ?? days.Of(null, nowUtc, TimeZoneInfo.Utc.Id);
-        var usage = await finance.FindDailyQuotaAsync(owner, day.OrganizationId, current.Mode, day.Day, ct);
-        var quota = AssistantLimitGuard.Describe(usage.ConsumedQueries, usage.ReservedQueries, current.DailyLimit, day.ResetAtUtc);
+        var usage = days.Tally(day, await finance.ListDailyQuotaAsync(owner, day.OrganizationId, current.Mode, day.Day, nowUtc, ct),
+            current.DailyLimit, nowUtc);
+        var quota = AssistantLimitGuard.Describe(usage.ConsumedQueries, usage.ReservedQueries, current.DailyLimit, usage.ResetAtUtc);
         var (budget, cost, monthResetAtUtc) = user.Access == Access.Business
             ? await ReadMonthAsync(current, nowUtc, ct) : (null, null, null);
         var progress = budget is { Amount: > 0 } && cost is not null

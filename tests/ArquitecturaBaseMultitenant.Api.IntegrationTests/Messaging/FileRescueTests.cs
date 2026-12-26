@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -19,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -239,6 +241,188 @@ public sealed partial class DispatchCutoverTests
             .RequeueReleasedPageAsync(clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.ReleasedGrace, ct)).Value);
     }
 
+    /// <summary>
+    /// El almacén no contesta durante seis horas. El mismo aviso sigue intentando y borra en cuanto vuelve, sin que corra la pasada
+    /// diaria: apagada desde el panel, o a la espera de su hora, no cambia nada.
+    /// </summary>
+    [Fact]
+    public async Task A_storage_outage_of_hours_ends_in_the_deletion_without_the_daily_run()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var store = new FailingStore();
+        await using var host = RescueHost(app, store, clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var organization = NewBusiness("Almacén caído");
+        var files = await AddFilesAsync(host.Services, organization, 3, ct);
+        await ReleaseFilesAsync(host.Services, organization.Id, files, ct);
+        var deliver = await ReceiverAsync(admin, host.Services, clock, ct);
+        var requested = Assert.Single(await EventsAsync(admin, 1, ct));
+        store.BeforeDelete = (_, _) => throw new IOException("Simulated storage outage.");
+
+        var back = clock.GetUtcNow() + TimeSpan.FromHours(6);
+        var retries = 0;
+        while (clock.GetUtcNow() < back)
+        {
+            var decision = await deliver(requested);
+            Assert.Equal(DispatchAction.Defer, decision.Action);
+            clock.SetUtcNow(Assert.IsType<DateTimeOffset>(decision.RetryAt));
+            retries++;
+        }
+
+        Assert.InRange(retries, 10, 20);
+        Assert.Equal(new[] { 0, 0, 0 }, await AttemptsAsync(host.Services, organization.Id, files, ct));
+        store.BeforeDelete = null;
+        Assert.Equal(DispatchAction.Ack, (await deliver(requested)).Action);
+        Assert.Empty(await AttemptsAsync(host.Services, organization.Id, files, ct));
+        Assert.Equal("1:done", await HistoryAsync(admin, files[0], ct));
+    }
+
+    /// <summary>
+    /// RabbitMQ perdió la cola: un aviso que nadie llegó a tomar y otro que esperaba su próximo intento. Un día después se vuelven a
+    /// pedir solos. Lo que salió hace poco, o espera una fecha que no llegó, sigue en su cola. Si el aviso perdido aparece, no borra.
+    /// </summary>
+    [Fact]
+    public async Task A_deletion_lost_with_the_queue_is_requested_again_and_its_old_notice_finds_it_closed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var store = new FailingStore();
+        await using var host = RescueHost(app, store, clock);
+        await using var replica = RescueHost(app, store, clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        Tenant?[] owners = [null, NewBusiness("Cola perdida")];
+        var released = new List<(Guid? Owner, Guid[] Lost, Guid[] Queued)>();
+        foreach (var owner in owners)
+        {
+            var ids = await AddFilesAsync(host.Services, owner, 6, ct);
+            foreach (var id in ids) await ReleaseFilesAsync(host.Services, owner?.Id, [id], ct);
+            await PublishAsync(ids[0], TimeSpan.FromDays(2));
+            await PublishAsync(ids[1], TimeSpan.FromDays(2), waiting: TimeSpan.FromHours(-25));
+            await PublishAsync(ids[2], TimeSpan.FromHours(23));
+            await PublishAsync(ids[3], TimeSpan.FromDays(2), waiting: TimeSpan.FromMinutes(30));
+            await PublishAsync(ids[4], TimeSpan.FromDays(2), delivery: TimeSpan.FromMinutes(30));
+            released.Add((owner?.Id, ids[..2], ids[2..]));
+        }
+
+        clock.Advance(TimeSpan.FromHours(2));
+        _ = replica.Services;
+        await Task.WhenAll(RunSafetyNetAsync(host), RunSafetyNetAsync(replica));
+        await RunSafetyNetAsync(host);
+
+        foreach (var (owner, lost, queued) in released)
+        {
+            foreach (var id in lost) Assert.Equal("1:failed 2:-", await HistoryAsync(admin, id, ct));
+            foreach (var id in queued) Assert.StartsWith("1:", await HistoryAsync(admin, id, ct), StringComparison.Ordinal);
+            Assert.Equal(new[] { 1, 1, 0, 0, 0, 0 }, await AttemptsAsync(host.Services, owner, [.. lost, .. queued], ct));
+        }
+
+        var deliver = await ReceiverAsync(admin, host.Services, clock, ct);
+        foreach (var (_, lost, _) in released)
+            foreach (var id in lost) Assert.Equal(DispatchAction.Ack, (await deliver(await EventAsync(id, 1))).Action);
+        Assert.Empty(store.Calls);
+        foreach (var id in await EventsAsync(admin, 2, ct)) Assert.Equal(DispatchAction.Ack, (await deliver(id)).Action);
+        Assert.Equal(released.Sum(owner => owner.Lost.Length), store.Calls.Count);
+        foreach (var (owner, lost, _) in released) Assert.Empty(await AttemptsAsync(host.Services, owner, lost, ct));
+
+        // El aviso salió hacia RabbitMQ hace ese tiempo. Con «waiting», una copia lo tomó y quedó esperando su próximo intento.
+        async Task PublishAsync(Guid file, TimeSpan ago, TimeSpan? waiting = null, TimeSpan? delivery = null)
+        {
+            await using var publish = admin.CreateCommand("""
+                WITH sent AS (
+                    UPDATE dispatch.dispatch_events e SET published_at=clock_timestamp()-$2,published_by=1,delivery_at=clock_timestamp()+$4
+                    FROM dispatch.file_members m WHERE m.event_id=e.event_id AND m.file_id=$1 RETURNING e.origin,e.effect_key,e.revision,e.tenant_id
+                )
+                INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempts,not_before)
+                SELECT origin,effect_key,revision,tenant_id,'ready',1,clock_timestamp()+$3 FROM sent WHERE $3 IS NOT NULL
+                """);
+            publish.Parameters.AddWithValue(file);
+            publish.Parameters.AddWithValue(ago);
+            publish.Parameters.AddWithValue(NpgsqlDbType.Interval, (object?)waiting ?? DBNull.Value);
+            publish.Parameters.AddWithValue(NpgsqlDbType.Interval, (object?)delivery ?? DBNull.Value);
+            Assert.Equal(waiting is null ? 0 : 1, await publish.ExecuteNonQueryAsync(ct));
+        }
+
+        async Task<Guid> EventAsync(Guid file, int revision)
+        {
+            await using var read = admin.CreateCommand("SELECT event_id FROM dispatch.file_members WHERE file_id=$1 AND revision=$2");
+            read.Parameters.AddWithValue(file);
+            read.Parameters.AddWithValue(revision);
+            return Assert.IsType<Guid>(await read.ExecuteScalarAsync(ct));
+        }
+    }
+
+    /// <summary>
+    /// La versión anterior se rinde a los minutos y contaba con que otra pasada volviera a la hora. Al arrancar la nueva los vuelve a
+    /// pedir, sin esperar la pasada diaria.
+    /// </summary>
+    [Fact]
+    public async Task Starting_a_copy_requests_again_what_the_previous_version_gave_up()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        await using var host = RescueHost(app, new FailingStore(), clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var organization = NewBusiness("Versión anterior");
+        var file = Assert.Single(await AddFilesAsync(host.Services, organization, 1, ct));
+        await ReleaseFilesAsync(host.Services, organization.Id, [file], ct);
+        await LeaveAsync(admin, file, "failed", default, ct);
+        clock.Advance(StoredFileCleanupPolicy.ReleasedGrace + TimeSpan.FromMinutes(1));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>().ExecuteAsync(clock.GetUtcNow().UtcDateTime, ct);
+
+        Assert.Equal("1:failed 2:-", await HistoryAsync(admin, file, ct));
+    }
+
+    /// <summary>Un archivo que el almacén deja colgado gasta su propio plazo: los demás del lote se borran igual y él vuelve después.</summary>
+    [Fact]
+    public async Task A_file_the_storage_never_answers_does_not_spend_the_time_of_its_batch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var store = new FailingStore();
+        await using var host = RescueHost(app, store, clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var files = await AddFilesAsync(host.Services, null, 5, ct);
+        await ReleaseFilesAsync(host.Services, null, files, ct);
+        var hung = await InScopeAsync(host.Services, null, services => services.GetRequiredService<ApplicationDbContext>()
+            .Set<PlatformStoredFile>().AsNoTracking().Where(file => file.Id == files[0]).Select(file => file.StorageKey).SingleAsync(ct));
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.WaitForStorage = (key, token) =>
+        {
+            if (key != hung) return Task.CompletedTask;
+            waiting.TrySetResult();
+            return Task.Delay(Timeout.InfiniteTimeSpan, token);
+        };
+        var deliver = await ReceiverAsync(admin, host.Services, clock, ct);
+
+        var running = deliver(Assert.Single(await EventsAsync(admin, 1, ct)));
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(20), ct);
+        clock.Advance(StoredFileCleanupPolicy.FileTimeout);
+        var decision = await running.WaitAsync(TimeSpan.FromSeconds(20), ct);
+
+        Assert.Equal(DispatchAction.Defer, decision.Action);
+        Assert.Equal(new[] { 0 }, await AttemptsAsync(host.Services, null, files, ct));
+        Assert.Equal(5, store.Calls.Count);
+    }
+
     private static WebApplicationFactory<Program> RescueHost(ApiFactory app, FailingStore store, TimeProvider clock) =>
         app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -301,9 +485,10 @@ public sealed partial class DispatchCutoverTests
     private static async Task LeaveAsync(NpgsqlDataSource admin, Guid file, string status, TimeSpan lease, CancellationToken ct)
     {
         await using var leave = admin.CreateCommand("""
-            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at,resolved_at)
             SELECT e.origin,e.effect_key,e.revision,e.tenant_id,$2,
-                CASE WHEN $2='sending' THEN gen_random_uuid() END,CASE WHEN $2='sending' THEN clock_timestamp()+$3 END
+                CASE WHEN $2='sending' THEN gen_random_uuid() END,CASE WHEN $2='sending' THEN clock_timestamp()+$3 END,
+                CASE WHEN $2='failed' THEN clock_timestamp() END
             FROM dispatch.dispatch_events e JOIN dispatch.file_members m USING(origin,event_id,revision)
             WHERE m.file_id=$1 ORDER BY e.revision DESC LIMIT 1
             """);
