@@ -76,7 +76,7 @@ Con `Screen`, el botón es «Revisar en Usuarios» y abre la pantalla completa, 
 | Pieza | Hoy | Qué cambia |
 |---|---|---|
 | La fuente (`IAssistantActionSaveSource`) | resuelve, valida y arma el pedido con la versión esperada | nada |
-| El escritor (`IMcpActionWriter`) | en la Api, adapta el pedido al servicio del controller | la interfaz pasa a Application como `IAssistantActionWriter`. `RoleMcpWriter` y `OrganizationUserMcpWriter` salen del módulo Integraciones, para que quitarlo no deje a WhatsApp sin invitar |
+| El escritor (`IMcpActionWriter`) | en la Api, adapta el pedido al servicio del controller | la interfaz pasa a Application como `IAssistantActionWriter`. `RoleMcpWriter` y `OrganizationUserMcpWriter` salen del módulo Integraciones, para que quitarlo no deje a WhatsApp sin invitar. **De las nueve con botón, cuatro no tienen:** las tres de datos de las personas y volver a abrir un documento. Se escriben en E3 y siguen sin salir por MCP |
 | El que coordina (`McpActionInvoker`) | autoriza, prepara, autoriza, guarda y autoriza, atado a una credencial | se separa lo común en `ActionSaveInvoker`, que recibe quién pide (`ICapabilityCaller`) y de quién es la clave. MCP y WhatsApp lo usan igual |
 | El recibo (`BindIntegration`) | solo lo deja si guarda una credencial | pasa a `BindReceipt`: también si guarda el servidor por una persona |
 | La transacción | el botón de Formularios crea **dentro** de la transacción que recibe el mensaje | acá no se puede: el servicio abre la suya y no se anidan. El botón sella la decisión y encola; un consumidor guarda después |
@@ -119,4 +119,5 @@ Estimado el 26/12 **sin gastar**, con Claude Sonnet 5.5, el modelo por defecto d
 - Cada acción muestra en la tarjeta todo lo que después recibe la ruta. Una prueba compara el pedido de `save` y el de la fuente con lo que devuelve la propuesta.
 - El mismo pedido confirmado en la app, por WhatsApp y por MCP deja el mismo registro y la misma auditoría, salvo quién figura.
 - Dos toques, dos pestañas y la app y el teléfono a la vez guardan una sola vez.
+- Una acción con botón que sale por WhatsApp y no tiene escritor falla en `CapabilityDeclarationTests`.
 - Las nueve con botón que suben a pantalla lo hacen en cada condición de la tabla.

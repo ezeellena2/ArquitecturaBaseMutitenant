@@ -51,7 +51,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 1. Busca la pantalla en el catálogo. Tiene que ser del acceso de quien pregunta, con su permiso y su módulo prendido.
 2. Si hay registro, corre la lectura que esa pantalla declaró, con `CapabilityInvoker`, en solo lectura y con los permisos de ese momento.
-3. Le pasa al modelo el resultado y los títulos de ayuda de esa pantalla, como dato y nunca como instrucción, igual que la lista de acciones.
+3. Le pasa al modelo el resultado, los títulos de ayuda de esa pantalla y los nombres de las áreas que esa persona no puede usar, como dato y nunca como instrucción.
 
 | Si… | Pasa |
 |---|---|
@@ -156,11 +156,11 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 
 | Cambio | Dónde | Entrega | Detalle |
 |---|---|---|---|
-| Columna `ScreensJson`, nula | `tenant.AssistantMessages` y `platform.PlatformAssistantMessages` | E1 | en el mensaje de la persona, desde dónde preguntó; en la respuesta, las pantallas de sus fuentes. Solo claves e identificadores, hasta 2 KiB. Se borra con el mensaje |
-| Columna `VisibleToUserId`, nula, y dos restricciones más amplias | `tenant.WhatsAppChatMessages`, `platform.AssistantFinancialOperations` y `platform.AssistantTurnWorks` | E2 | [detalle](spec-parte-whatsapp.md#datos-de-whatsapp) |
+| Columna `ContextJson`, nula | `tenant.AssistantMessages` y `platform.PlatformAssistantMessages` | E1 | en el mensaje de la persona, desde dónde preguntó: pantalla, registro o WhatsApp; en la respuesta, las pantallas de sus fuentes. Solo claves e identificadores, hasta 2 KiB. Se borra con el mensaje |
+| Ninguna tabla ni columna | — | E2 y E3 | la respuesta por WhatsApp vive en la conversación privada de la persona ([detalle](spec-parte-whatsapp.md#datos-de-whatsapp)) |
 | Tablas `PlatformAssistantProposals` y `PlatformAssistantReports` | `platform` | E4 | iguales a las de Organización, sin columna de organización. En el inventario van **centrales**, con las demás del chat de los operadores |
 
-**Datos personales.** El identificador de una ficha señala a una persona sin nombrarla. Las cuentas de lo que se releyó quedan como sujetos del mensaje, igual que hoy, así que una baja borra su nombre. La exportación propia dice desde qué pantalla se preguntó.
+**Datos personales.** El modelo pasa a ver el correo y los roles de los miembros y qué registro cambió en la auditoría: lo mismo que esa persona ya ve en la pantalla y que MCP ya entrega. Sin eso no puede contestar «¿qué puede hacer Bruno?». No ve teléfonos, identificaciones ni lo que un cliente escribió en un formulario. El identificador de una ficha señala a una persona sin nombrarla. Las cuentas de lo que se releyó quedan como sujetos del mensaje, igual que hoy, así que una baja borra su nombre. La exportación propia dice desde qué pantalla se preguntó.
 
 **Dos versiones conviviendo** ([0060](../../../../decisions/0060-dos-versiones-conviven.md)):
 
@@ -211,7 +211,7 @@ La matriz por operación está en [Canales](spec-parte-canales.md#matriz-por-ope
 Técnicas, para no volver a preguntarlas:
 
 - El contexto lleva tipo e identificador, y no filtros ni filas elegidas.
-- El ícono usa la conversación y el cupo del Inicio: no hay otro chat.
+- El ícono y WhatsApp usan la conversación y el cupo del Inicio: no hay otro chat. Se descartó guardar la respuesta en el chat de Internos y esconderla: obligaba a taparla en la lista, la búsqueda, los avisos y el historial, y una copia vieja la mostraba.
 - La búsqueda de ayuda pasa a ser por palabras, y el turno trae los títulos que la persona puede leer. Hoy busca el texto entero dentro del título, así que casi ninguna pregunta real lo encuentra.
 - Las dos listas cerradas de pantallas (`AssistantActionScreen` y `AssistantRouteKey`) dejan de crecer.
 - El motivo de un cambio de Plataforma lo escribe siempre el operador.
