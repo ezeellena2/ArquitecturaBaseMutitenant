@@ -74,7 +74,10 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             || context.Contact is not { } contact
             || message.ProtectedFlowResponse is null)
         {
-            if (await FindReceivingSessionAsync(message, ct) is not null) return ReplyUnavailable;
+            var received = await chats.GetByWamidAsync(message.Wamid, ct);
+            // Con los archivos a medio bajar se sigue intentando, salvo que el contenido se haya borrado con la cuenta: eso no vuelve.
+            if (!message.IsErasedFlowReply && await FindReceivingSessionAsync(received, ct) is not null) return ReplyUnavailable;
+            await RejectAttachedSessionAsync(received, ct);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
@@ -100,6 +103,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         // Sin sesión vigente o cuando llega un segundo nfm_reply con otro wamid sobre una sesión ya consumida: entra como no reconocido.
         if (session is null || !CanAttach(session, existingChatMessage))
         {
+            await RejectAttachedSessionAsync(existingChatMessage, ct);
             await conversation.WriteUnrecognizedAsync(channel, waId, message, existingChatMessage, nowUtc, ct);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
@@ -304,25 +308,25 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     private static readonly Error ReplyUnavailable = Error.ServiceUnavailable(
         StructuredAnswerRules.FileDownloadFailedCode, "The file response could not be read.");
 
+    /// <summary>
+    /// El envío que estaba recibiendo esa respuesta se cierra con ella y devuelve su chat. Si quedara esperándola, estaría abierto para
+    /// siempre y su versión no se retiraría nunca.
+    /// </summary>
+    private async Task<Guid?> RejectAttachedSessionAsync(WhatsAppChatMessage? received, CancellationToken ct)
+    {
+        if (received is null || await sessions.GetByResponseMessageForUpdateAsync(received.Id, ct)
+            is not { State: WhatsAppFlowSessionState.Pending or WhatsAppFlowSessionState.Receiving } session) return null;
+        session.Reject(received.Id, WhatsAppErrors.FlowProviderRejectedCode);
+        return received.ChatId;
+    }
+
     public async Task<Guid?> RejectExhaustedSessionAsync(
         WhatsAppMessage message,
         Guid organizationId,
         DateTime nowUtc,
         CancellationToken ct)
     {
-        var existingChatMessage = await chats.GetByWamidAsync(message.Wamid, ct);
-        if (existingChatMessage is not null)
-        {
-            var bound = await sessions.GetByResponseMessageForUpdateAsync(existingChatMessage.Id, ct);
-            if (bound is { State: WhatsAppFlowSessionState.Pending })
-            {
-                bound.Reject(existingChatMessage.Id, WhatsAppErrors.FlowProviderRejectedCode);
-                return existingChatMessage.ChatId;
-            }
-
-            return null;
-        }
-
+        if (await chats.GetByWamidAsync(message.Wamid, ct) is { } received) return await RejectAttachedSessionAsync(received, ct);
         if (message.ProtectedFlowResponse is null) return null;
 
         var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId);

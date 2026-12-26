@@ -82,52 +82,49 @@ internal sealed class WhatsAppFlowBindingReader(
         ArgumentNullException.ThrowIfNull(versionIds);
         Guid[] ids = [.. versionIds.Distinct()];
         if (ids.Length == 0) return [];
-        // Lo que pudo quedar publicado en Meta, marcado o no: la deprecación no cambia State, así que un deprecado sigue Published, y
-        // el Flow de una publicación que falló o se descartó después de pedir publicarlo también se retira (225).
-        var tenantId = tenantContext.RequiredTenantId;
-        return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
-            .Where(row => row.TenantId == tenantId
-                && ids.Contains(row.VersionId)
-                && row.MetaFlowId != null
-                && (row.State == WhatsAppFlowBindingState.Published
-                    || (row.State == WhatsAppFlowBindingState.Failed
-                        && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify))))
+        // Marcado o no: la deprecación no cambia State, así que un deprecado sigue Published.
+        return await MayBePublished().Where(row => ids.Contains(row.VersionId))
             .Select(row => new WhatsAppFlowRetirementRow(row.Id, row.VersionId, row.DeprecationState, row.DeprecatedAtUtc))
             .ToListAsync(ct);
     }
 
-    public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
-        DateTime nowUtc,
-        int limit,
-        CancellationToken ct) =>
-        ListRetirementCheckDueAsync(nowUtc, limit, includeDeferred: false, ct);
-
-    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
-        DateTime nowUtc,
-        int limit,
-        bool includeDeferred,
-        CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementPageAsync(Guid? after, int limit, CancellationToken ct)
     {
         if (limit <= 0) return [];
-        var tenantId = tenantContext.RequiredTenantId;
-        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue (publicado y sin deprecar) para que lo use en
-        // lo publicado. El Flow de una publicación que falló o se descartó después de pedir publicarlo (225) va por el índice de la
-        // organización: son pocos, y pudieron quedar publicados en Meta.
-        return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
-            .Where(row => row.TenantId == tenantId
-                && ((row.State == WhatsAppFlowBindingState.Published && row.DeprecatedAtUtc == null)
-                    || (row.State == WhatsAppFlowBindingState.Failed
-                        && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify)))
-                && row.DeprecationState == null
-                && row.MetaFlowId != null
-                && (includeDeferred || row.DeprecationNextCheckAtUtc == null || row.DeprecationNextCheckAtUtc <= nowUtc))
-            .OrderBy(row => row.DeprecationNextCheckAtUtc != null)
-            .ThenBy(row => row.DeprecationNextCheckAtUtc)
-            .ThenBy(row => row.Id)
-            .Take(limit)
-            .Select(row => new WhatsAppFlowRetirementCheckRow(row.Id, row.VersionId))
-            .ToListAsync(ct);
+        var open = MayBePublished().Where(row => row.DeprecationState == null
+            || row.DeprecationState == WhatsAppFlowDeprecationState.Pending || row.DeprecationState == WhatsAppFlowDeprecationState.Uncertain);
+        if (after is { } last) open = open.Where(row => row.Id.CompareTo(last) > 0);
+        return await Check(open.OrderBy(row => row.Id).Take(limit)).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListUnmarkedAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        Guid[] ids = [.. versionIds.Distinct()];
+        if (ids.Length == 0) return [];
+        return await Check(MayBePublished().Where(row => ids.Contains(row.VersionId) && row.DeprecationState == null)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenDeprecationAsync(Guid? after, int limit, CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_open_flow_deprecations({after}, {limit}) AS id""").ToArrayAsync(ct);
+
+    /// <summary>
+    /// Lo que pudo quedar publicado en Meta (<see cref="WhatsAppFlowBinding.MayBePublishedInMeta"/>): lo publicado, y el Flow de una
+    /// publicación que falló o se descartó después de pedir publicarlo (225).
+    /// </summary>
+    private IQueryable<WhatsAppFlowBinding> MayBePublished()
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.MetaFlowId != null
+                && (row.State == WhatsAppFlowBindingState.Published
+                    || (row.State == WhatsAppFlowBindingState.Failed
+                        && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify))));
+    }
+
+    private static IQueryable<WhatsAppFlowRetirementCheckRow> Check(IQueryable<WhatsAppFlowBinding> rows) =>
+        rows.Select(row => new WhatsAppFlowRetirementCheckRow(row.Id, row.VersionId, row.DeprecationState, row.DeprecationNextCheckAtUtc));
 
     public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct)
     {

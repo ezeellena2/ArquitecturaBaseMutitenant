@@ -199,7 +199,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         {
             ["get_All"] = _ => new WhatsAppFeatureDefinitionContributor().Definitions,
         });
-        return new WhatsAppModulePolicy(features, catalog, tenant, harness.Fixture.TimeProvider);
+        return new WhatsAppModulePolicy(features, InterfaceStub.Of<ITenantFeatureReader>([]), catalog, tenant, harness.Fixture.TimeProvider);
     }
 
     private static WhatsAppFlowSession AddSession(Harness harness, StructuredQuestionType type, DateTime sentAtUtc, Guid? sender = null)

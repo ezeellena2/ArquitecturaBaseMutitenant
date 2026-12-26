@@ -51,4 +51,10 @@ public interface IStructuredFormSource
     /// abierta. Se lee fuera de toda transacción.
     /// </summary>
     Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
+
+    /// <summary>
+    /// Las versiones de una definición que ya no se usan, con la misma regla que <see cref="FilterRetiredAsync"/>, también las de una
+    /// borrada. Mira hasta <paramref name="limit"/> versiones desde <paramref name="after"/>. Se lee fuera de toda transacción.
+    /// </summary>
+    Task<StructuredRetiredVersions> ListRetiredVersionsAsync(Guid definitionId, Guid? after, int limit, CancellationToken ct);
 }

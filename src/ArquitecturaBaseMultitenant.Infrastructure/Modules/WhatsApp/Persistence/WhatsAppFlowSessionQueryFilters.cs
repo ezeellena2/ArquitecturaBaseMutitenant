@@ -11,6 +11,17 @@ internal static class WhatsAppFlowSessionQueryFilters
     internal static IQueryable<WhatsAppFlowSession> Open(ApplicationDbContext context, Guid tenantId, DateTime nowUtc) =>
         Sessions(context, tenantId, nowUtc, cleanup: false);
 
+    /// <summary>
+    /// Las que quedan abiertas sin contar esa respuesta, que se está cerrando en esta misma transacción y todavía no se escribió.
+    /// </summary>
+    internal static IQueryable<WhatsAppFlowSession> OpenWithout(ApplicationDbContext context, Guid tenantId, DateTime nowUtc, Guid closingMessageId)
+    {
+        var closing = context.Set<WhatsAppMessage>().Where(message => message.Id == closingMessageId).Select(message => message.Wamid);
+        return Sessions(context, tenantId, nowUtc, cleanup: false, closingMessageId).Where(session => session.ResponseMessageId == null
+            || !context.Set<WhatsAppChatMessage>().Any(reply => reply.TenantId == tenantId && reply.Id == session.ResponseMessageId
+                && closing.Contains(reply.Wamid)));
+    }
+
     internal static IQueryable<WhatsAppFlowSession> ExpiredOffers(ApplicationDbContext context, Guid tenantId, DateTime nowUtc) =>
         Sessions(context, tenantId, nowUtc, cleanup: true);
 
@@ -32,11 +43,13 @@ internal static class WhatsAppFlowSessionQueryFilters
             """).ToArrayAsync(ct);
     }
 
-    private static IQueryable<WhatsAppFlowSession> Sessions(ApplicationDbContext context, Guid tenantId, DateTime nowUtc, bool cleanup)
+    private static IQueryable<WhatsAppFlowSession> Sessions(ApplicationDbContext context, Guid tenantId, DateTime nowUtc, bool cleanup,
+        Guid? closingMessageId = null)
     {
         var queued = context.Set<WhatsAppMessage>().Where(message => message.Direction == WhatsAppMessageDirection.Inbound
             && message.EventType == WhatsAppMessage.InboundEventType && message.ProcessedAtUtc == null
             && message.NextAttemptAtUtc != null && message.ProtectedFlowResponse != null);
+        if (closingMessageId is { } closing) queued = queued.Where(message => message.Id != closing);
         var contacts = context.Set<WhatsAppContact>();
         var replies = context.Set<WhatsAppChatMessage>();
         // Hasta descifrar el token sólo conocemos canal, contacto y hora firmada. Una vez asociada,

@@ -174,7 +174,11 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                 join contact in context.Set<WhatsAppContact>().AsNoTracking() on message.ContactId equals contact.Id into contacts
                 from contact in contacts.DefaultIfEmpty()
                 where message.Id == messageId
-                select new WhatsAppInboundHint(message.Id, contact == null ? null : contact.WaId, message.OriginalUserId, message.OriginalMethodId)).SingleOrDefaultAsync(ct);
+                select new WhatsAppInboundHint(message.Id, contact == null ? null : contact.WaId, message.OriginalUserId, message.OriginalMethodId)
+                {
+                    ChannelId = message.ChannelId,
+                    OccurredAtUtc = message.OccurredAtUtc,
+                }).SingleOrDefaultAsync(ct);
     }
     public async Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct)
     {
@@ -206,7 +210,7 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                 var organizationId = message.ChannelId is { } channelId
                     ? await context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.Id == channelId).Select(value => value.OrganizationId).SingleOrDefaultAsync(ct)
                     : null;
-                return new(message.Id, message.LeaseId!.Value, organizationId, message.IsFlowReply);
+                return new(message.Id, message.LeaseId!.Value, organizationId, message.IsFlowReply || message.IsErasedFlowReply);
             }
             exhausted.Add(message.Id);
         }

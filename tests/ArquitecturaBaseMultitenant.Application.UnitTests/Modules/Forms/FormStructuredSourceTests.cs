@@ -360,6 +360,9 @@ public sealed class FormStructuredSourceTests
         public List<FormVersionUsageRow> Usages { get; } = [];
         public int UsageReads { get; private set; }
 
+        public Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(Guid formId, Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
         {
             UsageReads++;

@@ -6,27 +6,32 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 
 /// <summary>
 /// Fases de la deprecación en Meta de los Flows cuya versión ya no se usa, en la organización del claim, una UoW cada una (E17, B9).
-/// Ningún método llama a Meta adentro de su transacción. El trabajo de fondo corre, por organización, <see cref="MarkRetiredAsync(CancellationToken)"/> y
-/// después <see cref="ReserveAsync"/> y <see cref="DeprecateAsync"/> mientras haya un turno reservado. Con el módulo apagado en la
-/// organización (0069), las dos primeras fases no hacen nada.
+/// Ningún método llama a Meta adentro de su transacción. Una señal corre <see cref="ReviewAsync"/>, o <see cref="ReserveAsync"/> y
+/// <see cref="DeprecateAsync"/> mientras haya un turno reservado. Cada fase que deja algo por hacer deja la señal que lo retoma. Con el
+/// módulo apagado en la organización (0069) no se marca ni se reserva nada.
 /// </summary>
 public interface IWhatsAppFlowDeprecationService
 {
     /// <summary>
-    /// Fase 1: a los vínculos publicados, sin marcar y con la mirada vencida les pregunta a Forms, fuera de la UoW, si su versión ya no se
-    /// usa; los retirados pasan a «Pendiente» y los demás se vuelven a mirar a los 15 minutos.
+    /// Fase 1: a los vínculos sin marcar de esa página (los de un formulario o los de toda la organización) les pregunta a Forms, fuera de
+    /// la UoW, si su versión ya no se usa. Los retirados pasan a «Pendiente» y los que siguen en uso quedan sin fecha. Vuelve a dejar la
+    /// señal de lo que ya estaba marcado, y la de la página que sigue.
     /// </summary>
-    Task<Result> MarkRetiredAsync(CancellationToken cancellationToken) =>
-        MarkRetiredAsync(includeDeferred: false, cancellationToken);
+    Task<Result> ReviewAsync(CheckWhatsAppFlowDeprecation signal, CancellationToken cancellationToken);
 
-    Task<Result> MarkRetiredAsync(bool includeDeferred, CancellationToken cancellationToken);
+    /// <summary>Pide revisar la organización entera, sin hacerlo acá.</summary>
+    Task<Result> RequestReviewAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Fase 2: bajo el bloqueo del binding, uno marcado al que le toca con sesiones vigentes o respuestas recibidas a tiempo sin capturar
-    /// se vuelve a mirar en su último vencimiento; el primero que no tiene ninguna queda en curso con su turno. <c>null</c> si en esta
-    /// vuelta no queda ninguno.
+    /// Fase 2: bajo el bloqueo del binding, uno marcado al que le toca con sesiones vigentes se vuelve a mirar en su último vencimiento, y
+    /// uno con una respuesta recibida a tiempo sin capturar espera a que se cierre; el primero que no tiene ninguna queda en curso con su
+    /// turno. <paramref name="seen"/> trae los que este recorrido ya miró y suma los de esta vuelta: <c>null</c> sin ninguno nuevo quiere
+    /// decir que no queda nada.
     /// </summary>
-    Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(CancellationToken cancellationToken);
+    Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(ISet<Guid> seen, CancellationToken cancellationToken);
+
+    /// <summary>El recorrido se cortó por su tope: si queda algo vencido que no miró, deja la señal del tramo siguiente.</summary>
+    Task<Result> ContinueAsync(ISet<Guid> seen, CancellationToken cancellationToken);
 
     /// <summary>
     /// Fases 3 y 4: fuera de toda UoW llama a Meta con el token de un número de esa WABA (sin ninguno es un rechazo), y si el turno

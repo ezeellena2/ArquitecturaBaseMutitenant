@@ -19,6 +19,13 @@ public interface IWhatsAppFlowSessionReader
     Task<bool> HasDeliveredDocumentOfferAsync(Guid chatId, Guid documentId, CancellationToken ct) => Task.FromResult(false);
 
     /// <summary>
+    /// De esos vínculos, los que otro envío abierto sigue reteniendo sin contar esa respuesta, que se cierra en esta misma transacción y
+    /// todavía no se escribió.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListHeldWithoutReplyAsync(IReadOnlyCollection<Guid> bindingIds, Guid closingMessageId, DateTime nowUtc,
+        CancellationToken ct);
+
+    /// <summary>
     /// Por cada vínculo pedido que todavía tiene trabajo abierto, el último vencimiento de esas sesiones y cuántas son (E17, B9 y B12):
     /// una sesión sin capturar vigente, o vencida pero con su respuesta recibida a tiempo y todavía sin capturar (tomada o esperando en
     /// la cola de entrada). Un vínculo sin trabajo abierto no aparece.

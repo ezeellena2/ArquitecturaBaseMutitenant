@@ -33,11 +33,6 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct);
-    /// <summary>
-    /// Las organizaciones con Flows por marcar retirados o deprecar a esa hora, también con sus números desconectados (B14, KAN-421,
-    /// E17).
-    /// </summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueFlowDeprecationsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>El número que recibió una entrada (por canal o, en filas anteriores, por el identificador de Meta), en cualquier estado.</summary>
     Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>

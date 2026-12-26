@@ -36,7 +36,11 @@ public sealed record WhatsAppFlowReplyClaimResult(WhatsAppPendingFlowCapture? Pe
 {
     public static WhatsAppFlowReplyClaimResult NoOp { get; } = new((WhatsAppPendingFlowCapture?)null);
 
-    public static WhatsAppFlowReplyClaimResult Immediate() => NoOp;
+    /// <summary>La respuesta se cerró en el mismo reclamo: rechazada, vencida o sin reconocer.</summary>
+    public static WhatsAppFlowReplyClaimResult Immediate() => new((WhatsAppPendingFlowCapture?)null) { IsClosed = true };
+
+    /// <summary>Si la respuesta ya salió de la cola.</summary>
+    public bool IsClosed { get; private init; }
 
     public static WhatsAppFlowReplyClaimResult Deferred() => NoOp;
 

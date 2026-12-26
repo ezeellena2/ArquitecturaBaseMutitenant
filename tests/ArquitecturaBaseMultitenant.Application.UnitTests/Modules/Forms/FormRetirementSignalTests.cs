@@ -56,8 +56,9 @@ public sealed class FormRetirementSignalTests
                 discards++;
                 return Task.CompletedTask;
             },
-            ["ScheduleRetirementCheckAsync"] = _ =>
+            ["ScheduleRetirementCheckAsync"] = args =>
             {
+                Assert.Equal(form.DefinitionId, args[0]);
                 Assert.Equal(1, uow.Transactions);
                 Assert.Equal(0, uow.Commits);
                 Assert.Equal(FormPublicationState.Failed, publication.State);

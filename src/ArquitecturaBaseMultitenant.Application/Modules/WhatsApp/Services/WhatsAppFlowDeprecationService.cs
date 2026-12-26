@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -14,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Deprecación en Meta de los Flows cuya versión ya no se usa, en fases de una UoW cada una (E17, B9): marca con lo que dice Forms
 /// (leído fuera de la UoW), reserva el turno bajo el bloqueo del binding cuando no quedan sesiones abiertas, llama a Meta fuera de toda
-/// transacción con el token de un número de esa WABA y guarda el resultado con su turno. Los intentos y sus esperas son del binding.
+/// transacción y guarda el resultado con su turno. Los intentos y sus esperas son del binding. La transacción que lo deja con algo por
+/// hacer deja también la señal que lo retoma a esa hora (trabajo 13), y uno en uso no se vuelve a mirar hasta que su formulario cambie.
 /// Con el módulo apagado (0069) no marca ni reserva nada: sus Flows se deprecan cuando se vuelve a prender.
 /// </summary>
 internal sealed partial class WhatsAppFlowDeprecationService(
@@ -22,128 +22,77 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     IWhatsAppFlowBindingReader bindingReader,
     IWhatsAppFlowSessionReader sessionReader,
     IStructuredFormSource formSource,
-    IWhatsAppChannelReader channels,
-    IWhatsAppTokenProtector protector,
-    IWhatsAppFlowClient client,
     WhatsAppModulePolicy module,
+    WhatsAppFlowDeprecationRequester requester,
+    WhatsAppFlowDeprecationTriggerIssuer triggers,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowDeprecationService> logger) : IWhatsAppFlowDeprecationService
 {
-    /// <summary>Cuánto espera un binding que Forms todavía usa para volver a preguntar.</summary>
-    public static readonly TimeSpan InUseRecheck = TimeSpan.FromMinutes(15);
-
     /// <summary>
-    /// Cuánto espera un binding cuyas sesiones ya vencieron pero tienen una respuesta recibida a tiempo sin capturar: el último vencimiento
-    /// ya pasó, así que se mira de nuevo a este plazo.
-    /// </summary>
-    public static readonly TimeSpan CaptureRecheck = TimeSpan.FromMinutes(5);
-
-    /// <summary>
-    /// La reserva de un turno: más que la consulta, el POST y la consulta de un 4xx, de 30 segundos cada uno, así el resultado se guarda
-    /// con el turno vigente.
+    /// La reserva de un turno: más que lo que puede esperar a Meta (<see cref="WhatsAppFlowDeprecationRequester.MetaBudget"/>), así el
+    /// resultado se guarda con el turno vigente.
     /// </summary>
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
 
-    private const int RetirementBatch = 200;
+    private const int RetirementPage = 200;
     private const int ReserveCandidates = 20;
 
-    public Task<Result> MarkRetiredAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", () =>
-            MarkRetiredCoreAsync(includeDeferred: false, cancellationToken));
-
-    public Task<Result> MarkRetiredAsync(bool includeDeferred, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", () =>
-            MarkRetiredCoreAsync(includeDeferred, cancellationToken));
-
-    private async Task<Result> MarkRetiredCoreAsync(bool includeDeferred, CancellationToken cancellationToken)
-    {
-        if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
-        var due = await bindingReader.ListRetirementCheckDueAsync(
-            clock.GetUtcNow().UtcDateTime,
-            RetirementBatch,
-            includeDeferred,
-            cancellationToken);
-        if (due.Count == 0) return Result.Success();
-
-        // Forms contesta fuera de toda transacción (§Puertos); la marca es definitiva porque una versión retirada no vuelve a usarse.
-        var retired = (await formSource.FilterRetiredAsync([.. due.Select(row => row.VersionId).Distinct()], cancellationToken))
-            .ToHashSet();
-
-        return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+    public Task<Result> ReviewAsync(CheckWhatsAppFlowDeprecation signal, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "ReviewWhatsAppFlowRetirement", async () =>
         {
-            var bindings = await repository.ListForUpdateAsync([.. due.Select(row => row.BindingId)], ct);
-            var nowUtc = clock.GetUtcNow().UtcDateTime;
-            foreach (var binding in bindings)
+            ArgumentNullException.ThrowIfNull(signal);
+            if (!await module.IsCurrentEnabledNowAsync(cancellationToken)) return Result.Success();
+            var page = signal is { Kind: WhatsAppFlowDeprecationSignal.Form, FormId: { } formId }
+                ? await ReadFormAsync(formId, signal.After, cancellationToken)
+                : await ReadOrganizationAsync(signal.After, cancellationToken);
+            if (page.Rows.Count == 0 && page.Next is null) return Result.Success();
+
+            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                // Otra copia pudo marcarlo o despublicarlo entre la lectura y el bloqueo: el binding lo rechaza o no cambia nada.
-                if (binding.DeprecationState is not null) continue;
-                if (retired.Contains(binding.VersionId))
-                {
-                    if (binding.MarkRetired(nowUtc).IsSuccess) LogBindingRetired(logger, binding.Id);
-                }
-                else
-                {
-                    _ = binding.DeferDeprecationCheck(nowUtc.Add(InUseRecheck), nowUtc);
-                }
-            }
+                var (markedAtUtc, busy) = await MarkAsync(page, ct);
+                // Lo que ya estaba marcado pudo quedarse sin su señal: la versión anterior no las deja, y una cola se puede perder. Si la
+                // página va a volver, se dejan esa vez, para no repetirlas.
+                foreach (var dueUtc in DatesToWatch(busy ? [] : page.Rows, markedAtUtc)) await triggers.DueAsync(dueUtc, ct);
 
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, cancellationToken);
-    }
-
-    public Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<WhatsAppFlowDeprecationWork?>(logger, clock, "ReserveWhatsAppFlowDeprecation", async () =>
-        {
-            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success<WhatsAppFlowDeprecationWork?>(null);
-            return await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppFlowDeprecationWork?>>(async ct =>
-            {
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-                var candidates = await repository.ListDeprecationDueForUpdateAsync(nowUtc, ReserveCandidates, ct);
-                if (candidates.Count == 0) return Result.Success<WhatsAppFlowDeprecationWork?>(null);
-
-                // Bajo el bloqueo: quien manda una sesión toma el binding FOR SHARE, así que ninguna se crea entre esta lectura y la reserva.
-                var open = (await sessionReader.ListOpenSessionsAsync([.. candidates.Select(binding => binding.Id)], nowUtc, ct))
-                    .ToDictionary(row => row.BindingId, row => row.LastExpiresAtUtc);
-
-                foreach (var binding in candidates)
-                {
-                    if (open.TryGetValue(binding.Id, out var lastExpiresAtUtc))
-                    {
-                        _ = binding.ExpireDeprecationLease(nowUtc);
-                        var nextCheckAtUtc = lastExpiresAtUtc > nowUtc ? lastExpiresAtUtc : nowUtc.Add(CaptureRecheck);
-                        _ = binding.DeferDeprecationCheck(nextCheckAtUtc, nowUtc);
-                        continue;
-                    }
-
-                    // Un turno abandonado pasa a «Sin confirmar» al reservar: el que sigue consulta antes de repetir el POST.
-                    var reserved = binding.ReserveDeprecation(nowUtc, LeaseDuration);
-                    if (reserved.IsFailure) continue;
-
-                    LogDeprecationReserved(logger, binding.Id, reserved.Value);
-                    return Result.Success<WhatsAppFlowDeprecationWork?>(new WhatsAppFlowDeprecationWork(
-                        binding.Id,
-                        binding.VersionId,
-                        binding.WabaId,
-                        binding.MetaFlowId!,
-                        binding.FlowName,
-                        reserved.Value,
-                        // El de una publicación sin confirmar se consulta en cada turno: si sigue en borrador no hay nada que pedir.
-                        CheckFirst: binding.DeprecationState == WhatsAppFlowDeprecationState.Uncertain
-                            || binding.State != WhatsAppFlowBindingState.Published,
-                        ConfirmedPublished: binding.State == WhatsAppFlowBindingState.Published));
-                }
-
-                return Result.Success<WhatsAppFlowDeprecationWork?>(null);
+                // Que otra transacción lo tenga tomado no quiere decir que no esté: la página vuelve, y recién después sigue la próxima.
+                if (busy) await triggers.RetryPageAsync(signal, ct);
+                else if (page.Next is { } next) await triggers.NextPageAsync(signal, next, ct);
+                return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
+
+    public Task<Result> RequestReviewAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "RequestWhatsAppFlowRetirementReview", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await triggers.OrganizationAsync(ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken));
+
+    public Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(ISet<Guid> seen, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<WhatsAppFlowDeprecationWork?>(logger, clock, "ReserveWhatsAppFlowDeprecation", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(seen);
+            if (!await module.IsCurrentEnabledNowAsync(cancellationToken)) return Result.Success<WhatsAppFlowDeprecationWork?>(null);
+            return await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppFlowDeprecationWork?>>(
+                async ct => Result.Success(await ReserveNextAsync(seen, ct)), CommitPolicy.OnSuccess, cancellationToken);
+        });
+
+    public Task<Result> ContinueAsync(ISet<Guid> seen, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "ContinueWhatsAppFlowDeprecation", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            ArgumentNullException.ThrowIfNull(seen);
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            if (await repository.HasDeprecationDueAsync(nowUtc, [.. seen], ct)) await triggers.NextTurnAsync(nowUtc, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken));
 
     public Task<Result> DeprecateAsync(WhatsAppFlowDeprecationWork work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         return OperationLog.RunAsync(logger, clock, "DeprecateWhatsAppFlow", async () =>
         {
-            var outcome = await CallMetaAsync(work, cancellationToken);
+            var outcome = await requester.RequestAsync(work, cancellationToken);
             return await CompleteAsync(work, outcome, cancellationToken);
         });
     }
@@ -170,52 +119,126 @@ internal sealed partial class WhatsAppFlowDeprecationService(
                 var completed = binding.CompleteDeprecation(work.Fence, outcome, clock.GetUtcNow().UtcDateTime);
                 if (completed.IsFailure) return completed;
 
+                if (binding.DeprecationNextCheckAtUtc is { } nextUtc) await triggers.DueAsync(nextUtc, ct);
                 LogDeprecationCompleted(logger, binding.Id, work.Fence, outcome, binding.DeprecationState);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
     }
 
-    private async Task<WhatsAppFlowDeprecationOutcome> CallMetaAsync(WhatsAppFlowDeprecationWork work, CancellationToken ct)
-    {
-        var token = await ResolveTokenAsync(work.WabaId, ct);
-        if (token is null)
-        {
-            LogNoTokenForWaba(logger, work.BindingId);
-            return WhatsAppFlowDeprecationOutcome.Rejected;
-        }
+    /// <summary>Una página de vínculos para revisar, con las versiones que ya no se usan y desde dónde sigue la próxima.</summary>
+    private sealed record Page(IReadOnlyList<WhatsAppFlowRetirementCheckRow> Rows, IReadOnlySet<Guid> Retired, Guid? Next);
 
-        if (work.CheckFirst)
+    // Forms contesta fuera de toda transacción (§Puertos); la marca es definitiva porque una versión retirada no vuelve a usarse.
+    private async Task<Page> ReadOrganizationAsync(Guid? after, CancellationToken ct)
+    {
+        var rows = await bindingReader.ListRetirementPageAsync(after, RetirementPage, ct);
+        Guid[] unmarked = [.. rows.Where(row => row.State is null).Select(row => row.VersionId).Distinct()];
+        var retired = unmarked.Length == 0 ? [] : await formSource.FilterRetiredAsync(unmarked, ct);
+        return new Page(rows, retired.ToHashSet(), rows.Count == RetirementPage ? rows[^1].BindingId : null);
+    }
+
+    private async Task<Page> ReadFormAsync(Guid formId, Guid? after, CancellationToken ct)
+    {
+        var retired = await formSource.ListRetiredVersionsAsync(formId, after, RetirementPage, ct);
+        var rows = await bindingReader.ListUnmarkedAsync(retired.VersionIds, ct);
+        return new Page(rows, retired.VersionIds.ToHashSet(), retired.Next);
+    }
+
+    /// <summary>
+    /// Marca lo que ya no se usa y le saca la fecha a lo que sigue en uso, que la dejaba la versión anterior. Dice con qué fecha marcó, si
+    /// marcó algo, y si otra transacción tenía tomado algo por marcar.
+    /// </summary>
+    private async Task<(DateTime? MarkedAtUtc, bool Busy)> MarkAsync(Page page, CancellationToken ct)
+    {
+        WhatsAppFlowRetirementCheckRow[] rows = [.. page.Rows.Where(row => row.State is null
+            && (page.Retired.Contains(row.VersionId) || row.NextCheckAtUtc is not null))];
+        if (rows.Length == 0) return (null, false);
+
+        var bindings = await repository.ListForUpdateAsync([.. rows.Select(row => row.BindingId)], ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        DateTime? markedAtUtc = null;
+        foreach (var binding in bindings)
         {
-            // Lo incierto nunca se repite a ciegas: se consulta por id, nombre y WABA, y solo un Flow todavía publicado se vuelve a pedir.
-            var check = await client.CheckDeprecationAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, ct);
-            switch (check)
+            // Otra copia pudo marcarlo entre la lectura y el bloqueo: dejó su propia señal.
+            if (binding.DeprecationState is not null) continue;
+            if (!page.Retired.Contains(binding.VersionId)) binding.KeepInUse(nowUtc);
+            else if (binding.MarkRetired(nowUtc).IsSuccess)
             {
-                case WhatsAppFlowDeprecationCheck.Deprecated:
-                    return WhatsAppFlowDeprecationOutcome.Deprecated;
-                case WhatsAppFlowDeprecationCheck.Uncertain:
-                    return WhatsAppFlowDeprecationOutcome.Uncertain;
-                case WhatsAppFlowDeprecationCheck.Other:
-                    return WhatsAppFlowDeprecationOutcome.Rejected;
-                case WhatsAppFlowDeprecationCheck.Draft:
-                    // El de una publicación que falló o se descartó sin saber si salió: en borrador nadie lo puede abrir, no hay nada
-                    // que retirar. Uno que se confirmó publicado no vuelve a borrador: eso es otro Flow, un rechazo.
-                    return work.ConfirmedPublished ? WhatsAppFlowDeprecationOutcome.Rejected : WhatsAppFlowDeprecationOutcome.Deprecated;
+                LogBindingRetired(logger, binding.Id);
+                markedAtUtc = nowUtc;
             }
         }
 
-        return await client.DeprecateAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, ct);
+        var taken = bindings.Select(binding => binding.Id).ToHashSet();
+        return (markedAtUtc, rows.Any(row => page.Retired.Contains(row.VersionId) && !taken.Contains(row.BindingId)));
     }
 
-    // El token de un número de esa WABA: el primero que se puede abrir, entre los conectados primero. Un token ilegible, o el de un
-    // número que pide reconectarse, no frena la deprecación si otro número de la misma cuenta tiene uno bueno.
-    private async Task<string?> ResolveTokenAsync(string wabaId, CancellationToken ct)
+    /// <summary>
+    /// Cuándo mirar lo que ya estaba marcado y lo que se acaba de marcar: cada fecha que falta, y de las que pasaron solo la última, porque
+    /// su señal mira todo lo vencido.
+    /// </summary>
+    private IEnumerable<DateTime> DatesToWatch(IEnumerable<WhatsAppFlowRetirementCheckRow> rows, DateTime? markedAtUtc)
     {
-        foreach (var number in await channels.ListAccountNumbersAsync(wabaId, ct))
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var dates = rows.Where(row => row.State is not null).Select(row => row.NextCheckAtUtc).Append(markedAtUtc).OfType<DateTime>().ToHashSet();
+        DateTime[] past = [.. dates.Where(date => date <= nowUtc)];
+        return past.Length == 0 ? dates : dates.Where(date => date > nowUtc).Append(past.Max());
+    }
+
+    private async Task<WhatsAppFlowDeprecationWork?> ReserveNextAsync(ISet<Guid> seen, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var candidates = await repository.ListDeprecationDueForUpdateAsync(nowUtc, [.. seen], ReserveCandidates, ct);
+        if (candidates.Count == 0)
         {
-            if (protector.TryUnprotect(number.ChannelId, number.EncryptedToken) is { Length: > 0 } token) return token;
+            if (await repository.HasDeprecationDueAsync(nowUtc, [.. seen], ct)) await triggers.RetryDueAsync(nowUtc, ct);
+            return null;
+        }
+
+        // Bajo el bloqueo: quien manda una sesión toma el binding FOR SHARE, así que ninguna se crea entre esta lectura y la reserva.
+        var open = (await sessionReader.ListOpenSessionsAsync([.. candidates.Select(binding => binding.Id)], nowUtc, ct))
+            .ToDictionary(row => row.BindingId, row => row.LastExpiresAtUtc);
+        foreach (var binding in candidates)
+        {
+            seen.Add(binding.Id);
+            if (open.TryGetValue(binding.Id, out var lastExpiresAtUtc))
+            {
+                await HoldAsync(binding, lastExpiresAtUtc, nowUtc, ct);
+                continue;
+            }
+
+            // Un turno abandonado pasa a «Sin confirmar» al reservar: el que sigue consulta antes de repetir el POST.
+            var reserved = binding.ReserveDeprecation(nowUtc, LeaseDuration);
+            if (reserved.IsFailure) continue;
+
+            // Si esta copia se cae con el turno tomado, lo retoma la señal de su vencimiento.
+            await triggers.DueAsync(binding.DeprecationNextCheckAtUtc!.Value, ct);
+            LogDeprecationReserved(logger, binding.Id, reserved.Value);
+            return new WhatsAppFlowDeprecationWork(
+                binding.Id,
+                binding.VersionId,
+                binding.WabaId,
+                binding.MetaFlowId!,
+                binding.FlowName,
+                reserved.Value,
+                // El de una publicación sin confirmar se consulta en cada turno: si sigue en borrador no hay nada que pedir.
+                CheckFirst: binding.DeprecationState == WhatsAppFlowDeprecationState.Uncertain
+                    || binding.State != WhatsAppFlowBindingState.Published,
+                ConfirmedPublished: binding.State == WhatsAppFlowBindingState.Published);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Alguien todavía lo puede contestar, o ya lo contestó: con un envío vigente espera a su último vencimiento. Si vencieron todos,
+    /// falta guardar una respuesta que llegó a tiempo: su fecha vencida queda como está, y no se agenda nada.
+    /// </summary>
+    private async Task HoldAsync(WhatsAppFlowBinding binding, DateTime lastExpiresAtUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        _ = binding.ExpireDeprecationLease(nowUtc);
+        if (lastExpiresAtUtc > nowUtc && binding.DeferDeprecationCheck(lastExpiresAtUtc, nowUtc).IsSuccess)
+            await triggers.DueAsync(lastExpiresAtUtc, ct);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp Flow binding {BindingId} marked retired; its Flow will be deprecated.")]
@@ -228,7 +251,4 @@ internal sealed partial class WhatsAppFlowDeprecationService(
         Message = "WhatsApp Flow binding {BindingId} deprecation turn {Fence} ended {Outcome}; state {State}.")]
     private static partial void LogDeprecationCompleted(ILogger logger, Guid bindingId, long fence, WhatsAppFlowDeprecationOutcome outcome,
         WhatsAppFlowDeprecationState? state);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp Flow binding {BindingId} has no number with a readable token in its account.")]
-    private static partial void LogNoTokenForWaba(ILogger logger, Guid bindingId);
 }

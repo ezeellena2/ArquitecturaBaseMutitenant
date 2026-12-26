@@ -64,6 +64,14 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
     public bool IsFlowReply => Direction == WhatsAppMessageDirection.Inbound && ProtectedFlowResponse is not null;
 
     /// <summary>
+    /// La respuesta de un Flow que perdió su contenido y su contacto en la cola, porque se borró la cuenta o se quitó el teléfono de quien
+    /// la mandó (<see cref="ClearPersonalData"/>). Ya no se puede guardar, y su envío todavía la espera: hay que cerrarla como respuesta.
+    /// Un botón o una lista conservan qué se eligió en <see cref="ReplyId"/>.
+    /// </summary>
+    public bool IsErasedFlowReply => Direction == WhatsAppMessageDirection.Inbound && Kind == WhatsAppMessageKind.Interactive
+        && ChannelId is not null && ContactId is null && ReplyId is null && ProtectedFlowResponse is null;
+
+    /// <summary>
     /// Si esta fila pasa por la cola durable de entrada: un mensaje entrante, un eco desde el celular o el estado de entrega
     /// de un mensaje de una organización.
     /// </summary>
@@ -146,7 +154,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
         if (leaseId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc || lifetime <= TimeSpan.Zero) throw new ArgumentException("Invalid lease.");
         if (!IsQueuedInbound
             || ProcessedAtUtc is not null || NextAttemptAtUtc is null || NextAttemptAtUtc > nowUtc || LeaseUntilUtc > nowUtc) return false;
-        if (!IsFlowReply && Attempts >= maxAttempts) { Status = WhatsAppMessageStatus.Failed; NextAttemptAtUtc = null; LeaseId = null; LeaseUntilUtc = null; return false; }
+        // La respuesta de un Flow tiene su propio tope, y quien la cierra avisa a lo que la esperaba: acá no se da por perdida.
+        if (!IsFlowReply && !IsErasedFlowReply && Attempts >= maxAttempts) { Status = WhatsAppMessageStatus.Failed; NextAttemptAtUtc = null; LeaseId = null; LeaseUntilUtc = null; return false; }
         LeaseId = leaseId; LeaseUntilUtc = nowUtc + lifetime; Attempts++; Status = WhatsAppMessageStatus.Processing;
         return true;
     }

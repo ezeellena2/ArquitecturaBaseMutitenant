@@ -9,8 +9,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Despierta en el outbox transaccional los envíos y entradas retenidos, difusiones listas y avisos de espera de una
-/// organización cuando Plataforma le habilita el módulo <c>whatsapp</c> en <c>TenantFeatures</c> (KAN-427 y KAN-472).
+/// Despierta en el outbox transaccional los envíos y entradas retenidos, difusiones listas, avisos de espera y Flows por retirar de una
+/// organización cuando Plataforma le habilita el módulo <c>whatsapp</c> en <c>TenantFeatures</c> (KAN-427, KAN-472 y trabajo 13).
 /// </summary>
 internal sealed class WhatsAppModuleActivationObserver(
     IWhatsAppBroadcastReader broadcasts,
@@ -28,6 +28,7 @@ internal sealed class WhatsAppModuleActivationObserver(
 
         await messageQueue.SendAsync(new DrainOutbox(null), cancellationToken);
         await messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId), cancellationToken);
+        await messageQueue.SendAsync(new CheckWhatsAppFlowDeprecation(tenantId), cancellationToken);
 
         var accounts = await channels.ListTemplateAccountsAsync(false, cancellationToken);
         if (accounts.Count > 0)

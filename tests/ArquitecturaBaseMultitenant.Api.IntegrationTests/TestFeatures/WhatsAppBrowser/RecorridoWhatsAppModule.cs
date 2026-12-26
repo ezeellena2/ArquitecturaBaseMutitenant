@@ -209,6 +209,7 @@ public sealed class FakeWhatsAppFlowClient : IWhatsAppFlowClient
         }
 
         return Task.FromResult(check is WhatsAppFlowDeprecationCheck.Published or WhatsAppFlowDeprecationCheck.Deprecated
+            or WhatsAppFlowDeprecationCheck.Missing
             ? WhatsAppFlowDeprecationOutcome.Deprecated
             : WhatsAppFlowDeprecationOutcome.Rejected);
     }
@@ -222,16 +223,16 @@ public sealed class FakeWhatsAppFlowClient : IWhatsAppFlowClient
 
     private WhatsAppFlowDeprecationCheck Inspect(string wabaId, string metaFlowId, string flowName, string token)
     {
-        if (string.IsNullOrWhiteSpace(metaFlowId) || string.IsNullOrWhiteSpace(token)
-            || !_flows.TryGetValue(metaFlowId, out var existing)
-            || !string.Equals(existing.WabaId, wabaId, StringComparison.Ordinal)
+        if (string.IsNullOrWhiteSpace(token)) return WhatsAppFlowDeprecationCheck.NoAccess;
+        if (!_flows.TryGetValue(metaFlowId, out var existing)) return WhatsAppFlowDeprecationCheck.Missing;
+        if (!string.Equals(existing.WabaId, wabaId, StringComparison.Ordinal)
             || !string.Equals(existing.FlowName, flowName, StringComparison.Ordinal))
         {
-            return WhatsAppFlowDeprecationCheck.Other;
+            return WhatsAppFlowDeprecationCheck.Mismatch;
         }
 
         if (existing.Deprecated) return WhatsAppFlowDeprecationCheck.Deprecated;
-        return existing.Published ? WhatsAppFlowDeprecationCheck.Published : WhatsAppFlowDeprecationCheck.Other;
+        return existing.Published ? WhatsAppFlowDeprecationCheck.Published : WhatsAppFlowDeprecationCheck.Draft;
     }
 
     private sealed record SimulatedFlow(string WabaId, string FlowName, string? AssetSha256, bool Published, bool Deprecated = false)

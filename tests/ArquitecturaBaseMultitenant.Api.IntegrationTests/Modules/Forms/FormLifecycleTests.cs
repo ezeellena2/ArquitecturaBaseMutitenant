@@ -278,13 +278,13 @@ public sealed partial class FormLifecycleTests(ApiFactory factory)
 
         // Sin envíos abiertos se borra y agenda el retiro en el canal; un borrador, sin versiones, no le pregunta ni agenda retiro.
         channel.NextRetirement = ids => [.. ids.Select(id => new StructuredRetirementState(id, 0, null, null, null))];
-        Assert.Equal(0, channel.ScheduleRetirementCalls);
+        Assert.Equal(0, channel.RetirementSignalsOf(formId));
         using (var deleted = await DeleteFormAsync(client, formId, await VersionOfAsync(client, formId)))
         {
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         }
 
-        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Equal(1, channel.RetirementSignalsOf(formId));
 
         using (var deletedDraft = await DeleteFormAsync(client, draft, await VersionOfAsync(client, draft)))
         {
@@ -292,7 +292,7 @@ public sealed partial class FormLifecycleTests(ApiFactory factory)
         }
 
         Assert.Single(channel.RetirementCalls);
-        Assert.Equal(1, channel.ScheduleRetirementCalls);
+        Assert.Equal(0, channel.RetirementSignalsOf(draft));
     }
 
     [Fact]
@@ -329,6 +329,55 @@ public sealed partial class FormLifecycleTests(ApiFactory factory)
 
         Guid[] expected = [versions[(replaced, 1)], versions[(replaced, 3)], versions[(deactivated, 1)], versions[(deleted, 1)]];
         Assert.Equal(expected.Order(), retired.Order());
+    }
+
+    [Fact]
+    public async Task The_retired_versions_of_one_form_are_listed_by_pages_with_the_same_rule_even_if_it_was_deleted()
+    {
+        var (_, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Versiones de un formulario");
+        var (replaced, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Reemplazado", "RVF", 0, StartUtc);
+        for (var number = 3; number <= 6; number++) await FailedVersionAsync(tenantId, replaced, ownerId, number);
+        var (deleted, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Borrado", "BVF", 0, StartUtc);
+        await SealVersionAsync(tenantId, deleted, ownerId, 2);
+        await DeleteAsync(tenantId, deleted);
+        var (publishing, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Publicando", "PVF", 0, StartUtc);
+        await OpenPublicationAsync(tenantId, publishing, ownerId);
+        var (_, otherTenantId, otherOwnerId) = await FormsTestData.BusinessAsync(factory, "Versiones de otra");
+        var (foreign, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, otherTenantId, otherOwnerId, "Ajeno", "AVF", 0, StartUtc);
+        await DeactivateAsync(otherTenantId, foreign, otherOwnerId);
+        var active = await ActiveVersionIdAsync(tenantId, replaced);
+        var versions = await VersionsByNumberAsync(tenantId, [replaced, deleted]);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var source = services.GetRequiredService<IStructuredFormSource>();
+
+        // De a dos: la página avanza por todas las versiones, así la activa no la corta ni aparece.
+        Assert.Equal(versions.Where(version => version.Key.FormId == replaced && version.Value != active).Select(version => version.Value).Order(),
+            (await ListAsync(replaced, limit: 2)).Order());
+        Assert.Equal(versions.Where(version => version.Key.FormId == deleted).Select(version => version.Value).Order(),
+            (await ListAsync(deleted, limit: 200)).Order());
+        // Con una publicación abierta nada se retira; uno ajeno o inexistente no tiene versiones acá.
+        Assert.Empty(await ListAsync(publishing, limit: 200));
+        Assert.Empty(await ListAsync(foreign, limit: 200));
+        Assert.Empty(await ListAsync(Guid.CreateVersion7(), limit: 200));
+
+        async Task<IReadOnlyList<Guid>> ListAsync(Guid formId, int limit)
+        {
+            var listed = new List<Guid>();
+            Guid? after = null;
+            for (var pages = 0; pages < 10; pages++)
+            {
+                var page = await source.ListRetiredVersionsAsync(formId, after, limit, Ct);
+                Assert.True(page.VersionIds.Count <= limit);
+                listed.AddRange(page.VersionIds);
+                if (page.Next is null) return listed;
+                after = page.Next;
+            }
+
+            throw new InvalidOperationException("The pages never end.");
+        }
     }
 
     private static Task<HttpResponseMessage> DeleteFormAsync(HttpClient client, Guid formId, uint version) =>

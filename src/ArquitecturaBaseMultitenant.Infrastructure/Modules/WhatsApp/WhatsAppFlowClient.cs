@@ -27,6 +27,7 @@ internal sealed class WhatsAppFlowClient(
     private const int MissingPaymentMethodCode = 141006;
     private const string VerifyFields = "id,name,status,validation_errors,whatsapp_business_account,health_status";
     private const string DeprecationFields = "id,name,status,whatsapp_business_account";
+    private const int MaxAccountPages = 50;
 
     public async Task<WhatsAppFlowAccountCheckResult> CheckWabaPhonesAsync(string wabaId, string token, CancellationToken ct)
     {
@@ -256,10 +257,10 @@ internal sealed class WhatsAppFlowClient(
         }
 
         // Lección 1 (R1021a #1): un 4xx (o un 2xx con success:false) no se lee como «sin efecto» ni se repite a ciegas. Se consulta el
-        // Flow por id, nombre y WABA: si ya está deprecado es éxito; otro estado, otro Flow o una consulta rechazada es un rechazo.
+        // Flow por id, nombre y WABA: si ya está deprecado o no existe es éxito; otro estado, otro Flow o un token sin acceso es un rechazo.
         return await CheckDeprecationAsync(wabaId, metaFlowId, flowName, token, ct) switch
         {
-            WhatsAppFlowDeprecationCheck.Deprecated => WhatsAppFlowDeprecationOutcome.Deprecated,
+            WhatsAppFlowDeprecationCheck.Deprecated or WhatsAppFlowDeprecationCheck.Missing => WhatsAppFlowDeprecationOutcome.Deprecated,
             WhatsAppFlowDeprecationCheck.Uncertain => WhatsAppFlowDeprecationOutcome.Uncertain,
             _ => WhatsAppFlowDeprecationOutcome.Rejected,
         };
@@ -274,25 +275,64 @@ internal sealed class WhatsAppFlowClient(
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
         var read = await ReadRemoteFlowAsync(metaFlowId, token, DeprecationFields, ct);
-        if (read.Outcome == WhatsAppFlowHttpOutcome.Uncertain) return WhatsAppFlowDeprecationCheck.Uncertain;
-        if (read.Flow is not { } flow) return WhatsAppFlowDeprecationCheck.Other;
-
-        // Solo cuenta el Flow del binding: el mismo id, el mismo nombre técnico y la misma WABA. El token no entra en la identidad.
-        if (!string.Equals(flow.Id, metaFlowId, StringComparison.Ordinal)
-            || !string.Equals(flow.Name, flowName, StringComparison.Ordinal)
-            || !string.Equals(flow.OwnerWabaId, wabaId, StringComparison.Ordinal))
+        if (read.AccessDenied) return WhatsAppFlowDeprecationCheck.NoAccess;
+        if (read.Flow is null)
         {
-            return WhatsAppFlowDeprecationCheck.Other;
+            // Meta responde lo mismo por un Flow que no existe y por uno que este token no puede ver: eso solo no prueba que falte.
+            return read.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure
+                ? await FindInAccountAsync(wabaId, metaFlowId, token, ct)
+                : WhatsAppFlowDeprecationCheck.Uncertain;
         }
 
-        return flow.Status switch
+        // Solo cuenta el Flow del binding: el mismo id, el mismo nombre técnico y la misma WABA. El token no entra en la identidad. Un dato
+        // que Meta no mandó no dice que sea otro.
+        var (id, name, ownerWabaId, status, _) = read.Flow;
+        if (Differs(id, metaFlowId) || Differs(name, flowName) || Differs(ownerWabaId, wabaId)) return WhatsAppFlowDeprecationCheck.Mismatch;
+        if (id is null || name is null || ownerWabaId is null) return WhatsAppFlowDeprecationCheck.Uncertain;
+
+        return status switch
         {
-            "PUBLISHED" => WhatsAppFlowDeprecationCheck.Published,
+            "PUBLISHED" or "THROTTLED" or "BLOCKED" => WhatsAppFlowDeprecationCheck.Published,
             "DEPRECATED" => WhatsAppFlowDeprecationCheck.Deprecated,
             "DRAFT" => WhatsAppFlowDeprecationCheck.Draft,
-            null => WhatsAppFlowDeprecationCheck.Uncertain,
-            _ => WhatsAppFlowDeprecationCheck.Other,
+            _ => WhatsAppFlowDeprecationCheck.Uncertain,
         };
+
+        static bool Differs(string? remote, string expected) => remote is not null && !string.Equals(remote, expected, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Busca en los Flows de la cuenta uno que la consulta no encontró. Solo falta de verdad si el listado se leyó entero, con el mismo
+    /// token, y no está: si está, o si alguna página no se pudo leer, sigue la duda.
+    /// </summary>
+    private async Task<WhatsAppFlowDeprecationCheck> FindInAccountAsync(string wabaId, string metaFlowId, string token, CancellationToken ct)
+    {
+        string? after = null;
+        for (var page = 0; page < MaxAccountPages; page++)
+        {
+            var listed = await SendGraphAsync(HttpMethod.Get, Uri.EscapeDataString(wabaId) + "/flows?fields=id&limit=100"
+                + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after)), token, content: null, ct);
+            using var document = listed.Document;
+            if (listed.AccessDenied) return WhatsAppFlowDeprecationCheck.NoAccess;
+            if (listed.Outcome != WhatsAppFlowHttpOutcome.Success || document is null
+                || !WhatsAppMetaJson.TryArray(document.RootElement, "data", out var flows))
+            {
+                return WhatsAppFlowDeprecationCheck.Uncertain;
+            }
+
+            foreach (var flow in flows.EnumerateArray())
+            {
+                if (WhatsAppMetaJson.Text(flow, "id") is not { } id || string.Equals(id, metaFlowId, StringComparison.Ordinal))
+                {
+                    return WhatsAppFlowDeprecationCheck.Uncertain;
+                }
+            }
+
+            if (!WhatsAppMetaJson.TryNextCursor(document.RootElement, out after)) return WhatsAppFlowDeprecationCheck.Uncertain;
+            if (after is null) return WhatsAppFlowDeprecationCheck.Missing;
+        }
+
+        return WhatsAppFlowDeprecationCheck.Uncertain;
     }
 
     internal static bool TryParseMetaInstantUtc(string? raw, out DateTime instantUtc)
@@ -431,7 +471,10 @@ internal sealed class WhatsAppFlowClient(
         using var document = response.Document;
         if (response.Outcome != WhatsAppFlowHttpOutcome.Success || document is null)
         {
-            return new RemoteFlowRead(response.Outcome, response.ValidationPointers, response.ErrorCode, Flow: null);
+            return new RemoteFlowRead(response.Outcome, response.ValidationPointers, response.ErrorCode, Flow: null)
+            {
+                AccessDenied = response.AccessDenied,
+            };
         }
 
         var root = document.RootElement;
@@ -474,6 +517,7 @@ internal sealed class WhatsAppFlowClient(
                 // Un 401 sin JSON sigue siendo rechazo de credenciales; 2xx o 4xx ilegible en Flows se verifica ante la duda.
                 return response.StatusCode == HttpStatusCode.Unauthorized
                     ? new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowProviderRejectedCode)
+                    { AccessDenied = true }
                     : new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
             }
 
@@ -488,28 +532,34 @@ internal sealed class WhatsAppFlowClient(
                 return new GraphCallResult(WhatsAppFlowHttpOutcome.Success, document, [], null);
             }
 
-            using (document)
-            {
-                var error = WhatsAppMetaJson.ReadError(document.RootElement);
-                if (error.Code == MissingPaymentMethodCode || error.Subcode == MissingPaymentMethodCode)
-                {
-                    return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowAccountUnavailableCode);
-                }
-
-                // Un límite o una pausa de Meta en una lectura no dice nada del Flow: se vuelve a consultar, igual que un 429. En un
-                // POST, Meta no lo procesó y queda el rechazo, que se puede volver a publicar sin duda.
-                if (method == HttpMethod.Get && WhatsAppSendFailures.IsTemporaryMetaError(error.Code))
-                {
-                    return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
-                }
-
-                return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowProviderRejectedCode);
-            }
+            using (document) return ReadRefusal(method, response.StatusCode, document.RootElement);
         }
         catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, ct, out _))
         {
             return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
         }
+    }
+
+    private static GraphCallResult ReadRefusal(HttpMethod method, HttpStatusCode status, JsonElement root)
+    {
+        var error = WhatsAppMetaJson.ReadError(root);
+        if (error.Code == MissingPaymentMethodCode || error.Subcode == MissingPaymentMethodCode)
+        {
+            return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowAccountUnavailableCode);
+        }
+
+        // Un límite o una pausa de Meta en una lectura no dice nada del Flow: se vuelve a consultar, igual que un 429. En un
+        // POST, Meta no lo procesó y queda el rechazo, que se puede volver a publicar sin duda.
+        if (method == HttpMethod.Get && WhatsAppSendFailures.IsTemporaryMetaError(error.Code))
+        {
+            return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
+        }
+
+        return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowProviderRejectedCode)
+        {
+            AccessDenied = status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                || WhatsAppSendFailures.ForMetaError(error.Code) is WhatsAppSendFailures.TokenInvalid or WhatsAppSendFailures.PermissionMissing,
+        };
     }
 
     private static string[] ExtractValidationPointers(JsonElement root)
@@ -578,7 +628,11 @@ internal sealed class WhatsAppFlowClient(
         WhatsAppFlowHttpOutcome Outcome,
         JsonDocument? Document,
         IReadOnlyList<string> ValidationPointers,
-        string? ErrorCode);
+        string? ErrorCode)
+    {
+        /// <summary>Meta rechazó el token o le falta un permiso: no dice nada del Flow ni de la cuenta que se pidió.</summary>
+        public bool AccessDenied { get; init; }
+    }
 
     private sealed record RemoteFlow(string? Id, string? Name, string? OwnerWabaId, string? Status, bool MissingPayment);
 
@@ -586,5 +640,8 @@ internal sealed class WhatsAppFlowClient(
         WhatsAppFlowHttpOutcome Outcome,
         IReadOnlyList<string> ValidationPointers,
         string? ErrorCode,
-        RemoteFlow? Flow);
+        RemoteFlow? Flow)
+    {
+        public bool AccessDenied { get; init; }
+    }
 }

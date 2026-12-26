@@ -6,9 +6,14 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class TenantScopeUsageTests
 {
-    // B17: el teléfono de un chat con vínculo propio y membresía activa se lee desde otro scope, sin mover el de la cuenta.
-    static partial void ContributeTenantScopeCallers(HashSet<string> declared) =>
+    static partial void ContributeTenantScopeCallers(HashSet<string> declared)
+    {
+        // B17: el teléfono de un chat con vínculo propio y membresía activa se lee desde otro scope, sin mover el de la cuenta.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.PersonalWhatsAppChatReader");
+        // Trabajo 13: al arrancar, la señal de Plataforma le deja una a cada organización con un retiro de Flows abierto. Entra a una por
+        // vez, sin transacción abierta, y solo para guardar esa señal.
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFlowDeprecationTriggerService");
+    }
 
     static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared) =>
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFormActionMirrorService");
@@ -25,8 +30,6 @@ public sealed partial class TenantScopeUsageTests
         // KAN-669 (ADR 0080 §4): reencola el turno de descargas perdido, solo en las organizaciones que descubre con vencidos.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppChatMediaRescueJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppCloudClient");
-        // E17: depreca los Flows retirados de cada organización, sin ExecutionActor.
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowDeprecationJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowSessionCleanupJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTemplateSyncJob");
         // KAN-705 y KAN-706 (ADR 0080 §4): reencola los turnos perdidos del asistente, de las transcripciones y de las copias

@@ -189,7 +189,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
         AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
-        services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppFlowRetirementSafetyNetParticipant>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
     }

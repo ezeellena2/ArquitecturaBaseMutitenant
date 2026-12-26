@@ -20,17 +20,13 @@ public interface IWhatsAppFlowBindingReader
     Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct);
 
     /// <summary>
-    /// Hasta <paramref name="limit"/> vínculos publicados, sin marcar para deprecar y con la mirada vencida (o nunca mirados), para
-    /// preguntarle a Forms si su versión ya no se usa (E17, B9).
+    /// Hasta <paramref name="limit"/> vínculos de la organización con un Flow que pudo quedar publicado, sin marcar o con el retiro sin
+    /// terminar, por id desde <paramref name="after"/> (E17, B9).
     /// </summary>
-    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementPageAsync(Guid? after, int limit, CancellationToken ct);
 
-    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
-        DateTime nowUtc,
-        int limit,
-        bool includeDeferred,
-        CancellationToken ct) =>
-        ListRetirementCheckDueAsync(nowUtc, limit, ct);
+    /// <summary>De esas versiones, los vínculos con un Flow que pudo quedar publicado y todavía sin marcar.</summary>
+    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListUnmarkedAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
 
     Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct);
 
@@ -39,4 +35,10 @@ public interface IWhatsAppFlowBindingReader
     /// que Forms muestra de los envíos abiertos y del retiro. Un vínculo sin Flow en Meta no aparece.
     /// </summary>
     Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
+
+    /// <summary>
+    /// Desde Plataforma, hasta <paramref name="limit"/> organizaciones después de <paramref name="after"/> con un retiro sin terminar, o
+    /// con un vínculo en uso que la versión anterior dejó con fecha para volver a mirarlo.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenDeprecationAsync(Guid? after, int limit, CancellationToken ct);
 }

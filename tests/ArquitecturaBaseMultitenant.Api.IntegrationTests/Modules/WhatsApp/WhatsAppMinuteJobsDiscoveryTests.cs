@@ -24,7 +24,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// ADR 0076 / KAN-419 a KAN-421 (B14): los tres trabajos recurrentes por minuto de WhatsApp descubren en una sola consulta qué
+/// ADR 0076 / KAN-419 a KAN-421 (B14): los trabajos recurrentes por minuto de WhatsApp descubren en una sola consulta qué
 /// organizaciones tienen trabajo vencido y entran con <c>TenantJobRunner</c> únicamente a esas.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
@@ -41,12 +41,10 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         await isolated.InitializeAsync();
 
         var clock = new FakeTimeProvider(Start);
-        var forms = new WhatsAppFlowDeprecationTests.FakeFormSource();
-        var meta = new WhatsAppFlowDeprecationTests.FakeFlowClient();
         var templates = new FakeTemplates();
         var probe = new DiscoverySqlProbe(clock);
 
-        await using var host = Host(isolated, clock, probe, services => WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta), templates);
+        await using var host = Host(isolated, clock, probe, templates);
 
         using var _ = host.CreateClient();
 
@@ -72,16 +70,9 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Assert.Empty(broadcastIdle.EnteredTenants);
         Assert.Contains("list_whatsapp_organizations_with_broadcast_work", Assert.Single(broadcastIdle.Commands), StringComparison.Ordinal);
 
-        probe.Arm();
-        await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
-        var deprecationIdle = probe.Disarm();
-        Assert.Empty(deprecationIdle.EnteredTenants);
-        Assert.Contains("list_whatsapp_organizations_with_due_flow_deprecations", Assert.Single(deprecationIdle.Commands), StringComparison.Ordinal);
-
         // 2) Algo vencido en una sola organización por trabajo: entra únicamente a esa y ejecuta su efecto.
         await SetChatWaitingSinceAsync(host, organizations[10], nowUtc.AddMinutes(-15));
         await SetBroadcastScheduledAtAsync(host, organizations[20], nowUtc.AddMinutes(-1));
-        await SetFlowDueAsync(host, forms, organizations[30], nowUtc.AddMinutes(-1));
 
         probe.Arm();
         await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
@@ -94,12 +85,6 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         var broadcastSingle = probe.Disarm();
         Assert.Equal([organizations[20].TenantId], broadcastSingle.EnteredTenants);
         await AssertQueuedAsync(host, organizations[20]);
-
-        probe.Arm();
-        await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
-        var deprecationSingle = probe.Disarm();
-        Assert.Equal([organizations[30].TenantId], deprecationSingle.EnteredTenants);
-        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, await ReadDeprecationStateAsync(host, organizations[30]));
 
         // 3) Algo que vence entre la pre-consulta y la entrada a otra organización queda para la vuelta siguiente.
         var baseUtc = clock.GetUtcNow().UtcDateTime;
@@ -131,21 +116,6 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         var broadcastRaceSecond = probe.Disarm();
         Assert.Equal([organizations[22].TenantId], broadcastRaceSecond.EnteredTenants);
         await AssertQueuedAsync(host, organizations[22]);
-
-        baseUtc = clock.GetUtcNow().UtcDateTime;
-        await SetFlowDueAsync(host, forms, organizations[31], baseUtc.AddSeconds(-5));
-        await SetFlowDueAsync(host, forms, organizations[32], baseUtc.AddSeconds(20));
-        probe.ArmAdvanceAfterDiscovery("list_whatsapp_organizations_with_due_flow_deprecations", TimeSpan.FromSeconds(30));
-        await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
-        var deprecationRaceFirst = probe.Disarm();
-        Assert.Equal([organizations[31].TenantId], deprecationRaceFirst.EnteredTenants);
-        Assert.Null(await ReadDeprecationStateAsync(host, organizations[32]));
-
-        probe.Arm();
-        await RunJobAsync<WhatsAppFlowDeprecationJob>(host);
-        var deprecationRaceSecond = probe.Disarm();
-        Assert.Equal([organizations[32].TenantId], deprecationRaceSecond.EnteredTenants);
-        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, await ReadDeprecationStateAsync(host, organizations[32]));
     }
 
     /// <summary>
@@ -200,7 +170,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
     }
 
     private static WebApplicationFactory<Program> Host(ApiFactory isolated, FakeTimeProvider clock, DiscoverySqlProbe probe,
-        Action<IServiceCollection>? configure = null, FakeTemplates? templates = null) => WhatsAppAttentionJourney.Host(
+        FakeTemplates? templates = null) => WhatsAppAttentionJourney.Host(
             isolated,
             new FakeGraph(),
             settings: new Dictionary<string, string>
@@ -209,19 +179,23 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
             },
             templates: templates)
         .WithFakeCloud()
-        .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        .WithWebHostBuilder(builder =>
         {
-            foreach (var hosted in services.Where(descriptor =>
-                descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
-                && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+            // La sonda mira un trabajo por vez: las señales que deja cada uno quedan guardadas y nadie las consume mientras corre otro.
+            builder.UseSetting("FileDispatch:Enabled", "false");
+            builder.ConfigureTestServices(services =>
             {
-                services.Remove(hosted);
-            }
+                foreach (var hosted in services.Where(descriptor =>
+                    descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                    && descriptor.ImplementationType?.FullName?.StartsWith("Hangfire.", StringComparison.Ordinal) == true).ToArray())
+                {
+                    services.Remove(hosted);
+                }
 
-            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-            configure?.Invoke(services);
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
-        }));
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(probe));
+            });
+        });
 
     /// <summary>
     /// El anillo de claves se comprueba una vez por proceso, con el primer trabajo que lo pide: se comprueba antes, para que la sonda
@@ -312,8 +286,6 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Guid teamId = Guid.Empty;
         Guid chatId = Guid.Empty;
         Guid broadcastId = Guid.Empty;
-        Guid bindingId = Guid.Empty;
-        Guid versionId = Guid.NewGuid();
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
@@ -349,20 +321,16 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
                     new Money(10m, CurrencyCode.Create("ARS").Value));
                 var recipient = WhatsAppBroadcastRecipient.Create(broadcast.Id, customer.Id, phone, nowUtc);
 
-                var binding = WhatsAppFlowDeprecationTests.PublishedBinding(wabaId, $"77{index:D4}", nowUtc, versionId: versionId);
-                binding.DeferDeprecationCheck(nowUtc.AddMinutes(30), nowUtc);
-
                 teamId = team.Id;
                 chatId = chat.Id;
                 broadcastId = broadcast.Id;
-                bindingId = binding.Id;
 
-                db.AddRange(team, customer, chat, template, broadcast, recipient, binding);
+                db.AddRange(team, customer, chat, template, broadcast, recipient);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        return new SeededOrg(tenantId, teamId, chatId, broadcastId, bindingId, versionId);
+        return new SeededOrg(tenantId, teamId, chatId, broadcastId);
     }
 
     private static async Task SetChatWaitingSinceAsync(WebApplicationFactory<Program> host, SeededOrg org, DateTime waitingSinceUtc)
@@ -380,20 +348,6 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(org.TenantId);
         await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
             UPDATE tenant."WhatsAppBroadcasts" SET "ScheduledAtUtc" = {scheduledAtUtc} WHERE "Id" = {org.BroadcastId}
-            """, Ct);
-    }
-
-    private static async Task SetFlowDueAsync(
-        WebApplicationFactory<Program> host,
-        WhatsAppFlowDeprecationTests.FakeFormSource forms,
-        SeededOrg org,
-        DateTime nextCheckAtUtc)
-    {
-        forms.Retired.Add(org.VersionId);
-        await using var scope = host.Services.CreateAsyncScope();
-        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(org.TenantId);
-        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
-            UPDATE tenant."WhatsAppFlowBindings" SET "DeprecationNextCheckAtUtc" = {nextCheckAtUtc} WHERE "Id" = {org.BindingId}
             """, Ct);
     }
 
@@ -429,18 +383,7 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
             .SingleAsync(Ct);
     }
 
-    private static async Task<WhatsAppFlowDeprecationState?> ReadDeprecationStateAsync(WebApplicationFactory<Program> host, SeededOrg org)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(org.TenantId);
-        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppFlowBinding>()
-            .AsNoTracking()
-            .Where(binding => binding.Id == org.BindingId)
-            .Select(binding => binding.DeprecationState)
-            .SingleAsync(Ct);
-    }
-
-    private sealed record SeededOrg(Guid TenantId, Guid TeamId, Guid ChatId, Guid BroadcastId, Guid BindingId, Guid VersionId);
+    private sealed record SeededOrg(Guid TenantId, Guid TeamId, Guid ChatId, Guid BroadcastId);
 
     private sealed record ProbeSnapshot(string[] Commands, Guid[] EnteredTenants);
 

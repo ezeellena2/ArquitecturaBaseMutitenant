@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -19,7 +21,6 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppTemplateSyncJob.Id, WhatsAppTemplateSyncJob.Cron, typeof(WhatsAppTemplateSyncJob)));
         jobs.Add(new(WhatsAppWaitingNoticeJob.Id, WhatsAppWaitingNoticeJob.Cron, typeof(WhatsAppWaitingNoticeJob)));
         jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
-        jobs.Add(new(WhatsAppFlowDeprecationJob.Id, WhatsAppFlowDeprecationJob.Cron, typeof(WhatsAppFlowDeprecationJob)));
 
         messages.Add(ExpectedQueuedMessage.For<DownloadChatMedia>(
             "whatsapp.download-chat-media",
@@ -64,9 +65,9 @@ public sealed partial class BackgroundCatalogTests
             queue: "whatsapp", runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             queue: "whatsapp", runsAsPlatform: false,
-            executionTimeout: TimeSpan.FromMinutes(2)));
+            executionTimeout: TimeSpan.FromMinutes(4)));
         messages.Add(ExpectedQueuedMessage.For<ResendLostFlowReply>(
             "whatsapp.resend-lost-flow-reply",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
@@ -82,13 +83,25 @@ public sealed partial class BackgroundCatalogTests
     }
 
     [Fact]
+    public void The_flow_retirement_is_repeated_after_a_failure_or_an_interruption_and_a_turn_fits_in_its_lease()
+    {
+        var definition = factory.Services.GetRequiredService<QueuedMessageCatalog>().GetRequired(typeof(CheckWhatsAppFlowDeprecation));
+
+        Assert.True(definition.RetriesFailures);
+        Assert.Equal(QueuedMessageInterruption.Retry, definition.OnInterruption);
+        Assert.InRange(definition.RetryDelays.Sum(delay => delay.TotalHours), 24, 25);
+        // Lo que espera a Meta entra en la reserva del vínculo, y el turno que empezó a tiempo, en el plazo del mensaje.
+        Assert.True(WhatsAppFlowDeprecationRequester.MetaBudget < WhatsAppFlowDeprecationService.LeaseDuration);
+        Assert.True(TimeSpan.FromMinutes(1) + WhatsAppFlowDeprecationRequester.MetaBudget < definition.EffectiveExecutionTimeout);
+    }
+
+    [Fact]
     public void WhatsApp_inbound_drain_signal_defaults_to_platform_null_tenant()
     {
         var message = new DrainWhatsAppInbound();
 
         Assert.Null(message.TenantId);
         Assert.Equal("*/5 * * * *", WhatsAppBroadcastJob.Cron);
-        Assert.Equal("*/15 * * * *", WhatsAppFlowDeprecationJob.Cron);
         Assert.Equal("*/15 * * * *", WhatsAppWaitingNoticeJob.Cron);
         // KAN-706: el bot de una organización corre en varios carriles, pero nunca ocupa todos los lugares de la copia.
         Assert.True(WhatsAppQueuedMessageContributor.AssistantLanesPerOrganization > 1);

@@ -1092,8 +1092,8 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
             inner.ResolvePublicationAsync(publicationId, published, ct);
 
-        public Task ScheduleRetirementCheckAsync(CancellationToken ct) =>
-            inner.ScheduleRetirementCheckAsync(ct);
+        public Task ScheduleRetirementCheckAsync(Guid definitionId, CancellationToken ct) =>
+            inner.ScheduleRetirementCheckAsync(definitionId, ct);
 
         public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct) =>
             inner.GetPreviewAsync(request, ct);

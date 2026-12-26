@@ -103,9 +103,12 @@ public sealed class DispatchMessageReaderTests(ApiFactory factory)
             fields[parameter.Name!] = parameter.ParameterType switch
             {
                 var t when t == typeof(Guid) => Guid.NewGuid(),
-                var t when t == typeof(Guid?) => null,
                 var t when t == typeof(IReadOnlyList<Guid>) => new[] { Guid.NewGuid() },
                 var t when t == typeof(DateTime) => new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc),
+                // Lo demás que admite un mensaje (QueuedMessageShapeTests): lo que puede faltar, una opción, un número o un sí o no.
+                var t when Nullable.GetUnderlyingType(t) is not null => null,
+                var t when t.IsEnum => Enum.GetValues(t).GetValue(0),
+                var t when t.IsPrimitive || t == typeof(decimal) => Activator.CreateInstance(t),
                 _ => throw new InvalidOperationException($"{type.Name}.{parameter.Name}")
             };
         }

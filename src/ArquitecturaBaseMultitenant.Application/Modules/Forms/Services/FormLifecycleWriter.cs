@@ -62,7 +62,7 @@ internal sealed class FormLifecycleWriter(
 
         auditLog.Record(AuditAction.Updated, nameof(FormDefinition), formId,
             new Dictionary<string, object?>(StringComparer.Ordinal) { [DeactivatedAuditKey] = true });
-        await channel.ScheduleRetirementCheckAsync(ct);
+        await channel.ScheduleRetirementCheckAsync(formId, ct);
         return new FormDeactivationResponse(nowUtc);
     }
 
@@ -102,7 +102,7 @@ internal sealed class FormLifecycleWriter(
         StageBellNotice(formId);
         if ((await reader.ListVersionIdsAsync(formId, ct)).Count > 0)
         {
-            await channel.ScheduleRetirementCheckAsync(ct);
+            await channel.ScheduleRetirementCheckAsync(formId, ct);
         }
 
         return Result.Success();

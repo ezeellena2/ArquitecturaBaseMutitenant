@@ -152,10 +152,7 @@ public static class WhatsAppModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();
         AddFlowPublication(services);
-        services.AddScoped<IWhatsAppFlowDeprecationService, WhatsAppFlowDeprecationService>();
-        services.AddScoped<IWhatsAppFlowDeprecationTriggerService, WhatsAppFlowDeprecationTriggerService>();
-        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppFlowDeprecation>>(provider =>
-            provider.GetRequiredService<IWhatsAppFlowDeprecationTriggerService>());
+        AddFlowRetirement(services);
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
@@ -275,6 +272,17 @@ public static class WhatsAppModule
     {
         services.AddScoped<WhatsAppFlowResolutionWriter>();
         services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
+    }
+
+    /// <summary>El retiro en Meta de los Flows que ya no se usan: sus señales, sus fases y el pedido a Meta (E17 y trabajo 13).</summary>
+    private static void AddFlowRetirement(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppFlowDeprecationTriggerIssuer>();
+        services.AddScoped<WhatsAppFlowDeprecationRequester>();
+        services.AddScoped<IWhatsAppFlowDeprecationService, WhatsAppFlowDeprecationService>();
+        services.AddScoped<IWhatsAppFlowDeprecationTriggerService, WhatsAppFlowDeprecationTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppFlowDeprecation>>(provider =>
+            provider.GetRequiredService<IWhatsAppFlowDeprecationTriggerService>());
     }
 
     private static void AddFormSending(IServiceCollection services)
