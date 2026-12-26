@@ -19,8 +19,6 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Hosting;
@@ -469,8 +467,8 @@ public sealed partial class WhatsAppWaitingNoticeTests
         world.LoseQueue();
         world.FreezeClock();
 
-        await RecoverAsync();
-        await RecoverAsync();
+        await RecoverAsync(world);
+        await RecoverAsync(world);
         await world.DeliverAsync(Ct);
         Assert.Empty(await desk.EmailsAsync(Ct));
         Assert.Single(await platform.EmailsAsync(Ct));
@@ -486,14 +484,6 @@ public sealed partial class WhatsAppWaitingNoticeTests
         Assert.Equal(2, (await desk.EmailsAsync(Ct)).Count);
         Assert.Single(await platform.EmailsAsync(Ct));
         Assert.Empty(world.Pending);
-
-        async Task RecoverAsync()
-        {
-            await using var scope = world.Host.Services.CreateAsyncScope();
-            var participant = Assert.Single(scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>()
-                .OfType<WhatsAppWaitingNoticeSafetyNetParticipant>());
-            await participant.RunAsync(world.Now.UtcDateTime, Ct);
-        }
     }
 
     [Fact]
@@ -666,8 +656,8 @@ public sealed partial class WhatsAppWaitingNoticeTests
     }
 
     /// <summary>Un host con el asistente simulado, sin proveedor de IA.</summary>
-    private WaitingNoticeWorld AssistantWorld(WhatsAppAssistantTurnTests.FakeAgent agent) => new(factory,
-        WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud(), builder => builder.ConfigureTestServices(services =>
+    private WaitingNoticeWorld AssistantWorld(WhatsAppAssistantTurnTests.FakeAgent agent, ApiFactory? isolated = null) => new(isolated ?? factory,
+        WhatsAppAttentionJourney.Host(isolated ?? factory, new FakeGraph()).WithFakeCloud(), builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IConversationAgent>(agent);
             services.AddSingleton<IConversationAgentReader>(agent);

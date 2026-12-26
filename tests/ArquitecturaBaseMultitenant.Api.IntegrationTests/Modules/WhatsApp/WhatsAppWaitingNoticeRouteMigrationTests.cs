@@ -62,7 +62,7 @@ public sealed class WhatsAppWaitingNoticeRouteMigrationTests
             await using var session = new NpgsqlConnection(isolated.RuntimeConnectionString);
             await session.OpenAsync(Ct);
             await using var query = new NpgsqlCommand("""
-                SELECT array_agg(id) FROM tenant.list_whatsapp_organizations_with_open_waits(null, 100) AS id
+                SELECT array_agg(id) FROM tenant.list_whatsapp_organizations_with_open_waits(now(), null, 100) AS id
                 """, session);
             Assert.Equal([desk.TenantId], Assert.IsType<Guid[]>(await query.ExecuteScalarAsync(Ct)));
         }

@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// Recuperación de esperas en curso. Se conserva la consulta de la copia anterior hasta el siguiente despliegue.
+    /// Recuperación de esperas en curso y de la fecha en que vence el Asistente. Se conserva la consulta de la copia anterior hasta el
+    /// siguiente despliegue.
     /// La ruta anterior sigue admitiendo las señales por organización al revertir.
     /// </summary>
     public partial class WhatsAppWaitingNoticeRoute : Migration
@@ -55,9 +56,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
-            migrationBuilder.Sql("""CREATE FUNCTION tenant.list_whatsapp_organizations_with_open_waits(after_id uuid, page_size integer) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $function$ SELECT "TenantId" FROM ( SELECT c."TenantId" FROM tenant."WhatsAppChats" c JOIN tenant."WhatsAppTeams" t ON t."TenantId" = c."TenantId" AND t."Id" = c."TeamId" WHERE t."NotifyAfterMinutes" IS NOT NULL AND c."AssigneeUserId" IS NULL AND c."WaitingSinceUtc" IS NOT NULL UNION SELECT n."TenantId" FROM tenant."WhatsAppTeamNotices" n ) AS candidates WHERE after_id IS NULL OR "TenantId" > after_id ORDER BY "TenantId" LIMIT page_size $function$;""");
-            migrationBuilder.Sql("REVOKE ALL ON FUNCTION tenant.list_whatsapp_organizations_with_open_waits(uuid, integer) FROM PUBLIC;");
-            migrationBuilder.Sql("GRANT EXECUTE ON FUNCTION tenant.list_whatsapp_organizations_with_open_waits(uuid, integer) TO mt_app;");
+            migrationBuilder.Sql("""CREATE FUNCTION tenant.list_whatsapp_organizations_with_open_waits(now_utc timestamp with time zone, after_id uuid, page_size integer) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $function$ SELECT "TenantId" FROM ( SELECT c."TenantId" FROM tenant."WhatsAppChats" c JOIN tenant."WhatsAppTeams" t ON t."TenantId" = c."TenantId" AND t."Id" = c."TeamId" WHERE t."NotifyAfterMinutes" IS NOT NULL AND c."AssigneeUserId" IS NULL AND c."WaitingSinceUtc" IS NOT NULL UNION SELECT n."TenantId" FROM tenant."WhatsAppTeamNotices" n UNION SELECT a."TenantId" FROM platform."TenantFeatures" a WHERE a."FeatureKey" = 'assistant' AND a."Enabled" AND a."ExpiresAtUtc" > now_utc AND EXISTS (SELECT 1 FROM platform."TenantFeatures" w WHERE w."TenantId" = a."TenantId" AND w."FeatureKey" = 'whatsapp' AND w."Enabled" AND (w."ExpiresAtUtc" IS NULL OR w."ExpiresAtUtc" > now_utc)) ) AS candidates WHERE after_id IS NULL OR "TenantId" > after_id ORDER BY "TenantId" LIMIT page_size $function$;""");
+            migrationBuilder.Sql("REVOKE ALL ON FUNCTION tenant.list_whatsapp_organizations_with_open_waits(timestamp with time zone, uuid, integer) FROM PUBLIC;");
+            migrationBuilder.Sql("GRANT EXECUTE ON FUNCTION tenant.list_whatsapp_organizations_with_open_waits(timestamp with time zone, uuid, integer) TO mt_app;");
             migrationBuilder.Sql(UntilWorkContracts + Previous + Signal + UntilPlatformContracts + Previous + Signal + UntilTheEnd);
         }
 
@@ -65,7 +66,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
-            migrationBuilder.Sql("DROP FUNCTION tenant.list_whatsapp_organizations_with_open_waits(uuid, integer);");
+            migrationBuilder.Sql("DROP FUNCTION tenant.list_whatsapp_organizations_with_open_waits(timestamp with time zone, uuid, integer);");
             migrationBuilder.Sql(UntilWorkContracts + Previous + UntilPlatformContracts + Previous + UntilTheEnd);
         }
     }

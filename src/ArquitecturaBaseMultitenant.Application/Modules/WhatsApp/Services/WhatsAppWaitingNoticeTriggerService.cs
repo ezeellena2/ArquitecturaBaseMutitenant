@@ -49,7 +49,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
 
         var page = message.AccountId is { } userId
             ? await access.ListActiveBusinessIdsAsync(userId, message.After, PageSize, ct)
-            : await channels.ListOrganizationsWithOpenWaitsAsync(message.After, PageSize, ct);
+            : await channels.ListOrganizationsWithOpenWaitsAsync(clock.GetUtcNow().UtcDateTime, message.After, PageSize, ct);
 
         // Plataforma confirma sus señales antes de entrar en otra organización. Cada una guarda la suya por separado.
         if (message.After is null || page.Count == PageSize)
