@@ -6,7 +6,37 @@ No hace falta empezar por los `using` ni entender toda la solución. Elegí una 
 
 El controller traduce HTTP a una operación. El servicio coordina validaciones, reglas y guardado. Domain expresa conceptos y errores del negocio. Un puerto (`I…Repository`, `I…Reader`, `I…Service` de integración) dice qué necesita el servicio; Infrastructure implementa el acceso a base o proveedor externo.
 
-## Ejemplo: vincular Google a una cuenta
+## Ejemplo completo: crear un rol, del clic a la base y la vuelta
+
+Roles es el área de referencia: lo que veas acá se repite en las demás.
+
+**En la pantalla** (repo del front)
+
+1. «Crear rol» lleva a `/org/roles/nuevo`. El botón, en [`RolesPage`](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/areas/business/roles/pages/RolesPage.tsx), y la ruta piden `roles.manage`. Es comodidad: quien decide es el back.
+2. [`RoleEditorPage`](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/src/areas/business/roles/pages/RoleEditorPage.tsx) valida lo escrito y lo manda con `useIdempotentMutation`, que suma una clave: un doble clic no crea dos roles.
+3. `createRole` hace `POST /api/roles`. `httpClient` agrega el token y el idioma. En desarrollo, Vite se lo pasa a la Api.
+
+**Quién sos y qué podés**
+
+4. Se valida el token. [`TenantResolutionMiddleware`](../../src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs) toma de ahí el acceso y la organización, y comprueba que tu cuenta, la organización y tu membresía sigan activas. La organización nunca viene en el pedido.
+5. [`RolesController`](../../src/ArquitecturaBaseMultitenant.Api/Controllers/Organization/RolesController.cs) declara `[Access(Access.Business)]`, `[HasPermission(Permissions.Roles.Manage)]` e `[Idempotent]`. [`PermissionAuthorizationHandler`](../../src/ArquitecturaBaseMultitenant.Api/Authorization/PermissionAuthorizationHandler.cs) lee tus permisos de ese momento, que no viajan en el token. Sin sesión responde 401, y sin el permiso, 403.
+
+**El caso de uso**
+
+6. El controller arma un `CreateRoleRequest` y llama a [`RoleService.CreateAsync`](../../src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs).
+7. Antes de la transacción corren el validador y las reglas de `Role.Create`.
+8. Adentro de una sola transacción se comprueba que no des permisos que no tenés y que el nombre no exista, y se agrega el rol.
+9. Al abrir la conexión, `TenantConnectionInterceptor` le dice a PostgreSQL cuál es la organización. Al guardar, otros interceptores completan `TenantId` y dejan el rastro de auditoría. RLS rechaza una fila de otra organización aunque el código se equivoque.
+10. Si otro pedido guardó el mismo nombre un instante antes, frena el índice único y el servicio devuelve `RoleErrors.AlreadyExists`.
+
+**La vuelta**
+
+11. Si salió bien, la Api responde 201. La pantalla avisa, abre el rol y vuelve a pedir la lista.
+12. Si salió mal, el error viaja con su código y su texto de `Errors.resx`. `errors.ts` de Roles dice a qué campo corresponde, y «Ya existe un rol con ese nombre.» aparece debajo de **Nombre**.
+
+## Otro ejemplo: vincular Google a una cuenta
+
+No pasa por permisos de una organización y muestra cómo un servicio delega en un helper.
 
 1. [`ExternalLoginController`](../../src/ArquitecturaBaseMultitenant.Api/Controllers/Auth/ExternalLoginController.cs) recibe el callback de Google. Si el `state` protegido indica que la persona quiso vincular su cuenta, obtiene el usuario esperado y el usuario de la sesión y llama a `IAccountGoogleService.LinkAsync`.
 2. [`IAccountGoogleService`](../../src/ArquitecturaBaseMultitenant.Application/Interfaces/Services/IAccountGoogleService.cs) muestra el contrato: recibe `LinkGoogleRequest` y devuelve `Task<Result>`. Todavía no dice cómo se implementa.

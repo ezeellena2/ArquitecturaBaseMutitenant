@@ -16,7 +16,6 @@ using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -347,8 +346,7 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         Assert.Equal(outboxBefore, await WhatsAppOutboxCountAsync(host));
 
         // El chat sin tomar queda respondido, frena «Chats esperando», conserva equipo y ventana sin cambios.
-        await using (var noticeScope = host.Services.CreateAsyncScope())
-            await noticeScope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
+        await WaitingNoticeWorld.ConsumeAsync(host, new CheckWhatsAppWaitingNotices(tenant), Ct);
         Assert.Empty(await WaitingEmailsAsync(host, ownerAccount.Email.Value));
 
         var waitingDetail = await JsonAsync(await owner.GetAsync($"{customers}/conversations/{waitingChatId}", Ct));

@@ -60,7 +60,9 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
             case LoginMethod method when VerifiesEmail(entry, method) && !_created.Contains(method.UserId):
                 _users.Add(method.UserId);
                 break;
-            case ApplicationUser user when entry.State == EntityState.Modified && user.BecameActive:
+            // Hay avisos que van solo al correo principal: a quien verificó otro le llegan recién cuando pasa a ser ese.
+            case ApplicationUser user when entry.State == EntityState.Modified
+                && (user.BecameActive || user.GainedPrimaryEmail && !_created.Contains(user.Id)):
                 _users.Add(user.Id);
                 break;
             case Member member when Enters(entry, member) && !IsNewOrganization():

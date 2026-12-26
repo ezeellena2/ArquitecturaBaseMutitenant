@@ -2,15 +2,24 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan. Cómo funciona hoy el aviso está en [atención](../../../features/whatsapp-atencion.md#equipos-y-atención).
+**Estado:** pendiente · Corte en revisión. La versión anterior todavía necesita su consulta. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
 
-Retirar el barrido de `whatsapp.waiting-notice` cada 15 minutos. Resolver la recuperación con RabbitMQ en E10, sin esperar al Centro de avisos. Mantener el plazo o «No avisar» en cada equipo. Una vez retirado, excluir el job del panel de Hangfire.
+## Señales y avisos
 
-1. **Lo que hoy solo retoma el barrido.** Darle su propia señal a cada caso antes de retirarlo, sin sondeos ni cadenas sin límite:
-   - el módulo Asistente se apaga, vence o se prende, y con eso cambia qué chats esperan a una persona;
-   - se reactiva una organización suspendida;
-   - un equipo sin nadie a quien escribirle suma un correo porque un integrante lo agrega o reactiva su cuenta;
-   - un chat empieza a esperar al mismo tiempo que se acorta el plazo de su equipo, y su señal queda con el plazo largo.
-2. **Intentos agotados.** Dejar visible para revisión la señal que agota sus intentos. Conciliar una entrega de correo incierta antes de reenviar.
-3. **Prueba y corte.** Sumar a `WhatsAppWaitingNoticeTests`, que ya corre por la señal y su consumidor, los casos del punto 1, los eventos invertidos y el agotamiento. Conciliar una vez las esperas y marcas previas. Con dos versiones compatibles, comprobar reversión, cero correos duplicados y cero consultas periódicas en reposo. Retirar registro, cron persistido, job, consulta de descubrimiento y función SQL en orden compatible. Conservar el consumidor y la deduplicación del correo.
-4. **Función de la versión anterior.** Borrar `tenant.list_whatsapp_organizations_with_due_waiting_notices` y sus líneas de `StorageCrossings.txt` en el despliegue siguiente al de `list_whatsapp_organizations_with_due_person_waits`: hasta entonces la llama la versión que convive.
+El equipo mantiene su plazo o «No avisar». [Atención](../../../features/whatsapp-atencion.md#equipos-y-atención) describe qué cuenta como espera humana. El panel de Hangfire deja de ofrecer `whatsapp.waiting-notice` cuando ninguna copia viva declara el trabajo y se sincroniza el catálogo. No se borra el calendario de una copia anterior mientras sigue atendiendo.
+
+| Cambio | Qué vuelve a revisar la espera |
+|---|---|
+| Entra un chat, cambia de equipo o se libera | Se agenda al vencimiento. El chat y la edición del plazo se coordinan para que no quede solo el plazo viejo. |
+| Se activa, apaga, renueva o vence el Asistente | Se leen las habilitaciones vigentes en la base y se deja una señal para el último vencimiento si corresponde. Un evento anterior no adelanta el correo. |
+| Vuelve WhatsApp o una organización suspendida | Se relee el estado actual y se vuelve a agendar lo que todavía no vence: mientras tanto, sus señales llegaron sin avisar. |
+| Se verifica un correo o pasa a ser el principal, o vuelve una cuenta o integrante | Se revisa lo vencido en Plataforma y en las organizaciones activas de esa cuenta. Cada equipo vuelve a comprobar a sus integrantes. Lo que todavía no vence conserva su señal. |
+| Se inicia una copia | Deja una segunda revisión a la hora, para cubrir la versión anterior, y recupera las marcas, las esperas, aun futuras, y la fecha del Asistente. Sin calendario. |
+
+`whatsapp.recheck-waiting-notices` distribuye el trabajo desde Plataforma, por páginas de hasta cien organizaciones. `whatsapp.check-waiting-notices` verifica el equipo dentro del ámbito correspondiente. Se guarda la marca con la salida de correo. Sin destinatarios no se marca. Las señales reintentan durante un día y, al agotarse, quedan en la cola de fallidos y el registro. Una entrega incierta del correo requiere conciliación antes de reenviar.
+
+## Corte y reversión
+
+La migración `WhatsAppWaitingNoticeRoute` agrega el contrato y el descubrimiento de esperas sin alterar la ruta de los otros mensajes. Al volver atrás, la versión previa conserva su revisión cada 15 minutos y sus marcas. Revertí esa migración recién cuando no quede ninguna copia nueva: sin esa ruta, un cambio que deja la señal no se guarda. Mantener `tenant.list_whatsapp_organizations_with_due_person_waits` mientras conviva la versión anterior. Retirar las consultas anteriores con sus referencias en `StorageCrossings.txt` solo cuando ya no tengan lectores. La pérdida de colas con fechas lejanas sigue el [contrato de mensajería](../10-mensajeria/contrato-tecnico.md).
+
+Las pruebas de referencia son `WhatsAppWaitingNoticeTests`, `WhatsAppMinuteJobsDiscoveryTests` y `WhatsAppWaitingNoticeRouteMigrationTests`. Se comprueban los avisos sin el barrido, dos consumidores, señales tempranas y repetidas, alta y regreso de destinatarios, cambios simultáneos, recuperación y reversión. Queda la comprobación del despliegue en destino.

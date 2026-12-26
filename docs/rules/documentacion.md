@@ -19,7 +19,7 @@
 | qué se va a hacer en una etapa | de paso | `docs/plans/<área>/` | [etapa en paralelo](../guides/etapa-en-paralelo.md), 4.000 palabras como mucho |
 | la spec de una etapa | de paso | `spec.md` junto al plan | [plantilla](../plans/plantilla.md), 4.000 palabras como mucho |
 | material para escribir otra cosa | de paso | `docs/plans/<área>/` | libre, con su condición de salida |
-| lo que una revisión dejó para después | de paso | `docs/backlog.md` | una sección por origen |
+| lo que una revisión dejó para después | de paso | [`docs/backlog.md`](../backlog.md) | en la sección de su área: primero lo que notaría una persona, después la causa y el archivo. Quien lo resuelve lo borra en el mismo PR |
 
 2. **Un documento de paso** lleva debajo del título `**Estado:** <palabra> · <detalle>`. Hay cuatro palabras: `pendiente`, `en curso`, `cerrado` e `insumo`, que además dice `se retira cuando …`.
 3. **Planes y specs.** Buscá el [área](../plans/README.md) y enlazá el trabajo desde su índice. En la raíz solo van el índice, la hoja de ruta y la plantilla. Para una serie usá `etapas/<clave>/plan.md` y `spec.md` en la misma carpeta. Conservá la clave de tarea y la fecha en el documento. Si varias áreas usan un contrato, enlazá una sola fuente. Apuntá a 4.000 palabras por archivo. El detector de formato admite hasta 4.500 en los planes de etapa y las specs abiertas. Si hace falta dividir una spec, continuá en `spec-parte-<tema>.md` con secciones enteras y su numeración. La principal indica qué contiene cada parte.
@@ -27,7 +27,7 @@
 5. **Una ficha funcional que el detector marca** y sigue siendo cierta lleva `**Revisado:** AAAA-MM-DD` debajo del título.
 6. **Una decisión** cambia con una enmienda fechada al final de su archivo, en «Enmiendas» (si la enmienda no entra en la fila, la decisión recibe archivo), o con una decisión nueva que la reemplaza. El cuerpo no se reescribe; cambian el estado y la fila, que dice siempre lo vigente.
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
-8. **Mintlify.** Editá los archivos `.md` o `.mdx` de `docs/`. Al subir cambios de documentación o del generador a `main`, [el workflow](../../.github/workflows/docs-site.yml) arma y valida el sitio. Solo CI escribe la rama `docs-site`. Comprobá la página publicada y los enlaces en la web.
+8. **Mintlify.** Editá los archivos `.md` o `.mdx` de `docs/`. Al subir cambios de documentación o del generador a `main`, [el workflow](../../.github/workflows/docs-site.yml) arma y valida el sitio. Solo CI escribe la rama `docs-site`. En la web, «Para probar» queda plegada sola: se escribe igual que siempre. Comprobá la página publicada y los enlaces en la web.
 9. **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Una contradicción de sentido solo la ve quien lee.
 10. **Antes del commit**, el [arnés del cambio](../guides/reglas-del-cambio.md) revisa problemas nuevos en las fichas, los estados de planes e insumos, la sección «Para probar» de las tareas del manual y los enlaces locales nuevos. Avisa ante un estado en un documento vivo. La revisión de huérfanos y de vigencia sigue en `estado-docs`.
 ### Entregables de un desarrollo
