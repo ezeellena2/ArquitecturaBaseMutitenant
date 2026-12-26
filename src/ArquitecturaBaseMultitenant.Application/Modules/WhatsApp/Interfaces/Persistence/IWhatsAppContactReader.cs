@@ -12,6 +12,11 @@ public interface IWhatsAppContactReader
     Task<IReadOnlyList<WhatsAppAudienceMember>> ListAudienceAsync(string? tag, CancellationToken ct);
     /// <summary>El consentimiento actual de esos contactos.</summary>
     Task<IReadOnlyDictionary<Guid, WhatsAppConsent>> ListConsentsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>
+    /// Si ese envío es una plantilla Marketing mandada desde un chat a un contacto que ya no acepta promociones. Cualquier otro
+    /// envío da <c>false</c>.
+    /// </summary>
+    Task<bool> IsPromotionWithdrawnAsync(Guid outboxMessageId, CancellationToken ct);
     /// <summary>Por nombre (los sin nombre al final); search busca en el nombre y el número.</summary>
     Task<PagedResult<WhatsAppContactResponse>> ListAsync(WhatsAppContactListRequest request, CancellationToken ct);
     Task<WhatsAppContactResponse?> FindAsync(Guid id, CancellationToken ct);

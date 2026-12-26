@@ -27,7 +27,11 @@ public sealed class WhatsAppFailureTextTests
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode));
             Assert.Equal("La plantilla dejó de servir para difusiones antes de que le tocara salir. Revisala en Plantillas.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.TemplateUnavailable));
+            Assert.Equal("La persona dejó de aceptar promociones antes de que saliera.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.ConsentWithdrawn));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("The person stopped accepting promotions before it was sent.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.ConsentWithdrawn));
             Assert.Equal("WhatsApp couldn't deliver it to that number.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
             Assert.Equal("Expired before it could be sent.", WhatsAppConversationResponseBuilder.FailureText(OutboxMessage.ExpiredCode));
             Assert.Equal("The template could no longer be used for broadcasts when it was this contact's turn. Check it in Templates.",

@@ -107,6 +107,7 @@ Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a
 | «Pasaron 24 horas» | Mandá una plantilla con **Elegir plantilla**. |
 | «Número desconectado» | Pedile a quien administra WhatsApp que lo conecte de nuevo. |
 | «Número para reconectar» | Pedile a quien administra WhatsApp que reconecte el número. |
+| «La persona dejó de aceptar promociones antes de que saliera.» | Se dio de baja mientras tu plantilla de Marketing esperaba para salir. No le llegó y no hay que mandarla de nuevo. |
 | «Sin medio de pago» | Ya se usaron los mensajes gratis del mes: falta el medio de pago en Meta. |
 | «No hay a quién pasarlo» | Nadie del equipo está activo con permiso para esa bandeja. |
 | «Hay un envío pendiente en esta conversación.» | Esperá que se confirme el formulario anterior. |
@@ -133,6 +134,8 @@ En un chat de prueba, simulá un corte al enviar un formulario y hacé que apare
 Dos personas abren el mismo chat sin tomar. La primera toca **Tomar**; la segunda toca **Tomar** desde su pantalla: tiene que ver «No pudimos tomar el chat: *Nombre* lo tomó antes.» y el chat queda con un solo responsable. En la compu y en el celular, a 390 y 320 píxeles, el aviso queda por encima de la barra de abajo, sin taparla.
 
 Con la lectura habilitada en un chat de prueba, recibí un PDF de una página y simulá dos entregas del mismo mensaje. Verificá que el archivo siga disponible en el chat y que figure una sola vez en **Documentos recibidos**.
+
+En un entorno de prueba, pausá los envíos y mandá desde un chat una plantilla de Marketing a un contacto que acepta promociones. Que esa persona toque **No recibir más** en un mensaje anterior. Al reanudar, la plantilla tiene que quedar en **No se pudo enviar** con el motivo «La persona dejó de aceptar promociones antes de que saliera.» y no tiene que llegarle. Repetí con una de Utilidad: esa sí sale.
 
 En un entorno de prueba, dejá pendiente el envío manual de un formulario. Quitá el permiso para atender la bandeja y reanudá el envío. Comprobá que no llegue al destino. Repetí con el permiso vigente y Formularios desactivado. Volver a habilitarlo no debe enviar el pedido anterior.
 

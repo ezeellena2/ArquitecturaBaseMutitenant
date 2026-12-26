@@ -555,6 +555,9 @@
   <data name="Send.Failure.MarketingLimit" xml:space="preserve">
     <value>WhatsApp held back this promotion because of its marketing message limit per person. Try again later.</value>
   </data>
+  <data name="Send.Failure.ConsentWithdrawn" xml:space="preserve">
+    <value>The person stopped accepting promotions before it was sent.</value>
+  </data>
   <data name="Send.Failure.Rejected" xml:space="preserve">
     <value>WhatsApp rejected the message.</value>
   </data>
