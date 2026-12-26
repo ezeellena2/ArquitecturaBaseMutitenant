@@ -2,6 +2,19 @@
 
 El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
 
+## Quién toca la base
+
+```mermaid
+flowchart TD
+  A["Una versión nueva cambia las tablas"] --> B["Entra como mt_owner, el dueño"]
+  C["La Api atiende un pedido"] --> D["Entra como mt_app y dice qué organización es"]
+  B --> E["Base appdb"]
+  D --> E
+  E --> F["RLS devuelve solo las filas que esa organización puede ver"]
+```
+
+**Por ejemplo:** si una consulta de datos privados se olvida de filtrar por organización, la base igual devuelve solo los de la organización del pedido. La Api entra como `mt_app`, que no puede saltear ese filtro ni cambiar las tablas.
+
 ## Roles
 
 | Rol | Para qué | Restricciones |
