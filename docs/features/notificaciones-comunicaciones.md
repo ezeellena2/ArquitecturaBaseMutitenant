@@ -1,6 +1,6 @@
 # Comunicaciones y pantallas
 
-Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N0–N12. El diseño de las 61 pantallas está aprobado. Las operaciones siguientes están pendientes de implementación. El [plan de desarrollo](../plans/notificaciones/plan-maestro.md) identifica la entrega, sus requisitos y la verificación.
+Hoy están disponibles la [campana y los avisos en vivo](notificaciones.md). Esta página describe el diseño de las etapas N1 a N12: nada de lo que sigue está programado. Qué se entrega primero y qué espera cada etapa, en el [plan](../plans/notificaciones/plan.md). Si algo no coincide, mandan la [especificación](../plans/notificaciones/spec.md) y su etapa. Qué se hace por cada canal, en la [matriz por operación](../plans/notificaciones/spec-parte-canales.md#matriz-por-operación).
 
 ## Cómo revisar los prototipos
 
@@ -33,7 +33,7 @@ La identidad de una persona puede participar en varios accesos. Los avisos de tr
 
 Lucía carga una solicitud. Forms crea la tarea y determina quién puede decidir. Un administrador programa «Si la aprobación sigue pendiente después de 30 minutos, avisá a Supervisión». El plazo es un ejemplo configurable. El editor permite probar la regla con un caso visible. Al cumplirse el plazo, el motor vuelve a verificar tarea, revisión, destinatarios y exclusiones. Si Martín ya decidió, la programación se cierra. Si sigue abierta, Eva recibe un aviso de seguimiento solo si puede conocer ese caso. El rol de Supervisión no adquiere permiso para decidir.
 
-Los recordatorios propios son gratuitos en Personal y Organización. Se pueden editar o cancelar antes del vencimiento. Usan la campana. En Organización, el módulo comercial agrega correo opcional, horario silencioso y resumen diario. Al preparar el resumen se descartan elementos que hayan perdido vigencia o autorización. Si no queda ninguno, no sale el mensaje.
+Los recordatorios propios son gratuitos. Empiezan por Organización, y Personal va después. Se pueden editar o cancelar antes del vencimiento. Usan la campana. En Organización, el módulo comercial agrega correo opcional, horario silencioso y resumen diario. Al preparar el resumen se descartan elementos que hayan perdido vigencia o autorización. Si no queda ninguno, no sale el mensaje.
 
 ## Panel de Plataforma y configuración de cada organización (N4–N12)
 
@@ -95,7 +95,7 @@ Para WhatsApp se usa el número de la organización y el circuito de [plantillas
 
 Si se exige otra persona y no hay ninguna habilitada, el editor explica el bloqueo. El Asistente y una credencial pueden preparar borradores y solicitar la ejecución de reglas aprobadas. No pueden aprobar, ampliar el público, cambiar el destinatario de un caso ni disminuir un mínimo de Plataforma.
 
-Ver [integración con áreas y sistemas externos](notificaciones-integracion.md), [entrega y operación](notificaciones-entrega.md) y [pantallas para Diseño](../plans/notificaciones/diseno/general.md).
+Ver [integración con áreas y sistemas externos](notificaciones-integracion.md), [entrega y operación](notificaciones-entrega.md) y las [pantallas](../plans/notificaciones/diseno.md).
 
 ### Cómo se calcula la aprobación
 
@@ -184,7 +184,7 @@ Estos recorridos usan datos ficticios y describen el resultado esperado del dise
 
 ### Mis recordatorios y los del equipo (AV-02A y AV-02B)
 
-En Personal, Lucía puede programar «Revisar mis pendientes» sin asociar un recurso. En Delta el recordatorio exige un objeto que pueda abrir y pertenece a su período en la organización. Al llegar la fecha se revisa otra vez el permiso. El Asistente debe respetar la misma diferencia al preparar el formulario.
+Cuando llegue a Personal, Lucía va a poder programar «Revisar mis pendientes» sin asociar un recurso. En Delta el recordatorio exige un objeto que pueda abrir y pertenece a su período en la organización. Al llegar la fecha se revisa otra vez el permiso. El Asistente debe respetar la misma diferencia al preparar el formulario.
 
 **Para probar.** Pausá la regla de la pantalla 06 mientras Martín resuelve la solicitud. La pausa cancela los pasos todavía recuperables. Si una entrega ya fue aceptada se conserva su resultado. Al reanudar no se recupera la agenda vencida. Una corrección que abre otra aprobación inicia un episodio diferente.
 
@@ -208,8 +208,8 @@ Prepará una campaña de Delta con una cuenta vinculada y un contacto externo. U
 
 ## Carpetas
 
-`Api/Controllers/Account/` y `Application/Services/Notifications/` mantienen la campana actual. El front la presenta en `src/layouts/notifications/`. Las páginas nuevas de cada acceso se ubican según el [mapa de pantallas](../plans/notificaciones/diseno/general.md).
+`Api/Controllers/Account/` y `Application/Services/Notifications/` mantienen la campana actual. El front la presenta en `src/layouts/notifications/`. Las páginas nuevas de cada acceso se ubican según el [diseño](../plans/notificaciones/diseno.md).
 
 ## Lo verifica
 
-`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Para el diseño N0–N12, la [matriz de aceptación](../plans/notificaciones/verificacion.md) incluye cambio de acceso, baja, aprobaciones y apertura de enlaces.
+`NotificationsTests` y `NotificationsPage.test.tsx` cubren la experiencia vigente. Lo que falta se prueba con los casos de cada [etapa](../plans/notificaciones/README.md#etapas).

@@ -17,64 +17,9 @@ flowchart TD
 
 **Por ejemplo:** una organización nueva espera aprobación. Quien tiene `platform.tenants.read` la ve en la campana y llega a su ficha con un toque. Cuando otro operador la aprueba, el aviso desaparece: la lista se calcula cada vez que se lee y no se guarda.
 
-## Qué está disponible y qué se está diseñando
+**Lo que hoy no hace.** No guarda lo que ya pasó: cuando algo se resuelve, desaparece. No recuerda, no junta avisos en un correo y no tiene reglas. Ningún canal contesta «¿qué avisos tengo?». Si una fuente falla, el resto se muestra y nadie se entera de que faltó algo.
 
-El manual describe la campana que funciona hoy. El [programa N0–N12](../plans/notificaciones/plan-maestro.md) amplía ese circuito. Las páginas de diseño distinguen las piezas existentes de las previstas. Cada entrega incorpora su tarea al manual cuando se verifica en la aplicación.
-
-| Para entender… | Consultá |
-|---|---|
-| Quién comunica, quién recibe, quién aprueba y cómo se administra | [Comunicaciones y pantallas](notificaciones-comunicaciones.md) |
-| Cómo integrar un área nueva, el Asistente, catálogos y sistemas externos | [Orígenes e integraciones](notificaciones-integracion.md) |
-| Qué se confirma, cómo se recupera un envío y cómo crece el sistema | [Entrega y operación](notificaciones-entrega.md) |
-| Qué se aprobó en las cuatro marcas y qué se recorre por acceso | [61 pantallas aprobadas](../plans/notificaciones/diseno/general.md) |
-
-**Diseño de las listas del Centro de avisos.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con N0–N12. Abrir un aviso conserva el destino y los permisos vigentes, y separa la lectura, la resolución y la acción sobre el recurso.
-
-### Cómo recorrer el diseño de Automatizaciones y campañas
-
-El núcleo conserva la campana. El programa prevé sumar historial, recordatorios, comunicaciones de servicio y gestión de bajas aun sin contratar el módulo. La oferta comercial **Automatizaciones y campañas** agrega reglas de equipo, secuencias, públicos y canales configurables. Estas entregas siguen pendientes de implementación.
-
-| Etapa | Resultado que se busca | Documentación |
-|---|---|---|
-| N0 · Preparación, identidad y contratos de extensión | Inventario N0–N12, claves alfanuméricas, lector de versiones y lienzo separado comprobables. Deja contratos de extensión, sin emisión. | [Spec](../plans/notificaciones/etapas/n00-cimientos/spec.md) · [Plan](../plans/notificaciones/etapas/n00-cimientos/plan.md) |
-| N1 · Bandeja e historial del núcleo | Lectura propia en dos accesos, ciclo de membresía y actualización desde otra copia. | [Spec](../plans/notificaciones/etapas/n01-bandeja/spec.md) · [Plan](../plans/notificaciones/etapas/n01-bandeja/plan.md) |
-| N2 · Recordatorios y escalamientos | El núcleo recuerda sin suscripción. Automations escalona una sola vez la tarea de aprobación todavía abierta. | [Spec](../plans/notificaciones/etapas/n02-escalamientos/spec.md) · [Plan](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
-| N3 · Correo, resúmenes y diagnóstico | Aceptación idempotente por efecto, correo operativo separado de identidad y diagnóstico propio. | [Spec](../plans/notificaciones/etapas/n03-correo/spec.md) · [Plan](../plans/notificaciones/etapas/n03-correo/plan.md) |
-| N4 · Políticas, plantillas y aprobaciones | Política efectiva, contenido revisado, doble control y simulación aislada utilizables por comunicados y campañas. | [Spec](../plans/notificaciones/etapas/n04-politicas/spec.md) · [Plan](../plans/notificaciones/etapas/n04-politicas/plan.md) |
-| N5 · Plataforma comunica a organizaciones | Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo. | [Spec](../plans/notificaciones/etapas/n05-plataforma/spec.md) · [Plan](../plans/notificaciones/etapas/n05-plataforma/plan.md) |
-| N6 · Clientes, consentimientos y campañas | Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado. | [Spec](../plans/notificaciones/etapas/n06-clientes/spec.md) · [Plan](../plans/notificaciones/etapas/n06-clientes/plan.md) |
-| N7 · WhatsApp y conversaciones | Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo. | [Spec](../plans/notificaciones/etapas/n07-whatsapp/spec.md) · [Plan](../plans/notificaciones/etapas/n07-whatsapp/plan.md) |
-| N8 · Catálogo de eventos, empresas y secuencias | Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada. | [Spec](../plans/notificaciones/etapas/n08-secuencias/spec.md) · [Plan](../plans/notificaciones/etapas/n08-secuencias/plan.md) |
-| N9 · Asistente y servidor MCP | Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa. | [Spec](../plans/notificaciones/etapas/n09-asistente-mcp/spec.md) · [Plan](../plans/notificaciones/etapas/n09-asistente-mcp/plan.md) |
-| N10 · MCP saliente y bases externas | Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión. | [Spec](../plans/notificaciones/etapas/n10-fuentes-externas/spec.md) · [Plan](../plans/notificaciones/etapas/n10-fuentes-externas/plan.md) |
-| N11 · Push, SMS, avisos internos, webhooks y chat | Seis familias adicionales certificables por separado. Configuración y salida diferenciadas por proveedor, canal, finalidad y contexto. | [Spec](../plans/notificaciones/etapas/n11-canales/spec.md) · [Plan](../plans/notificaciones/etapas/n11-canales/plan.md) |
-| N12 · Resultados, operación y cierre integral | Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos. | [Spec](../plans/notificaciones/etapas/n12-operacion/spec.md) · [Plan](../plans/notificaciones/etapas/n12-operacion/plan.md) |
-
-**Si administrás Plataforma**, empezá por [políticas y comunicaciones](notificaciones-comunicaciones.md) y seguí por [operación](notificaciones-entrega.md). **Si incorporás un área**, usá la [ficha para orígenes](notificaciones-integracion.md) y su caso de Soporte. **Si vas a dibujar**, el [pedido a Diseño](../plans/notificaciones/diseno/general.md) enlaza cada escena con su spec.
-
-## Criterios de historial y acceso (N0 y N1)
-
-Las 61 pantallas de escritorio y sus pares móviles tienen aprobación de diseño en Genérico, Nexobyte, Tower Travel y Del Sud. Cada una tiene un recorrido y un caso límite. La aplicación todavía ofrece la campana descrita abajo. Las pruebas que siguen corresponden al desarrollo previsto.
-
-**Qué cuenta como novedad.** Una tarea que sigue abierta se calcula con los datos y permisos de su área. Una novedad histórica requiere una transición confirmada con identidad propia. Un mismo objeto puede generar ambas. Leer «Solicitud recibida» no aprueba la solicitud. Si un origen responde parcialmente, la ausencia de una fila no demuestra su resolución.
-
-| Autoridad | Qué se consulta hoy | Qué se debe comprobar antes de guardar una novedad |
-|---|---|---|
-| Identidad | Método de acceso propio, alta de organización y recuperación pendientes | La condición se vuelve a evaluar en el acceso autorizado. Una alerta de Plataforma no se copia al historial de un miembro. |
-| Formularios | Aprobaciones, revisión y sugerencias de documentos, publicación y aviso fallido | El área identifica la transición y el objeto visible. La decisión de una solicitud se conserva con el período habilitado, sin duplicar una tarea abierta. |
-| WhatsApp | Temas sin respuesta | Mantener el vínculo con la conversación solo mientras exista acceso. El aviso no contiene el cuerpo del chat. |
-| Integraciones | Credencial próxima a vencer | Revalidar permiso y estado. No guardar claves ni recuperar el aviso por el mero conocimiento de la referencia. |
-
-### Preparación sin emisión (N0)
-
-| Caso | Qué se cambia en la muestra | Resultado esperado |
-|---|---|---|
-| AV-00A · Inventario | Cruzar dos parejas de diseño o quitar una especificación | Se identifica el archivo faltante o el par incorrecto. Una búsqueda vacía no se interpreta como éxito. |
-| AV-00B · Cierre | Cerrar una etapa anterior con el mismo número | Cada familia conserva su estado. Una operación temporal pendiente impide el cierre de su propia etapa. |
-| AV-00C · Herramientas | Publicar por error una aprobación humana | Se detecta la exposición. La integración tampoco debe poder invocarla directamente. |
-| AV-00D · Orígenes | Desconectar una fuente o conservar una versión anterior | Las demás siguen disponibles. La falta de datos no resuelve tareas. Las nueve fuentes concretas pueden producir más de un tipo de aviso. |
-
-**Para probar en N1 · AV-01A y AV-01B.** Lucía tiene 51 novedades de Delta. Desde otra pestaña lee una de las 50 recientes. Al reconectar recupera la más antigua en el historial sin repetir las demás. Después abre desde Bosque un enlace de Delta. Puede cancelar sin ver el asunto. Si elige cambiar, se comprueba de nuevo el acceso antes de mostrar el detalle. Tras salir de Delta y volver a ingresar, el enlace del período anterior ya no abre el aviso.
+**Lo que viene** está en el [plan de Notificaciones](../plans/notificaciones/README.md): el período de membresía, el historial, los recordatorios, el correo y las reglas. Nada de eso está programado. Tres páginas cuentan ese diseño y no sirven para usar la app: [comunicaciones y pantallas](notificaciones-comunicaciones.md), [orígenes e integraciones](notificaciones-integracion.md) y [entrega y operación](notificaciones-entrega.md).
 
 ## La campana
 

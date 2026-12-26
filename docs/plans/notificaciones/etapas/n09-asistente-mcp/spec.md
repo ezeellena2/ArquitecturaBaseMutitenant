@@ -1,17 +1,14 @@
 # N9 · Asistente y servidor MCP (spec)
 
-_Consolidación · 2026-12-20 · Clave `n9-asistente-mcp`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N4](../n04-politicas/plan.md), por la regla aprobada. **Queda en dejar que un sistema externo dispare una regla:** sus lecturas, borradores y ayuda salen con cada etapa ([canales](../../spec-parte-canales.md)).
 
 ## Qué leer
 
-1. [N8 · Catálogo de eventos, empresas y secuencias](../n08-secuencias/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [permisos](../../../../rules/permisos.md), [idempotencia](../../../../rules/idempotencia.md), [cuotas](../../../../rules/cuotas.md), [logs](../../../../rules/logs.md), [auditoria](../../../../rules/auditoria.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Services/Capabilities/CapabilityInvoker.cs`, `Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs`, `src/shared/assistant-actions/AssistantProposalDialog.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N9 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [permisos](../../../../rules/permisos.md), [idempotencia](../../../../rules/idempotencia.md), [cuotas](../../../../rules/cuotas.md), [logs](../../../../rules/logs.md), [auditoria](../../../../rules/auditoria.md).
+3. **Código:** `Application/Services/Capabilities/CapabilityInvoker.cs`, `Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs`, `src/shared/assistant-actions/AssistantProposalDialog.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,11 @@ La misma ejecución puede consultarse en la app y solicitarse desde un sistema e
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-09C](#aceptación-de-contrato) · F1–F3.** 45 y tarjeta de Inicio. Distinguir ayuda, propuesta editable, simulación, confirmación de creación, comprobante del borrador inactivo y relectura. Desde WhatsApp interno habilitado confirmar el alta sin recargar el formulario. Si hace falta prueba reforzada o todavía no está certificado, preservar la derivación a la app. En 46–47 separar las credenciales técnicas de la identidad personal, sin crear pantallas de Codex o Claude. [Criterio de Diseño](../../diseno/general.md#creación-asistida).
+**Alcance visual del 20/12 · [AV-09C](#aceptación-de-contrato) · F1–F3.** 45 y tarjeta de Inicio. Distinguir ayuda, propuesta editable, simulación, confirmación de creación, comprobante del borrador inactivo y relectura. Desde WhatsApp interno habilitado confirmar el alta sin recargar el formulario. Si hace falta prueba reforzada o todavía no está certificado, preservar la derivación a la app. En 46–47 separar las credenciales técnicas de la identidad personal, sin crear pantallas de Codex o Claude.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Asistente`. `avisos` con `NA-Crear`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. En 45, la situación histórica de revisión en la app sigue como alternativa. Los pasos 44–54 de variantes muestran el alta asistida y sus restricciones.
+**Ajustes aprobados el 20/12/2026.** `variantes` con `NA-Asistente`. `avisos` con `NA-Crear`. En 45, la situación histórica de revisión en la app sigue como alternativa. Los pasos 44–54 de variantes muestran el alta asistida y sus restricciones.
 
-**Presentación de base.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 45–47 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 10–12 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n09-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 45–47 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Asistente` / `M-NT-Asistente` · `NT-Integraciones` / `M-NT-Integraciones` · `NT-Ejecucion` / `M-NT-Ejecucion`.
+**Base aprobada el 17/12/2026:** `V3D-Asistente`, `V3D-Mandato`, `V3D-Ejecucion` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -49,11 +40,7 @@ Pares aprobados en orden de recorrido · `NT-Asistente` / `M-NT-Asistente` · `N
 | `NT-Integraciones` | `/automatizaciones/reglas/{id}/mandatos` | `F2` · `ExecutionMandatesPage.tsx` |
 | `NT-Ejecucion` | `/automatizaciones/ejecuciones/{id}` | `F3` · `ExecutionRequestsPage.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -68,7 +55,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ### Confirmación multicanal
 
-Aplicar el [contrato de creación asistida](../../creacion-asistida.md). El resumen confirmado vincula identidad, canal, alcance, revisión, operación y contenido. Consumirlo una vez mediante la misma operación del dueño. Releer por referencia tras un resultado incierto. La clave repetida con otro contenido produce conflicto. Si cambia la autorización, descartar la propuesta y ocultar el resultado. La continuidad en el portal no acredita el alta directa en WhatsApp.
+Aplicar el [contrato de creación asistida](../../spec-parte-canales.md). El resumen confirmado vincula identidad, canal, alcance, revisión, operación y contenido. Consumirlo una vez mediante la misma operación del dueño. Releer por referencia tras un resultado incierto. La clave repetida con otro contenido produce conflicto. Si cambia la autorización, descartar la propuesta y ocultar el resultado. La continuidad en el portal no acredita el alta directa en WhatsApp.
 
 ### Errores propios
 
@@ -82,8 +69,6 @@ Aplicar el [contrato de creación asistida](../../creacion-asistida.md). El resu
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `AutomationExecutionMandates` | `RuleId:g, Revision:i, ActorRef:g, Operations:j, ScopeRef:g, Purpose:k, Limit:i, ExpiresAtUtc:t, RevokedAtUtc:t?, ApprovalRef:g` | Índice actor, regla y revisión. Revocar por credencial e identidad |
@@ -96,21 +81,17 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 ## Pasos
 
-1. El Asistente responde preguntas sobre reglas, próximos disparos, causas seguras y costos estimados. Comparar efectos y alcance antes de confirmar. Para borradores aplicar AV-09C y la [excepción acotada](../../creacion-asistida.md). Para las demás órdenes mantener la ruta ordinaria de ADR 0068. Una solicitud de disparo no aporta destinatarios ni cuerpo. Solo selecciona regla vigente y referencia a un hecho comprobable. Un disparo autónomo requiere mandato humano previo y contrato explícito de ejecución. No ampliar las facultades del chat por interpretación de texto.
+1. El Asistente responde preguntas sobre reglas, próximos disparos, causas seguras y costos estimados. Comparar efectos y alcance antes de confirmar. Para borradores aplicar AV-09C y la [excepción acotada](../../spec-parte-canales.md). Para las demás órdenes mantener la ruta ordinaria de ADR 0068. Una solicitud de disparo no aporta destinatarios ni cuerpo. Solo selecciona regla vigente y referencia a un hecho comprobable. Un disparo autónomo requiere mandato humano previo y contrato explícito de ejecución. No ampliar las facultades del chat por interpretación de texto.
 
 2. El servidor MCP lista por credencial las herramientas autorizadas y repite los controles al invocar, al reanudar una clave y al consultar el resultado. Admitir disparo sin intervención manual por una integración exclusivamente dentro del mandato aprobado. El motor vuelve al origen para verificar vigencia, audiencia y causalidad. Una nueva clave de transporte para el mismo hecho no crea un segundo efecto.
 
 3. Diferenciar lectura privada, reporte agregado, gestión de borrador y ejecución de revisión. Registro sin identidad humana para Integraciones. Sin herramienta de aprobación, reenviar inciertos, autorizar contactos, cambiar mínimos o sustituir cuenta. Documentar ejemplos exitosos y errores seguros en el inventario MCP.
 
-### Orden de implementación
-
-El [plan de N9](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/ExecutionMandate.cs` y termina la parte específica en `Application/Modules/Automations/Services/AutomationExecutionReadSource.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
-NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
+La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en Canales.
 
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
+NT-Ejecucion declara executions.create por la ruta ordinaria y binding durable. org_automation_execution y dataset automation_execution_totals por origen, estado y período. El servidor separa tools/list, descubrimiento y tools/call. Ejemplos en la ficha de MCP sin exponer credenciales. Revocar, aprobar y ampliar mandato son exclusivamente humanos.
 
 ## Aceptación de contrato
 
@@ -120,7 +101,7 @@ operations admite exclusivamente [read] o [read, execute]. Una entrada desconoci
 
 **Prueba.** Crear «Solo consulta» en la 46 y llamar directamente al disparo. Autorizar ejecución con otra revisión y disputar el último cupo desde dos réplicas. Revocar antes de repetir la clave y probar una ampliación de público.
 
-**Variante de escala.** A conserva caché caliente sin Redis y B sigue conectada. Revocar en B y repetir desde A con la clave previa. En otra corrida disputar una unidad con hechos distintos y mandato vigente. El arbitraje durable de la autoridad del mandato impide reservar y cobrar dos veces, incluso al cambiar de primario. No confiar en la exclusión local. Ver [prueba transversal](../../revision-transversal.md).
+**Variante de escala.** A conserva caché caliente sin Redis y B sigue conectada. Revocar en B y repetir desde A con la clave previa. En otra corrida disputar una unidad con hechos distintos y mandato vigente. El arbitraje durable de la autoridad del mandato impide reservar y cobrar dos veces, incluso al cambiar de primario. No confiar en la exclusión local: si falla Redis, `RedisExclusiveSlots` cae a una que no cubre a las otras copias. Es el caso 8 de [los del cierre](../n12-operacion/spec-parte-guardia-e-incidencias.md#los-diez-casos-del-cierre).
 
 **Resultado exigido.** Con lectura no se descubre ni se ejecuta la escritura. Una sola reserva se consume por efecto. Sin mandato vigente no se devuelve el cuerpo privado anterior. Ningún parámetro externo modifica público o contenido. Ampliar exige nueva decisión humana.
 
@@ -142,13 +123,13 @@ Completar en cada entrada habilitada el recorrido de ayuda, sugerencia, ajuste, 
 
 ## Qué verificar al arrancar
 
-N8 y KAN-341. Inventariar por etapa las capacidades, acciones, reports, excepciones humanas y contratos vigentes. Confirmar el actor de integración y las restricciones de ADR 0064, 0068 y 0074.
+Qué capacidades dejó cada etapa, qué actor usa una credencial y los límites de ADR 0064, 0068 y 0074.
 
 ## Decisiones tomadas
 
 Lectura, propuesta y ejecución autorizada por credencial con mandato vigente, mismo efecto aunque cambie la clave externa.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-002, NOT-004, NOT-005, NOT-020, NOT-030, NOT-035, NOT-049.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-002, NOT-004, NOT-005, NOT-020, NOT-030, NOT-035, NOT-049.
 
 ## Fuera de esta etapa
 
@@ -164,7 +145,3 @@ Consultar con credencial de Delta y revocarla entre listado y llamada. Repetir s
 | Hecho ya aceptado | Repetir con otra clave y luego alterar el cuerpo | Un efecto y rechazo del intento de cambio |
 | Asistente de WhatsApp | Solicitar ampliar la campaña a una nueva región | Propuesta para revisar en la app sin activar ni modificar el corte |
 | Mandato con una unidad disponible | Dos réplicas reciben hechos distintos | Solo una reserva y la otra queda limitada |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

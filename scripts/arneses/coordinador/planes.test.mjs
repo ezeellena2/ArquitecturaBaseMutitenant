@@ -1,3 +1,4 @@
+// Que cada plan tenga una sola clave, declare su especificación y se encuentre desde el índice de su área.
 import { carpeta as carpetaDe } from '../comun/planes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ test('los trece pares del Centro conservan sus claves, desde N0 hasta N12', () =
 });
 
 test('un plan ajeno o una spec de otra carpeta no habilitan N1', () => {
-  assert.throws(() => comprobarPlan(plan), /N1 espera N0/);
+  assert.throws(() => comprobarPlan(plan), /N1 espera N0$/);
   assert.equal(porPlan(plan.replace('notificaciones','soporte')), undefined);
   assert.equal(porSpec(carpeta+'/spec-parte-datos.md')?.id, 'N1');
   assert.equal(declaraciones('**Spec:** [Otra](../n00-cimientos/spec.md)', 'n1-bandeja', plan).propias, false);
@@ -70,7 +71,7 @@ test('la clave no depende del separador ni del nombre genérico del archivo', ()
   const t22 = 'docs/plans/traspasos/22/spec.md';
   assert.equal(porSpec(t22)?.id, 'T22');
   const jp = 'docs/plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md';
-  assert.ok(declaraciones(readFileSync(jp,'utf8'),'ampliaciones-traspaso-22',jp).propias);
+  assert.ok(declaraciones(readFileSync(jp,'utf8'),'10-tareas-de-plataforma',jp).propias);
 });
 
 test('una revisión junto a la spec no sustituye ni invalida la declaración', () => {

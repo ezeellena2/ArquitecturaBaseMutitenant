@@ -4,7 +4,9 @@ _Fecha de origen · 2026-12-18_
 
 **Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-**Decisión aprobada.** `whatsapp.flow-session-cleanup` corre en Hangfire **una vez al día**, a las 03:50 UTC, desde el 26/12/2026. Queda el panel: permitir cambiar frecuencia, días, hora y zona, previsualizar la próxima ejecución, ejecutar a mano con confirmación, desactivar y reactivar. Advertir que al espaciar o apagar la tarea se conservan datos sensibles por más tiempo. La pausa solo afecta al lote. Mantener la limpieza inmediata al cerrar cada respuesta y las obligaciones de privacidad.
+**Decidido por Ezequiel el 26/12/2026:** se pausa hasta siete días, no se desactiva sin plazo ni pasa a «a pedido», porque lo que borra son ubicaciones. Donde esta ficha dice «desactivar», vale la pausa.
+
+**Decisión aprobada.** `whatsapp.flow-session-cleanup` corre en Hangfire **una vez al día**, a las 03:50 UTC, desde el 26/12/2026. Queda el panel: permitir cambiar frecuencia, días, hora y zona, previsualizar la próxima ejecución, ejecutar a mano con confirmación, pausar y reactivar. Advertir que al espaciar o pausar la tarea se conservan datos sensibles por más tiempo. La pausa solo afecta al lote. Mantener la limpieza inmediata al cerrar cada respuesta y las obligaciones de privacidad.
 
 En `WhatsAppFlowSessionCleanupJob` conservar lotes de 100, exclusión entre réplicas y alcance por organización, incluidas las suspendidas o cerradas. Borrar solo las opciones y ubicaciones temporales cuando sea seguro. Conservar la sesión y el registro de Formularios. Ni la falta de vínculo con la sesión ni un día adicional bastan para descartar una respuesta a tiempo aún en cola, en captura, con archivos o reintentos. Resolver el ingreso simultáneo sin sondeos ni consultas por sesión.
 

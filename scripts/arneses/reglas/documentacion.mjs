@@ -59,11 +59,15 @@ function primeraDiferencia(antes, despues) {
 function tieneMatriz(texto) {
   if (enlaces(texto).some(e=>e.ruta && !e.ruta.includes('/guides/') &&
     /matriz/i.test(e.texto+' '+e.ruta+' '+e.ancla))) return true;
-  const columnas = [/operación/i,/acceso|permiso/i,/acción|asistente/i,/lectura|reporte/i,/\bMCP\b/i,/prueba/i];
+  // Una columna por tipo de operación, como la guía, o una por canal. La segunda no deja afuera la pantalla ni WhatsApp.
+  const formas = [
+    [/operación/i,/acceso|permiso/i,/acción|asistente/i,/lectura|reporte/i,/\bMCP\b/i,/prueba/i],
+    [/operación/i,/quién|permiso/i,/^pantalla/i,/^asistente/i,/whatsapp/i,/\bMCP\b/i,/prueba/i],
+  ];
   const filas = filasDeTabla(texto);
   return filas.some(({celdas,linea},i)=>{
     const datos = filas[i+1];
-    return celdas.length >= columnas.length && columnas.every(p=>celdas.some(c=>p.test(c))) &&
+    return formas.some(columnas=>celdas.length >= columnas.length && columnas.every(p=>celdas.some(c=>p.test(c)))) &&
       datos?.linea === linea+2 && datos.celdas.length === celdas.length && datos.celdas.every(Boolean);
   });
 }
