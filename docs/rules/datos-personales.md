@@ -2,13 +2,25 @@
 
 **Regla:** usar la plataforma exige aceptar los términos y la privacidad vigentes, con versión y fecha registradas. `LoginMethods` es la única fuente de los contactos de ingreso, y la baja conserva la auditoría y borra o anonimiza cada dato según su política.
 
+**Cómo se da de baja una cuenta:**
+
+```mermaid
+flowchart TD
+  A["La persona, o Plataforma, pide la baja"]
+  A -->|"Hay un impedimento"| B["No se acepta, p. ej. si es la única Dueña"]
+  A -->|"Se puede"| C["Se programa la baja y se cierran sus sesiones"]
+  C -->|"La cancela, si no está suspendida"| D["Vuelve a estar activa"]
+  C -->|"Vence el plazo"| E["Se limpian sus datos en cada organización"]
+  E --> F["Se anonimiza la cuenta; la auditoría queda"]
+```
+
 ## Cómo se hace
 1. **Legales:** `LegalDocuments` y `LegalDocumentContents` guardan cada versión publicada por idioma, y no se editan.
 2. **Aceptación.** El pedido puede traer una confirmación booleana. Al aceptar, `LegalAcceptances` guarda la cuenta, el documento, la versión y la fecha UTC. La IP y el agente del navegador son opcionales. Al completar la baja, `ClearPersonalMetadata` retira ambos y conserva la prueba.
 3. **Registro:** el consentimiento explícito vigente se guarda en la misma unidad de trabajo que crea la identidad; Google entra por un formulario `POST` con antiforgery.
 4. **Versión nueva:** `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` a quien tiene que aceptarla.
 5. **Contactos de ingreso:** se agregan y cambian con `LoginMethodEditor`, probando la posesión. Los recorridos de registro, invitaciones, métodos y baja están en [Identidad](../features/identidad.md).
-6. **Baja:** un módulo con datos personales registra un `IAccountDeletionParticipant`, que trabaja dentro del alcance y la unidad de trabajo de quien lo llama, sin `Enter` ni `SaveChanges` propios. Cada paso es idempotente: la identidad se anonimiza, los contactos se liberan y la auditoría queda. Cada organización es una transacción que tiene que entrar en los cinco minutos del aviso: lo que una persona junta de a miles, como sus consultas o sus mensajes, se lee una vez por tabla y se cambia junto, nunca con una consulta por fila.
+6. **Baja:** un módulo con datos personales registra un `IAccountDeletionParticipant`, que trabaja dentro del alcance y la unidad de trabajo de quien lo llama, sin `Enter` ni `SaveChanges` propios. Qué se borra y cuándo lo decide Application; Infrastructure solo ejecuta la limpieza. Cada paso es idempotente: la identidad se anonimiza, los contactos se liberan y la auditoría queda. Cada organización es una transacción que tiene que entrar en los cinco minutos del aviso: lo que una persona junta de a miles, como sus consultas o sus mensajes, se lee una vez por tabla y se cambia junto, nunca con una consulta por fila.
    - **Dónde entra:** a las organizaciones de sus membresías, también las quitadas, a las que la invitaron y a las que declara cada participante en `ListOrganizationsAsync`. Declará donde la cuenta puede dejar algo sin ser miembro, como un cliente que manda su ubicación. Lo que solo deja un miembro no se declara, y se escribe por qué.
    - Una tabla con RLS se consulta con una función `SECURITY DEFINER` del módulo por cuenta, con su política para `mt_owner` y un índice que empieza por la cuenta (`AccountDeletionDiscovery`).
 7. **Toda tabla con datos personales** nombra quién la purga o por qué se conserva (la auditoría, la prueba legal, la identidad anonimizada): el núcleo, en `PersonalDataPurgeTests`; un módulo, en su propia guarda, como `FormsPersonalDataPurgeTests`.
@@ -47,6 +59,7 @@
 - `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones, contadores de cuota y comprobantes para cancelar una baja.
 - `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, a qué organizaciones entra, la reserva, los reintentos y la anonimización de la cuenta.
 - `InvitationRetentionTests` (E12): qué invitaciones se borran, cuáles quedan, a quién conserva un módulo y qué pasa si alguien las cierra a la vez. `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga, después de registrar cada vencimiento. Que un módulo nuevo con datos de una persona invitada registre los dos puertos lo mira la revisión.
+- `ApplicationPublicApiTests` (E8): la decisión de borrar vive en Application. Cada módulo con datos personales lo comprueba en su propia prueba de mantenimiento.
 - `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
 - `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.
 

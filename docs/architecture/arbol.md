@@ -141,7 +141,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Common/
 │   │   │   ├── Conversations/  políticas compartidas de los agentes de conversación y los casos
 │   │   │   ├── Exceptions/
-│   │   │   ├── Files/  borrar un archivo del almacén con su propio plazo
+│   │   │   ├── Files/  plazo propio para cada operación del almacén
 │   │   │   ├── Formatting/  presentación unificada del lado del back (backend.md §18)
 │   │   │   ├── Logging/
 │   │   │   ├── Messaging/  avisos con fecha: a qué hora y con qué espera salen
@@ -577,6 +577,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/` | Casos de uso, modelos y puertos de la aplicación. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Exceptions/ConcurrencyConflictException.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Common/Conversations/` | Políticas compartidas entre el motor de conversación y los canales de atención. | [Capas y flujo](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Conversations/ConversationCasePolicy.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Common/Conversations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Common/Exceptions/` | Excepciones técnicas: la base las traduce y el servicio las convierte en `Result`. | [docs/rules/result-y-errores.md](../rules/result-y-errores.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Exceptions/UniqueConstraintViolationException.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Common/Exceptions/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Common/Files/` | Plazo propio para cada operación del almacén: un archivo colgado no frena a los que siguen. | [docs/rules/archivos.md](../rules/archivos.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Files/FileStoreExtensions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Common/Files/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Common/Formatting/` | Formato visible de montos, fechas y culturas (`DisplayFormatter`). | [docs/rules/numeros-y-moneda.md](../rules/numeros-y-moneda.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Formatting/CultureProfiles.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Common/Formatting/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Common/Logging/` | `OperationLog` y los logs de excepción. | [docs/rules/logs.md](../rules/logs.md) | `src/ArquitecturaBaseMultitenant.Application/Common/Logging/OperationLog.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Common/Logging/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Configuration/` | Opciones de configuración. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Auth/BrowserSessionKeys.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/AGENTS.md) |

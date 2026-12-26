@@ -6,6 +6,16 @@ Cubre el vínculo de un chat con la cuenta de la persona, la baja de la cuenta, 
 
 ## Vínculos y privacidad
 
+**Cómo se vincula y se desvincula un chat con la cuenta:**
+
+```mermaid
+flowchart TD
+  A["Escribe desde el teléfono verificado de su cuenta"] --> B["«Sin vincular»"]
+  B -->|"Bot, o código en Mi cuenta"| C["«Vinculado»: la persona ve los mensajes"]
+  C -->|"«Desvincular»: borra copias"| B
+  C -->|"Quita ese teléfono"| D["Se borra el vínculo"]
+```
+
 - **Vínculo con la cuenta** (`engagement.WhatsAppConversationLinks`, dato compartido con RLS de partes): un mensaje desde el teléfono verificado de una cuenta crea un vínculo `Unlinked`. Se pasa a `Linked` con el botón `bot.link` del bot («Ofrecer vincular su cuenta», una vez por titular del número) o desde Mi cuenta con un código al número de ese chat (`me/whatsapp/chats/{linkId}/code` y `/link`, que comparte el cupo de códigos). Desvincular vuelve a `Unlinked` y borra las copias.
 - Solo un `Linked` copia a `engagement.WhatsAppLinkedMessages` lo que escribe la persona, lo que responde la organización y el bot (nunca notas ni autor), y solo mientras el número siga verificado en esa cuenta: un número reciclado no suma nada. La persona lo lee en «Mensajes»; es también la fuente `whatsapp` de `IConsumerInteractionSource`. Mi cuenta muestra hasta cuándo le llegan avisos (`noticesUntilUtc`, último mensaje más 24 h).
 - `WhatsAppPhoneLinkObserver` (puerto `IPhoneLinkObserver`) recibe el teléfono ya verificado y vincula solo un contacto libre o el propio; quitar el teléfono en Mi cuenta borra los vínculos de ese número y esa cuenta (`WhatsAppContactRemover.RemoveMethodAsync`).

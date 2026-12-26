@@ -2,23 +2,25 @@
 
 **Revisado:** 2026-12-26
 
-Al descargar una exportación se vuelve a comprobar la cuenta y el acceso a la organización, al módulo y a los datos. Una publicación pendiente vuelve a controlar el permiso antes del envío. Para publicar solo en la aplicación, consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
+Una organización arma listas de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Cómo se usa: [el manual](../manual/formularios/index.mdx).
+
+Es el módulo quitable `Forms`. Se habla con WhatsApp y con el Asistente solo por puertos del núcleo: el núcleo nunca referencia `*.Modules.Forms` ([modulos](../rules/modulos.md), [modulos-habilitados](../rules/modulos-habilitados.md)). Las decisiones técnicas que el código cita como `(C4)` o `(T7)` están en la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md); quitar el módulo, en [quitar-formularios](../guides/quitar-formularios.md).
+
+## El recorrido de un formulario
+
+```mermaid
+flowchart TD
+  A["Se arma el borrador"] --> B["Se publica una versión"]
+  B --> C["Responden por la app o por WhatsApp"]
+  C --> D["Cada respuesta se guarda con su número"]
+  D -->|"Si una regla lo pide"| E["Alguien la aprueba o la rechaza"]
+  D --> F["Se ve en la planilla y sale en Excel"]
+  E --> F
+```
+
+**Por ejemplo:** un formulario de visitas numera sus respuestas: `VIS-000123`. Si después se cambia una pregunta, se publica otra versión, y cada respuesta conserva las preguntas con las que se contestó.
 
 **En pantalla.** En Formularios, Catálogos, Biblioteca y Datos de las personas, el nombre abre una consulta breve y el ⋮ tiene las acciones permitidas. En Documentos recibidos, abre el panel del documento. Al responder, tocar el nombre de una opción la elige: su detalle se lee en la misma fila. El submenú de Gestión de formularios muestra los destinos según el permiso. Las [carpetas](formularios-carpetas.md) van en el menú lateral, entre los módulos y Administración, y cada persona ve las que tienen algo para ella; los listados suman el filtro «Carpeta» y las carpetas de cada fila. En el editor, las preguntas son una lista numerada y cada una se abre en su lugar con la vista previa al lado; **Probar cálculo** simula la cuenta sin guardar nada. La conversación de ejemplo que el [diseño aprobado](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) muestra en Sugerencias es una ilustración y no se programa.
-
-Módulo quitable `Forms`: una organización arma catálogos de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Para quien usa el producto: [el manual](../manual/formularios/index.mdx).
-
-**Referencia visual aprobada · 17/12/2026.** [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) reúne los listados, carpetas, catálogos, biblioteca, personas y límites de Organización. A13 distingue pegar de reemplazar por archivo y A19 conserva la carpeta al reintentar la copia. Las carpetas de A01 a A08 ya están programadas, con un emoji en lugar de los doce íconos dibujados ([carpetas](formularios-carpetas.md)). El [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v4-por-tarea-y-acceso) separa la aprobación del desarrollo.
-
-**Editor y ciclo de vida · 17/12/2026.** [V4B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/43dcafcd5f74151b3bb38a9feb4c5ef48e696426/docs/design/estudio/V4B-Editor/README.md) es la referencia visual aprobada para borrador, reglas y publicación. En B09 separar la oferta del formulario de la gestión de sugerencias posteriores. B12 conserva el pedido por WhatsApp y la revisión del borrador en el editor. B17–B18 separan publicación de disponibilidad por modalidad. B19–B21 mantienen los bloqueos históricos. Ver [ampliaciones pendientes](../plans/traspasos/22/spec.md).
-
-**Carga y conversación · 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) aprobada en escritorio y celular. C01–C04 cubren ingreso y recuperación del comprobante. C05–C09 distinguen oferta, corrección del resumen, confirmación y seguimiento por el operador. C10–C12 separan la vinculación personal y la revisión privada del formulario externo. C24 conecta el hilo con Documentos y conserva la autorización por recurso. Ver [317](../plans/traspasos/22/spec.md) para el alcance planificado.
-
-**Resultados, archivos y avisos · 17/12/2026.** [V4D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/V4D-Resultados/README.md) aprobada en ambas vistas. D01–D06 distinguen alcance global, tarea y autoría. D07–D09 mantienen revisión y motivo de la decisión. D10–D13 enlazan Excel, tablero, diseño del comprobante y lectura de documentos. D14–D19 separan acceso al hilo, archivo, aviso, destino y plantilla por idioma. Ver [Respuestas](formularios-respuestas.md).
-
-**Plataforma y cierre visual · 18/12/2026.** [V4E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e9420af0bcd01fb9027b9c428813fae1bcd069b/docs/design/estudio/V4E-Plataforma/README.md) completa las 97 parejas de Formularios y circuitos relacionados. La [decisión de gestión móvil](formularios-diseno.md#biblioteca-de-plantillas) exige el mismo control de identidad y motivo en ambos tamaños. Revisar el [cruce de límites, biblioteca, asistencia y copias](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e9420af0bcd01fb9027b9c428813fae1bcd069b/docs/design/estudio/revision-transversal.md#cruces-de-v4-con-el-resto-del-producto) antes de implementar.
-
-Se habla con WhatsApp y con el Asistente solo por puertos del núcleo: el núcleo nunca referencia `*.Modules.Forms` ([modulos](../rules/modulos.md), [modulos-habilitados](../rules/modulos-habilitados.md)). Las decisiones técnicas que el código cita como `(C4)` o `(T7)` están en la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md); quitar el módulo, en [quitar-formularios](../guides/quitar-formularios.md).
 
 ## Rutas y permisos
 
@@ -83,6 +85,18 @@ Está en [Datos de personas](formularios-personas.md#datos-de-las-personas-y-fil
 ## Ciclo de vida y copiar
 
 Está en [Diseño y publicación](formularios-diseno.md#ciclo-de-vida-y-copiar).
+
+## Diseño aprobado
+
+**Referencia visual aprobada · 17/12/2026.** [V4A](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/da83aa32a50bf22b327a7ab51447b72aa57e960f/docs/design/estudio/V4A-Formularios/README.md) reúne los listados, carpetas, catálogos, biblioteca, personas y límites de Organización. A13 distingue pegar de reemplazar por archivo y A19 conserva la carpeta al reintentar la copia. Las carpetas de A01 a A08 ya están programadas, con un emoji en lugar de los doce íconos dibujados ([carpetas](formularios-carpetas.md)). El [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v4-por-tarea-y-acceso) separa la aprobación del desarrollo.
+
+**Editor y ciclo de vida · 17/12/2026.** [V4B](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/43dcafcd5f74151b3bb38a9feb4c5ef48e696426/docs/design/estudio/V4B-Editor/README.md) es la referencia visual aprobada para borrador, reglas y publicación. En B09 separar la oferta del formulario de la gestión de sugerencias posteriores. B12 conserva el pedido por WhatsApp y la revisión del borrador en el editor. B17–B18 separan publicación de disponibilidad por modalidad. B19–B21 mantienen los bloqueos históricos. Ver [ampliaciones pendientes](../plans/traspasos/22/spec.md).
+
+**Carga y conversación · 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) aprobada en escritorio y celular. C01–C04 cubren ingreso y recuperación del comprobante. C05–C09 distinguen oferta, corrección del resumen, confirmación y seguimiento por el operador. C10–C12 separan la vinculación personal y la revisión privada del formulario externo. C24 conecta el hilo con Documentos y conserva la autorización por recurso. Ver [317](../plans/traspasos/22/spec.md) para el alcance planificado.
+
+**Resultados, archivos y avisos · 17/12/2026.** [V4D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/41b07d4a30f01ba2836f15e219e00abb8b694bbd/docs/design/estudio/V4D-Resultados/README.md) aprobada en ambas vistas. D01–D06 distinguen alcance global, tarea y autoría. D07–D09 mantienen revisión y motivo de la decisión. D10–D13 enlazan Excel, tablero, diseño del comprobante y lectura de documentos. D14–D19 separan acceso al hilo, archivo, aviso, destino y plantilla por idioma. Ver [Respuestas](formularios-respuestas.md).
+
+**Plataforma y cierre visual · 18/12/2026.** [V4E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e9420af0bcd01fb9027b9c428813fae1bcd069b/docs/design/estudio/V4E-Plataforma/README.md) completa las 97 parejas de Formularios y circuitos relacionados. La [decisión de gestión móvil](formularios-diseno.md#biblioteca-de-plantillas) exige el mismo control de identidad y motivo en ambos tamaños. Revisar el [cruce de límites, biblioteca, asistencia y copias](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e9420af0bcd01fb9027b9c428813fae1bcd069b/docs/design/estudio/revision-transversal.md#cruces-de-v4-con-el-resto-del-producto) antes de implementar.
 
 ## Carpetas
 

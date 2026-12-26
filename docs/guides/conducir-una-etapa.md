@@ -38,6 +38,18 @@ Para retomar una corrida cortada, se lanza otra vez con el mismo plan: lo que ya
 
 ## Las cinco fases
 
+**Cómo llega un plan aprobado a «Código listo»:**
+
+```mermaid
+flowchart TD
+  A["Plan de la etapa aprobado"] --> B["Se programa, tarea por tarea"]
+  B --> C["Revisión en paralelo y tests enteros"]
+  C --> D["Arreglos de lo encontrado"]
+  D --> E["Última revisión del cambio entero"]
+  E -->|"No quedó nada pendiente"| F["«Código listo»"]
+  E -->|"Quedó algo"| G["Se anota y la etapa no se cierra"]
+```
+
 | Fase | Qué hace |
 |---|---|
 | 1. Programar | Lee el plan y la spec, y arma la lista de tareas: marca como hecha la que tiene su commit y su código, como del usuario la que es suya (secretos, Meta) y como bloqueada la que espera un tablero o una decisión. Frena si la etapa anterior no tiene el código listo (su verificación puede seguir corriendo), si hay una decisión abierta, si la app está levantada, si el cupo llegó al tope o si las esperas forman un ciclo. Corre las tareas K en orden, y después los carriles del back (cada uno en su copia, que entrega encima de main) y el front, a la vez. Cada tarea hace su código, su test dirigido y el build, se revisa con las listas de los tres cazadores de bugs y commitea. Las tareas I del plan no corren: las cubren las fases 2 a 5 |
@@ -64,6 +76,18 @@ Cada revisor lee los commits de la etapa en los dos repos (los que llevan `Tarea
 Las pantallas contra el tablero, el E2E real, la galería y el recorrido no corren en el conductor: van en la verificación.
 
 ## La verificación
+
+**Cómo pasa una etapa de «Código listo» a «Verificada»:**
+
+```mermaid
+flowchart TD
+  A["La etapa tiene el código listo"] --> B["Se arman copias de ese corte"]
+  B --> C["Se prueba: compilación, recorridos y pantallas"]
+  C -->|"Sin fallos"| D["«Verificada»"]
+  C -->|"Con fallos"| E["Se arreglan y se repite lo que tocan"]
+  E -->|"Queda bien"| D
+  E -->|"Falta algo"| F["«Verificación con fallos», con lo que falta"]
+```
 
 El segundo hito es otro workflow, [`.agents/workflows/verificar-etapa.js`](../../.agents/workflows/verificar-etapa.js), que se lanza apenas la etapa tiene el código listo, a la vez que el conductor de la siguiente:
 

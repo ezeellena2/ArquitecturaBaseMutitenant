@@ -1,10 +1,23 @@
 # Identidad e ingreso
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-26
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
-La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5A-Ingreso/README.md), la [aprobación visual de invitación, términos y cambio de perfil](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5B-Accesos/README.md) y el [alcance de V5](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso) documentan el diseño. Las [vistas de perfil y cuenta personal de V5C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5C-Personal/README.md) se aprobaron el 18/12/2026. Los ejemplos de exportación se mantienen como diseño previsto. Consultá la [revisión de las transiciones de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md) al comparar códigos, métodos, consentimiento y baja. El 18/12/2026 se aprobaron los ajustes visuales H01–H05 y H09. La verificación incompleta queda en su paso, el consentimiento conserva el canal y el aviso se resuelve al verificar el respaldo. Se mantiene la fecha del ejemplo al retomar la baja y se recupera el foco al cerrar el alta de método. Las transiciones simuladas no sustituyen el contrato de esta ficha. Esta ficha mantiene el comportamiento vigente.
+## El recorrido de un ingreso
+
+```mermaid
+flowchart TD
+  A["Elige entrar como persona o como empresa"] --> B["Escribe su correo o su teléfono"]
+  A --> C["Elige Google"]
+  B --> D["Recibe un código y lo escribe"]
+  D --> E["Se comprueba que su cuenta esté activa"]
+  C --> E
+  E --> F["Como persona, abre su espacio"]
+  E --> G["Como empresa, abre la última organización que usó"]
+```
+
+**Por ejemplo:** alguien entra como empresa con su correo. Si ese correo no tiene cuenta ni una invitación, la pantalla se lo dice ahí mismo y no sale ningún código. Si tiene, le llega el código y entra a su organización. Si no está en ninguna, no entra como empresa. Para ver lo suyo como persona cambia de perfil, sin pedir otro código.
 
 ## Ingreso
 
@@ -22,6 +35,18 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 
 ## Sesiones
 
+**Qué pasa con lo que no se guardó si la sesión se cierra:**
+
+```mermaid
+flowchart TD
+  A["La sesión se cierra"] -->|"No hay nada sin guardar"| X["Va al ingreso"]
+  A -->|"Hay algo sin guardar"| B["La pantalla queda: «Tu sesión se cerró»"]
+  B -->|"Salir sin guardar"| X
+  B -->|"Ingresa en otra pestaña"| C["¿Es la misma cuenta?"]
+  C -->|"No, o ya no puede entrar ahí"| B
+  C -->|"Sí"| D["Sigue donde estaba; si un guardado esperaba, se envía"]
+```
+
 - **Dos cookies** ([ADR 0044](../decisions/0044-sesion-de-plataforma-aparte.md)): `Identity.Application` para persona y empresa, `Identity.Platform` para Plataforma. Las dos son HttpOnly, Secure, SameSite Lax, con duración de `SessionLifetimeOptions` y renovación deslizante, y validan el security stamp. Permiten usar Plataforma con una cuenta y persona o empresa con otra en el mismo navegador. `/connect/authorize` lee solo la del acceso pedido.
 - **Cambiar de perfil** reutiliza la cookie pública: el servidor emite tokens nuevos para el acceso elegido, sin pedir otro código.
 - **Al recargar,** cada pestaña pide el acceso y la organización que tenía (`auth/recoveryAccess.ts` del front, que guarda solo el id). Si esa organización ya no se puede abrir, la elige el servidor, como al ingresar.
@@ -33,6 +58,29 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 
 ## Registro
 
+**Cómo se registra una persona:**
+
+```mermaid
+flowchart TD
+  A["Escribe correo o teléfono y acepta los términos"]
+  A -->|"Ocupado o alta cerrada"| X["Se avisa y no sale ningún código"]
+  A -->|"Está libre"| B["Recibe un código y lo escribe"]
+  B --> C["Se crean juntos la cuenta y su espacio Personal"]
+  C --> D["Entra como persona"]
+```
+
+**Cómo se registra una empresa:**
+
+```mermaid
+flowchart TD
+  A["Acepta los términos y verifica su correo o teléfono"]
+  A -->|"No tenía cuenta"| B["Se crea la cuenta, sin espacio Personal"]
+  A -->|"Ya tenía cuenta"| C["Se usa esa misma cuenta"]
+  B --> D["Carga organización, dirección y primera empresa"]
+  C --> D
+  D --> E["Se crea todo junto y queda como Dueño"]
+```
+
 - **Persona** (`POST /api/auth/signup` y `/verify`, `AccountService`): crea en una sola transacción la cuenta, un método verificado, el espacio Personal, su membresía y la aceptación legal. Pide solo el destino y `acceptedTerms: true` (sin eso, 400 `Validation.Failed` en `acceptedTerms`); nombre y apellido se cargan después. `PlatformSettings.ConsumerSignup = Closed` responde `Auth.Signup.Closed`.
 - **Destino ocupado:** un correo o teléfono verificado de otra cuenta responde 400 `Auth.Signup.EmailTaken` / `PhoneTaken` sin emitir código.
 - **Google desde Registro:** el front pide un token en `GET /api/auth/external/google/antiforgery` y envía un formulario `POST /api/auth/external/google` con `acceptedTerms: true`; un enlace armado por otro sitio no puede registrar la aceptación.
@@ -40,6 +88,27 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 - **Preferencias:** cultura, zona y moneda de la organización salen de los catálogos de referencia; el registro puede mandar la cultura y la zona del navegador como datos ocultos (`UserCultureResolver`).
 
 ## Métodos de ingreso
+
+**Cómo se agrega un correo o teléfono y se elige el principal:**
+
+```mermaid
+flowchart TD
+  A["En Mi cuenta agrega un correo o teléfono"]
+  A -->|"Es de otra cuenta"| X["Se avisa en el campo y no sale código"]
+  A -->|"Está libre"| B["Recibe un código en ese destino"]
+  B -->|"Lo escribe bien"| C["Queda verificado y se avisa a los otros"]
+  C -->|"Si quiere"| D["Lo elige como principal"]
+```
+
+**Cómo se quita un método de ingreso:**
+
+```mermaid
+flowchart TD
+  A["Elige quitar un método"]
+  A -->|"Es el último, o el último propio"| X["409: no se quita"]
+  A -->|"Si no es ninguno de esos"| B["Se quita; si era el principal, pasa a otro"]
+  B --> C["Se avisa a los otros métodos"]
+```
 
 - **Una sola fuente:** `identity.LoginMethods` (`Type` Email, Phone o Google; `Value`; `IsPrimary`; `VerifiedAtUtc`; `ManagedByTenantId`; `InvitationOriginTenantId`). Un método verificado es único en todo el sistema por (`Type`, `Value`); uno pendiente, solo dentro de su cuenta. En Google, `Value` es el subject y `ContactEmail` el correo para mostrar y avisar. `AspNetUsers.Email` y `PhoneNumber` son copias del principal, sin unicidad ni uso para buscar. Ciclo de vida: [ADR 0033](../decisions/0033-metodos-de-ingreso.md).
 - **Método propio:** el que no es administrado por una organización y no nació de una invitación (`LoginMethod.IsPersonalBackup`). Una cuenta sin un método propio disponible ve el aviso «Agregá un correo personal o tu WhatsApp…» en la [campana](notificaciones.md) y al aceptar una invitación (`needsPersonalLoginMethod`).
@@ -70,7 +139,7 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 
 - **Errores de métodos** (`LoginMethodErrors`): un destino verificado de otra cuenta, 400 `Identity.LoginMethod.AlreadyUsed` / `PhoneAlreadyUsed`, sin pendiente, código ni aviso al dueño; uno propio ya verificado, `AlreadyVerified`; quitar el último disponible, 409 `LastMethod`; quitar el último propio cuando quedan solo administrados, 409 `LastPersonalMethod`; un Google ajeno, 409 `Identity.Google.AlreadyUsed`.
 - **Pendientes ajenos:** pedir un código no saca la reserva pendiente de otra cuenta. Al probar la posesión se retiran todos los pendientes ajenos del mismo tipo y valor, en la misma transacción.
-- **Avisos:** agregar, quitar o cambiar el principal avisa a los otros destinos disponibles, sin repetir (`LoginMethodNotifier`, `AccountNoticeIssuer`, por el outbox).
+- **Avisos:** agregar, quitar o cambiar el principal avisa a los otros destinos disponibles, sin repetir (`LoginMethodNotifier`, `AccountNoticeIssuer`, por el outbox). Si una cuenta verifica un correo o pasa a tener uno principal, el núcleo lo señala en el mismo guardado (`INoticeRecipientObserver`), y el módulo que tenía un aviso esperándola lo retoma.
 - **Perfil:** nombre y apellido opcionales y separados (`TextLimits.FirstName`, `LastName`); `ApplicationUser` deriva `DisplayName` en un solo lugar ([ADR 0046](../decisions/0046-nombre-y-apellido.md)). `PUT /api/me` recibe nombre, apellido, cultura, zona y `version`.
 - **Versión del perfil:** el perfil lleva su propia columna `ProfileVersion`, porque la fila de la cuenta cambia por otras escrituras y su `xmin` daría un 409 falso. La sube cada guardado del perfil y Google cuando completa una parte vacía. Una versión vieja da 409 ([concurrencia](../rules/concurrencia.md)).
 - **Lo que trae `/api/me`:** el `email` del perfil activo (en una organización, su correo administrado y si no el principal), `maskedPrimaryPhone` (solo el teléfono principal verificado, tapado con `PersonalDataMask.Phone`), los accesos, los documentos legales pendientes y `effectivePermissions` con `organization`, `companies` y `platform` (este último solo con `access=platform`). Lo arma `ProfileSnapshotBuilder`, con los permisos en `ProfileEffectivePermissionsBuilder`. Leerlo no crea Personal.
@@ -78,6 +147,21 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 - **Exportar mis datos:** previsto, sin ruta todavía.
 
 ## Invitaciones
+
+**Cómo se acepta una invitación, con cuenta y sin cuenta:**
+
+```mermaid
+flowchart TD
+  S["Abre el enlace de la invitación"]
+  S -->|"Vencida, anulada o ya usada"| X["No se puede aceptar"]
+  S -->|"Vigente"| A["Ve quién invita y qué le da"]
+  A -->|"Con cuenta o por teléfono"| B["Ingresa para aceptar"]
+  A -->|"Sin cuenta, por correo"| C["Con «Aceptar» crea la cuenta y acepta los términos"]
+  A -->|"Con otra cuenta abierta"| W["Cierra esa sesión para aceptar"]
+  W --> A
+  B --> D["Queda activa y recién ahí tiene sus roles"]
+  C --> D
+```
 
 - **Reserva:** `InvitationIssuer` emite dentro de la transacción de quien invita, reserva un `Member(Invited)` sin cuenta (`UserId` vacío hasta vincular) y encola el envío por `IInvitationChannel`. El destino (`InvitationIdentity`) es un correo o, desde «Cargar teléfonos», un teléfono. La vigencia sale de `InvitationOptions`. Emitir, reenviar y revocar desde Usuarios: [Organizaciones](organizaciones.md).
 - **El enlace** lleva un token en el fragmento de `/invitacion`; la fila guarda solo su hash. `POST /api/invitations/preview` muestra quién invita, la organización, las empresas y los roles sin consumirla; `POST /api/invitations/accept` la acepta una vez. El token viaja solo en el cuerpo, nunca en la URL ni en los logs.
@@ -93,12 +177,34 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 
 ## Términos y privacidad
 
+**Cómo se acepta una versión nueva de los términos:**
+
+```mermaid
+flowchart TD
+  A["Empieza a regir una versión nueva"] --> B["Con la sesión abierta, se pide aceptarla"]
+  B --> C["La persona la acepta"]
+  C -->|"Cambió mientras tanto"| B
+  C -->|"Sigue vigente"| D["Se guarda y puede seguir usando la app"]
+```
+
 - `platform.LegalDocuments` (`Terms` o `Privacy`, versión y vigencia) con el texto por idioma en `platform.LegalDocumentContents`. Los publica Plataforma y nunca se editan. Se leen sin sesión en `GET /api/legal/terms` y `/privacy`.
 - `identity.LegalAcceptances` guarda documento, versión, instante, IP y user agent; la baja borra solo la IP y el user agent.
 - Toda identidad nace con su aceptación: registro personal, registro de empresa y aceptar una invitación sin cuenta. Una cuenta creada por el código de una invitación no la registra: acepta en la pantalla de términos.
 - `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` en las rutas de `/api` con sesión hasta aceptar las versiones pendientes, salvo `GET /api/me`, `GET /api/legal/terms`, `GET /api/legal/privacy` y `POST /api/legal/accept`. Una publicación mientras se acepta da `Legal.Document.VersionChanged`.
 
 ## Baja de la cuenta
+
+**Cómo se pide la baja, cómo se cancela y cómo se ejecuta:**
+
+```mermaid
+flowchart TD
+  A["Cuenta activa"]
+  A -->|"Es la única Dueña"| X["409: no la puede pedir"]
+  A -->|"Pide la baja"| B["Por borrar: se cierran sus sesiones y se le avisa"]
+  B -->|"Ingresa y la cancela"| A
+  B -->|"Pasa el plazo"| C["Se limpian sus datos en cada organización"]
+  C --> D["Queda borrada, sin datos personales, y se le avisa"]
+```
 
 - **Pedirla** (`POST /api/me/deletion`, `AccountDeletionService`): con la sesión iniciada y un motivo, sin otro código. `AccountDeletionPolicy` frena a un operador (`Legal.AccountDeletion.PlatformOperator`), una baja ya pedida (`AlreadyPending`) y lo que informe un módulo (`Blocked`).
 - **La única Dueña** de una organización no cerrada, incluidas las suspendidas, no puede pedirla: 409 `Legal.AccountDeletion.LastAdmin` (`LastTenantAdminGuard`, la misma regla que la baja de Plataforma; ver [Roles](roles.md)). `GET /api/me/login-methods` trae `soleOwnerOrganizations` para mostrar el motivo antes.
@@ -142,6 +248,10 @@ Los únicos lectores de la cuenta global fuera de RLS, fijados por `IdentityAcce
 - Seguí [datos-personales](../rules/datos-personales.md), [multitenancy](../rules/multitenancy.md), [guardado](../rules/guardado.md), [result-y-errores](../rules/result-y-errores.md), [emails](../rules/emails.md), [telefonos](../rules/telefonos.md) y [api-http](../rules/api-http.md).
 - Los escritores toman primero el lock de la identidad externa (correo, subject o teléfono), después el de la cuenta y por último el del destino del código, y releen la propiedad bajo esos locks.
 - `ApplicationUser` vive en `Infrastructure/Identity`; las reglas puras, en `Domain/Users` (`AccountLifecycle`) y `Domain/Authentication`. Las piezas compartidas del alta son `AccountRegistrar`, `LoginMethodLinker`, `LegalConsentRecorder` y `LoginCodeAttemptVerifier`.
+
+## Diseño aprobado
+
+La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5A-Ingreso/README.md), la [aprobación visual de invitación, términos y cambio de perfil](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5B-Accesos/README.md) y el [alcance de V5](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso) documentan el diseño. Las [vistas de perfil y cuenta personal de V5C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5C-Personal/README.md) se aprobaron el 18/12/2026. Los ejemplos de exportación se mantienen como diseño previsto. Consultá la [revisión de las transiciones de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md) al comparar códigos, métodos, consentimiento y baja. El 18/12/2026 se aprobaron los ajustes visuales H01–H05 y H09. La verificación incompleta queda en su paso, el consentimiento conserva el canal y el aviso se resuelve al verificar el respaldo. Se mantiene la fecha del ejemplo al retomar la baja y se recupera el foco al cerrar el alta de método. Las transiciones simuladas no sustituyen el contrato de esta ficha. Esta ficha mantiene el comportamiento vigente.
 
 ## Carpetas
 

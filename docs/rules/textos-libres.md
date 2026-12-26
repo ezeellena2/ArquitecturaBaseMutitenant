@@ -2,6 +2,18 @@
 
 **Regla:** los contratos JSON `*HttpRequest` y `*HttpInput` limpian los textos admitidos por el conversor. Cada campo usa un límite compartido. Si el nombre requiere colapsar espacios, aplicá `TextNormalizer.CleanName` explícitamente.
 
+**Qué se hace con un texto escrito hasta guardarlo:**
+
+```mermaid
+flowchart TD
+  A["Llega un texto escrito"] --> B["Se recortan bordes y se sacan caracteres invisibles"]
+  B -->|"Queda vacío"| V["Se toma como sin dato"]
+  B -->|"Tiene algo"| C["Si el campo lo pide, se juntan los espacios repetidos"]
+  C --> D["Se comprueba el largo máximo"]
+  D -->|"Se pasa"| E["Error en el campo"]
+  D -->|"Entra"| F["Se guarda"]
+```
+
 ## Cómo se hace
 1. **Limpieza automática.** `JsonConfiguration` aplica `NormalizedStringJsonConverter` a cada propiedad `string` de esos contratos, salvo que tenga conversor propio o `[RawText]`. Las rutas y los parámetros de consulta quedan fuera del conversor JSON.
 2. **Nivel 2, por tipo:** el validador usa la regla del tipo y la configuración EF, la constante de `Domain/Common/TextLimits.cs` (`HasMaxLength(TextLimits.PersonName)`).

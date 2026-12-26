@@ -2,6 +2,18 @@
 
 **Regla:** una regla de negocio devuelve `Result` o `Result<T>` con un `Error` y nunca lanza. Las excepciones son solo para bugs y fallas de infraestructura.
 
+**Cómo llega un error hasta la pantalla:**
+
+```mermaid
+flowchart TD
+  A["Un pedido no puede salir bien"] -->|"Por una regla de negocio"| B["El servicio devuelve el error, sin lanzar"]
+  B --> C["Respuesta con su estado (404, 409…) y su código"]
+  C --> D["La pantalla muestra el texto ya traducido"]
+  A -->|"Por una falla inesperada"| E["Se anota en el log"]
+  E --> F["500 sin detalles, o 503 si la base no responde"]
+  F --> G["La pantalla muestra un aviso general"]
+```
+
 ## Cómo se hace
 1. Declarar el error en `Domain/<Área>/<Entidad>Errors.cs`: una constante `…Code` y un `static readonly Error`, o una fábrica si lleva metadata.
 2. Código **`Area.Entidad.Motivo`** (tres partes o más) y estable, como `Roles.Role.HasUsers`. Es la clave en `Errors.resx` **y** en `Errors.en.resx`.

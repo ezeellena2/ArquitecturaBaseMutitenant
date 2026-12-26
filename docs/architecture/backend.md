@@ -1,6 +1,21 @@
 # Arquitectura del backend
 
-Panorama de la plantilla B2B + B2C. Una persona tiene una cuenta y elige Persona o Empresa; Plataforma tiene operadores exclusivos. La plantilla aporta accesos y aislamiento, y cada producto agrega sus módulos. Las reglas canónicas están en [AGENTS.md](../../AGENTS.md) y [fichas](../rules/README.md); el mapa, en [arbol.md](arbol.md). La conducta vigente está en [fichas funcionales](../features/roles.md).
+Cómo está hecho el backend por dentro: por dónde pasa un pedido, qué hace cada capa y qué corre sin que nadie lo pida. La plantilla trae los accesos y la separación entre organizaciones, y cada producto agrega sus módulos. Las reglas están en [AGENTS.md](../../AGENTS.md) y en las [fichas](../rules/README.md); el mapa de carpetas, en [arbol.md](arbol.md); y lo que hace cada área, en su ficha, como [Roles](../features/roles.md).
+
+## El recorrido de un pedido
+
+```mermaid
+flowchart TD
+  A["Llega un pedido"] --> B["Se comprueba quién es y en qué organización está"]
+  B --> C["Se comprueban el módulo y el permiso"]
+  C --> D["El controller lo traduce a una operación"]
+  D --> E["El servicio aplica las reglas"]
+  E --> F["El repositorio lee y guarda en la base"]
+  F --> G["La respuesta vuelve a la pantalla"]
+  E -.-> H["Lo que puede esperar queda en una cola"]
+```
+
+**Por ejemplo:** para crear un rol, el pedido entra por `RolesController`, `RoleService` comprueba que nadie dé un permiso que no tiene y `RoleRepository` lo guarda. El recorrido completo, desde el clic, está en [Seguir un pedido completo](../guides/leer-backend.md).
 
 ## Partes
 

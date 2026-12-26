@@ -2,9 +2,19 @@
 
 **Revisado:** 2026-12-26
 
-En los listados de empresa, la lectura de permisos se comparte dentro de la consulta. Se mantiene el control de acceso al pedir un reporte y al recuperar los datos.
+Los totales que alguien le pide al Asistente, armados con los datos que declara cada área. El sistema corre la consulta con los permisos de quien pide, y el chat muestra la tabla y la descarga. Cómo se usa: [Pedir un reporte](../manual/asistente/reportes.mdx). La decisión es la [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), con su enmienda del índice de decisiones.
 
-Reportes armados por el Asistente sobre datasets declarados por cada área ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), con su enmienda del índice de decisiones). Una persona pide «cuántos miembros entraron por mes» y el Asistente arma una consulta estructurada; el motor la corre sobre la base, con los permisos de ese momento, y el mensaje muestra la tabla y la descarga. Cómo lo usa una persona: [Pedir un reporte](../manual/asistente/reportes.mdx).
+## El recorrido de un reporte
+
+```mermaid
+flowchart TD
+  A["La persona pide un total"] --> B["El Asistente arma la consulta, sin escribir SQL"]
+  B --> C["Se comprueban los permisos y se corre, solo para leer"]
+  C --> D["El chat muestra la tabla"]
+  D --> E["Al descargarla corre de nuevo, con los permisos de ese momento"]
+```
+
+**Por ejemplo:** «¿Cuántos miembros entraron por mes?» usa el dataset `members@1` y agrupa por mes en la zona de la organización. Pide `users.read`. A la IA le llegan los totales, nunca los nombres.
 
 Las reglas de capas, del catálogo y de los datos están en [capas-y-flujo](../rules/capas-y-flujo.md), [multitenancy](../rules/multitenancy.md), [fechas-y-zonas](../rules/fechas-y-zonas.md) y [numeros-y-moneda](../rules/numeros-y-moneda.md).
 
@@ -16,7 +26,7 @@ Las reglas de capas, del catálogo y de los datos están en [capas-y-flujo](../r
 - Las lecturas del canal de WhatsApp usan `IChannelCapabilityReadOnlyScope` en un alcance propio para la organización activa validada. Conservan `READ ONLY`, RLS y el mismo plazo de consulta. Los reportes del chat del Inicio y de integraciones mantienen la autorización del actor que los llama.
 - **Campos por recurso:** el catálogo puede anunciar patrones cerrados de claves. Dentro del alcance autorizado, el dataset resuelve únicamente los campos pedidos y el motor los valida contra su tipo y operadores. Los filtros multivaluados se aplican a la fila base. Solo una agrupación multivaluada expande las pertenencias, por lo que el total general cuenta cada respuesta una vez.
 - **Fechas:** los instantes se filtran y agrupan por día, semana o mes en la zona efectiva de la organización. Una fecha civil conserva su día de calendario. **Dinero:** un `sum`, `avg`, `min` o `max` sobre un monto exige agrupar o filtrar por su moneda (`Reports.Query.MixedCurrencies`).
-- **Autorización:** `CapabilityInvoker` autoriza cada dataset con `definition.ToCapability()`, antes y después de ejecutar, igual para el Asistente, la descarga y el MCP. Un dataset con dimensión de empresa mide los permisos en cada empresa.
+- **Autorización:** `CapabilityInvoker` autoriza cada dataset con `definition.ToCapability()`, antes y después de ejecutar, igual para el Asistente, la descarga y el MCP. Un dataset con dimensión de empresa mide los permisos en cada empresa, con una sola lectura compartida dentro de la consulta.
 - **El turno ve pocas filas:** al modelo van como mucho 50 filas agregadas (`AssistantTechnicalLimits.ReportRows`). La herramienta `report` y la lista precargada `report_datasets` están en la ficha del [Asistente](asistente.md#lecturas-y-reportes).
 - **El reporte del mensaje** se guarda en `tenant."AssistantReports"`: dataset, versión, la consulta en JSON y los `SubjectUserIds`, **nunca filas ni nombres**. Uno por mensaje, borrado en cascada con él. `GET reports/{reportId}` (las primeras 20 filas y el total, `AssistantTechnicalLimits.QuickRows`) y `POST reports/{reportId}/export` (`xlsx` o `csv`, con la cuota `AssistantConversation`) son solo del acceso Empresa (`BusinessAssistantController`) y lo vuelven a correr con los permisos de ese momento; si ya no se puede, responde `Assistant.Report.Unavailable` con su motivo.
 - **Lo que ve una persona:** la tarjeta y la planilla muestran cada uuid agrupado con el nombre de lo que identifica (el equipo, el rol de sistema traducido, la empresa o la persona; vacío si ya no existe). Una persona sin nombre se ve por su correo a medias («ju***@acme.com»), así dos personas sin nombre no quedan como filas iguales. Cada `DatasetSource` pone los nombres con su `NamesAsync`. La planilla escribe cada enum con su texto (`Report.<dataset>@<v>.Value.<columna>.<valor>`); la tarjeta lo manda tal cual y lo traduce el front.

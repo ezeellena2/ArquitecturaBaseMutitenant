@@ -22,13 +22,27 @@ El mismo módulo contesta los chats de WhatsApp en modo Asistente; la atención,
 
 Un turno de WhatsApp sigue los pasos de la [ADR 0070](../decisions/0070-motor-que-contesta-whatsapp.md); el pedido lo arma `AssistantChannelTurnBuilder`.
 
+**Cómo contesta un chat y cuándo lo pasa a una persona:**
+
+```mermaid
+flowchart TD
+  A["Llegan mensajes a un chat en modo Asistente"] --> B["Se juntan hasta que la persona deja de escribir"]
+  B --> C["La IA propone qué contestar"]
+  B -->|"Se apagó WhatsApp o el Asistente"| X["No se contesta ni se deriva"]
+  C -->|"Falla o tope de IA del mes"| D["Pasa a «Necesita una persona», con su motivo"]
+  C -->|"Propuesta lista"| E["Se comprueban la propuesta y los topes del día"]
+  E -->|"No valida o llegó al tope"| D
+  E -->|"El caso pide una persona"| D
+  E -->|"Todo en orden"| F["Sale la respuesta por el chat"]
+```
+
 - **La ráfaga:** los textos y audios transcriptos de un chat en modo Asistente, con la ventana de 24 horas abierta, esperan 4 s sin mensajes nuevos, con un tope de 15 s desde el primero, y se procesan juntos. Un audio espera su transcripción.
 - **La historia** (`WhatsAppAssistantTurnReader`): hasta 10 mensajes de las últimas 24 horas que entraron o salieron de verdad, y hasta 10 acciones ya aplicadas.
 - **Recuperación de una respuesta ya cobrada.** Al liquidar una ráfaga se guarda la propuesta validada y cifrada en la misma transacción. La copia privada vence a las 24 horas y usa el circuito de limpieza de resultados del asistente. Si se interrumpe la escritura en el chat, al recibir de nuevo la misma ráfaga se puede recuperar sin otra llamada al modelo. La recuperación exige la misma organización, canal, conversación, entrada, fecha de la ráfaga, modalidad y contexto del asistente. Se vuelve a validar la propuesta y el chat antes de aplicarla. Un borrador manual solo se recupera como borrador. Si la llamada pudo ocurrir y falta una copia válida, el turno queda con resultado incierto sin repetir el gasto.
 - **Los candidatos:** hasta `StructuredFormOfferCandidate.MaxPerTurn` formularios, ordenados por nombre antes de cortar; los rechazados no vuelven hasta que pasa «Volver a ofrecer».
 - **Las acciones** (`AssistantChannelProposalPolicy`): de 1 a 3, en el orden en que se pidieron, y un formulario va solo. Cada una se valida contra un caso activo de la bandeja; un texto fijo sale con el texto actual del caso.
 - **Los topes** se cuentan por chat y día civil de la organización (`WhatsAppAssistantCounterGuard`), con los del asistente que contesta.
-- **Nunca queda sin respuesta:** lo que no se puede contestar deriva con un mensaje fijo, atención manual y «Necesita una persona» con su motivo (`WhatsAppNeedsPersonReason`): la IA falló o una acción no validó, el tope de respuestas o de ofrecimientos del día, el tope de IA del mes, un caso que deriva o un audio que no se pudo transcribir. No deriva lo que todavía se puede reintentar ni un chat que ya tomó una persona.
+- **Nunca queda sin respuesta:** lo que no se puede contestar deriva con un mensaje fijo, atención manual y «Necesita una persona» con su motivo (`WhatsAppNeedsPersonReason`): la IA falló o una acción no validó, el tope de respuestas o de ofrecimientos del día, el tope de IA del mes, un caso que deriva o un audio que no se pudo transcribir. No deriva lo que todavía se puede reintentar ni un chat que ya tomó una persona. La excepción es apagar WhatsApp o el Asistente con un mensaje esperando: no se contesta ni se deriva.
 
 ## Asistentes por equipo
 

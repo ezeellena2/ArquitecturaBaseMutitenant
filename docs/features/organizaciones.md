@@ -1,8 +1,21 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-25
+**Revisado:** 2026-12-26
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
+
+## El recorrido de una invitación
+
+```mermaid
+flowchart TD
+  A["Alguien invita y elige los roles"] --> B["La invitación y su mensaje se guardan juntos"]
+  B --> C["La persona recibe un enlace"]
+  C --> D["Acepta con su cuenta, o crea una"]
+  D --> E["Queda activa, y recién ahí tiene esos roles"]
+  C -.-> F["Si no acepta a tiempo, vence"]
+```
+
+**Por ejemplo:** se invita a alguien a la empresa Norte. Hasta que acepte figura como «Invitación pendiente» y no entra a la organización. Si se vence, aparece en «Para resolver» del Inicio y se puede reenviar sin cargarla de nuevo. Pasado el plazo que fija Plataforma, se borra sola.
 
 ## Consulta y acciones en pantalla
 
@@ -14,11 +27,38 @@ El nombre de la empresa abre una consulta breve. El menú de la fila separa Miem
 
 ## Alta de una organización
 
+**Cómo se crea una organización y cuándo se puede usar:**
+
+```mermaid
+flowchart TD
+  A["Llegan nombre, dirección y primera empresa"]
+  A -->|"Dirección tomada, o tope"| X["No se crea nada"]
+  A -->|"Se puede"| B["Se crean juntas la organización, la empresa y los roles"]
+  B -->|"Registro abierto"| D["Activa"]
+  B -->|"Registro con aprobación"| E["Espera aprobación"]
+  E -->|"Plataforma la aprueba"| D
+  E -->|"Plataforma la rechaza"| F["Cerrada, y se le avisa al Dueño"]
+```
+
 - El registro (`POST /api/auth/business-signup`) es de [Identidad](identidad.md). `BusinessOrganizationCreator` crea la organización, su primera empresa (CUIT opcional) y su dirección; `TenantSpaceProvisioner` crea la configuración, los roles de sistema y la membresía del creador como Dueño (`TenantAdmin`) y Administrador (`CompanyAdmin`) de esa empresa.
 - Con registro abierto la organización queda `Active`; con aprobación, `PendingApproval` hasta que [Plataforma](plataforma.md) la apruebe.
 - El alta no crea un espacio Personal ni la página pública: la página nace la primera vez que se guarda.
 
 ## Usuarios e invitaciones
+
+**El ciclo de una persona en la organización:**
+
+```mermaid
+flowchart TD
+  A["Invitación pendiente, o vencida"]
+  A -->|"Acepta a tiempo"| B["Activo"]
+  A -->|"Se revoca o se borra sola"| E["Deja de figurar"]
+  B -->|"Dar de baja"| C["De baja"]
+  C -->|"Reactivar"| B
+  B -->|"Quitar"| E
+  C -->|"Quitar"| E
+  E -->|"Se la vuelve a invitar"| A
+```
 
 - En Usuarios, la lista y la ficha exponen reenvío y revocación de invitaciones pendientes o vencidas con identificador bajo `users.invite`. Los cambios de acceso y las bajas de miembros dependen de `users.manage`. La autoridad final sigue en el servidor. Volver desde la ficha conserva la consulta de la misma cuenta y organización. Ver [manual](../manual/organizacion/usuarios.mdx).
 
@@ -62,6 +102,17 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 
 ## Empresas y membresías
 
+**El alta, la baja y la reactivación de una empresa:**
+
+```mermaid
+flowchart TD
+  A["Se carga el nombre y, si hay, el CUIT"]
+  A -->|"CUIT ya usado"| X["409: no se crea"]
+  A -->|"Está libre"| B["Activa, con quien la creó de Administrador"]
+  B -->|"Dar de baja"| C["De baja: conserva datos y miembros, sin poder cambiarlos"]
+  C -->|"Reactivar"| B
+```
+
 | Ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/companies/paged` · `GET /api/companies/filter-counts` | `companies.read` | listado y conteos por estado |
@@ -89,6 +140,18 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 
 La cabecera usa el nombre guardado. Muestra cantidades de dominios solo si la respuesta contiene la lista completa, sin búsqueda ni filtros. Desde un pendiente de Inicio se abre la lista con `domainStatus=Pending`.
 
+**El ciclo de un dominio de correo:**
+
+```mermaid
+flowchart TD
+  A["Se agrega el dominio"]
+  A -->|"Ya está registrado"| X["409: no se agrega"]
+  A -->|"Está libre"| B["Pendiente: se muestra un registro TXT"]
+  B -->|"Verificar y el TXT está"| C["Verificado: administra esos correos"]
+  B -->|"Quitar"| E["Quitado: lo ya administrado sigue así"]
+  C -->|"Quitar"| E
+```
+
 Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el menú. El editor conserva la versión de la lectura inicial hasta que se guarda o se carga otra versión. Ante un conflicto, «Ver lo nuevo» pide confirmar antes de descartar el borrador. Al perder la gestión se descartan la edición y los diálogos abiertos.
 
 | Ruta | Permiso | Qué hace |
@@ -103,6 +166,18 @@ Al guardar un cambio de nombre se vuelve a pedir el perfil que usan Inicio y el 
 - Un correo administrado sirve para entrar solo mientras haya una membresía activa. Quitar el dominio frena las asociaciones nuevas y conserva las que ya hay, para que quien salió no recupere el acceso Personal por ese correo.
 
 ## Página pública
+
+**Los estados de la página pública:**
+
+```mermaid
+flowchart TD
+  S["Todavía no hay página"] -->|"Primer guardado"| A["Borrador"]
+  A -->|"Publicar"| B["Publicada"]
+  B -->|"Despublicar"| A
+  A -->|"Plataforma la bloquea"| C["Despublicada por la plataforma"]
+  B -->|"Plataforma la bloquea"| C
+  C -->|"Plataforma la habilita"| A
+```
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|

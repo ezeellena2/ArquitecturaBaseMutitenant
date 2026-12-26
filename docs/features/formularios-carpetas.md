@@ -28,6 +28,17 @@ Ordenan formularios y catálogos en dos niveles y arman el menú de todos los d�
 
 ## Cómo se guarda
 
+**Qué pasa al borrar una carpeta:**
+
+```mermaid
+flowchart TD
+  A["Se pide borrar una carpeta"] -->|"Es del sistema"| Y["No se borra"]
+  A -->|"Es propia"| B["Se muestra cuántas cosas tiene, y se confirma"]
+  B -->|"Cambió algo adentro"| X["409: no se borra"]
+  B -->|"Sigue igual"| C["Se borra, con sus subcarpetas"]
+  C --> D["Los formularios y catálogos siguen existiendo"]
+```
+
 - **Una carpeta lleva `version` y avanza también cuando cambia lo que tiene adentro**: una subcarpeta creada, movida o borrada, o un formulario o catálogo que entra o sale. Por eso un borrado confirmado con recuentos viejos responde 409 y no se lleva lo que se agregó después.
 - **Las carpetas de un formulario o catálogo llevan `revision`**, una huella del conjunto. No usan la versión del diseño, para no chocar con quien lo está editando. `version` es la misma huella como número: la piden las acciones del Asistente y de MCP.
 - El orden de los bloqueos es siempre el mismo: formulario o catálogo, las carpetas de la organización y las filas por id, con la que contiene a cada una. Crear, editar, mover y borrar carpetas toman las de la organización enteras; asignar, usar una plantilla y borrar un formulario o un catálogo las comparten entre sí.

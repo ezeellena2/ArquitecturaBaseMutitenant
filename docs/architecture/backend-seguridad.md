@@ -4,6 +4,19 @@ Parte de la [arquitectura del backend](backend.md). Cómo entra una persona con 
 
 ## 13. Autenticación: Identity + OpenIddict
 
+**Cómo se consigue y se renueva una sesión:**
+
+```mermaid
+flowchart TD
+  A["La aplicación manda el navegador a autorizar"] -->|"Sin sesión abierta"| B["La persona entra con su código o Google"]
+  A -->|"Con sesión abierta"| C["La aplicación canjea un código por sus tokens"]
+  B --> C
+  C --> D["Usa un token de acceso de corta duración"]
+  D -->|"Vence, y la API responde 401"| E["Lo renueva y recibe tokens nuevos"]
+  E -->|"Sale bien"| D
+  E -->|"Falla"| F["Se le pide ingresar de nuevo"]
+```
+
 - OpenIddict 7 corre como **servidor en la misma Api**:
   - Authorization Code + PKCE (obligatorio) + refresh tokens. Sin client credentials.
   - Endpoints `connect/authorize|token|logout|userinfo|revoke|introspect` (`AuthServerDefaults`).

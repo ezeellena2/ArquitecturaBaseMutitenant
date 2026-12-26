@@ -6,6 +6,17 @@ Cubre el bot, los equipos y la atención de las bandejas, el modo de atención c
 
 ## Bot
 
+**La vida de una conversación:**
+
+```mermaid
+flowchart TD
+  A["La otra parte escribe: responde el bot o el Asistente"] -->|"Pasa a un equipo"| B["«Sin tomar» en el equipo"]
+  B -->|"Alguien la toma o responde"| C["Tomada por una persona"]
+  C -->|"«Marcar como resuelta»"| D["Resuelta (con el módulo Asistente)"]
+  D -->|"Vuelve a escribir"| C
+  C -->|"Escribe tras 24 horas"| E["Vuelve a empezar; con el Asistente configurado, sigue tomada"]
+```
+
 - Hay uno por número (`tenant.WhatsAppBots`, auditado) y uno de Plataforma (`platform.PlatformWhatsAppBots`). Sin configurar responde con los valores iniciales (textos en la cultura de la organización, de lunes a viernes de 9 a 18 en su zona, sin menú); el primer cambio lo guarda.
 - El bot no se apaga, y «Bienvenida» y «Fuera de horario» se editan pero no se apagan. Nunca responde pasadas las 24 horas ni desde un número desconectado.
 - Una conversación empieza cuando la ventana de 24 horas estaba cerrada y vuelve a pasar por el bot, sin equipo ni quien la tome; no hay botón para cerrarla. Excepción: si en las 24 horas anteriores un operador mandó una plantilla en ese chat y sigue tomado o en un equipo, la respuesta sigue ahí, sin bot; una difusión no cuenta.
@@ -18,6 +29,37 @@ Cubre el bot, los equipos y la atención de las bandejas, el modo de atención c
 - El bot decide con la cuenta y el método originales de la entrada (`OriginalUserId`, `OriginalMethodId`), tomados bajo lock; nunca se apropia de historia de otro dueño del número.
 
 ## Equipos y atención
+
+**Qué pasa si dos personas toman el mismo chat a la vez:**
+
+```mermaid
+flowchart TD
+  A["Dos personas toman el mismo chat"] --> B["Se atiende un pedido por vez"]
+  B -->|"El que llega primero"| C["Queda tomado por esa persona"]
+  B -->|"El que llega después"| D["Ve quién lo tomó y su mensaje no sale"]
+```
+
+**Cómo se pasa un chat a un equipo o a otra persona:**
+
+```mermaid
+flowchart TD
+  A["Se toca «Pasar»"] --> B{"¿A quién?"}
+  B -->|"A un equipo"| C["Queda «Sin tomar» en ese equipo"]
+  B -->|"A una persona"| D{"¿Está activa y puede atender la bandeja?"}
+  D -->|"Sí"| E["Queda tomado por esa persona"]
+  D -->|"No"| F["400: el chat no cambia"]
+```
+
+**Cómo sale el aviso de chats esperando:**
+
+```mermaid
+flowchart TD
+  A["Un chat espera a una persona en un equipo con plazo"] --> B["Corre el plazo del chat que hace más espera"]
+  B -->|"Se atienden todos antes"| C["No sale aviso"]
+  B -->|"Se cumple el plazo"| D["Un correo a cada integrante activo del equipo"]
+  D --> E["No se repite mientras quede alguien esperando"]
+  E -->|"No queda ninguno"| F["El próximo chat empieza otro período"]
+```
 
 - Un equipo de organización (`tenant.WhatsAppTeams`) atiende una bandeja, Clientes o Internos, y sus integrantes son miembros activos (hasta `WhatsAppFeature.MaxTeamMembers`); uno de Plataforma (`PlatformWhatsAppTeams`), operadores activos, mostrados con su correo si no tienen nombre (`IPlatformOperatorDisplayReader`). El nombre es único sin distinguir mayúsculas (`WhatsApp.Team.NameTaken`). Borrar un equipo lo saca del bot y deja sus chats sin equipo.
 - Quien tiene el permiso de una bandeja la ve entera; los equipos ordenan a quién le llega y filtran. Los conteos son de la bandeja entera.
@@ -37,6 +79,18 @@ Cubre el bot, los equipos y la atención de las bandejas, el modo de atención c
 **Referencia visual aprobada el 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) cubre toma manual, turno pendiente, sugerencias y audio en C13–C15. C16–C21 reúnen la configuración y el ensayo. En C20 las sugerencias acompañan la atención manual. C22–C24 distinguen autoría, selección de asistente y archivo autorizado. La aprobación visual conserva los permisos y la regla de retorno. La carga conversacional de [317](../plans/traspasos/22/spec.md) sigue planificada.
 
 Requiere el módulo Asistente; la configuración de los casos, los topes y los asistentes está en [Asistente](asistente.md).
+
+**Cómo cambia un chat entre atención manual y Asistente:**
+
+```mermaid
+flowchart TD
+  S["Un chat nuevo toma el modo de su bandeja"] --> A["Modo Asistente"]
+  S --> B["«Atención manual»"]
+  A -->|"El Asistente lo deriva"| C["Queda marcado «Necesita una persona»"]
+  A -->|"Alguien lo toma"| B
+  C --> B
+  B -->|"A mano, o por retorno"| A
+```
 
 - Cada bandeja de organización tiene su modo inicial y su regla de retorno (`WhatsAppInboxAttention`; «por inactividad», de 5 a 1440 minutos). Una conversación fijada conserva su modo.
 - Tomar o responder pasa el chat a atención manual, quita «Necesita una persona» e invalida el turno pendiente. Pasar a Asistente pide `whatsapp.manage` además del permiso de la bandeja. El menú del bot se usa en Clientes en atención manual.

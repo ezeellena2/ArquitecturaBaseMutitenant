@@ -6,6 +6,49 @@ No hace falta empezar por los `using` ni entender toda la solución. Elegí una 
 
 El controller traduce HTTP a una operación. El servicio coordina validaciones, reglas y guardado. Domain expresa conceptos y errores del negocio. Un puerto (`I…Repository`, `I…Reader`, `I…Service` de integración) dice qué necesita el servicio; Infrastructure implementa el acceso a base o proveedor externo.
 
+## Crear, editar y borrar
+
+Es el recorrido de casi todas las áreas. Lo propio de cada una está en su ficha.
+
+**Cómo se crea algo, con un rol de ejemplo:**
+
+```mermaid
+flowchart TD
+  A["Guarda el formulario (un doble clic no crea dos)"] --> B["Se comprueba el permiso"]
+  B -->|"No lo tiene"| X["403: no se crea"]
+  B -->|"Lo tiene"| C["Se revisan los datos"]
+  C -->|"Algo está mal"| Y["400: se marca el campo"]
+  C -->|"Están bien"| D["Se comprueban las reglas y se guarda todo junto"]
+  D -->|"El nombre ya existe"| Z["409: no se crea"]
+  D -->|"Sale bien"| E["201: queda creado"]
+```
+
+**Cómo se edita:**
+
+```mermaid
+flowchart TD
+  A["Abre la ficha, que trae su versión"] --> B["Guarda los cambios con esa versión"]
+  B -->|"Sin permiso"| X["403: no se cambia"]
+  B -->|"Con permiso"| C["Se revisan los datos y las reglas"]
+  C -->|"Algo no cumple"| Y["Se avisa y no se guarda nada"]
+  C -->|"Cumple"| D["¿Alguien lo cambió antes?"]
+  D -->|"Sí"| Z["409: no se pisa el cambio ajeno"]
+  D -->|"No"| E["Se guarda todo junto"]
+```
+
+**Cómo se borra:**
+
+```mermaid
+flowchart TD
+  A["Elige borrar y lo confirma"] --> B["Se comprueba el permiso"]
+  B -->|"No lo tiene"| X["403: no se borra"]
+  B -->|"Lo tiene"| C["¿Está en uso?"]
+  C -->|"Sí"| Y["409: no se borra"]
+  C -->|"No"| D["¿Alguien lo cambió antes?"]
+  D -->|"Sí"| Z["409: no se borra"]
+  D -->|"No"| E["Se borra y queda en la auditoría"]
+```
+
 ## Ejemplo completo: crear un rol, del clic a la base y la vuelta
 
 Roles es el área de referencia: lo que veas acá se repite en las demás.
@@ -63,7 +106,7 @@ Este recorrido vincula Google a una **cuenta existente**. El registro o ingreso 
 - Empezá por el método del controller y seguí solo las llamadas del recorrido que te interesa.
 - **F12** abre la definición de un servicio, helper, interfaz o tipo de error. **Alt+F12** permite verla sin salir del archivo; **Mayús+F12** muestra quién usa esa pieza.
 - Preguntate: ¿qué entra?, ¿qué puede fallar?, ¿qué cambia?, ¿dónde empieza la transacción? Cuando un método solo delega, seguí la pieza delegada.
-- Si una clase tiene `/// <summary>`, leelo al pasar el cursor sobre el nombre. Resume la responsabilidad y orienta el siguiente salto; el código y los tests muestran el detalle.
+- Al abrir un archivo, leé primero su `/// <summary>`: [dice para qué existe y por qué](../rules/capas-y-flujo.md). También aparece al pasar el cursor sobre el nombre de la clase. A algunos archivos viejos todavía les falta; el código y los tests muestran el detalle.
 - Los comentarios de un método o un bloque aclaran una decisión, una regla o un efecto que el nombre no dice. Por ejemplo, [`AccessErrors`](../../src/ArquitecturaBaseMultitenant.Domain/Tenancy/AccessErrors.cs) reúne los rechazos de acceso: sus constantes son códigos estables para las traducciones y su `Error.Forbidden` termina en un HTTP 403.
 
 Las reglas generales de carpetas y capas están en [`backend.md`](../architecture/backend.md); los recorridos del producto, en `docs/features/`.

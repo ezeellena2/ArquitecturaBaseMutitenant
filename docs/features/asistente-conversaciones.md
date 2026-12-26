@@ -6,6 +6,19 @@ Los adjuntos y la exportación, la retención y las bajas de conversaciones y cu
 
 ## Adjuntos y exportación
 
+**Cómo se sube un adjunto:**
+
+```mermaid
+flowchart TD
+  A["La persona elige un archivo"] --> B["Se miran el cupo y el tope antes de leerlo"]
+  B -->|"No alcanza"| C["Se rechaza"]
+  B -->|"Alcanza"| D["Se comprueban el tipo real y el tamaño"]
+  D -->|"No sirve"| C
+  D -->|"Sirve"| E["Se guarda privado, todavía sin mensaje"]
+  E -->|"La persona manda el mensaje"| F["Queda unido al mensaje"]
+  E -->|"La persona lo quita o 24 h"| G["Se borra"]
+```
+
 - **Subir** verifica la firma (PNG, JPEG, WebP, PDF; en Empresa, además DOCX, XLSX y CSV para armar) y el tamaño real, hasta `MaxAttachmentBytes` y `MaxAttachments` por mensaje (`AssistantTechnicalLimits`). El archivo va al almacén del núcleo ([archivos](../rules/archivos.md)), privado y sin URL pública.
 - **El lugar de subida** (`[AssistantUploadSlot]`, `AssistantUploadOptions`) no gasta la cuota de conversación: un lugar por persona y una cola corta por copia en la que una organización ocupa pocos lugares, con plazo para el cuerpo. Da `Assistant.Attachment.UploadBusy`, `UploadQueueFull` o `UploadTimedOut`.
 - **Pendientes:** una conversación acepta hasta `MaxUnboundAttachmentsPerConversation` adjuntos sin mensaje subidos en la ventana `UnboundAttachmentWindow` (`Assistant.Attachment.TooManyPending`); los que quedan sin mensaje pasado `UnboundAttachmentLifetime` los borra la retención.
@@ -13,6 +26,17 @@ Los adjuntos y la exportación, la retención y las bajas de conversaciones y cu
 - **Exportar** arma Markdown UTF-8 o un PDF A4 con el generador común, solo con los mensajes de la persona y del asistente: sin herramientas, claves ni bytes de adjuntos. Corre local, fuera de la cuota del modelo.
 
 ## Conversaciones, retención y bajas
+
+**Cómo se guarda, se borra y vence una conversación:**
+
+```mermaid
+flowchart TD
+  N["La persona empieza una conversación"] --> A["Conversación sin guardar"]
+  A -->|"La persona toca Guardar"| B["Guardada: no vence"]
+  B -->|"Dejar de guardar"| A
+  A -->|"Vence o la persona la borra"| C["Se borra con sus mensajes y adjuntos"]
+  B -->|"La persona la borra"| C
+```
 
 - **La retención** (`AssistantRetentionJob`) borra las conversaciones sin actividad pasado el plazo global, también con el módulo apagado, salvo las guardadas. Toma el lock de la conversación y relee si se guardó; leer no renueva la actividad. Al cumplirse el plazo sale de la lista, aunque la limpieza todavía no haya pasado. Por su enlace se sigue leyendo mientras no se borró, y guardarla o escribirle la recupera. Dejar de guardar una no cuenta como actividad: si ya pasó el plazo, la borra la limpieza siguiente. Corre una vez por día.
 - **Borrar** una conversación cancela su turno y purga en la misma operación mensajes, adjuntos, audios y lecturas.
