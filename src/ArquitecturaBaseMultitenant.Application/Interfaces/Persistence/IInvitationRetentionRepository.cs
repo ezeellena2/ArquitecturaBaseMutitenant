@@ -9,9 +9,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 /// </summary>
 public interface IInvitationRetentionRepository
 {
-    /// <summary>Las organizaciones, en cualquier estado, con un vencimiento que todavía no quedó en la auditoría.</summary>
+    /// <summary>
+    /// Las organizaciones, en cualquier estado, con una invitación que vence hasta <paramref name="untilUtc"/> y todavía no quedó en la
+    /// auditoría.
+    /// </summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithUnrecordedExpiriesAsync(
-        DateTime nowUtc, CancellationToken cancellationToken);
+        DateTime untilUtc, CancellationToken cancellationToken);
 
     /// <summary>
     /// Las organizaciones, en cualquier estado, con algo que borrar: una cerrada (<see cref="DeleteClosedAsync"/>) o una vencida sin

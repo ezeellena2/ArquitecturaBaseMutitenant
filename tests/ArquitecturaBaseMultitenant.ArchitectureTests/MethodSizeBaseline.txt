@@ -41,7 +41,7 @@ src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLi
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 136
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 132
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
@@ -118,7 +118,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRend
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantConversationReader.cs | AssistantConversationReader.ListMessagesAsync(Guid, Access, Guid, AssistantMessageListRequest, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs | AssistantRetentionJob.RunOnceAsync(CancellationToken) | - | 67
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 70
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83

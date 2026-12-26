@@ -21,6 +21,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant;
 
+/// <summary>
+/// Registra los servicios del Asistente en un solo lugar: el módulo se quita sacando esta llamada, y el núcleo no nombra ninguno.
+/// </summary>
 public static class AssistantModule
 {
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
@@ -35,7 +38,6 @@ public static class AssistantModule
         services.AddScoped<AssistantAudioInputResolver>();
         services.AddScoped<AssistantConversationWriteGuard>();
         services.AddScoped<AssistantAudioWriter>();
-        services.AddScoped<AssistantAudioCleanupWriter>();
         services.AddScoped<IFileUseContributor, AssistantAudioUseContributor>();
         services.AddScoped<IDurableIdempotencyContributor, AssistantAudioDurableContributor>();
         services.AddScoped<IAssistantAudioAttemptService, AssistantAudioAttemptService>();
@@ -61,11 +63,8 @@ public static class AssistantModule
         services.AddScoped<AssistantAuthoringUploadPolicy>();
         services.AddScoped<AssistantAuthoringModelPolicy>();
         services.AddScoped<AssistantReportSheetBuilder>();
-        services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
-        services.AddScoped<AssistantRetentionWriter>();
+        AddRetention(services);
         services.AddScoped<IAssistantDurableService, AssistantDurableService>();
-        services.AddScoped<IAssistantSnapshotRetentionService, AssistantSnapshotRetentionService>();
-        services.AddScoped<AssistantSnapshotRetentionWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
         services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
@@ -172,6 +171,20 @@ public static class AssistantModule
         services.AddScoped<AssistantSettingsSelectionPolicy>();
         services.AddScoped<AssistantSettingsWriter>();
         services.AddScoped<AssistantSettingsAuditWriter>();
+    }
+
+    // Lo que el Asistente borra: por antigüedad, por el pedido de una persona y los archivos que se soltaron.
+    private static void AddRetention(IServiceCollection services)
+    {
+        services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
+        services.AddScoped<IQueuedMessageConsumer<DeleteReleasedAssistantFiles>>(provider => provider.GetRequiredService<IAssistantRetentionService>());
+        services.AddScoped<AssistantConversationResolver>();
+        services.AddScoped<AssistantConversationRemover>();
+        services.AddScoped<AssistantFileReleaseIssuer>();
+        services.AddScoped<AssistantRetentionWriter>();
+        services.AddScoped<AssistantAudioCleanupWriter>();
+        services.AddScoped<IAssistantSnapshotRetentionService, AssistantSnapshotRetentionService>();
+        services.AddScoped<AssistantSnapshotRetentionWriter>();
     }
 
     /// <summary>Las piezas que preparan, admiten y avisan cada turno del Inicio (KAN-708: sus lugares).</summary>

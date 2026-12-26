@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
+/// <summary>Lee y guarda el gasto del Asistente con su bloqueo tomado: dos consultas a la vez no pasan el cupo ni el presupuesto.</summary>
 internal sealed class AssistantFinanceRepository(ApplicationDbContext db, ITenantContext tenant) : IAssistantFinanceRepository
 {
     public Task LockAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct)

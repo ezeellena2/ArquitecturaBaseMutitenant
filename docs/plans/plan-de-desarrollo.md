@@ -28,7 +28,7 @@ _Fecha de origen · 2026-09-27_
 
 | Tanda | Qué entra | Quién lo programa | Arranca con |
 |---|---|---|---|
-| 0 | [Carpetas](formularios/etapas/26-carpetas/spec.md) (E26) y el contrato K1 de [almacenamiento](almacenamiento/10-almacenamiento-hibrido/plan.md) ya están en `main`. Faltan cinco [trabajos automáticos](trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs): bajas de cuentas (2), invitaciones vencidas (4), credenciales por vencer (10), difusiones (12) y conversaciones del Asistente (19). | Lo que ya está en curso | Ya |
+| 0 | [Carpetas](formularios/etapas/26-carpetas/spec.md) (E26) y el contrato K1 de [almacenamiento](almacenamiento/10-almacenamiento-hibrido/plan.md) ya están en `main`. Falta un [trabajo automático](trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs): difusiones (12). | Lo que ya está en curso | Ya |
 | 1 | **[Base común de IA](inteligencia-artificial/etapas/ia-base-comun/plan.md),** E1a: el ícono en cada pantalla y cómo declara cada área lo suyo. | Antigravity | La tanda 0 completa |
 | 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | La tanda 0 completa: toca los mismos trabajos |
 | 2 | **[Marca](marca/plan.md):** colores y letra. | Antigravity | La tanda 1 en `main` |

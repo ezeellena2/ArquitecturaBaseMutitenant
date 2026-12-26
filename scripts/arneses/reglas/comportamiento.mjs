@@ -63,7 +63,7 @@ export const catalogo = [
   prueba(10, ['Domain/Users/AccountLifecycle'],
     'Users.AccountLifecycleTests.Grace_boundary_cannot_be_cancelled_and_can_be_completed', dominio),
   prueba(10, baja, 'Legal.AccountDeletionTests.Request_commits_grace_and_revokes_consumer_business_and_cookie_sessions'),
-  prueba(10, ['Infrastructure/BackgroundJobs/AccountDeletionJob','Infrastructure/Persistence/Repositories/AccountDeletionRepository',
+  prueba(10, ['Infrastructure/BackgroundJobs/AccountDeletionRunner','Infrastructure/Persistence/Repositories/AccountDeletionRepository',
     'Application/Services/Legal/AccountDeletionProcessor','Application/Services/Legal/AccountDeletionProcessingService'],
     'Legal.AccountDeletionProcessingTests.Durable_claim_resumes_partial_cleanup_and_anonymizes_pending_or_suspended_once'),
   prueba(11, [...metodos,'Application/Services/Identity/LoginMethodVerifier','Application/Services/Identity/LoginMethodIssuer'],

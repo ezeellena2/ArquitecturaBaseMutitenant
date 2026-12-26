@@ -21,7 +21,7 @@ En ArquitecturaBase el worker de retención corre sin una organización y con un
    - los ingresos (`LoginAudits`), a los 12 meses, salvo el último de cada cuenta. Acá no guardan IP ni navegador ([identidad](../features/identidad.md));
    - las autorizaciones y los tokens de OpenIddict, a los 14 días de vencidos o revocados;
    - las invitaciones, a los 30 días de cerradas (aceptadas, revocadas o vencidas), salvo la última de cada destino en cada organización. Una pendiente nunca se borra.
-2. **Sin saltear el aislamiento.** Lo global de `identity` (códigos, ingresos y OpenIddict) se purga en un scope global, como los demás workers de identidad. Las invitaciones, que son privadas de cada organización, se purgan con `TenantJobRunner`, una organización por vez, como `InvitationExpiryJob`. No hay un rol que saltee RLS.
+2. **Sin saltear el aislamiento.** Lo global de `identity` (códigos, ingresos y OpenIddict) se purga en un scope global, como los demás workers de identidad. Las invitaciones, que son privadas de cada organización, se purgan con `TenantJobRunner`, una organización por vez (`InvitationRetentionJob`). No hay un rol que saltee RLS.
 3. **Por lotes,** en transacciones cortas, con los índices que la purga necesite para no recorrer la tabla entera (los parciales de la N31). Sigue la regla de los workers periódicos entre copias de [backend.md](../architecture/backend.md). El log de una purga dice cuántas filas borró y, si falla, solo el tipo de la excepción ([logs](../rules/logs.md)).
 4. **Cada tabla con datos personales nombra quién la purga,** o por qué se conserva. Un test lo exige, como `DataClassificationTests`.
 5. **Lo que no se purga:**

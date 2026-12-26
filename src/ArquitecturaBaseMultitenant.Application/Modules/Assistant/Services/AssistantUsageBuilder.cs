@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Arma la página de uso del mes, con el gasto contra el presupuesto y lo que cada persona usó hoy.</summary>
 internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssistantSettingsReader settings,
     IUserDisplayNameReader names, DisplayFormatter formatter, AssistantQuotaDayResolver days, TimeProvider clock,
     ModuleLimitResolver limits, ITenantContext tenant)

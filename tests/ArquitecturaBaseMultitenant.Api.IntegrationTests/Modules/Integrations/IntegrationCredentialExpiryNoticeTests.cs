@@ -1,12 +1,11 @@
-using System.Collections.Concurrent;
-using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
-using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -15,18 +14,20 @@ using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
+/// <summary>
+/// El aviso de que una credencial entró en su última semana (trabajo 10): sale a su hora, una sola vez, y no depende de la limpieza diaria
+/// de comentarios.
+/// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class IntegrationCredentialExpiryJobTests(ApiFactory factory)
+public sealed class IntegrationCredentialExpiryNoticeTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -39,14 +40,13 @@ public sealed class IntegrationCredentialExpiryJobTests(ApiFactory factory)
         await using var subscription = factory.Services.GetRequiredService<ILiveNoticeFeed>().Subscribe([tenantAddress]);
         Assert.True(await subscription.EnsureConnectedAsync(Ct));
 
-        var first = ActivatorUtilities.CreateInstance<IntegrationCredentialExpiryJob>(factory.Services);
-        var second = ActivatorUtilities.CreateInstance<IntegrationCredentialExpiryJob>(factory.Services);
-        await Task.WhenAll(first.RunAsync(Ct), second.RunAsync(Ct));
+        // Dos copias toman el mismo aviso a la vez, y después llega repetido.
+        await Task.WhenAll(ConsumeAsync(enabled.TenantId), ConsumeAsync(enabled.TenantId), ConsumeAsync(disabled.TenantId));
         var delivery = await subscription.Deliveries.ReadAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.Equal(tenantAddress, delivery.Address);
         Assert.Equal(new LiveNotice(LiveNoticeKind.IntegrationCredentialExpiry, enabled.CredentialId), delivery.Notice);
 
-        await first.RunAsync(Ct);
+        await ConsumeAsync(enabled.TenantId);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         end.CancelAfter(TimeSpan.FromMilliseconds(300));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -69,55 +69,134 @@ public sealed class IntegrationCredentialExpiryJobTests(ApiFactory factory)
         Assert.Empty(await NoticesAsync(disabled.TenantId, manager));
     }
 
+    /// <summary>Con el módulo apagado, o con su prueba vencida, no se avisa ni se marca nada: se avisa cuando se prende.</summary>
     [Fact]
-    public async Task An_organization_with_the_module_off_is_not_entered_and_is_notified_once_when_it_turns_on()
+    public async Task With_the_module_off_nothing_is_marked_and_turning_it_on_leaves_the_notice_again()
     {
-        var batches = new ConcurrentQueue<Guid>();
-        await using var host = Host(batches);
         var off = await SeedAsync(false);
-        var expired = await SeedAsync(false);
         // Hay una fila por origen: una prueba vencida no prende el módulo.
-        await GrantAsync(host.Services, expired.TenantId, TenantFeatureSource.Trial, days: -1);
-        var other = await SeedAsync(true);
-        Guid[] seeded = [off.TenantId, expired.TenantId, other.TenantId];
-        var job = ActivatorUtilities.CreateInstance<IntegrationCredentialExpiryJob>(host.Services);
-
-        await job.RunAsync(Ct);
-        Assert.Equal([other.TenantId], batches.Where(seeded.Contains));
-
-        batches.Clear();
-        await GrantAsync(host.Services, expired.TenantId, TenantFeatureSource.Manual, days: null);
-        await using var subscription = host.Services.GetRequiredService<ILiveNoticeFeed>()
-            .Subscribe([LiveNoticeAddress.Tenant(expired.TenantId)]);
-        Assert.True(await subscription.EnsureConnectedAsync(Ct));
-        await job.RunAsync(Ct);
-        await job.RunAsync(Ct);
-        Assert.Equal([expired.TenantId], batches.Where(seeded.Contains));
-        var delivery = await subscription.Deliveries.ReadAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        Assert.Equal(new LiveNotice(LiveNoticeKind.IntegrationCredentialExpiry, expired.CredentialId), delivery.Notice);
-        Assert.False(subscription.Deliveries.TryRead(out _));
+        await GrantAsync(factory.Services, off.TenantId, TenantFeatureSource.Trial, days: -1);
+        await ConsumeAsync(off.TenantId);
         Assert.Null((await ReadSecretAsync(off.TenantId, off.CredentialId)).ExpiryNoticeForUtc);
+        Assert.Empty(await NoticesOfAsync(off.TenantId));
+
+        await GrantAsync(factory.Services, off.TenantId, TenantFeatureSource.Manual, days: null);
+        await InOrganizationAsync(off.TenantId, services => services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            foreach (var observer in services.GetServices<IModuleActivationObserver>().OfType<IntegrationsModuleActivationObserver>())
+            {
+                await observer.OnModuleActivatedAsync(off.TenantId, "whatsapp", ct);
+                await observer.OnModuleActivatedAsync(off.TenantId, IntegrationsFeature.Key, ct);
+            }
+
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct));
+        Assert.Single(await NoticesOfAsync(off.TenantId));
+        await ConsumeAsync(off.TenantId);
+        var secret = await ReadSecretAsync(off.TenantId, off.CredentialId);
+        Assert.Equal(secret.ExpiresAtUtc, secret.ExpiryNoticeForUtc);
     }
 
+    /// <summary>Cada aviso anuncia hasta cien y, si quedan más, deja el siguiente para la cola.</summary>
     [Fact]
-    public async Task Another_batch_is_asked_for_only_after_a_full_one()
+    public async Task One_notice_ends_up_announcing_every_credential_in_its_last_week()
     {
-        var batches = new ConcurrentQueue<Guid>();
-        await using var host = Host(batches);
         var many = await SeedAsync(true, credentials: 101);
-        var single = await SeedAsync(true);
 
-        await ActivatorUtilities.CreateInstance<IntegrationCredentialExpiryJob>(host.Services).RunAsync(Ct);
+        await ConsumeAsync(many.TenantId);
 
-        Assert.Equal(2, batches.Count(id => id == many.TenantId));
-        Assert.Equal(1, batches.Count(id => id == single.TenantId));
-        await using var scope = factory.Services.CreateAsyncScope();
-        Assert.Equal(101, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IntegrationCredentialSecret>()
-            .CountAsync(row => row.TenantId == many.TenantId && row.ExpiryNoticeForUtc == row.ExpiresAtUtc, Ct));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        while (await AnnouncedAsync() < 101) await Task.Delay(100, limit.Token);
+
+        async Task<int> AnnouncedAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IntegrationCredentialSecret>()
+                .CountAsync(row => row.TenantId == many.TenantId && row.ExpiryNoticeForUtc == row.ExpiresAtUtc, limit.Token);
+        }
     }
 
-    private WebApplicationFactory<Program> Host(ConcurrentQueue<Guid> batches) => factory.WithWebHostBuilder(builder =>
-        builder.ConfigureTestServices(services => ExpiryBatches.Record(services, batches)));
+    /// <summary>
+    /// El aviso llega justo cuando alguien la está rotando. Espera a que termine: rotada, tiene otro vencimiento y su propio aviso. Si no se
+    /// confirma, avisa igual: salteada, nadie volvería a mirarla.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_notice_that_crosses_a_rotation_waits_for_it(bool confirmed)
+    {
+        var seeded = await SeedAsync(true);
+        await using var admin = NpgsqlDataSource.Create(factory.AdminConnectionString);
+        await using var connection = await admin.OpenConnectionAsync(Ct);
+        await using var rotation = await connection.BeginTransactionAsync(Ct);
+        await using (var rotate = new NpgsqlCommand("""
+            UPDATE identity."IntegrationCredentialSecrets" SET "ExpiresAtUtc" = "ExpiresAtUtc" + interval '90 days' WHERE "CredentialId" = $1
+            """, connection, rotation))
+        {
+            rotate.Parameters.AddWithValue(seeded.CredentialId);
+            Assert.Equal(1, await rotate.ExecuteNonQueryAsync(Ct));
+        }
+
+        var consuming = ConsumeAsync(seeded.TenantId);
+        await using (var waiting = admin.CreateCommand("""
+            SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid)))
+            """))
+        {
+            waiting.Parameters.AddWithValue(connection.ProcessID);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            while (await waiting.ExecuteScalarAsync(limit.Token) is not true) await Task.Delay(20, limit.Token);
+        }
+
+        if (confirmed) await rotation.CommitAsync(Ct);
+        else await rotation.RollbackAsync(Ct);
+        await consuming;
+
+        var secret = await ReadSecretAsync(seeded.TenantId, seeded.CredentialId);
+        Assert.Equal(confirmed ? null : secret.ExpiresAtUtc, secret.ExpiryNoticeForUtc);
+    }
+
+    /// <summary>
+    /// La que creó la versión anterior no dejó aviso, y el de otra se pudo perder con la cola: al arrancar vuelve el de cada una, para su fecha,
+    /// y solo donde el módulo está prendido.
+    /// </summary>
+    [Fact]
+    public async Task Starting_a_copy_leaves_the_notice_of_each_credential_that_has_none()
+    {
+        var soon = await SeedAsync(true);
+        var later = await SeedAsync(true, expiresInDays: 90);
+        var off = await SeedAsync(false);
+        Assert.Empty(await NoticesOfAsync(soon.TenantId));
+
+        await ActivatorUtilities.CreateInstance<IntegrationCredentialExpirySafetyNetParticipant>(factory.Services).RunAsync(null, Ct);
+
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Assert.InRange(Assert.Single(await NoticesOfAsync(soon.TenantId)), nowUtc.AddMinutes(-5), nowUtc.AddMinutes(1));
+        Assert.InRange(Assert.Single(await NoticesOfAsync(later.TenantId)), nowUtc.AddDays(83).AddMinutes(-5), nowUtc.AddDays(83).AddMinutes(1));
+        Assert.Empty(await NoticesOfAsync(off.TenantId));
+    }
+
+    private Task ConsumeAsync(Guid tenantId) => InOrganizationAsync(tenantId, async services =>
+    {
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var consumed = await services.GetRequiredService<IQueuedMessageConsumer<CheckIntegrationCredentialExpiries>>()
+            .ConsumeAsync(new CheckIntegrationCredentialExpiries(tenantId, nowUtc), Ct);
+        Assert.True(consumed.IsSuccess);
+    });
+
+    private async Task InOrganizationAsync(Guid tenantId, Func<IServiceProvider, Task> work)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await work(scope.ServiceProvider);
+    }
+
+    private async Task<DateTime[]> NoticesOfAsync(Guid tenantId) =>
+    [
+        .. (await ScheduledNotices.ListAsync<CheckIntegrationCredentialExpiries>(factory, "integrations.check-credential-expiries",
+            message => message.TenantId == tenantId, Ct)).Select(notice => notice.DeliverAtUtc),
+    ];
 
     private static async Task GrantAsync(IServiceProvider root, Guid tenantId, TenantFeatureSource source, int? days)
     {
@@ -134,33 +213,7 @@ public sealed class IntegrationCredentialExpiryJobTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    /// <summary>Anota en qué organización corre cada tanda del aviso, sin cambiar lo que hace.</summary>
-    public class ExpiryBatches : DispatchProxy
-    {
-        private IIntegrationCredentialExpiryService _inner = null!;
-        private Action _record = null!;
-
-        internal static void Record(IServiceCollection services, ConcurrentQueue<Guid> batches)
-        {
-            var real = services.Last(descriptor => descriptor.ServiceType == typeof(IIntegrationCredentialExpiryService)).ImplementationType!;
-            services.Replace(ServiceDescriptor.Scoped(provider =>
-            {
-                var proxy = Create<IIntegrationCredentialExpiryService, ExpiryBatches>();
-                var recorder = (ExpiryBatches)(object)proxy;
-                recorder._inner = (IIntegrationCredentialExpiryService)ActivatorUtilities.CreateInstance(provider, real);
-                recorder._record = () => batches.Enqueue(provider.GetRequiredService<ITenantContext>().RequiredTenantId);
-                return proxy;
-            }));
-        }
-
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-        {
-            _record();
-            return targetMethod!.Invoke(_inner, args);
-        }
-    }
-
-    private async Task<(Guid TenantId, Guid CredentialId)> SeedAsync(bool enabled, int credentials = 1)
+    private async Task<(Guid TenantId, Guid CredentialId)> SeedAsync(bool enabled, int credentials = 1, int expiresInDays = 6)
     {
         using var client = factory.CreateClient();
         var organization = Tenant.CreateBusiness("Avisos de integración " + Guid.CreateVersion7().ToString("N")[..8],
@@ -172,7 +225,7 @@ public sealed class IntegrationCredentialExpiryJobTests(ApiFactory factory)
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(organization.Id);
         var context = services.GetRequiredService<ApplicationDbContext>();
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var expiresAtUtc = nowUtc.AddDays(6);
+        var expiresAtUtc = nowUtc.AddDays(expiresInDays);
         var credentialId = Guid.Empty;
 
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>

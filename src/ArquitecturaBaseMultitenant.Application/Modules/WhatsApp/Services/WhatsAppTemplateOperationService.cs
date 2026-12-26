@@ -10,6 +10,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>
+/// Los pasos de crear o borrar una plantilla en Meta, cada uno en su transacción: la llamada va en el medio, y si se corta queda anotado dónde
+/// seguir.
+/// </summary>
 internal sealed class WhatsAppTemplateOperationService(WhatsAppTemplateOperationWriter writer, IWhatsAppTemplateReader templates,
     IWhatsAppTemplateStateRepository states, WhatsAppChannelUsageWriter usage, IWhatsAppChannelCache cache, ITenantContext tenant,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppTemplateOperationService> logger) : IWhatsAppTemplateOperationService

@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -58,35 +59,44 @@ internal static partial class CleanupDrain
     }
 
     /// <summary>
-    /// Como <see cref="RunAsync"/>, pero ninguna falla queda tapada: los demás carriles terminan y recién ahí se propaga la primera,
-    /// así la corrida figura fallida en el tablero. Las siguientes van a <paramref name="onFailure"/>, y también la primera si la
-    /// corrida se cancela, porque entonces lo que se propaga es la cancelación. Devuelve falso si cortó por tiempo.
+    /// Como <see cref="RunAsync"/>, pero ninguna falla queda tapada: los demás carriles terminan y recién ahí se propaga una, así la corrida
+    /// figura fallida en el tablero. Es la primera o, si la base cortó a alguno, la de ese corte: quien recupera repite la corrida solo por
+    /// eso. Las otras van a <paramref name="onFailure"/>, y también esa si la corrida se cancela, porque entonces lo que se propaga es la
+    /// cancelación. Devuelve falso si cortó por tiempo.
     /// </summary>
     public static async Task<bool> RunAllAsync(
         TimeProvider clock,
         IReadOnlyCollection<CleanupLane> lanes,
         Action<Exception> onFailure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, TimeSpan? budget = null)
     {
         ArgumentNullException.ThrowIfNull(onFailure);
-        ExceptionDispatchInfo? first = null;
+        ExceptionDispatchInfo? kept = null;
         var finished = false;
         try
         {
-            finished = await RunAsync(clock, lanes, cancellationToken, exception =>
-            {
-                if (first is null) first = ExceptionDispatchInfo.Capture(exception);
-                else onFailure(exception);
-            });
+            finished = await RunAsync(clock, lanes, cancellationToken, Keep, budget);
         }
-        catch (OperationCanceledException) when (first is not null)
+        catch (OperationCanceledException) when (kept is not null)
         {
-            onFailure(first.SourceException);
+            onFailure(kept.SourceException);
             throw;
         }
 
-        first?.Throw();
+        kept?.Throw();
         return finished;
+
+        void Keep(Exception exception)
+        {
+            if (kept is not null && (DatabaseFailure.IsTransient(kept.SourceException) || !DatabaseFailure.IsTransient(exception)))
+            {
+                onFailure(exception);
+                return;
+            }
+
+            if (kept is not null) onFailure(kept.SourceException);
+            kept = ExceptionDispatchInfo.Capture(exception);
+        }
     }
 
     /// <summary>

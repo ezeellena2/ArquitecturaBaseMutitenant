@@ -71,6 +71,13 @@ public sealed class IntegrationCredentialManagementTests(ApiFactory factory)
         Assert.False(string.Equals(oldPrefix, prefix, StringComparison.Ordinal));
         using var rotatedReplay = await PostAsync(client, path + "/rotate", rotation, rotationKey);
         await HasCodeAsync(rotatedReplay, HttpStatusCode.Conflict, IntegrationCredentialErrors.SecretAlreadyIssuedCode);
+        // Crearla y rotarla dejan, cada una, el aviso para su última semana. Repetir el pedido no deja otro.
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var notices = await ScheduledNotices.ListAsync<CheckIntegrationCredentialExpiries>(factory, "integrations.check-credential-expiries",
+            notice => notice.TenantId == tenantId, Ct);
+        Assert.Equal(2, notices.Count);
+        Assert.InRange(notices[0].DeliverAtUtc, nowUtc.AddDays(83).AddMinutes(-5), nowUtc.AddDays(83).AddMinutes(1));
+        Assert.InRange(notices[1].DeliverAtUtc, nowUtc.AddDays(173).AddMinutes(-5), nowUtc.AddDays(173).AddMinutes(1));
 
         await using var global = factory.Services.CreateAsyncScope();
         var directory = global.ServiceProvider.GetRequiredService<IIntegrationCredentialSecretReader>();

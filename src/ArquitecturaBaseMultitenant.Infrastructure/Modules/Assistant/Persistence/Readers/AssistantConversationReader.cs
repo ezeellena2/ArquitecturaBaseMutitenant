@@ -13,8 +13,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
-internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles, IStructuredAuthoring authoring)
-    : IAssistantConversationReader
+/// <summary>
+/// Lo que una persona ve de sus conversaciones: la lista, los mensajes y los adjuntos, en su organización o en Plataforma. También a qué
+/// cuentas cita cada una, para protegerlas cuando alguna se borra.
+/// </summary>
+internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles,
+    IStructuredAuthoring authoring, IAssistantRetentionRepository retention, TimeProvider clock) : IAssistantConversationReader
 {
     // 0064 §6: una conversación con un mensaje que esta versión no sabe leer (AssistantKnownMessages) sale sin título ni
     // mensajes, su GET y su exportación son 409, no recibe un turno y se puede borrar.
@@ -24,7 +28,8 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
     public async Task<AssistantConversationSummaryResponse?> FindByIdAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        var row = await Conversations(ownerUserId, access, null).Where(value => value.Id == conversationId).SingleOrDefaultAsync(ct);
+        // Vencida, se sigue abriendo por su enlace mientras no se borró: guardarla o escribirle desde una pestaña abierta la recupera.
+        var row = await Conversations(ownerUserId, access, null, expiredUntilUtc: null).Where(value => value.Id == conversationId).SingleOrDefaultAsync(ct);
         return row is null ? null : Summary(row);
     }
 
@@ -32,16 +37,25 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
     {
         Validate(ownerUserId, access);
         var tenantId = access == Access.Platform ? Guid.Empty : tenant.RequiredTenantId;
-        var page = await AssistantCursorPagination.ToCursorResultAsync(Conversations(ownerUserId, access, request.Saved), request.Limit ?? AssistantTechnicalLimits.QuickRows, request.Cursor,
+        var page = await AssistantCursorPagination.ToCursorResultAsync(Conversations(ownerUserId, access, request.Saved, await ExpiredUntilUtcAsync(ct)), request.Limit ?? AssistantTechnicalLimits.QuickRows, request.Cursor,
             $"conversations:{tenantId:N}:{ownerUserId:N}:{access}:{request.Saved?.ToString() ?? "all"}", false,
             value => value.LastActivityAtUtc, value => value.Id, ct);
         return new CursorResult<AssistantConversationSummaryResponse>([.. page.Items.Select(Summary)], page.NextCursor, page.HasMore);
     }
 
-    private IQueryable<ConversationRow> Conversations(Guid ownerUserId, Access access, bool? saved)
+    /// <summary>
+    /// Sin guardar, una conversación deja de aparecer en la lista de su dueño a los N días sin actividad que le promete la pantalla, aunque
+    /// la limpieza del día todavía no haya pasado.
+    /// </summary>
+    private async Task<DateTime> ExpiredUntilUtcAsync(CancellationToken ct) =>
+        clock.GetUtcNow().UtcDateTime.AddDays(-await retention.RetentionDaysAsync(ct));
+
+    private IQueryable<ConversationRow> Conversations(Guid ownerUserId, Access access, bool? saved, DateTime? expiredUntilUtc)
     {
         if (access == Access.Platform)
-            return context.Set<PlatformAssistantConversation>().AsNoTracking().Where(value => value.OwnerUserId == ownerUserId && (saved == null || value.IsSaved == saved))
+            return context.Set<PlatformAssistantConversation>().AsNoTracking().Where(value => value.OwnerUserId == ownerUserId
+                    && (saved == null || value.IsSaved == saved)
+                    && (expiredUntilUtc == null || value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
                 .Select(value => new ConversationRow
                 {
                     Id = value.Id,
@@ -54,7 +68,9 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
                         && (!KnownRoles.Contains(message.Role) || !KnownStatuses.Contains(message.Status))),
                 });
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<AssistantConversation>().AsNoTracking().Where(value => value.TenantId == tenantId && value.OwnerUserId == ownerUserId && value.Access == access && (saved == null || value.IsSaved == saved))
+        return context.Set<AssistantConversation>().AsNoTracking().Where(value => value.TenantId == tenantId && value.OwnerUserId == ownerUserId && value.Access == access
+                && (saved == null || value.IsSaved == saved)
+                && (expiredUntilUtc == null || value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
             .Select(value => new ConversationRow
             {
                 Id = value.Id,

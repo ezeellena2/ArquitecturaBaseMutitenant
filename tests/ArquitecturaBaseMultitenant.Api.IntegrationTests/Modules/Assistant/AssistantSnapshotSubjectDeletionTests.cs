@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,8 +70,7 @@ public sealed class AssistantSnapshotSubjectDeletionTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         }
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services);
-        await worker.RunAsync(ct); await worker.RunAsync(ct);
+        await DueDeletions.RunAsync(factory.Services, ct); await DueDeletions.RunAsync(factory.Services, ct);
         using var read = factory.Services.CreateScope();
         var services = read.ServiceProvider; var database = services.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(UserStatus.Deleted, (await database.Users.AsNoTracking().SingleAsync(row => row.Id == target.UserId, ct)).Status);

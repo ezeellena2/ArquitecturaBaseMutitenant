@@ -154,8 +154,7 @@ public sealed class AssistantTurnContextPrivacyTests
         var claim = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-            var id = await services.GetRequiredService<IAccountDeletionRepository>().ClaimAsync(Guid.NewGuid(), now, now.AddMinutes(15), ct);
-            Assert.Equal(subject, id);
+            Assert.True(await services.GetRequiredService<IAccountDeletionRepository>().ClaimAsync(subject, Guid.NewGuid(), now, now.AddMinutes(15), ct));
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(claim.IsSuccess, claim.Error.Code);
