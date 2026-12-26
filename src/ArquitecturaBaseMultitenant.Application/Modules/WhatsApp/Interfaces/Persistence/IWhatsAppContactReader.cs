@@ -12,11 +12,8 @@ public interface IWhatsAppContactReader
     Task<IReadOnlyList<WhatsAppAudienceMember>> ListAudienceAsync(string? tag, CancellationToken ct);
     /// <summary>El consentimiento actual de esos contactos.</summary>
     Task<IReadOnlyDictionary<Guid, WhatsAppConsent>> ListConsentsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
-    /// <summary>
-    /// Si ese envío es una plantilla Marketing mandada desde un chat a un contacto que ya no acepta promociones. Cualquier otro
-    /// envío da <c>false</c>.
-    /// </summary>
-    Task<bool> IsPromotionWithdrawnAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>La plantilla que un operador mandó desde un chat con ese envío y a qué contacto; <c>null</c> en cualquier otro envío.</summary>
+    Task<WhatsAppChatTemplateRow?> FindChatTemplateAsync(Guid outboxMessageId, CancellationToken ct);
     /// <summary>Por nombre (los sin nombre al final); search busca en el nombre y el número.</summary>
     Task<PagedResult<WhatsAppContactResponse>> ListAsync(WhatsAppContactListRequest request, CancellationToken ct);
     Task<WhatsAppContactResponse?> FindAsync(Guid id, CancellationToken ct);
@@ -49,6 +46,9 @@ public interface IWhatsAppContactReader
 }
 
 public sealed record WhatsAppContactCounts(int Total, int Accepting);
+
+/// <summary>El contacto falta en un chat de Internos.</summary>
+public sealed record WhatsAppChatTemplateRow(Guid TemplateId, Guid? CustomerId);
 
 public sealed record WhatsAppContactConversationRow(Guid ConversationId, DateTime StartedAtUtc, Guid? TeamId, string? TeamName,
     Guid? AssigneeUserId, Guid? AssigneeMemberId, int MessageCount, string? LastMessagePreview);

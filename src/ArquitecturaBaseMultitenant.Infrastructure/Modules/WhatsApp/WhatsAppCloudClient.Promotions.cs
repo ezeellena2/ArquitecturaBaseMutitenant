@@ -23,7 +23,7 @@ internal sealed partial class WhatsAppCloudClient
         try
         {
             var withdrawn = await tenants.RunInScopeAsync(tenantId, (services, token) =>
-                services.GetRequiredService<IWhatsAppContactReader>().IsPromotionWithdrawnAsync(id, token), ct);
+                IsPromotionWithdrawnAsync(services, id, token), ct);
             return withdrawn ? Definitive(WhatsAppSendFailures.ConsentWithdrawn) : null;
         }
         catch (Exception exception)
@@ -31,5 +31,18 @@ internal sealed partial class WhatsAppCloudClient
             if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
             return Retry(WhatsAppSendFailures.Unavailable);
         }
+    }
+
+    // Lecturas separadas: las plantillas y los chats van a vivir en bases distintas (ADR 0081).
+    private static async Task<bool> IsPromotionWithdrawnAsync(IServiceProvider services, Guid outboxMessageId, CancellationToken ct)
+    {
+        var contacts = services.GetRequiredService<IWhatsAppContactReader>();
+        if (await contacts.FindChatTemplateAsync(outboxMessageId, ct) is not { } sent
+            || await services.GetRequiredService<IWhatsAppTemplateReader>().FindAsync(false, sent.TemplateId, ct)
+                is not { Category: WhatsAppTemplateCategory.Marketing }) return false;
+        // Un contacto que ya no está tampoco acepta: no vale el valor por defecto del enum, que es Accepted.
+        return sent.CustomerId is not { } customerId
+            || !(await contacts.ListConsentsAsync([customerId], ct)).TryGetValue(customerId, out var consent)
+            || consent != WhatsAppConsent.Accepted;
     }
 }
