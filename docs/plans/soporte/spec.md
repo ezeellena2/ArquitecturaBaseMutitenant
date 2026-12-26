@@ -18,7 +18,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 2. **Reglas:** [módulos](../../rules/modulos.md) y su [habilitación](../../rules/modulos-habilitados.md), [permisos](../../rules/permisos.md), [multitenancy](../../rules/multitenancy.md), [guardado](../../rules/guardado.md), [idempotencia](../../rules/idempotencia.md), [archivos](../../rules/archivos.md), [cuotas](../../rules/cuotas.md), [auditoría](../../rules/auditoria.md), [trabajos de fondo](../../rules/trabajos-de-fondo.md), [datos personales](../../rules/datos-personales.md) y [paginado](../../rules/paginado-y-busqueda.md).
 3. **Fichas:** [avisos para un área nueva](../../features/notificaciones-integracion.md), [MCP](../../features/mcp.md), [reportes](../../features/reportes.md) y [WhatsApp de Plataforma](../../features/whatsapp-atencion.md). El período de membresía es [N0 de Notificaciones](../notificaciones/etapas/n00-cimientos/spec.md). Cómo declara un área lo suyo para la IA lo define la Base común de IA (`ia-base-comun`, parte de declaración).
 4. **Código para copiar:** `BusinessFormEntryController` (alta con fotos que no se duplica), `FormsFileUseContributor`, `FormsQueuedMessageContributor`, `PlatformRecoveriesController`, `PlatformFormSettingsController`, `WhatsAppWebhookController`, `FormReadSource` y `FormCatalogDatasetSource`.
-5. **Referencia de producto:** ArquitecturaBase ya tiene las siete fases. Qué hace cada una está en el [traspaso](traspaso.md) y qué no copiar, en la [revisión](revision.md). De ahí no se toma código.
+5. **Referencia de producto:** ArquitecturaBase ya tiene las siete fases. Qué hace cada una está en el [traspaso](traspaso.md) y qué no copiar, en la [revisión](revision.md).
 
 ## Qué está decidido y qué se propone
 
@@ -31,10 +31,12 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 | 1 | ¿Quién puede pedir ayuda? | Bruno solo carga formularios, con un rol que armó Delta. Ve un error y quiere avisar | **Toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. La contra: no se le puede sacar a una en particular. Repartirlo por roles deja afuera a quien tiene un rol de una sola empresa |
 | 2 | ¿Un empleado puede mandar el pedido desde el WhatsApp de su organización? D3 fijó el número de la plataforma | Lucía le escribe al número de Delta «no me anda la planilla» | Sí: es el mismo Asistente de la app y ya sabe quién es. El de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización |
 | 3 | ¿Un sistema externo conectado por MCP puede abrir pedidos? | El de stock de Delta deja de poder leer respuestas y abre un pedido como «Integración Stock» | Sí, si el Dueño le da ese permiso. Solo abrir, siempre a la vista de la organización y con su nombre. Lo sigue y lo contesta una persona que puede ver los de todos |
+| 4 | ¿Quién pidió y las capturas van pegadas al ticket de Jira, como en ArquitecturaBase? | Lucía manda una captura donde se ve el CUIT de un cliente | No: el ticket lleva un enlace y se ven en la bandeja, con registro de quién las abrió. En Jira las vería cualquiera del proyecto y no se borrarían nunca. La contra: hay que entrar a Plataforma |
+| 5 | ¿Se borra un pedido abierto que nadie movió en un año? | Uno quedó olvidado, con una captura | Sí, entero: si no, quedaría para siempre. El plazo se cambia en pantalla |
 
 ## Las entregas y qué espera cada una
 
-«Espera» es lo que de verdad hace falta, comprobado en el código del 26/12.
+«Espera» se comprobó en el código del 26/12.
 
 | Entrega | Qué puede hacer la gente | Espera | Con qué arranca, sin rehacer después |
 |---|---|---|---|
@@ -47,13 +49,13 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 | **S3 · Video** | Grabar la pantalla o mandar un video, con permiso explícito | S1; va después por prioridad. **Azure, solo para subir directo en producción** | La subida por partes pasa por nuestra Api. Después cambia el destino y no la pantalla |
 | **S5 · Clasificación** | Nada nuevo a la vista: el pedido le llega ordenado al equipo | S1 y permiso para gastar en probarla | Un puerto como `IStructuredDocumentReader`, con su versión apagada. Sin IA, el pedido sale igual |
 
-**S1 sale en dos partes.** Primero la pantalla, completa y usable. Los canales entran detrás, cada uno con su parte de la Base de IA, sin volver a tocar lo hecho ([cuándo anda cada uno](spec-parte-matriz-y-auditoria.md#cuándo-anda-cada-canal)). S1 se da por terminada con las dos.
+**S1 sale en dos partes:** primero la pantalla, completa; después los canales, cada uno con su parte de la Base de IA ([cuándo anda cada uno](spec-parte-matriz-y-auditoria.md#cuándo-anda-cada-canal)). Se da por terminada con las dos.
 
 **Con gente de verdad, junto con S2.** En S1 la persona ve en qué está su pedido, pero no lo que le contestan: alcanza para probarlo con el simulado.
 
 **Orden:** S1 → S2 → S4 y S2b a la par → S6 y S7 a la par → S3 → S5. S2b y S7 tocan el WhatsApp de la plataforma: van en el mismo chat, una detrás de la otra.
 
-**Qué espera a Jira de verdad.** Usarlo en serio: el acceso a SOP, que crea y carga Ezequiel; una dirección pública para sus señales; y comprobar que las dos instalaciones que comparten SOP no se ven entre sí. Antes, todo se prueba con el simulado. **Qué espera a Meta:** una sola cosa, que apruebe la plantilla `soporte_novedad`.
+**Qué espera a un tercero.** Usarlo en serio, a Jira; avisar por WhatsApp pasadas las 24 horas, a Meta ([lo que hay que hacer](plan.md#para-usarlo-en-serio)). Antes, todo se prueba con el simulado.
 
 ## Qué se construye en S1
 
@@ -92,7 +94,7 @@ Jira cambia el estado ─► señal firmada ─► el mismo turno relee ─► p
 - **Un corte de Jira no gasta intentos.** Se vuelve a probar entre un minuto y una hora después, o cuando Jira diga. Los intentos los gasta solo el rechazo de ese pedido: al quinto queda frenado, Plataforma lo ve y se destraba en S2.
 - La salida a Jira anota cada paso antes de seguir. Si se corta sin respuesta, primero busca el ticket por su etiqueta y recién lo crea de nuevo tras dos búsquedas vacías separadas por cinco minutos.
 - La señal no trae el dato: solo dice qué ticket mirar. Una que no es nuestra se descarta. **Si una se pierde, se recupera:** una vez por día se compara lo que cambió en Jira en los últimos 35 días con lo que hay acá, y se relee solo lo distinto.
-- A Jira van el título, el detalle, el tipo, la organización, la pantalla y su ruta sin identificadores, la versión de la Api, el código de la falla y el enlace a la bandeja. **Quién pidió y las capturas se ven solo en la bandeja.** Antes de enviar, la pantalla muestra todo lo que recibe soporte.
+- A Jira van el título, el detalle, el tipo, la organización, la pantalla y su ruta sin identificadores, la versión de la Api, el código de la falla y el enlace a la bandeja. **Quién pidió y las capturas se ven solo en la bandeja** [4]: un archivo privado sale solo por la Api, con su permiso. Antes de enviar, la pantalla muestra todo lo que recibe soporte.
 - **La pantalla, la ruta y el código los revisa el servidor.** La ruta tiene que ser de la app, va sin consulta y con los identificadores reemplazados; el código, con su forma. Lo que no cumple se descarta.
 - **Las capturas se limpian al entrar:** se enderezan y se guardan sin los datos de la cámara ni la ubicación. Hoy el núcleo no lo hace. Como pueden mostrar a otra persona, la pantalla lo avisa antes de subirlas.
 - **Si quien pidió borra su cuenta antes de que salga, no va a Jira.** La bandeja dice por qué.
@@ -113,7 +115,7 @@ Los fija Plataforma en su pantalla:
 | Conservación después de cerrado | 90 días | 30 a 365 |
 | Conservación sin cambios, en cualquier estado | 365 días | 180 a 730 |
 
-El tope por hora es uno solo para todos los canales y se mira antes de abrir las capturas.
+El tope por hora es uno solo para todos los canales y se mira antes de abrir las capturas. «Sin cambios» nunca es menor que «después de cerrado» y cuenta desde el alta, el último cambio de estado o, con S2, la última respuesta. Un intento de envío o una relectura no son un cambio.
 
 ## Pantallas ✓
 
@@ -124,7 +126,7 @@ Mandan los 36 tableros V3F aprobados y, en las listas, los LC3 de la decisión 3
 | `LC3-V3F-Pedidos` · `V3F-Pedidos` | La lista, «Míos / De todos», filtros y vacío inicial y tras el reingreso |
 | `V3F-Nuevo` | El alta con «Privado», capturas y lo que recibe soporte. Sin video |
 | `V3F-Detalle` | El panel con el pedido y sus capturas. Sin respuestas ni «Avisos del pedido» |
-| `V3F-Limites` | Las tarjetas «Pedidos», «Capturas» y «Conservación» |
+| **`Plat-SO-Limites`** · falta aprobar | `V3F-Limites` puesta al día: «Pedidos», «Capturas» y «Conservación», con el plazo sin cambios |
 | **`SO-Reporte`** · falta aprobar | `V3F-Falla` puesta al día: el aviso de hoy, con «Reportar el problema» encima de lo que se estaba cargando |
 | **`SO-Ayuda`** · nuevo, falta aprobar | El Asistente ayuda, ofrece el pedido y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio` |
 | **`Plat-SO-Pedidos`** · nuevo, falta aprobar | Lo que ve un operador: la lista y un pedido |
@@ -133,7 +135,7 @@ Cada uno con su par `M-`, en es y en, con carga, vacío, error, sin permiso y m�
 
 ## Contrato ✓
 
-S1 completa. Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes).
+Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes).
 
 **De la organización:** `/api/organization/helpdesk`, con `[Access(Access.Business)]` y `[FeatureGate("helpdesk")]`. Todo con `no-store`. Lo mío y lo de todos van en dos rutas, como en Formularios: cada una lleva su permiso y de ahí lo toma la IA.
 
@@ -142,7 +144,7 @@ S1 completa. Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md
 | `GET limits` | `helpdesk.request` | — | 200 · topes, tipos de captura y si hay dónde guardarlas |
 | `GET own-requests` | `helpdesk.request` | `search` (título o número), `type`, `status` (también `Open`), `createdFromUtc`, `createdToUtc`, `sort`, `page`, `pageSize` | 200 · página con id, número, tipo, título, estado y su fecha, alta y si es privado |
 | `GET requests` | `helpdesk.readall` | lo mismo y `requestedByUserId` | 200 · igual, con quién lo pidió |
-| `GET requests/{id}` | `helpdesk.request` y la regla D1 | — | 200 · lo anterior más detalle, origen, pantalla, capturas y `can` |
+| `GET requests/{id}` | `helpdesk.request` o `helpdesk.readall`, y la regla D1 | — | 200 · lo anterior más detalle, origen, pantalla, capturas y `can` |
 | `POST requests` | `helpdesk.request` | multipart: `type`, `title` (120), `description` (4.000), `visibility`, `screen?`, `screenPath?`, `lastTraceId?`, `files[]`, con `Idempotency-Key` | 202 · id, título y estado |
 | `GET requests/{id}/captures/{fileId}` | igual que el pedido | `variant` | 200 · la imagen |
 
@@ -176,22 +178,15 @@ S1 completa. Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md
 - **Cola.** Una propia, `helpdesk`, porque espera a un proveedor, y **un solo turno por organización,** `helpdesk.sync-requests`. De cada pedido lo publica en la bandeja, manda a Jira lo que falte y relee si una señal lo pidió. Dos turnos sobre la misma fila se pisarían la hora y los intentos. Se retoma solo al arrancar y al prender el módulo, sin recorridos. La cola se da de alta en la base y en `scripts/despliegue/recuperar-colas.sql` en la misma entrega.
 - **Avisos en vivo.** Van a la cuenta de quien participa y a quien puede ver los de todos. Nunca a toda la organización: el navegador recibe el identificador, y así se sabría de un privado.
 - **Auditoría.** Ninguna tabla de Soporte es `IAuditable`: autor, canal y fecha están en el pedido, y una entrada con su texto la leería otra gente y no se podría borrar. Lo que abre una integración deja una, sin título ni texto.
-- **Datos personales.** El pedido y sus capturas son de la organización y no van en la exportación personal. **Ninguno queda para siempre:** se borra entero al vencer el plazo desde que se cerró o el de sin cambios, que alcanza también al que nadie cerró, al dudoso (H1) y al que quedó con el módulo apagado. Las capturas las abre solo quien ve el pedido, con su sesión: nunca van a la IA, a MCP, a Jira ni por una dirección pública. Al darse de baja la cuenta se quita el autor y queda el pedido. El texto que ya fue a Jira queda en Jira: la pantalla avisa que no se puede borrar, y lo suman la privacidad y el [procedimiento de datos personales](../../operations/runbook.md).
-- **Limpieza.** `helpdesk.daily`, una vez por día: lee qué cambió en Jira y después borra. Si esa lectura falló, lo cerrado y vinculado espera al otro día; lo que llegó al plazo sin cambios, no. Una función de la base dice qué organizaciones tienen algo vencido, como con los documentos de Formularios, y entra solo a esas, también suspendidas, cerradas o con el módulo apagado. Borra primero la fila de la bandeja y después el pedido: si se corta, lo vuelve a encontrar.
+- **Datos personales.** El pedido y sus capturas son de la organización y no van en la exportación personal. **Ninguno queda para siempre** [5]: se borra entero al vencer el plazo desde que se cerró o el de sin cambios, que alcanza también al que nadie cerró, al dudoso (H1) y al que quedó con el módulo apagado. Las capturas las abre solo quien ve el pedido, con su sesión: nunca van a la IA, a MCP, a Jira ni por una dirección pública. Al darse de baja la cuenta se quita el autor y queda el pedido. El texto que ya fue a Jira queda en Jira: la pantalla avisa que no se puede borrar, y lo suman la privacidad y el [procedimiento de datos personales](../../operations/runbook.md).
+- **Limpieza.** `helpdesk.daily`, una vez por día: lee qué cambió en Jira y después borra. Lo que quedó anotado para releer no se borra: pudo reabrirse. Si esa lectura falló, lo cerrado y vinculado espera al otro día. Ninguna de las dos esperas pasa del plazo sin cambios. Una función de la base dice qué organizaciones tienen algo vencido, como con los documentos de Formularios, y entra solo a esas, también suspendidas, cerradas o con el módulo apagado. Borra primero la fila de la bandeja y después el pedido: si se corta, lo vuelve a encontrar.
 - **Dos versiones.** Todo es nuevo y el módulo nace apagado: se prende cuando ya no quedan copias viejas. El período entra un despliegue antes. Si N1 no lo hizo, la migración de S1 repite el reparto y agrega la restricción de N0. `Helpdesk` va al final de `LiveNoticeKind` y se emite un despliegue después de saber leerlo. Para volver atrás se apaga el módulo: las tablas quedan sin uso y ningún turno corre.
 - **Fechas.** UTC con `Z`. La lista y sus filtros usan la zona de la persona; el reporte, la de la organización; la bandeja, la del operador.
 - **Volumen.** Unos pocos pedidos por persona y miles por organización grande. Lista y totales salen de una consulta con índice. Si una organización manda mil, espera ella y no las demás. Cada envío toma un lugar de `UploadQueue` antes de leerse y sus capturas se limpian de a una. En reposo, una sola consulta por día a Jira, y ninguna si no hay pedidos.
 
 ## Pasos ✓
 
-El detalle, con archivos, modelo y prueba, está en el [plan](plan.md).
-
-| Orden | Back | Front |
-|---|---|---|
-| 1 | K1 · contrato, permisos y módulo | Tipos y clientes generados |
-| 2 | Pedido, visibilidad, capturas y topes | Lista, detalle y alta |
-| 3 | Bandeja de Plataforma, salida a Jira y señal | Reportar una falla, bandeja y topes |
-| 4 | Lecturas, reporte, acción, ayuda y preguntas | La tarjeta |
+Están en el [plan](plan.md), con sus archivos y su prueba. Primero el contrato (K1). Después, a la par, el back (pedido, capturas y topes; bandeja, Jira y señal) y el front (lista, alta, aviso de error, bandeja y topes). Al final, los canales.
 
 ## Acciones del asistente ✓
 
@@ -220,13 +215,9 @@ Lecturas, reporte, exclusiones y sus pruebas: [matriz](spec-parte-matriz-y-audit
 
 ## Decisiones tomadas
 
-Técnicas, para no volver a preguntarlas:
-
 - **La bandeja de Plataforma no depende de Jira.** Así un corte no esconde lo que ya se pidió.
-- **Quién pidió y las capturas no van a Jira,** aunque en ArquitecturaBase sí: ahí los abriría cualquiera del proyecto y no se borrarían nunca. Manda la [regla de archivos](../../rules/archivos.md): uno privado sale solo por la Api, con su permiso.
 - **El detalle no se copia a la central.** Para leerlo, el operador entra a la organización y queda registrado, igual que con dominios e integraciones.
-- **Pedir ayuda no pasa por los roles.** `PermissionService` suma `helpdesk.request` a lo efectivo de un miembro activo, no a lo asignado, que decide qué Inicio se ve. Sumarlo a cada rol rompería los de una sola empresa, que no admiten permisos de organización, y le daría escritura a integraciones que hoy solo leen.
-- **La IA no recibe el detalle ni los títulos de privados ajenos.** Una conversación guardada no se borra con el pedido. Da el estado y el enlace.
+- **Pedir ayuda no pasa por los roles.** Una sola función suma `helpdesk.request` a lo efectivo de un miembro activo, no a lo asignado, que decide qué Inicio se ve. Sumarlo a cada rol rompería los de una sola empresa, que no admiten permisos de organización, y le daría escritura a integraciones que hoy solo leen.
 - **El Jira simulado es un servidor chico aparte,** que levantan `aspire run`, el E2E y el recorrido. La app le habla con el mismo cliente que a Jira.
 - **Sin Jira, ni siquiera el simulado, el módulo no se ofrece.** A medio configurar, la Api no arranca. El secreto de la señal es aparte y se puede cargar después.
 - **Un operador se entera por Jira,** que es donde trabaja. La campana le avisa solo si algo lleva más de una hora sin pasar.
@@ -237,8 +228,8 @@ Atención de clientes finales, un Jira por organización, dejar de seguir, adjun
 
 ## Cómo se cierra ✓
 
-Cada entrega cierra con sus casos, sus preguntas por canal y su documentación: ficha con la matriz vigente, manual con «Para probar», ayuda, guía para quitarlo, configuración de Jira y privacidad. S1 suma: otra organización en cada ruta, dos versiones a la vez, Redis cortado en una sola copia, RabbitMQ perdido y el módulo quitado una vez. Los [límites de la auditoría](spec-parte-matriz-y-auditoria.md#auditoría) se miden en la verificación. Jira, Meta y Azure reales se prueban aparte, con autorización: un simulado no los da por probados.
+Cada entrega cierra con sus casos, sus preguntas por canal y su documentación: ficha con la matriz vigente, manual con «Para probar», ayuda, guía para quitarlo, configuración de Jira y privacidad. S1 suma: otra organización en cada ruta, dos versiones a la vez, Redis cortado en una sola copia, RabbitMQ perdido y el módulo quitado una vez. Los [límites de la auditoría](spec-parte-matriz-y-auditoria.md#auditoría) se miden en la verificación. Jira, Meta y Azure reales se prueban aparte, con autorización.
 
 ## Requisitos previos
 
-Para la pantalla: el período de membresía (N0) en `main`, y `Plat-SO-Pedidos` y `SO-Reporte` aprobados. Su lugar en el menú espera a Carpetas. Para los canales: la Base común de IA y `SO-Ayuda` aprobado. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.
+Para la pantalla: el período de membresía (N0) en `main`, y `Plat-SO-Pedidos`, `Plat-SO-Limites` y `SO-Reporte` aprobados. Su lugar en el menú espera a Carpetas. Para los canales: la Base común de IA y `SO-Ayuda` aprobado. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.

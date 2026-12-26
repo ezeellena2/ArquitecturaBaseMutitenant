@@ -22,7 +22,7 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 
 **Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 
-**Si faltan datos, lo dice.** Los cerrados se borran a los días del tope: «Del 01/10/2026 al 31/10/2026 quedan 2. Los cerrados se borran a los 90 días, así que pudo haber más.» Si la búsqueda por una palabra no encuentra, muestra los que hay antes de decir que no hay ninguno. Si hace rato que Jira no contesta, da el último estado **y de cuándo es**.
+**Si faltan datos, lo dice.** Los cerrados se borran a los días del tope, y los que nadie movió, al año: «Del 01/10/2026 al 31/10/2026 quedan 2. Los cerrados se borran a los 90 días, así que pudo haber más.» Si la búsqueda por una palabra no encuentra, muestra los que hay antes de decir que no hay ninguno. Si hace rato que Jira no contesta, da el último estado **y de cuándo es**.
 
 **Pantallas:** `business.helpdesk`, `.new` y `.detail`; `platform.helpdesk`, `.detail` y `.settings`. El ícono sabe dónde está la persona por la dirección. En el detalle relee el pedido con `my_helpdesk_request@1` y, en Plataforma, con la fila de la bandeja. Cuatro artículos de ayuda, en es y en: ver los pedidos, pedir, la bandeja y los topes.
 

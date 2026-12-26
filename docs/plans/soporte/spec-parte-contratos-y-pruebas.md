@@ -19,7 +19,7 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 | `POST requests/{id}/refresh` | D1 | — | 202 · se vuelve a leer el ticket |
 | `DELETE requests/{id}` | el autor o `helpdesk.delete`, si está cerrado | `version` | 204 · nunca borra en Jira |
 
-- `GET requests` suma `unseen` y marca cada fila con novedades.
+- `GET own-requests` suma `unseen` y marca cada fila con novedades: son de cada persona.
 - **Solo se publica lo que Soporte marca con `#cliente`** al empezar un comentario, y solo si no lo escribió nuestra cuenta de servicio. El resto es interno y no llega a ningún lado. Lo que escribe una persona sale a Jira detrás de una cabecera nuestra: si alguien empieza su respuesta con `#cliente`, sigue siendo suya y nunca pasa por Soporte.
 - **`helpdesk.delete` incluye `helpdesk.readall`,** y si puede verlo se mira antes que el estado y la versión: nadie se entera de un privado probando borrarlo.
 - La bandeja le recuerda al operador: «Empezá el comentario con #cliente para que le llegue».
@@ -91,7 +91,7 @@ Que Jira conteste 404 no quiere decir que se borró: puede ser un permiso o un c
 
 Si la duda sigue, la resuelve un operador en la bandeja, con motivo, versión, segundo factor y su evento de seguridad. Ese permiso, `platform.helpdesk.manage`, entra en S2 con esa operación. Que pase el tiempo nunca es una prueba.
 
-**Prueba.** Con una respuesta aceptada cuyo acuse se perdió: 404, vence la conservación y vuelve el permiso. Queda la misma fila, el comentario aparece una vez y sale solo lo que faltaba.
+**Prueba.** Con una respuesta aceptada cuyo acuse se perdió: 404, vence el plazo de cerrado y vuelve el permiso. Queda la misma fila, el comentario aparece una vez y sale solo lo que faltaba.
 
 ### H2 · Novedades después del cierre · S1, S2 y S6
 

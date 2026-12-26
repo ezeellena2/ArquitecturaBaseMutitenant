@@ -92,8 +92,8 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-15 · Baja y conservación
 
-**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer uno cerrado, uno que se reabrió ese día con la lectura de Jira caída, uno abierto que no tuvo cambios y uno dudoso. Repetir con la organización suspendida, con una cerrada y con el módulo apagado.
+**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer uno cerrado, dos que se reabrieron ese día sin que llegara la señal, uno de ellos con la lectura de Jira caída, uno abierto que no tuvo cambios y uno dudoso. Repetir con la organización suspendida, con una cerrada y con el módulo apagado.
 
-**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borran enteros el cerrado, el que no tuvo cambios y el dudoso, con sus capturas, sus miniaturas y su fila de la bandeja. El que se reabrió, no. Jira no se toca.
+**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borran enteros el cerrado, el que no tuvo cambios y el dudoso, con sus capturas, sus miniaturas y su fila de la bandeja. Los que se reabrieron, no. Jira no se toca.
 
 **Dónde quedan D1 a D5.** D1, en SP-02. D2 y D4, en [S6 y S2](spec-parte-contratos-y-pruebas.md). D3, en S7. D5, en SP-04 y sus [reglas](spec-parte-contratos-y-pruebas.md#d5-historial-al-volver-a-la-organización).
