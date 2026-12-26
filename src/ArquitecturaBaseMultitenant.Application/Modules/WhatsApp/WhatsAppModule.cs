@@ -303,6 +303,9 @@ public static class WhatsAppModule
     /// <summary>El correo «Chats esperando»: quién cuenta, la señal de cada espera, su consumidor y la marca que evita repetirlo.</summary>
     private static void AddWaitingNotices(IServiceCollection services)
     {
+        services.AddScoped<INoticeRecipientObserver, WhatsAppWaitingRecipientObserver>();
+        services.AddScoped<IQueuedMessageConsumer<Models.RecheckWhatsAppWaitingNotices>>(provider =>
+            provider.GetRequiredService<IWhatsAppWaitingNoticeTriggerService>());
         services.AddScoped<WhatsAppWaitingNoticePolicy>();
         services.AddScoped<WhatsAppWaitingNoticeWriter>();
         services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();

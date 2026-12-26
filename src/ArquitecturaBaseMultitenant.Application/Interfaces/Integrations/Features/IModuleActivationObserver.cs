@@ -7,5 +7,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Featur
 /// </summary>
 public interface IModuleActivationObserver
 {
+    /// <summary>
+    /// Alta o cambio de una habilitación, incluso un apagado o una extensión. Se confirma con el cambio. La vigencia
+    /// efectiva se relee al consumir la señal porque puede haber otros orígenes o una edición posterior.
+    /// </summary>
+    Task OnModuleChangedAsync(Guid tenantId, string featureKey, bool enabled, DateTime? expiresAtUtc, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken);
 }

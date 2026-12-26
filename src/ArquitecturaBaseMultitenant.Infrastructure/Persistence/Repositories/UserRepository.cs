@@ -131,8 +131,7 @@ internal sealed class UserRepository(UserManager<ApplicationUser> manager, Appli
         ArgumentNullException.ThrowIfNull(email);
         context.RequireTransaction();
         var user = await RequireUserAsync(userId, cancellationToken);
-        user.Email = email.Value;
-        user.EmailConfirmed = true;
+        user.CopyPrimaryContact(email.Value, user.PhoneNumber);
         EnsureSucceeded(await manager.UpdateAsync(user), "set the primary email");
     }
 
@@ -167,10 +166,7 @@ internal sealed class UserRepository(UserManager<ApplicationUser> manager, Appli
     {
         context.RequireTransaction();
         var user = await RequireUserAsync(userId, cancellationToken);
-        user.Email = email?.Value;
-        user.EmailConfirmed = email is not null;
-        user.PhoneNumber = phoneNumber?.Value;
-        user.PhoneNumberConfirmed = phoneNumber is not null;
+        user.CopyPrimaryContact(email?.Value, phoneNumber?.Value);
         EnsureSucceeded(await manager.UpdateAsync(user), "set the primary contact");
     }
 
