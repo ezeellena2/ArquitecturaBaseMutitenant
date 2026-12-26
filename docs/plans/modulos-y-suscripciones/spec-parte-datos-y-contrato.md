@@ -170,9 +170,9 @@ Las tablas comerciales son centrales, en `platform`. La exportación y el avance
 | --- | --- | --- | --- |
 | 2 | `ModuleOffers` (suma) | `AllowsRequest`, que arranca prendido en lo que ya se ofrece, y `AllowsTrial`. En la 4, `AllowsSubscription` | — |
 | 2 | `ModulePrices` | `Id`, `FeatureKey`, `Amount` (`numeric(18,2)`), `Currency` (ARS), `Interval` (`Month`), `StartsOn` y `StartsAtUtc`, `Limits` (jsonb `[{key, value}]`), `NoticeDays`, `NoticeDueAtUtc`, `TermsRevision` y `Reason` (≤500) | única por `(FeatureKey, StartsOn)`; índice `(FeatureKey, StartsAtUtc)`. Nunca cambian el monto, la fecha ni los topes |
-| 2 | `ModuleTrials` | `Id`, `TenantId`, `FeatureKey`, `StartedAtUtc`, `EndsAtUtc`, `StartedBy` y `EndNoticeSentAtUtc?` | única por `(TenantId, FeatureKey)`, para siempre: es el registro de las pruebas |
+| 2 | `ModuleTrials` | `Id`, `TenantId`, `FeatureKey`, `StartedAtUtc`, `EndsAtUtc`, `StartedByUserId` y `EndNoticeSentAtUtc?` | única por `(TenantId, FeatureKey)`, para siempre: es el registro de las pruebas |
 | 2 | `TenantLimitOverrides` | `Id`, `TenantId`, `LimitKey` (≤80), `Value` (`numeric(18,4)`), `ExpiresOn?`, `ExpiresAtUtc?` y `Reason` | única `(TenantId, LimitKey)`. Vencida, el resolvedor la ignora |
-| 4 | `ModuleSubscriptions` | `Id`, `TenantId`, `FeatureKey`, `PriceId`, `Provider`, `ProviderSubscriptionId?` (≤64), `State`, `TrialEndsAtUtc?`, `CurrentPeriodEndUtc?`, `NextChargeAtUtc?`, `CancelAtPeriodEnd`, `CancelRequestedAtUtc?`, `ProviderCanceledAtUtc?`, `CanceledAtUtc?`, `CancelReason?` (`Organization`, `Provider`, `OrganizationClosed` o `CreationFailed`), `PastDueSinceUtc?`, `CardLast4?`, `ConsentAtUtc`, `SubscribedBy`, `NextReconcileAtUtc`, `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State <> 'Canceled'`; única `(Provider, Mode, AccountRef, ProviderSubscriptionId)`; índice `(NextReconcileAtUtc)` |
+| 4 | `ModuleSubscriptions` | `Id`, `TenantId`, `FeatureKey`, `PriceId`, `Provider`, `ProviderSubscriptionId?` (≤64), `State`, `TrialEndsAtUtc?`, `CurrentPeriodEndUtc?`, `NextChargeAtUtc?`, `CancelAtPeriodEnd`, `CancelRequestedAtUtc?`, `ProviderCanceledAtUtc?`, `CanceledAtUtc?`, `CancelReason?` (`Organization`, `Provider`, `OrganizationClosed` o `CreationFailed`), `PastDueSinceUtc?`, `CardLast4?`, `ConsentAtUtc`, `SubscribedByUserId`, `NextReconcileAtUtc`, `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State <> 'Canceled'`; única `(Provider, Mode, AccountRef, ProviderSubscriptionId)`; índice `(NextReconcileAtUtc)` |
 | 4 | `SubscriptionCharges` | `Id`, `SubscriptionId`, `TenantId`, `Provider`, `ProviderPaymentId` (≤64), `AccountRef`, `Mode`, `Amount`, `Currency`, `Status` (`Pending`, `Approved`, `Rejected`, `Refunded`, `ChargedBack` o `Duplicate`), `PeriodStartUtc`, `PeriodEndUtc`, `ChargedAtUtc?`, `RejectionCode?`, `InvoiceStatus` (`NotApplicable`, `Pending` o `Issued`) e `InvoiceId?` | única `(Provider, Mode, AccountRef, ProviderPaymentId)`; única parcial `(SubscriptionId, PeriodStartUtc)` con `Status = 'Approved'`: el segundo aprobado del período queda `Duplicate`; índice `(TenantId, ChargedAtUtc)` |
 | 4 | `PaymentWebhookInbox` | `Id`, `Provider`, `EventKey` (≤128), `Topic`, `ResourceId`, `ReceivedAtUtc`, `Status`, `Attempts`, `LeaseId?`, `LeaseUntilUtc?`, `NextAttemptAtUtc?`, `ProcessedAtUtc?` y `LastErrorCode?` | única `(Provider, Mode, AccountRef, EventKey)`; índice `(Status, NextAttemptAtUtc, LeaseUntilUtc)`. No guarda el cuerpo |
 | 4 | `PaymentProviderSettings` | `Provider`, `PublicKey?`, `EncryptedAccessToken?` y `EncryptedWebhookSecret?` (bytea, `[NotAudited]`), `AccessTokenLast4?`, `WebhookSecretLast4?` y `Mode` (`Test` o `Live`) | una fila por proveedor; cada cambio deja su `SecurityEvent` con motivo en la misma transacción |
@@ -180,7 +180,7 @@ Las tablas comerciales son centrales, en `platform`. La exportación y el avance
 
 **`tenant.ModuleDataExports`** (entrega 5) es privada (`ITenantOwned`, con RLS forzada).
 
-- **Columnas:** `Id`, `TenantId`, `FeatureKey`, `State` (`Pending`, `Building`, `Ready` o `Failed`), `RequestedBy`, `StoredFileId?` (vínculo a `StoredFiles`), `CycleId`, `OperationId` único, `AssignmentVersion`, `SizeBytes?`, `ReadyAtUtc?`, `LeaseId?` y `LeaseUntilUtc?`.
+- **Columnas:** `Id`, `TenantId`, `FeatureKey`, `State` (`Pending`, `Building`, `Ready` o `Failed`), `RequestedByUserId`, `StoredFileId?` (vínculo a `StoredFiles`), `CycleId`, `OperationId` único, `AssignmentVersion`, `SizeBytes?`, `ReadyAtUtc?`, `LeaseId?` y `LeaseUntilUtc?`.
 - **Clave:** única parcial `(TenantId, FeatureKey)` con `State` en `Pending` o `Building`.
 - **Una por módulo:** publicar la nueva invalida la anterior y libera su vínculo. La fallida conserva la previa. Descargar exige el mismo solicitante vigente y el ciclo activo.
 
@@ -202,6 +202,6 @@ Al vencer la gracia, `Grace` pasa a `Suspended`, y al borrarse los datos, a `End
 **Datos personales** (ADR 0062):
 
 - **Vínculos indirectos:** las referencias de pago y la bandeja son restringidas. La evidencia de cobro se conserva aparte del borrado del módulo y de los contactos. La bandeja se purga a los 30 días de procesado cada aviso, con `Billing:Inbox:RetentionDays`, un valor técnico.
-- **Con el id de una persona:** `StartedBy`, `SubscribedBy` y `RequestedBy` guardan solo el id, como la auditoría, porque la baja anonimiza la cuenta.
+- **Con el id de una persona:** `StartedByUserId`, `SubscribedByUserId` y `RequestedByUserId` guardan solo el id, como la auditoría, porque la baja anonimiza la cuenta.
 - **El archivo de una exportación** lleva datos de la organización: lo borran el borrado del módulo y la exportación siguiente.
 - **Nunca se guarda** la tarjeta, el token ni el correo que se manda a Mercado Pago.

@@ -178,7 +178,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 | `Features.Request.ExpiryShortens` | 400 en `expiresOn` | es anterior a la que ya tiene. El texto la dice |
 | `Features.Organization.Unavailable` | 409 | aprobar, prender o cambiar la fecha con la organización suspendida o cerrada |
 
-**Permisos nuevos.** `modules.read` («Ver módulos») y `modules.manage` («Administrar módulos», que incluye el primero), de organización. `platform.modules.read` y `platform.modules.manage`, este con prueba reciente e incluyendo el primero. El Dueño y los operadores que administran operadores los reciben en la migración.
+**Permisos nuevos.** `modules.read` («Ver módulos») y `modules.manage` («Administrar módulos», que incluye el primero), de organización. Administrar una sola empresa no los da: un módulo se prende para toda la organización. `platform.modules.read` y `platform.modules.manage`, este con prueba reciente e incluyendo el primero. El Dueño y los operadores que administran operadores los reciben en la migración.
 
 ## Datos ✓
 
@@ -187,15 +187,18 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 | Tabla | Columnas | Claves e índices |
 |---|---|---|
 | `platform.ModuleOffers` | `FeatureKey` (60), `IsOffered`, `Reason` (500), autoría y `xmin` | única por `FeatureKey`. Sin fila, no se ofrece |
-| `platform.ModuleRequests` | `Id`, `TenantId`, `FeatureKey`, `State`, `RequestedBy`, `RequestedAtUtc`, `DecidedBy?`, `DecidedAtUtc?`, `Reason?` (500), `PublicReason?` (500), `ExpiresOn?` y `xmin` | única parcial `(TenantId, FeatureKey)` con `State = 'Pending'`. Índices `(TenantId, FeatureKey, RequestedAtUtc, Id)` y `(State, RequestedAtUtc, Id)` |
+| `platform.ModuleRequests` | `Id`, `TenantId`, `FeatureKey`, `State`, `RequestedByUserId`, `RequestedAtUtc`, `DecidedByUserId?`, `DecidedAtUtc?`, `Reason?` (500), `PublicReason?` (500), `ExpiresOn?` y `xmin` | única parcial `(TenantId, FeatureKey)` con `State = 'Pending'`. Índices `(TenantId, FeatureKey, RequestedAtUtc, Id)` y `(State, RequestedAtUtc, Id)` |
 | `platform.TenantFeatures` (suma) | `EnabledSinceUtc?`, desde cuándo está prendida esa vía sin corte, y `EndedAtUtc?`, cuándo se apagó a mano | — |
 
 - **Por qué las dos columnas.** Cada guardado pisa la fecha de cambio y el vencimiento, así que hoy no se puede saber desde cuándo ni cuándo terminó. Las escribe solo el escritor del derecho. Apagar conserva la fecha que la fila tenía. Las usa también la entrega 3.
 - **Aislamiento.** Son globales, sin seguridad por fila en la base, como `TenantDomain`. Por eso hay dos puertos separados: el de la organización, que la toma de `ITenantContext`, y el de Plataforma. Una prueba de arquitectura tiene la lista cerrada de clases que pueden tocarlas. Un id ajeno da 404.
-- **Datos personales.** Guardan ids de cuentas, nunca nombres. La baja de una cuenta la anonimiza, y la bandeja y lo que guardó el Asistente pasan a decir «Cuenta eliminada». Se conservan como registro de la decisión.
+- **Datos personales.** Guardan ids de cuentas, nunca nombres. Esas columnas terminan en `UserId`, así las reconoce `PersonalDataPurgeTests`, donde se declara que se conservan. La baja de una cuenta la anonimiza, y la bandeja y lo que guardó el Asistente pasan a decir «Cuenta eliminada». Se conservan como registro de la decisión.
 - **No crece con el uso.** Hay una fila por decisión de Plataforma, y pedir y cancelar mil veces reabre la misma.
 - **Dos versiones conviven.** Todo es aditivo y la versión anterior no lee lo nuevo. Los valores nuevos de `SecurityEventType` salen en el mismo corte que su lector, como en E23, porque todavía no hay una versión desplegada. Si la hubiera, primero va el lector.
 - **Caché:** no hay una nueva. Escribir `TenantFeatures` ya avanza la generación de la organización y `/api/me` trae el módulo.
+- **Cuotas.** Son rutas de `/api` y cuentan en las generales, por IP, persona y organización. Ninguna necesita un perfil propio.
+- **Registros.** Cada método de un servicio nuevo pasa por `OperationLog`. Van los ids del pedido, la organización y la cuenta, y la clave del módulo. Nunca un motivo, un nombre ni un correo.
+- **Si un módulo se saca del producto,** su oferta y sus pedidos quedan guardados y no se ven: el Catálogo, la bandeja, los conteos y la campana miran solo los instalados.
 - **Volumen.** La página de la organización hace una cantidad fija de consultas, sin importar cuántos módulos haya. La bandeja pagina con orden estable. El correo lee a los destinatarios en una consulta y los encola juntos.
 
 ### Dónde va cada dato
@@ -219,6 +222,7 @@ Para no rehacer nada cuando una organización tenga su propia base:
 
 Un solo escritor, `TenantFeatureWriter`, para la ficha y para el pedido. Toma el bloqueo por organización y módulo que ya existe, escribe la fila de su vía con su evento de seguridad y su motivo, compara cómo estaba y cómo quedó, y avisa con los dos métodos que deja el trabajo 11: `OnModuleChangedAsync` siempre y `OnModuleActivatedAsync` si pasó de apagado a prendido. Las entregas 2 y 4 lo usan para la prueba y la suscripción.
 
+- **Si está vigente se decide en un solo lugar.** El Catálogo cuenta organizaciones con `WithModule`, que ya existe. La bandeja y la ficha usan `OrganizationModuleStatePolicy` con las filas que trajo la consulta.
 - **Plataforma sigue con una sola fila,** que puede pasar de cortesía a manual, como hoy.
 - **Un cambio en la ficha toca el pedido pendiente** de ese módulo, en el mismo guardado. Así cambia su versión, y quien lo tenía abierto no aprueba sobre algo que ya es otro.
 - **El orden de bloqueo** es siempre el mismo: la clave que usa el cierre de una organización y la del módulo, juntas, y el pedido después. Pedir y aprobar releen ahí si la organización sigue activa.

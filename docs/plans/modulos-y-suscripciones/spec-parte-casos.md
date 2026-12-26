@@ -12,9 +12,9 @@
 
 ### VP-02 · Una decisión contra otra
 
-**Prueba.** Lucía cancela mientras Martín aprueba. Repetir con aprobar contra rechazar desde dos operadores. Y con el pedido abierto, que otra persona apague el módulo o le cambie la fecha en la ficha antes de aprobar.
+**Prueba.** Lucía cancela mientras Martín aprueba. Repetir con aprobar contra rechazar desde dos operadores. Y con el pedido abierto, que otra persona apague el módulo o le cambie la fecha en la ficha antes de aprobar. Aprobar, perder la respuesta y repetir.
 
-**Resultado exigido.** Gana una sola y la otra recibe 409. Si ganó cancelar, el módulo no se prende y no sale correo. Lo que se apagó en la ficha sigue apagado y no despierta nada.
+**Resultado exigido.** Gana una sola y la otra recibe 409. Si ganó cancelar, el módulo no se prende y no sale correo. Lo que se apagó en la ficha sigue apagado y no despierta nada. Repetir la aprobación no prende dos veces ni manda otro correo.
 
 ### VP-03 · Dos vías a la vez
 
@@ -24,9 +24,9 @@
 
 ### VP-04 · Apagar y cambiar la fecha desde la ficha
 
-**Prueba.** Un módulo aprobado hasta el 31/03 y sin fila de Plataforma. Apagarlo. Repetir cambiando la fecha al 31/01. Repetir las dos con otra aprobación guardada en el medio y con el cliente anterior.
+**Prueba.** Un módulo aprobado hasta el 31/03 y sin fila de Plataforma. Apagarlo. Repetir cambiando la fecha al 31/01. Repetir las dos con otra aprobación guardada en el medio, con el cliente anterior y con Redis cortado en la copia que guarda.
 
-**Resultado exigido.** Apagado, queda apagado, y la página dice que lo apagó Plataforma y qué día. Con la fecha nueva sigue sin corte y termina el 31/01. Con la ficha vieja da 409 y no cambia nada.
+**Resultado exigido.** Apagado, queda apagado, y la página dice que lo apagó Plataforma y qué día. Con la fecha nueva sigue sin corte y termina el 31/01. Con la ficha vieja da 409 y no cambia nada. La otra copia lo ve apagado en el pedido siguiente.
 
 ### VP-05 · Se deja de ofrecer con un pedido esperando
 
@@ -36,9 +36,9 @@
 
 ### VP-06 · Permisos y aislamiento
 
-**Prueba.** Con «Ver módulos» solo, sin ninguno, desde Personal, desde otra organización y con el permiso quitado después de abrir el cuadro. Un operador con solo «Administrar módulos» y otro con solo «Administrar organizaciones», contra cada ruta. En la otra organización, un rechazo con una marca en el motivo.
+**Prueba.** Con «Ver módulos» solo, sin ninguno, administrando una sola empresa, desde Personal, desde otra organización y con el permiso quitado después de abrir el cuadro. Un operador con solo «Administrar módulos» y otro con solo «Administrar organizaciones», contra cada ruta. En la otra organización, un rechazo con una marca en el motivo.
 
-**Resultado exigido.** Solo ver: la lista, sin acciones, y 403 al pedir. Sin ninguno, 403. Un pedido ajeno da 404, igual que uno inventado, y la marca no aparece en ningún lado. Una clave que esta organización no puede ver da 404 también al pedirla. El permiso quitado a mitad de camino no guarda. Cada operador hace lo suyo y nada más.
+**Resultado exigido.** Solo ver: la lista, sin acciones, y 403 al pedir. Sin ninguno, o administrando una sola empresa, 403. Un pedido ajeno da 404, igual que uno inventado, y la marca no aparece en ningún lado. Una clave que esta organización no puede ver da 404 también al pedirla. El permiso quitado a mitad de camino no guarda. Cada operador hace lo suyo y nada más.
 
 ### VP-07 · Organización suspendida o cerrada
 
@@ -60,9 +60,9 @@
 
 ### VP-10 · Un módulo nuevo sin tocar el núcleo
 
-**Prueba.** Declarar uno de prueba con sus tres textos, y otro sin ellos.
+**Prueba.** Declarar uno de prueba con sus tres textos, y otro sin ellos. Después, sacar el primero con un pedido esperando.
 
-**Resultado exigido.** El primero aparece en el Catálogo, se ofrece, se pide, se aprueba y se consulta por todos los canales. El segundo hace fallar la prueba de arquitectura.
+**Resultado exigido.** El primero aparece en el Catálogo, se ofrece, se pide, se aprueba y se consulta por todos los canales. El segundo hace fallar la prueba de arquitectura. Sacado el primero, su pedido no se ve ni se cuenta, y nada falla.
 
 ### VP-11 · Lo mismo en todos los canales
 
