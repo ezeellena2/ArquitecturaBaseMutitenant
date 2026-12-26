@@ -191,11 +191,8 @@ Vacía. La usan los chats que programan.
 
 ## Para decidir
 
-Las pregunta el coordinador, de a una. Ninguna frena el back de la entrega 1.
+Las cuatro de la entrega 1 quedaron contestadas el 26/12 ([cuáles](spec.md#qué-está-decidido)). Quedan tres, cada una antes de su entrega. Las pregunta el coordinador.
 
-1. **«Ver módulos», ¿un permiso aparte?** Bruno carga formularios y pregunta hasta cuándo los tienen. **Recomiendo que sí:** de entrada lo tiene el Dueño y se lo da a quien quiera, también a una integración.
-2. **¿Se puede pedir un módulo de nuevo antes de que venza?** Delta tiene Formularios hasta el 31/12 y Lucía lo pide el 20. **Recomiendo que sí,** para que no haya un corte. Con lo aprobado, recién puede pedirlo el 1 de enero, con el módulo ya apagado.
-3. **¿Avisamos antes de que un módulo se termine?** A Delta se le termina Integraciones el 31/01 y se enteran al otro día, cuando no pueden entrar. **Recomiendo que sí:** un correo una semana antes y otro ese día, o si lo apaga Plataforma. Entra con la entrega 2.
-4. **Las dos listas sin precio.** Son las aprobadas, con hasta cuándo está prendido, o cuántas lo usan, donde iba el importe. **Recomiendo aprobarlas así.**
-
-Más adelante: qué hace el bot con lo que llegó durante un corte (entrega 3), el cobro de una organización suspendida (entrega 4) y cuánto se guardan los datos (KAN-573, entrega 5).
+1. **Antes de la 3 · ¿Qué hace el bot con lo que llegó durante un corte de emergencia?** Un cliente escribe 10:05 y WhatsApp vuelve a las 11. **Recomiendo que conteste,** en orden y si sigue abierta la ventana de 24 horas. Es la misma pregunta que la del mantenimiento, la decisión 2 del [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto).
+2. **Antes de la 4 · ¿Qué pasa con el cobro de una organización suspendida?** Hoy seguiría pagando sin poder entrar a darse de baja. **Recomiendo que Plataforma pueda darla de baja,** con motivo y segundo factor.
+3. **Antes de la 5 · ¿Cuánto se guardan los datos de un módulo apagado?** KAN-573.

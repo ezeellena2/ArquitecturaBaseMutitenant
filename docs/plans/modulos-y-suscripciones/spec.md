@@ -16,24 +16,27 @@ La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma 
 | Reactivación de WhatsApp y qué comprobar con Mercado Pago | [pasos y verificar](spec-parte-pasos-y-verificar.md) |
 | Tareas, archivos y pruebas | [plan](plan.md) |
 
-## Qué está decidido y qué propongo
+## Qué está decidido
 
-**Decidido por Ezequiel. No se vuelve a preguntar.**
+**Por Ezequiel. No se vuelve a preguntar.**
 
 - **D1 a D7** y las 13 pantallas, el 16/12 ([ADR 0069](../../decisions/0069-modulos-y-suscripciones.md)). Una prueba gratis por módulo, sin tarjeta. Dejar de ofrecer no quita lo que alguien ya tiene. Un pedido aprobado prende el módulo sin cobrar. Por MCP solo se consulta.
-- **El 26/12:** no espera la etapa 10. Funciona por pantalla, Asistente, WhatsApp y MCP. Lo simple se confirma con un botón en el chat, y lo delicado abre la pantalla completa.
-- **Primero ver y pedir, sin cobrar. Mercado Pago, al final.**
+- **El 26/12:** no espera la etapa 10. Funciona por pantalla, Asistente, WhatsApp y MCP. Lo simple se confirma con un botón en el chat, y lo delicado abre la pantalla completa. Primero ver y pedir, sin cobrar. Mercado Pago, al final.
+- **También el 26/12,** sobre esta spec:
 
-**Propuesto. Está escrito así y falta que Ezequiel lo confirme.**
-
-| # | Propuesta | Si dice que no |
+| # | Decisión | Para qué |
 |---|---|---|
-| P1 | Un permiso aparte, «Ver módulos», que de entrada tiene el Dueño. Desde la entrega 2 incluye el precio publicado | La consulta pasa a «Administrar módulos» y una integración que solo mira recibe gestión |
-| P2 | Un módulo con fecha de fin se puede volver a pedir antes de que venza | Se pide recién cuando se apagó, y hay un corte en el medio |
-| P3 | «Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que se prendió al aprobar un pedido | Sigue prendido después de tocar «Apagar», y una fecha mal puesta no se corrige |
-| P4 | Un correo una semana antes de que un módulo se termine, y otro al terminar o si lo apaga Plataforma. Entra con la entrega 2 | Se enteran cuando ya no pueden entrar |
+| P1 | Un permiso aparte, «Ver módulos», que de entrada tiene el Dueño y se lo da a quien quiera. Desde la entrega 2 incluye el precio publicado | Preguntar hasta cuándo se tiene algo no obliga a poder pedirlo, y una integración que solo mira no recibe gestión |
+| P2 | Un módulo con fecha de fin se puede volver a pedir antes de que venza | Que no haya un corte en el medio |
+| P4 | Un correo una semana antes de que un módulo se termine, y otro ese día. Entra con la entrega 2 | Que no se enteren cuando ya no pueden entrar |
+| — | Las dos listas sin precio, `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`, en Genérico | — |
 
-P1, P2 y P4 son de producto. P3 evita dos botones que no hacen lo que dicen: hoy la ficha solo edita la fila de Plataforma y nadie puede corregir ni terminar una aprobada.
+**Lo agregué yo. No salió de sus respuestas y puede cambiarlo:**
+
+- **P3 ·** «Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que se prendió al aprobar un pedido. Hoy la ficha solo edita la fila de Plataforma: el módulo seguiría prendido después de tocar «Apagar», y una fecha mal puesta no se podría corregir.
+- **El correo de P4 sale también si lo apaga Plataforma.** Es el mismo aviso, y sin él nadie sabría por qué se cortó.
+
+Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 
 ## Qué leer ✓
 
@@ -129,7 +132,7 @@ Mandan las 13 parejas MS y las cinco listas compactas LC2-MS aprobadas ([diseño
 | `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con «Apagar» y «Cambiar la fecha» | Topes |
 | `MS-Mensajes` | Pedido aprobado y rechazado, por correo | Los otros seis avisos y WhatsApp |
 
-**Dos listas cambian su segunda columna,** porque mostraban el precio: en la organización va hasta cuándo y en el catálogo, cuántas la usan. Las dibujé en `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Necesitan la aprobación de Ezequiel.** Unas pocas frases de las otras cambian, y están en [diseño](diseno.md#frases-que-cambian).
+**Dos listas cambian su segunda columna,** porque mostraban el precio: en la organización va hasta cuándo y en el catálogo, cuántas la usan. Las dibujé en `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Aprobadas el 26/12.** Unas pocas frases de las otras cambian, y están en [diseño](diseno.md#frases-que-cambian).
 
 ## Contrato ✓
 
@@ -273,5 +276,4 @@ Con los dos hitos de siempre. **«Código listo»:** VP-01 a VP-14 en verde, las
 ## Requisitos previos
 
 - El trabajo 11 en `main`. Para el menú, además Carpetas. Para los canales, K1, Carpetas y la parte de la Base de IA que use cada uno.
-- La aprobación de Ezequiel de las dos listas nuevas. No frena el back.
 - Ningún proveedor real, plantilla de Meta ni gasto de IA.

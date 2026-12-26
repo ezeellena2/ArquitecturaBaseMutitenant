@@ -21,9 +21,11 @@ La primera entrega usa siete de las trece pantallas y no muestra nada que todav�
 | **Ficha de la organización** · `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con sus fechas, «Apagar» y «Cambiar la fecha» | La vista Topes |
 | **Avisos** · `MS-Mensajes` | Pedido aprobado y pedido rechazado, por correo | Los otros seis hechos y WhatsApp |
 
-**Dos tableros son nuevos y necesitan la aprobación de Ezequiel:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, cuántas organizaciones lo usan. La oferta tiene un solo casillero, porque en esta entrega ofrecer es dejar pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
+**Dos tableros son nuevos:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Aprobados por Ezequiel el 26/12/2026** en Genérico, para computadora y celular. Las otras tres marcas usan el mismo tablero y se controlan en la galería. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, cuántas organizaciones lo usan. La oferta tiene un solo casillero, porque en esta entrega ofrecer es dejar pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
 
 Están en `docs/design/estudio/MS-Entrega1/` del front, con 26 y 10 situaciones. En **Recorridos**, «Módulos · Entrega 1» las cruza en 15 pasos con Pedir, Pedidos y la ficha de la organización.
+
+**Los dos correos nuevos** (P4: se termina en una semana, y se terminó) se dibujan con la entrega 2, sobre el molde de `MS-Mensajes`.
 
 ## Qué se acepta en cada pantalla
 

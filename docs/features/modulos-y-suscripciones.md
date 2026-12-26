@@ -5,7 +5,7 @@
 | Entrega | Qué suma |
 | --- | --- |
 | 1 · Ver y pedir | La organización ve sus módulos y hasta cuándo, pide uno y sigue su pedido. Plataforma decide qué se ofrece, y aprueba o rechaza. Sin precio ni cobro |
-| 2 · Prueba, precios y topes | Probar gratis una vez, precio publicado y qué límite rige |
+| 2 · Prueba, precios y topes | Probar gratis una vez, precio publicado, qué límite rige, y un correo antes de que un módulo se termine |
 | 3 · WhatsApp apagado y de vuelta | El corte de emergencia frena todo. Al reactivar, una persona revisa lo que quedó esperando |
 | 4 · Mercado Pago | Suscribirse, cambiar la tarjeta y darse de baja. Con plata real, recién cuando Plataforma pueda facturar |
 | 5 · Exportar y borrar | Llevarse los datos de un módulo apagado. Hasta entonces no se borra nada |
@@ -113,11 +113,13 @@ Cada cambio requiere autorización, versión y motivo. Se conserva lo prometido 
 
 ### Qué avisos recibe la organización
 
-Los ejemplos aprobados cubren ocho hechos. Para cada persona se evalúan por separado el permiso, el destino y el canal. Volver a comprobarlos justo antes de entregar es de Notificaciones: hasta entonces se miran al encolar. Un correo ya aceptado se conserva aunque falte confirmar WhatsApp.
+Los ejemplos aprobados cubren ocho hechos. El 26/12 se sumaron dos, sobre un módulo que está por terminar o que terminó. Para cada persona se evalúan por separado el permiso, el destino y el canal. Volver a comprobarlos justo antes de entregar es de Notificaciones: hasta entonces se miran al encolar. Un correo ya aceptado se conserva aunque falte confirmar WhatsApp.
 
 | Hecho | Qué debe quedar claro | Canal previsto |
 | --- | --- | --- |
 | Resolución del pedido | Aprobar no autoriza un cobro. Al rechazar se comunica solo el motivo público | Correo y WhatsApp autorizado |
+| Un módulo está por terminar | Último día y cómo pedir para seguir. Sale una semana antes | Solo correo |
+| Un módulo terminó | Qué día, si llegó su fecha o si lo apagó Plataforma, y cómo pedirlo de nuevo | Solo correo |
 | Fin de prueba | Fecha y continuidad por otro acceso, por ejemplo una cortesía | Correo y WhatsApp autorizado |
 | Cobro rechazado | Cuota afectada y cómo regularizarla | Correo y WhatsApp autorizado |
 | Suspensión | Alcance y qué gestión sigue disponible | Correo y WhatsApp autorizado |

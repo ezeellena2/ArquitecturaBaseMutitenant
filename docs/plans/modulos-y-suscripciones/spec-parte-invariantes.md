@@ -105,7 +105,7 @@ Si se pierde RabbitMQ con vencimientos lejanos, vale el procedimiento común de 
 
 ## Avisos
 
-Diez hechos: los ocho aprobados el 16/12 y dos que propongo (P4). Cada uno se identifica una sola vez y se entrega por persona, canal y destino. Con esto Notificaciones puede tomarlos después sin repetir un envío: el dueño de cada efecto es uno solo, también con dos versiones conviviendo, al volver atrás o al quitar Automatizaciones.
+Diez hechos: los ocho aprobados el 16/12 y los dos que se sumaron el 26/12 (P4). Cada uno se identifica una sola vez y se entrega por persona, canal y destino. Con esto Notificaciones puede tomarlos después sin repetir un envío: el dueño de cada efecto es uno solo, también con dos versiones conviviendo, al volver atrás o al quitar Automatizaciones.
 
 | Hecho | Entrega | Qué lo identifica | Canales | Qué se comprueba antes de mandar |
 | --- | --- | --- | --- | --- |
