@@ -48,9 +48,9 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         await McpTestData.RejectedAsync(mcp, token, "forms_folders_assign_v1",
             new { target = Id(form), version = Version(first), folders = new[] { new { op = "remove", value = sales } } }, RequestErrors.ConcurrencyConflict.Code);
 
-        // La fila muestra tres carpetas, y su versión es la de las cuatro.
+        // La fila trae las cuatro, y no las tres que muestra la pantalla: sin todas, «dejalo solo en Ventas» quedaría a medias.
         var listed = Assert.Single(await RowsAsync("org_forms_v1", new { page = 1, pageSize = 10, folderId = root }));
-        Assert.Equal((3, 4, Version(second)),
+        Assert.Equal((4, 4, Version(second)),
             (listed.GetProperty("folders").GetArrayLength(), listed.GetProperty("folderCount").GetInt32(), FoldersVersion(listed)));
 
         var placed = await CallAsync("formcatalogs_folders_assign_v1", new { target = Id(catalog), version = FoldersVersion(catalog), folders = new[] { root } });

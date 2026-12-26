@@ -117,7 +117,7 @@ internal static class FormFolderTestData
     {
         await using var scope = factory.Services.CreateAsyncScope();
         using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-        await SaveAsync(scope.ServiceProvider, db => db.AddRange(entities));
+        await SaveAsync(scope.ServiceProvider, db => db.AddRangeAsync(entities, Ct));
     }
 
     /// <summary>Una carpeta con clave, que solo nace al usar una plantilla estándar.</summary>
@@ -138,7 +138,8 @@ internal static class FormFolderTestData
 
     /// <summary>
     /// Una plantilla publicada, con la clave de su carpeta si es estándar. La biblioteca es de toda la plataforma: si otra prueba ya la
-    /// publicó en esta base, es la misma. Van en la primera categoría, porque la propuesta de un documento mira solo las primeras veinte.
+    /// publicó en esta base, es la misma. Van en la primera categoría, porque la propuesta de un documento mira solo las primeras veinte: la que
+    /// otra prueba haya dejado ahí pasa al final.
     /// </summary>
     internal static async Task<Guid> PublishTemplateAsync(ApiFactory factory, Guid actorId, string name, string prefix, string? systemFolderKey = null)
     {
@@ -150,7 +151,8 @@ internal static class FormFolderTestData
             is { } published) return published.Id;
 
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var category = stored ?? FormTemplateCategory.Create(LibraryCategory, 1).Value;
+        var last = await library.Set<FormTemplateCategory>().MaxAsync(row => (int?)row.Position, Ct) ?? 0;
+        var category = stored ?? FormTemplateCategory.Create(LibraryCategory, last + 1).Value;
         var template = FormTemplate.Create(name, category.Id).Value;
         var draft = new FormTemplateDraft(name, null, prefix, "Enviar", FormAudience.Employees,
             [new FormTemplateQuestion(Guid.NewGuid(), FormQuestionType.ShortText, "Campo", false, MaxLength: 100)], [], [], [])
@@ -159,21 +161,26 @@ internal static class FormFolderTestData
         };
         Assert.True(template.SaveDraft(draft.ToPackage(), category.Id, null, nowUtc).IsSuccess);
         var version = template.Publish(null, "Prueba de carpetas", actorId, nowUtc).Value.VersionToAdd!;
-        await SaveAsync(services, db =>
+        await SaveAsync(services, async db =>
         {
-            if (stored is null) db.Add(category);
+            if (stored is null)
+            {
+                if (await db.Set<FormTemplateCategory>().OrderBy(row => row.Position).FirstOrDefaultAsync(Ct) is { } first) category.SwapPosition(first);
+                db.Add(category);
+            }
+
             db.AddRange(template, version);
             db.SecurityEvents.Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, actorId, "Preparar una plantilla de prueba", nowUtc));
         });
         return template.Id;
     }
 
-    private static async Task SaveAsync(IServiceProvider services, Action<ApplicationDbContext> write)
+    private static async Task SaveAsync(IServiceProvider services, Func<ApplicationDbContext, Task> write)
     {
-        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async _ =>
         {
-            write(services.GetRequiredService<ApplicationDbContext>());
-            return Task.FromResult(Result.Success());
+            await write(services.GetRequiredService<ApplicationDbContext>());
+            return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
     }
