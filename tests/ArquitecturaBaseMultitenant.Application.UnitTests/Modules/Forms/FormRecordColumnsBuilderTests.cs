@@ -710,8 +710,10 @@ public sealed class FormRecordColumnsBuilderTests
         public Task<IReadOnlyDictionary<Guid, Guid>> ListUserIdsByMemberIdAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyList<MemberPeriodRow>> ListByPeriodIdsAsync(IReadOnlyCollection<Guid> periodIds,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<MemberRow?>(new MemberRow(Guid.NewGuid(), userId, MemberStatus.Active, UserStatus.Active, "Ana"));
+            Task.FromResult<MemberRow?>(new MemberRow(Guid.NewGuid(), userId, MemberStatus.Active, UserStatus.Active, "Ana", Guid.CreateVersion7()));
 
         public Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }

@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -13,6 +14,13 @@ internal sealed class AssistantAudioCleanupWriter(IAssistantAudioRepository repo
 
     /// <summary>También la que quedó a medio transcribir: su cobro lo cierra la baja, con los demás que hayan quedado abiertos.</summary>
     internal Task RemoveAccountAsync(Guid owner, CancellationToken ct) => writer.RemoveOwnedAsync(owner, conversationId: null, ct);
+
+    /// <summary>Al salir de la organización la cuenta sigue existiendo: se cierra solo lo que interrumpió esta salida.</summary>
+    internal async Task RemoveMembershipAsync(Guid owner, Guid tenantId, CancellationToken ct)
+    {
+        foreach (var id in await writer.RemoveOwnedAsync(owner, conversationId: null, ct))
+            await writer.CompletePendingAsync(new(owner, Access.Business, tenantId), id, ct);
+    }
 
     internal async Task<int> RemoveUnboundAsync(Guid requestId, DateTime beforeUtc, CancellationToken ct)
     {

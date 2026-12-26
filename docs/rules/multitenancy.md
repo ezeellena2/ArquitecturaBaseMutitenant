@@ -22,15 +22,18 @@ flowchart TD
    - compartido: `IConsumerBusinessShared` (`ConsumerTenantId` es el espacio personal y `BusinessTenantId`, la organización), esquema `engagement` y `EnablePartiesRls`. Guarda una **copia** de lo que la otra parte necesita ver.
 4. **Entrar a una organización sin pedido** (Plataforma, consumidores y altas): `using (tenantScope.Enter(tenantId)) { … }`, después de autorizar y antes de abrir la conexión o el límite transaccional, porque `TenantContext` rechaza las dos cosas. En Plataforma, además, con motivo y con el `SecurityEvent` registrado antes (`PlatformActionGuard`). Un trabajo de fondo entra con `TenantJobRunner` ([trabajos-de-fondo](trabajos-de-fondo.md)).
 5. **Caché y locks:** `CacheKeys.Tenant(…)`, `PublicSite(…)`, `User(…)` y `Platform(…)` dan las claves `t:`, `s:`, `u:` y `p:`. `AdvisoryLockKeys.For(tenantId, recurso, id)` se toma dentro del límite; en un recurso compartido, lock de fila.
-
+### Período de membresía
+- Al entrar, `Member.Activate` genera un `PeriodId`. Una suspensión de la persona o de la organización conserva el período. Al quitar a la persona o dar de baja su cuenta, `Member.Remove` lo vacía. Si vuelve, conserva el miembro y la primera fecha de ingreso, pero recibe otro período. Quien nunca aceptó sigue sin período.
+- Guardá los datos privados de cada nueva función de una persona en una organización con el período vigente (`PeriodId` o `MembershipPeriodId`). El período queda en el servidor, fuera de la auditoría y la exportación personal. No otorga permisos. Antes de mostrar, ejecutar o entregar, revalidá los accesos y comprobá que el período siga activo en esa organización. Si falta o cambió, descartá el trabajo. Si está suspendido, no envíes avisos.
+- Para una cuenta usá `IMemberReader.FindByUserIdAsync`. Para varias, `ListByPeriodIdsAsync` recibe hasta 500 períodos por consulta y devuelve los activos y los suspendidos con su estado. La base operativa guarda el valor sin clave foránea a la central.
+- Antes de quitar al miembro, guardá el período para pasarlo en `MembershipEndContext` dentro de la misma transacción. Cada tabla que lo copia declara en `MembershipPeriodContractTests` su `IMembershipEndParticipant` registrado. Probá que limpie solo lo que corresponde a la salida. Las tablas del núcleo con período declaran su retención en `PersonalDataPurgeTests` y las de los módulos en `TableRetention.txt`.
+- **Despliegue inicial.** Una versión anterior puede activar sin período o dejarlo al quitar a alguien. Antes de la primera función que dependa de él, retirala y repetí el reparto de `MembershipPeriodBackfill` en todas las organizaciones. Recién entonces exigí que solo activos y suspendidos tengan período y que todos ellos lo tengan, en dos pasos (`NOT VALID` y `VALIDATE`, [migración](../guides/migracion.md)).
 ### Datos compartidos
 - Cada cambio de estado pasa por `PartyPolicy`. Desde `Domain`, el método de la entidad llama a `PartyPolicy.Require(entity, activeTenantKind, activeTenantId, Party.Consumer|Party.Business)` con lo que le pasa el servicio (`Deal.Transition`); desde Application, a `ActivePartyPolicy.Require`, que lo toma de `ITenantContext`.
 - La parte activa sale de la clase del acceso: nunca la declara quien llama. Una parte equivocada recibe 403 `Tenancy.Party.NotAllowed`, y un tercero, 404 antes de cambiar nada.
 - Una creación desde el sitio lleva `[PublicSite][Access(Consumer)][Idempotent]`: la contraparte sale del contexto público, nunca del cuerpo, y el interceptor conserva el espacio personal del token. La copia personal lleva `[NotAudited]` y `ReplaceConsumerCopy()`; su retención legal está en [Personal](../features/personal.md).
-
 ### Cuándo cambia algo
-- **Alcance con clase (`TenantKind`):** `Enter(tenantId)` deja la clase en `null`. Para escribir datos públicos o compartidos sin pedido, un scope nuevo usa `ITenantAccessInitializer.SetFromAccess(tenantId, TenantKind.Business)` o `ITenantScope.Enter(tenantId, kind)`, solo desde las clases que declara `TenantScopeUsageTests`.
-- Quien fija la clase la compara antes con la real de la organización, leída de la base. El actor de ejecución (`IExecutionActorScope.Enter`) también fija la organización y sigue la regla del paso 4.
+- `Enter(tenantId)` deja `TenantKind` en `null`. Para datos públicos o compartidos sin pedido, un alcance nuevo compara la clase con la de la base y usa `ITenantAccessInitializer.SetFromAccess(tenantId, TenantKind.Business)` o `ITenantScope.Enter(tenantId, kind)`. Solo pueden hacerlo las clases de `TenantScopeUsageTests`. El actor de ejecución (`IExecutionActorScope.Enter`) también fija la organización y sigue el paso 4.
 - **La conexión del contexto no se abre a mano:** `TenantConnectionInterceptor` fija `app.tenant_id` al abrirla, y una conexión abierta adentro de un alcance que sigue abierta afuera conservaría la organización de adentro. EF la abre en cada consulta y la transacción la retiene; `IdempotencyStore` usa una conexión propia.
 - **Trigger de columnas:** `prevent_tenant_change` recibe los nombres como literales sin comillas dobles (`'TenantId'`). Al corregir un helper de RLS, una migración nueva recrea los triggers ya instalados.
 - **Seed de Development:** los mismos datos globales que Production, sin membresías, espacios ni organizaciones; el E2E arma los suyos en otra base. Una persona nunca crea una organización: el alta es «Registrá tu empresa» (`BusinessSignupService`).
@@ -56,14 +59,12 @@ flowchart TD
 
 ## Copiá de
 - Dato privado: `Domain/Authorization/Role.cs`, `Domain/Invitations/Invitation.cs` y `Infrastructure/Persistence/Configurations/Tenant/InvitationConfiguration.cs`.
-- Datos público y compartido: `TestFeatures/Isolation/Poster.cs` y `Deal.cs` (la plantilla no trae módulos de negocio).
-- Sitio público: `Api/Tenancy/PublicSiteResolutionMiddleware.cs` y `Infrastructure/Persistence/Readers/PublicSiteReader.cs`.
+- Datos públicos y compartidos en `TestFeatures/Isolation/Poster.cs` y `Deal.cs`. Para el sitio público, `Api/Tenancy/PublicSiteResolutionMiddleware.cs` e `Infrastructure/Persistence/Readers/PublicSiteReader.cs`.
 
 ## Lo verifica
-- `DataClassificationTests` (E2): cada entidad tiene su clase, su esquema y su filtro.
-- `TenantScopeUsageTests` (E2): solo los declarados entran a un alcance, fijan su clase o abren la conexión del contexto.
-- `QueryFilterBypassTests` (E0): nadie quita los filtros de aislamiento fuera de las excepciones.
-- `AccessDeclarationTests` (E0): toda acción declara su acceso y las anónimas son una lista cerrada.
+- `MembershipPeriodContractTests` (N0) controla la exclusión de la API y la auditoría del miembro, la limpieza en origen y el participante registrado por cada tabla con copia. `PersonalDataPurgeTests` y `TableRetentionTests` controlan la declaración única de retención. `MembershipPeriodTests` y `MembershipPeriodMigrationTests` prueban las transiciones, el aislamiento y el reparto. Cada área prueba el alcance real de su limpieza y la revalidación al usar el período.
+- `DataClassificationTests` (E2) controla clase, esquema y filtro de cada entidad. `QueryFilterBypassTests` (E0) limita las excepciones al aislamiento.
+- `TenantScopeUsageTests` (E2) limita quién entra a un alcance, fija su clase o abre la conexión del contexto. `AccessDeclarationTests` (E0) controla el acceso declarado y la lista cerrada de acciones anónimas.
 - `TenantContextTests` (E0) y `TenantConnectionTests` (E0): entrar con la conexión o la transacción abiertas se rechaza, y la conexión siguiente lleva la organización del alcance.
 - `RouteIsolationMatrixTests` (E9): en toda ruta, lo ajeno da 404 igual que un identificador inventado, sin devolver ni cambiar nada. `TenantAvailabilityTests` (E10) y `TenantRevisionTests` (E10): el mantenimiento no se nota desde afuera, no gasta claves y una sesión de antes no guarda.
 

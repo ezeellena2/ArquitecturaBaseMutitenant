@@ -342,6 +342,8 @@ public sealed class CompanyServiceTests
             Task.FromResult<Guid?>(null);
         public Task<IReadOnlyDictionary<Guid, Guid>> ListUserIdsByMemberIdAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyList<MemberPeriodRow>> ListByPeriodIdsAsync(IReadOnlyCollection<Guid> periodIds,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult<MemberRow?>(null);
         public Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken) =>

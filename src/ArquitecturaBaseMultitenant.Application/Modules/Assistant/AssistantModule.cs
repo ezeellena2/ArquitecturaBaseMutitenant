@@ -66,6 +66,7 @@ public static class AssistantModule
         AddRetention(services);
         services.AddScoped<IAssistantDurableService, AssistantDurableService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant, AssistantMembershipEndParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
         services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
         services.AddScoped<IAssistantTurnQueueService, AssistantTurnQueueService>();

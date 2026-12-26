@@ -56,8 +56,9 @@ internal sealed class MembershipDeletionParticipant(IAccountDeletionCleanupRepos
             foreach (var assignment in await assignments.ListForMemberAsync(member.Id, ct))
                 assignments.Remove(assignment);
         }
+        var periodId = member.PeriodId;
         if (member.Remove(MemberRemovalReason.AccountDeleted).IsFailure)
             throw new InvalidOperationException("The account membership could not be removed.");
-        await access.NotifyEndedAsync(member, ct);
+        await access.NotifyEndedAsync(member, periodId, ct);
     }
 }

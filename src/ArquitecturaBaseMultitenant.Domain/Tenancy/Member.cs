@@ -28,6 +28,10 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
     public MemberStatus Status { get; private set; }
     public MemberRemovalReason? RemovalReason { get; private set; }
 
+    /// <summary>Identifica la pertenencia actual sin conceder permisos ni exponerla en la auditoría.</summary>
+    [NotAudited]
+    public Guid? PeriodId { get; private set; }
+
     public DateTime? JoinedAtUtc { get; private set; }
 
     /// <summary>
@@ -69,6 +73,8 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
 
         if (UserId is null) return MemberErrors.IdentityRequired;
 
+        // Una versión anterior pudo quitarlo y volverlo a invitar sin vaciar el período.
+        if (Status == MemberStatus.Invited || PeriodId is null) PeriodId = Guid.CreateVersion7();
         JoinedAtUtc ??= joinedAtUtc;
         Status = MemberStatus.Active;
         return Result.Success();
@@ -89,6 +95,7 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
     {
         if (Status == MemberStatus.Invited) return Result.Success();
         if (Status != MemberStatus.Removed) return MemberErrors.InvalidTransition;
+        PeriodId = null;
         Status = MemberStatus.Invited;
         RemovalReason = null;
         return Result.Success();
@@ -101,6 +108,7 @@ public sealed class Member : Entity, ITenantOwned, IAuditable, IVersioned
             return MemberErrors.InvalidTransition;
         }
 
+        PeriodId = null;
         Status = MemberStatus.Removed;
         RemovalReason = reason;
         // A quien tiene cuenta la nombra su cuenta: así, al borrarla, no queda nada de su contacto.

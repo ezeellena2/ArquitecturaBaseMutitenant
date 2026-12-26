@@ -12,6 +12,7 @@ clave foránea | tenant.WhatsAppChats -> identity.WhatsAppChannels | numero
 
 # Consultas: el tipo de Infrastructure que las arma y la tabla que le queda en la otra base.
 consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantPlatformKeyDailyQuotas | baja-de-cuenta
+consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantTurnWorks | fin-de-membresia
 consulta | AssistantUsageReader -> platform.AssistantBudgetMonths | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialCalls | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialOperations | gasto-total
@@ -89,7 +90,9 @@ función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> pl
 función | tenant.list_whatsapp_organizations_with_open_waits -> platform.TenantFeatures | descubrimiento
 
 # Transacciones que escriben en las dos bases, con cada tabla del lado que no manda: otra de ese lado es un cruce nuevo.
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantAttachments | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantAudios | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantConversations | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantDurableOperations | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantFileCleanups | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantOwnKeyDailyQuotas | aparente
@@ -108,7 +111,9 @@ transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsApp
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChats | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppFlowSessions | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppInboxAttention | aparente
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantAttachments | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantAudios | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantConversations | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantDurableOperations | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantFileCleanups | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantOwnKeyDailyQuotas | baja-de-cuenta
@@ -142,13 +147,45 @@ transacción | FormDocumentReadStateService.SaveSpreadsheetAsync -> engagement.W
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | FormTemplateUseService.UseAsync -> platform.FormTemplateUsages | usar-plantilla
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantAttachments | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantFileCleanups | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantOwnKeyDailyQuotas | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.StoredFileLinks | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantAttachments | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantFileCleanups | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantOwnKeyDailyQuotas | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.StoredFileLinks | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.WhatsAppChats | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantFileCleanups | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantOwnKeyDailyQuotas | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.StoredFileLinks | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.StoredFiles | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantFileCleanups | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantOwnKeyDailyQuotas | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.StoredFileLinks | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppMessages | acuse-de-envio
@@ -237,7 +274,11 @@ bloqueo | FormRecordCorrectionService.CorrectCoreAsync -> identity.AspNetUsers |
 bloqueo | FormRecordService.CaptureAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormRecordVoidService.VoidAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormTemplateUseService.UseAsync -> platform.FormTemplates | usar-plantilla
+bloqueo | InvitationRetentionService.PurgeExpiredAsync -> identity.AspNetUsers | fin-de-membresia
 bloqueo | OrganizationUserService.InviteAsync -> tenant.Roles | aparente
+bloqueo | OrganizationUserService.RemoveAsync -> identity.AspNetUsers | fin-de-membresia
+bloqueo | OrganizationUserService.RevokeCompanyInvitationAsync -> identity.AspNetUsers | fin-de-membresia
+bloqueo | OrganizationUserService.RevokeInvitationAsync -> identity.AspNetUsers | fin-de-membresia
 bloqueo | OrganizationUserService.UpdateAsync -> tenant.Roles | cambio-de-acceso
 bloqueo | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAppConversationLinks | autoria-por-chat
 bloqueo | WhatsAppFlowReplyLossService.ConsumeAsync -> identity.WhatsAppMessages | respuesta-perdida

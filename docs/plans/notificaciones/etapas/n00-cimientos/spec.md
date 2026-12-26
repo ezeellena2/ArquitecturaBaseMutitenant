@@ -18,7 +18,7 @@ Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usa
 
 | Pasa esto | Período |
 |---|---|
-| Entra por primera vez: crea la organización, se la aprueban o acepta una invitación | nace |
+| Entra por primera vez: crea la organización, se la aprueban si aún no era miembro o acepta una invitación | nace |
 | La suspenden y la reactivan | sigue el mismo |
 | La quitan o borra su cuenta | termina |
 | Vuelve, aunque sea con el mismo rol y la misma cuenta | nace otro |
@@ -46,7 +46,7 @@ Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 | `MemberRow.PeriodId` | el vigente de una persona. Lo devuelve `IMemberReader.FindByUserIdAsync` |
 | `IMemberReader.ListByPeriodIdsAsync` | de varios períodos a la vez, cuáles siguen abiertos: `MemberPeriodRow`, con período, miembro, cuenta y estado. El suspendido vuelve con su estado: conserva el período y no se le avisa. El que terminó no vuelve. Una sola consulta, hasta 500 por llamada. La usan Soporte, para avisar a quienes siguen un pedido, y N2 |
 | `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
-| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
+| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. La salida y la baja comparten la limpieza de conversaciones de `AssistantConversationRemover`. El aviso de fin incluye también `UserId` si se desvincula una cuenta (nulo al revocar una invitación) y el motivo de salida. En la baja de cuenta limpia solo el participante de baja, en la misma transacción. Se pide la liberación de archivos, se cierra la reserva de la grabación y se solicita detener el turno sin quitarle su fila de trabajo. La salida conserva los consumos y el cupo, sin purgar copias de otras personas. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
 
 Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con un período y ya no lo encuentra abierto no hace nada.
 
@@ -122,9 +122,9 @@ La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en
 
 **Cambio.** Agregado
 
-**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes. Repetir con quinientas conversaciones.
+**Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes. Repetir con quinientas conversaciones y al empezar una conversación a la vez que la salida.
 
-**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas.
+**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas. Una conversación que empieza durante la salida tampoco sobrevive.
 
 ## Cómo se cierra
 
