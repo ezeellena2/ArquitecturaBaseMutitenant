@@ -9,10 +9,4 @@ internal sealed class AssistantConversationResolver(IAssistantConversationReposi
 {
     internal async Task<IAssistantConversation?> FindAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct) =>
         access == Access.Platform ? await platform.GetByIdAsync(owner, id, version, ct) : await conversations.GetByIdAsync(owner, access, id, version, ct);
-
-    internal void Remove(IAssistantConversation row)
-    {
-        if (row is PlatformAssistantConversation global) platform.Remove(global);
-        else conversations.Remove((AssistantConversation)row);
-    }
 }

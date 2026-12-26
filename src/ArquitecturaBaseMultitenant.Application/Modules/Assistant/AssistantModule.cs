@@ -179,6 +179,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
         services.AddScoped<IQueuedMessageConsumer<DeleteReleasedAssistantFiles>>(provider => provider.GetRequiredService<IAssistantRetentionService>());
         services.AddScoped<AssistantConversationResolver>();
+        services.AddScoped<AssistantConversationRemover>();
         services.AddScoped<AssistantFileReleaseIssuer>();
         services.AddScoped<AssistantRetentionWriter>();
         services.AddScoped<AssistantAudioCleanupWriter>();

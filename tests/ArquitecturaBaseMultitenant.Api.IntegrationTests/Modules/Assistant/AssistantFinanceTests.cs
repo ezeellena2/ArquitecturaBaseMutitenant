@@ -304,7 +304,8 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
     /// <summary>
     /// Quien usó el Asistente por años tiene miles de consultas cerradas. Su baja las desvincula juntas, como lo haría el dominio con cada
     /// una, y sin una sola consulta de más: de a una, no entraría en el plazo del aviso y no se borraría nunca. La que quedó abierta se cierra
-    /// antes, y la fila técnica de cada una se borra. Lo de otra persona y lo de otra organización no se toca.
+    /// antes, y la fila técnica de cada una se borra. Sus grabaciones y sus archivos salen igual, todos juntos, y la grabación que quedó a medio
+    /// transcribir cierra antes su cobro. Lo de otra persona y lo de otra organización no se toca.
     /// </summary>
     [Theory]
     [InlineData(Access.Business)]
@@ -319,9 +320,14 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         AssistantFinancialBinding[] others = [access == Access.Business ? many with { UserId = few.UserId } : await PersonalAsync(),
             new(many.UserId, Access.Business, (await BusinessAsync()).ScopeTenantId)];
         Guid?[] scopes = [few.ScopeTenantId, many.ScopeTenantId, .. others.Select(other => other.ScopeTenantId)];
-        await UseAsync(few, closed: 1);
-        await UseAsync(many, closed: 6);
-        foreach (var other in others) await AdmitAndCompleteAsync(factory, other);
+        string[] gone = [.. await UseAsync(few, closed: 1), .. await UseAsync(many, closed: 6)];
+        List<string> stays = [];
+        foreach (var other in others)
+        {
+            await AdmitAndCompleteAsync(factory, other);
+            stays.AddRange(await AddContentAsync(other));
+        }
+
         Guid[] kept = [.. await Task.WhenAll(others.Select(AddWorkAsync))];
         Guid[] works = [await AddWorkAsync(few), await AddWorkAsync(many), await AddWorkAsync(many), .. kept];
         var before = await OperationsAsync(row => scopes.Contains(row.ScopeTenantId));
@@ -332,7 +338,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         var after = await OperationsAsync(row => ids.Contains(row.Id));
         var identity = Assert.Single(after.Where(row => IsOf(many, before[row.Key])).Select(row => row.Value.UserId).Distinct());
         Assert.NotEqual(many.UserId, identity);
-        Assert.Equal(8, before.Values.Count(row => IsOf(many, row)));
+        Assert.Equal(9, before.Values.Count(row => IsOf(many, row)));
         foreach (var (id, operation) in before.Where(row => !IsOf(few, row.Value)))
         {
             if (IsOf(many, operation))
@@ -348,6 +354,10 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         using var read = factory.Services.CreateScope();
         Assert.Equal(kept.Order(), (await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantTurnWork>().AsNoTracking()
             .Where(row => works.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(Ct)).Order());
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, gone);
+        Assert.All(stays, key => Assert.True(AssistantReleasedFiles.IsStored(factory.Services, key)));
+        foreach (var owner in new[] { few, many }) Assert.Equal(0, await RecordingsAsync(owner));
+        foreach (var other in others) Assert.Equal(other.Access == Access.Business ? 1 : 0, await RecordingsAsync(other));
 
         Task<AssistantFinancialBinding> OwnerAsync() => access == Access.Business ? BusinessAsync() : PersonalAsync();
 
@@ -364,15 +374,54 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
             return work.Id;
         }
 
-        // Con su consulta cortada a mitad de camino y una reserva que no llegó a usarse.
-        async Task UseAsync(AssistantFinancialBinding owner, int closed)
+        // Con su consulta cortada a mitad de camino, una reserva que no llegó a usarse y una grabación a medio transcribir.
+        async Task<string[]> UseAsync(AssistantFinancialBinding owner, int closed)
         {
-            for (var query = 0; query < closed; query++) await AdmitAndCompleteAsync(factory, owner);
+            List<string> files = [];
+            for (var query = 0; query < closed; query++)
+            {
+                await AdmitAndCompleteAsync(factory, owner);
+                files.AddRange(await AddContentAsync(owner));
+            }
+
+            var recording = (await ReserveAsync(factory, owner, Guid.CreateVersion7())).Value;
+            files.AddRange(await AddContentAsync(owner, recording.Id));
             var released = (await ReserveAsync(factory, owner, Guid.CreateVersion7())).Value;
             Assert.True((await CompleteAsync(factory, owner, released.Id, invoke: false)).IsSuccess);
             var open = (await ReserveAsync(factory, owner, Guid.CreateVersion7())).Value;
             Assert.True((await WriteAsync(factory, owner, async services =>
                 await Writer(services).BeginCallAsync(owner, open.Id, 1, false, Ct) is { IsFailure: true } refused ? refused.Error : Result.Success())).IsSuccess);
+            return [.. files];
+        }
+
+        // Una conversación con un archivo y, en una organización, una grabación: ya transcripta o, con su cobro reservado, a medio transcribir.
+        // Son de hoy: lo que queda no es algo vencido que otra prueba vaya a limpiar.
+        async Task<string[]> AddContentAsync(AssistantFinancialBinding owner, Guid? reservedId = null)
+        {
+            var createdAtUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var conversation = AssistantConversation.Create(owner.UserId!.Value, owner.Access, createdAtUtc);
+            List<string> keys = [await AssistantReleasedFiles.StoreAsync(factory.Services)];
+            List<object> rows = [conversation, AssistantAttachment.Create(conversation.Id, "planilla.pdf", "application/pdf", keys[0], 3, createdAtUtc)];
+            if (owner.Access == Access.Business)
+            {
+                keys.Add(await AssistantReleasedFiles.StoreAsync(factory.Services));
+                rows.AddRange(AssistantReleasedFiles.Recording(keys[1], owner.UserId.Value, createdAtUtc, reservedId is null ? conversation.Id : null, reservedId));
+            }
+
+            Assert.True((await WriteAsync(factory, owner, services =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().AddRange(rows);
+                return Task.FromResult(Result.Success());
+            })).IsSuccess);
+            return [.. keys];
+        }
+
+        async Task<int> RecordingsAsync(AssistantFinancialBinding owner)
+        {
+            using var scope = factory.Services.CreateScope();
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(owner.ScopeTenantId!.Value);
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantAudio>()
+                .CountAsync(row => row.OwnerUserId == owner.UserId, Ct);
         }
 
         async Task<int> DeleteAsync(AssistantFinancialBinding owner)

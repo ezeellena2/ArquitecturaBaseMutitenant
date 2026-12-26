@@ -13,22 +13,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantFileReleaseIssuer(IAssistantDurableRepository durable, IAssistantAttachmentRepository attachments,
     IMessageQueue queue, ITenantContext tenant, TimeProvider clock)
 {
-    internal async Task ReleaseConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct)
-    {
-        if (await StageConversationAsync(owner, access, conversationId, ct)) await RequestAsync(ct);
-    }
-
     internal async Task ReleaseAttachmentAsync(Guid owner, Access access, AssistantAttachmentRow row, uint version, CancellationToken ct)
     {
         await StageAttachmentAsync(owner, access, row, version, ct);
         await RequestAsync(ct);
     }
 
-    /// <summary>Los suelta sin pedir nada, para la limpieza del día: pide una sola vez, cuando terminó con toda la organización.</summary>
+    /// <summary>Los suelta sin pedir nada, y dice si había. La limpieza del día suelta los de muchas y hace un solo pedido por vuelta.</summary>
     internal Task<bool> StageConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) =>
         durable.StageFileCleanupAsync(owner, access, conversationId, clock.GetUtcNow().UtcDateTime, ct);
 
-    /// <inheritdoc cref="StageConversationAsync"/>
+    /// <summary>Suelta uno sin pedir nada: el pedido también es de quien lo borra.</summary>
     internal Task StageAttachmentAsync(Guid owner, Access access, AssistantAttachmentRow row, uint version, CancellationToken ct) =>
         attachments.RemoveAsync(owner, access, row, version, clock.GetUtcNow().UtcDateTime, ct);
 

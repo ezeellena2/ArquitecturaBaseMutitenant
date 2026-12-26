@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -22,6 +24,25 @@ internal static class AssistantReleasedFiles
         await services.GetRequiredService<IFileStoreMaintenance>().ConfirmAsync(stored.StorageKey, "assistant", Ct);
         Assert.True(IsStored(services, stored.StorageKey));
         return stored.StorageKey;
+    }
+
+    /// <summary>
+    /// Una grabación con su archivo: transcripta y nombrada en esa conversación o, sin ella, a medio transcribir y con ese cobro reservado.
+    /// </summary>
+    internal static object[] Recording(string storageKey, Guid owner, DateTime createdAtUtc, Guid? conversationId, Guid? operationId = null)
+    {
+        var file = StoredFile.Create(new StoredFileData(AssistantAudio.FileUse, storageKey, null, "audio.webm", "audio/webm", 3, new string('a', 64),
+            null, null), createdAtUtc);
+        var audio = AssistantAudio.Create(operationId ?? Guid.CreateVersion7(), Guid.CreateVersion7(), owner, file.Id, "fixture", createdAtUtc,
+            createdAtUtc.AddMinutes(5));
+        if (conversationId is { } conversation)
+        {
+            audio.Begin(createdAtUtc);
+            audio.Finish("Hola");
+            audio.Bind(conversation);
+        }
+
+        return [file, audio];
     }
 
     internal static bool IsStored(IServiceProvider services, string storageKey) =>
