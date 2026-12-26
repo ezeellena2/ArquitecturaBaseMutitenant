@@ -10,11 +10,11 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 2. **Fichas:** [Organizaciones](../../features/organizaciones.md), [Sitio público](../../features/sitio-publico.md) y, en el front, [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md).
 3. **Reglas:** [multitenancy](../../rules/multitenancy.md), [archivos](../../rules/archivos.md), [caché](../../rules/cache.md), [concurrencia](../../rules/concurrencia.md), [auditoría](../../rules/auditoria.md), [permisos](../../rules/permisos.md) y [migración](../../guides/migracion.md#convivencia-de-versiones).
 4. **IA:** [cómo declara un área lo suyo](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md), de Base de IA.
-5. **Referencia de producto:** la marca por empresa de ArquitecturaBase (`docs/design/marca-por-empresa.md` de su front). Allá cada instalación es de **una** empresa: se toma la idea y no el modelo.
+5. **Referencia de producto:** la marca por empresa de ArquitecturaBase (`docs/design/marca-por-empresa.md` de su front). Allá cada instalación es de **una** empresa: se toma la idea, no el modelo.
 
 ## Qué hay hoy
 
-- **Las cuatro marcas** (Genérico, Nexobyte, Tower Travel y Del Sud) son muestras fijas en el código del front. Cualquiera las cambia con los círculos de la barra de arriba, solo para él y en esa pestaña. No son de ninguna organización.
+- **Las cuatro marcas** (Genérico, Nexobyte, Tower Travel y Del Sud) son muestras fijas en el código del front. Cualquiera las cambia con los círculos de la barra de arriba, solo para él y en esa pestaña.
 - **El logo** se sube en Página pública, con «Administrar la página pública». Se guarda como bytes en esa tabla, fuera de la pieza común de archivos. Sale también en los PDF y en los correos de reglas, pero solo si la página está publicada.
 - **La letra** es una sola, Inter.
 
@@ -30,11 +30,11 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 | Propongo | Para confirmar |
 |---|---|
-| **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono más oscuro o más claro donde hace falta y lo dice | con la lámina 2 |
+| **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono más oscuro o más claro donde hace falta y lo dice | aprobado el 26/12 con la lámina 2 |
 | **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, para demostraciones, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | sí |
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
-| Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase, que ya usan clientes que van a pasar, más la que pidió uno | con la lámina 1 |
+| Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase, que ya usan clientes que van a pasar, más la que pidió uno | aprobado el 26/12 con la lámina 1 |
 | Viene incluida para todas las organizaciones. No es un módulo ni se cobra | no hace falta |
 
 ## Qué se puede cambiar y qué no
@@ -88,7 +88,7 @@ En **Administración › Marca**, entre Configuración y Página pública. Tiene
 
 ### Que siempre se lea bien
 
-La app nunca queda ilegible y nunca deja a la persona sin salida. En una frase: **lo que elegís se respeta donde se puede leer, y donde no, se usa el mismo tono más oscuro o más claro.** El detalle, los mínimos y las pruebas están en [Colores](spec-parte-colores.md).
+**Lo que elegís se respeta donde se puede leer, y donde no, se usa el mismo tono más oscuro o más claro.** El detalle, los mínimos y las pruebas están en [Colores](spec-parte-colores.md).
 
 > Amarillo `#FFD400`: los botones quedan amarillos, con letra oscura. Los enlaces van en `#7D6800`, el mismo tono más oscuro, porque amarillo sobre blanco no se lee. El editor lo dice al lado del color y ofrece otra forma de usarlo.
 
@@ -108,7 +108,7 @@ La segunda entrega suma el logo y el ícono en la app. La tercera lleva la marca
 
 ### Colores por pieza (cuarta entrega)
 
-La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una en «Automático» o «Propio». Va última porque la regla de colores resuelve sola la mayoría de las marcas. Acá sí se revisa antes de guardar, como dice la 294: si la persona elige el texto **y** el fondo y no se leen, el campo lo marca y ofrece «Usar el más parecido que se lee».
+La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una en «Automático» o «Propio». Va última porque la regla de colores resuelve sola la mayoría de las marcas. Acá sí se revisa antes de guardar: si la persona elige el texto **y** el fondo y no se leen, el campo lo marca y ofrece «Usar el más parecido que se lee».
 
 ## Quién puede
 
@@ -120,14 +120,14 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 | Cambiar colores, letra, logo e ícono | «Cambiar la configuración» (`settings.manage`) |
 | Publicar la página y sus datos | «Administrar la página pública» (`publicpage.manage`), como hoy |
 
-- **Quién pierde algo.** En la segunda entrega, quien tiene «Administrar la página pública» y no «Cambiar la configuración» deja de poder cambiar el logo. Es a propósito: desde ahí cambia también el menú de todos, los PDF y los correos. La pantalla se lo explica.
+- **Quién pierde algo.** En la segunda entrega, quien tiene «Administrar la página pública» y no «Cambiar la configuración» deja de poder cambiar el logo. Es a propósito: ese logo cambia también el menú de todos, los PDF y los correos. La pantalla lo explica.
 - **Quién gana algo.** Quien tiene «Cambiar la configuración» y no «Administrar la página pública» pasa a cambiar el logo de una página ya publicada y, desde la tercera, sus colores. También un programa conectado que ya tenga ese permiso.
 - **No se crea un permiso nuevo:** la 293 toma la ME8 de ArquitecturaBase, que ya lo descartó.
 - **Plataforma no ve ni toca** la marca de una organización. Ante algo ofensivo bloquea la página, que frena todo lo que sale hacia afuera, o la suspende.
 
 ## Pantallas ✓
 
-**Sin aprobar.** Son siete pares del Estudio, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Ezequiel aprobó el 26/12/2026 los cinco pares de la primera entrega:** MO1 a MO4 y MO7. MO5 y MO6 se aprueban antes de la suya. Son siete pares del Estudio, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 | Tablero | Qué muestra | Entrega |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ El detalle, con archivos, dependencias y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Espera |
 |---|---|---|
-| **1 · Colores y letra** | el editor, la vista previa, volver atrás y las consultas y cambios por chat | tableros aprobados y Carpetas en `main`. Lo del chat, la Base de IA |
+| **1 · Colores y letra** | el editor, la vista previa, volver atrás y las consultas y cambios por chat | Carpetas en `main`. Lo del chat, la Base de IA |
 | **2 · Logo e ícono** | subirlos y verlos en el menú, «Más», la pestaña y donde hoy sale el logo | la 1 |
 | **3 · Hacia afuera** | página pública, correos, PDF y logo de Plataforma | la 2 |
 | **4 · Colores por pieza** | la 294 completa | la 1. Conviene después de usar la 1 con marcas reales |
@@ -277,7 +277,7 @@ Técnicas, sin preguntar:
 
 - **La regla vive en los dos repos** y se compara con el mismo archivo de casos. En el front, para que la vista previa sea instantánea. En el back, para avisar por chat y MCP.
 - **`--marca` no pasa a ser el color elegido.** Es el tono que se lee. El elegido va en `--marca-boton`, que solo usan los botones principales. Así no hay que rehacer los 48 archivos que hoy usan `--marca`.
-- **La marca viaja en `/api/me`,** que ya se pide al entrar y al cambiar de organización. Hasta que llega se ve la pantalla de inicio de siempre, sin marca, y no hace falta guardar nada en el navegador.
+- **La marca viaja en `/api/me`,** que ya se pide al entrar y al cambiar de organización. Hasta que llega se ve la pantalla de inicio de siempre, y no hace falta guardar nada en el navegador.
 - **Con sesión, la muestra elegida en el ingreso no se aplica.** Hoy queda pegada en toda la pestaña.
 
 ## Fuera de esta etapa
@@ -293,4 +293,4 @@ Dominio propio, instalar la app con ícono propio, modo oscuro, marca por empres
 
 ## Requisitos previos
 
-Tableros aprobados por Ezequiel, K1 y Carpetas en `main`, y el aviso del coordinador. El back de la primera entrega puede empezar sin los tableros. **No espera la etapa 10, ni Módulos, ni ningún proveedor.**
+K1 y Carpetas en `main`, y el aviso del coordinador. **No espera la etapa 10, ni Módulos, ni ningún proveedor.**
