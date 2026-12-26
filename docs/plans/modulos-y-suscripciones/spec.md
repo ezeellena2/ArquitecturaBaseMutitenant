@@ -91,7 +91,7 @@ La 1 no se rehace con las que siguen. El derecho ya admite una fila por vía. La
 | E10 y RabbitMQ en la nube | No espera | La entrega 1 no suma mensajes. Las diez familias ya andan en local |
 | **Trabajo 11 en `main`** | **Espera** | Cambia los mismos dos archivos: `PlatformFeatureWriter.cs` e `IModuleActivationObserver.cs` |
 | **Carpetas y K1 en `main`** | **Espera el menú y los canales** | Tocan el marco del front y los archivos del catálogo |
-| **Base de IA en `main`** | **Espera solo registrar los canales** | El resto se programa sin ella |
+| **Base de IA, por partes** | **Esperan solo los canales** | Preguntar, con su E1a. WhatsApp, con E2. Pedir con un botón, con E3. La página y Plataforma no la esperan |
 | **Mercado Pago** | **Espera la entrega 4** | Cuenta de prueba, claves que carga Ezequiel y dirección pública (KAN-789) |
 | **Cobrar de verdad** | **Espera la factura de Plataforma** | KAN-802. Todo lo demás se termina y se prueba sin eso |
 
@@ -309,7 +309,7 @@ Consultas: `org_modules`, `platform_modules`, `platform_module_requests` y `plat
 |---|---|
 | Trabajo 11 en `main` | `OnModuleChangedAsync(tenantId, featureKey, enabled, expiresAtUtc, ct)` se llama en cada escritura y `OnModuleActivatedAsync`, solo al pasar de apagado a prendido |
 | Otra migración entró antes | La de este desarrollo se genera de nuevo encima |
-| Base de IA en `main` | `ConfirmIn`, `Exposure`, `Routes` y `Screen` existen con esos nombres |
+| La parte de la Base de IA que se use | `ConfirmIn`, `Exposure`, `Routes` y `Screen` existen con esos nombres |
 | No hay versión desplegada | Los valores nuevos se escriben en el mismo corte |
 
 ## Decisiones tomadas
@@ -335,6 +335,6 @@ Con los dos hitos de siempre. **«Código listo»:** VP-01 a VP-13 en verde, las
 
 ## Requisitos previos
 
-- El trabajo 11 en `main`. Para el menú y los canales, además Carpetas, K1 y la Base de IA.
+- El trabajo 11 en `main`. Para el menú, además Carpetas. Para los canales, K1, Carpetas y la parte de la Base de IA que use cada uno.
 - La aprobación de Ezequiel de las dos listas nuevas. No frena el back.
 - Ningún proveedor real, plantilla de Meta ni gasto de IA.

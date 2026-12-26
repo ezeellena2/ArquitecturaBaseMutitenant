@@ -46,7 +46,17 @@ El contrato, los datos y los casos VP-01 a VP-13 están en la [spec](spec.md#con
 | B5 · R · Bandeja y decisión | `PlatformModuleRequestService.cs`, `PlatformModuleRequestDecisionService.cs` con `ModuleRequestDecisionWriter.cs`, y su controller. Aprobar entra con `PlatformActionGuard` y `platform.modules.manage`, y escribe por B2. `PlatformTenantStateWriter` cancela los pendientes al cerrar. Eventos `ModuleOfferChanged` y `ModuleRequestDecided`, que la organización ve sin motivo interno ni operador | `PlatformRecoveryService.cs`, `PlatformRecoveryDecisionService.cs` y `AccountRecoveryReader.cs` | VP-02, VP-05, VP-07 y VP-08. Los conteos coinciden con la lista bajo los mismos filtros. `GrowingTablePagingTests` y `SortMapTests` | B2, B4 |
 | B6 · R · La ficha con todas las vías | `PlatformFeatureListBuilder.cs`, `PlatformFeatureResponse.cs`, `UpdatePlatformFeatureRequest.cs` y la rama de «Apagar» en `PlatformFeatureWriter.cs`: termina la aprobada y, si por datos viejos hubiera más de una de Plataforma, todas. Corrige `modulos-habilitados.md` y `plataforma-organizaciones.md`, que dicen que el PUT toca una sola fila | `PlatformFeatureAdministrationTests.cs` | VP-03 y VP-04. Con el cliente anterior, los campos de siempre valen lo mismo | B2 |
 | B7 · R · Correo, campana y pendientes | `AccountNotice.ModuleRequestDecided` con sus plantillas es y en, `ModuleRequestNotifier.cs`, una lista por permiso en `IMemberNoticeReader`, `ModuleRequestNotificationSource.cs` y un tema nuevo al final de `LiveNoticeKind` | `PlatformTenantNotifier.cs`, `MemberDirectoryReader.Notices.cs` y `OrganizationPendingNotificationSource.cs` | VP-12 y `EmailTemplateTests`. Suena solo para quien puede resolver. Con 500 administradores, una consulta y un alta | B5 |
-| B8 · R · Canales | `OrganizationModuleReadSource.cs`, `PlatformModuleReadSource.cs`, `ModuleActionSource.cs`, `PlatformModuleActionSource.cs`, `ModuleScreenSource.cs`, el escritor de la Api para WhatsApp, los dos artículos de ayuda, `CapabilityCoverage/modules.tsv`, las preguntas y el ejemplo de MCP en la ficha | `RoleReadSource.cs`, `PlatformOrganizationReadSource.cs`, `OrganizationUserActionSource.cs` y `OrganizationUserMcpWriter.cs` | VP-10 y VP-11. `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests`. Llamar por su nombre lo excluido no hace nada | B5, B6 y Base de IA en `main` |
+| B8 · R · Canales | **Consultas:** `OrganizationModuleReadSource.cs`, `PlatformModuleReadSource.cs`, `ModuleScreenSource.cs`, los dos artículos de ayuda y el ejemplo de MCP en la ficha. **Acciones:** `ModuleActionSource.cs`, `PlatformModuleActionSource.cs` y `ModuleActionWriter.cs` en la Api, para el botón de WhatsApp. Y `CapabilityCoverage/modules.tsv` con las trece preguntas | `RoleReadSource.cs`, `PlatformOrganizationReadSource.cs`, `OrganizationUserActionSource.cs` y `OrganizationUserMcpWriter.cs` | VP-10 y VP-11. `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests`. Llamar por su nombre lo excluido no hace nada | B5, B6 y la tabla de abajo |
+
+**Cuándo anda cada canal.** La Base de IA entra en partes, y B8 se suma a cada una. La página, el correo y Plataforma no esperan ninguna.
+
+| Qué se puede hacer | Con qué de la Base de IA |
+|---|---|
+| Preguntar en el Asistente, con el ícono y por MCP | E1a |
+| Las preguntas automáticas y el archivo de exclusiones | E1b |
+| Preguntar por WhatsApp del empleado | E2, sin tocar nada de Módulos |
+| Pedir un módulo con un botón, en la app y después por WhatsApp | E3. Se ofrece recién cuando pase su calificación con un modelo real, que lleva el visto bueno de Ezequiel |
+| Preparar un cambio en Plataforma | E4 |
 
 **Si llega mil veces.** El pedido no hace nada pesado: una fila con clave única y sin correo. El correo sale una vez, al decidir. La bandeja pagina. Ninguna tarea agrega una consulta periódica ni un mensaje nuevo a RabbitMQ.
 
@@ -60,7 +70,7 @@ El contrato, los datos y los casos VP-01 a VP-13 están en la [spec](spec.md#con
 | F4 · Catálogo | `CatalogPage.tsx`, «Cambiar oferta» con motivo y la sección «Módulos» en Gestión, con Catálogo y Pedidos | `RecoveriesPage.tsx` y `ReasonDialog.tsx` | Motivo, segundo factor, 409 con lo escrito a la vista, y solo lectura | F1 y Carpetas en `main` |
 | F5 · R · Pedidos | `RequestsPage.tsx` y sus dos diálogos. Un tercer grupo en `PlatformToResolve.tsx` y el texto de la campana | `areas/platform/recoveries/` | Filtros al volver, decisión ajena, organización suspendida y cerrada, y la fecha de fin | F4 |
 | F6 · R · La ficha | `OrganizationModulesTab.tsx`: las vías con sus fechas y «Apagar» con las dos versiones | Lo que ya hace esa pestaña | VP-04 desde la pantalla. Lo que aporta cada módulo a su fila sigue igual | F1, B6 |
-| F7 · Ícono y contexto | Un renglón de `useAssistantContext` en las tres páginas | La guía de Base de IA | La pregunta 3, con el detalle abierto y cerrado | F2, F5 y Base de IA en `main` |
+| F7 · Qué está mirando | El ícono sale solo. Módulos y Pedidos dicen además qué registro está abierto, con `useAssistantContext`, porque se abre en un panel y no está en la dirección | La guía de Base de IA | La pregunta 3, con el detalle abierto y cerrado | F2, F5 y E1a de Base de IA |
 
 ### Quién responde por cada caso
 
@@ -84,7 +94,7 @@ El contrato, los datos y los casos VP-01 a VP-13 están en la [spec](spec.md#con
 
 **Contrato y back.**
 
-> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec y su parte de canales. El derecho lo escribe una sola pieza, bajo el bloqueo por organización y módulo que ya existe. Nada escribe en tablas de un módulo dentro del guardado de Plataforma. No sumes precio, prueba, suscripción ni borrado. B8 arranca cuando la Base de IA esté en `main`: usá su declaración y no edites sus archivos centrales. Avisá cuando el contrato se pueda tomar.
+> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec y su parte de canales. El derecho lo escribe una sola pieza, bajo el bloqueo por organización y módulo que ya existe. Nada escribe en tablas de un módulo dentro del guardado de Plataforma. No sumes precio, prueba, suscripción ni borrado. B8 va por partes, según la tabla de canales: usá la declaración de la Base de IA y no edites sus archivos centrales. Avisá cuando el contrato se pueda tomar.
 
 **Front.**
 

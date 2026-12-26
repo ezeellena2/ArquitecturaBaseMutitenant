@@ -10,6 +10,8 @@
 - **Plataforma** es el Asistente de quien opera el servicio.
 - **Si el canal está apagado, no contesta.** Sin el módulo WhatsApp no hay WhatsApp. Sin Asistente no hay chat ni WhatsApp que consulte. Sin Integraciones no hay MCP. **La página y el correo andan siempre.** Por eso WhatsApp se pide desde la página o el Asistente, y el Asistente, desde la página.
 
+**Cuándo anda cada uno.** La página, el correo y Plataforma, con la entrega 1. Los demás se suman a medida que entra la Base de IA: primero preguntar en el Asistente y por MCP, después por WhatsApp, y al final pedir con un botón ([tabla](plan.md#back)). Hasta entonces, el Asistente explica cómo se pide y da el enlace.
+
 ## Entrega 1
 
 | Operación | Quién | Pantalla | Asistente | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
@@ -78,8 +80,8 @@ Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando 
 
 **`modules.request@1`.** Un campo, el módulo, elegido entre los que esa organización puede pedir ahora.
 
-- Va con botón porque no quita, no da permisos, no mueve plata y se puede cancelar. Lo aprueba otra persona.
-- La tarjeta muestra módulo, organización y «Sin cargo». Botón «Pedir». Al terminar: «Pedido enviado. Te avisamos por correo.»
+- Va con botón porque no quita, no da permisos, no mueve plata y se puede cancelar. Lo aprueba otra persona. Solo el botón confirma: un «sí» escrito o hablado no pide nada.
+- La tarjeta muestra módulo, organización y «No tiene cargo. Plataforma lo revisa y te contesta por correo.» Botón «Pedir». Al terminar: «Pedí Formularios. Te avisamos por correo.»
 - Si al confirmar ya hay otro pedido, se dejó de ofrecer o cambió el permiso, no guarda y dice qué pasó.
 - Repetir el botón no crea dos: usa la misma clave y el servicio deja su recibo en el guardado.
 
