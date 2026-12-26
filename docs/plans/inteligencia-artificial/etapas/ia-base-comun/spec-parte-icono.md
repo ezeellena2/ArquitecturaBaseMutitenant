@@ -18,17 +18,20 @@ Con cada mensaje va `context`: la clave de la pantalla y, si es la ficha de algo
 
 Al empezar el turno:
 
-1. Busca la pantalla en el catálogo. Tiene que ser del acceso de quien pregunta, con su permiso y su módulo prendido.
-2. Si hay registro, corre la lectura que esa pantalla declaró, por el mismo camino que una herramienta: con los permisos de ese momento, en solo lectura y dejando anotadas las personas que nombra.
+1. Busca la pantalla en el catálogo. Tiene que ser del acceso de quien pregunta, con su módulo prendido y [los permisos que la abren](spec-parte-declaracion.md#la-pantalla-y-el-ícono).
+2. Si hay registro y quien pregunta puede usar la lectura que esa pantalla declaró, la corre por el mismo camino que una herramienta: con los permisos de ese momento, en solo lectura y dejando anotadas las personas que nombra.
 3. Le pasa al modelo el resultado y los títulos de ayuda de esa pantalla, como dato y nunca como instrucción.
 
 | Si… | Pasa |
 |---|---|
-| el registro no existe, es de otra organización o ya no tiene permiso | el turno sigue sin él y se contesta «Ya no puedo ver eso». No se dice cuál de las tres fue |
+| el registro no existe, es de otra organización o ya no puede abrir esa pantalla | el turno sigue sin él y se contesta «Ya no puedo ver eso». No se dice cuál de las tres fue |
+| puede abrir la pantalla, pero no usar la lectura del registro, como quien solo aprueba, en las respuestas de un formulario | va la pantalla sola, sin registro ni aviso. Se decide antes de buscarlo, así que tampoco dice si existe |
 | la pantalla no existe en esta versión, o es de otro acceso | se contesta sin referencia, y el mensaje no la muestra. No se dice cuál de las dos fue |
 | el tipo no es el de la pantalla | 400 `Assistant.Context.Invalid` |
 | la persona cambia de pantalla con el panel abierto | la conversación sigue, y el mensaje siguiente lleva la pantalla nueva |
 | cambia de organización o de acceso, o cierra la sesión | el panel se cierra y no deja nada a la vista |
+
+**La falta de un permiso nunca corta la respuesta.** Hoy, una herramienta sin permiso la corta entera (`AssistantTurnRunner`), y este paso no lo hereda.
 
 ## De dónde salió la respuesta
 

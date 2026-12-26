@@ -99,3 +99,11 @@
 **Prueba.** Retirar el Asistente, WhatsApp e Integraciones, de a uno, siguiendo su guía.
 
 **Resultado exigido.** Todo compila y arranca. Sin el Asistente no hay ícono. Sin WhatsApp no queda ningún mensaje de cola sin quien lo reciba. Sin Integraciones no se ofrece conectar por MCP.
+
+### IA-13 · Una pantalla que se abre con uno u otro permiso
+
+**Cambio.** Agregado
+
+**Prueba.** Desde las respuestas del mismo formulario, preguntar «¿cuántas hay?» con alguien que las ve y con alguien que solo aprueba. Repetirlo con el segundo, mandando el identificador de un formulario que no existe.
+
+**Resultado exigido.** A quien las ve le contesta sobre ese formulario, sin preguntarle cuál. A quien solo aprueba le contesta sin ese dato: ni se corta ni dice «Ya no puedo ver eso». Con el que no existe, recibe lo mismo.

@@ -172,7 +172,9 @@ internal sealed class RoleScreenSource : IAssistantScreenSource
 ```
 
 - Es el único lugar del back, además de `ReturnUrls.cs`, donde se escribe una dirección del front: E1a lo suma a [la regla](../../../../rules/api-http.md) y a su prueba.
+- **Los permisos son los que abren la pantalla en el front.** Si hacen falta todos, van en `Permissions`; si alcanza con uno, en `AnyOfPermissions`, como en una lectura. A las respuestas de un formulario entra quien las ve, quien las carga y quien aprueba: a quien quede fuera de esa lista, el ícono le contesta sin saber dónde está.
 - `Record` nombra una lectura que ya existe. El servidor la vuelve a correr con los permisos de ese momento: por eso alcanza con mandar el tipo y el identificador. La lectura no puede pedir otro dato obligatorio; la página y el tamaño los completa el servidor.
+- **No todos los que abren la pantalla pueden usar esa lectura.** A quien no puede le va [la pantalla sin registro](spec-parte-icono.md#cómo-lo-relee-el-servidor). Elegí la que pueda usar más gente: las respuestas se releen con `org_form_record_columns`, que pide «Ver respuestas», y no con `org_form`, que pide «Ver formularios».
 - **Una dirección que usan dos accesos** (`/cuenta`, `/avisos`) se declara una vez por cada uno. Si dos coinciden, gana la escrita entera: `/org/roles/nuevo` antes que `/org/roles/{id}`.
 - **Si hay algo que la IA todavía no hace,** la pantalla igual se declara. Con eso contesta «Eso todavía no lo hago yo. Se hace en Empresas», con el enlace, en vez de decir que no existe.
 - `HelpTopics` son los artículos que explican esa pantalla.
@@ -232,6 +234,7 @@ Es una fila de la condición con que se cierra cualquier desarrollo. **Casi todo
 - si un campo trae texto de alguien de afuera y no lleva `ExternalText`;
 - si falta anotar a una persona que la respuesta nombra;
 - si algo de cada persona se declaró como de la organización: por MCP lo vería cualquier credencial;
+- si los permisos de una pantalla no son los que la abren en el front;
 - si las diez respuestas son las que espera una persona.
 
 La calificación con el modelo real es aparte, porque gasta. Lo autorizado el 26/12 cubre las 35 acciones de esta base: las de cada área nueva se piden con su costo.
