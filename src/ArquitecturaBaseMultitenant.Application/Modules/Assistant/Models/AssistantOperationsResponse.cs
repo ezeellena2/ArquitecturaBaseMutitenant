@@ -27,4 +27,31 @@ public sealed record AssistantOperationsResponse
     public int UploadQueueLimit { get; init; } = 8;
     public int UploadQueuePerOrganization { get; init; } = 2;
     public int UploadBodyTimeoutSeconds { get; init; } = 120;
+
+    /// <summary>Proyecta una política vigente con su estado de clave y respaldo de arranque desde una única regla compartida.</summary>
+    public static AssistantOperationsResponse Project(uint version, AssistantOperationPolicy policy, bool hasStoredPolicy,
+        bool hasStoredSpeechKey, string? maskedSpeechKeySuffix, bool hasSpeechKeyOverride, string? startupSpeechKey,
+        bool isSpeechKeyUnreadable = false)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var fallback = !hasSpeechKeyOverride && !string.IsNullOrWhiteSpace(startupSpeechKey);
+        return new AssistantOperationsResponse
+        {
+            Version = version,
+            AuthoringModelId = policy.AuthoringModelId,
+            ChannelModelId = policy.ChannelModelId,
+            HasStoredPolicy = hasStoredPolicy,
+            DocumentModelId = policy.DocumentModelId,
+            SpeechModel = policy.SpeechModel,
+            TurnTimeoutSeconds = policy.TurnTimeoutSeconds,
+            ProviderTimeoutSeconds = policy.ProviderTimeoutSeconds,
+            UploadConcurrencyLimit = policy.UploadConcurrencyLimit,
+            UploadQueueLimit = policy.UploadQueueLimit,
+            UploadQueuePerOrganization = policy.UploadQueuePerOrganization,
+            UploadBodyTimeoutSeconds = policy.UploadBodyTimeoutSeconds,
+            HasSpeechKey = hasStoredSpeechKey || fallback,
+            MaskedSpeechKeySuffix = fallback ? startupSpeechKey![^Math.Min(4, startupSpeechKey!.Length)..] : maskedSpeechKeySuffix,
+            IsSpeechKeyUnreadable = isSpeechKeyUnreadable,
+        };
+    }
 }

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
+/// <summary>Lee la política operativa y la clave de transcripción vigentes del Asistente con respaldo en configuración de arranque.</summary>
 internal sealed class AssistantOperationsReader(ApplicationDbContext context, IAssistantSpeechKeyProtector protector,
     IOptions<AssistantSpeechOptions> speech, IOptions<AssistantOptions> legacy) : IAssistantOperationsReader
 {
@@ -28,25 +29,9 @@ internal sealed class AssistantOperationsReader(ApplicationDbContext context, IA
     {
         var row = await LoadAsync(ct);
         var policy = row?.Operations ?? await ReadLegacyAsync(ct);
-        var startupKey = speech.Value.ApiKey;
-        var fallback = row?.HasSpeechKeyOverride != true && !string.IsNullOrWhiteSpace(startupKey);
-        return new AssistantOperationsResponse
-        {
-            Version = row?.Version ?? 0,
-            AuthoringModelId = policy.AuthoringModelId,
-            ChannelModelId = policy.ChannelModelId,
-            HasStoredPolicy = row?.Operations is not null,
-            DocumentModelId = policy.DocumentModelId,
-            SpeechModel = policy.SpeechModel,
-            TurnTimeoutSeconds = policy.TurnTimeoutSeconds,
-            ProviderTimeoutSeconds = policy.ProviderTimeoutSeconds,
-            UploadConcurrencyLimit = policy.UploadConcurrencyLimit,
-            UploadQueueLimit = policy.UploadQueueLimit,
-            UploadQueuePerOrganization = policy.UploadQueuePerOrganization,
-            UploadBodyTimeoutSeconds = policy.UploadBodyTimeoutSeconds,
-            HasSpeechKey = row?.EncryptedSpeechApiKey is not null || fallback,
-            MaskedSpeechKeySuffix = fallback ? startupKey![^Math.Min(4, startupKey!.Length)..] : row?.MaskedSpeechKeySuffix,
-        };
+        return AssistantOperationsResponse.Project(row?.Version ?? 0, policy, row?.Operations is not null,
+            row?.EncryptedSpeechApiKey is not null, row?.MaskedSpeechKeySuffix, row?.HasSpeechKeyOverride == true,
+            speech.Value.ApiKey);
     }
 
     private async Task<AssistantOperationPolicy> ReadLegacyAsync(CancellationToken ct)
