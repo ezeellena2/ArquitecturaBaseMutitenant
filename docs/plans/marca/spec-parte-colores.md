@@ -6,7 +6,7 @@
 
 **Lo que la persona elige se respeta donde se puede leer. Donde no, la app usa el mismo tono, más oscuro o más claro, lo justo para que se lea, y se lo dice.**
 
-Nunca rechaza un color y nunca deja una pantalla ilegible. Los mínimos son los de accesibilidad (WCAG AA): **4,5:1** para un texto sobre su fondo y **3:1** para lo que se distingue sin texto, como el borde de un botón, el foco o lo elegido.
+Nunca rechaza un color y nunca deja una pantalla ilegible. Los mínimos son los de accesibilidad (WCAG AA): **4,5:1** para un texto sobre su fondo y **3:1** para lo que se distingue sin texto, como el borde de un botón, el foco o lo marcado.
 
 ## Qué hace con cada color
 
@@ -14,7 +14,7 @@ Nunca rechaza un color y nunca deja una pantalla ilegible. Los mínimos son los 
 |---|---|---|
 | **Un principal oscuro** (`#A4452C`) | lo usa tal cual, con letra blanca | nada |
 | **Un principal medio** (`#2F80ED`: con letra blanca da entre 3 y 4,5) | oscurece apenas el botón, hasta que la letra blanca se lee | «Los botones van en `#2B74D8`, apenas más oscuro, para que se lea la letra blanca.» |
-| **Un principal claro** (`#FFD400`: con letra blanca no llega a 3) | deja el botón en ese color, con letra oscura y un borde fino. En enlaces, lo elegido y el foco usa el tono más oscuro. La banda de la pantalla sale del menú, si es oscuro, con el dibujo en el color elegido: del amarillo saldría parda | «Los botones quedan `#FFD400` como lo elegiste, con letra oscura. En los enlaces y en lo elegido va `#7D6800`, el mismo tono más oscuro: el tuyo no se lee sobre blanco.» |
+| **Un principal claro** (`#FFD400`: con letra blanca no llega a 3) | deja el botón en ese color, con letra oscura y un borde fino. En enlaces, lo marcado y el foco usa el tono más oscuro. La franja de la pantalla sale del menú, si es oscuro, con el dibujo en el color elegido: del amarillo saldría parda | «Los botones quedan `#FFD400`, con letra oscura. Los enlaces y lo marcado van en `#7D6800`, el mismo tono más oscuro: el tuyo no se lee sobre blanco. ¿No te convence? Poné un principal oscuro y este color en el acento del menú.» |
 | **Cualquier menú** | elige letra clara u oscura, y de ahí saca el texto suave, las líneas y los realces. Un gris medio, donde no se lee ninguna, se corre lo justo | solo si se corrió |
 | **Un acento que se pierde en el menú** | lo aclara o lo oscurece hacia la letra del menú | «El acento va en `#909BC5`, el mismo tono más claro, para que se vea sobre el menú.» |
 | **Una barra de arriba de color** | lo mismo que el menú. Cubre también las cabeceras del menú y del panel | solo si se corrió |
@@ -32,26 +32,51 @@ Los nombres son los de [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/a
 
 | Clave | Token principal | Tokens que salen de ahí |
 |---|---|---|
-| `primary` | `--marca-boton` (nuevo) | `--marca-boton-h`, `--marca-boton-tx`, `--marca-boton-borde` (nuevos) · `--marca`, `--marca-tx`, `--marca-h`, `--marca-t`, `--foco`, `--fila-hover`, `--lado-hover`, `--casilla-incluida`, `--sugerencia-tx` · `--portada`, `--detalle`, `--portada-fin` (nuevo) |
+| `primary` | `--marca-boton` (nuevo) | `--marca-boton-h`, `--marca-boton-tx`, `--marca-boton-borde` (nuevos; el borde, solo si hace falta) · `--marca`, `--marca-tx`, `--marca-h`, `--marca-t`, `--foco`, `--foco-halo`, `--fila-hover`, `--lado-hover`, `--casilla-incluida`, `--sugerencia-tx` · `--portada`, `--detalle`, `--portada-fin` (nuevo) |
 | `menu` | `--lateral` | `--lateral-titulo`, `-texto`, `-tenue`, `-borde`, `-hover`, `-activo`, `-separador`, `-seleccion` |
 | `menuAccent` | `--lateral-acento` | — |
 | `topBar` | `--cabecera-fondo` | `--cabecera-titulo` (nuevo), `-texto`, `-tenue`, `-borde`, `-hover`, `-acento` |
 | `header` | `--cab` | `--borde-cab`, `--cab-acento` (nuevo: la columna que ordena) |
 | `alternateRow` | `--fila-alterna` | — |
 
-**La decisión que ahorra trabajo:** `--marca` sigue siendo un color que se lee sobre blanco y que aguanta letra blanca. Hoy lo usan 48 archivos, 28 veces con letra blanca encima. Si pasara a ser el color elegido, habría que revisarlos uno por uno y cada pantalla nueva podría romperse. El color elegido va solo en `--marca-boton`, que usan el botón principal y unos pocos lugares más, como el «+» del celular.
+**La decisión que ahorra trabajo:** `--marca` sigue siendo un color que se lee sobre blanco y que aguanta letra blanca. Hoy lo usan 48 archivos, casi 30 veces como fondo. Si pasara a ser el color elegido, habría que revisarlos uno por uno y cada pantalla nueva podría romperse. El color elegido va solo en `--marca-boton`, que usan el botón principal y unos pocos lugares más, como el «+» del celular.
 
-**No cambian nunca:** `--ok`, `--alerta`, `--peligro` y sus variantes, los puntos de estado, `--t1` a `--t3`, el blanco de las superficies y las muestras del PDF. `theme-tokens.test.ts` ya frena que una marca los toque. En la cuarta entrega, los avisos con color propio (294) conservan su ícono y su palabra, que son los que dicen el tipo (210), y tienen que distinguirse entre sí.
+**No cambian nunca:** `--ok`, `--alerta`, `--peligro` y sus variantes, los puntos de estado, `--t1` a `--t3`, el blanco de las superficies y las muestras del PDF. `theme-tokens.test.ts` lo mira solo en las cuatro muestras: `palette.test.ts` lo controla para cualquier marca, con la lista cerrada de lo que la regla puede devolver. En la cuarta entrega, los avisos con color propio (294) conservan su ícono y su palabra, que son los que dicen el tipo (210), y tienen que distinguirse entre sí.
+
+## La barra de arriba de color
+
+Hoy la única barra de color es la de la muestra Del Sud, con quince reglas propias en `src/index.css`. **No se pueden pasar todas:** cuatro son del panel del menú y dejarían textos blancos sobre blanco con otra marca, tres son del ingreso, y otras fuerzan el logo a blanco. Se pasan cinco, con dos cambios, y se suma una para el logo. Son las que se probaron:
+
+```css
+[data-cabecera] :is(.app-topbar, .portal-header, .menu-cabecera) {
+  background-color: var(--cabecera-fondo);
+  border-color: var(--cabecera-borde);
+  --t1: var(--cabecera-titulo); /* antes, el blanco */
+  --t2: var(--cabecera-texto);
+  --t3: var(--cabecera-tenue);
+  --marca-tx: var(--cabecera-acento);
+  --lado-hover: var(--cabecera-hover);
+  --lado-borde: var(--cabecera-borde);
+  --foco: var(--cabecera-acento);
+}
+[data-cabecera] .menu-cabecera { color: var(--t1); margin-right: -1px; border-right: 1px solid var(--cabecera-borde); }
+[data-cabecera] .app-topbar button[aria-haspopup="menu"] { --superficie: var(--cabecera-hover); --borde: var(--cabecera-borde); }
+[data-cabecera] .app-topbar [data-slot="avatar"] { background-color: var(--cabecera-acento); color: var(--cabecera-fondo); } /* antes, --marca-h */
+[data-cabecera] .app-topbar button[aria-haspopup="dialog"] { --marca: var(--cabecera-acento); --superficie: var(--cabecera-fondo); } /* antes, --marca-h */
+[data-cabecera] .menu-cabecera .portal-logo { color: var(--cabecera-acento); } /* nueva */
+```
+
+Las otras diez quedan en `[data-brand="del-sud"]`. La vista previa del editor no hereda nada de esto: si no, con una barra azul puesta, «la de fábrica» se ve con barra azul.
 
 ## La cuenta
 
-Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</regla>`. Son sumas y mezclas con enteros de 0 a 255 y pasos de 1 %, sin librerías, para que C# y TypeScript den exactamente lo mismo.
+Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</regla>`. Son sumas y mezclas con enteros de 0 a 255 y pasos de 1 %, sin librerías, para que C# y TypeScript den exactamente lo mismo. Al redondear, la mitad va hacia arriba: `Math.round` en TypeScript y `AwayFromZero` en C#. Con el redondeo por defecto de C# fallan nueve de los veinte casos.
 
 - **`legible(color, fondos, mínimo)`** mezcla el color hacia negro o blanco de a 1 % hasta que cumple con todos los fondos a la vez. Conserva el tono.
 - **`superficie(color, acento)`** arma el menú y la barra. Corrige el acento hacia **la letra de esa superficie,** y no hacia el negro o el blanco: en un tono medio esos no llegan.
-- **`derivar(marca)`** devuelve los tokens y los avisos.
+- **`derivar(marca)`** devuelve los tokens y los avisos. Siempre colores en `#RRGGBB`.
 
-[casos-de-color.json](casos-de-color.json) tiene veinte marcas con cada token y cada aviso. Los dos repos corren el mismo archivo: si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
+[casos-de-color.json](casos-de-color.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 21 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
 
 ## Cómo se probó
 
@@ -60,21 +85,24 @@ Antes de escribir esto, sin tocar el código del producto:
 | Prueba | Resultado |
 |---|---|
 | **La app real,** compilada con datos ficticios y pintada con diez marcas difíciles: amarillo, lima, naranja, blanco, negro, gris medio, menú amarillo, menú y barra de color, rojo con encabezados oscuros. Quince pantallas, a 1440 y 390 | 13.500 textos medidos, **ninguno nuevo por debajo del mínimo** |
-| **Marcas al azar,** con los 21 pares que la regla promete | 20.000 marcas, **ninguna falla** |
+| **Marcas al azar,** con los 21 pares | 20.000 marcas, **ninguna falla** |
 
 Las dos encontraron errores que después se corrigieron, y por eso quedan como pruebas del producto:
 
-- la app real mostró los botones translúcidos de la banda, que perdían contraste (de ahí `--portada-fin`), y el logo sobre una barra de color;
+- la app real mostró los botones translúcidos de la franja, que perdían contraste (de ahí `--portada-fin`), y el logo sobre una barra de color;
 - el azar mostró que el acento se corregía hacia el lado equivocado en menús de tono medio, en 1 de cada 8 marcas.
 
-**Qué no midió:** lo deshabilitado, que las normas exceptúan, los íconos sin texto, las imágenes y las pantallas que no se abrieron. La pasada visual de cierre recorre todas.
+**Qué no midió:** lo deshabilitado, que las normas exceptúan, los íconos sin texto, las imágenes, los diálogos y las pantallas que no se abrieron. Leyendo el código aparecieron dos usos de hoy que con otra marca quedan apenas por debajo. La primera entrega los corrige:
+
+- el saludo del Inicio de un miembro, en el celular: blanco al 80 % sobre `--marca` (`PhoneHomeSheet.tsx`). Da entre 4,0 y 4,2 en nueve de los veinte casos. Va sin transparencia;
+- las cantidades en gris tenue sobre un encabezado (`OptionsDialog.tsx`, `CatalogFieldsDialog.tsx` y la flecha de ordenar de `DataTable.tsx`): dan 3,2 con un encabezado propio. Pasan a `--t2`, y una prueba prohíbe `--t3` sobre `--cab`.
 
 ## Accesibilidad del editor
 
 - Cada color se puede escribir con su código, sin usar el selector. Las muestras, los ejemplos y la lista de letras andan con teclado.
 - El aviso se anuncia al lector de pantalla al terminar de elegir, no en cada paso del selector.
 - La vista previa se lee como una sola imagen con nombre, y no como otra aplicación.
-- Ningún estado se dice solo con color: «En uso», «Automático» y los avisos llevan su palabra.
+- Ningún estado se dice solo con color: «En uso», «Automático» y los avisos llevan su palabra. Las muestras de la vista previa dicen «Un botón» y «Un enlace», para que nadie las confunda con el botón de guardar.
 - En el celular, los campos miden 48 y todo lo que se toca, 44.
 
 ## La letra
