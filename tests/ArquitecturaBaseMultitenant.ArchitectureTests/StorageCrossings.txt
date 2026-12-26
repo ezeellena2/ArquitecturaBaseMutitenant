@@ -55,6 +55,7 @@ consulta | WhatsAppFormDocumentReader -> identity.WhatsAppChannels | numero
 # Funciones de la base, con la tabla del trigger que las llama.
 función | engagement.whatsapp_link_cutoffs -> engagement.WhatsAppConversationLinks | copia-personal
 función | engagement.whatsapp_link_cutoffs -> platform.WhatsAppPlatformSettings | copia-personal
+función | messaging.route_files -> platform.PlatformStoredFiles | aparente
 función | platform.purge_outbox_messages -> platform.OutboxMessages | purga-de-envios
 función | tenant.list_organizations_with_due_form_actions -> platform.TenantFeatures | descubrimiento
 función | tenant.list_organizations_with_due_form_actions -> platform.Tenants | descubrimiento
@@ -62,6 +63,7 @@ función | tenant.list_organizations_with_due_form_documents -> platform.FormPla
 función | tenant.list_organizations_with_due_form_documents -> platform.Tenants | descubrimiento
 función | tenant.list_organizations_with_pending_form_actions -> platform.TenantFeatures | descubrimiento
 función | tenant.list_organizations_with_pending_form_actions -> platform.Tenants | descubrimiento
+función | tenant.list_referenced_assistant_files -> platform.PlatformAssistantAttachments | archivos-sueltos
 función | tenant.list_whatsapp_organizations_with_broadcast_work -> identity.WhatsAppChannels | descubrimiento
 función | tenant.list_whatsapp_organizations_with_broadcast_work -> platform.TenantFeatures | descubrimiento
 función | tenant.list_whatsapp_organizations_with_due_broadcasts -> identity.WhatsAppChannels | descubrimiento

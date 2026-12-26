@@ -121,7 +121,7 @@ Plan de la decisión P8: la app de Meta de desarrollo queda para desarrollo, y p
 
 ## La restauración
 
-El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y los consumidores de RabbitMQ para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. La recuperación de una sola organización y los traslados son del plan de [almacenamiento híbrido](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
+El plan suma un interruptor único, `BackgroundExecution:Enabled` (tarea B6), que apaga Hangfire y los consumidores de RabbitMQ para levantar una copia sobre una base restaurada. Hoy hay solo los interruptores de cada trabajo ([Base de datos](base-de-datos.md#backup-y-restauración)), y los trabajos programados no tienen. Se restaura la base entera: recuperar una sola organización o mudarla a otra base es del plan de [almacenamiento híbrido](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md#en-pausa), en pausa.
 
 ## Al lanzar un producto
 

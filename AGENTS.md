@@ -34,7 +34,7 @@ Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/
 | tocar el registro, la cuenta o datos personales | [datos-personales](docs/rules/datos-personales.md) |
 | mostrar un texto al usuario | [textos-y-traducciones](docs/rules/textos-y-traducciones.md) |
 | crear una entidad o una tabla | [persistencia-ef](docs/rules/persistencia-ef.md), [multitenancy](docs/rules/multitenancy.md), [auditoria](docs/rules/auditoria.md), [migracion](docs/guides/migracion.md) (dos versiones conviven) |
-| definir dónde se guarda un dato o agregar un módulo | [persistencia y ubicación](docs/rules/persistencia-ef.md), [ADR 0081](docs/decisions/0081-almacenamiento-hibrido.md) y [E10-H](docs/plans/almacenamiento/10-almacenamiento-hibrido/plan.md) (implementación pendiente) |
+| definir dónde se guarda un dato o agregar un módulo | [persistencia y ubicación](docs/rules/persistencia-ef.md), [ADR 0081](docs/decisions/0081-almacenamiento-hibrido.md) y [E10-H](docs/plans/almacenamiento/10-almacenamiento-hibrido/plan.md) (en pausa: hoy hay una sola base) |
 | usar Redis o cambiar un dato cacheado | [cache](docs/rules/cache.md) (generaciones, caída parcial y recuperación entre réplicas, sin invalidar a mano) |
 | limitar pedidos o declarar la cuota de una ruta | [cuotas](docs/rules/cuotas.md) (trece perfiles cerrados; nunca un limitador por proceso) |
 | subir, guardar o mostrar un archivo | [archivos](docs/rules/archivos.md) (un solo registro en `StoredFiles`; el módulo guarda solo el vínculo, [ADR 0075](docs/decisions/0075-archivos-en-el-nucleo.md)) |

@@ -123,12 +123,12 @@ public sealed class NoExternalCallInsideTransactionTests
         type.FullName is "ArquitecturaBaseMultitenant.Application.Interfaces.Persistence.IUnitOfWork"
             or "ArquitecturaBaseMultitenant.Infrastructure.Persistence.UnitOfWork";
 
-    // El trabajo es el primer argumento: se busca, contando la pila hacia atrás, la instrucción que lo carga. Un delegado
+    // El trabajo es el primer argumento, a dos del tope: se busca, contando la pila hacia atrás, la instrucción que lo carga. Un delegado
     // armado ahí (ldftn + newobj, quizás cacheado con dup) es su método; uno guardado en una variable local o en un campo
     // (el de una máquina de estados o una clase de cierre) son los métodos que se guardan ahí en el ensamblado. Lo que llega
     // por parámetro, o lo que no se puede leer así, deja la llamada sin leer, y eso hace fallar el test.
-    internal static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex) =>
-        Producer(method.Body.Instructions, callIndex, depth: 2) is { } producer
+    internal static MethodDefinition[]? WorkDelegates(ExternalWaitGraph graph, MethodDefinition method, int callIndex, int depth = 2) =>
+        Producer(method.Body.Instructions, callIndex, depth) is { } producer
             ? Delegates(graph, method, producer)
             : null;
 
@@ -247,7 +247,7 @@ public sealed class NoExternalCallInsideTransactionTests
     // La instrucción que dejó en la pila el valor que está depth lugares debajo del tope antes de instructions[index], leída
     // en orden lineal. Un salto en el medio (el caché de una lambda estática) no cambia la cuenta, porque cada camino deja
     // lo mismo.
-    private static int? Producer(Mono.Collections.Generic.Collection<Instruction> instructions, int index, int depth)
+    internal static int? Producer(Mono.Collections.Generic.Collection<Instruction> instructions, int index, int depth)
     {
         for (var at = index - 1; at >= 0; at--)
         {

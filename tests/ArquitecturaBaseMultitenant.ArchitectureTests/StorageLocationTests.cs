@@ -22,8 +22,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class StorageLocationTests
 {
     private const string Central = "central";
-    private const string Operational = "operativa";
-    private const string WithTheCommit = "quien confirma";
+    internal const string Operational = "operativa";
+    internal const string WithTheCommit = "quien confirma";
     private const string Reference = "referencia";
     private const string CrossingsFile = "StorageCrossings.txt";
     private const string InventoryFile = "docs/plans/almacenamiento/10-almacenamiento-hibrido/inventario.md";
@@ -61,10 +61,7 @@ public sealed partial class StorageLocationTests
         var located = Located(File.ReadLines(InventoryPath)).ToDictionary(row => row.Table, StringComparer.Ordinal);
         var foreignKeys = context.Model.GetEntityTypes().SelectMany(entity => entity.GetForeignKeys())
             .Select(key => (From: TableOf(key.DeclaringEntityType), To: TableOf(key.PrincipalEntityType)));
-        var tables = context.Model.GetEntityTypes().Where(entity => !entity.IsOwned())
-            .ToDictionary(entity => entity.ClrType, TableOf);
-        using var graph = new StorageGraph(
-            [.. Production.SelectMany(assembly => assembly.GetTypes()).Where(type => !IsMigration(type))], Production, tables);
+        using var graph = ProductionGraph();
         var functions = StorageGraph.Functions(StorageGraph.MigrationSql(typeof(ApplicationDbContext).Assembly));
         var transactions = graph.Transactions().ToArray();
 
@@ -179,11 +176,13 @@ public sealed partial class StorageLocationTests
             """CREATE TRIGGER fijo BEFORE DELETE ON tenant."Pedidos" FOR EACH ROW EXECUTE FUNCTION platform.no_se_borra();""",
             """CREATE TRIGGER fijo BEFORE DELETE ON platform."Precios" FOR EACH ROW EXECUTE FUNCTION platform.no_se_borra();""",
             """CREATE FUNCTION platform.purga() RETURNS int LANGUAGE sql AS $$ DELETE FROM platform."Cola" WHERE NOT EXISTS (SELECT 1 FROM platform."Precios") $$;""",
+            """CREATE FUNCTION tenant.en_uso() RETURNS int LANGUAGE sql AS $$ SELECT 1 FROM tenant."Pedidos" UNION SELECT 1 FROM platform."PlatformPedidos" $$;""",
         ]);
         Assert.Equal(
             [
                 new Dependency(Function, "platform.purga -> platform.Cola"),
                 new Dependency(Function, "platform.sube_precio -> platform.Precios"),
+                new Dependency(Function, "tenant.en_uso -> platform.PlatformPedidos"),
                 new Dependency(Function, "tenant.junta -> platform.Precios"),
             ],
             FunctionCrossings(functions, SampleLocations).OrderBy(item => item.Name, StringComparer.Ordinal));
@@ -217,6 +216,19 @@ public sealed partial class StorageLocationTests
         Assert.StartsWith("transacción | Accesos.QuitarAsync -> platform.PlatformPedidos: dependencia nueva", issue, StringComparison.Ordinal);
         Assert.Equal([new Dependency(Transaction, "Accesos.QuitarAsync -> tenant.Clientes")], TransactionCrossings([operation], SampleLocations, []));
     }
+
+    /// <summary>El código de producción con la tabla de cada entidad del modelo. <paramref name="others"/> suma ensamblados.</summary>
+    internal static StorageGraph ProductionGraph(params Assembly[] others)
+    {
+        using var context = ArchitectureModel.CreateContext();
+        Assembly[] assemblies = [.. Production, .. others];
+        return new StorageGraph([.. assemblies.SelectMany(assembly => assembly.GetTypes()).Where(type => !IsMigration(type))], assemblies,
+            context.Model.GetEntityTypes().Where(entity => !entity.IsOwned()).ToDictionary(entity => entity.ClrType, TableOf));
+    }
+
+    /// <summary>Las tablas que el inventario ubica en alguna de <paramref name="locations"/>.</summary>
+    internal static IEnumerable<string> TablesIn(params string[] locations) =>
+        Located(File.ReadLines(InventoryPath)).Where(row => locations.Contains(row.Where, StringComparer.Ordinal)).Select(row => row.Table);
 
     private static string InventoryPath => Path.Combine(SolutionRoot.FullPath, InventoryFile);
 
@@ -262,7 +274,7 @@ public sealed partial class StorageLocationTests
 
     private static IEnumerable<Dependency> FunctionCrossings(IReadOnlyDictionary<string, IReadOnlySet<string>> functions,
         Dictionary<string, Location> located) =>
-        functions.SelectMany(function => OtherSide(function.Value, located)
+        functions.SelectMany(function => OtherSide(function.Value, located, oneTwin: false)
             .Select(table => new Dependency(Function, $"{function.Key} -> {table}")));
 
     // Escribir en las dos es una operación mixta. Escribir en una apoyándose en una fila bloqueada de la otra también depende de
@@ -299,23 +311,24 @@ public sealed partial class StorageLocationTests
 
     // Lo que a una consulta le queda en otra base: las tablas centrales, si también usa operativas; si no, las que están en las
     // dos bases, porque unidas a una central solo se ven sus filas de la central. Vacío si no cruza.
-    private static string[] OtherSide(IReadOnlySet<string> tables, Dictionary<string, Location> located)
+    private static string[] OtherSide(IReadOnlySet<string> tables, Dictionary<string, Location> located, bool oneTwin = true)
     {
-        var (central, operational) = Sides(tables, located);
+        var (central, operational) = Sides(tables, located, oneTwin);
         return operational.Length > 0 ? central
             : central.Length > 0 ? [.. tables.Where(table => located.GetValueOrDefault(table)?.Where == WithTheCommit).Order(StringComparer.Ordinal)]
             : [];
     }
 
-    // platform.PlatformX y tenant.X son gemelas: la misma clase atiende a Plataforma o a una organización y elige una, nunca las dos.
-    private static (string[] Central, string[] Operational) Sides(IEnumerable<string> tables, Dictionary<string, Location> located)
+    // platform.PlatformX y tenant.X son gemelas: la misma clase atiende a Plataforma o a una organización y elige una, nunca las dos. Una función
+    // de la base sí puede mirarlas juntas, así que ahí cuentan.
+    private static (string[] Central, string[] Operational) Sides(IEnumerable<string> tables, Dictionary<string, Location> located, bool oneTwin = true)
     {
         const string platformTwin = "platform.Platform";
         var used = tables.Where(located.ContainsKey).ToHashSet(StringComparer.Ordinal);
         return (
             [
                 .. used.Where(table => located[table].Where == Central
-                        && !(table.StartsWith(platformTwin, StringComparison.Ordinal) && used.Contains($"tenant.{table[platformTwin.Length..]}")))
+                        && !(oneTwin && table.StartsWith(platformTwin, StringComparison.Ordinal) && used.Contains($"tenant.{table[platformTwin.Length..]}")))
                     .Order(StringComparer.Ordinal),
             ],
             [.. used.Where(table => located[table].Where == Operational).Order(StringComparer.Ordinal)]);

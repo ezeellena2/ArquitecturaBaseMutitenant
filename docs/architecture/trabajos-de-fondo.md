@@ -165,3 +165,4 @@ Los avisos en vivo (SSE) no son trabajos de fondo: son pedidos largos ([ADR 0078
 - `ExternalWaitQueueTests`: nada espera a un proveedor desde `work`; su línea base quedó vacía (`KAN-694` a `KAN-698`).
 - `DispatchOutboxMigrationTests` y `BackgroundWakeupBootstrapTests`: los avisos con fecha, su espera en PostgreSQL y la recuperación.
 - `ScheduledJobDiscoveryArchitectureTests` y `ScheduledJobFrequencyArchitectureTests`: la consulta previa y la frecuencia de los trabajos por reloj.
+- `BackgroundAvailabilityTests`: cuáles atienden a varias organizaciones por afuera de `TenantJobRunner` y cómo espera cada uno a la que está en mantenimiento.

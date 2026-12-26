@@ -83,6 +83,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus archivos, sus 
 | `ArchitectureTests/BuildConfigurationTests.cs` | `Embedded_resource_logical_names_using_recursive_dir_normalize_both_path_separators` exige al menos un `EmbeddedResource` con `%(RecursiveDir)`, y el único es el de los artículos: sacás esa exigencia. |
 | `Api.IntegrationTests/Modules/Integrations/McpFormFolderTests.cs` | Sacás `Help_lists_every_article_the_credential_can_read_and_none_it_cannot`, que lee los artículos del módulo. Las demás pruebas de carpetas por MCP quedan. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
+| `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
 
 ## Permisos persistidos y aprovisionamiento
 
