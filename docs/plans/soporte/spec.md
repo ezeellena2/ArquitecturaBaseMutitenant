@@ -22,13 +22,12 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 
 ## Qué está decidido y qué se propone
 
-**Decidido por Ezequiel.** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios. Del 26/12: Soporte no espera la etapa 10 ni a todo Notificaciones; tiene que andar por pantalla, Asistente, WhatsApp y MCP; lo simple se confirma con un botón en el chat; y todavía no se programa. El mismo día aprobó los cuatro tableros que faltaban y, con ellos, dos cosas que en ArquitecturaBase son distintas: quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace; y un pedido que nadie movió en un año se borra, aunque siga abierto.
+**Decidido por Ezequiel.** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios. Del 26/12: Soporte no espera la etapa 10 ni a todo Notificaciones; tiene que andar por pantalla, Asistente, WhatsApp y MCP; lo simple se confirma con un botón en el chat; y todavía no se programa. El mismo día aprobó los cuatro tableros que faltaban y, con ellos, dos cosas que en ArquitecturaBase son distintas: quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace; y un pedido que nadie movió en un año se borra, aunque siga abierto. También decidió que **puede pedir ayuda toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular.
 
 **Propuesto, por preguntar.** Está escrito con lo recomendado y marcado con su número donde aplica.
 
 | # | Decisión | Ejemplo | Recomendado |
 |---|---|---|---|
-| 1 | ¿Quién puede pedir ayuda? | Bruno solo carga formularios, con un rol que armó Delta. Ve un error y quiere avisar | **Toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. La contra: no se le puede sacar a una en particular. Repartirlo por roles deja afuera a quien tiene un rol de una sola empresa |
 | 2 | ¿Un empleado puede mandar el pedido desde el WhatsApp de su organización? D3 fijó el número de la plataforma | Lucía le escribe al número de Delta «no me anda la planilla» | Sí: es el mismo Asistente de la app y ya sabe quién es. El de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización |
 | 3 | ¿Un sistema externo conectado por MCP puede abrir pedidos? | El de stock de Delta deja de poder leer respuestas y abre un pedido como «Integración Stock» | Sí, si el Dueño le da ese permiso. Solo abrir, siempre a la vista de la organización y con su nombre. Lo sigue y lo contesta una persona que puede ver los de todos |
 
@@ -67,7 +66,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 | Un operador con `platform.helpdesk.read` | Lo que cada organización le mandó a la plataforma | Leer. Contesta en Jira |
 | Un cliente, una persona en su acceso personal o la página pública | Nada | — |
 
-- **`helpdesk.request` lo tiene toda persona activa de la organización** [1]. Es el «permiso» de los compañeros en D1. Una integración lo tiene solo si el Dueño lo suma a su rol [3]. `helpdesk.readall` no lo incluye, así ninguna que ya exista gana nada.
+- **`helpdesk.request` lo tiene toda persona activa de la organización.** Es el «permiso» de los compañeros en D1. Una integración lo tiene solo si el Dueño lo suma a su rol [3]. `helpdesk.readall` no lo incluye, así ninguna que ya exista gana nada.
 - **«Privado»** se elige al pedir y después no cambia. Deja al compañero afuera. No esconde el pedido a quien tiene `helpdesk.readall` ni al equipo de soporte, y la pantalla lo dice antes de enviar.
 - **Lo que no se ve no existe:** 404 por identificador, por captura y por enlace. No suma en los totales, no llega en un aviso en vivo y no queda en la auditoría, que la lee otra gente.
 - **La organización sale de la sesión.** Con dos empresas adentro, el pedido es de la organización, no de una empresa.
