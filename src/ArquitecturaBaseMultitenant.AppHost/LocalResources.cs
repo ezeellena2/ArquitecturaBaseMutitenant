@@ -1,6 +1,10 @@
 using System.Security.Cryptography;
 using Aspire.Hosting.JavaScript;
 
+/// <summary>
+/// El front, RabbitMQ y la Api del laboratorio de archivos, armados aparte para que <c>AppHost.cs</c> se lea como la lista de lo
+/// que se levanta. Acá se decide qué cambia entre el entorno de todos los días y uno descartable.
+/// </summary>
 internal static class LocalResources
 {
     internal static IResourceBuilder<ViteAppResource> AddFront(
@@ -64,16 +68,24 @@ internal static class LocalResources
         var brokerPassword = builder.AddParameter("file-broker-password", random, secret: true, persist: !sandbox);
         var publisherPassword = builder.AddParameter("file-publisher-password", random, secret: true, persist: !sandbox);
         var receiverPassword = builder.AddParameter("file-receiver-password", random, secret: true, persist: !sandbox);
-        var broker = builder.AddRabbitMQ("file-broker", password: brokerPassword).WithImageTag("4.4")
+        // En Aspire y en Docker se ve como RabbitMQ y trae su panel web. La conexión sigue siendo `file-broker`, la que lee la Api.
+        var broker = builder.AddRabbitMQ("rabbitmq", password: brokerPassword).WithImageTag("4.4")
+            .WithManagementPlugin(port: sandbox ? null : 15672)
+            .WithUrlForEndpoint("management", url => url.DisplayText = "Panel de RabbitMQ")
+            .WithUrlForEndpoint("tcp", url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly)
             .WithContainerRuntimeArgs("--hostname=mt-file-broker");
         if (!sandbox)
-            broker.WithDataVolume("arquitecturabase-multitenant-rabbitdata").WithLifetime(ContainerLifetime.Persistent);
+            // Aspire arma el nodo con el nombre del recurso, y las colas se guardan por nodo. Sin fijar el de siempre, el volumen
+            // que ya existe arrancaría vacío.
+            broker.WithContainerName("arquitecturabase-multitenant-rabbitmq")
+                .WithDataVolume("arquitecturabase-multitenant-rabbitdata").WithLifetime(ContainerLifetime.Persistent)
+                .WithEnvironment("RABBITMQ_NODENAME", "file-broker@localhost");
 
         var publisher = builder.AddConnectionString("file-publisher",
             ReferenceExpression.Create($"Host={host};Port={port};Database=appdb;Username=file_publisher;Password={publisherPassword}"));
         var receiver = builder.AddConnectionString("file-receiver",
             ReferenceExpression.Create($"Host={host};Port={port};Database=appdb;Username=file_receiver;Password={receiverPassword}"));
-        project.WithReference(broker).WithReference(publisher).WithReference(receiver)
+        project.WithReference(broker, "file-broker").WithReference(publisher).WithReference(receiver)
             .WithEnvironment("FileDispatch__Enabled", "true")
             .WithEnvironment("FileDispatch__Origin", "local")
             .WithEnvironment("FileDispatch__LocalCutover", builder.Configuration["FileDispatch:LocalCutover"] ?? "true")
