@@ -8,7 +8,7 @@ _Fecha de origen · 2026-12-18_
 
 ## Pasos
 
-1. **Capacidad.** La de una pasada se mide a mano con `CleanupCapacityTests`. Queda mostrar en Plataforma el atraso por organización. Sin sondeos adicionales. El bloqueo mutuo con el job 16 es un riesgo por probar, no un hecho observado.
+1. **Capacidad.** Una pasada limpia unas siete veces lo que junta un día intenso de mil organizaciones, con cincuenta documentos cada una (`CleanupCapacityTests`, medido el 26/12/2026). Queda mostrar en Plataforma el atraso por organización. Sin sondeos adicionales. El bloqueo mutuo con el job 16 es un riesgo por probar, no un hecho observado.
 2. **Pruebas.** Cubrir lo que falta, sobre `FormDocumentRetentionTests` y `ScheduledJobClusterTests`:
 
    - job desactivado: advertencia, vencimiento en lectura, ejecución manual y reactivación con atraso;
