@@ -26,11 +26,8 @@ public sealed record AssistantPendingToolData(IReadOnlyList<AssistantPendingTool
 }
 public sealed record AssistantPendingToolRow(string Area, string Kind, string? Subject, bool Urgent);
 public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData;
-public sealed record AssistantCapabilityProjectionToolData(object Data) : AssistantToolData
-{
-    [JsonIgnore]
-    public required IReadOnlyList<Guid> SubjectUserIds { get; init; }
-}
+// Las personas van en el constructor y no en una propiedad `required`: ignorada al escribir, esa hace fallar la serialización.
+public sealed record AssistantCapabilityProjectionToolData(object Data, [property: JsonIgnore] IReadOnlyList<Guid> SubjectUserIds) : AssistantToolData;
 
 /// <summary>
 /// Una consulta que el modelo pidió mal (argumentos fuera del esquema o algo que no existe), con quien pregunta todavía
