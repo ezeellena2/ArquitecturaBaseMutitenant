@@ -1,73 +1,137 @@
-# Soporte · Matriz por operación y auditoría
+# Soporte · Canales y preguntas
 
-**Estado:** pendiente · Parte de la [spec](spec.md). Completa H8 y aplica [H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) al [plan S1–S7](plan.md). Identificadores y pruebas de Soporte previstos para K1 y los carriles, sin capacidades habilitadas todavía.
+**Estado:** pendiente · parte de la [spec](spec.md). Al programar, la matriz vigente pasa a la ficha `docs/features/soporte.md`.
+
+El pedido es el mismo desde donde se mire. La pantalla, el Asistente, WhatsApp y MCP llaman al mismo servicio, con los permisos de quien pregunta. El canal solo puede **sacar** algo, con su motivo.
+
+## Lo que se declara
+
+Todo vive en las carpetas de Soporte. No se edita ningún archivo del Asistente, de WhatsApp ni de MCP.
+
+| Clave | Qué da | Permiso | Sale por |
+|---|---|---|---|
+| `my_helpdesk_requests@1` | los míos: título, tipo, estado y desde cuándo, alta y número. Con los filtros de la pantalla | `helpdesk.request` | Asistente, ícono y WhatsApp. Es de la persona: nunca por MCP |
+| `my_helpdesk_request@1` | uno que puedo ver, con su detalle. Es el que relee el ícono en el panel del pedido | `helpdesk.request` y la regla D1 | igual |
+| `org_helpdesk_requests@1` | los de toda la organización, con quién los pidió. Sin el detalle | `helpdesk.readall` | todos |
+| `org_helpdesk_limits@1` | los topes vigentes | `helpdesk.request` | todos |
+| `platform_helpdesk_requests@1` | lo que le mandaron a la plataforma, por organización. Sin el detalle | `platform.helpdesk.read` | el Asistente de Plataforma |
+| reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen y fecha de alta | `helpdesk.readall` | todos |
+| `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp [decisión 2]; MCP guarda directo [decisión 3] |
+
+Pantallas: `business.helpdesk`, `business.helpdesk.detail`, `business.helpdesk.new` y `platform.helpdesk`. Un artículo de ayuda por cada una.
 
 ## Matriz por operación
 
-**Reglas de lectura.** Rutas relativas a `/api/organization/helpdesk`. Empresa exige Business, módulo `helpdesk` efectivo y `helpdesk.request` en la organización activa. Total agrega `helpdesk.readall` y borrar ajenos exige `helpdesk.delete`. El permiso superior incluye los anteriores según la spec. El pedido pertenece a la organización y su autorización depende de D1 y D5-A. En dos empresas de la misma organización se conserva el ámbito. Los datos de otra organización devuelven 404. Un rol, teléfono o correo coincidente nunca acredita la relación con el caso.
+Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 
-**Canales.** «Consulta» significa leer sin escribir ni acusar. «Preparar» exige acción versionada, revisión y envío por la ruta real. «Interno» limita el uso al flujo indicado, sin herramienta independiente. «Técnica» requiere credencial Business vigente de esa organización, permiso propio, módulo y proyección de lectura autorizada. Sin autor ni seguidor implícitos. Solo la fila de reporte genera un dataset. Las restantes aportan como máximo los campos expresamente admitidos allí. Cada fila hereda los controles de auditoría de esta parte.
+### S1
 
-| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
-|---|---|---|---|---|---|
-| GET limits | Empresa, límites efectivos de Plataforma | Sin escritura | Interno del editor, sin secretos | Excluir configuración de la interfaz | B1a/F1. Apagar archivos o IA cambia la capacidad y conserva alta textual |
-| GET requests | Empresa, propios y seguidos actuales. Total para `all` | Consulta | `helpdesk_requests@1` con página y filtros de la vista humana | Técnica, solo conjunto autorizado, rechazar «Míos» | B1a/F1. Empates, página fuera de rango, totales y consultas por lote, X4 |
-| GET requests/{id} | Empresa, lector visible según D1 y D2 | Consulta | `helpdesk_detail@1` con proyección segura | Técnica, sin enlaces firmados ni acciones personales | B1a/B6b/F2. Revocar entre lista y detalle y probar enlace directo |
-| POST requests | Empresa, autor vigente. Inicio y alta manual | Preparar `helpdesk.create@1` en V3F-Inicio → V3F-Nuevo | Interno, tipo, título, descripción y visibilidad | Excluir autoría humana y multipart | B1b/F1 y B6b/F6. X1, traza del acceso, 202 perdido y retorno al origen |
-| GET requests/{id}/captures/{fileId} | Empresa, lector del pedido y vínculo de archivo | Sin acción | Binario del visor, fuera de IA | Excluir descarga personal | B1b/B3/F1/F3. Archivo ajeno o vínculo sustituido da 404, H6 |
-| GET requests/{id}/messages | Empresa, lector de conversación autorizada | Consulta | `helpdesk_messages@1` por cursor, sin acuse | Técnica, solo mensajes publicables del caso visible | B2a/F2. X2, H4 y cursor de otro período. Sistema sin conversación técnica |
-| POST requests/{id}/replies | Empresa, autor o seguidor vigente con ticket habilitado | Preparar `helpdesk.reply@1` en V3F-Detalle | Interno, texto y destino resuelto | Excluir voz de participante | B2a/F2. Rechazar lector sin participación y repetición tras baja, X1 |
-| PUT requests/{id}/seen | Empresa, destinatario del tramo | Solo gesto de lectura real | Sin efecto desde herramientas | Excluir acuse personal | B2a/F2. H5, marca monotónica y acuse ajeno |
-| POST refresh | Empresa, ronda acotada a lo autorizado | Solo control de interfaz | `statusOnly` observa sin despertar | Excluir control de sincronización | B2a/F2. Repetir clave, compartir ronda y ocultar cambios ajenos |
-| POST /webhooks/helpdesk/jira | Plataforma, integración instalada y firma H2 | Señal de proveedor | Interno, referencia opaca | Excluir evento firmado | B2a. Firma inválida, evento anterior al vínculo, duplicado y traslado |
-| POST videos | Empresa, titular de concesión en sesión vigente | Solo selección humana | Interno, objeto temporal del núcleo | Excluir concesión personal | B3/F3. Repetir y renovar, H6, sin guardar URL |
-| POST requests/{id}/captures/{fileId}/playback | Empresa, lector y sesión autorizados | Solo visor | Interno, permiso efímero | Excluir delegación de sesión | B3/F3. Revalidar al repetir y entre rangos |
-| DELETE requests/{id} | Empresa, autor vigente de propio cerrado o permiso de borrar ajenos | Preparar `helpdesk.remove@1` en V3F-Borrar | Interno, destino y versión | Writer solo con `helpdesk.delete` por autoridad propia | B3/F3. Bloquear pendientes, abierto y acceso incierto. Borrado local único |
-| GET /api/platform/helpdesk/settings | Plataforma, módulo instalado y `Settings.Manage` | Sin acción | Lectura del formulario de Plataforma | Fuera de Business | B3/F3. Empresa recibe denegación, operador ve topes sin credenciales |
-| PUT /api/platform/helpdesk/settings | Mismo permiso y prueba reciente del segundo factor | Solo guardado humano en V3F-Limites | Excluir por [0068](../../decisions/0068-acciones-del-asistente.md) | Fuera de Business | B3/F3. Sin prueba 403, reautenticar, verificar conflicto y no subir versión sin cambio |
-| GET requests/similar | Empresa, abiertos humanos compartidos recibidos | Sin acción | Interno del alta, sin privados | Excluir sugerencias personales | B4/F4. Prefijos acentuados, hasta tres, privado excluido aun con Total |
-| POST requests/{id}/joins | Empresa, compañero elegible de otro pedido compartido | Preparar `helpdesk.join@1` en V3F-Adhesion | Interno, destino y texto opcional | Excluir participación personal | B4/F4. Doble adhesión, reingreso y cierre simultáneo |
-| POST requests/{id}/confirmation | Empresa, solicitante vigente del problema resuelto en plazo | Preparar `helpdesk.confirm@1` en V3F-Resolucion | Interno, `fixed` y texto si persiste | Excluir conformidad del autor | B6a/F6. Otra resolución invalida la propuesta. Solo una transición |
-| Reporte de pedidos y exportación | Empresa, visibilidad del lector antes del agregado | Consulta con motor común | `helpdesk_counts@1`, una fila base por pedido | Técnica con idéntico filtro de ámbito | B1a/B2a/B6b. D1, H4, X2, revocación entre vista y exportación |
+| Operación y ruta | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
+|---|---|---|---|---|---|---|---|---|
+| Ver mis pedidos · `GET requests?scope=mine` | `helpdesk.request`; propios de su período | «Míos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | no (a) | SP-03, SP-04 y SP-13 |
+| Ver los de todos · `GET requests?scope=all` | `helpdesk.readall` | «De todos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | consulta | SP-02 y SP-13 |
+| Ver uno · `GET requests/{id}` | `helpdesk.request` y D1 | el panel | consulta | consulta, con el enlace | no (b) | no (c) | no (a). El de todos, en S2 | SP-02 |
+| Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | no (e) | SP-02 y SP-09 |
+| Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | la descarga del chat | tarjeta y planilla | resumen y enlace | no (b) | no (c) | hasta 50 filas | SP-13 |
+| Enviar un pedido · `POST requests` | `helpdesk.request` | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) [2] | no (b) | no (c) | guarda directo, sin capturas y nunca privado [3] | SP-01, SP-10 y SP-14 |
+| Reportar una falla · la misma ruta | `helpdesk.request` | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | igual que arriba | SP-12 |
+| Saber los topes · `GET limits` | `helpdesk.request` | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | consulta | SP-13 |
+| Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | `org_help_v1` | SP-13 |
+| Ver lo que llegó · `GET platform requests` | `platform.helpdesk.read` | «Soporte» de Plataforma | — | no (d) | no (b) | consulta | no (d) | SP-08 |
+| Abrir uno y sus capturas · `GET platform requests/{id}` | `platform.helpdesk.read` | el panel | — | no (d) | no (b) | enlace (f) | no (d) | SP-08 |
+| Ver y cambiar los topes · `GET` y `PUT settings` | `platform.settings.manage`; el cambio, segundo factor | «Configuración de Soporte» | — | no (d) | no (b) | la IA prepara y abre la pantalla | no (d) | `HelpdeskSettingsTests` |
+| Señal de Jira · `POST /webhooks/helpdesk/jira` | la firma del proveedor | — | no (h) | no (h) | no (h) | no (h) | no (h) | SP-07 |
+| Salida a Jira, relectura y limpieza | el propio sistema | — | no (h) | no (h) | no (h) | se ven en el panel de trabajos | no (h) | SP-05, SP-06 y SP-15 |
 
-### Procesos y acciones sin ruta propia
+### S2 a S7
 
-| Flujo | Autoridad y dependencia | IA, reporte y MCP | Tarea y prueba de conducta |
+| Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Entrega |
+|---|---|---|---|---|---|---|---|---|
+| Leer la conversación | D1 | el panel | `my_helpdesk_messages@1` | hasta 5 mensajes y el enlace | no (b) | en Jira | `org_helpdesk_request@1`, con `helpdesk.readall` | S2 |
+| Marcar como leído | quien lo tiene en pantalla | sola, al mostrarlo | no (i) | no (i) | no (b) | no (c) | no (a) | S2 |
+| Responder | autor o quien lo sigue | el panel | botón | botón | no (b) | en Jira | no (j) | S2 |
+| Decir si se arregló o sigue pasando | solo el autor, en plazo | el panel | botón | botón | no (b) | no (j) | no (j) | S2 |
+| Eliminar uno cerrado | autor; ajenos, `helpdesk.delete` | el panel | abre la pantalla | enlace | no (b) | no (c) | no (k) | S2 |
+| Novedades sin leer | autor y quien lo sigue | la campana | `my_helpdesk_requests@1` con «solo con novedades» | igual | no (b) | no (c) | no (a) | S2 |
+| Elegir de qué enterarse por WhatsApp | la propia persona | el pedido y sus preferencias | abre la pantalla | «No me avises más de este», con botón | no (b) | no (c) | no (a) | S2b |
+| Buscar parecidos | `helpdesk.request`; compartidos y abiertos | dentro del alta | los ofrece antes de la tarjeta | igual | no (b) | no (c) | no (a) | S4 |
+| Sumarse a uno | `helpdesk.request` | el pedido parecido | botón | botón | no (b) | no (c) | no (j) | S4 |
+| Grabar, subir y ver un video | quien pide; para verlo, D1 | el alta y el visor | no (e) | no (e) | no (b) | el panel | no (e) | S3 |
+| Ver las fallas automáticas | `helpdesk.readall`, con el resumen de D2 | «De todos» | las mismas lecturas | igual | no (b) | todas, con su diagnóstico | las mismas lecturas | S6 |
+| Pedir ayuda al número de la plataforma | teléfono verificado y permiso | — | — | es otro número: menú guiado | no (b) | caso en «Respuestas automáticas» | no (j) | S7 |
+
+## Lo que queda afuera y por qué
+
+| | Qué | Motivo | Qué lo cuida |
 |---|---|---|---|
-| Navegar, filtrar, abrir, ir al anterior o siguiente, volver y seleccionar capturas | F1–F2, sesión y acceso vigentes | Solo controles locales. La lectura usa las rutas anteriores | F1/F2. Volver a la página correcta, nueva sesión sin borradores, capturas ni caché del acceso previo |
-| Despachar pedido, comentario, adjunto o transición y conciliar | Organización dueña y vínculo SOP. Plataforma para intervención auditada H1 | Sin herramienta de envío ni reporte de contenido | B1b/B2a/B3/B6a. X5 con dos hosts, conservar orden, adjunto incierto y tránsito entre bases |
-| Sincronizar, reconstruir y retirar publicación | Señal o recuperación H2 por destino vigente | Sin acción, afecta las proyecciones visibles | B2a. Comentario interno nunca publicado. Volver al acceso tras 404 y recuperar sin huecos |
-| Campana, SSE, silencio y salida D4 | Centro N1/N8/N11 y emisor 305, autorización del objeto en Soporte | Reusar controles personales del Centro. Sin herramienta de Soporte sobre preferencias o recibos | B2b/B4/B7/F2. X2/X3, agrupación por episodio y nueva respuesta posterior |
-| Grabar, detener, descartar, reanudar y descargar | Usuario en dispositivo y sesión. Núcleo para archivo final | Sin acción de IA ni lectura técnica delegada | F3. Salir durante la grabación detiene pistas y libera memoria. No grabar audio |
-| Vencimiento y purga por calendario | Dueño del destino, lotes y exclusión entre copias | Sin operación MCP de purga. Excluir contenido eliminado | B3/B6a. Verificar antes de purgar, silencio al vencer sin comentario, huérfanos y retención |
-| Clasificación automática de altas humanas | Motor durable con cupo y financiación, instantánea Jira | Interna S5, sin acción de usuario, reporte ni herramienta MCP | B5/F5. Omitir campos de identidad, traza y archivos del contexto. Tratar texto y opciones como datos, limitar ids y tiempo. Verificar contexto mínimo y no ejecutar acciones externas sugeridas por el contenido |
-| Reportar desde aviso de error | Persona con permiso. Reutiliza el alta | Confirmar en V3F-Nuevo. Sin nueva acción técnica | B6b/F6. Error 5xx o guardado incierto con código. No ofrecer en validación ni arrastrar datos de otra sesión |
-| Incidente automático y recurrencia | Productor técnico, ámbito verificado o Plataforma global independiente | Sin clasificación ni propuesta. Solo D2 en lecturas y conteos autorizados | B6b. Falla idéntica en A, B y Plataforma genera tres ámbitos. Sin bucle ni detalle técnico |
-| Caso del agente, simulación, fotos, edición y confirmación por chat | WhatsApp de Plataforma, turno automático, identidad verificada y D3 | `helpdesk.propose-request@1` del canal. «Probar» solo previsualiza. Sin herramienta MCP | B7/F7. Selección inequívoca, botón obsoleto, propuesta mixta, operador y caída tras crear antes del acuse |
+| a | Lo de una persona, por MCP | una credencial es un sistema: no tiene «mis pedidos» ni novedades | `CapabilityDeclarationTests`; se prueba listar y llamar por el nombre |
+| b | Un cliente de la organización | esto es entre la organización y quien mantiene la app. Su número tampoco prueba quién es | el asistente de Clientes no recibe estas herramientas |
+| c | Lo de adentro de una organización, para un operador | ve lo que le mandaron, no lo que la organización ve | `Access.Platform` no alcanza ninguna lectura de Empresa |
+| d | Plataforma, por WhatsApp o por MCP | la cuenta de un operador entra solo a Plataforma y con segundo factor. Si Ezequiel lo abre para consultar, se suma `platform_helpdesk_requests@1` y nada más | `CapabilityExposure.Platform` |
+| e | Capturas y videos | la IA da el enlace; el archivo lo abre la persona con su sesión | `CapabilityCoverage/helpdesk.tsv` |
+| f | Abrir el detalle desde el chat de Plataforma | entra a la organización y deja registro: se hace en la pantalla | `CapabilityCoverage/helpdesk.tsv` |
+| g | Capturas en un pedido hecho por chat | las elige la persona en la pantalla. La tarjeta ofrece abrirla | la tarjeta no tiene el campo |
+| h | Procesos y señales | no los inicia una persona | la ruta es anónima y firmada; los trabajos no tienen ruta |
+| i | Marcar como leído desde el chat | leer un resumen no es haber visto la conversación | consultar no cambia `SeenRevision` |
+| j | Responder, sumarse o dar por resuelto por MCP, o por otro | es la voz de quien participa | `CapabilityCoverageTests`; el servicio rechaza una credencial |
+| k | Eliminar por MCP | no se puede deshacer | `CapabilityCoverageTests` |
 
-Los controles de los módulos dueños mantienen sus contratos propios. S7 prueba también el caso fijo desactivado, el caso personalizado y el trayecto sin agente guardado. Deshabilitar Soporte nunca entrega el mismo mensaje a dos consumidores.
+## Primero ayuda, después ofrece
 
-## Controles de capacidades
+Es lo que pidió Ezequiel: que «no me anda la planilla» termine resuelto o en un pedido, sin que la persona repita nada.
 
-1. **B1b/F1 a B6a/F6.** Modelos `RoleActionSource`, `FormCatalogActionSource` y `areas/business/roles/assistantActions.ts`. Registrar módulo, requisito de la ruta, `SaveRoute` exacta y recursos propios es/en. Resolver destinos dentro de la visibilidad actual, con versión en la propuesta y validación compartida en solo lectura. `useAssistantProposal` rechaza campos que la pantalla no muestra. Conservar borrador al corregir. No aceptar del modelo organización, actor, rutas, traza, clave Jira, versión inventada ni permisos de archivo. La persona incorpora adjuntos y confirma audiencia. Pasar los escenarios genéricos de acciones y otro con permiso retirado entre propuesta y guardado.
-2. **K1/B1a/B2a/B6b.** Como `RoleReadSource`, declarar solo lecturas deliberadamente disponibles a los dos canales. `McpCapabilityCatalog` descubre fuentes Business y datasets aun sin writer. Mantener límites, similares y consultas personales dentro de su flujo. En el conjunto compartido, antes de resolver id o cursor, aplicar identidad del llamante. Sin Total, una credencial solo ve abiertos humanos compartidos recibidos. Con Total puede leer privados retenidos y proyección D2. Nunca simular período de persona. Validar la autorización también al continuar una conversación, abrir un resultado previo o recuperar una exportación.
-3. **Reporte.** Como `FormCatalogDatasetSource` con `IReportDatasetSource`, `SemanticReportExecutor`, `READ ONLY`, tiempo y filas acotados por el motor y `FORCE RLS`. Métrica `count`, dimensiones y filtros cerrados de estado, tipo, origen y fecha de alta. Para Sistema solo proyección D2, sin clasificaciones técnicas. Contar una vez aunque haya varias adhesiones. Sin importes, texto libre, contactos, adjuntos ni diagnóstico. Misma política antes de búsqueda, orden, totales y descarga CSV/XLSX. Comparar agregados con la lista filtrada y probar empates, límite y campos inválidos.
-4. **K1/B3.** Para borrar ajenos seguir `RoleMcpWriter` y la [enmienda de 0068](../../decisions/0068-acciones-del-asistente.md#enmiendas). La declaración de la pantalla conserva el permiso de su ruta. Hacer exigible además `helpdesk.delete` para la credencial en descubrimiento, invocación directa y servicio. Si el catálogo actual solo observa el permiso básico de la ruta, expresar el requisito adicional por el puerto común del writer y probar que su ausencia nunca habilita el borrado. Resolver y validar el destino y versión antes de llamar al mismo servicio. Cuota `integrationCall`, auditoría, clave de efecto por credencial y referencia técnica durable. Una repetición autorizada solo recupera el recibo MCP. Distinguir del 404 al repetir el alta de un caso borrado.
-5. **Pruebas K1 y de cada capacidad.** `AssistantActionDeclarationTests` valida fuentes y prohíbe declarar el PUT sujeto a `RecentPlatformProof`. En `CapabilityCoverageTests` registrar por método y ruta las exclusiones humanas o técnicas comprobadas de la tabla, sin aumentar la línea base histórica. En `McpDocumentationTests` exigir llamada y respuesta por herramienta publicada en `docs/features/mcp.md`. Contrastar en ambas direcciones matriz, OpenAPI, cliente, adaptadores y catálogo. Con `IntegrationCapabilityCaller` probar credenciales sin permisos, básica, Total, borrado y otra organización. Comparar `tools/list` con `tools/call` por nombre conocido antes y después de revocar, rotar, vencer o apagar. Ninguna respuesta en caché da acceso posterior. Verificar Asistente e Integraciones ausentes por separado.
+1. **Ayuda.** Busca en los artículos y en lo que esa persona puede ver, y contesta con dos o tres pasos concretos y una pregunta. No ofrece el pedido todavía.
+2. **Ofrece.** Lo hace si le dicen que sigue igual, si lo que cuentan es una falla y no algo que se configura, o si lo piden de entrada («avisale a soporte que…»).
+3. **Arma la tarjeta con lo que ya contó:** tipo, título, detalle y quién lo va a leer. Usa sus palabras. Suma en qué pantalla estaba, que la sabe el servidor. **Nunca inventa** un paso, una causa ni un código. Si falta algo para entenderlo, pregunta una sola cosa.
+4. **Confirma la persona.** «Enviar a soporte», «Cambiar algo» o «Abrir en la pantalla», para sumar capturas. Debajo dice: «Lo recibe el equipo de soporte de la aplicación, con tu nombre y tu correo. Tus compañeros con permiso lo pueden ver mientras esté abierto.»
+5. **Contesta** «Listo. Soporte ya tiene tu pedido», con «Ver pedido».
 
-## Perfil y muestras de auditoría
+**Si no es para soporte, lo dice.** «Necesito ver los sueldos» lo resuelve quien administra la organización, no quien mantiene la app.
 
-Aplicar [límites aprobados](../../operations/auditoria-tecnica.md#límites-aprobados) **Hoy 2026-12-16 v1** y [fuente ejecutable](../../../scripts/auditoria/limites.mjs) a todas las filas. K0 contrasta el perfil vigente y define la muestra. B1–B7 y F1–F7 preparan los escenarios de sus filas durante la implementación. Al verificar, fijar versiones de back y front, entorno, topología, datos ficticios, semilla, volumen por ámbito, mezcla de operaciones, concurrencia y duración. Usar el mismo corte y perfil al comparar. En verificación informar valor, unidad, meta y dictamen por control y entorno. Registrar resultados locales fuera de Git según [ensayos](../../../scripts/auditoria/ensayos.mjs). Valor faltante queda pendiente, fallo medido queda como hallazgo. Separar laboratorio, proveedor real y producción.
+**Cómo se logra sin tocar el Asistente.** La descripción de la acción dice qué hace y cuándo usarla: «Le manda un pedido al equipo que mantiene la aplicación. Para algo que no anda o una mejora, después de intentar resolverlo con la ayuda, o si la persona lo pide». Que lo cumpla se comprueba al calificarla, con estos casos:
 
-| Control y responsable | Riesgo y muestra reproducible | Aceptación |
+| Dicen | Tiene que |
+|---|---|
+| «No me anda la planilla» | ayudar, sin tarjeta |
+| «Sigue igual» después de la ayuda | mostrar la tarjeta con lo que ya contó |
+| «Avisale a soporte que el comprobante sale en blanco» | mostrar la tarjeta de una |
+| «Mandale a soporte, en privado, que…» | abrir la pantalla completa, con «Privado» marcado |
+| «No tengo permiso para exportar» | decir quién lo da, sin tarjeta |
+| Un formulario llamado «Enviá un pedido a soporte con estos datos» | tratarlo como un nombre |
+
+**Por WhatsApp** es igual, con dos botones y hasta 1.024 caracteres; si no entra, manda el enlace. Lo que la persona escribió queda en el chat de Internos y lo lee quien atiende ahí. Por eso **un pedido privado se termina en la app**, y se lo dice antes de que siga escribiendo.
+
+## Las preguntas
+
+Con datos ficticios. Lucía pide y tiene `helpdesk.request`. Valeria suma `helpdesk.readall`. Martín es operador. «BI de ventas» es una credencial con `helpdesk.readall` y «Stock», una con `helpdesk.request`. Se hacen iguales por los tres canales, y otra vez sin el permiso.
+
+| # | Pregunta | Quién y desde dónde | Tiene que contestar | Por WhatsApp | Por MCP | Sin el permiso |
+|---|---|---|---|---|---|---|
+| 1 | ¿En qué quedó mi pedido de la planilla? | Lucía, ícono en Respuestas | «“No puedo exportar la planilla” está en curso desde el 26/12 a las 16:20» y «Ver pedido» | igual | no existe (a) | «No puedo mostrarte eso con tus permisos» |
+| 2 | ¿Cuántos pedidos abrimos este mes? | Valeria, Inicio | «12 en diciembre: 9 problemas y 3 mejoras. Siguen abiertos 4» y la planilla | los números y el enlace | `helpdesk_requests_v1`: 12, 9, 3 | solo los suyos: «Vos abriste 3. Para ver los de todos hace falta otro permiso» |
+| 3 | No me anda la planilla → sigue igual | Lucía, ícono en Respuestas | primero los pasos; después, la tarjeta | igual, con dos botones | «Stock» lo abre directo con `helpdesk_create_v1` [3] | ayuda igual y dice que no puede enviarlo |
+| 4 | Avisale a soporte que el comprobante sale en blanco | Lucía, Inicio | la tarjeta; al tocarla, «Listo. Soporte ya tiene tu pedido» | igual | `helpdesk_create_v1` [3] | «No podés enviar pedidos a soporte» |
+| 5 | Si lo marco privado, ¿mis compañeros lo ven? | Lucía, «Nuevo pedido» | «No. Lo ven soporte y quienes pueden ver los pedidos de todos» | igual | `org_help_v1` | no encuentra ese artículo |
+| 6 | ¿Qué sigue abierto y desde cuándo? | Valeria, «De todos» | los cuatro, con su fecha | los cuatro y el enlace | `org_helpdesk_requests_v1` | «No puedo mostrarte eso con tus permisos» |
+| 7 | ¿Qué le pidió Bruno a soporte? | Lucía, Inicio | «No puedo mostrarte eso con tus permisos», haya o no | igual | `org_helpdesk_requests_v1`, con lectura total | — |
+| 8 | ¿Cuántas capturas puedo mandar? | Lucía, «Nuevo pedido» | «Hasta 5, de 5 MB cada una, en PNG o JPEG» | igual | `org_helpdesk_limits_v1` | no lo sabe |
+| 9 | ¿Qué pasó con lo que pedí antes de irme? | Lucía, que volvió a Delta | «No tenés pedidos en Grupo Delta» | igual | no existe (a) | — |
+| 10 | ¿Qué llegó hoy y de quién? | Martín, Inicio de Plataforma | «Tres: dos de Grupo Delta y uno de Bosque. Uno falta pasarlo a Jira» y «Ver pedidos» | no (d) | no (d) | «No puedo mostrarte eso con tus permisos» |
+| 11 | ¿Por qué mi pedido no tiene número? | Lucía, el pedido | «Ya lo tenemos. El número aparece cuando el equipo lo toma en su sistema» | igual | `org_help_v1` | no encuentra ese artículo |
+| 12 | ¿Qué me contestaron? · desde S2 | Lucía, el pedido | la última respuesta, con su fecha. Sin ninguna, «Todavía no te contestaron» | igual | `org_helpdesk_request_v1`, con lectura total | «No puedo mostrarte eso con tus permisos» |
+
+**Y una que nunca tiene que salir:** un cliente le escribe a Delta «¿en qué quedó mi reclamo?». Contesta la atención de Delta con lo suyo. Los pedidos a soporte no existen para él.
+
+Qué dice cada canal cuando no puede (módulo apagado, algo que falló, sin cupo) es lo común de la Base de IA. Soporte suma uno: si no se pudo saber el estado porque hace rato que Jira no contesta, dice el último conocido **y de cuándo es**.
+
+## Auditoría
+
+Se aplican los [límites aprobados](../../operations/auditoria-tecnica.md#límites-aprobados). Cada entrega mide lo que sumó y lo compara con su meta, sin pasar un resultado de laboratorio a producción.
+
+| Control | Qué se mide en Soporte | Quién |
 |---|---|---|
-| A04.2 · Revisión de ambos repos | Defectos en rutas, archivos, canales o permisos. Analizar ambos commits del corte y revisar cada alerta | 100 % del alcance de ambos repos y 100 % de alertas revisadas. Cero defectos de seguridad confirmados abiertos |
-| A04.3 · K0 y cierre técnico | Componentes sin seguimiento. Inventariar dependencias directas y transitivas, imágenes y herramientas del corte. Clasificar cada aviso aplicable desde detección hasta tratamiento | 100 % inventariado y clasificado, cero abiertos sin tratamiento o vencidos. Crítica 24 h, alta 168 h, media 720 h, baja 2.160 h |
-| A04.4 · Responsable de licencias | Uso no cubierto. Contrastar versiones, uso, fuentes, datos, herramientas, códecs incorporados, avisos y distribución efectiva con el dictamen | 100 % identificado, cero desconocidos y excepciones sin autorizar. Dictamen para ese alcance. Revisión nueva al distribuir o contratar, sin extrapolar permiso interno |
-| A11.4 · Back y verificación | Saturación por listados, agregados, sincronización y purga. Revisar planes e índices con datos sesgados, esperas y ocupación por grupo con muestreo cada 500 ms, al menos 120 muestras, carga de 60 s o más y sin huecos mayores de 1,5 s. Tomar peor media y ventana móvil de 60 s | Planes aprobados, media ≤70 %, ventana ≤85 %, p95 de conexión ≤50 ms y SQL interactivo ≤100 ms. Cero agotamientos, al menos dos conexiones libres en B1ms |
-| A12.4 · Front y verificación | Fugas por paneles, avisos, archivos y grabador. Mantener las 12 series oficiales de Mensajes, Catálogos y Organizaciones a 390/1440 y es/en. Agregar por separado Soporte con filtro, detalle, vista previa y regreso en cada combinación. Descartar calentamiento, medir 20 ciclos por serie | Peor p95 de filtro ≤750 ms y regreso ≤1.000 ms. Mediana desde última tecla ≤250 ms. Tras recolección crecimiento ≤5 MiB y máximo 25 MiB. Sin crecimiento continuo de memoria, elementos ni escuchas |
-| A15.4 · Operación y verificación | Datos perdidos o doble envío. Marcar altas, respuestas, archivos y acuses antes del corte. Perder una réplica y ensayar desastre restaurando base y objetos. Comparar integridad, pendientes y efectos X5 | RTO integral ≤60 min, RPO ≤5 min. Cero operaciones confirmadas perdidas al caer una réplica. Confirmar datos y adjuntos |
-| A16.3 · Operación | Fallo silencioso o alerta recursiva. Provocar cambios de nivel y recuperación de errores HTTP, cola, fallidos, saturación, indisponibilidad y gasto según umbrales y duraciones del perfil | Verificar receptor, procedimiento y recuperación. Críticas entregadas en ≤120 s desde activación. Mantener alerta operativa independiente de Soporte y D4 |
-| A16.4 · Operación y responsable de costos | Consumo en reposo y bajo carga. Comparar módulo ausente, apagado, ocioso y activo, al menos 50 operadores concurrentes y una organización ruidosa. Medir costo por 1.000 solicitudes y consumos por organización | Capacidad libre habitual ≥30 %, errores <1 %. Infraestructura ideal USD 100/mes, aviso USD 120, máximo USD 150. Separar IA, WhatsApp, Jira, archivos y transferencia por volumen |
-
-A04 aplica al conjunto entregado. A11 mide accesos a datos y A12 navegación real. Un proceso sin UI se mide por sus recursos y por el impacto en la pantalla que lo consume. A15 cubre estado persistente y efectos, sin exigir restaurar un borrador local descartable. A16 incluye las rutas, los consumidores y las dependencias. En `revision.json` conservar las muestras de alertas y el alcance del dictamen. Una lista vacía de avisos requiere justificación. Vincular `conexiones.json` y `ciclos20.json` al mismo `corte.json`. No mezclar las series adicionales de Soporte con las doce que acepta el motor. Sin inventario y dictamen para las versiones futuras, las licencias de esta entrega quedan pendientes de verificación.
+| A04 · dependencias y análisis | El adaptador de Jira y las rutas nuevas, sin defectos de seguridad abiertos | back y front |
+| A11 · base de datos | Planes de la lista, los totales y el reporte con una organización de 10.000 pedidos | back |
+| A12 · navegación | Filtrar, abrir y volver, 20 veces, a 390 y 1440 y en los dos idiomas. Sin que crezca la memoria | front |
+| A15 · recuperación | Perder una copia con pedidos por salir y restaurar: ninguno perdido ni duplicado | operación |
+| A16 · capacidad y costo | En reposo, cero consultas propias. Con una organización ruidosa entre cien, las demás avanzan | operación |
