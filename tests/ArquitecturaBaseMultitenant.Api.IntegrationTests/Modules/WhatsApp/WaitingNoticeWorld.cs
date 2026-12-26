@@ -21,33 +21,31 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// Un host con la cola de «Chats esperando» y el reloj en manos de la prueba: guarda cada señal con la hora en que vence y la entrega
-/// por su consumidor cuando llega, como el transporte. El trabajo de respaldo nunca corre.
+/// por su consumidor cuando llega, como el transporte. La recuperación del arranque solo corre cuando la pide la prueba.
 /// </summary>
 internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
 {
-    /// <summary>Una señal que vuelve sin parar es un bucle: ninguna prueba entrega tantas.</summary>
-    private const int MaxDeliveries = 40;
+    /// <summary>Alcanza para recuperar 50 organizaciones y entregar sus primeros vencimientos. Corta una señal que vuelve sin parar.</summary>
+    private const int MaxDeliveries = 64;
 
     private readonly ApiFactory _factory;
     private readonly WebApplicationFactory<Program> _origin;
-    private readonly ShiftedClock _clock = new();
+    private readonly ShiftedClock _clock;
     private readonly Lock _gate = new();
     private readonly List<Signal> _pending = [];
-    private readonly string _platformNumber = WhatsAppAttentionJourney.NewNumberId();
     private int _delivered;
 
-    public WaitingNoticeWorld(ApiFactory factory, WebApplicationFactory<Program>? origin = null, Action<IWebHostBuilder>? configure = null)
+    public WaitingNoticeWorld(ApiFactory factory, WebApplicationFactory<Program>? origin = null, Action<IWebHostBuilder>? configure = null,
+        TimeProvider? clock = null)
     {
         _factory = factory;
-        _origin = origin ?? WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: new Dictionary<string, string>
-        {
-            ["WhatsApp:PhoneNumberId"] = _platformNumber,
-            ["WhatsApp:AccessToken"] = "configured-token",
-            ["WhatsApp:BusinessAccountId"] = "waba-platform-" + _platformNumber,
-        });
+        _clock = new ShiftedClock(clock ?? TimeProvider.System);
+        _origin = origin ?? WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
         Host = _origin.WithWebHostBuilder(builder =>
         {
             configure?.Invoke(builder);
+            // Acá los mensajes quedan en memoria: si esta copia consumiera de RabbitMQ, se quedaría con la señal de una que sí lo usa.
+            builder.UseSetting("FileDispatch:Enabled", "false");
             builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(this));
@@ -56,7 +54,7 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
         });
     }
 
-    internal sealed record Signal(CheckWhatsAppWaitingNotices Message, DateTimeOffset DueAt, TimeSpan Delay);
+    internal sealed record Signal(IQueuedMessage Message, DateTimeOffset DueAt, TimeSpan Delay);
 
     public WebApplicationFactory<Program> Host { get; }
 
@@ -77,37 +75,56 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
     public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
         where TMessage : class, IQueuedMessage
     {
-        if (message is CheckWhatsAppWaitingNotices notice)
-            lock (_gate) _pending.Add(new(notice, Now + delay, delay));
+        if (message is CheckWhatsAppWaitingNotices or RecheckWhatsAppWaitingNotices)
+            lock (_gate) _pending.Add(new(message, Now + delay, delay));
         return Task.CompletedTask;
     }
 
-    /// <summary>Entrega en orden las que ya vencieron, con las que esas dejen.</summary>
-    public async Task DeliverAsync(CancellationToken ct)
+    public void LoseQueue()
     {
-        while (TakeDue() is { } signal) await ConsumeAsync(Host, signal.Message, ct);
+        lock (_gate) _pending.Clear();
+    }
+
+    public void LoseImmediateSignals()
+    {
+        lock (_gate) _pending.RemoveAll(signal => signal.DueAt <= Now);
+    }
+
+    /// <summary>Entrega en orden las que ya vencieron, con las que esas dejen. Las consume este host o la <paramref name="copy"/> que se pida.</summary>
+    public async Task DeliverAsync(CancellationToken ct, WebApplicationFactory<Program>? copy = null)
+    {
+        while (TakeDue() is { } signal) await ConsumeAsync(copy ?? Host, signal.Message, ct);
     }
 
     /// <summary>Pasa el tiempo: cada señal se entrega a su hora.</summary>
-    public async Task AdvanceAsync(TimeSpan by, CancellationToken ct)
+    public async Task AdvanceAsync(TimeSpan by, CancellationToken ct, WebApplicationFactory<Program>? copy = null)
     {
         var until = Now + by;
         while (Pending is [var next, ..] && next.DueAt <= until)
         {
             _clock.MoveTo(next.DueAt);
-            await DeliverAsync(ct);
+            await DeliverAsync(ct, copy);
         }
         _clock.MoveTo(until);
     }
 
     /// <summary>Como el transporte: el mensaje vuelve de su JSON y se consume en el alcance de su organización, o sin alcance en Plataforma.</summary>
-    public static async Task ConsumeAsync(WebApplicationFactory<Program> host, CheckWhatsAppWaitingNotices message, CancellationToken ct)
+    public static Task ConsumeAsync(WebApplicationFactory<Program> host, IQueuedMessage message, CancellationToken ct) =>
+        message switch
+        {
+            CheckWhatsAppWaitingNotices check => DeliverToConsumerAsync(host, check, ct),
+            RecheckWhatsAppWaitingNotices recheck => DeliverToConsumerAsync(host, recheck, ct),
+            _ => throw new ArgumentException("Unknown waiting notice signal.", nameof(message)),
+        };
+
+    private static async Task DeliverToConsumerAsync<TMessage>(WebApplicationFactory<Program> host, TMessage message, CancellationToken ct)
+        where TMessage : class, IQueuedMessage
     {
-        var received = JsonSerializer.Deserialize<CheckWhatsAppWaitingNotices>(JsonSerializer.Serialize(message))!;
+        var received = JsonSerializer.Deserialize<TMessage>(JsonSerializer.Serialize(message))!;
         await using var scope = host.Services.CreateAsyncScope();
         using var organization = received.TenantId is { } tenantId
             ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId) : null;
-        var result = await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<CheckWhatsAppWaitingNotices>>()
+        var result = await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<TMessage>>()
             .ConsumeAsync(received, ct);
         Assert.True(result.IsSuccess);
     }
@@ -141,11 +158,15 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
         var account = await AccountJourney.RegisterAsync(Host, client, ct);
         await PlatformOperators.GrantAsync(Host.Services, account.UserId, [PlatformPermissions.WhatsApp.Manage, PlatformPermissions.WhatsApp.Attend], ct);
         await AccountJourney.AuthorizeAsync(client, "platform", ct);
-        var number = (await WhatsAppAttentionJourney.JsonAsync(await client.GetAsync("/api/platform/whatsapp/number", ct), ct)).GetProperty("number");
+        var platformNumber = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { code = "signup-platform", phoneNumberId = platformNumber, wabaId = "waba-platform-" + platformNumber, coexistence = false }, ct);
+        Assert.True(connected.StatusCode == HttpStatusCode.Created, await connected.Content.ReadAsStringAsync(ct));
+        var number = (await WhatsAppAttentionJourney.JsonAsync(connected, ct)).GetProperty("number");
         using (var enabled = await client.PutAsJsonAsync("/api/platform/whatsapp/number",
             new { consultationsEnabled = true, version = number.GetProperty("version").GetUInt32() }, ct))
             Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
-        return new Desk(this, client, WhatsAppAttentionJourney.Client(Host), account, null, _platformNumber, account.UserId);
+        return new Desk(this, client, WhatsAppAttentionJourney.Client(Host), account, null, platformNumber, account.UserId);
     }
 
     public async Task<Guid> MemberIdAsync(Guid tenantId, Guid userId, CancellationToken ct)
@@ -284,7 +305,7 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
     }
 
     /// <summary>La hora real corrida hacia adelante, porque los demás relojes del host siguen andando; congelada, la que dejó la prueba.</summary>
-    private sealed class ShiftedClock : TimeProvider
+    private sealed class ShiftedClock(TimeProvider clock) : TimeProvider
     {
         private readonly Lock _gate = new();
         private TimeSpan _shift;
@@ -292,12 +313,12 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
 
         public override DateTimeOffset GetUtcNow()
         {
-            lock (_gate) return _frozen ?? System.GetUtcNow() + _shift;
+            lock (_gate) return _frozen ?? clock.GetUtcNow() + _shift;
         }
 
         public void Freeze()
         {
-            lock (_gate) _frozen ??= System.GetUtcNow() + _shift;
+            lock (_gate) _frozen ??= clock.GetUtcNow() + _shift;
         }
 
         public void MoveTo(DateTimeOffset instant)
@@ -310,7 +331,7 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
                     return;
                 }
 
-                var ahead = instant - (System.GetUtcNow() + _shift);
+                var ahead = instant - (clock.GetUtcNow() + _shift);
                 if (ahead > TimeSpan.Zero) _shift += ahead;
             }
         }

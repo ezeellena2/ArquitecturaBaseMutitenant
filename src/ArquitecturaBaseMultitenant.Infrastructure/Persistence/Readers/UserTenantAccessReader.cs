@@ -42,6 +42,15 @@ internal sealed class UserTenantAccessReader(ApplicationDbContext context, IUser
                       select user.Id).AnyAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListActiveBusinessIdsAsync(Guid userId, Guid? after, int limit, CancellationToken ct) =>
+        await (from access in context.UserTenantAccesses.AsNoTracking()
+               join tenant in context.Tenants.AsNoTracking() on access.TenantId equals tenant.Id
+               where access.UserId == userId && access.Status == MemberStatus.Active
+                   && tenant.Kind == TenantKind.Business && tenant.Status == TenantStatus.Active
+                   && (!after.HasValue || tenant.Id.CompareTo(after.Value) > 0)
+               orderby tenant.Id
+               select tenant.Id).Take(limit).ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId,
         CancellationToken cancellationToken) =>
         await (from access in context.UserTenantAccesses.AsNoTracking()

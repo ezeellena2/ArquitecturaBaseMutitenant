@@ -8,11 +8,14 @@ El front es una aplicación React compilada con Vite, en el repositorio hermano 
 
 `aspire run` levanta el front solo, desde la carpeta hermana `../ArquitecturaBaseMutitenantFront`, con `npm`, en `https://localtest.me:5174`. El AppHost le pasa `VITE_AUTH_ISSUER=https://localtest.me:5174/`, el puerto y la dirección de la Api. Lo único que necesitás es tener los dos repositorios uno al lado del otro y Node instalado; el CI del front usa Node 24 ([Levantar en local](levantar-en-local.md)).
 
-Si levantás el front a mano, con la Api andando aparte:
+Para trabajar solo en el front, dejá Aspire andando para la Api, frená el recurso `front` en su panel, que usa el mismo puerto, y corré en la carpeta del front:
 
 ```powershell
+$env:MT_E2E_ISOLATED = '0'
 npm run dev
 ```
+
+Sin esa variable, o sin el [certificado de `localtest.me`](levantar-en-local.md#sacar-el-aviso-del-certificado), Vite sirve por HTTP y no se puede ingresar.
 
 El servidor de desarrollo lee estas variables de Node (no llegan al navegador):
 
@@ -21,7 +24,7 @@ El servidor de desarrollo lee estas variables de Node (no llegan al navegador):
 | `services__api__https__0` | la dirección de la Api, que inyecta Aspire | se usa `API_HTTPS` |
 | `API_HTTPS` | la dirección de la Api, si lo levantás a mano | `https://localhost:7280` |
 | `PORT` | el puerto; si está ocupado, no arranca | `5174` |
-| `MT_E2E_ISOLATED` | con `1`, apaga la recarga en caliente para el recorrido | recarga prendida |
+| `MT_E2E_ISOLATED` | con `0`, que pone Aspire, sirve HTTPS con el certificado de `localtest.me`. Con `1`, apaga la recarga en caliente para el recorrido | HTTP y recarga prendida |
 
 El servidor escucha en `127.0.0.1` y acepta los hosts `.localtest.me`, así funcionan también los subdominios de las organizaciones.
 

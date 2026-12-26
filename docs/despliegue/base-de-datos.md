@@ -100,7 +100,7 @@ Con el transporte activo, el chequeo `rabbitmq` usa el estado de las conexiones 
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
 |---|---|---|
 | Aislado | `FileDispatch__Sandbox=true` | API real en Development, PostgreSQL con 35 plazas de usuario y estadísticas de sentencias, Redis y RabbitMQ en puertos propios. Sin front ni túnel. Datos descartables y almacenamiento en una carpeta temporal del ensayo. Incompatible con el recorrido E2E aislado. |
-| Desarrollo habitual | Sin variables adicionales | Suma RabbitMQ 4.4 con volumen al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
+| Desarrollo habitual | Sin variables adicionales | Suma RabbitMQ 4.4 con volumen y [su panel](#panel-de-rabbitmq-en-local) al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
 
 Para ensayar el corte manual de archivos desde cero, iniciar el entorno aislado con el corte automático apagado. Ejecutar desde la raíz del back sin otro AppHost del mismo proyecto en ejecución.
 
@@ -119,13 +119,25 @@ Al terminar, detener las altas, conciliar y ejecutar `aspire stop --apphost src/
 
 **Corte manual.** Con `FileDispatch__LocalCutover=false`, configurá las [rutas adicionales](#rutas-adicionales-en-laboratorio) y verificá que el conjunto de copias cubra todas las familias instaladas. Mantené el ingreso cerrado hasta completar el corte. Un consumidor también puede necesitar publicar un relevo en otra familia. Una pausa afecta la selección de rutas nuevas y deja intactos los encargos anteriores, incluso los rescates de archivos con historial.
 
-**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes. El [plan de E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
+**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes, igual que el nodo `file-broker@localhost`: ahí están guardadas las colas. En pantalla se ven como `rabbitmq`. El [plan de E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
 
 **Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Limitá los roles mediante políticas al origen autorizado. El publicador necesita `SELECT (family, origin, rabbit)` sobre `dispatch.routes` para comprobar la activación. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 
 En la base local, el rol `file_publisher` usa [`client_connection_check_interval`](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-CLIENT-CONNECTION-CHECK-INTERVAL) de 30 segundos. PostgreSQL en Linux comprueba el cierre del socket mientras espera el bloqueo. No ejecuta SQL adicional. El plazo depende de que el sistema operativo detecte el corte de la conexión. En E10 comprobar el soporte y el ajuste por rol antes de desplegar.
 
 Cada publicador mantiene una sesión directa de PostgreSQL y puede abrir una conexión AMQP de publicación cuando detecta trabajo. Presupuestá hasta una por réplica habilitada. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. Cada aviso puede generar una comprobación por copia. El turno exclusivo del origen dura una página. La generación avanza por página no vacía. Para recuperar un broker usá los scripts actualizados que comprueban también las sesiones en reposo (`dispatch-online:`). Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de pausar las altas. La preparación no agrega verificaciones periódicas a la API.
+
+### Panel de RabbitMQ en local
+
+Al iniciar el AppHost, en Aspire aparece el recurso `rabbitmq` y en Docker, el contenedor `arquitecturabase-multitenant-rabbitmq`.
+
+1. Abrí **Panel de RabbitMQ** desde ese recurso o entrá en `http://localhost:15672`. Solo responde en tu PC.
+2. Ingresá con el usuario `guest` y la clave del parámetro `file-broker-password`, que está en la página de Aspire.
+3. En **Queues and Streams** mirá los mensajes que esperan y las escuchas de cada cola. Las `failed.*` guardan los rechazados.
+
+Usalo para mirar. Desde ahí se pueden borrar colas y mensajes, y la aplicación no se entera. Fuera de desarrollo no existe.
+
+**Si ya tenías el entorno armado,** borrá una vez, con la aplicación cerrada, el contenedor viejo `file-broker-…`. Las colas y los mensajes están en el volumen y se conservan. No los dejes prendidos a la vez: usarían los mismos datos.
 
 ## Ensayo de activación y reversión de archivos
 
