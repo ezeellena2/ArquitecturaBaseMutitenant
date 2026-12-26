@@ -232,8 +232,8 @@ Usar solo ante pérdida comprobada del broker con PostgreSQL íntegro y la misma
 | Familias | Comprobación antes de autorizar |
 |---|---|
 | `outbox`, `whatsappinbound` | Conciliar la salida o el webhook por ID. Una señal puede drenar varios ítems. Conservar aceptaciones, bajas, vigencia y resultados inciertos. |
-| `forms`, `whatsapp`, `whatsappassistant`, `whatsapptranscription` | Distinguir turnos por organización y carril de mensajes individuales. Verificar vigencia del turno y sus ítems. Para una difusión recuperar solo el aviso. Comprobar revisión, ventana y estado de cada destinatario. Nunca volver a enviar una aceptación incierta para vaciar la cola. |
-| `assistant`, `formpublications`, `work` | Revisar el turno de IA, publicación, aviso o respuesta específica. Ante una posible llamada ya realizada, conciliar el resultado antes de autorizar. Los avisos de bajas, invitaciones y credenciales (`identity.process-account-deletion`, `invitations.check-expiries`, `integrations.check-credential-expiries`) se vuelven a dejar solos al arrancar y al volver RabbitMQ: este camino es para no esperar. |
+| `forms`, `whatsapp`, `whatsappassistant`, `whatsapptranscription` | Distinguir turnos por organización y carril de mensajes individuales. Verificar vigencia del turno y sus ítems. Para una difusión recuperar solo el aviso. Comprobar revisión, ventana y estado de cada destinatario. Nunca volver a enviar una aceptación incierta para vaciar la cola. Los avisos de las difusiones y los retiros de formularios ya marcados se vuelven a dejar solos al arrancar y al volver RabbitMQ: este camino es para no esperar, o para un cambio de formulario que se perdió antes de que alguien lo mirara. |
+| `assistant`, `formpublications`, `work` | Revisar el turno de IA, publicación, aviso o respuesta específica. Ante una posible llamada ya realizada, conciliar el resultado antes de autorizar. Los avisos de bajas, invitaciones, credenciales, tope del Asistente y chats esperando (`identity.process-account-deletion`, `invitations.check-expiries`, `integrations.check-credential-expiries`, `assistant.recheck-budget-alerts`, `whatsapp.check-waiting-notices`) se vuelven a dejar solos al arrancar y al volver RabbitMQ: este camino es para no esperar. |
 | `files`, solo `assistant.delete-released-files` | Lo vuelve a pedir la limpieza diaria del Asistente. Repetirlo no borra de más: solo saca lo que ya se soltó. El borrado común de archivos tiene [su procedimiento](#recuperación-manual-de-archivos-si-se-pierde-rabbitmq). |
 
 3. En una misma sesión administrativa de la base verificada, cargar de 1 a 100 IDs revisados. El ejemplo captura las versiones de las filas sin mostrar cuerpos. Comparar la cantidad, el origen, el linaje, la generación del titular y las rutas con el inventario de la intervención. Guardar el listado fuera del repositorio. Si falta un ID o hay un resultado dudoso, detenerse.
@@ -386,13 +386,13 @@ En local, nada más que cargar las tres contraseñas del AppHost. Para un ambien
 
 | Interruptor | Qué apaga en esa copia |
 |---|---|
-| `FileDispatch:Enabled=false` y `FileDispatch:LocalCutover=false` | el publicador y los receptores de RabbitMQ. Aislar también las credenciales y evitar escrituras de negocio hasta conciliar el origen restaurado |
+| `FileDispatch:Enabled=false` y `FileDispatch:LocalCutover=false` | el publicador y los receptores de RabbitMQ. Frena también las bajas de cuenta, los vencimientos y los demás [avisos con fecha](../architecture/trabajos-de-fondo.md#avisos-con-fecha). Al prenderlo salen los atrasados: antes de ese paso, conciliar las bajas. Aislar también las credenciales y evitar escrituras de negocio hasta conciliar el origen restaurado |
 | `Messaging:Outbox:DrainInBackground=false` | la entrega de la cola de salida: correos y mensajes de WhatsApp |
 | `WhatsApp:ProcessInboundInBackground=false` | la entrada de WhatsApp, las difusiones, los avisos de espera y los chequeos de Flow |
 | `Assistant:TurnWorkerEnabled=false` | los turnos del asistente |
 | `Forms:PublicationWorkerEnabled=false` | las publicaciones de formularios |
 
-Los trabajos programados de Hangfire (retenciones, bajas, vencimientos) no tienen interruptor y corren igual. Antes de prender todo, se comprueba el ingreso, la lectura de un dato cifrado, el texto de un chat y la descarga de un archivo. Una restauración no puede reactivar exportaciones vencidas, cuentas dadas de baja ni enlaces revocados: antes de abrir el acceso, se concilian las bajas y purgas posteriores al punto restaurado, y no se usa un backup para reconstruir datos personales ya borrados dentro de la aplicación.
+Las limpiezas de Hangfire, incluida la revisión diaria de archivos, no tienen interruptor y corren igual. Antes de prender todo, se comprueba el ingreso, la lectura de un dato cifrado, el texto de un chat y la descarga de un archivo. Una restauración no puede reactivar exportaciones vencidas, cuentas dadas de baja ni enlaces revocados: antes de prender RabbitMQ y de abrir el acceso, se concilian las bajas y purgas posteriores al punto restaurado, y no se usa un backup para reconstruir datos personales ya borrados dentro de la aplicación.
 
 ## Qué pasa si falta
 
