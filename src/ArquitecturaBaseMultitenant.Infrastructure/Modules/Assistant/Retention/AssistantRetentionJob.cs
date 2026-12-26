@@ -27,6 +27,12 @@ internal sealed class AssistantRetentionJob(
 
     public static string Cron => "20 4 * * *";
 
+    /// <summary>
+    /// Cuántos alcances se limpian a la vez. Casi todos son espacios personales con una o dos conversaciones, y el tiempo se va en esperar a
+    /// la base: de a uno, lo que vence en un día intenso no entra en los cinco minutos.
+    /// </summary>
+    private const int ParallelScopes = 4;
+
     public async Task RunAsync(CancellationToken ct)
     {
         await RunOnceAsync(ct);
@@ -53,10 +59,14 @@ internal sealed class AssistantRetentionJob(
         var progress = new AssistantRetentionProgress(logger, Id);
         // KAN-711: each scope and each kind of data is a lane of one batch, so neither a long backlog nor one organization spends
         // the whole time budget. Whatever does not fit is picked up by the next pass.
-        List<CleanupLane> lanes = [.. ScopeLanes(null, cutoffUtc, unboundBeforeUtc, progress)];
-        foreach (var tenantId in tenantIds) lanes.AddRange(ScopeLanes(tenantId, cutoffUtc, unboundBeforeUtc, progress));
-        lanes.Add(JournalLane(progress));
-        progress.Completed = await CleanupDrain.RunAsync(clock, lanes, ct, progress.Fail);
+        // The lanes of one scope stay together and in order.
+        var workers = Enumerable.Range(0, ParallelScopes).Select(_ => new List<CleanupLane>()).ToArray();
+        workers[0].AddRange(ScopeLanes(null, cutoffUtc, unboundBeforeUtc, progress));
+        workers[0].Add(JournalLane(progress));
+        for (var index = 0; index < tenantIds.Count; index++)
+            workers[index % ParallelScopes].AddRange(ScopeLanes(tenantIds[index], cutoffUtc, unboundBeforeUtc, progress));
+        var finished = await Task.WhenAll(workers.Select(lanes => CleanupDrain.RunAsync(clock, lanes, ct, progress.Fail)));
+        progress.Completed = finished.All(done => done);
 
         return progress.Finish();
     }
@@ -107,7 +117,7 @@ internal sealed class AssistantRetentionJob(
                 // Un fallo de guardado no debe dejar un contexto dañado para la próxima conversación.
                 var purged = await progress.TryAsync(() => jobs.RunInScopeAsync(tenantId, (item, ct) =>
                     item.GetRequiredService<IAssistantRetentionService>().PurgeAsync(row, cutoffUtc, ct), token), token);
-                if (purged is not null) progress.Cleared += purged.Value;
+                if (purged is not null) progress.AddCleared(purged.Value);
             }
 
             if (rows.Count < 100) return false;

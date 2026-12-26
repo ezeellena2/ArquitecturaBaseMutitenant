@@ -7,7 +7,7 @@ _Fecha de origen · 2026-12-20_
 ## Cómo funciona
 
 - **Los archivos** de una conversación, un adjunto o una cuenta que se borra salen del almacén apenas se confirma el borrado. La misma transacción los anota y deja `DeleteReleasedAssistantFiles`. Si el almacén falla se reintenta durante un día, y uno que no contesta gasta solo su propio plazo.
-- **`assistant.retention` corre una vez por día,** a las 04:20 UTC, después de las demás limpiezas. Borra lo vencido, revisa los archivos sin confirmar con una sola búsqueda en todas las organizaciones, y vuelve a pedir los borrados que quedaron: los de la versión anterior, los perdidos con la cola y los que agotaron sus intentos.
+- **`assistant.retention` corre una vez por día,** a las 04:20 UTC, después de las demás limpiezas. Limpia cuatro espacios u organizaciones a la vez: casi todos son personales, con una o dos conversaciones vencidas, y de a uno no alcanza para lo que vence en un día intenso. Borra lo vencido, revisa los archivos sin confirmar con una sola búsqueda en todas las organizaciones, y vuelve a pedir los borrados que quedaron: los de la versión anterior, los perdidos con la cola y los que agotaron sus intentos.
 - **Una conversación vencida deja de verse en el momento,** aunque la limpieza todavía no haya pasado. Un adjunto o un audio sin mensaje puede quedar guardado casi 48 horas.
 
 Lo prueban `AssistantRetentionTests`, `AssistantLinkedAttachmentDeletionTests`, `AssistantAttachmentsTests` y `AssistantDurableDeletionTests`, con RabbitMQ de verdad y sin correr la pasada.
