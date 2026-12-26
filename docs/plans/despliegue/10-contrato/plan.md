@@ -138,7 +138,7 @@ Si reducir la gracia invalida recordatorios, señalar cuáles y bloquear el guar
 
 Para recordatorios, exigir destinos verificados y habilitados. WhatsApp requiere módulo activo y plantilla disponible. Usar la alternativa solo ante indisponibilidad del principal, nunca tras aceptación o resultado incierto. Con todos los canales, procesar cada destino una vez. Registrar omisiones sin depender de la campana tras revocar sesiones.
 
-El [Centro de avisos](../../notificaciones/plan-maestro.md) gestiona plantillas, textos, variables, traducciones es/en, historial, estado de entrega y la alerta interna opcional configurable ante errores de eliminación. Reutilizar la política y programación de E10. Mantener fuera de la pantalla las reservas y reintentos técnicos, el adelanto de bajas aceptadas y la desactivación de garantías.
+El [Centro de avisos](../../notificaciones/plan.md) gestiona plantillas, textos, variables, traducciones es/en, historial, estado de entrega y la alerta interna opcional configurable ante errores de eliminación. Reutilizar la política y programación de E10. Mantener fuera de la pantalla las reservas y reintentos técnicos, el adelanto de bajas aceptadas y la desactivación de garantías.
 
 **Simulador antes de guardar.** «Ver simulación» usa el borrador, fecha y hora ficticias, zona, origen, estado y métodos ficticios. Compartir con producción el cálculo y la selección de destinos. Mostrar una cronología con fecha local, evento, canal y motivo de omisión. Distinguir vencimiento de confirmación tras el cierre. Sin cuentas reales, escrituras, encolado ni envíos. Advertir que solo afecta solicitudes nuevas.
 

@@ -134,22 +134,22 @@ ms('323','Reactivación y revisión de mensajes','MS-BAJA MS-PRUEBA WA-EMERGENCI
 ms('MS','Verificación de Módulos sin cobro real','323');
 
 const avisos = pasos('Centro de avisos');
-// Quien vuelve a una organización no recupera avisos ni pedidos de antes. Se entrega solo: lo usan N1 y Soporte.
-avisos('MEMBRESIA','Período de membresía');
 const fases = [
-  ['cimientos','Preparación, identidad y contratos',''],
-  ['bandeja','Bandeja e historial','N0 MEMBRESIA'],
-  ['escalamientos','Recordatorios y escalamientos','N1'],
-  ['correo','Correo y resúmenes','N2'],
-  ['politicas','Políticas y aprobaciones','N3'],
-  ['plataforma','Comunicaciones de Plataforma','N4'],
-  ['clientes','Clientes y consentimiento','N5'],
-  ['whatsapp','WhatsApp y conversaciones','N6'],
-  ['secuencias','Eventos y secuencias','N7'],
-  ['asistente-mcp','Asistente y MCP','N8'],
-  ['fuentes-externas','Fuentes externas con dobles si falta el conector','N9'],
-  ['canales','Canales adicionales','N4 N6 N8'],
-  ['operacion','Resultados y cierre integral','N9 N10 N11'],
+  // Quien vuelve a una organización no recupera avisos ni pedidos de antes. Se entrega solo: lo usan N1 y Soporte.
+  ['cimientos','Período de membresía',''],
+  ['bandeja','Historial de avisos','N0'],
+  ['escalamientos','Recordatorios y demoras','N1'],
+  ['correo','Correo y qué salió','N2'],
+  ['politicas','Plantillas, aprobación y aviso al equipo','N2'],
+  ['plataforma','Comunicados de Plataforma','N3 N4'],
+  ['clientes','Clientes y campañas','N3 N4'],
+  // Sus campañas esperan además N6.
+  ['whatsapp','WhatsApp de la organización','N2'],
+  ['secuencias','Varios pasos y reglas por empresa','N4'],
+  ['asistente-mcp','Que un sistema dispare una regla','N4'],
+  ['fuentes-externas','Otros sistemas, con dobles si falta el conector','N8'],
+  ['canales','Otros canales','N3 N4'],
+  ['operacion','Resultados, incidencias y cierre','N5 N6 N7 N9 N10 N11'],
 ];
 fases.forEach(([tema,nombre,antes],i)=>{
   const clave = 'n'+i+'-'+tema;
@@ -157,7 +157,7 @@ fases.forEach(([tema,nombre,antes],i)=>{
 });
 
 const soporte = pasos('Soporte');
-soporte('S1','Alta y visibilidad','MEMBRESIA',pendiente,[811],'soporte','soporte');
+soporte('S1','Alta y visibilidad','N0',pendiente,[811],'soporte','soporte');
 soporte('S2','Conversación y recepción de novedades','S1',pendiente,[812]);
 soporte('S3','Video y consentimiento','S2',pendiente,[813]);
 soporte('S4','Similares y adhesiones','S3',pendiente,[814]);

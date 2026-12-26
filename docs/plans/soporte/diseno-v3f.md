@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-17_
 
 **Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md) y revisada contra la aplicación el 26/12/2026, el mismo día en que se aprobaron los [cuatro tableros que faltaban](#se-sumaron). Implementación pendiente.
 
-[Plan visual](../modernizacion-visual/plan-maestro.md#v3f-aprobada) · [Spec de Soporte](spec.md) · [Matriz de autorización](spec-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](spec-parte-contratos-y-pruebas.md) · [Notificaciones](../notificaciones/revision-transversal.md)
+[Plan visual](../modernizacion-visual/plan-maestro.md#v3f-aprobada) · [Spec de Soporte](spec.md) · [Matriz de autorización](spec-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](spec-parte-contratos-y-pruebas.md) · [Notificaciones](../notificaciones/diseno.md)
 
 ## Qué tablero manda hoy
 
