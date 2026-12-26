@@ -3,9 +3,9 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
 /// <summary>
-/// Al arrancar una copia, y otra vez una hora después, vuelve a pedir los borrados que nadie está haciendo: los que dejó la versión anterior,
-/// que se rinde a los minutos, y los que se perdieron con la cola de RabbitMQ. Así no esperan la pasada diaria, ni dependen de que esté
-/// encendida. El que otra pasada ya había vuelto a pedir espera su plazo, de hasta un día.
+/// Al arrancar una copia, una hora después y cada vez que vuelve RabbitMQ, vuelve a pedir los borrados que nadie está haciendo: los que dejó
+/// la versión anterior, que se rinde a los minutos, y los que se perdieron con la cola. Así no esperan la pasada diaria, ni dependen de que
+/// esté encendida. El que otra pasada ya había vuelto a pedir espera su plazo, de hasta un día.
 /// </summary>
 internal sealed class StoredFileSafetyNetParticipant(StoredFileSafetyNetJob job) : IBackgroundSafetyNetParticipant
 {

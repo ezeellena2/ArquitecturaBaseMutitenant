@@ -85,7 +85,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.check-waiting-notices` | `work` | 60 s | una espera, cambio de equipo o del Asistente, reactivación y recuperación del plazo |
 | `whatsapp.recheck-waiting-notices` | `work`, sin organización ni interruptor | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante, y correo verificado o que pasa a ser el principal. Solo reparte `whatsapp.check-waiting-notices` |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
-| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria, una vez por organización, por los que soltó o encontró sin borrar. Cada uno borra hasta 100 y deja otro si queda más |
+| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria, una vez por vuelta de cada organización, por los que soltó o encontró sin borrar. Cada uno borra hasta 100 y deja otro si queda más |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
@@ -130,7 +130,7 @@ flowchart TD
 | `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
-| `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar y una hora después. La conciliación del diario, no | `StoredFileSafetyNetJob` |
+| `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar, una hora después y al volver RabbitMQ. La conciliación del diario, no | `StoredFileSafetyNetJob` |
 | `integrations.feedback-retention` | `30 3 * * *` | borra los comentarios de integraciones que pasaron su plazo, también donde el módulo está apagado | `IntegrationFeedbackRetentionJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |

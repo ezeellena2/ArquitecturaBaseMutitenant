@@ -155,7 +155,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Background/  pools de conexiones, colas de RabbitMQ y trabajos de Hangfire (ADR 0076)
 │   │   │   ├── Invitations/
 │   │   │   ├── Messaging/
-│   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas
+│   │   │   └── Security/  cuotas de arranque, vidas de sesión e idempotencia
 │   │   ├── Interfaces/
 │   │   │   ├── Integrations/
 │   │   │   │   ├── Caching/
@@ -373,7 +373,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── ReferenceData/  catálogos de referencia del módulo, como las entidades del BCRA
 │   │   │   │   └── Retention/  retención de los documentos de los formularios
 │   │   │   ├── Integrations/  persistencia y composición del módulo Integraciones
-│   │   │   │   ├── BackgroundJobs/  retención de comentarios y avisos de vencimiento
+│   │   │   │   ├── BackgroundJobs/  retención de comentarios
 │   │   │   │   └── Persistence/
 │   │   │   │       ├── Configurations/
 │   │   │   │       ├── Readers/
@@ -584,7 +584,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/Configuration/Auth/` | Opciones de configuración de ingreso. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Auth/LoginCodeOptions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/Auth/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Configuration/Invitations/` | Opciones de configuración de invitaciones. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Invitations/InvitationOptions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/Invitations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Configuration/Messaging/` | Opciones de configuración de Messaging. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Messaging/OutboxOptions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/Messaging/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Application/Configuration/Security/` | Opciones de configuración de seguridad: cuotas de arranque, vidas de sesión, idempotencia y bajas. | [docs/rules/cuotas.md](../rules/cuotas.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Security/RateLimitOptions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/Security/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Configuration/Security/` | Opciones de configuración de seguridad: cuotas de arranque, vidas de sesión e idempotencia. | [docs/rules/cuotas.md](../rules/cuotas.md) | `src/ArquitecturaBaseMultitenant.Application/Configuration/Security/RateLimitOptions.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Configuration/Security/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/` | Puertos de integraciones externas. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Caching/IAccessStatusCache.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Capabilities/` | Puertos del catálogo de capacidades y del motor de reportes. | [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md) | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Capabilities/ICapabilityCaller.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Capabilities/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Phones/` | Puertos de integraciones externas para teléfonos. | [docs/rules/telefonos.md](../rules/telefonos.md) | `src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Phones/IPhoneNumberDisplayFormatter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Interfaces/Integrations/Phones/AGENTS.md) |

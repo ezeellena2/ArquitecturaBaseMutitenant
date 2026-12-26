@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
 /// <summary>
-/// Al arrancar una copia, despierta los avisos del tope que quedaron sin señal: los de antes de que existiera, los que dejó la versión
-/// anterior durante un despliegue y los que se perdieron con la cola de RabbitMQ. Corre una vez por arranque, nunca por reloj.
+/// Al arrancar una copia, y cada vez que vuelve RabbitMQ, despierta los avisos del tope que quedaron sin señal: los de antes de que
+/// existiera, los que dejó la versión anterior durante un despliegue y los que se perdieron con la cola. Nunca por reloj.
 /// </summary>
 internal sealed partial class AssistantBudgetSafetyNetParticipant(
     IServiceScopeFactory scopes,
