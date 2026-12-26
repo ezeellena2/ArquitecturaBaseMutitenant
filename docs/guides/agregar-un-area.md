@@ -1,6 +1,6 @@
 # Agregar un área
 
-Receta breve para un CRUD nuevo que pertenece a una organización. Antes de empezar, leé [AGENTS.md](../../AGENTS.md), [backend.md](../architecture/backend.md), [multitenancy.md](../architecture/multitenancy.md) y las fichas de cada pieza. La referencia implementada es [Roles](../features/roles.md). Trabajá en tu rama y entrá [por PR](../../AGENTS.md#forma-de-trabajo), con TDD y commits chicos; no agregues una capa nueva si el área no la necesita.
+Receta breve para un CRUD nuevo que pertenece a una organización. Antes de empezar, leé [AGENTS.md](../../AGENTS.md), [backend.md](../architecture/backend.md), [multitenancy.md](../architecture/multitenancy.md) y las fichas de cada pieza. La referencia implementada es [Roles](../features/roles.md). Seguí la [forma de trabajo](../../AGENTS.md#forma-de-trabajo), con TDD y commits chicos; no agregues una capa nueva si el área no la necesita.
 
 **Antes del primer commit.** Cada commit que toca `src/` pide el manual actualizado o una línea en su mensaje. Mientras el área no se vea, usá la línea, con el motivo real: `QA-interno: entidad y reglas de Sucursales, todavía sin ruta ni pantalla`. El commit que prende la pantalla lleva la página del manual, su captura y «Para probar». Al final está [lo que falla si te olvidás de algo](#lo-que-falla-si-falta).
 
