@@ -13,7 +13,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 - [Casos de la primera entrega](spec-parte-casos.md): qué se prueba y qué tiene que pasar.
 - [Canales y preguntas](spec-parte-matriz-y-auditoria.md): qué se puede hacer por pantalla, Asistente, WhatsApp y MCP, y las preguntas con su respuesta.
 - [Contratos y pruebas de lo que sigue](spec-parte-contratos-y-pruebas.md): S2 a S7, H1 a H9 y X1 a X5.
-- [Diseño](diseno-v3f.md): [qué tablero sirve, cuál se ajusta y cuál falta aprobar](diseno-v3f.md#qué-tablero-manda-hoy). En las listas mandan las [tres compactas de la decisión 327](diseno-v3f.md#listas-compactas).
+- [Diseño](diseno-v3f.md): [qué tablero sirve y cuál se ajusta](diseno-v3f.md#qué-tablero-manda-hoy). En las listas mandan las [tres compactas de la decisión 327](diseno-v3f.md#listas-compactas).
 
 ## De dónde sale
 

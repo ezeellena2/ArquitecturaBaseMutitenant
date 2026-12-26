@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-17_
 
-**Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md) y revisada contra la aplicación el 26/12/2026. Implementación pendiente.
+**Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md) y revisada contra la aplicación el 26/12/2026, el mismo día en que se aprobaron los [cuatro tableros que faltaban](#se-sumaron). Implementación pendiente.
 
 [Plan visual](../modernizacion-visual/plan-maestro.md#v3f-aprobada) · [Spec de Soporte](spec.md) · [Matriz de autorización](spec-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](spec-parte-contratos-y-pruebas.md) · [Notificaciones](../notificaciones/revision-transversal.md)
 
@@ -32,8 +32,8 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | Tablero | Entrega | Qué cambia |
 |---|---|---|
 | `LC3-V3F-Pedidos` · `V3F-Pedidos` | S1 | Filtros y «Ordenar por» dentro de la tarjeta de la lista. «Míos / De todos» con `SegmentedControl`. «Estado» suma «Abiertos» y «De todos» suma la fecha y la persona. El detalle abre en `SidePanel`, encima de la lista; en el teléfono, en su propia página. Sin «Enviando» ni «Envío incierto»: apenas se guarda, está recibido |
-| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. El pedido se abre encima, sin salir, porque cambiar de pantalla perdería lo que se estaba cargando. Lo muestra `SO-Reporte`, que falta aprobar |
-| `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Conservación», con un plazo que no estaba. Lo muestra `Plat-SO-Limites`, que falta aprobar. Cada entrega suma su tarjeta |
+| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. El pedido se abre encima, sin salir, porque cambiar de pantalla perdería lo que se estaba cargando. Lo muestra `SO-Reporte` |
+| `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Conservación», con un plazo que no estaba. Lo muestra `Plat-SO-Limites`. Cada entrega suma su tarjeta |
 | `V3F-Avisos` · `LC3-V3F-Avisos` | S2, y después N1 | En S2 la novedad sale en la campana de hoy. El historial con cada entrega llega con la bandeja de Notificaciones |
 | `V3F-Preferencias` | S2b | Queda lo de Soporte: respuesta, resolución y reapertura. El resumen y los otros canales son de Notificaciones |
 | `V3F-WhatsApp` | S7 | El mismo guion, de a un paso y con botones, sin IA |
@@ -52,17 +52,17 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 
 **Dónde queda en el menú.** «Soporte» va al pie, sobre Administración; en el teléfono, en «Más». Rutas: `/org/soporte`, `/org/soporte/nuevo`, `/org/soporte/:id` y `/plataforma/soporte`, dentro de Gestión.
 
-### Faltaban
+### Se sumaron
 
 | Tablero | Entrega | Estado | Qué resuelve |
 |---|---|---|---|
-| **`SO-Ayuda`** | S1 | **falta aprobar** | El Asistente ayuda primero, ofrece el pedido con lo ya contado y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio`, que siempre mandaba al editor |
-| **`Plat-SO-Pedidos`** | S1 | **falta aprobar** | Lo que mandó cada organización, esté o no en Jira, y un pedido abierto, con sus capturas de a una. No había ninguna pantalla para verlos |
-| **`SO-Reporte`** | S1 | **falta aprobar** | Pone al día `V3F-Falla`: el pedido se abre encima y lo cargado sigue ahí |
-| **`Plat-SO-Limites`** | S1 | **falta aprobar** | Pone al día `V3F-Limites`: suma el plazo sin cambios. Bajar un plazo avisa que borra pedidos |
+| **`SO-Ayuda`** | S1 | aprobado el 26/12/2026 | El Asistente ayuda primero, ofrece el pedido con lo ya contado y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio`, que siempre mandaba al editor |
+| **`Plat-SO-Pedidos`** | S1 | aprobado el 26/12/2026 | Lo que mandó cada organización, esté o no en Jira, y un pedido abierto, con sus capturas de a una. No había ninguna pantalla para verlos |
+| **`SO-Reporte`** | S1 | aprobado el 26/12/2026 | Pone al día `V3F-Falla`: el pedido se abre encima y lo cargado sigue ahí |
+| **`Plat-SO-Limites`** | S1 | aprobado el 26/12/2026 | Pone al día `V3F-Limites`: suma el plazo sin cambios. Bajar un plazo avisa que borra pedidos |
 | La opción «Soporte» en «Respuestas automáticas» | S7 | se dibuja antes de S7 | `V3F-Agente` muestra un asistente con casos, y ese número hoy es un menú con opciones |
 
-[Láminas para aprobar y recorridos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/SO-Canales/README.md): el Asistente y WhatsApp, la bandeja de Plataforma y el aviso de error.
+[Láminas y recorridos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/SO-Canales/README.md): el Asistente y WhatsApp, la bandeja de Plataforma, el aviso de error y los topes.
 
 ## Cómo comparar
 
