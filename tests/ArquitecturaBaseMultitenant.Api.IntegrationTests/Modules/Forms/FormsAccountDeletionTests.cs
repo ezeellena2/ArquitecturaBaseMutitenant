@@ -437,8 +437,8 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
             var deletions = claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
             var claimed = await deletions.ClaimAsync(leaving.UserId, Ct);
             Assert.True(claimed.IsSuccess);
-            Assert.NotNull(claimed.Value.Claim);
-            var planned = await deletions.PlanAsync(claimed.Value.Claim, Ct);
+            Assert.NotNull(claimed.Value);
+            var planned = await deletions.PlanAsync(claimed.Value, Ct);
             Assert.True(planned.IsSuccess);
             work = planned.Value;
         }
