@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
     /// </summary>
     public partial class ScheduledNoticeRoutes : Migration
     {
-        private const string Previous = ",'assistant.recheck-budget-alerts'";
+        private const string Previous = ",'assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices'";
         private const string Accounts = ",'identity.process-account-deletion'";
         private const string Organizations = ",'invitations.check-expiries','integrations.check-credential-expiries'";
         private const string Files = "    WHEN 'files' THEN identity_name IN ('assistant.delete-released-files') ";
