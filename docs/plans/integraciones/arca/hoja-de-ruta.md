@@ -146,7 +146,7 @@ Se dibujan cuando le toque, después del bloque. Con ellos se rehacen `Empresa`,
 
 Solo anotadas, sin etapas. Se evalúan con su traspaso, como dice la 151.
 - **Soporte en Jira** (304 y 305, del 2026-11-29): reemplaza a los tickets en Jira desde formularios (JT1 a JT7 de ArquitecturaBase, con un Jira por organización y el formulario de la biblioteca). Ahora hay un solo Jira, el del proveedor, con la etiqueta de cada organización y la conexión de la plataforma; los pedidos se guardan con RLS y los avisos salen del número de la plataforma. Tiene su fila en la [hoja de ruta](../../plan-de-desarrollo.md). Sigue al Centro y precede a ARCA. Puede avanzar sin E26 ni la 191.
-- **Lo que allá quedó sin decidir:** conectar bases externas (allá se recomendó no construir el conector), copiar formularios, los tableros que cruzan formularios y la retención de las respuestas. La conexión a la base de un cliente y los tableros que cruzan ya están en «Después del bloque» de la hoja de ruta de formularios; la retención de las respuestas está en el [backlog](../../../backlog.md#queda-afuera-de-la-segunda-parte-de-la-base), para decidir antes de producción.
+- **Lo que allá quedó sin decidir:** conectar bases externas (allá se recomendó no construir el conector), copiar formularios, los tableros que cruzan formularios y la retención de las respuestas. La conexión a la base de un cliente y los tableros que cruzan ya están en «Después del bloque» de la hoja de ruta de formularios; la retención de las respuestas está en el [backlog](../../../backlog.md#para-decidir), para decidir antes de producción.
 
 ## 7. Pendiente
 
