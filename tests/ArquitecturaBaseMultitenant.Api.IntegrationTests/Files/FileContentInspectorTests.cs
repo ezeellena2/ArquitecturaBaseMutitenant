@@ -231,6 +231,85 @@ public sealed class FileContentInspectorTests
         Assert.Equal(320, frame?.Height);
     }
 
+    [Fact]
+    public async Task Image_sanitization_runs_one_at_a_time_and_recovers_from_waiter_cancellation()
+    {
+        using var bitmap = new SKBitmap(32, 24);
+        bitmap.Erase(SKColors.Teal);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = png.ToArray();
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var firstInput = new MemoryStream(bytes);
+        using var firstOutput = new BlockingStream(entered, release);
+        var first = Task.Run(() => inspector.SanitizeImageAsync(firstInput, firstOutput,
+            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct), Ct);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        using var secondInput = new MemoryStream(bytes);
+        using var secondOutput = new BlockingStream(secondEntered, null);
+        using var cancelSecond = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var second = inspector.SanitizeImageAsync(secondInput, secondOutput,
+            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, cancelSecond.Token);
+        await Task.Delay(50, Ct);
+        Assert.False(secondEntered.Task.IsCompleted);
+        await cancelSecond.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        Assert.False(secondEntered.Task.IsCompleted);
+
+        release.SetResult();
+        var firstResult = await first;
+        Assert.NotNull(firstResult);
+        Assert.Equal(32, firstResult.Width);
+        Assert.Equal(24, firstResult.Height);
+
+        using var thirdInput = new MemoryStream(bytes);
+        using var thirdOutput = new MemoryStream();
+        var thirdResult = await inspector.SanitizeImageAsync(thirdInput, thirdOutput,
+            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct);
+        Assert.NotNull(thirdResult);
+        Assert.True(thirdOutput.Length > 0);
+    }
+
+    [Fact]
+    public async Task Image_sanitization_rejects_oversized_dimensions_from_header_without_decoding()
+    {
+        using var oversized = new MemoryStream(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAIAAAAyoyvgAAAAC0lEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII="));
+        using var output = new MemoryStream();
+        Assert.Null(await inspector.SanitizeImageAsync(oversized, output,
+            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct));
+        Assert.Equal(0, output.Length);
+    }
+
+    private sealed class BlockingStream(TaskCompletionSource entered, TaskCompletionSource? release) : MemoryStream
+    {
+        private int enteredOnce;
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (Interlocked.Exchange(ref enteredOnce, 1) == 0)
+            {
+                entered.TrySetResult();
+                release?.Task.GetAwaiter().GetResult();
+            }
+            base.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (Interlocked.Exchange(ref enteredOnce, 1) == 0)
+            {
+                entered.TrySetResult();
+                release?.Task.GetAwaiter().GetResult();
+            }
+            base.Write(buffer);
+        }
+    }
+
     private sealed class StalledPdfInput(bool provideHeader = false) : MemoryStream("%PDF-1.7\n"u8.ToArray())
     {
         private bool _headerRead;

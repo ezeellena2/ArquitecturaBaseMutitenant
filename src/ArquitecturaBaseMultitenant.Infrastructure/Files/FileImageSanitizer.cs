@@ -1,0 +1,194 @@
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using SkiaSharp;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
+
+/// <summary>Endereza, convierte a sRGB, achica de forma opcional y vuelve a codificar imágenes sin metadatos de cámara, de a una por copia.</summary>
+internal static class FileImageSanitizer
+{
+    internal const int MaximumSide = 16_384;
+    internal const int MaximumPixels = 32 * 1024 * 1024;
+    private const int JpegQuality = 85;
+    private static readonly SemaphoreSlim Slot = new(1, 1);
+
+    internal static bool ValidImageSize(SKImageInfo info) =>
+        info.Width is > 0 and <= MaximumSide && info.Height is > 0 and <= MaximumSide
+        && (long)info.Width * info.Height <= MaximumPixels;
+
+    internal static bool SwapAxes(SKEncodedOrigin origin) => origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+        or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+
+    internal static void Orient(SKCanvas canvas, int width, int height, SKEncodedOrigin origin)
+    {
+        switch (origin)
+        {
+            case SKEncodedOrigin.TopRight: canvas.Translate(width, 0); canvas.Scale(-1, 1); break;
+            case SKEncodedOrigin.BottomRight: canvas.Translate(width, height); canvas.RotateDegrees(180); break;
+            case SKEncodedOrigin.BottomLeft: canvas.Translate(0, height); canvas.Scale(1, -1); break;
+            case SKEncodedOrigin.LeftTop: canvas.RotateDegrees(90); canvas.Scale(1, -1); break;
+            case SKEncodedOrigin.RightTop: canvas.Translate(height, 0); canvas.RotateDegrees(90); break;
+            case SKEncodedOrigin.RightBottom: canvas.Translate(height, width); canvas.RotateDegrees(90); canvas.Scale(-1, 1); break;
+            case SKEncodedOrigin.LeftBottom: canvas.Translate(0, width); canvas.RotateDegrees(270); break;
+        }
+    }
+
+    internal static async Task<FileContentInspection?> SanitizeAsync(
+        Stream content,
+        Stream destination,
+        ImageSanitization options,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ct.ThrowIfCancellationRequested();
+        // Una imagen de 32 Mi px abierta ocupa ~130 MB (y el doble si hay que girarla): se procesa de a una por copia.
+        await Slot.WaitAsync(ct);
+        try
+        {
+            return SanitizeCore(content, destination, options, ct);
+        }
+        finally
+        {
+            Slot.Release();
+        }
+    }
+
+    private static FileContentInspection? SanitizeCore(
+        Stream content,
+        Stream destination,
+        ImageSanitization options,
+        CancellationToken ct)
+    {
+        content.Position = 0;
+        try
+        {
+            using var input = new SKManagedStream(content, disposeManagedStream: false);
+            using var codec = SKCodec.Create(input);
+            if (codec is null || !ValidImageSize(codec.Info)) return null;
+            if (OutputFormat(codec.EncodedFormat) is not { } output) return null;
+
+            var origin = codec.EncodedOrigin;
+            var swap = SwapAxes(origin);
+            var orientedWidth = swap ? codec.Info.Height : codec.Info.Width;
+            var orientedHeight = swap ? codec.Info.Width : codec.Info.Height;
+            var (targetWidth, targetHeight) = FitDimensions(orientedWidth, orientedHeight, options);
+            var drawWidth = swap ? targetHeight : targetWidth;
+            var drawHeight = swap ? targetWidth : targetHeight;
+
+            var opaque = output.Format == SKEncodedImageFormat.Jpeg || codec.Info.AlphaType == SKAlphaType.Opaque;
+            var needsTransform = origin != SKEncodedOrigin.TopLeft || targetWidth != orientedWidth || targetHeight != orientedHeight;
+            var alphaType = opaque ? SKAlphaType.Opaque : needsTransform ? SKAlphaType.Premul : SKAlphaType.Unpremul;
+            var (decodeWidth, decodeHeight) = DecodeDimensions(codec, drawWidth, drawHeight);
+
+            ct.ThrowIfCancellationRequested();
+            using var srgb = SKColorSpace.CreateSrgb();
+            var decodeInfo = new SKImageInfo(decodeWidth, decodeHeight, SKImageInfo.PlatformColorType, alphaType, srgb);
+            using var decoded = new SKBitmap(decodeInfo);
+            if (codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success) return null;
+
+            if (!needsTransform)
+                return Encode(decoded, output.Format, output.MediaType, destination, ct);
+
+            ct.ThrowIfCancellationRequested();
+            using var transformed = Transform(decoded, targetWidth, targetHeight, drawWidth, drawHeight, origin, opaque, alphaType, srgb);
+            // Liberar la imagen decodificada antes de codificar evita mantener ambos buffers al mismo tiempo.
+            decoded.Dispose();
+            return Encode(transformed, output.Format, output.MediaType, destination, ct);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or FormatException or ArgumentException or InvalidOperationException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    private static (SKEncodedImageFormat Format, string MediaType)? OutputFormat(SKEncodedImageFormat input) => input switch
+    {
+        SKEncodedImageFormat.Jpeg => (SKEncodedImageFormat.Jpeg, FileMediaTypes.Jpeg),
+        SKEncodedImageFormat.Png => (SKEncodedImageFormat.Png, FileMediaTypes.Png),
+        SKEncodedImageFormat.Webp => (SKEncodedImageFormat.Png, FileMediaTypes.Png),
+        _ => null,
+    };
+
+    private static (int Width, int Height) FitDimensions(int width, int height, ImageSanitization options)
+    {
+        var scale = 1d;
+        if (options.MaxWidth is { } maxWidth && width > maxWidth)
+            scale = Math.Min(scale, maxWidth / (double)width);
+        if (options.MaxHeight is { } maxHeight && height > maxHeight)
+            scale = Math.Min(scale, maxHeight / (double)height);
+        if (scale >= 1d) return (width, height);
+
+        var scaledWidth = Math.Max(1, (int)Math.Round(width * scale, MidpointRounding.AwayFromZero));
+        var scaledHeight = Math.Max(1, (int)Math.Round(height * scale, MidpointRounding.AwayFromZero));
+        if (options.MaxWidth is { } boundWidth) scaledWidth = Math.Min(scaledWidth, boundWidth);
+        if (options.MaxHeight is { } boundHeight) scaledHeight = Math.Min(scaledHeight, boundHeight);
+        return (scaledWidth, scaledHeight);
+    }
+
+    private static (int Width, int Height) DecodeDimensions(SKCodec codec, int drawWidth, int drawHeight)
+    {
+        var width = codec.Info.Width;
+        var height = codec.Info.Height;
+        if (drawWidth >= width && drawHeight >= height) return (width, height);
+
+        var desiredScale = Math.Max(drawWidth / (float)width, drawHeight / (float)height);
+        var scaled = codec.GetScaledDimensions(Math.Min(1f, desiredScale));
+        return scaled.Width >= drawWidth && scaled.Height >= drawHeight ? (scaled.Width, scaled.Height) : (width, height);
+    }
+
+    private static SKBitmap Transform(
+        SKBitmap source,
+        int targetWidth,
+        int targetHeight,
+        int drawWidth,
+        int drawHeight,
+        SKEncodedOrigin origin,
+        bool opaque,
+        SKAlphaType alphaType,
+        SKColorSpace srgb)
+    {
+        var targetInfo = new SKImageInfo(targetWidth, targetHeight, SKImageInfo.PlatformColorType, alphaType, srgb);
+        var target = new SKBitmap(targetInfo);
+        try
+        {
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(opaque ? SKColors.White : SKColors.Transparent);
+            Orient(canvas, drawWidth, drawHeight, origin);
+            using var image = SKImage.FromPixels(source.PeekPixels());
+            using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
+            var sampling = drawWidth < source.Width || drawHeight < source.Height
+                ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+                : new SKSamplingOptions(SKFilterMode.Nearest);
+            canvas.DrawImage(image, new SKRect(0, 0, drawWidth, drawHeight), sampling, paint);
+            return target;
+        }
+        catch
+        {
+            target.Dispose();
+            throw;
+        }
+    }
+
+    private static FileContentInspection? Encode(
+        SKBitmap bitmap,
+        SKEncodedImageFormat format,
+        string mediaType,
+        Stream destination,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        // Los píxeles ya fueron convertidos a sRGB al decodificar; quitar el perfil evita escribir chunks iCCP/APP2.
+        var stripped = bitmap.Info.WithColorSpace(null);
+        using var pixmap = new SKPixmap(stripped, bitmap.GetPixels(), bitmap.RowBytes);
+        using var output = new SKManagedWStream(destination, disposeManagedStream: false);
+        var encoded = format switch
+        {
+            SKEncodedImageFormat.Jpeg => pixmap.Encode(output, new SKJpegEncoderOptions(JpegQuality)),
+            SKEncodedImageFormat.Png => pixmap.Encode(output, SKPngEncoderOptions.Default),
+            _ => false,
+        };
+        output.Flush();
+        return encoded ? new FileContentInspection(mediaType, bitmap.Width, bitmap.Height) : null;
+    }
+}

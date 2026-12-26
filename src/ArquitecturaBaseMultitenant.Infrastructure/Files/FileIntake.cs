@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
+/// <summary>Recibe, verifica, limpia imágenes cuando el uso lo pide y guarda archivos privados fuera de la transacción de base de datos.</summary>
 internal sealed class FileIntake(
     IFileStore store,
     IFileStoreMaintenance journal,
@@ -34,27 +35,64 @@ internal sealed class FileIntake(
         if (buffered.Length == 0 || declared.ByteLength is { } length && length != buffered.Length)
             return FileIntakeResult.Rejected(FileIntakeRejection.InvalidLength);
         if (!MatchesHash(declared.Sha256, hash)) return FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch);
-        var privateDocument = organizationId is not null && declared.PreservePdfForPrivateDocumentReview && declaredType == FileMediaTypes.Pdf;
-        var inspected = privateDocument
-            ? await inspector.InspectForPrivateDocumentReviewAsync(buffered, ct) : await inspector.InspectAsync(buffered, ct);
-        if (inspected is null)
-            return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
+
+        var inspected = await InspectAsync(buffered, organizationId, declared, declaredType, ct);
+        if (inspected is null) return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
         if (!definition.Types.TryGetValue(inspected.MediaType, out var typeLimit) || declaredType is not null && declaredType != inspected.MediaType)
             return FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType);
         var inspectedLimit = Math.Min(limit, typeLimit ?? limit);
         if (buffered.Length > inspectedLimit) return FileIntakeResult.TooLarge(inspectedLimit);
 
         // Punto de inspección de antivirus (ADR 0075). Instalar un proveedor es parte del lanzamiento.
+        return await PrepareAndStoreAsync(use, definition, declared, organizationId, buffered, inspected, hash, ct);
+    }
+
+    private Task<FileContentInspection?> InspectAsync(
+        Stream buffered,
+        Guid? organizationId,
+        DeclaredFile declared,
+        string? declaredType,
+        CancellationToken ct) =>
+        organizationId is not null && declared.PreservePdfForPrivateDocumentReview && declaredType == FileMediaTypes.Pdf
+            ? inspector.InspectForPrivateDocumentReviewAsync(buffered, ct)
+            : inspector.InspectAsync(buffered, ct);
+
+    private async Task<FileIntakeResult> PrepareAndStoreAsync(
+        string use,
+        FileUseDefinition definition,
+        DeclaredFile declared,
+        Guid? organizationId,
+        Stream buffered,
+        FileContentInspection inspected,
+        byte[] hash,
+        CancellationToken ct)
+    {
+        await using var sanitized = definition.ImageSanitization is not null && inspected.Width is not null
+            ? PrivateFileBuffer.Create() : null;
+        var payload = buffered;
+        if (sanitized is not null)
+        {
+            var cleaned = await inspector.SanitizeImageAsync(buffered, sanitized, definition.ImageSanitization!, ct);
+            if (cleaned is null || sanitized.Length == 0)
+                return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
+            sanitized.Position = 0;
+            hash = await SHA256.HashDataAsync(sanitized, ct);
+            sanitized.Position = 0;
+            inspected = cleaned;
+            payload = sanitized;
+        }
+
         await using var thumbnail = definition.CreateImageThumbnail && inspected.Width is not null
-            ? await inspector.CreateThumbnailAsync(buffered, ct) : null;
+            ? await inspector.CreateThumbnailAsync(payload, ct) : null;
         if (definition.CreateImageThumbnail && inspected.Width is not null && thumbnail is null)
             return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
-        var original = await SaveAsync(buffered, inspected.MediaType, organizationId, ct);
+
+        var original = await SaveAsync(payload, inspected.MediaType, organizationId, ct);
         try
         {
             var preview = thumbnail is null ? null : await SaveAsync(thumbnail, FileMediaTypes.Jpeg, organizationId, ct);
             return FileIntakeResult.Accepted(new VerifiedFile(use, original.StorageKey, preview?.StorageKey, declared.Name,
-                inspected.MediaType, buffered.Length, Convert.ToHexStringLower(hash), inspected.Width, inspected.Height, organizationId));
+                inspected.MediaType, payload.Length, Convert.ToHexStringLower(hash), inspected.Width, inspected.Height, organizationId));
         }
         catch
         {

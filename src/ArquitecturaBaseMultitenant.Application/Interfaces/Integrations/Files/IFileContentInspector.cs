@@ -8,4 +8,5 @@ public interface IFileContentInspector
     Task<FileContentInspection?> InspectAsync(Stream content, CancellationToken ct);
     Task<FileContentInspection?> InspectForPrivateDocumentReviewAsync(Stream content, CancellationToken ct) => InspectAsync(content, ct);
     Task<Stream?> CreateThumbnailAsync(Stream content, CancellationToken ct);
+    Task<FileContentInspection?> SanitizeImageAsync(Stream content, Stream destination, ImageSanitization options, CancellationToken ct);
 }
