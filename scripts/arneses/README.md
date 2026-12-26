@@ -146,7 +146,7 @@ node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- Photo
 
 | Turno | Simultáneos | Uso |
 |---|---:|---|
-| Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET y `node scripts/tocado.mjs`. |
+| Pesada | 1 | Build, integración con `--filter-class`, pruebas de tickets con .NET y `node scripts/tocado.mjs`. **La suite entera del back no entra:** toma la PC una hora y frena a los demás. Corre en GitHub, de noche o con `gh workflow run ci.yml --ref <rama>`. Si la pidió el usuario o es el cierre de una etapa, sumá `--entera "<quién la pidió>"`. |
 | Recorrido | 1 | `recorrido-usuario.mjs --no-build` con su propio entorno. Pedí un turno por ancho para conservar la sesión y liberar el entorno entre pasadas. |
 | Visual | 2 | Galerías aisladas (`capturar-etapa.mjs`, `visor.mjs` y `capturas-manual-funciones.mjs`, que abre un puerto fijo y no coincide con otra igual). Usá un puerto distinto de Aspire. |
 | Rápida | 4 | Archivos de prueba explícitos de Node o Vitest, la carpeta de un módulo o de una página con `npx vitest run src/modules/forms`, `npx tsc -b`, `npx oxlint`, `npm run lint`, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |

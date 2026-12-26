@@ -2,11 +2,11 @@
 
 _Fecha de origen · 2026-10-16_
 
-**Estado:** pendiente · parte del [plan principal de E10](../10-despliegue/plan.md). Incorporar el [contrato de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) después de H01.
+**Estado:** pendiente · parte del [plan principal de E10](../10-despliegue/plan.md). El [contrato de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) ya está publicado.
 
 ## Contrato · K1
 
-El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. Las rutas existentes incorporan los errores temporales de E10-H. Se excluyen del contrato y de los stubs las rutas y tipos de la [exportación personal posterior al lanzamiento](../10-despliegue/exportar-mis-datos.md). Turnstile suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](../10-borde-y-bots/plan.md#32-contrato-va-en-k1)).
+El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. Las rutas de empresa ya declaran los errores temporales de E10-H. Se excluyen del contrato y de los stubs las rutas y tipos de la [exportación personal posterior al lanzamiento](../10-despliegue/exportar-mis-datos.md). Turnstile suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](../10-borde-y-bots/plan.md#32-contrato-va-en-k1)).
 
 Coordinar con [quienes también la tocan](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) un único responsable de los cambios a `PlatformSettings`, su migración y DTO. Aplicar el segundo contrato sobre el primero sin perder campos. Conservar la lectura con `platform.settings.read` y la modificación con `platform.settings.manage`. Antes de cerrar K1, contrastar con la decisión 191 qué requiere el canal de WhatsApp. No habilitar un endpoint nuevo sin contrato y controles de borde.
 
@@ -49,7 +49,7 @@ Fuente de los modos aprobados por ID para JP1, JP2, B13 y F8. Las tareas instala
 | `rate-limit.counter-cleanup` (7), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9, cuando todas las copias separaron la recuperación de borrados. El 10, tras separarse del aviso. |
 | `idempotency.cleanup` (8) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia y reactivación automática. No admite desactivación indefinida | Sí | JP3 |
 | `whatsapp.flow-session-cleanup` (14) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia por datos sensibles acumulados y reactivación automática. No admite desactivación indefinida | Sí | JP3 y el arreglo inmediato que protege respuestas recibidas a tiempo. |
-| `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», tras reemplazar el ciclo exclusivo de una hora por la reserva común. |
+| `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», con la reserva común de JP4. |
 | `whatsapp.message-retention` (16) | Diaria, 03:45 UTC | Hora y zona | Hasta 7 días, con reactivación automática. No admite desactivación indefinida. | Sí, con confirmación | JP3, protección de pendientes y lectura de la pausa por todas las versiones activas. |
 | `forms.document-retention` (17) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el reparto por organización del job 17. |
 | `assistant.retention` (19) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el borrado de archivos liberados por RabbitMQ en todas las copias. |

@@ -43,7 +43,7 @@ Los módulos suman las suyas en su registro, sin que el núcleo los conozca: For
 | `: heartbeat` | cada 30 segundos con Redis sano; antes de cada uno se revalida la sesión (`LiveNoticeStreamAuthorizer`) |
 | `event: resync` con `{}` | cada 30 segundos mientras Redis no responde |
 
-- El servidor cierra el stream si la sesión, la membresía o la organización dejan de valer, y cuando Redis vuelve después de un corte: el cliente reconecta y relee lo activo. Cambiar de acceso u organización cierra la conexión anterior.
+- El servidor cierra el stream si la sesión, la membresía o la organización dejan de valer, y cuando Redis vuelve después de un corte: el cliente reconecta y relee lo activo. También lo cierra si la organización queda en mantenimiento o sin sus datos, o si la sesión es de antes de una mudanza (E10-H): la reconexión recibe el [503 con el motivo](contrato-http.md#la-organización-no-está-disponible). Cambiar de acceso u organización cierra la conexión anterior.
 
 ## Front
 

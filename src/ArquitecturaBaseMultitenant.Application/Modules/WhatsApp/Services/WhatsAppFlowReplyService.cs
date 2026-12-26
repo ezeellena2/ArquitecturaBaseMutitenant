@@ -36,6 +36,7 @@ internal sealed partial class WhatsAppFlowReplyService(
         {
             ArgumentNullException.ThrowIfNull(claim);
             var postpone = claim.OrganizationId is { } orgId && !await module.IsEnabledAsync(orgId, ct);
+            var pause = await inbound.FindPauseAsync(claim, ct);
 
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
@@ -48,6 +49,11 @@ internal sealed partial class WhatsAppFlowReplyService(
 
                 if (postpone && await inbound.PostponeIfDisabledAsync(claim, c))
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
+                if (pause is { } wait)
+                {
+                    await inbound.PostponePausedAsync(claim, wait, c);
+                    return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
+                }
 
                 var claimed = await claimWriter.WriteClaimAsync(claim, organizationId, inbound, completion, c);
                 if (claimed is { IsSuccess: true, Value.IsClosed: true }) await completion.ReleaseAsync(claim.MessageId, clock.GetUtcNow().UtcDateTime, c);
@@ -122,8 +128,15 @@ internal sealed partial class WhatsAppFlowReplyService(
         OperationLog.RunAsync(logger, clock, "FailWhatsAppFlowReply", async () =>
         {
             ArgumentNullException.ThrowIfNull(claim);
+            // Si la organización se quedó sin sus datos a la mitad, no fue un intento.
+            var pause = await inbound.FindPauseAsync(claim, ct);
             var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
+                if (pause is { } wait)
+                {
+                    await inbound.PostponePausedAsync(claim, wait, c);
+                    return Result.Success(false);
+                }
                 var exhausted = await retries.WriteAsync(claim, error, c);
                 if (exhausted is { IsSuccess: true, Value: true } && claim.OrganizationId is not null) await completion.ReleaseAsync(claim.MessageId, clock.GetUtcNow().UtcDateTime, c);
                 return exhausted;

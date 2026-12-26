@@ -4,46 +4,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tabs } from './menu.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const docsRoot = path.join(repoRoot, 'docs');
 const githubBlob = 'https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/';
 
-// Carpetas de docs/ que van a la web, en el orden del menú. Lo demás (planes, revisiones,
-// backlog, contratos) es material de trabajo: sus links apuntan a GitHub.
-export const sections = [
-  { tab: 'Desarrollo', groups: [
-    { group: 'Desarrollo', dir: 'architecture', pages: ['architecture/README'] },
-    { group: 'Arquitectura', dir: 'architecture', pages: [
-      { group: 'Backend', icon: 'server', pages: ['architecture/backend', 'architecture/backend-stack', 'architecture/backend-capas', 'architecture/backend-peticion', 'architecture/backend-datos', 'architecture/backend-seguridad', 'architecture/backend-operacion', 'architecture/backend-hosting'] },
-      'architecture/multitenancy',
-      { group: 'Datos de referencia', icon: 'globe', pages: ['architecture/datos-de-referencia', 'architecture/datos-de-referencia-monedas', 'architecture/datos-de-referencia-paises', 'architecture/datos-de-referencia-zonas-horarias', 'architecture/datos-de-referencia-culturas', 'architecture/datos-de-referencia-identificacion-fiscal'] },
-      'architecture/estandares', 'architecture/arbol'] },
-    { group: 'Procesamiento en segundo plano', dir: 'architecture', pages: ['architecture/trabajos-de-fondo', 'architecture/workers-y-consumo', 'architecture/limpiezas-y-retencion', 'architecture/hangfire', 'architecture/rabbitmq'] },
-    { group: 'Cuentas y accesos', dir: 'features', pages: ['features/identidad', 'features/personal', 'features/inicio',
-      { group: 'Notificaciones', icon: 'bell', pages: ['features/notificaciones', 'features/notificaciones-comunicaciones', 'features/notificaciones-integracion', 'features/notificaciones-entrega'] },
-      'features/organizaciones', 'features/roles', 'features/sitio-publico',
-      { group: 'Plataforma', icon: 'shield', pages: ['features/plataforma', 'features/plataforma-operadores', 'features/plataforma-segundo-factor', 'features/plataforma-organizaciones', 'features/plataforma-cuentas', 'features/plataforma-recuperaciones', 'features/plataforma-legales-y-auditoria', 'features/plataforma-configuracion'] }] },
-    { group: 'Módulos y contratos', dir: 'features', pages: [
-      { group: 'Módulos y suscripciones', icon: 'boxes', pages: ['features/modulos-y-suscripciones', 'features/modulos-operacion'] },
-      { group: 'Formularios', icon: 'clipboard-list', pages: ['features/formularios', 'features/formularios-catalogos', 'features/formularios-personas', 'features/formularios-diseno', 'features/formularios-respuestas', 'features/formularios-reglas', 'features/formularios-documentos', 'features/formularios-integracion'] },
-      { group: 'WhatsApp', icon: 'message-circle', pages: ['features/whatsapp', 'features/whatsapp-numeros', 'features/whatsapp-atencion', 'features/whatsapp-contactos', 'features/whatsapp-plantillas-y-difusiones', 'features/whatsapp-flows', 'features/whatsapp-entrega', 'features/whatsapp-privacidad'] },
-      { group: 'Asistente', icon: 'sparkles', pages: ['features/asistente', 'features/asistente-configuracion', 'features/asistente-turnos', 'features/asistente-conversaciones', 'features/asistente-acciones', 'features/asistente-whatsapp'] },
-      'features/reportes', 'features/mcp', 'features/contrato-http'] },
-    { group: 'Auditoría técnica', dir: 'features', pages: ['features/auditoria-tecnica', 'guides/auditoria-tecnica'] },
-    { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
-    { group: 'Operación', dir: 'operations', first: [] },
-    { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/nuevo-desarrollo', 'guides/condicion-de-cierre', 'guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/reglas-del-cambio', 'guides/agregar-un-arnes'] },
-  ] },
-  { tab: 'Despliegue', groups: [{ group: 'Despliegue', dir: 'despliegue', first: ['README', 'levantar-en-local', 'secretos', 'referencia', 'arranque', 'en-pantalla', 'base-de-datos', 'redis-y-cache', 'identidad-y-certificados', 'correo', 'whatsapp-y-meta', 'ia', 'dominios-y-proxies', 'salud-y-ops', 'archivos', 'front', 'azure'] }] },
-  { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
-  { tab: 'Decisiones', groups: [{ group: 'Decisiones', dir: 'decisions', first: ['README'], byIndex: true }] },
-];
-// La primera página de un subgrupo es su resumen: en el menú se llama «Resumen», bajo el nombre del subgrupo.
-const summaryPages = new Set(sections.flatMap(s => s.groups.flatMap(g => (g.pages ?? [])
-  .filter(p => typeof p !== 'string').map(p => p.pages[0]))));
-const publishedDirs = new Set(sections.flatMap(s => s.groups.map(g => g.dir)));
+const docsOf = pages => pages.flatMap(p => (p.pages ? docsOf(p.pages) : [p]));
+const explicitPages = tabs.flatMap(t => [t.home, ...(t.start ?? []), ...(t.groups ?? []).flatMap(g => docsOf(g.pages))]);
+// Las carpetas de docs/ que van a la web. Lo demás (planes, revisiones, backlog, contratos) es material de trabajo: sus links
+// apuntan a GitHub.
+const publishedDirs = new Set([...explicitPages.map(p => path.posix.dirname(p.path)), ...tabs.flatMap(t => t.dir ?? [])]);
+// Cómo se presenta cada página: nombre corto, ícono y la línea de abajo del título.
+const lookOf = new Map([
+  ...tabs.filter(t => t.dir).flatMap(t => Object.entries(t.pages).map(([file, [name, icon]]) => [`${t.dir}/${file}`, { name, icon }])),
+  ...explicitPages.map(p => [p.path, p]),
+]);
 // El manual (docs/manual/<área>/*.mdx) es la pestaña «Cómo funciona»: una carpeta por área, escrita
 // para quien usa el producto. Va en MDX tal cual (pasos, recuadros, tarjetas), sin escapar.
 const manualDir = 'manual';
@@ -121,7 +98,7 @@ function escapeOutsideInlineCode(line) {
 }
 
 // Un link relativo a otro .md publicado pasa a la ruta de la web; uno a algo que no se publica, a GitHub.
-export function rewriteLink(target, fileRel) {
+export function rewriteLink(target, fileRel, text = '') {
   if (/^([a-z]+:|#|\/)/i.test(target)) return target;
   const [rawPath, anchor] = target.split('#');
   if (!rawPath) return target;
@@ -129,6 +106,10 @@ export function rewriteLink(target, fileRel) {
   const hash = anchor ? `#${anchor}` : '';
   const manual = resolved.match(/^docs\/manual\/(.+)\.mdx$/);
   if (manual) return `/manual/${manual[1]}${hash}`;
+  if (resolved === 'docs/decisions/README.md') {
+    const theme = decisionThemes().find(t => slug(t.group) === anchor || t.numbers.includes(text.match(/\d{4}/)?.[0]));
+    if (theme) return `/${themePage(theme.group)}`;
+  }
   const m = resolved.match(/^docs\/([^/]+)\/(.+)\.md$/);
   if (m && publishedDirs.has(m[1]) && !m[2].includes('/')) return `/${m[1]}/${webName(m[2])}${hash}`;
   return githubBlob + encodeURI(resolved) + hash;
@@ -148,7 +129,8 @@ export function convert(source, fileRel) {
     const escaped = /^\s*\|/.test(line)
       ? line.split(/(?<!\\)\|/).map(escapeOutsideInlineCode).join('|')
       : escapeOutsideInlineCode(line);
-    return escaped.replace(/\]\(([^)\s]+)\)/g, (_, t) => `](${rewriteLink(t, fileRel)})`);
+    return escaped.replace(/\[([^[\]]*)\]\(([^)\s]+)\)/g, (_, text, t) => `[${shortName(text, t, fileRel)}](${rewriteLink(t, fileRel, text)})`)
+      .replace(/\]\((?!\/|#|[a-z]+:)([^)\s]+)\)/gi, (_, t) => `](${rewriteLink(t, fileRel)})`);
   }).join('\n');
   // La regla de una ficha (docs/rules) va en un recuadro arriba.
   // Las marcas de etapa «(E12)» son para el arnés (HarnessTests): en la web no se muestran.
@@ -157,8 +139,21 @@ export function convert(source, fileRel) {
   // El estado de una decisión va en un recuadro: amarillo si ya no rige.
   const withState = fileRel.startsWith('decisions/') ? withRule.replace(/^\*\*Estado:\*\* (.+)$/m, (_, rest) =>
     /^reemplazada/.test(rest) ? `<Warning>\n**Estado:** ${rest}\n</Warning>` : `<Info>\n**Estado:** ${rest}\n</Info>`) : withRule;
+  const key = fileRel.slice(0, -3);
+  const home = tabs.find(t => t.home.path === key);
+  const look = lookOf.get(key) ?? {};
   const topic = fileRel.startsWith('decisions/') && title.match(/^ADR \d+ · (.+)$/)?.[1];
-  const sidebar = topic ? `sidebarTitle: ${JSON.stringify(topic)}\n` : summaryPages.has(fileRel.slice(0, -3)) ? 'sidebarTitle: "Resumen"\n' : '';
+  const name = look.name ?? topic;
+  // «Parte de la [arquitectura]… » sirve en GitHub; en la web, el resto del renglón es la línea de abajo del título.
+  const partOf = withState.match(/^Parte de la \[[^\]]*\]\([^)]*\)\. (.+)\n?/m);
+  const about = look.about ?? partOf?.[1];
+  // La fecha de revisión de una ficha va al pie: arriba, lo primero que se lee es de qué trata.
+  const reviewed = withState.match(/^\*\*Revisado:\*\* (\d{4})-(\d\d)-(\d\d)\n?/m);
+  const text = withState.replace(partOf?.[0] ?? '\0', '').replace(reviewed?.[0] ?? '\0', '');
+  const front = [`title: ${JSON.stringify(home?.home.title ?? title)}`,
+    name && name !== title ? `sidebarTitle: ${JSON.stringify(name)}` : '',
+    `icon: ${JSON.stringify(home ? 'compass' : look.icon ?? (topic ? stateIcon(body) : 'file-text'))}`,
+    about ? `description: ${JSON.stringify(about)}` : ''].filter(Boolean).join('\n');
   // Una subpágina de una ficha (features/whatsapp-chats) hereda el manual de su ficha si no tiene uno propio.
   const featureName = path.posix.basename(fileRel, '.md');
   const featureKey = Object.keys(manualForFeature).filter(k => featureName === k || featureName.startsWith(`${k}-`))
@@ -167,28 +162,97 @@ export function convert(source, fileRel) {
   const links = guide
     ? `<Tip>¿Querés usar o probar esta función? [Ver el manual](/manual/${guide}) · [Recorridos de QA](/manual/pruebas/index)</Tip>\n\n`
     : '';
-  return `---\ntitle: ${JSON.stringify(title)}\n${sidebar}---\n\n${links}${withState.replace(/^\n+/, '')}`;
+  const foot = reviewed ? `\n\n---\n\n*Revisado el ${reviewed[3]}/${reviewed[2]}/${reviewed[1]}.*` : '';
+  return `---\n${front}\n---\n\n${home ? homeCards(home) : links}${text.replace(/^\n+/, '').trimEnd()}${foot}\n`;
 }
 
-// Una carpeta con portada agrupada (byIndex): cada «## Grupo» de su README es un grupo del menú, con las
-// páginas que enlaza. Una página que la portada no enlaza falla acá, para que nunca quede fuera del menú.
-export function indexGroups(dir, root = docsRoot) {
-  const index = fs.readFileSync(path.join(root, dir, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
-  const groups = [];
-  for (const part of index.split(/^## /m).slice(1)) {
-    const [heading, ...rest] = part.split('\n');
-    // Solo cuentan las filas de las tablas: una lista o un párrafo puede nombrar páginas de otros grupos.
-    // La primera celda identifica la decisión. Las demás pueden citar decisiones de otros temas.
-    const rows = rest.filter(line => line.startsWith('|'))
-      .map(line => dir === 'decisions' ? line.split('|')[1] : line).join('\n');
-    const pages = [...new Set([...rows.matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => m[1]))];
-    if (pages.length) groups.push({ group: heading.trim(), pages: pages.map(n => `${dir}/${webName(n)}`) });
+/** Una decisión que ya no rige, o que falta programar, se distingue en el menú. */
+const stateIcon = body => (/^\*\*Estado:\*\* reemplazada/m.test(body) ? 'archive'
+  : /\*\*Programada:\*\* (?:no|parcial)/.test(body) ? 'clock' : 'circle-check');
+
+/** «[guardado](guardado.md)» se lee mejor con el nombre que la página tiene en el menú. */
+function shortName(text, target, fileRel) {
+  const file = target.split('#')[0];
+  if (!file.endsWith('.md') || text !== path.posix.basename(file, '.md')) return text;
+  return lookOf.get(path.posix.normalize(path.posix.join(path.posix.dirname(fileRel), file)).slice(0, -3))?.name ?? text;
+}
+
+const slug = text => text.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/ +/g, '-');
+const themePage = name => `decisions/tema-${slug(name).normalize('NFD').replace(/\p{M}/gu, '')}`;
+let themesCache;
+const decisionThemes = () => (themesCache ??= readThemes('decisions'));
+
+/** Los grupos de una pestaña, con sus páginas ya resueltas. */
+function groupsOf(tab) {
+  if (!tab.dir) return tab.groups;
+  indexGroups(tab.dir);
+  return readThemes(tab.dir).map(theme => {
+    const [icon, about] = tab.themes[theme.group] ?? [];
+    const pages = theme.pages.map(p => ({ path: p }));
+    return { group: theme.group, icon, about, pages: tab.dir === 'decisions' ? [{ path: themePage(theme.group) }, ...pages] : pages };
+  });
+}
+
+/** La portada de una pestaña: una tarjeta por grupo, que lleva a su primera página. */
+const homeCards = tab => `<CardGroup cols={2}>\n${groupsOf(tab).map(g =>
+  `  <Card title=${JSON.stringify(g.group)}${g.icon ? ` icon="${g.icon}"` : ''} href="/${webPage(docsOf(g.pages)[0].path)}">\n    ${g.about ?? ''}\n  </Card>`).join('\n')}\n</CardGroup>\n\n`;
+
+/** El README sin las partes que en la web ya cubren el menú y las tarjetas, o que tienen su propia página. */
+function homeBody(source, tab) {
+  const skip = new Set([...(tab.home.omit ?? []), ...(tab.dir === 'decisions' ? decisionThemes().map(t => t.group) : [])]);
+  return source.replace(/\r\n/g, '\n').split(/^(?=## )/m).filter(part => !skip.has(part.match(/^## (.+)$/m)?.[1].trim())).join('');
+}
+
+/** Las decisiones de un tema, en su propia página. Salen de la tabla del README; como lista se leen también en el celular. */
+function writeThemes(outDir, tab) {
+  for (const theme of decisionThemes()) {
+    const [, about] = tab.themes[theme.group] ?? [];
+    const items = theme.rows.map(({ Nº: id, Decisión: decision, Estado: state, Programada: done }) => {
+      const [, number, file] = id.match(/^\[(\d+)\]\((.+)\)$/) ?? [null, id];
+      const name = file && (lookOf.get(`decisions/${file.slice(0, -3)}`)?.name
+        ?? fs.readFileSync(path.join(docsRoot, 'decisions', file), 'utf8').match(/^# ADR \d+ · (.+)$/m)?.[1].trim());
+      const notes = [name ? number : '', state === 'vigente' ? '' : state, !done || done === 'sí' ? '' : `programada: ${done}`].filter(Boolean);
+      return `- **${file ? `[${name}](${file})` : number}**${notes.length ? ` (${notes.join(', ')})` : ''}. ${decision}`;
+    });
+    const body = convert(`# ${theme.group}\n\n${items.join('\n')}\n`, 'decisions/tema.md').replace(/^---[\s\S]*?---\n/, '');
+    fs.writeFileSync(path.join(outDir, `${themePage(theme.group)}.md`), `---\ntitle: ${JSON.stringify(theme.group)}\nsidebarTitle: "Todas las de este tema"\nicon: "list"\n${about ? `description: ${JSON.stringify(about)}\n` : ''}---\n${body}`);
   }
+}
+
+// En Reglas y Decisiones, cada «## Grupo» del README de la carpeta es un grupo del menú, con las páginas que enlaza. Una página que la portada no enlaza falla acá, para que nunca quede fuera del menú.
+export function indexGroups(dir, root = docsRoot) {
+  const groups = readThemes(dir, root).filter(t => t.pages.length).map(({ group, pages }) => ({ group, pages }));
   const linked = new Set(groups.flatMap(g => g.pages));
   const missing = fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.md') && f !== 'README.md')
     .map(f => `${dir}/${f.slice(0, -3)}`).filter(p => !linked.has(p));
   if (missing.length) throw new Error(`${dir}/README.md no enlaza: ${missing.join(', ')}`);
   return groups;
+}
+
+/** Las filas de todas las tablas de una sección, cada valor con el nombre de su columna: una sección puede tener dos tablas distintas. */
+function tableRows(lines) {
+  let columns;
+  return lines.flatMap(line => {
+    if (!line.startsWith('|')) { columns = undefined; return []; }
+    const cells = line.split(/(?<!\\)\|/).slice(1, -1).map(value => value.trim());
+    if (!columns) { columns = cells; return []; }
+    return cells.every(cell => /^:?-+:?$/.test(cell)) ? [] : [Object.fromEntries(columns.map((column, i) => [column, cells[i]]))];
+  });
+}
+
+/** Cada «## Tema» del README que tiene una tabla: sus filas, las páginas que enlaza y los números de decisión que nombra. */
+function readThemes(dir, root = docsRoot) {
+  const index = fs.readFileSync(path.join(root, dir, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+  return index.split(/^## /m).slice(1).flatMap(part => {
+    const [heading, ...rest] = part.split('\n');
+    // Solo cuentan las filas de las tablas: una lista o un párrafo puede nombrar páginas de otros grupos.
+    const rows = rest.filter(line => line.startsWith('|'));
+    if (!rows.length) return [];
+    // La primera celda identifica la decisión. Las demás pueden citar decisiones de otros temas.
+    const cells = rows.map(line => (dir === 'decisions' ? line.split('|')[1] : line)).join('\n');
+    const pages = [...new Set([...cells.matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => `${dir}/${webName(m[1])}`))];
+    return [{ group: heading.trim(), rows: tableRows(rest), pages, numbers: cells.match(/\d{4}/g) ?? [] }];
+  });
 }
 
 // La referencia de configuración no se escribe a mano: sale de docs/despliegue/configuracion.json, el inventario
@@ -214,26 +278,20 @@ export function referencePage(inventory) {
   return lines.join('\n');
 }
 
-// Una entrada de `pages` puede ser un subgrupo ({ group, icon, pages }): un tema amplio con una página por parte.
 const webPage = p => `${path.posix.dirname(p)}/${webName(path.posix.basename(p))}`;
-const subPages = pages => pages.flatMap(p => (typeof p === 'string' ? [p] : subPages(p.pages)));
-const navOf = pages => pages.flatMap(p => (typeof p === 'string'
-  ? (fs.existsSync(path.join(docsRoot, `${p}.md`)) ? [webPage(p)] : [])
-  : [{ group: p.group, ...(p.icon ? { icon: p.icon } : {}), pages: navOf(p.pages) }]));
-const pagesOf = ({ dir, first, pages }) => {
-  if (pages) return navOf(pages);
-  const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
-  names.sort();
-  return [...first.filter(n => names.includes(n)), ...names.filter(n => !first.includes(n))].map(n => `${dir}/${webName(n)}`);
-};
+const navOf = pages => pages.map(p => (p.pages ? { group: p.group, icon: p.icon, pages: navOf(p.pages) } : webPage(p.path)));
+const tabNav = tab => ({ tab: tab.tab, groups: [
+  { group: 'Inicio', pages: navOf([tab.home, ...(tab.start ?? [])]) },
+  ...groupsOf(tab).map(g => ({ group: g.group, ...(g.icon ? { icon: g.icon } : {}), pages: navOf(g.pages) })),
+] });
 
-// Una carpeta repartida en grupos con «pages» no puede dejar un documento fuera del menú.
-export function checkListed(groups, root = docsRoot) {
-  for (const dir of new Set(groups.filter(g => g.pages).map(g => g.dir))) {
-    const listed = new Set(groups.filter(g => g.pages).flatMap(g => subPages(g.pages)));
-    const missing = fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.md')).map(f => `${dir}/${f.slice(0, -3)}`).filter(p => !listed.has(p));
-    if (missing.length) throw new Error(`falta en el menú: ${missing.join(', ')}`);
-  }
+// Un documento nuevo no puede quedar fuera del menú, ni el menú nombrar uno que no existe.
+export function checkListed(paths, dirs, root = docsRoot) {
+  const files = dirs.flatMap(dir => fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.md')).map(f => `${dir}/${f.slice(0, -3)}`));
+  const missing = files.filter(f => !paths.includes(f));
+  if (missing.length) throw new Error(`falta en scripts/docs-site/menu.mjs: ${missing.join(', ')}`);
+  const gone = paths.filter(p => dirs.includes(path.posix.dirname(p)) && !files.includes(p));
+  if (gone.length) throw new Error(`sobra en scripts/docs-site/menu.mjs: ${gone.join(', ')}`);
 }
 
 // La guía es la única fuente de los nombres y las cuatro condiciones de cada área.
@@ -253,16 +311,20 @@ function auditSimulator(source) {
 }
 
 export function build(outDir) {
-  for (const s of sections) checkListed(s.groups);
+  const byReadme = tabs.flatMap(t => t.dir ?? []);
+  checkListed(explicitPages.map(p => p.path), [...publishedDirs].filter(dir => !byReadme.includes(dir)));
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   for (const dir of publishedDirs) {
     fs.mkdirSync(path.join(outDir, dir), { recursive: true });
     for (const file of fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md'))) {
-      const src = fs.readFileSync(path.join(docsRoot, dir, file), 'utf8');
+      const source = fs.readFileSync(path.join(docsRoot, dir, file), 'utf8');
+      const home = tabs.find(t => t.home.path === `${dir}/${file.slice(0, -3)}`);
+      const src = home ? homeBody(source, home) : source;
       fs.writeFileSync(path.join(outDir, dir, `${webName(file.slice(0, -3))}.md`), convert(src, `${dir}/${file}`));
     }
   }
+  for (const tab of tabs.filter(t => t.dir === 'decisions')) writeThemes(outDir, tab);
   const inventory = path.join(docsRoot, inventoryFile);
   if (fs.existsSync(inventory)) {
     const page = referencePage(JSON.parse(fs.readFileSync(inventory, 'utf8')));
@@ -300,9 +362,7 @@ export function build(outDir) {
         // Quien usa el producto busca con sus palabras: el manual sale antes que la documentación técnica; los recorridos de QA, no.
         { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] },
           ...manual.map(group => (group.pages[0].startsWith(`${manualDir}/pruebas/`) ? group : { ...group, boost: 2 }))] },
-        ...sections.map(({ tab, groups }) => ({ tab, groups: groups.flatMap(g => g.byIndex
-          ? [{ group: g.group, pages: [`${g.dir}/index`] }, ...indexGroups(g.dir)]
-          : [{ group: g.group, pages: pagesOf(g) }]) })),
+        ...tabs.map(tabNav),
       ],
     }] },
     search: { prompt: 'Buscar en la documentación…' },

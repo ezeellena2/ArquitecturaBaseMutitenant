@@ -19,25 +19,7 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
             .Select(value => value.PersonId!.Value).Distinct().ToArray();
         var displayNames = personIds.Length == 0 ? new Dictionary<Guid, string>()
             : await names.FindAsync(personIds, cancellationToken);
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var currentPeople = business && page.IsCurrentMonth
-            ? page.Rows.Items.Where(value => value.Kind == AssistantUsageRowKind.Person && value.PersonId != null)
-                .Select(value => value.PersonId!.Value).Distinct().ToArray() : [];
-        var mode = AssistantMode.PlatformKey;
-        var dailyLimit = 0;
-        var daily = new Dictionary<Guid, AssistantPersonDailyUsageRow>();
-        AssistantQuotaDay? quotaDay = null;
-        if (currentPeople.Length > 0)
-        {
-            var configuration = await settings.FindOrganizationAsync(cancellationToken);
-            mode = configuration?.Mode ?? AssistantMode.PlatformKey;
-            // 0069 §4: con la clave de la plataforma, el cupo del día de la organización del claim sale del resolvedor.
-            dailyLimit = mode == AssistantMode.OwnKey ? configuration!.DailyMessageLimit
-                : (await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, tenant.TenantId, cancellationToken)).Effective(null);
-            // 271: el día de los cupos de la organización es el de su zona, para todos sus miembros.
-            quotaDay = days.Of(null, nowUtc, await days.ZoneAsync(Domain.Users.Access.Business, TimeZoneInfo.Utc.Id, cancellationToken));
-            daily = (await reader.ListDailyAsync(currentPeople, mode, quotaDay.Day, cancellationToken)).ToDictionary(value => value.UserId);
-        }
+        var daily = business && page.IsCurrentMonth ? await ReadDailyAsync(page, cancellationToken) : null;
         var format = page.Rows.Items.Any(value => value.Day != null)
             ? await formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, cancellationToken) : null;
         var items = page.Rows.Items.Select(value =>
@@ -51,15 +33,7 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
                 AssistantUsageRowKind.Personal => AssistantTexts.Get("Assistant.Usage.Personal"),
                 _ => AssistantTexts.Get("Assistant.Usage.Operators")
             };
-            AssistantDailyUsageResponse? quota = null;
-            if (currentPeople.Length > 0 && value.PersonId is { } person)
-            {
-                daily.TryGetValue(person, out var usage);
-                var consumed = usage?.ConsumedQueries ?? 0;
-                var reserved = usage?.ReservedQueries ?? 0;
-                quota = new(quotaDay!.Day, quotaDay.ResetAtUtc,
-                    mode, consumed, dailyLimit, (long)consumed + reserved >= dailyLimit);
-            }
+            var quota = value.PersonId is { } person ? daily?.Invoke(person) : null;
             return new AssistantUsageRowResponse(value.Kind, value.OrganizationId, value.PersonId, value.Day,
                 displayName, value.Queries, value.InputTokens, value.OutputTokens, value.CacheWriteTokens,
                 value.CacheReadTokens, value.Cost, quota?.Limit ?? value.DailyLimit, value.MonthlyBudget, quota,
@@ -68,6 +42,29 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
         return new(month, page.Cost, page.PlatformKeyCost, page.Budget, page.TotalQueries, page.PeopleCount,
             page.Rows.WithItems<AssistantUsageRowResponse>(items),
             Progress(page.Cost, page.Budget), page.OrganizationCount);
+    }
+
+    /// <summary>Lo usado hoy por cada persona de la página, contra el cupo del día de la organización; null si no trae personas.</summary>
+    private async Task<Func<Guid, AssistantDailyUsageResponse>?> ReadDailyAsync(AssistantUsageReadPage page, CancellationToken cancellationToken)
+    {
+        var people = page.Rows.Items.Where(value => value.Kind == AssistantUsageRowKind.Person && value.PersonId != null)
+            .Select(value => value.PersonId!.Value).Distinct().ToArray();
+        if (people.Length == 0) return null;
+        var configuration = await settings.FindOrganizationAsync(cancellationToken);
+        var mode = configuration?.Mode ?? AssistantMode.PlatformKey;
+        // 0069 §4: con la clave de la plataforma, el cupo del día de la organización del claim sale del resolvedor.
+        var limit = mode == AssistantMode.OwnKey ? configuration!.DailyMessageLimit
+            : (await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, tenant.TenantId, cancellationToken)).Effective(null);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        // 271: el día de los cupos de la organización es el de su zona, para todos sus miembros.
+        var day = days.Of(null, nowUtc, await days.ZoneAsync(Domain.Users.Access.Business, TimeZoneInfo.Utc.Id, cancellationToken));
+        var used = (await reader.ListDailyAsync(people, mode, day.Day, nowUtc, cancellationToken)).ToLookup(row => row.UserId, row => row.Usage);
+        return person =>
+        {
+            var tally = days.Tally(day, [.. used[person]], limit, nowUtc);
+            return new(day.Day, tally.ResetAtUtc, mode, tally.ConsumedQueries, limit,
+                (long)tally.ConsumedQueries + tally.ReservedQueries >= limit);
+        };
     }
 
     private static AssistantBudgetProgressResponse? Progress(Money cost, Money? budget) =>

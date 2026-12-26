@@ -109,9 +109,10 @@ const jobs = pasos('Trabajos de Plataforma');
 jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
 jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0',verificada);
 jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1 E26',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
-// Todo arranca con Carpetas en `main`: toca el menú y el contrato. Las pantallas (JP5) se arman con respuestas de prueba y no usan K1.
+// Todo arranca con Carpetas en `main`: toca el menú y el contrato. Solo guardar un horario
+// (JP3) espera el contrato de despliegue: ver qué corre y qué está trabado, no.
 jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2 K1');
-jobs('JP4','Historial, lo que está trabado y correr ahora','JP2 K1');
+jobs('JP4','Historial, lo que está trabado y correr ahora','JP2');
 jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
 jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
 jobs('JP7','Documentación, QA y cierre local · B5 y F4','JP6');
@@ -181,8 +182,9 @@ fiscal('COBRO','Cobros reales autorizados','MS FACTURA',externa);
 fiscal('INTEGRACIONES','Integraciones de la decisión 76','E26',pendiente,[805]);
 const otros = pasos('Otros desarrollos');
 otros('MARCA','Marca por organización','INTEGRAL',pendiente,[806],'marca','marca');
-// Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan.
-otros('IA-BASE','Base común de IA','K1 E26',pendiente,[],'ia-base-comun','ia-base-comun');
+// Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan. Lo que necesitaba de K1, qué
+// contesta una organización en mantenimiento, ya está en `main`.
+otros('IA-BASE','Base común de IA','E26',pendiente,[],'ia-base-comun','ia-base-comun');
 otros('CONSUMO','Consumo de WhatsApp','E10',pendiente,[807]);
 otros('PASE','Migración de clientes y módulos en uso','E10 MS MARCA',pendiente,[808]);
 otros('BOT','Bot de desarrollo','',curso,[809]);

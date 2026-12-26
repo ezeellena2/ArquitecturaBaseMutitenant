@@ -62,12 +62,12 @@ test('Módulos, Avisos, Soporte, Carpetas, Marca y la consulta de trabajos no es
   const espera = (id, grupo) => previos(id).filter(previo => porId.get(previo).grupo === grupo);
   const de = grupo => programa.filter(f => f.grupo === grupo).map(f => f.id);
   const modulos = de('Módulos y suscripciones');
-  const demas = [...de('Centro de avisos'), ...de('Soporte'), 'E26','MARCA','JP2','JP5'];
+  const demas = [...de('Centro de avisos'), ...de('Soporte'), 'E26','MARCA','IA-BASE','JP2','JP4','JP5'];
   for (const cierre of ['MS','N12','S7']) assert.ok([...modulos, ...demas].includes(cierre), cierre);
   for (const id of [...modulos, ...demas]) assert.deepEqual(espera(id, 'E10 · operación'), [], id);
   for (const id of demas) assert.deepEqual(espera(id, 'Módulos y suscripciones'), [], id);
-  // Conservan su espera guardar un horario, ejecutar una tarea, las bases externas y el pase de clientes.
-  for (const [id, previo] of [['JP3','K1'],['JP4','K1'],['322','H07'],['PASE','E10']])
+  // Conservan su espera guardar un horario, las bases externas y el pase de clientes.
+  for (const [id, previo] of [['JP3','K1'],['322','H07'],['PASE','E10']])
     assert.ok(previos(id).includes(previo), id);
 });
 
@@ -80,7 +80,7 @@ test('Soporte se abre en ramas, ARCA las espera a todas y nadie espera a la Base
   const ultimas = soporte.filter(f => !soporte.some(otra => otra.requiere.includes(f.id))).map(f => f.id);
   assert.deepEqual(ultimas.filter(id => !requiere('ARCA1').includes(id)), []);
   // Las pantallas salen sin ella. Lo que se pregunta y se hace por chat entra con cada una de sus entregas.
-  assert.deepEqual(requiere('IA-BASE'), ['K1','E26']);
+  assert.deepEqual(requiere('IA-BASE'), ['E26']);
   assert.deepEqual(programa.filter(f => f.requiere.includes('IA-BASE')), []);
 });
 
@@ -163,7 +163,7 @@ for (const falta of ['REV-AUD','RABBIT','ARNESES']) {
   });
 }
 
-test('los paneles arman sus pantallas sin K1, cuentan y guardan tras K1, y solo probar en destino es de la E10',()=>{
+test('los paneles muestran qué corre y qué está trabado sin K1, y solo guardar un horario lo espera',()=>{
   const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
   const requiere=id=>porId.get(id).requiere;
   assert.deepEqual(requiere('JP0'),['T22','J3']);
@@ -172,7 +172,7 @@ test('los paneles arman sus pantallas sin K1, cuentan y guardan tras K1, y solo 
   assert.deepEqual(requiere('JP2'),['JP1','E26']);
   assert.ok(requiere('K1').includes('H01'));
   assert.deepEqual(requiere('JP3'),['JP2','K1']);
-  assert.deepEqual(requiere('JP4'),['JP2','K1']);
+  assert.deepEqual(requiere('JP4'),['JP2']);
   assert.deepEqual(requiere('JP5'),['JP2']);
   assert.deepEqual(requiere('JP6'),['JP4','JP5']);
   assert.deepEqual(requiere('JP7'),['JP6']);

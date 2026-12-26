@@ -94,7 +94,7 @@ Estas diez explican casi todo el sistema:
 | 0053 | Nada que escriba una persona o un modelo se ejecuta como SQL: los catálogos filtran con columnas y operadores de una lista cerrada, y los reportes de la IA usan fuentes tipadas de solo lectura (0074). | enmendada | sí |
 | [0060](0060-dos-versiones-conviven.md) | Dos versiones conviven en cada despliegue: se agrega antes de borrar, un valor nuevo se lee un despliegue antes de escribirse y las colas no pierden lo que una copia no entiende. | enmendada | parcial (E10) |
 | [0075](0075-archivos-en-el-nucleo.md) | Un archivo vive solo en `StoredFiles` (de la organización, con RLS, o de Plataforma); cada módulo declara sus usos y guarda solo el vínculo. Se sube, se descarga y se borra por un solo camino. | enmendada | sí |
-| [0081](0081-almacenamiento-hibrido.md) | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. | vigente | no (E10-H) |
+| [0081](0081-almacenamiento-hibrido.md) | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. | vigente | parcial (E10-H) |
 
 ## Mensajería, colas y trabajos
 
