@@ -31,14 +31,14 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
             var postpone = claim.OrganizationId is { } organizationId
                 ? !await module.IsEnabledAsync(organizationId, ct)
                 : !await settings.IsEnabledAsync(ct);
-            var paused = await retries.IsPausedAsync(claim, ct);
+            var pause = await retries.FindPauseAsync(claim, ct);
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 // El número de Plataforma solo se atiende mientras está vigente; con el módulo apagado tampoco se descarta.
                 if (postpone && await retries.PostponeIfDisabledAsync(claim, c)) return Result.Success();
-                if (paused)
+                if (pause is { } wait)
                 {
-                    await retries.PostponePausedAsync(claim, c);
+                    await retries.PostponePausedAsync(claim, wait, c);
                     return Result.Success();
                 }
                 var context = await guard.LockAsync(claim, c);
@@ -61,10 +61,10 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
         OperationLog.RunAsync(logger, clock, "FailWhatsAppInbound", async () =>
         {
             // Si se quedó sin sus datos a la mitad, no fue un intento.
-            var paused = await retries.IsPausedAsync(claim, ct);
+            var pause = await retries.FindPauseAsync(claim, ct);
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
-                await (paused ? retries.PostponePausedAsync(claim, c) : retries.FailAsync(claim, c));
+                await (pause is { } wait ? retries.PostponePausedAsync(claim, wait, c) : retries.FailAsync(claim, c));
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         });

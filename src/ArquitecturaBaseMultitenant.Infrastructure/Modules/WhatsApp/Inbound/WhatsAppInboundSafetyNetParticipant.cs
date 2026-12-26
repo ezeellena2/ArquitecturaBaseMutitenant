@@ -9,9 +9,9 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 
 /// <summary>
-/// Recupera una entrada vencida o programa el vencimiento de la primera reserva. Al arrancar deja además otra vuelta para lo de una
-/// organización en pausa, por si su señal se perdió con las colas. El receptor verifica las claves antes de consumir el aviso, incluso si
-/// esta copia todavía no puede procesarlo.
+/// Recupera una entrada vencida o programa el vencimiento de la primera reserva. Al arrancar deja además otra vuelta si algo espera una
+/// hora que no llegó, como lo de una organización en pausa (E10-H, K1), por si su señal se perdió con las colas. El receptor verifica las
+/// claves antes de consumir el aviso, incluso si esta copia todavía no puede procesarlo.
 /// </summary>
 internal sealed partial class WhatsAppInboundSafetyNetParticipant(
     IServiceScopeFactory scopes,
@@ -19,6 +19,9 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
     TimeProvider clock,
     ILogger<WhatsAppInboundSafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
+    /// <summary>Lo que pueden diferir los relojes de la copia que arranca y de la que dejó algo esperando.</summary>
+    private static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(1);
+
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         // La copia elegida para despertar el trabajo puede no ser la que consume la señal.
@@ -34,20 +37,17 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
         }
 
         var messages = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRepository>();
-        var settings = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundSettings>();
+        var drain = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        // Lo de una pausa (E10-H, K1) vence dentro de una vuelta: mirando solo lo vencido no se ve.
-        DateTime[] moments = startedAtUtc is null ? [nowUtc] : [nowUtc, nowUtc + settings.PauseDelay + settings.PauseClockMargin];
-        var wakeups = new HashSet<DateTime>();
-        foreach (var moment in moments)
-        {
-            if (await messages.FindInboundWakeupAsync(moment, cancellationToken) is { } wakeup) wakeups.Add(wakeup);
-        }
+        if (await messages.FindInboundWakeupAsync(nowUtc, cancellationToken) is { } next) await WakeInAsync(next - nowUtc);
+        if (startedAtUtc is null || !await messages.HasPostponedInboundAsync(nowUtc, cancellationToken)) return;
 
-        foreach (var wakeup in wakeups)
+        // Una sola vuelta, cuando ya se cumplió la espera más larga.
+        await WakeInAsync(scope.ServiceProvider.GetRequiredService<IWhatsAppInboundSettings>().PostponeDelay + ClockMargin);
+
+        async Task WakeInAsync(TimeSpan delay)
         {
-            var enqueued = await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>()
-                .EnqueueSignalAsync(wakeup - nowUtc, cancellationToken);
+            var enqueued = await drain.EnqueueSignalAsync(delay, cancellationToken);
             if (enqueued.IsFailure)
             {
                 LogFailed(logger, enqueued.Error.Code);

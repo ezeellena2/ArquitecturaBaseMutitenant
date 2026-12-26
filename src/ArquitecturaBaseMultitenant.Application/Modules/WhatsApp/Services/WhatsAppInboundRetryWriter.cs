@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -30,30 +31,39 @@ internal sealed class WhatsAppInboundRetryWriter(IWhatsAppMessageRepository mess
     }
 
     /// <summary>
-    /// Si la organización está en mantenimiento o sus datos no responden (E10-H, K1). Como el módulo, se pregunta antes de abrir la
-    /// transacción. El número de Plataforma no depende de ninguna.
+    /// Cada cuánto se vuelve a probar lo de una organización en pausa (E10-H, K1), o null si se la puede atender. Como el módulo, se pregunta
+    /// antes de abrir la transacción. El número de Plataforma no depende de ninguna.
     /// </summary>
-    internal async Task<bool> IsPausedAsync(WhatsAppInboundClaim claim, CancellationToken ct) =>
-        claim.OrganizationId is { } organizationId && (await availability.GetAsync(organizationId, ct)).Rejection is not null;
+    internal async Task<TimeSpan?> FindPauseAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    {
+        if (claim.OrganizationId is not { } organizationId) return null;
+        return (await availability.GetAsync(organizationId, ct)).State switch
+        {
+            TenantAvailabilityState.Available => null,
+            TenantAvailabilityState.Maintenance => settings.PostponeDelay,
+            _ => settings.DataUnavailableDelay,
+        };
+    }
 
     /// <summary>
-    /// La organización está en pausa: su entrada espera sin gastar el intento y se retoma sola. Todo lo suyo espera a la misma hora, y la
-    /// señal la deja quien fija esa hora: una por vuelta, aunque aplacen dos copias a la vez, que se ordenan con el mismo lock. Lo demás
-    /// que ya estaba listo pasa a esa hora en este guardado, así una cola larga no se reclama de a una ni demora a otra organización.
+    /// La organización está en pausa: su entrada espera sin gastar el intento y se retoma sola. La hora sale de una cuenta, el próximo
+    /// múltiplo UTC de la espera, y no de lo que haya en la cola. Todas las copias dan la misma, así que lo que ya espera exactamente a esa
+    /// hora es de otra pausa y su señal existe. Si no hay nada, la deja esta: una por vuelta, porque el lock ordena a dos copias. Lo demás que
+    /// ya estaba listo pasa a esa hora en este guardado, así una cola larga no se reclama de a una ni demora a otra organización.
     /// </summary>
-    internal async Task PostponePausedAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    internal async Task PostponePausedAsync(WhatsAppInboundClaim claim, TimeSpan wait, CancellationToken ct)
     {
         if (claim.OrganizationId is not { } organizationId) return;
         await features.LockAsync(organizationId, WhatsAppFeature.Key, ct);
         var message = await messages.GetForUpdateAsync(claim.MessageId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var agreedUtc = await messages.FindNextPostponedAsync(organizationId, nowUtc, nowUtc + settings.PauseDelay, ct);
-        var resumeAtUtc = agreedUtc ?? nowUtc + settings.PauseDelay;
+        var resumeAtUtc = nowUtc.AddTicks(wait.Ticks - nowUtc.Ticks % wait.Ticks);
         if (message is null || !message.Postpone(claim.LeaseId, nowUtc, resumeAtUtc - nowUtc)) return;
 
+        // Si otra copia se lleva lo que ya esperaba antes de este commit, su drenaje todavía ve reservada esta entrada y agenda su vencimiento.
+        var signaled = await messages.HasPostponedToAsync(organizationId, resumeAtUtc, ct);
         await messages.PostponeReadyAsync(organizationId, message.Id, nowUtc, resumeAtUtc, PauseBatchSize, ct);
-        if (agreedUtc is null)
-            await queue.SendAsync(new DrainWhatsAppInbound(null, organizationId, resumeAtUtc + settings.PauseClockMargin), settings.PauseDelay, ct);
+        if (!signaled) await queue.SendAsync(new DrainWhatsAppInbound(null, organizationId, resumeAtUtc), resumeAtUtc - nowUtc, ct);
     }
 
     internal async Task FailAsync(WhatsAppInboundClaim claim, CancellationToken ct)

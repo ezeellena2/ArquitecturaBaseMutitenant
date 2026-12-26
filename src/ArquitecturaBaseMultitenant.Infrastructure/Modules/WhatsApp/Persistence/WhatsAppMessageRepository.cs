@@ -19,12 +19,22 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             && value.Wamid == wamid && value.EventType == eventType, ct);
     }
     public Task<DateTime?> FindNextPostponedAsync(Guid organizationId, DateTime afterUtc, DateTime untilUtc, CancellationToken ct) =>
-        (from message in context.Set<WhatsAppMessage>().AsNoTracking()
-         join channel in context.Set<WhatsAppChannel>() on message.ChannelId equals channel.Id
-         where channel.OrganizationId == organizationId && message.ProcessedAtUtc == null && message.LeaseId == null
-             && message.Status == WhatsAppMessageStatus.Pending && message.NextAttemptAtUtc > afterUtc
-             && message.NextAttemptAtUtc <= untilUtc
-         select message.NextAttemptAtUtc).MinAsync(ct);
+        Postponed(organizationId).Where(message => message.NextAttemptAtUtc > afterUtc && message.NextAttemptAtUtc <= untilUtc)
+            .MinAsync(message => message.NextAttemptAtUtc, ct);
+
+    public Task<bool> HasPostponedToAsync(Guid organizationId, DateTime resumeAtUtc, CancellationToken ct) =>
+        Postponed(organizationId).AnyAsync(message => message.NextAttemptAtUtc == resumeAtUtc, ct);
+
+    /// <summary>Lo que espera en la cola de los números de una organización, sin que lo tenga reservado una copia.</summary>
+    private IQueryable<WhatsAppMessage> Postponed(Guid organizationId) =>
+        from message in context.Set<WhatsAppMessage>().AsNoTracking()
+        join channel in context.Set<WhatsAppChannel>() on message.ChannelId equals channel.Id
+        where channel.OrganizationId == organizationId && message.ProcessedAtUtc == null && message.LeaseId == null
+            && message.Status == WhatsAppMessageStatus.Pending
+        select message;
+
+    public Task<bool> HasPostponedInboundAsync(DateTime nowUtc, CancellationToken ct) =>
+        PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking()).AnyAsync(message => message.NextAttemptAtUtc > nowUtc, ct);
 
     public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct)
     {

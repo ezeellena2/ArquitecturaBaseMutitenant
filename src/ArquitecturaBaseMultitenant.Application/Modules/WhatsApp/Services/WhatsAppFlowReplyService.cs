@@ -36,7 +36,7 @@ internal sealed partial class WhatsAppFlowReplyService(
         {
             ArgumentNullException.ThrowIfNull(claim);
             var postpone = claim.OrganizationId is { } orgId && !await module.IsEnabledAsync(orgId, ct);
-            var paused = await inbound.IsPausedAsync(claim, ct);
+            var pause = await inbound.FindPauseAsync(claim, ct);
 
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
@@ -49,9 +49,9 @@ internal sealed partial class WhatsAppFlowReplyService(
 
                 if (postpone && await inbound.PostponeIfDisabledAsync(claim, c))
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
-                if (paused)
+                if (pause is { } wait)
                 {
-                    await inbound.PostponePausedAsync(claim, c);
+                    await inbound.PostponePausedAsync(claim, wait, c);
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
                 }
 
@@ -129,12 +129,12 @@ internal sealed partial class WhatsAppFlowReplyService(
         {
             ArgumentNullException.ThrowIfNull(claim);
             // Si la organización se quedó sin sus datos a la mitad, no fue un intento.
-            var paused = await inbound.IsPausedAsync(claim, ct);
+            var pause = await inbound.FindPauseAsync(claim, ct);
             var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
-                if (paused)
+                if (pause is { } wait)
                 {
-                    await inbound.PostponePausedAsync(claim, c);
+                    await inbound.PostponePausedAsync(claim, wait, c);
                     return Result.Success(false);
                 }
                 var exhausted = await retries.WriteAsync(claim, error, c);

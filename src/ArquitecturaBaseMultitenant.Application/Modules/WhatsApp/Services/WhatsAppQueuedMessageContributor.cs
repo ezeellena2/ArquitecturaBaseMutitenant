@@ -79,7 +79,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             runsAsPlatform: true,
             queue: WhatsAppModule.InboundQueueName,
             executionTimeout: TimeSpan.FromMinutes(3),
-            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
+            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma por aviso de Meta, reintento o reactivación, y una por vuelta de cada organización en pausa; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurns>(
             "whatsapp.run-assistant-turns", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: AssistantTurnTimeout,
