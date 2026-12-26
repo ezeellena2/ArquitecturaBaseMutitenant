@@ -1,6 +1,6 @@
 # Base común de IA · Plan
 
-**Estado:** pendiente · nada programado. Arranca con el aviso del coordinador: K1 y Carpetas, que esperaba, ya están en `main`.
+**Estado:** pendiente · nada programado. Arranca con la [tanda 0](../../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) completa y el aviso del coordinador. K1 y Carpetas ya están en `main`.
 
 **Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -12,7 +12,7 @@ Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del 
 
 | Entrega | Qué se puede hacer al terminar | Después de |
 |---|---|---|
-| **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | nada: K1 y Carpetas ya están en `main` |
+| **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | E1a |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a; su parte de WhatsApp, E2 |

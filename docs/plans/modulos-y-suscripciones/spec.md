@@ -274,7 +274,7 @@ Técnicas, para no volver a pensarlas:
 
 ## Cómo se cierra ✓
 
-Con los dos hitos de siempre. **«Código listo»:** VP-01 a VP-14 en verde, las suites y la revisión, con foco en permisos, aislamiento entre organizaciones y el escritor del derecho. **«Verificada»:** el contrato, el E2E con dos organizaciones y un operador, la galería de los tableros de la entrega 1 en ambos tamaños, y las preguntas por los tres canales. Cierra con la ficha, los dos manuales y los artículos de ayuda al día.
+Con los dos hitos de siempre. **«Código listo»:** VP-01 a VP-14 en verde, todo entero una vez en GitHub ([qué corre](../../architecture/backend-hosting.md#22-qué-corre-el-ci)) y la revisión, con foco en permisos, aislamiento entre organizaciones y el escritor del derecho. **«Verificada»:** el contrato, el E2E con dos organizaciones y un operador, la galería de los tableros de la entrega 1 en ambos tamaños, y las preguntas por los tres canales. Cierra con la ficha, los dos manuales y los artículos de ayuda al día.
 
 ## Requisitos previos
 

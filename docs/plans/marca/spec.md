@@ -32,8 +32,8 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 |---|---|
 | **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono, más oscuro o más claro, y lo dice. Con uno casi negro, subraya los enlaces | aprobado el 26/12 con la lámina 2 |
 | **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | aprobado el 26/12 |
-| **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
-| **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
+| **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | falta, antes de la entrega 2. Hoy el logo de la página pública lo cambia quien la edita, que dejaría de hacerlo |
+| **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | falta, antes de la entrega 3. Hoy, sin publicarla, el PDF sale solo con el nombre |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
 | **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La foto que dibuja la lámina 7 no va | aprobado el 26/12/2026: [qué llega](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
 | Viene incluida para todas: no es un módulo ni se cobra | no hace falta |

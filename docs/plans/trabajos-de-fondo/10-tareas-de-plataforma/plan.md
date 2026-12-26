@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7 cerrado. Al 26/12/2026 le faltan el 2, el 4, el 10, el 12 y el 19 | Quien cierre el punto 7 | De B2 en adelante: B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos. K1, B1 y el front no lo esperan |
+| El punto 7 cerrado. Al 26/12/2026 le faltan el 2, el 4, el 10, el 12 y el 19 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -104,9 +104,9 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 
 ### Cómo arrancar cada parte
 
-**Contrato y back.** K1 y B1 no esperan el punto 7. De B2 en adelante, sí.
+**Contrato y back.**
 
-> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. Si el punto 7 sigue abierto, frená después de B1 y avisale al coordinador. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
+> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
 
 **Front.**
 

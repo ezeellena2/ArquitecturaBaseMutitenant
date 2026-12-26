@@ -19,7 +19,7 @@ Un operador entra a **Administración → Trabajos** y encuentra dos vistas.
 
 | Entrega | Qué se puede hacer | Espera |
 |---|---|---|
-| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia qué corre ni cuándo | El punto 7 en `main`, y solo para lo que toca los mismos trabajos. K1 y Carpetas ya están |
+| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia qué corre ni cuándo | El punto 7 cerrado. K1 y Carpetas ya están en `main` |
 | **2 · Cambiar** | Cambiar el horario de los trabajos 7, 8 y 14, frenarlos y correrlos ahora. Los demás se suman de a uno | La 1 |
 | **3 · Casos de una organización** | Elegir una organización con un motivo y ver qué tiene trabado | La 1 y el trabajo 12 en `main` |
 | **4 · Intervenir** | Tomar un caso, conciliar un resultado dudoso y volver a pedir un borrado | La 3 |
@@ -293,4 +293,4 @@ Cada entrega cierra sola: sus casos TR, sus preguntas, la [ficha](plan.md#docume
 
 ## Requisitos previos
 
-El punto 7 en `main`, para lo que toca los mismos trabajos. K1 y Carpetas ya están. La E1 de la Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.
+El punto 7 cerrado. K1 y Carpetas ya están en `main`. La E1 de la Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.

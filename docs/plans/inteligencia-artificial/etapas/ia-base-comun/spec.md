@@ -157,7 +157,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
-| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | nada: K1 y Carpetas ya están en `main` |
+| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | la tanda 0. K1 y Carpetas ya están en `main` |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | E1 |
 | **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |
@@ -231,4 +231,4 @@ Al cerrar cada entrega se actualizan este cuadro, las fichas de Asistente, MCP y
 
 ## Requisitos previos
 
-K1 y Carpetas, que ya están en `main`. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.
+K1 y Carpetas, que ya están en `main`, y la [tanda 0](../../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) completa. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.

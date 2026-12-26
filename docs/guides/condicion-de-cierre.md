@@ -23,7 +23,7 @@ Las fichas del front están en `docs/rules/` de [su repositorio](../../../Arquit
 | **Carpetas con su `AGENTS.md` y su `CLAUDE.md`** | [arnés](../architecture/arnes.md) | `HarnessTests` y, en el front, `harness.test.ts` | Que digan algo cierto y útil de esa carpeta |
 | **Resumen en cada archivo** | Lo escriben los PR 218 del back y 84 del front | sus pruebas, cuando entren | Cada clase, y cada archivo del front con lógica, dice arriba en una o dos líneas para qué existe y por qué. No repite el nombre |
 | **Documentación** | [documentación](../rules/documentacion.md) | el control de manual de GitHub y los detectores `estado-docs`, `realinear-docs` y `alinear-etapas` | Especificación, ficha, manual con su «Para probar» e índices dicen lo que hace el código |
-| **Pruebas** | [pruebas](../rules/tests.md), en los dos repos | GitHub, en cada PR | Que fallen si se rompe la regla. Nunca se afloja una prueba ni se sube una línea base para pasar |
+| **Pruebas** | [pruebas](../rules/tests.md), en los dos repos | GitHub: en cada PR, lo más cercano al cambio; todo entero, de noche y al cerrar un grupo de PR ([qué corre](../architecture/backend-hosting.md#22-qué-corre-el-ci)) | Que fallen si se rompe la regla. Nunca se afloja una prueba ni se sube una línea base para pasar |
 
 ## Cómo se cierra
 

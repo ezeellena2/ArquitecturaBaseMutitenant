@@ -24,19 +24,21 @@ _Fecha de origen · 2026-09-27_
 
 ### Seis desarrollos en tandas
 
-**26/12/2026.** Ezequiel decidió que el panel de trabajos, el de RabbitMQ, Módulos, Marca, Notificaciones y Soporte no esperan el despliegue. Van en paralelo y cada uno funciona por pantalla, Asistente, WhatsApp y MCP. **Los planes están completos y las pantallas de sus primeras entregas, aprobadas.** Los programan Codex y Antigravity. El orden evita que dos escriban los mismos archivos.
+**26/12/2026.** Ezequiel decidió que el panel de trabajos, el de RabbitMQ, Módulos, Marca, Notificaciones y Soporte no esperan el despliegue. Van en paralelo y cada uno funciona por pantalla, Asistente, WhatsApp y MCP. **Los planes están completos y las pantallas de sus primeras entregas, aprobadas.** Los programan Codex y Antigravity. **Nadie arranca hasta que se complete la tanda 0 y avise el coordinador.** El orden evita que dos escriban los mismos archivos.
 
 | Tanda | Qué entra | Quién lo programa | Arranca con |
 |---|---|---|---|
 | 0 | [Carpetas](formularios/etapas/26-carpetas/spec.md) (E26) y el contrato K1 de [almacenamiento](almacenamiento/10-almacenamiento-hibrido/plan.md) ya están en `main`. Faltan cinco [trabajos automáticos](trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs): bajas de cuentas (2), invitaciones vencidas (4), credenciales por vencer (10), difusiones (12) y conversaciones del Asistente (19). | Lo que ya está en curso | Ya |
-| 1 | **[Base común de IA](inteligencia-artificial/etapas/ia-base-comun/plan.md),** E1a: el ícono en cada pantalla y cómo declara cada área lo suyo. | Antigravity | El aviso del coordinador. Lo que esperaba ya está en `main` |
-| 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | El aviso del coordinador, para el contrato, B1 y las pantallas. El resto del back toca los mismos trabajos: con la tanda 0 completa |
+| 1 | **[Base común de IA](inteligencia-artificial/etapas/ia-base-comun/plan.md),** E1a: el ícono en cada pantalla y cómo declara cada área lo suyo. | Antigravity | La tanda 0 completa |
+| 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | La tanda 0 completa: toca los mismos trabajos |
 | 2 | **[Marca](marca/plan.md):** colores y letra. | Antigravity | La tanda 1 en `main` |
 | 2 | **[Notificaciones](notificaciones/plan.md),** N0: el período de membresía, solo y primero. Después, **[Módulos](modulos-y-suscripciones/plan.md):** ver y pedir, sin cobro. | Codex | La tanda 1 en `main`. N0 no espera a nadie más, y Módulos va detrás |
 | 3 | **[Soporte](soporte/plan.md),** S1: pedir ayuda y ver en qué quedó. | Antigravity | N0 en `main` |
 | 3 | **[Notificaciones](notificaciones/plan.md),** N1: el historial de avisos. | Codex | N0 en `main` |
 | 4 | Las entregas que siguen de cada plan: catálogos, WhatsApp del empleado y hacer con un botón (E1b, E2 y E3 de la Base común), después Plataforma y operadores (E4 y E5); editar horarios; en Módulos, prueba gratis, topes y precios, y WhatsApp apagado y de vuelta; en Marca, el logo y después la página pública, los correos y los PDF; N2 y N3; S2 y S4. Encender las acciones de la IA, calificadas con un modelo real. | El dueño de cada plan | La primera entrega de su área en `main` |
 | 5 | Mercado Pago y exportar y borrar los datos de un módulo; colores de Marca pieza por pieza; plantillas de Meta, S3, S5 a S7, N4 en adelante e intervenir colas. | El dueño de cada plan | Para usarlas de verdad, los accesos de terceros, también Jira para Soporte. Programarlas no los espera |
+
+**Cuándo se corre todo.** Cada subida corre lo más cercano al cambio. Todo entero corre de noche y una vez al cerrar cada tanda, siempre en GitHub ([qué corre](../architecture/backend-hosting.md#22-qué-corre-el-ci)).
 
 **Quién hace qué.** Cada plan tiene un solo dueño, que hace también sus entregas siguientes. Lo revisa quien escribió el plan, contra su especificación y la [condición de cierre](../guides/condicion-de-cierre.md), y después el coordinador. Lo que se pregunta y se hace por chat entra con la parte de la Base común que trae cada canal: mientras tanto, la pantalla sale igual.
 

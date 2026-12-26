@@ -52,7 +52,7 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 Vale para todas las etapas, así no se repite en cada una:
 
 - **Contrato, back y front a la par.** La ruta entra con su servicio, sin respuestas 501.
-- **Cada tarea** termina con su prueba dirigida y el build. Las suites, una vez, en la revisión de «Código listo». El E2E, la galería y el recorrido, una vez, en «Verificada».
+- **Cada tarea** termina con su prueba dirigida y el build. Cada subida corre lo más cercano al cambio, y todo entero, una vez al cerrar la entrega, en GitHub ([qué corre](../../architecture/backend-hosting.md#22-qué-corre-el-ci)). El E2E, la galería y el recorrido, una vez, en «Verificada».
 - **Cada entrega sale con sus canales,** su ayuda en es y en, su manual y sus preguntas. Sin eso no se da por terminada.
 - **Se prueba romperla:** permiso quitado a mitad de camino, otra organización, el período anterior, dos copias, dos versiones, doble toque, dos pestañas, módulo apagado y organización suspendida.
 - **Cada etapa de N4 en adelante se rehace** contra el código cuando le toca, como se hizo con las primeras cuatro. Hasta entonces, sus archivos y nombres son una previsión.
