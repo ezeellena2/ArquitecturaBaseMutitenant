@@ -25,6 +25,7 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 
 - **Una referencia, no un dato.** Un envío se ve como «Envío 07», nunca con el teléfono, el nombre ni el texto. Un archivo, como «Archivo 099».
 - **«Aceptado» no es «entregado».** Y un pedido que salió de la cola no prueba que se hizo.
+- **Un envío usa las palabras de Difusiones:** Aceptado, Sin confirmar y Pendiente. Es la única excepción a la lista de palabras: nombra lo que contestó Meta, no cómo está el trabajo.
 - **Se cuenta por destinatario,** una vez, aunque haya tenido varios intentos.
 - **Con dos evidencias que no coinciden** se muestran las dos y el caso queda A revisar.
 - **Al empezar, confirmar el código del trabajo 12:** cambia cómo una difusión se frena y se retoma.

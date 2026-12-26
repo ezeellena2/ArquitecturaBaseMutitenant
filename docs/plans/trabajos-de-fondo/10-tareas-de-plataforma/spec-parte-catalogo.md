@@ -30,7 +30,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 
 Son 17 funciones y cubren los 29 mensajes de hoy. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista.
 
-**Lo que cuenta cada una.** Por defecto, «pedidos». `files` cuenta archivos liberados hace más de una hora que siguen en el almacén. `assistant.budget` cuenta avisos del mes sin encolar ni vencer.
+**Lo que cuenta cada una.** Por defecto, «pedidos». `files` cuenta archivos liberados hace más de una hora que siguen en el almacén. `whatsapp.broadcasts` cuenta difusiones en pausa, que siempre las pausa el sistema, y deja afuera las de una organización suspendida, que esperan a propósito. `assistant.budget` cuenta avisos del mes sin encolar ni vencer. Con algo para contar, las tres se ven al menos Demoradas aunque su cola esté al día.
 
 **Señales y turnos.** En `drain-outbox`, `drain-inbound`, `notify-account-recovery`, `trigger-broadcast` y los turnos por organización, lo pendiente vive en la tabla del módulo y el mensaje solo despierta. Por eso una señal que falló deja de contar cuando otra posterior del mismo contrato y la misma organización terminó. En `trigger-broadcast` se compara por difusión: que otra salga no resuelve la que falló.
 

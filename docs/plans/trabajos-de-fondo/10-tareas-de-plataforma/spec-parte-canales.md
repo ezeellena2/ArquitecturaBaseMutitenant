@@ -60,7 +60,7 @@ Se hacen en el Asistente de Plataforma, escritas y por voz, y se repiten sin el 
 | 1 | ¿Falló algo anoche? | Sí. Contadores de cuotas quedó Parcial a las 00:35: falló en 1 organización y las demás se limpiaron. Vuelve a correr mañana a las 00:35 | 1 |
 | 2 | ¿Cuándo corre la próxima limpieza de mensajes de WhatsApp y qué borra? | Mañana a las 00:45. Borra los mensajes que pasaron el plazo de conservación | 1 |
 | 3 | ¿Terminó bien la limpieza de invitaciones? | Sí, Completada a las 00:20. Borró 12 | 1 |
-| 4 | ¿Hay algo trabado? | Dos funciones. Archivos: 2 sin borrar desde las 6:30, hay que revisarlo. Avisos del tope de IA: 1 sin nadie que lo reciba desde el 24/12 | 1 |
+| 4 | ¿Hay algo trabado? | Tres funciones. Archivos: 2 sin borrar desde las 6:30, hay que revisarlo. Avisos del tope de IA: 1 sin nadie que lo reciba desde el 24/12. Difusiones: 1 en pausa desde las 6:20, la organización tiene que reprogramarla | 1 |
 | 5 | ¿Qué quiere decir «A revisar»? | Que no se sabe si llegó a hacerse. No se repite solo, para no hacerlo dos veces | 1 |
 | 6 | ¿Por qué no puedo cambiar la baja de cuentas? | Porque es una obligación con quien pidió la baja. El plazo se cambia en Configuración | 1 |
 | 7 | ¿Por qué ya no está el retiro de formularios de WhatsApp? | Dejó de tener horario: ahora se hace apenas cambia un formulario. Está en «Qué está trabado», al día | 1 |

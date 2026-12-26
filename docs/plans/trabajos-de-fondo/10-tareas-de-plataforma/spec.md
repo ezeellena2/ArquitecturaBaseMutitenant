@@ -38,7 +38,7 @@ La 2 y la 3 pueden ir a la par: tocan archivos distintos.
 
 ### Un solo lugar
 
-Una entrada en el menú, **Administración → Trabajos**, con dos pestañas. Las pantallas de Horarios son las 13 parejas JP1 aprobadas: cambia dónde están, no cómo son. El tablero técnico `/ops/hangfire` queda igual, de lectura.
+Una entrada en el menú, **Administración → Trabajos**, y adentro el selector de dos vistas que ya usa la app en Chats («Clientes | Internos»). Las pantallas de Horarios son las 13 parejas JP1 aprobadas: cambia dónde están, no cómo son. El tablero técnico `/ops/hangfire` queda igual, de lectura.
 
 ### Permisos
 
@@ -70,7 +70,7 @@ Una sola lista para las dos vistas, el Asistente y el manual. Ninguna otra palab
 | **A revisar** | No se sabe si llegó a hacerse, o se rechazó | — | resultado dudoso o contrato inválido | No |
 | **Sin datos** | No hay registro. No quiere decir que esté bien | corrió antes de guardar historial | — | — |
 
-**Requieren atención** Parcial, Demorada, Falló, A revisar y lo que lleva más de una hora Reintentando.
+**Requieren atención** A revisar, Falló, Demorada, Parcial y lo que lleva más de una hora Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre.
 
 ### Cómo se cruza un trabajo con su cola
 
@@ -96,11 +96,11 @@ Por la **función**: lo que una persona reconoce, como «Archivos» o «Plantill
 
 ### Qué está trabado
 
-Una fila por función, de lo más grave a lo menos: qué estado tiene, cuántos pedidos, desde cuándo y qué conviene hacer. «Con problemas» es lo que se ve al entrar. «Todas» muestra también las que están al día.
+Una fila por cada función que tiene cola: qué estado tiene, cuántos pedidos, desde cuándo y qué conviene hacer. La función toma el estado más grave de lo que tiene, en este orden: A revisar, Falló, Demorada, Reintentando y Al día. Las que solo tienen horario se ven en Horarios. «Con problemas» es lo que se ve al entrar. «Todas» muestra también las que están al día.
 
 - **Se mira lo pedido en los últimos 30 días.** Lo más viejo se cuenta aparte en el detalle técnico: sin esto, una falla de hace meses taparía lo de hoy.
 - **Una señal vieja no cuenta** si otra posterior de lo mismo ya terminó bien. Una entrega reemplazada por su revisión siguiente, tampoco.
-- **Dos funciones leen su dato propio,** más exacto que la cola: Archivos cuenta los archivos liberados que siguen ocupando lugar, y Avisos del tope de IA, los avisos que nadie recibió. Este último cierra lo que dejó abierto el trabajo 18.
+- **Tres funciones leen además su dato propio,** porque una cola vacía puede tapar un problema. Archivos cuenta los liberados que siguen ocupando lugar. Difusiones, las que quedaron en pausa. Avisos del tope de IA, los que nadie recibió: con eso se cierra lo que dejó abierto el trabajo 18. Son las tres que aprobó Ezequiel el 20/12.
 - **Lo que no se mide se dice.** No sabemos cuántos mensajes tiene RabbitMQ en cada cola ni si otra copia está escuchando. Sí sabemos lo que no salió, lo que nadie tomó y lo que falló. El detalle técnico suma las escuchas de la copia que contesta, con ese nombre.
 
 ### Cambiar un horario (entrega 2)
@@ -126,7 +126,7 @@ Vale lo aprobado para la 319: guardar no ejecuta, y correr ahora es otra acción
 
 Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. Los recorridos son `arq-escritorio` y `arq-telefono`.
 
-**Dos cambios sobre JP1,** que se ven en `ARQ-Horarios`: el lugar en el menú y la palabra del resultado junto a «Última ejecución». Sin ella hay que abrir la ficha de cada trabajo para saber cómo terminó.
+**Dos cambios sobre JP1,** que se ven en `ARQ-Horarios`: el lugar en el menú y una columna con el resultado de la última ejecución. Sin ella hay que abrir la ficha de cada trabajo para saber cómo terminó. En la 2 vuelve además la columna del modo (automática, a pedido o apagada), que en la 1 sería igual en todas las filas.
 
 **Estados que se dibujan:** con problemas, todo al día, cargando, error con reintento, sin permiso, sin coincidencias, sin datos todavía y textos largos. El estado se lee sin depender del color.
 
@@ -163,10 +163,11 @@ Contrato propio de este desarrollo: no espera el K1 de almacenamiento, que no ag
 ```json
 { "observedAtUtc": "2026-12-26T12:40:00Z",
   "functions": [{
-    "key": "files", "name": "Archivos", "state": "failed", "needsAttention": true,
+    "key": "files", "name": "Archivos", "state": "review", "needsAttention": true,
     "items": 2, "unit": "archivos", "oldestSinceUtc": "2026-12-26T09:30:00Z", "selfHeals": false,
     "nextStep": "Hay que revisar por qué el almacén no los borra.",
-    "breakdown": [{ "state": "failed", "items": 2, "oldestSinceUtc": "2026-12-26T09:30:00Z" }],
+    "breakdown": [{ "state": "review", "items": 1, "oldestSinceUtc": "2026-12-26T09:30:00Z" },
+                  { "state": "failed", "items": 1, "oldestSinceUtc": "2026-12-26T09:30:00Z" }],
     "jobs": [{ "id": "files.safety-net", "name": "Cargas sin confirmar", "nextRunAtUtc": "2026-12-27T03:20:00Z" }] }] }
 ```
 
