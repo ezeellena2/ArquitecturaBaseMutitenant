@@ -153,7 +153,7 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 No frena la programación. Lo hace o lo autoriza Ezequiel.
 
-- **`soporte_novedad`,** en los dos idiomas: en la cuenta de prueba se mandó a revisión el 26/12/2026. Se aprueba otra vez en la de producción, cuando haya cuenta y dirección, porque su botón lleva fija la dirección. Al programar S2b, sus filas van en [las plantillas](../../operations/whatsapp-plantillas.md).
+- **`soporte_novedad`,** en los dos idiomas: aprobada por Meta en la cuenta de prueba el 26/12/2026, como aviso de servicio. Se aprueba otra vez en la de producción, cuando haya cuenta y dirección, porque su botón lleva fija la dirección. Al programar S2b, sus filas van en [las plantillas](../../operations/whatsapp-plantillas.md).
 - **Con S1 lista:** crear en Atlassian una cuenta de servicio que vea solo SOP y cargar su clave en el lugar de los secretos. Autorizar unos USD 3 para probar la acción con la IA de verdad. Publicar la privacidad nueva, que cada persona acepta al entrar.
 - **Con una dirección pública:** crear la señal de Jira con su secreto, filtrada por la etiqueta de esta instalación. Antes, probar con dos instalaciones que ninguna recibe lo de la otra.
 - **Con S2:** prenderlo con organizaciones de verdad.
