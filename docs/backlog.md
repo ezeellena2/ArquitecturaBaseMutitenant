@@ -159,9 +159,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Cargar y revisar respuestas**
 
 - **«Enviada» no dice si quedó por aprobar o por resolver.** La respuesta del envío no trae el estado (O23). `FormEntryResponses.cs`, `EntrySent.tsx`.
-- **Si alguien corrige la respuesta mientras escribís el motivo de un rechazo, el diálogo se cierra sin explicar.** `F/src/modules/forms/components/records/Workflow.tsx`.
-- **Si te sacan el permiso mientras corregís, perdés lo escrito o ves «No tenés permiso» sin saber que no se guardó.** Pasa al perder solo el de aprobar y al perder también el de ver. `FormRecordsPage.tsx`, `RecordCorrection.tsx`.
-- **«Corregir» sobre una respuesta que otra persona cambió hace segundos te lleva a «Todas» con los datos viejos.** `QuickView.tsx`.
+- **Si te sacan solo el permiso de aprobar mientras corregís desde la planilla, la pantalla se arma de nuevo y perdés lo escrito.** `FormRecordsPage.tsx`.
 - **Si se corta la conexión al guardar una corrección y la repetís cambiada, dice que fue otra persona.** El servidor no dice quién la reemplazó. `RecordCorrection.tsx`.
 - **En el celular, al volver de «Por aprobar» aparecés en la primera página.** `ApprovalQueue.tsx`.
 - **Si un número no entra, el error no dice en qué pregunta está.** `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
@@ -280,13 +278,12 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 ## Pantallas en general
 
-- **Si aparecen términos nuevos mientras alguien escribe, la aceptación tapa su pantalla y pierde lo escrito.** `LegalAcceptanceGate.tsx`.
+- **Si se cierra tu sesión mientras escribís en un cuadro, como el motivo de un rechazo, lo perdés.** Un cuadro abierto no cuenta como algo sin guardar; en un mantenimiento y con términos nuevos, sí. `F/src/auth/AuthProvider.tsx` (`keepScreen`).
 - **Si pegás un texto más largo que el permitido, se corta sin avisar** (O26). Es de toda la aplicación. `F/src/shared/ui/input.tsx`, `textarea.tsx`, `FormField`.
 - **En el celular no se puede escribir una fecha u hora:** se abre el teclado de números, sin «/» ni «:». `DateField`, `DateTimeField`, `TimeField`.
 - **Un número se ve redondeado y se guarda entero:** escribís 1,23456, se ve 1,235. `NumberField`, `PercentField`.
 - **«Ver lo nuevo» puede dejar a la vista lo que habías escrito mal.** El borrador inválido tapa el valor nuevo. Los seis campos con borrador.
 - **Quedan botones chicos para el dedo, de menos de 44 px:** íconos, casillas, quitar un filtro e (i).
-- **Con el teclado, al entrar al contenido de una pestaña no se ve dónde estás.** `tabs.tsx`.
 - **Si los datos de referencia vinieran mal, la aplicación quedaría en blanco.** `FormatProvider` falla fuera de toda `ErrorBoundary`.
 - **Si el servidor contesta algo que no es JSON, la pantalla no avisa.** Se reintenta y se pierde. `httpClient`.
 - **En la computadora, el ⋮ va a la izquierda de los botones y el dibujo lo pone a la derecha;** en el celular, «Dar de baja» va a la derecha y el dibujo lo tiene a la izquierda. Son piezas de toda la aplicación. `Page.tsx`, `ConfirmDialog.tsx`.
