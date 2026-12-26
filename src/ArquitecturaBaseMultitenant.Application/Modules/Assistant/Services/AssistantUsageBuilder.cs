@@ -25,7 +25,7 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
                 .Select(value => value.PersonId!.Value).Distinct().ToArray() : [];
         var mode = AssistantMode.PlatformKey;
         var dailyLimit = 0;
-        var daily = new Dictionary<Guid, AssistantPersonDailyUsageRow>();
+        var daily = new Dictionary<Guid, AssistantQuotaTally>();
         AssistantQuotaDay? quotaDay = null;
         if (currentPeople.Length > 0)
         {
@@ -36,7 +36,8 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
                 : (await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, tenant.TenantId, cancellationToken)).Effective(null);
             // 271: el día de los cupos de la organización es el de su zona, para todos sus miembros.
             quotaDay = days.Of(null, nowUtc, await days.ZoneAsync(Domain.Users.Access.Business, TimeZoneInfo.Utc.Id, cancellationToken));
-            daily = (await reader.ListDailyAsync(currentPeople, mode, quotaDay.Day, cancellationToken)).ToDictionary(value => value.UserId);
+            daily = (await reader.ListDailyAsync(currentPeople, mode, quotaDay.Day, nowUtc, cancellationToken)).GroupBy(value => value.UserId)
+                .ToDictionary(person => person.Key, person => days.Tally(quotaDay, [.. person.Select(value => value.Usage)], dailyLimit, nowUtc));
         }
         var format = page.Rows.Items.Any(value => value.Day != null)
             ? await formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, cancellationToken) : null;
@@ -57,7 +58,7 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
                 daily.TryGetValue(person, out var usage);
                 var consumed = usage?.ConsumedQueries ?? 0;
                 var reserved = usage?.ReservedQueries ?? 0;
-                quota = new(quotaDay!.Day, quotaDay.ResetAtUtc,
+                quota = new(quotaDay!.Day, usage?.ResetAtUtc ?? quotaDay.ResetAtUtc,
                     mode, consumed, dailyLimit, (long)consumed + reserved >= dailyLimit);
             }
             return new AssistantUsageRowResponse(value.Kind, value.OrganizationId, value.PersonId, value.Day,

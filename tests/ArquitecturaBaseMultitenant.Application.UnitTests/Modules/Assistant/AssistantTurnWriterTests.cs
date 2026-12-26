@@ -270,6 +270,8 @@ public sealed class AssistantTurnWriterTests
             OwnQuotaReads++;
             return Task.FromResult<AssistantOwnKeyDailyQuota?>(ownQuota);
         }
+        public Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListOtherQuotaDaysAsync(Guid userId, Guid? organizationId, AssistantKeyFunding funding,
+            DateOnly day, DateTime nowUtc, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantDailyQuotaUsageRow>>([]);
         public Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) =>
