@@ -48,7 +48,8 @@ Quien no tiene nada para decidir no escucha «no hay»: «A vos no te toca decid
 |---|---|
 | `NT1-Avisos` · `M-NT1-Avisos` | lo que se programa: la lista compacta aprobada, con el menú de hoy y solo lo que existe en N1. **Falta que la apruebe Ezequiel** |
 | `V3B-Bandeja` · `M-V3B-Bandeja` | las demás situaciones, aprobadas: cargando, sin conexión, límite de solicitudes y mantenimiento |
-| `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12 |
+| `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12. Las fechas van completas |
+| `LC3-V5C-C09` · `M-LC3-V5C-C09` | Avisos en Personal, aprobado. Plataforma usa el mismo, con su marco |
 
 En la compu, `/avisos` deja de mandar al Inicio, en los tres accesos. En Empresa va en el menú, arriba, con los módulos de todos los días. En Personal y en Plataforma se llega por «Ver avisos» y muestra la lista de la campana, como hoy en el celular: ahí no hay historial. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan.
 
