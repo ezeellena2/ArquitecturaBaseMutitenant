@@ -227,7 +227,7 @@ public sealed class AssistantUsageFinanceTests
         var tenant = await OrganizationAsync(factory, client, owner, "Usage after a zone change");
         var month = await MonthAsync(host, tenant);
         var today = DateOnly.FromDateTime(NowUtc);
-        // La fecha anterior termina recién a las 18:00 UTC donde se contó, y una más vieja ya terminó.
+        // Dos fechas atrás, la mayor distancia entre dos zonas: esa termina recién a las 18:00 UTC donde se contó. La del medio ya terminó.
         var endsUtc = NowUtc.Date.AddHours(18);
         await WriteAsync(host, tenant, services =>
         {
@@ -237,8 +237,8 @@ public sealed class AssistantUsageFinanceTests
             db.Add(settings);
             foreach (var (day, queries, expiresAtUtc) in new[]
             {
-                (today, 1, NowUtc.Date.AddDays(1)), (today.AddDays(-1), mode == AssistantMode.OwnKey ? 2 : 49, endsUtc),
-                (today.AddDays(-2), 7, NowUtc),
+                (today, 1, NowUtc.Date.AddDays(1)), (today.AddDays(-2), mode == AssistantMode.OwnKey ? 2 : 49, endsUtc),
+                (today.AddDays(-1), 7, NowUtc),
             })
             {
                 if (mode == AssistantMode.PlatformKey)
