@@ -47,7 +47,7 @@
 - `IdentityRetentionTests` (E12) prueba los plazos de códigos, ingresos, sesiones, contadores de cuota y comprobantes para cancelar una baja.
 - `AccountDeletionParticipantsTests` (E12) y `AccountDeletionProcessingTests` (E12) prueban el alcance, a qué organizaciones entra, la reserva, los reintentos y la anonimización de la cuenta.
 - `InvitationRetentionTests` (E12): qué invitaciones se borran, cuáles quedan, a quién conserva un módulo y qué pasa si alguien las cierra a la vez. `InvitationRetentionAdversarialTests` (E12): una organización suspendida o cerrada también se purga, después de registrar cada vencimiento. Que un módulo nuevo con datos de una persona invitada registre los dos puertos lo mira la revisión.
-- `ApplicationPublicApiTests` (E8), `AssistantMaintenanceLayerTests` (E8) y `FormsMaintenanceLayerTests` (E14): la decisión de borrar vive en Application, en el núcleo y en los dos módulos.
+- `ApplicationPublicApiTests` (E8): la decisión de borrar vive en Application. Cada módulo con datos personales lo comprueba en su propia prueba de mantenimiento.
 - `IdentityStorageAccessTests` (E2): solo los adaptadores declarados leen las tablas globales de identidad.
 - `SensitiveToStringLoggingTests` (E0): un pedido con datos personales no los muestra al loguearse.
 
