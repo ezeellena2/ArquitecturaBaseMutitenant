@@ -31,7 +31,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | Propongo | Para confirmar |
 |---|---|
 | **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono más oscuro o más claro donde hace falta y lo dice | aprobado el 26/12 con la lámina 2 |
-| **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, para demostraciones, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | sí |
+| **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, para demostraciones, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | aprobado el 26/12 |
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase, que ya usan clientes que van a pasar, más la que pidió uno | aprobado el 26/12 con la lámina 1 |
