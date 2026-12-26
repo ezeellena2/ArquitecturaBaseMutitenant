@@ -2,13 +2,25 @@
 
 **Revisado:** 2026-12-26
 
-Las réplicas coordinan los turnos en PostgreSQL y usan RabbitMQ para el despacho. Ante una interrupción, distinguir el trabajo pendiente de una operación externa cuyo resultado es incierto antes de reintentar.
+Un chat con IA que lee con los permisos de quien pregunta, arma reportes y prepara formularios y catálogos. No guarda nada por su cuenta: lo confirma la persona. Está en el Inicio de cada acceso (persona, organización y Plataforma) y también contesta los chats de WhatsApp en modo Asistente. Los demás cambios, como invitar o cambiar un rol, son solo de una organización y [hoy no se ofrecen](asistente-acciones.md). Es el módulo quitable `assistant`. Cómo se usa: [manual del Asistente](../manual/asistente/index.mdx).
 
-Módulo quitable `assistant`: un chat con IA en el Inicio de cada acceso (persona, organización y Plataforma) que lee con los permisos de quien pregunta, arma reportes y prepara formularios y catálogos que la persona confirma. Los demás cambios, como invitar o cambiar un rol, son solo de una organización y [hoy no se ofrecen](asistente-acciones.md). También contesta los chats de WhatsApp en modo Asistente. Cómo lo usa una persona: [manual del Asistente](../manual/asistente/index.mdx).
+## El recorrido de una pregunta
 
-Decisiones: [0048](../decisions/0048-asistente.md), [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md), [0064](../decisions/0064-reglas-de-toda-la-ia.md) (reglas de toda la IA), [0068](../decisions/0068-acciones-del-asistente.md) y [0074](../decisions/0074-ia-integral-reportes-y-mcp.md).
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#EEF2FF','primaryBorderColor':'#4F46E5','primaryTextColor':'#312E81','lineColor':'#4F46E5','fontSize':'15px'}}}%%
+flowchart TD
+  A["La persona pregunta"] --> B["Se comprueban su permiso y su cupo"]
+  B --> C["La IA pide los datos que necesita"]
+  C --> D["El sistema los lee con los permisos de esa persona"]
+  D --> E["Responde en el chat"]
+  D --> F["Arma un reporte para descargar"]
+  D --> G["Prepara un formulario o un catálogo"]
+  G --> H["La persona lo confirma y se guarda"]
+```
 
-La ficha está repartida en un resumen y cinco páginas:
+**Por ejemplo:** alguien escribe «Mostrame las invitaciones pendientes». La IA pide la lectura `org_invitations` y el sistema la corre con los permisos de esa persona. Si no tiene `users.read`, esa lectura ni siquiera se le ofrece a la IA. Si ya usó su cupo del día, no se llama a la IA y ve el motivo.
+
+## Dónde está cada parte
 
 | Parte | Página | Qué cubre |
 |---|---|---|
@@ -17,6 +29,8 @@ La ficha está repartida en un resumen y cinco páginas:
 | Conversaciones | [Conversaciones](asistente-conversaciones.md) | adjuntos, exportación, retención, bajas y privacidad del contexto |
 | Lecturas y acciones | [Lecturas y acciones](asistente-acciones.md) | lecturas y reportes, propuestas de acciones, autoría y audio en el Inicio |
 | WhatsApp | [WhatsApp](asistente-whatsapp.md) | canal, casos, cómo responde y asistentes por equipo |
+
+Decisiones: [0048](../decisions/0048-asistente.md), [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md), [0064](../decisions/0064-reglas-de-toda-la-ia.md) (reglas de toda la IA), [0068](../decisions/0068-acciones-del-asistente.md) y [0074](../decisions/0074-ia-integral-reportes-y-mcp.md).
 
 ## Accesos y permisos
 
