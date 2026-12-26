@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261226160045_FormFolders")]
+    [Migration("20261226180400_FormFolders")]
     partial class FormFolders
     {
         /// <inheritdoc />
