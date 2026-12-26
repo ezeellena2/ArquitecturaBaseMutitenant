@@ -423,6 +423,93 @@ public sealed partial class DispatchCutoverTests
         Assert.Equal(5, store.Calls.Count);
     }
 
+    /// <summary>
+    /// Varios colgados gastan juntos el plazo del lote. Como el orden cambia en cada intento, los demás salen igual en unas vueltas: si
+    /// empezara siempre por los mismos, no saldrían nunca.
+    /// </summary>
+    [Fact]
+    public async Task Files_the_storage_never_answers_do_not_starve_the_rest_of_their_batch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var store = new FailingStore();
+        await using var host = RescueHost(app, store, clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        Guid[] files = [.. (await AddFilesAsync(host.Services, null, 12, ct)).Order()];
+        await ReleaseFilesAsync(host.Services, null, files, ct);
+        var keys = await InScopeAsync(host.Services, null, services => services.GetRequiredService<ApplicationDbContext>()
+            .Set<PlatformStoredFile>().AsNoTracking().Where(file => files.Contains(file.Id)).ToDictionaryAsync(file => file.Id, file => file.StorageKey, ct));
+        // Los primeros en el orden de la base: en el plazo del lote entran seis.
+        var hung = files[..7].Select(id => keys[id]).ToHashSet(StringComparer.Ordinal);
+        store.WaitForStorage = (key, token) =>
+        {
+            if (!hung.Contains(key)) return Task.CompletedTask;
+            clock.Advance(StoredFileCleanupPolicy.FileTimeout);
+            token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("The deadline of the file did not fire.");
+        };
+        var deliver = await ReceiverAsync(admin, host.Services, clock, ct);
+        var batch = Assert.Single(await EventsAsync(admin, 1, ct));
+
+        for (var attempt = 0; attempt < 12 && (await AttemptsAsync(host.Services, null, files[7..], ct)).Length > 0; attempt++)
+        {
+            var decision = await deliver(batch);
+            Assert.Equal(DispatchAction.Defer, decision.Action);
+            clock.SetUtcNow(Assert.IsType<DateTimeOffset>(decision.RetryAt));
+        }
+
+        Assert.Empty(await AttemptsAsync(host.Services, null, files[7..], ct));
+        Assert.Equal(7, (await AttemptsAsync(host.Services, null, files, ct)).Length);
+    }
+
+    /// <summary>
+    /// El aviso que se daba por perdido llega justo cuando el rescate lo está cerrando. Gana la entrega, que ya lo tomó: el rescate no la da
+    /// por fallada ni pide otra.
+    /// </summary>
+    [Fact]
+    public async Task A_lost_notice_that_arrives_during_the_rescue_keeps_the_file()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new ApiFactory { BackgroundJobs = false, ManualDispatch = true };
+        await app.InitializeAsync();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        await using var host = RescueHost(app, new FailingStore(), clock);
+        await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
+        await InstallOriginAsync(admin, ct);
+        Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+        var file = Assert.Single(await AddFilesAsync(host.Services, null, 1, ct));
+        await ReleaseFilesAsync(host.Services, null, [file], ct);
+        await using (var publish = admin.CreateCommand("UPDATE dispatch.dispatch_events SET published_at=clock_timestamp()-interval '2 days',published_by=1"))
+            Assert.Equal(1, await publish.ExecuteNonQueryAsync(ct));
+        clock.Advance(StoredFileCleanupPolicy.ReleasedGrace + TimeSpan.FromMinutes(1));
+
+        await using var connection = await admin.OpenConnectionAsync(ct);
+        await using var delivery = await connection.BeginTransactionAsync(ct);
+        await using (var take = new NpgsqlCommand("""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,attempt_token,lease_expires_at)
+            SELECT origin,effect_key,revision,tenant_id,'sending',gen_random_uuid(),clock_timestamp()+interval '5 minutes' FROM dispatch.dispatch_events
+            """, connection, delivery))
+            Assert.Equal(1, await take.ExecuteNonQueryAsync(ct));
+        var rescue = RunSafetyNetAsync(host);
+        await using (var waiting = admin.CreateCommand("""
+            SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%route_files%')
+            """))
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            while (await waiting.ExecuteScalarAsync(limit.Token) is not true) await Task.Delay(20, limit.Token);
+        }
+
+        await delivery.CommitAsync(ct);
+        await rescue;
+
+        Assert.Equal("1:sending", await HistoryAsync(admin, file, ct));
+    }
+
     private static WebApplicationFactory<Program> RescueHost(ApiFactory app, FailingStore store, TimeProvider clock) =>
         app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {

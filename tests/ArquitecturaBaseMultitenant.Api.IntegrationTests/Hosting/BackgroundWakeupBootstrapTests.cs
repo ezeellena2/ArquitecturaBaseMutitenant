@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -66,6 +67,37 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         Assert.Equal(1, slow.Runs);
     }
 
+    /// <summary>
+    /// En un despliegue, la versión anterior sigue atendiendo un rato y lo que deja no tiene señal: una hora después se mira una vez más.
+    /// </summary>
+    [Fact]
+    public async Task An_hour_after_starting_the_rescue_looks_once_more_at_what_the_previous_version_left()
+    {
+        using var recorded = new RecordingParticipant();
+        await using var host = HostWith(recorded);
+        using var clock = new ObservedClock(TimeProvider.System.GetUtcNow());
+        using var bootstrap = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services, (TimeProvider)clock);
+        try
+        {
+            await bootstrap.StartAsync(Ct);
+            await recorded.Started.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+            await clock.WaitForTimerAsync(Ct);
+            clock.Advance(BackgroundWakeupBootstrap.PreviousVersionMargin - TimeSpan.FromSeconds(1));
+            Assert.Equal(0, recorded.LaterRuns);
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await recorded.WaitAsync(1, Ct);
+            clock.Advance(TimeSpan.FromDays(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
+        }
+        finally
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await bootstrap.StopAsync(timeout.Token);
+        }
+
+        Assert.Equal(1, recorded.LaterRuns);
+    }
+
     // Si una aserción falla, el rescate se suelta y cada copia se detiene con tope y suelta el lock para el test siguiente.
     private static async Task StopAndDisposeAsync(SlowParticipant slow, params BackgroundWakeupBootstrap[] bootstraps)
     {
@@ -81,9 +113,8 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         }
     }
 
-    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(SlowParticipant slow) =>
-        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IBackgroundSafetyNetParticipant>(slow)));
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(IBackgroundSafetyNetParticipant participant) =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(participant)));
 
     // El registro de las copias: avisa cuando una saltea el rescate porque otra tiene el lock (LogSkipped).
     private sealed class SkippedSignal : ILogger<BackgroundWakeupBootstrap>
@@ -101,6 +132,54 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         {
             if (eventId.Name == "LogSkipped") skipped.TrySetResult();
         }
+    }
+
+    // El reloj de prueba solo dispara las esperas que ya empezaron: avisa cuando empieza cada una.
+    private sealed class ObservedClock(DateTimeOffset now) : FakeTimeProvider(now), IDisposable
+    {
+        private readonly SemaphoreSlim timers = new(0);
+
+        internal async Task WaitForTimerAsync(CancellationToken ct) => Assert.True(await timers.WaitAsync(TimeSpan.FromSeconds(20), ct));
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            timers.Release();
+            return timer;
+        }
+
+        public void Dispose() => timers.Dispose();
+    }
+
+    // La pasada del arranque lleva su hora; las que se piden después, no.
+    private sealed class RecordingParticipant : IBackgroundSafetyNetParticipant, IDisposable
+    {
+        private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly SemaphoreSlim arrived = new(0);
+        private int later;
+
+        internal Task Started => started.Task;
+        internal int LaterRuns => Volatile.Read(ref later);
+
+        internal async Task WaitAsync(int expected, CancellationToken ct)
+        {
+            while (LaterRuns < expected) Assert.True(await arrived.WaitAsync(TimeSpan.FromSeconds(20), ct));
+        }
+
+        public Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
+        {
+            if (startedAtUtc is not null)
+            {
+                started.TrySetResult();
+                return Task.CompletedTask;
+            }
+
+            Interlocked.Increment(ref later);
+            arrived.Release();
+            return Task.CompletedTask;
+        }
+
+        public void Dispose() => arrived.Dispose();
     }
 
     // Un rescate que tarda hasta que el test lo suelta.
