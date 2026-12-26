@@ -99,11 +99,14 @@ Las dos encontraron errores que después se corrigieron, y por eso quedan como p
 
 ## Accesibilidad del editor
 
+- **La pantalla pasa axe** cargada, con un aviso, con un error y en solo lectura, y se recorre entera con Tab, Enter, Espacio, Escape y flechas.
+- **El foco se ve siempre:** usa el tono que se lee, con 3:1 o más sobre el fondo, también en el menú y en una barra de color.
 - Cada color se puede escribir con su código, sin usar el selector. Las muestras, los ejemplos y la lista de letras andan con teclado.
 - El aviso se anuncia al lector de pantalla al terminar de elegir, no en cada paso del selector.
 - La vista previa se lee como una sola imagen con nombre, y no como otra aplicación.
 - Ningún estado se dice solo con color: «En uso», «Automático» y los avisos llevan su palabra. Las muestras de la vista previa dicen «Un botón» y «Un enlace», para que nadie las confunda con el botón de guardar.
-- En el celular, los campos miden 48 y todo lo que se toca, 44.
+- En el celular, los campos miden 48 y todo lo que se toca, 44. Se prueba a 390 y a 320.
+- **Una marca roja se parece al rojo de borrar.** No se corrige: es su color. Lo que destruye lo dice siempre con su palabra, pide confirmar en un diálogo aparte y no se distingue solo por el color.
 
 ## La letra
 

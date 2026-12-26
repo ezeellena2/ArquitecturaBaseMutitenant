@@ -69,7 +69,7 @@ Grupo Delta tiene principal azul, menú blanco y barra azul, guardados por Lucí
 | 7 | Volvé a los colores de antes | la tarjeta con la versión anterior, su fecha y su vista previa | `brand_restore_v1` | `settings.manage` |
 | 8 | ¿Quién cambió los colores? | «Lucía Fernández, el 14/12/2026 a las 10:42.» Si fue un programa, «La integración Diseño» | `org_brand_v1` | `settings.read` |
 | 9 | Te paso el logo nuevo, ¿lo ponés? (con una imagen) | «Eso se hace en la app, en Administración › Marca. Acá la foto pierde calidad y el fondo transparente», con el enlace. No guarda la imagen como logo | la herramienta no existe | — |
-| 10 | ¿Los clientes ya ven los colores nuevos? | con la entrega 1: «No. Por ahora se ven en la aplicación.» Con la 3: «Sí: en grupo-delta.ejemplo.com, en los correos de tus reglas y en los PDF que usan el color de la marca. Los PDF que ya mandaste siguen igual», y si la página no está publicada, lo dice | `org_brand_v1` | `settings.read` |
+| 10 | ¿Los clientes ya ven los colores nuevos? | con la entrega 1: «No. Por ahora se ven en la aplicación.» Con la 3: «Sí, en grupo-delta.ejemplo.com», o que la página no está publicada. Con Formularios prendido suma, de la ayuda de ese módulo: «También en los correos de tus reglas y en los PDF que usan el color de la marca. Los que ya mandaste siguen igual» | `org_brand_v1` | `settings.read` |
 
 **Y dos que nunca tienen que salir:**
 
@@ -84,7 +84,7 @@ Grupo Delta tiene principal azul, menú blanco y barra azul, guardados por Lucí
 | «hacelo un poco más oscuro», desde el ícono y con colores sin guardar en el editor | «Te hablo de la marca guardada. Lo que estás eligiendo no lo veo: decime qué color oscurezco». Si confirma ahí, el editor se actualiza solo cuando no tiene nada sin guardar |
 | «poneme los colores de la empresa» | «¿Cuáles son? Decímelos con palabras, como “amarillo y negro”.» La marca es una para toda la organización: no pregunta de qué empresa |
 | «volvé todo como estaba ayer» | la tarjeta con la versión de ayer, y «Vuelvo los colores y la letra. El logo se cambia en Marca» |
-| «no me deja cambiar el logo, ayer estaba acá» (2) | «El logo ahora es el de toda la aplicación: sale también en el menú, los correos y los PDF. Lo cambia quien tiene el permiso “Cambiar la configuración”.» Igual en Página pública, en Marca y en el chat |
+| «no me deja cambiar el logo, ayer estaba acá» (2) | «El logo ahora es el de toda la aplicación: sale también en el menú y en lo que manda la organización. Lo cambia quien tiene el permiso “Cambiar la configuración”.» Igual en Página pública, en Marca y en el chat |
 | «guardé y a mi compañero no le cambió» | «La ve al recargar o en unos minutos» |
 | «me cambió todo, ¿es la misma aplicación?» | «Sí. Cada organización elige sus colores, y estás en Grupo Delta» |
 

@@ -10,7 +10,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 2. **Fichas:** [Organizaciones](../../features/organizaciones.md), [Sitio público](../../features/sitio-publico.md) y, en el front, [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md).
 3. **Reglas:** [multitenancy](../../rules/multitenancy.md), [archivos](../../rules/archivos.md), [caché](../../rules/cache.md), [concurrencia](../../rules/concurrencia.md), [auditoría](../../rules/auditoria.md), [permisos](../../rules/permisos.md) y [migración](../../guides/migracion.md#convivencia-de-versiones).
 4. **IA:** [cómo declara un área lo suyo](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md), de Base de IA.
-5. **Referencia de producto:** la marca por empresa de ArquitecturaBase (`docs/design/marca-por-empresa.md` de su front). Allá cada instalación es de **una** empresa: se toma la idea, no el modelo.
+5. **Referencia:** `docs/design/marca-por-empresa.md` del front de ArquitecturaBase. Allá cada instalación es de **una** empresa: se toma la idea, no el modelo.
 
 ## Qué hay hoy
 
@@ -79,7 +79,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 En **Administración › Marca**, entre Configuración y Página pública. Tiene cuatro partes: Colores, Letra, Volver atrás y Vista previa. En la segunda entrega se suma Logo e ícono, arriba de todo.
 
-- **Empezar de un ejemplo.** Cinco combinaciones listas: Petróleo (la de fábrica), Lima, Noche, Cielo y Terracota. Cargan los colores en la vista previa y se pueden seguir ajustando. Si tapan algo que la persona había elegido, aparece «Volver a lo que tenías».
+- **Empezar de un ejemplo.** Cinco combinaciones: Petróleo (la de fábrica), Lima, Noche, Cielo y Terracota. Se cargan en la vista previa y se pueden seguir ajustando. Si tapan algo que la persona había elegido, aparece «Volver a lo que tenías».
 - **Cada color** se elige con la muestra o se escribe con su código. Uno propio trae ↺ para volverlo a «Automático» o al de fábrica. Un código mal escrito se marca en su campo y dice cómo elegirlo.
 - **Vista previa.** Muestra la aplicación en la compu y en el celular, un botón, un enlace, un campo y lo marcado. «Nueva» y «La de ahora» permiten comparar. Arriba dice siempre quién la ve: «Todavía la ves solo vos, hasta que guardes» o «Así la ven todos ahora». En el celular queda fija mientras se elige.
 - **Guardar** aplica a todos: «Guardamos la marca. Los demás la ven al recargar o en unos minutos», con «Deshacer». Sin cambios, el botón está apagado.
@@ -94,7 +94,7 @@ En **Administración › Marca**, entre Configuración y Página pública. Tiene
 
 ### Volver atrás
 
-Tres caminos, todos sin riesgo:
+Tres caminos:
 
 1. **Antes de guardar,** «Descartar cambios».
 2. **Recién guardado,** «Deshacer» en el aviso.
@@ -104,7 +104,7 @@ Vuelven los colores y la letra. El logo y el ícono tienen su propio «Volver al
 
 ### Logo e ícono, y lo que sale hacia afuera
 
-La segunda entrega suma el logo y el ícono en la app. La tercera lleva la marca a la página pública, los correos de las reglas y los PDF. Qué se sube, dónde se ve, qué lo frena y cómo pasa el logo que ya está cargado: en [Imágenes](spec-parte-imagenes.md).
+La segunda entrega suma el logo y el ícono en la app. La tercera lleva la marca a la página pública, los correos de las reglas y los PDF. El detalle, en [Imágenes](spec-parte-imagenes.md).
 
 ### Colores por pieza (cuarta entrega)
 
@@ -123,7 +123,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 - **Quién pierde algo.** En la segunda entrega, quien tiene «Administrar la página pública» y no «Cambiar la configuración» deja de poder cambiar el logo. Es a propósito: ese logo cambia también el menú de todos, los PDF y los correos. La pantalla lo explica.
 - **Quién gana algo.** Quien tiene «Cambiar la configuración» y no «Administrar la página pública» pasa a cambiar el logo de una página ya publicada y, desde la tercera, sus colores. También un programa conectado que ya tenga ese permiso.
 - **No se crea un permiso nuevo:** la 293 toma la ME8 de ArquitecturaBase, que ya lo descartó.
-- **Plataforma no ve ni toca** la marca de una organización. Ante algo ofensivo bloquea la página, que frena todo lo que sale hacia afuera, o la suspende.
+- **Plataforma no ve ni toca** la marca de una organización. Ante algo ofensivo bloquea la página, que frena lo que sale hacia afuera, o la suspende.
 
 ## Pantallas ✓
 
@@ -139,6 +139,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 | `MO-Publico` · `M-MO-Publico` | Página pública, correos, PDF, y el logo en Página pública con y sin permiso | 2 y 3 |
 | `MO-Canales` · `M-MO-Canales` | Las mismas preguntas en el Asistente, WhatsApp y un programa conectado, y sin permiso | 1 |
 
+- **Dos excepciones que quedaron aprobadas con el tablero:** la vista previa va al lado, a media pantalla, y una frase dice quién la ve y qué color se corrigió.
 - **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos son para aprobar y no van.
 - **Por dibujar,** antes de cada entrega: «Más» del celular con el logo (2), el logo subido en Configuración de Plataforma (3) y Colores por pieza (4).
 
@@ -158,6 +159,7 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 - **`savedBy`** es una persona, una integración o el sistema: «Lucía Fernández» o «Integración · Diseño». Nunca un correo. `id` es el de la organización.
 - **Errores:** `Branding.Brand.ColorInvalid` y `Branding.Brand.FontUnknown` (400, en su campo), y el 409 de siempre.
 - **Versión:** la primera vez es 0. Dos primeros guardados a la vez dan 409, como en Página pública. Ningún `PUT` necesita clave de repetición: el segundo con la misma versión no pisa nada.
+- **Cuotas:** las generales. Ningún perfil nuevo.
 - **Un color que no se lee nunca es un error.** Un sistema por MCP lo manda, se guarda y recibe el aviso.
 
 ## Datos ✓
@@ -175,7 +177,7 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 - **Caché:** `t:<organización>:brand`, cinco minutos, con su etiqueta. `/api/me` suma esa sola lectura. El sitio público usa su clave `s:`.
 - **Ubicación (H01): central,** como `TenantSettings` y `PublicPages`, porque la usan el sitio público, el directorio y los correos.
 - **Datos personales:** quién guardó cada versión. Si esa cuenta se da de baja, se ve «Cuenta borrada».
-- **Volumen:** una fila y hasta diez versiones por organización, y como mucho cuatro imágenes chicas. No crece con el uso. Sin trabajos periódicos nuevos.
+- **Volumen:** una fila y hasta diez versiones por organización, y como mucho cuatro imágenes chicas. No crece con el uso, y las diez versiones van declaradas como tope en el contrato. El único trabajo por reloj es temporal, en la segunda entrega.
 
 ### Dos versiones conviviendo
 
@@ -185,8 +187,7 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 | Un front nuevo habla con un back viejo | no llega el campo: marca de fábrica. Marca muestra «No pudimos cargar la marca» |
 | Se agrega una letra | el back la acepta un despliegue después de que el front la trae. Una letra desconocida se ve en Inter |
 | El logo pasa de la página pública a la marca, y el de Plataforma, de una dirección a un archivo | [cuatro pasos](spec-parte-imagenes.md#el-logo-que-ya-está-cargado), uno por despliegue |
-
-**KAN-453:** la segunda entrega resuelve la parte del logo. Los adjuntos del Asistente quedan en ese ticket.
+| Hay que volver a la versión anterior | nada se borra en el mismo despliegue que lo reemplaza. Con la 2, el logo está en los dos lugares |
 
 ## Pasos ✓
 
@@ -247,7 +248,7 @@ El detalle, con archivos, dependencias y pruebas, está en el [plan](plan.md).
 
 **Prueba.** Con un logo cargado antes en Página pública, actualizar y mirar el menú, la página, el directorio y el PDF. Mandar el logo desde una pestaña vieja. Quitarlo y borrarlo, antes y después de que corra el trabajo, y volver a correrlo.
 
-**Resultado exigido.** El de una página publicada sigue en todos lados sin que nadie haga nada. El de un borrador o una bloqueada queda como anterior. La pestaña vieja recibe el mensaje y no guarda. Una vez quitado, no vuelve solo.
+**Resultado exigido.** El de una página publicada sigue en todos lados sin que nadie haga nada. El de un borrador o una bloqueada queda como anterior. La pestaña vieja recibe el mensaje y no guarda. Una vez quitado, no vuelve solo, tampoco al volver a la versión anterior.
 
 ### MO-07 · Plataforma frena un logo
 
@@ -278,7 +279,6 @@ Técnicas, sin preguntar:
 - **La regla vive en los dos repos** y se compara con el mismo archivo de casos. En el front, para que la vista previa sea instantánea. En el back, para avisar por chat y MCP.
 - **`--marca` no pasa a ser el color elegido.** Es el tono que se lee. El elegido va en `--marca-boton`, que solo usan los botones principales. Así no hay que rehacer los 48 archivos que hoy usan `--marca`.
 - **La marca viaja en `/api/me`,** que ya se pide al entrar y al cambiar de organización. Hasta que llega se ve la pantalla de inicio de siempre, y no hace falta guardar nada en el navegador.
-- **Con sesión, la muestra elegida en el ingreso no se aplica.** Hoy queda pegada en toda la pestaña.
 
 ## Fuera de esta etapa
 

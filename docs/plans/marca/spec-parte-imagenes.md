@@ -8,7 +8,7 @@
 |---|---|---|
 | Qué sirve | PNG, JPEG o WebP | PNG cuadrado, desde 64 píxeles |
 | Tope | 1 MB y 4.000 píxeles de lado | el mismo |
-| Cómo se guarda | hasta 800 × 400, en PNG o en JPEG si entró así | 256 × 256, en PNG |
+| Cómo se guarda | hasta 800 × 400 y 512 KB, en PNG o en JPEG si entró así | 256 × 256, en PNG |
 
 - **Se guardan apenas se suben, y la pantalla lo dice ahí mismo:** «Se guardan apenas los subís y los ven todos». Después, «Guardamos el logo», con «Deshacer». Los colores sin guardar quedan como estaban.
 - **El servidor vuelve a dibujar cada imagen.** La achica a lo que se usa, le saca los datos escondidos, como dónde se sacó la foto, y descarta lo que no sea imagen. Mira las medidas en el encabezado, antes de abrirla. Un WebP queda como PNG, porque varios programas de correo no lo muestran. El nombre original no se guarda.
@@ -43,9 +43,9 @@
 
 Hoy vive como bytes en `PublicPages`. Pasa a la marca en cuatro despliegues, uno por paso ([convivencia](../../guides/migracion.md#convivencia-de-versiones)):
 
-1. **Marca guarda, y el viejo queda de respaldo** mientras la organización no toque el logo. Página pública deja de ofrecerlo. La primera vez que alguien lo toca en Marca, el viejo entra antes como anterior y se vacía de su lugar, en el mismo guardado. Por eso, quitar o borrar nunca lo hace reaparecer.
-2. **Un trabajo pasa los que quedan,** una vez entre todas las copias y por lotes, cuando ya ninguna acepta un logo por Página pública. Entran por la misma puerta que una subida. El de una página publicada queda puesto. El de un borrador o una bloqueada queda como anterior, para que lo decida quien puede cambiar la marca. El que no sirve se anota y no frena a los demás.
-3. **El código deja de leer la columna,** con cero pendientes.
+1. **Marca escribe en los dos lugares.** Lo que se sube, se quita o se recupera en Marca queda también donde vive el viejo, en el mismo guardado. Así la versión anterior y una vuelta atrás muestran lo mismo, y quitar o borrar nunca hace reaparecer nada. Mientras la organización no toque el logo, se usa el viejo; la primera vez que alguien lo toca, el viejo entra antes como anterior. Página pública deja de ofrecerlo.
+2. **Un trabajo diario pasa los que quedan,** cuando ya ninguna copia acepta un logo por Página pública. Es un `IScheduledJob`: primero descubre qué organizaciones tienen uno sin pasar y entra solo a esas, con una sola copia a la vez. Entran por la misma puerta que una subida, y el viejo no se toca. El de una página publicada queda puesto. El de un borrador o una bloqueada queda como anterior, para que lo decida quien puede cambiar la marca. El que no sirve se anota y no frena a los demás.
+3. **El código deja de leer y de escribir la columna,** con cero pendientes, y se retira el trabajo.
 4. **Se borra la columna.**
 
 `EmailLogoUrl` sigue lo mismo, sin el trabajo: vale hasta que se sube un logo, después se deja de leer y después se borra.
@@ -65,10 +65,11 @@ Hoy vive como bytes en `PublicPages`. Pasa a la marca en cuatro despliegues, uno
 
 `GET /brand` y `/api/me` suman `logo` e `icon`: `{ key, width, height, tone }`. En `/brand`, además, la versión de cada una, la anterior, y quién y cuándo.
 
-- **Cada imagen tiene su versión,** aparte de la de los colores: subir un logo no choca con quien está eligiendo colores. Dos subidas a la vez dan 409.
+- **Cada imagen tiene su versión,** aparte de la de los colores: subir un logo no choca con quien está eligiendo colores. Dos subidas a la vez dan 409. Con la versión alcanza para un doble toque: ninguna de estas rutas crea ni manda algo dos veces, y no pide clave de repetición.
 - **El navegador vuelve a preguntar en cada carga y recibe 304 si no cambió** (`private, no-cache` y ETag). Es una excepción escrita al `no-store` de [archivos](../../rules/archivos.md): se ve en cada pantalla.
 - **La app la pide con la sesión y la pinta como `data:`.** Un `<img>` directo da 401, y la política de seguridad de producción no deja pintar `blob:`. En desarrollo no se nota.
 - **Afuera,** `?v=` y el ETag salen del identificador de la imagen. Hoy salen de la versión de la página: con un logo nuevo, el navegador seguiría mostrando el viejo.
+- **Cuotas:** las generales, por persona y organización, y por IP sin sesión. Subir tiene además su lugar en la cola de su copia, porque abrir una imagen ocupa memoria.
 - **El mismo 404** para una imagen inventada, de otra organización, quitada, suspendida o bloqueada.
 - **Errores:** `Branding.Image.Invalid` y `Branding.Image.PreviousMissing` (400), que dicen la causa; dos 429 con la cola llena; y `PublicSite.PublicPage.LogoMoved` (400) para una pestaña vieja: «El logo ahora se cambia en Marca. Recargá la página».
 
