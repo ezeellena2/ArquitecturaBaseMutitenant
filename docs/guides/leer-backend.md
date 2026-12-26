@@ -33,7 +33,7 @@ Este recorrido vincula Google a una **cuenta existente**. El registro o ingreso 
 - Empezá por el método del controller y seguí solo las llamadas del recorrido que te interesa.
 - **F12** abre la definición de un servicio, helper, interfaz o tipo de error. **Alt+F12** permite verla sin salir del archivo; **Mayús+F12** muestra quién usa esa pieza.
 - Preguntate: ¿qué entra?, ¿qué puede fallar?, ¿qué cambia?, ¿dónde empieza la transacción? Cuando un método solo delega, seguí la pieza delegada.
-- Si una clase tiene `/// <summary>`, leelo al pasar el cursor sobre el nombre. Resume la responsabilidad y orienta el siguiente salto; el código y los tests muestran el detalle.
+- Al abrir un archivo, leé primero su `/// <summary>`: [dice para qué existe y por qué](../rules/capas-y-flujo.md). También aparece al pasar el cursor sobre el nombre de la clase. A algunos archivos viejos todavía les falta; el código y los tests muestran el detalle.
 - Los comentarios de un método o un bloque aclaran una decisión, una regla o un efecto que el nombre no dice. Por ejemplo, [`AccessErrors`](../../src/ArquitecturaBaseMultitenant.Domain/Tenancy/AccessErrors.cs) reúne los rechazos de acceso: sus constantes son códigos estables para las traducciones y su `Error.Forbidden` termina en un HTTP 403.
 
 Las reglas generales de carpetas y capas están en [`backend.md`](../architecture/backend.md); los recorridos del producto, en `docs/features/`.

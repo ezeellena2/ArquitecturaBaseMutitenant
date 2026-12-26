@@ -430,7 +430,7 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 
 | Ficha del front | Qué frena el commit | Qué queda por comprobar |
 |---|---|---|
-| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
+| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature, cruzar módulos por alias o ruta relativa, o crear o mover un archivo con lógica sin su resumen | Que la dependencia compartida tenga un dueño claro y que el resumen diga algo que el nombre no dice |
 | [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
 | [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
 | [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` o `sessionStorage` fuera de las excepciones permitidas, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
@@ -539,7 +539,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 |---|---|---|
 | [Persistencia EF](../rules/persistencia-ef.md) | Llamar a `ExecuteSqlRawAsync`, comparar `ConstraintName` con un literal o declarar `Get…` con `Task` en un puerto de lectura de persistencia | `EF.CompileQuery` y `EF.CompileAsyncQuery` pueden dejar a un conversor sin el contexto de la operación |
 | [API HTTP](../rules/api-http.md) | Registrar una ruta con `MapPost` o sus equivalentes, quitar el límite del cuerpo o exponer `DateTimeOffset` en un contrato | Un parámetro `[FromBody]` o `[FromQuery]` con nombre de tipo terminado en `Request` sin `HttpRequest` puede ser un modelo de Application. El test de arquitectura comprueba el tipo |
-| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico o inyectar un reader o repositorio en un controller | El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
+| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico, inyectar un reader o repositorio en un controller, o crear o mover un archivo sin su resumen | Tocar un archivo viejo que no tiene resumen. El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
 
 ### Módulos, módulos habilitados y duplicación
 
