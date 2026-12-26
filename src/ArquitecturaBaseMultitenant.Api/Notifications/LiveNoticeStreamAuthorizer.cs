@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Api.Notifications;
 
+/// <summary>Qué hacer con un aviso: cerrar la conexión, saltearlo o entregarlo.</summary>
 internal enum LiveNoticeAuthorization
 {
     Closed,

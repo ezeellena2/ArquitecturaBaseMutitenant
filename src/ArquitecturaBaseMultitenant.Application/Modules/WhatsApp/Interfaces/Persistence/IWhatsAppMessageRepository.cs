@@ -2,6 +2,10 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 
+/// <summary>
+/// La cola de entrada de WhatsApp: lo que mandó Meta se guarda antes de contestarle y se procesa después. Acá están su reserva entre
+/// copias, sus reintentos y su limpieza.
+/// </summary>
 public interface IWhatsAppMessageRepository
 {
     Task LockStreamAsync(string phoneNumberId, string wamid, CancellationToken ct);
@@ -49,6 +53,7 @@ public interface IWhatsAppMessageRepository
     void Add(WhatsAppMessage message);
 }
 
+/// <summary>Una entrada que cumplió su plazo, sin su contenido: alcanza para pasarle el resultado a su envío y borrarla.</summary>
 public sealed record WhatsAppExpiredMessage(
     Guid Id,
     Guid? OutboxMessageId,

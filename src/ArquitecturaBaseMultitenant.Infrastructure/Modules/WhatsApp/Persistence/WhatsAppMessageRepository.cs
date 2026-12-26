@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
+/// <summary>La cola de entrada en PostgreSQL: los bloqueos y las reservas evitan que dos copias procesen lo mismo.</summary>
 internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : IWhatsAppMessageRepository
 {
     public Task LockStreamAsync(string phoneNumberId, string wamid, CancellationToken ct) =>

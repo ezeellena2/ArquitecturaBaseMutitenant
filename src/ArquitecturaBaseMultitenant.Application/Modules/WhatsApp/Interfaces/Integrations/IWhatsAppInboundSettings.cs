@@ -1,5 +1,6 @@
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 
+/// <summary>Los plazos y topes de la cola de entrada. Es un puerto porque los lee de la configuración, que vive en Infrastructure.</summary>
 public interface IWhatsAppInboundSettings
 {
     bool IsEnabled { get; }

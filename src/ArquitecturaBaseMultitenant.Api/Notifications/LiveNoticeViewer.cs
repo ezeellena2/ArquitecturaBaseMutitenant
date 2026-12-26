@@ -9,6 +9,10 @@ using OpenIddict.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Api.Notifications;
 
+/// <summary>
+/// Quién abrió la conexión de avisos en vivo y con qué sesión. La conexión dura más que un pedido, así que con esto se vuelve a comprobar
+/// antes de cada entrega.
+/// </summary>
 internal sealed record LiveNoticeViewer(Guid UserId, Access Access, Guid? TenantId, Guid? PlatformSessionId, Guid? TokenId,
     DateTimeOffset ExpiresAtUtc, int TenantRevision = 0)
 {

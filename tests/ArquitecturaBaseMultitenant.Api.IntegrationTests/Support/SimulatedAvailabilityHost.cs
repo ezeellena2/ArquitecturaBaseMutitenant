@@ -73,6 +73,7 @@ internal sealed record OrganizationOwner(AccountJourney Account, HttpClient Brow
     internal HttpClient Client => Session.Client;
 }
 
+/// <summary>Un solo host para todas las pruebas que simulan una organización en pausa: levantar uno por clase las hace lentas.</summary>
 [CollectionDefinition(Name)]
 public sealed class SimulatedAvailabilityGroup : ICollectionFixture<SimulatedAvailabilityHost>
 {

@@ -16,6 +16,10 @@ using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
+/// <summary>
+/// Lista y ejecuta las herramientas MCP con los permisos vigentes de la credencial. Lo que se rechaza vuelve como resultado, con su código
+/// y su texto, para que el otro sistema pueda leerlo: una falla del protocolo le cortaría la conexión.
+/// </summary>
 internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
     IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback,
     ITenantAvailability availability, ITenantContext tenant)

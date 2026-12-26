@@ -6,6 +6,7 @@ using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.OpenApi;
 
+/// <summary>Un error que declara una ruta, con su texto en los dos idiomas: de acá salen los ejemplos del contrato.</summary>
 public sealed record HttpContractError(int Status, string Code, string? Field, string Spanish, string English)
 {
     /// <summary>La respuesta dice de qué organización habla: sus ejemplos llevan <c>organizationName</c> y <c>tenantId</c>.</summary>
