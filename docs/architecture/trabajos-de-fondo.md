@@ -95,7 +95,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
 | `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
-| `idempotency.cleanup` | `10 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
+| `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a pedir los borrados que fallaron, quedaron en revisión o tienen la reserva vencida | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
 | `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando, en organizaciones activas y Plataforma | `WhatsAppWaitingNoticeJob` |

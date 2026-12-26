@@ -23,7 +23,7 @@ public sealed class IdempotencyCleanupJob(
 {
     public static string Id => "idempotency.cleanup";
 
-    public static string Cron => "10 3 * * *";
+    public static string Cron => "35 3 * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) => CleanupOnceAsync(cancellationToken);
 
@@ -48,8 +48,9 @@ public sealed class IdempotencyCleanupJob(
             .. await runner.DiscoverLanesAsync(FindTenantsAsync, PurgeBatchAsync, cancellationToken),
         ];
 
-        await CleanupDrain.RunAllAsync(clock, lanes,
-            exception => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception), cancellationToken);
+        if (!await CleanupDrain.RunAllAsync(clock, lanes,
+            exception => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception), cancellationToken))
+            CleanupDrain.LogUnfinished(logger, Id);
         return deleted;
 
         static async Task<IReadOnlyList<Guid>> FindTenantsAsync(IServiceProvider services, CancellationToken ct)

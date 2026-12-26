@@ -61,7 +61,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
             });
         }
 
-        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct);
+        if (!await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct)) CleanupDrain.LogUnfinished(logger, Id);
         if (cleared > 0) LogCleared(logger, cleared);
         return cleared;
     }

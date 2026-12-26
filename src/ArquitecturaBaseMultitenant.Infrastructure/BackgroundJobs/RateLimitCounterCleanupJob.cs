@@ -46,7 +46,8 @@ internal sealed class RateLimitCounterCleanupJob(
                 }, ct),
         ];
 
-        await CleanupDrain.RunAllAsync(clock, lanes,
-            exception => ExceptionLog.Write(logger, nameof(RateLimitCounterCleanupJob), exception), ct);
+        if (!await CleanupDrain.RunAllAsync(clock, lanes,
+            exception => ExceptionLog.Write(logger, nameof(RateLimitCounterCleanupJob), exception), ct))
+            CleanupDrain.LogUnfinished(logger, Id);
     }
 }

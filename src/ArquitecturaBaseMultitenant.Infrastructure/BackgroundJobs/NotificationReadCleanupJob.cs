@@ -37,7 +37,7 @@ internal sealed partial class NotificationReadCleanupJob(
 
         try
         {
-            await CleanupDrain.RunAsync(clock, [reads], ct);
+            if (!await CleanupDrain.RunAsync(clock, [reads], ct)) CleanupDrain.LogUnfinished(logger, Id);
         }
         finally
         {

@@ -277,7 +277,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
 
     /// <summary>
     /// Un horario que cambia de versión: mientras conviven, la copia anterior puede reponer el suyo al arrancar, y un trabajo que
-    /// limpia corre de más, nunca de menos. En cuanto se va, o en cuanto arranca otra nueva si se cayó sin avisar, queda el nuevo.
+    /// limpia corre de más. En cuanto se va, o en cuanto arranca otra nueva si se cayó sin avisar, queda el nuevo.
     /// </summary>
     [Fact]
     public async Task A_new_schedule_stays_once_the_copies_of_the_previous_version_are_gone()
