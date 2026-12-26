@@ -76,8 +76,16 @@ test('Módulos, Avisos, Soporte, Carpetas, Marca y la consulta de trabajos no es
   for (const id of [...modulos, ...demas]) assert.deepEqual(espera(id, 'E10 · operación'), [], id);
   for (const id of demas) assert.deepEqual(espera(id, 'Módulos y suscripciones'), [], id);
   // Conservan su espera guardar un horario, las bases externas y el pase de clientes.
-  for (const [id, previo] of [['JP3','K1'],['322','H07'],['PASE','E10']])
+  for (const [id, previo] of [['JP3','K1'],['322','SQL-K1'],['PASE','E10']])
     assert.ok(previos(id).includes(previo), id);
+});
+
+// Decisión del usuario del 26/12/2026 (ADR 0081): se programa cuando un cliente la necesite. H01 ya está hecha.
+test('la mudanza de bases está en pausa y nadie la espera, tampoco el despliegue', () => {
+  const mudanza = programa.filter(f => /^H(0[2-9]|10)$/.test(f.id)).map(f => f.id);
+  assert.equal(mudanza.length, 9);
+  const esperan = programa.filter(f => !mudanza.includes(f.id) && previos(f.id).some(previo => mudanza.includes(previo)));
+  assert.deepEqual(esperan.map(f => f.id), []);
 });
 
 test('Soporte se abre en ramas, ARCA las espera a todas y nadie espera a la Base de IA', () => {

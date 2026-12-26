@@ -1,8 +1,8 @@
 # ADR 0081 · Almacenamiento híbrido por organización
 
-**Estado:** vigente · **Programada:** parcial (E10-H) · **Aceptada:** 2026-12-12
+**Estado:** enmendada · **Programada:** parcial (E10-H) · **Aceptada:** 2026-12-12
 
-Amplía la topología de la 0008. Está hecho el [contrato](../features/contrato-http.md#la-organización-no-está-disponible): qué responde el sistema mientras se mudan los datos de una organización o si su base no contesta. Lo demás está pendiente en [E10-H](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md).
+Amplía la topología de la 0008. Está hecho el [contrato](../features/contrato-http.md#la-organización-no-está-disponible): qué responde el sistema mientras se mudan los datos de una organización o si su base no contesta. Lo demás, con su plan en [E10-H](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md), está en pausa ([enmienda](#enmiendas)).
 
 ## Contexto
 
@@ -24,3 +24,7 @@ El esquema indica quién puede ver un dato. Mover todo `tenant` separaría escri
 - Cada escritura atómica se confirma en una sola base mediante [guardado](../rules/guardado.md). Se mantienen juntas las invariantes que exigen consistencia inmediata. Para efectos recuperables se justifica por caso el uso de la mensajería durable de la [0076](0076-mensajeria-y-trabajos-programados.md). Se descartan las transacciones distribuidas y la sincronización diferida generalizada.
 - La información operativa puede mudarse sin cambiar IDs ni duplicar cuentas. Su respaldo necesita complementarse con el estado central, los objetos y las claves necesarias. La base central sigue siendo una dependencia común.
 - La [regla de persistencia](../rules/persistencia-ef.md) guía los nuevos desarrollos. El plan fija las pruebas previas a habilitar destinos y las condiciones de recuperación.
+
+## Enmiendas
+
+**2026-12-26 · La mudanza queda en pausa (decisión del usuario).** Pasar los datos de una organización a otra base puede no hacer falta en años. H02 a H10 se programan cuando un cliente lo necesite. Hasta entonces hay una sola base compartida y E10 cierra así: la compatibilidad integral de la decisión 2 deja de ser condición de ese cierre y pasa a serlo de la primera mudanza. Siguen vigentes el contrato, la ubicación de cada dato y los controles que avisan cuando algo nuevo se aparta. [Qué se mantiene y cómo se retoma](../plans/almacenamiento/10-almacenamiento-hibrido/plan.md#en-pausa).

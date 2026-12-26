@@ -80,7 +80,7 @@ t('PERFIL','Medición de Excel y bandeja con carga','RABBIT',pendiente,[839,859]
 t('REV-IA','Revisión de consultas y escrituras de IA','M4.7-C',pendiente,[835,838]);
 t('SQL-K0','Cinco comprobaciones y alcance por empresa','MCP T22',pendiente,[477,784],'2026-12-07-bases-externas-por-tunel');
 t('SQL-K1','ADR y contrato de bases externas','SQL-K0');
-t('322','Bases externas por empresa','SQL-K1 H01 H07');
+t('322','Bases externas por empresa','SQL-K1 H01');
 t('SYNC','Sincronización de catálogos','INTEGRAL',pendiente,[803]);
 t('SQL-CAT','Catálogos desde una consulta aprobada','322 SYNC',pendiente,[804]);
 t('META','Alta de proveedor y demostraciones','',externa,[858]);
@@ -95,6 +95,7 @@ op('AZURE','Primer despliegue autorizado','INFRA COSTOS',externa);
 op('ARCHIVOS','Archivos privados y datos propios','INFRA');
 op('CONTINUIDAD','Convivencia de versiones','ARCHIVOS');
 op('BORDE','Borde, monitoreo y bots','CONTINUIDAD',pendiente,[],'10-borde-y-bots');
+// La mudanza de bases está en pausa hasta que un cliente la necesite (ADR 0081): fuera de H02 a H10, nadie la espera.
 op('H02','Catálogo y asignación','H01');
 op('H03','Provisión y migración','H01 H02');
 op('H04','Resolución de destino','H02 H03');
@@ -117,7 +118,7 @@ jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
 jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
 jobs('JP7','Documentación, QA y cierre local · B5 y F4','JP6');
 jobs('319','Trabajos de Plataforma, los dos paneles','JP3 JP7');
-op('I1','Operación y pruebas en destino','H10 BORDE 319 META AZURE',externa,[654,854]);
+op('I1','Operación y pruebas en destino','BORDE 319 META AZURE',externa,[654,854]);
 op('I2','Reversión y verificación en destino','I1',externa);
 op('E10','Cierre de operación','I2 E10-PLAN');
 const ms = pasos('Módulos y suscripciones');
@@ -225,7 +226,7 @@ interfaz('V7G','Formularios','V7E-INTEGRADO',codigo);
 const piloto = pasos('IA por empresa · propuesta');
 piloto('IA-DISENO','Revisar permisos de lectura, aislamiento y gasto','',curso);
 piloto('IA-DAB','Contrastar DAB y D3 en el laboratorio aislado de SQL-K0','IA-DISENO T22 MCP');
-piloto('IA-LECTURAS','Contrato de lecturas por empresa y definiciones revisadas','IA-DAB SQL-K1 H01 H07');
+piloto('IA-LECTURAS','Contrato de lecturas por empresa y definiciones revisadas','IA-DAB SQL-K1 H01');
 piloto('IA-ROUTER','Validación separada de privacidad, calidad, costo y residencia de OpenRouter','IA-DISENO');
 piloto('IA-REAL','Piloto real con autorización y presupuesto','IA-ROUTER IA-LECTURAS',externa);
 

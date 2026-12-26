@@ -2,11 +2,20 @@
 
 _Fecha de origen · 2026-12-12_
 
-**Estado:** en curso · H01 y K1 hechas · subetapa obligatoria de [E10](../../despliegue/10-despliegue/plan.md). Decisiones de producto aprobadas en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md). El alcance incluye todos los módulos antes de cerrar E10.
+**Estado:** pendiente · en pausa desde el 2026-12-26, hasta que un cliente la necesite (decisión del usuario). H01 y K1 hechas. Decisiones de producto en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md).
+
+## En pausa
+
+Hoy hay una sola base para todas las organizaciones. H02 a H10 se programan cuando un cliente necesite mudarse, o antes si el usuario lo decide. Lo que sigue en este plan es cómo hacerlo ese día.
+
+- **Qué se mantiene solo.** El [inventario](inventario.md), el [contrato](#contrato--k1-con-h01) y los [controles](#controles-que-crecen-con-el-proyecto) ya hechos. Quien suma una tabla, una ruta o un trabajo de fondo los cumple como cualquier otra prueba. No hace falta probar nada con dos bases.
+- **Quién la espera.** Nadie: ni el cierre de [E10](../../despliegue/10-despliegue/plan.md), ni las bases externas (322), ni las lecturas de la IA por empresa, ni otro plan que nombre H02 a H10 entre sus requisitos. Lo comprueba [programa.test.mjs](../../../../scripts/arneses/coordinador/programa.test.mjs).
+- **Qué no se puede mientras tanto.** Darle a una organización su propia base, ni recuperar los datos de una sola desde una copia de seguridad: se restaura la base entera.
+- **Cómo se retoma.** Repasar H01 contra el código de ese día: `StorageCrossings.txt` y `BackgroundAvailability.txt` dicen qué creció. Después, las tareas de [Back](#back) en orden. H09 suma a su matriz lo que se haya construido en el medio. Nadie se muda en producción hasta que estén hechos todos los controles.
 
 ## Orden y dependencias
 
-Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a las decisiones de persistencia del migrador y el presupuesto de conexiones. Clasificar los datos personales para la atención manual de [E10](../../despliegue/10-despliegue/plan.md#archivos-y-privacidad) y la automatización posterior de KAN-65. Integrar H02–H09 con B3–B7 y B10–B12. Usar la infraestructura local sin esperar cuentas de nube. Probar la topología distribuida aunque producción arranque con una sola base.
+H01 precede al contrato K1 y a las decisiones de persistencia del migrador y el presupuesto de conexiones. Clasificar los datos personales para la atención manual de [E10](../../despliegue/10-despliegue/plan.md#archivos-y-privacidad) y la automatización posterior de KAN-65. Al retomarla, integrar H02–H09 con lo que hayan dejado B3–B7 y B10–B12, y probar la topología distribuida en local antes de tocar producción.
 
 ## Contrato · K1 con H01
 
@@ -54,7 +63,7 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 
 ## Back
 
-H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). También [K1](#contrato--k1-con-h01). Las demás están pendientes. Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
+H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). También [K1](#contrato--k1-con-h01). Las demás están [en pausa](#en-pausa). Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
 
 | Tarea | Depende de | Trabajo y aceptación dirigida |
 |---|---|---|
@@ -109,11 +118,11 @@ Pedido del usuario del 2026-12-26: que nadie tenga que acordarse. Cada control e
 - **B4, B6, B11.** Promover el mismo artefacto con OIDC. Separar permisos de provisión, migrador y aplicación. Verificar versión instalada, migrar primero un destino piloto y seguir en lotes con dos versiones compatibles según ADR 0060. Bloquear solo destinos incompatibles. No iniciar traslados mientras haya procesos capaces de ignorar la barrera.
 - **B7 y B10.** Sumar pools por servidor físico para todos sus destinos, réplicas, versiones, locks y administración. Medir espera, errores, consumo y atraso de trabajos por instancia y atribuir uso por organización sin etiquetas ilimitadas. Separar disponibilidad del núcleo de la salud de cada destino.
 - **Código listo.** Revisar límites, módulos opcionales y amenazas de cruce de datos. Incorporar la matriz a ArchitectureTests e IntegrationTests y al CI de E10. Actualizar arquitectura, reglas, guías, runbook y fichas al implementar cada cambio. Retirar este plan al cierre y transferir la verificación al backlog.
-- **Verificada.** Con Aspire o Testcontainers probar base única y topología con dos compartidas, una dedicada y dos servidores independientes. Recorrer compartida a dedicada, regreso, entre compartidas y entre servidores con dos copias de la API. Ejecutar los casos de H09 antes y después, incluida una sesión abierta y otra organización activa. Ensayar restauración selectiva en entorno aislado con envíos apagados, reconciliando claves, archivos, bajas y revocaciones posteriores. En I1 comprobar la instalación Azure aprobada sin exigir contratar servidores dedicados.
+- **Verificada.** Con Aspire o Testcontainers probar base única y topología con dos compartidas, una dedicada y dos servidores independientes. Recorrer compartida a dedicada, regreso, entre compartidas y entre servidores con dos copias de la API. Ejecutar los casos de H09 antes y después, incluida una sesión abierta y otra organización activa. Ensayar restauración selectiva en entorno aislado con envíos apagados, reconciliando claves, archivos, bajas y revocaciones posteriores. Repetirlo en la instalación de Azure sin exigir contratar servidores dedicados.
 
 ## Textos para los chats
 
-- **Back.** Implementá H02–H10 con las tareas de E10 relacionadas, sobre lo que fijó [K1](#contrato--k1-con-h01). Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
+- **Back, al retomarla.** Repasá H01 y después implementá H02–H10, sobre lo que fijó [K1](#contrato--k1-con-h01). Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
 - **Front.** El manejo de los tres errores ya está. Con H08, recorré un traslado real: sesión abierta, algo sin guardar, otra organización y Personal.
 
 ## Cambios al contrato
