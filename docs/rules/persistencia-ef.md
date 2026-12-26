@@ -1,4 +1,4 @@
-# Persistencia: entidades, configuraciones, migraciones, repositorios y readers
+# Entidades, tablas y consultas
 
 **Regla:** EF Core vive en Infrastructure. El repositorio carga la entidad que se va a modificar y registra los cambios. El reader proyecta datos de consulta sin seguimiento. Cada entidad tiene su configuración.
 
