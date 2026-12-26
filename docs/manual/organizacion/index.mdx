@@ -6,6 +6,7 @@ ordenArea: 2
 orden: 0
 icon: "compass"
 iconoArea: "building-2"
+keywords: ["cuánto cuesta", "precio", "qué se paga", "administrar mi negocio"]
 ---
 
 Una **organización** reúne a las personas que trabajan juntas y puede tener varias **empresas**. Por ejemplo, en la organización Taller Sur podés administrar la empresa Centro y solo consultar Norte. Lo que hacés como empresa no se mezcla con tu espacio personal.
@@ -19,6 +20,19 @@ Quien registra la organización queda como **Dueño**, con todos los permisos, y
 ## Dónde está
 
 [Entrá como empresa](/manual/identidad/persona-o-empresa). Todo lo de esta sección está en el menú **Administración**: **Usuarios** y **Roles y permisos** (dentro de **Gestión de usuarios**), **Empresas**, **Configuración**, **Página pública** y **Auditoría**. Cada persona ve solo las que le permiten sus roles.
+
+## Elegí una tarea
+
+| Necesito… | Dónde empezar |
+|---|---|
+| Incorporar a alguien, cambiarle los roles o darlo de baja | [Usuarios](/manual/organizacion/usuarios) |
+| Decidir qué puede hacer cada persona | [Roles y permisos](/manual/organizacion/roles) |
+| Crear una empresa o sumarle miembros | [Empresas y sus miembros](/manual/organizacion/empresas) |
+| Cambiar el nombre, el idioma o el dominio de correo | [Configuración y dominio de correo](/manual/organizacion/configuracion) |
+| Compartir la página con visitantes | [Página pública](/manual/organizacion/pagina-publica) |
+| Saber quién hizo un cambio | [Auditoría](/manual/organizacion/auditoria) |
+| Crear el acceso para otro sistema | [Integraciones](/manual/organizacion/integraciones) |
+| Conectar Claude u otro programa de IA | [Conectar un cliente MCP](/manual/organizacion/conectar-un-cliente-mcp) |
 
 ## Cómo se arma una organización
 
@@ -56,27 +70,11 @@ flowchart TD
 
 ## El inicio
 
-- Si administrás la organización, ves tarjetas con las áreas a las que tenés acceso. Si solo tenés permisos en algunas empresas, ves **Tus empresas**.
-- **Para resolver** reúne los pendientes que podés atender: **Invitaciones vencidas**, **Cuentas por borrar**, **Dominios por verificar**, **Páginas en borrador** y **Páginas despublicadas por la plataforma**. **Ver todos** abre la lista con ese filtro.
-- Cada pendiente dice su estado, desde cuándo espera y la acción que lo resuelve, como **Reenviar** o **Verificar**. Tocá el nombre para ver el detalle sin salir del inicio. En una ventana angosta y en el teléfono, esos datos van juntos en una fila.
-- **Nada para resolver** significa que no hay pendientes para vos. Otra persona puede tener los suyos.
+Ves una tarjeta por cada área a la que tenés acceso y, abajo, **Para resolver**, con lo que está esperando que hagas algo. Si solo tenés permisos en algunas empresas, ves **Tus empresas**. El detalle está en [Tu inicio](/manual/identidad/inicio).
 
 <Frame caption="En una ventana angosta, cada pendiente ocupa una fila con su estado, su fecha y su acción.">
   <img src="/manual/organizacion/img/index-ventana-angosta.jpg" alt="Para resolver en una ventana angosta, con cada pendiente en una fila y su acción a la derecha." />
 </Frame>
-
-## Elegí una tarea
-
-| Necesito… | Dónde empezar |
-|---|---|
-| Incorporar a alguien, cambiarle los roles o darlo de baja | [Usuarios](/manual/organizacion/usuarios) |
-| Decidir qué puede hacer cada persona | [Roles y permisos](/manual/organizacion/roles) |
-| Crear una empresa o sumarle miembros | [Empresas y sus miembros](/manual/organizacion/empresas) |
-| Cambiar el nombre, el idioma o el dominio de correo | [Configuración y dominio de correo](/manual/organizacion/configuracion) |
-| Compartir la página con visitantes | [Página pública](/manual/organizacion/pagina-publica) |
-| Saber quién hizo un cambio | [Auditoría](/manual/organizacion/auditoria) |
-| Conectar un sistema externo | [Integraciones](/manual/organizacion/integraciones) |
-| Configurar el cliente MCP de una integración | [Conectar un cliente MCP](/manual/organizacion/conectar-un-cliente-mcp) |
 
 ## Todas las tareas
 
@@ -99,6 +97,12 @@ flowchart TD
   </Accordion>
   <Accordion title="Nadie da lo que no tiene">
     Solo podés dar un rol con permisos que vos tenés, y solo podés cambiarle los roles, dar de baja o quitar a alguien si tenés todos sus permisos. Si no, aparece **No podés dar ni quitar un rol con permisos que no tenés.** o **Esta persona tiene permisos que vos no tenés: no podés cambiarle los roles, darla de baja, reactivarla ni quitarla.**
+  </Accordion>
+  <Accordion title="¿Qué se paga?">
+    Los precios del servicio no están en la app: preguntáselos a quien te lo dio. Aparte, hay dos cosas que cobran otras empresas:
+
+    - **Meta, por WhatsApp.** Contestar es gratis hasta 1.000 mensajes por mes en cada número. Las plantillas y las difusiones se pagan por mensaje: antes de mandar una difusión ves el **Costo estimado**.
+    - **Anthropic, por el Asistente,** solo si tu organización usa su propia clave. Si usa la de la plataforma, paga la plataforma. El gasto se ve en [Topes y uso](/manual/asistente/topes-y-uso).
   </Accordion>
   <Accordion title="Si alguien se va">
     Darlo de baja o quitarlo de la organización le corta el acceso a la organización y a sus empresas. Su cuenta y su espacio personal siguen funcionando.

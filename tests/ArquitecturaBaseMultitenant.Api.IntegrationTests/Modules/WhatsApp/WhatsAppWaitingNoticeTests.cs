@@ -3,7 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +24,8 @@ public sealed partial class WhatsAppWaitingNoticeTests(ApiFactory factory)
     [Fact]
     public async Task A_team_gets_one_summary_email_until_its_inbox_empties_and_fills_again()
     {
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var world = new WaitingNoticeWorld(factory);
+        var host = world.Host;
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (account, _) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
@@ -45,12 +46,12 @@ public sealed partial class WhatsAppWaitingNoticeTests(ApiFactory factory)
         var chat = await TransferAsync(owner, customer, Id(team));
         await TransferAsync(owner, quiet, Id(silent));
 
-        // Esta copia recibe HTTP, pero Hangfire no debe enviar desde ella.
-        await using (var scope = host.Services.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
+        // La copia que recibe HTTP solo agenda el aviso del equipo que tiene plazo.
+        var signal = Assert.IsType<CheckWhatsAppWaitingNotices>(Assert.Single(world.Pending).Message);
+        Assert.Equal(Id(team), signal.TeamId);
         Assert.Empty(await EmailsAsync(host, account.Email.Value));
 
-        await RunAsync(host);
+        await world.DeliverAsync(Ct);
         var email = Assert.Single(await EmailsAsync(host, account.Email.Value));
         // Tablero Mensajes, «Chats esperando»: el resumen con la organización, la espera, el botón a la bandeja y el pie.
         Assert.Equal($"Tenés 1 chat esperando en {teamName}", email.Subject);
@@ -61,16 +62,16 @@ public sealed partial class WhatsAppWaitingNoticeTests(ApiFactory factory)
         Assert.Contains($"Te llega porque estás en el equipo {teamName}.", email.TextBody, StringComparison.Ordinal);
         Assert.DoesNotContain(customer.TrimStart('+'), email.TextBody, StringComparison.Ordinal);
         Assert.DoesNotContain("Texto privado", email.HtmlBody, StringComparison.Ordinal);
-        await RunAsync(host);
+        await WaitingNoticeWorld.ConsumeAsync(host, signal, Ct);
         Assert.Single(await EmailsAsync(host, account.Email.Value));
 
         // Se vacía (alguien la toma) y vuelve a llenarse: avisa otra vez.
         using (var taken = await owner.PostAsync($"{Customers}/conversations/{chat}/take", null, Ct)) Assert.Equal(HttpStatusCode.OK, taken.StatusCode);
-        await RunAsync(host);
+        await WaitingNoticeWorld.ConsumeAsync(host, signal, Ct);
         var another = WhatsAppAttentionJourney.NewPhone();
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, another, "Hola", Ct, longAgo);
         await TransferAsync(owner, another, Id(team));
-        await RunAsync(host);
+        await world.DeliverAsync(Ct);
         Assert.Equal(2, (await EmailsAsync(host, account.Email.Value)).Count);
     }
 
@@ -82,12 +83,6 @@ public sealed partial class WhatsAppWaitingNoticeTests(ApiFactory factory)
             new { teamId, version = row.GetProperty("version").GetUInt32() }, Ct);
         Assert.Equal(HttpStatusCode.OK, transferred.StatusCode);
         return Id(row);
-    }
-
-    private static async Task RunAsync(WebApplicationFactory<Program> host)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunOnceAsync(Ct);
     }
 
     /// <summary>Los correos encolados para esa dirección; los que cifró otro host no se pueden leer y no son de esta prueba.</summary>

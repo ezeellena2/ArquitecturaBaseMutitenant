@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Features;
@@ -24,13 +26,12 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// ADR 0076 / KAN-419 a KAN-421 (B14): los trabajos recurrentes por minuto de WhatsApp descubren en una sola consulta qué
-/// organizaciones tienen trabajo vencido y entran con <c>TenantJobRunner</c> únicamente a esas.
+/// Las difusiones descubren las organizaciones con trabajo vencido. «Chats esperando» solo descubre al recuperar,
+/// después entra en cada organización por la señal del plazo de su equipo.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppMinuteJobsDiscoveryTests
 {
-    private const string WaitingDiscovery = "list_whatsapp_organizations_with_due_person_waits";
     private static readonly DateTimeOffset Start = new(2046, 5, 20, 12, 0, 0, TimeSpan.Zero);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -44,7 +45,8 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         var templates = new FakeTemplates();
         var probe = new DiscoverySqlProbe(clock);
 
-        await using var host = Host(isolated, clock, probe, templates);
+        await using var world = new WaitingNoticeWorld(isolated, Host(isolated, clock, probe, templates), clock: clock);
+        var host = world.Host;
 
         using var _ = host.CreateClient();
 
@@ -57,12 +59,21 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
 
         await CheckKeyRingAsync(host);
 
-        // 1) 50 organizaciones con WhatsApp y datos futuros (nada vencido): 0 entradas a organizaciones y 1 consulta por trabajo.
+        // Una copia anterior dejó 50 esperas futuras. La recuperación las agenda una sola vez.
+        await SetChatWaitingSinceAsync(host, organizations[10], nowUtc.AddMinutes(-9));
+        await SetChatWaitingSinceAsync(host, organizations[11], nowUtc.AddMinutes(-8));
+        await SetChatWaitingSinceAsync(host, organizations[12], nowUtc.AddMinutes(-8).AddSeconds(20));
+        await RecoverWaitsAsync(world);
+        Assert.Equal(organizations.Select(org => org.TeamId).Order(),
+            world.Pending.Select(signal => signal.Message).OfType<CheckWhatsAppWaitingNotices>().Select(signal => signal.TeamId!.Value).Order());
+
+        // 1) Nada vencido: cero consultas del aviso de espera y una sola de difusiones.
         probe.Arm();
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await world.DeliverAsync(Ct);
         var waitingIdle = probe.Disarm();
         Assert.Empty(waitingIdle.EnteredTenants);
-        Assert.Contains(WaitingDiscovery, Assert.Single(waitingIdle.Commands), StringComparison.Ordinal);
+        Assert.Empty(waitingIdle.Commands);
 
         probe.Arm();
         await RunJobAsync<WhatsAppBroadcastJob>(host);
@@ -71,11 +82,11 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Assert.Contains("list_whatsapp_organizations_with_broadcast_work", Assert.Single(broadcastIdle.Commands), StringComparison.Ordinal);
 
         // 2) Algo vencido en una sola organización por trabajo: entra únicamente a esa y ejecuta su efecto.
-        await SetChatWaitingSinceAsync(host, organizations[10], nowUtc.AddMinutes(-15));
+        clock.Advance(TimeSpan.FromSeconds(35));
         await SetBroadcastScheduledAtAsync(host, organizations[20], nowUtc.AddMinutes(-1));
 
         probe.Arm();
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        await world.DeliverAsync(Ct);
         var waitingSingle = probe.Disarm();
         Assert.Equal([organizations[10].TenantId], waitingSingle.EnteredTenants);
         Assert.True(await HasTeamNoticeAsync(host, organizations[10]));
@@ -86,23 +97,24 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Assert.Equal([organizations[20].TenantId], broadcastSingle.EnteredTenants);
         await AssertQueuedAsync(host, organizations[20]);
 
-        // 3) Algo que vence entre la pre-consulta y la entrada a otra organización queda para la vuelta siguiente.
-        var baseUtc = clock.GetUtcNow().UtcDateTime;
-        await SetChatWaitingSinceAsync(host, organizations[11], baseUtc.AddMinutes(-15));
-        await SetChatWaitingSinceAsync(host, organizations[12], baseUtc.AddMinutes(-10).AddSeconds(20));
-        probe.ArmAdvanceAfterDiscovery(WaitingDiscovery, TimeSpan.FromSeconds(30));
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        // 3) Dos equipos a 20 segundos de distancia: cada uno espera su propio vencimiento.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        probe.Arm();
+        await world.DeliverAsync(Ct);
         var waitingRaceFirst = probe.Disarm();
         Assert.Equal([organizations[11].TenantId], waitingRaceFirst.EnteredTenants);
+        Assert.True(await HasTeamNoticeAsync(host, organizations[11]));
         Assert.False(await HasTeamNoticeAsync(host, organizations[12]));
 
         probe.Arm();
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        clock.Advance(TimeSpan.FromSeconds(20));
+        await world.DeliverAsync(Ct);
         var waitingRaceSecond = probe.Disarm();
         Assert.Equal([organizations[12].TenantId], waitingRaceSecond.EnteredTenants);
         Assert.True(await HasTeamNoticeAsync(host, organizations[12]));
 
-        baseUtc = clock.GetUtcNow().UtcDateTime;
+        // La difusión que vence después de la consulta queda para la vuelta siguiente.
+        var baseUtc = clock.GetUtcNow().UtcDateTime;
         await SetBroadcastScheduledAtAsync(host, organizations[21], baseUtc.AddSeconds(-5));
         await SetBroadcastScheduledAtAsync(host, organizations[22], baseUtc.AddSeconds(20));
         probe.ArmAdvanceAfterDiscovery("list_whatsapp_organizations_with_broadcast_work", TimeSpan.FromSeconds(30));
@@ -123,13 +135,14 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
     /// su módulo esté apagado. También entra a borrar la marca de un equipo que ya no avisa.
     /// </summary>
     [Fact]
-    public async Task Only_active_organizations_with_a_chat_waiting_for_a_person_are_entered()
+    public async Task Recovery_checks_open_waits_and_old_marks_but_only_notifies_active_organizations_waiting_for_a_person()
     {
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
         var clock = new FakeTimeProvider(Start);
         var probe = new DiscoverySqlProbe(clock);
-        await using var host = Host(isolated, clock, probe);
+        await using var world = new WaitingNoticeWorld(isolated, Host(isolated, clock, probe), clock: clock);
+        var host = world.Host;
         using var _ = host.CreateClient();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var organizations = new SeededOrg[5];
@@ -153,20 +166,29 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         await CheckKeyRingAsync(host);
 
         probe.Arm();
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
-        Assert.Equal(new[] { waiting.TenantId, unattended.TenantId, silent.TenantId }.Order(), probe.Disarm().EnteredTenants.Order());
+        await RecoverWaitsAsync(world);
+        Assert.Equal(organizations.Select(org => org.TenantId).Order(), probe.Disarm().EnteredTenants.Order());
         Assert.True(await HasTeamNoticeAsync(host, waiting));
         Assert.True(await HasTeamNoticeAsync(host, unattended));
         Assert.False(await HasTeamNoticeAsync(host, silent));
         Assert.False(await HasTeamNoticeAsync(host, suspended));
         Assert.False(await HasTeamNoticeAsync(host, attended));
 
-        // Al reactivarla, la vuelta siguiente retoma lo que quedó esperando.
+        // La reactivación retoma solo esa organización sin esperar la segunda recuperación.
         await ChangeOrganizationAsync(host, suspended, organization => organization.Activate());
         probe.Arm();
-        await RunJobAsync<WhatsAppWaitingNoticeJob>(host);
+        await world.DeliverAsync(Ct);
         Assert.Equal([suspended.TenantId], probe.Disarm().EnteredTenants);
         Assert.True(await HasTeamNoticeAsync(host, suspended));
+    }
+
+    private static async Task RecoverWaitsAsync(WaitingNoticeWorld world)
+    {
+        world.LoseQueue();
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IWhatsAppWaitingNoticeTriggerService>();
+        Assert.True((await service.RequestRecoveryAsync(Ct)).IsSuccess);
+        await world.DeliverAsync(Ct);
     }
 
     private static WebApplicationFactory<Program> Host(ApiFactory isolated, FakeTimeProvider clock, DiscoverySqlProbe probe,

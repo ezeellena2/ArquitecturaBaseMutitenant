@@ -18,7 +18,7 @@ El plan aprobado del ticket, para contexto:
 ## Cómo trabajar
 
 - Las reglas del repo valen enteras: `AGENTS.md`, los `AGENTS.md` de las carpetas que tocás y las fichas de `docs/rules/` de su tabla. Lo que cambia por correr acá:
-  - Estás en la rama `{{rama}}`, que armó el orquestador: es la excepción de los tickets de Jira a «todo en main». Commiteá ahí; no cambies de rama, no hagas push ni crees worktrees.
+  - Estás en la rama `{{rama}}`, que armó el orquestador. Commiteá ahí; no cambies de rama, no hagas push ni crees worktrees.
   - No hay Aspire, ni navegador, ni conectores, ni otras sesiones: no uses `carril.mjs` ni copias en `.local/`; corré los comandos directo.
 - Antes de escribir un helper, buscá la pieza compartida (`Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/`, `src/shared/`): una copia rompe `DuplicateCodeTests`.
 - TDD donde hay lógica: el test en rojo primero. Probá sólo lo que tocaste:

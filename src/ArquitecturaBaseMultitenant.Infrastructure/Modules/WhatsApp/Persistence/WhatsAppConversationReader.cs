@@ -165,8 +165,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         .Where(chat => chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null);
 
     /// <summary>
-    /// <see cref="WhatsAppChatBase.WaitsForPersonSince"/> en SQL: la cantidad, desde cuándo y si queda alguien salen de acá. La función
-    /// que descubre las organizaciones (<c>list_whatsapp_organizations_with_due_person_waits</c>) usa el mismo criterio.
+    /// <see cref="WhatsAppChatBase.WaitsForPersonSince"/> en SQL: la cantidad, desde cuándo y si queda alguien salen de acá. La consulta del
+    /// arranque (<c>list_whatsapp_organizations_with_open_waits</c>) trae organizaciones de más, y quién espera se decide con esta.
     /// </summary>
     private IQueryable<WhatsAppChat> Waiting(bool assistantAttends)
     {

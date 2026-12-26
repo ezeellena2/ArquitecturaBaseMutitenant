@@ -4,6 +4,7 @@ sidebarTitle: "Atender un chat"
 description: "Seguí una consulta desde el primer mensaje hasta que queda resuelta."
 orden: 1
 icon: "messages-square"
+keywords: ["no me deja contestar", "robot", "frenar el robot", "contesta el asistente", "responder un cliente"]
 ---
 
 ## Dónde está
@@ -18,8 +19,6 @@ El número junto a **WhatsApp** en el menú cuenta los chats sin tomar de las ba
 <Frame caption="La bandeja de clientes muestra las conversaciones y quién las atiende.">
   <img src="/manual/whatsapp/img/chats.jpg" alt="La bandeja de clientes muestra las conversaciones y quién las atiende." />
 </Frame>
-
-En la compu podés contraer el menú con los tres chevrones junto a **Inicio**. La marca corta junto al ícono de **WhatsApp** indica que su panel sigue abierto. Ahí podés ver el número junto a **Chats**. La flecha del borde cierra solo el panel.
 
 ## Antes de empezar
 
@@ -44,9 +43,22 @@ Con **Buscar**, arriba de la lista, encontrás un chat por el nombre o el númer
     </Frame>
   </Step>
   <Step title="Pasala o terminá">
-    Para derivarla, tocá **Pasar** y elegí un equipo o una persona. Si tu organización tiene el Asistente, el menú del chat ofrece además **Marcar como resuelta**, que cuenta para la regla de retorno al asistente de la bandeja.
+    Para que siga otro, tocá **Pasar** y elegí un equipo o una persona. Si tu organización tiene el Asistente, al terminar podés elegir **⋮ › Marcar como resuelta**.
   </Step>
 </Steps>
+
+## Si lo está atendiendo el asistente
+
+Con el Asistente prendido, algunos chats los contesta la IA. Abajo dice **El asistente atiende esta conversación.** y no hay dónde escribir.
+
+| Querés… | Tocá |
+|---|---|
+| contestar vos | **Tomar atención manual**, abajo del chat, o **⋮ › Pasar a atención manual** en la lista. El asistente deja de contestar y el chat queda a tu nombre. |
+| que no vuelva solo al asistente | **⋮ › Fijar la atención manual** |
+| devolvérselo | **⋮ › Pasar a modo Asistente**. Necesitás **Administrar WhatsApp**. |
+| avisar que terminaste | **⋮ › Marcar como resuelta**. Si tu organización lo eligió así en [Asistentes](/manual/whatsapp/asistentes), cuando la persona vuelva a escribir le contesta el asistente. |
+
+**Necesita una persona** marca los chats que el asistente no pudo contestar. Encontralos con el filtro **Estado**.
 
 ## Qué cambia
 
@@ -93,10 +105,16 @@ Con **Buscar**, arriba de la lista, encontrás un chat por el nombre o el númer
     Lo que manda la persona se descarga automáticamente. Mientras tanto ves **Bajando la foto…** (o el audio, el video o el documento).
 
     Si la organización usa Formularios, el archivo puede aparecer en el chat antes de que termine su lectura. Revisá [Documentos recibidos](/manual/formularios/documentos) antes de pedirle a la persona que lo vuelva a mandar. Reenviarlo crea otro mensaje.
+
+    Si la respuesta de un formulario trae fotos y tenés acceso a sus archivos, tocá una miniatura de la tarjeta. **Fecha del mensaje** es la del chat. Cuándo se envió la respuesta lo ves [en Formularios](/manual/formularios/respuestas).
+
+    <Frame caption="En Chats, la fecha que acompaña a la foto es la del mensaje.">
+      <img src="/manual/whatsapp/img/visor-mensaje.jpg" alt="Foto de una respuesta de formulario abierta en el celular desde la tarjeta de Chats." />
+    </Frame>
   </Accordion>
 </AccordionGroup>
 
-Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a comprobar que puedas atender esa bandeja y que WhatsApp y Formularios estén habilitados. También se comprueba antes de pedir la ubicación y de ofrecer **Omitir**. En **Internos**, el teléfono debe seguir vinculado a la persona destinataria.
+Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a comprobar que puedas atender esa bandeja y que WhatsApp y Formularios estén habilitados. También se comprueba antes de pedir la ubicación y de ofrecer **Seguir sin ubicación**. En **Internos**, el teléfono debe seguir vinculado a la persona destinataria.
 
 ## Errores comunes
 
@@ -131,6 +149,10 @@ En un chat de prueba, simulá un corte al enviar un formulario y hacé que apare
 
 - Con Chats abierto, contraé el menú y revisá el contador del panel. Con Tab, mové el foco de WhatsApp a otra opción. El contorno debe seguir al teclado y la marca corta debe quedar junto a WhatsApp. Comprobalo también al expandir el menú. En el teléfono, verificá el acceso desde la barra inferior.
 
+En **Internos**, con acceso a la bandeja y a la respuesta, buscá una tarjeta con dos fotos. Abrí la primera y tocá la segunda miniatura. **Fecha del mensaje** debe conservar la misma hora en tu zona al cambiar de imagen.
+
+Con el Asistente prendido, abrí un chat que esté atendiendo. Abajo no tiene que haber dónde escribir. Tocá **Tomar atención manual**: aparece el campo **Mensaje** y el chat queda a tu nombre. Con **⋮ › Marcar como resuelta**, comprobá que el siguiente mensaje lo conteste quien dice **Atención** en Asistentes.
+
 Dos personas abren el mismo chat sin tomar. La primera toca **Tomar**; la segunda toca **Tomar** desde su pantalla: tiene que ver «No pudimos tomar el chat: *Nombre* lo tomó antes.» y el chat queda con un solo responsable. En la compu y en el celular, a 390 y 320 píxeles, el aviso queda por encima de la barra de abajo, sin taparla.
 
 Con la lectura habilitada en un chat de prueba, recibí un PDF de una página y simulá dos entregas del mismo mensaje. Verificá que el archivo siga disponible en el chat y que figure una sola vez en **Documentos recibidos**.
@@ -139,7 +161,7 @@ En un entorno de prueba, pausá los envíos y mandá desde un chat una plantilla
 
 En un entorno de prueba, dejá pendiente el envío manual de un formulario. Quitá el permiso para atender la bandeja y reanudá el envío. Comprobá que no llegue al destino. Repetí con el permiso vigente y Formularios desactivado. Volver a habilitarlo no debe enviar el pedido anterior.
 
-Probá con ubicación opcional. Si quitás el permiso después del pedido de ubicación y antes del botón **Omitir**, el botón no debe llegar. Si el Asistente ofrece el formulario y se desactiva Formularios antes del envío, comprobá que tampoco llegue la oferta.
+Probá con ubicación opcional. Si quitás el permiso después del pedido de ubicación y antes del botón **Seguir sin ubicación**, el botón no debe llegar. Si el Asistente ofrece el formulario y se desactiva Formularios antes del envío, comprobá que tampoco llegue la oferta.
 
 En **Internos**, pedí una propuesta de formulario con una cuenta de prueba vinculada. Pausá el envío del resumen y desvinculá la cuenta. Al reanudar, comprobá que el proveedor de prueba no reciba el resumen. Repetí quitando solo el permiso para usar el Asistente y después solo el de diseñar formularios. Probá también con un catálogo y su permiso de gestión. Con el vínculo y los permisos vigentes, verificá que llegue un único resumen y que todavía no se haya creado el borrador.
 

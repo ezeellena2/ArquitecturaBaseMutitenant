@@ -47,6 +47,8 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
     assert.ok(inventory.includes('(/' + target + ')'), target);
   }
   assert.equal(home.match(/^title: /gm)?.length, 1);
+  // En el buscador, el manual sale antes que la documentación técnica y que los recorridos de QA.
+  assert.deepEqual(manual.groups.slice(1).filter(group => !group.boost).map(group => group.pages[0]), ['manual/pruebas/index']);
   for (const group of manual.groups.slice(1)) assert.ok(home.includes('/' + group.pages[0]), group.group);
   for (const target of ['architecture/hangfire', 'architecture/rabbitmq', 'manual/pruebas/index']) {
     assert.ok(pages.includes(target), target);
