@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>Declara cómo corre el aviso de una credencial que entra en su última semana: cola, plazo, reintentos y qué pasa si se corta.</summary>
 internal sealed class IntegrationQueuedMessageContributor : IQueuedMessageContributor
 {
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =

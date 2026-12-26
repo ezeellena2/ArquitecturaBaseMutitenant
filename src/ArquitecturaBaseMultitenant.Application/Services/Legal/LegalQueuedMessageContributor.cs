@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
+/// <summary>Declara cómo corre el aviso que cumple una baja a su hora: cola, plazo, reintentos y qué pasa si se corta.</summary>
 internal sealed class LegalQueuedMessageContributor : IQueuedMessageContributor
 {
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =

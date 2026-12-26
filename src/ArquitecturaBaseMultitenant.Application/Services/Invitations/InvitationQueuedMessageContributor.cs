@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
+/// <summary>Declara cómo corre el aviso que registra el vencimiento de una invitación: cola, plazo, reintentos y qué pasa si se corta.</summary>
 internal sealed class InvitationQueuedMessageContributor : IQueuedMessageContributor
 {
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =
