@@ -4,9 +4,22 @@
 
 Autorización dentro de una organización: el catálogo de permisos es global y estable; los roles y sus asignaciones son privados de cada organización, con RLS. La usan quienes administran una organización o una empresa, y es el área de referencia para copiar código. Manual: [Roles y permisos](../manual/organizacion/roles.mdx).
 
+## Cómo se decide si alguien puede
+
+```mermaid
+flowchart TD
+  A["La persona hace un pedido"] --> B["Se juntan los permisos de sus roles"]
+  B --> C["Cada rol cuenta solo donde vale: toda la organización o una empresa"]
+  C --> D["La ruta pide un permiso"]
+  D -->|"Lo tiene"| E["Sigue"]
+  D -->|"No lo tiene"| F["La API responde 403"]
+```
+
+**Por ejemplo:** alguien es Administrador de la empresa Norte y no tiene otro rol. Puede sumar gente a Norte. En Sur, que es de la misma organización, recibe un 403. Y nadie puede armar un rol con un permiso que no tiene.
+
 ## Consulta y acciones en pantalla
 
-En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar y borrar siguen sujetos a gestión, delegación y protección de roles de sistema. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
+En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar sigue sujeto a gestión, delegación y protección de roles de sistema. Borrar no pide delegación, porque solo se borra un rol sin personas. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
 
 ## Catálogo y roles de sistema
 
@@ -42,6 +55,32 @@ En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre
 - Los dos listados ordenan por `name`, `type`, `scope`, `userCount`, `permissions` (los que valen en el alcance del rol) y `createdAtUtc`, con desempate por nombre e Id ([paginado](../rules/paginado-y-busqueda.md)).
 
 ## Escrituras
+
+**Lo propio de los roles al crear y editar:**
+
+```mermaid
+flowchart TD
+  A["Se guarda un rol"]
+  A -->|"Es de sistema"| X["403: no se cambia"]
+  A -->|"Es propio"| B["¿Cambia dónde vale y lo usa alguien o una integración?"]
+  B -->|"Sí"| Y["409: no puede cambiar dónde vale"]
+  B -->|"No"| C["¿Quien pide tiene cada permiso que suma o saca?"]
+  C -->|"No"| Z["403: nadie da lo que no tiene"]
+  C -->|"Sí"| D["Se guarda, con lo que incluye cada permiso"]
+```
+
+**Lo propio de los roles al borrar:**
+
+```mermaid
+flowchart TD
+  A["Se pide borrar un rol"]
+  A -->|"Es de sistema"| X["403: no se borra"]
+  A -->|"Es propio"| B["¿Tiene personas asignadas?"]
+  B -->|"Sí"| Y["409: primero hay que sacárselo"]
+  B -->|"No"| C["¿Lo usa una integración?"]
+  C -->|"Sí"| Z["409: no se borra"]
+  C -->|"No"| D["Se borra"]
+```
 
 - Validan afuera y guardan en una sola `IUnitOfWork` con `Version`; una versión vieja responde 409. Cada escritura avanza en el mismo commit la generación de la caché de permisos ([cache](../rules/cache.md)).
 - **Nombre único** por organización + empresa + nombre normalizado, con `NULLS NOT DISTINCT` (`UniqueKeys.RoleName`): se repite entre empresas, no dentro de una ni entre los roles sin empresa. Repetirlo da 409 `Roles.Role.AlreadyExists`, también cuando dos altas chocan en el índice.

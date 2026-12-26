@@ -397,9 +397,10 @@ public sealed class HarnessTests
         foreach (var file in RuleCards())
         {
             var lines = File.ReadAllLines(file);
-            if (lines.Length > 60)
+            var length = LinesWithoutDrawings(lines);
+            if (length > 60)
             {
-                failures.Add($"{Relative(file)}: {lines.Length} líneas; máximo 60.");
+                failures.Add($"{Relative(file)}: {length} líneas sin contar el dibujo; máximo 60.");
             }
 
             if (lines.Length == 0 || !lines[0].StartsWith("# ", StringComparison.Ordinal))
@@ -424,6 +425,35 @@ public sealed class HarnessTests
         }
 
         AssertNoFailures(failures);
+    }
+
+    [Fact]
+    public void A_drawing_does_not_count_as_lines_of_a_rule_card()
+    {
+        string[] card = ["# Tema", "", "**Regla:** una.", "", "**Qué pasa al guardar:**", "", "```mermaid", "flowchart TD", "  A --> B", "```", "", "## Cómo se hace"];
+        Assert.Equal(5, LinesWithoutDrawings(card));
+        Assert.Equal(card.Length - 1, LinesWithoutDrawings([.. card.Where(line => line != "```")]));
+    }
+
+    /// <summary>Los renglones de una ficha sin su dibujo: el bloque mermaid, el renglón en negrita que lo presenta y los vacíos que lo separan.</summary>
+    private static int LinesWithoutDrawings(string[] lines)
+    {
+        var count = 0;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var isLeadIn = lines[index].EndsWith(":**", StringComparison.Ordinal) && index + 2 < lines.Length && lines[index + 1].Length == 0;
+            var start = isLeadIn ? index + 2 : index;
+            var end = lines[start] == "```mermaid" ? Array.IndexOf(lines, "```", start) : -1;
+            if (end < 0)
+            {
+                count++;
+                continue;
+            }
+
+            index = end + 1 < lines.Length && lines[end + 1].Length == 0 ? end + 1 : end;
+        }
+
+        return count;
     }
 
     [Fact]

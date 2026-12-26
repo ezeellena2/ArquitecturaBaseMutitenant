@@ -18,6 +18,19 @@ Parte de la [arquitectura del backend](backend.md). Cómo es un módulo que se p
 
 `.github/workflows/ci.yml` prueba en cada subida lo más cercano al cambio, en unos diez minutos. Todo junto corre una vez por noche y una al cerrar un grupo de PR. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). El trabajo «Elegir qué se prueba» decide con [`alcance-ci.mjs`](../../scripts/arneses/reglas/alcance-ci.mjs) y lo deja escrito en el resumen de la corrida:
 
+**Qué corre el CI en un cambio y de noche:**
+
+```mermaid
+flowchart TD
+  A["Llega un PR o una subida a main"] --> B["Se elige qué probar según lo que cambió"]
+  B -->|"Hay que probar"| C["Formato, compilación y pruebas elegidas"]
+  B -->|"Ya pasó, o es solo del manual"| D["No se compila ni se prueba otra vez"]
+  H["De noche si main cambió, o a mano"] --> I["Se prueba todo, con cobertura"]
+  C --> E["Un solo resultado"]
+  I --> E
+  E -->|"Rojo en main"| F["Se abre el aviso «main en rojo»"]
+```
+
 | Cuándo | Qué corre |
 |---|---|
 | Un PR | formato de los `.cs` tocados, compilación, tests rápidos, contrato, reglas y las clases de integración más cercanas. Un push nuevo corta la corrida vieja del PR |

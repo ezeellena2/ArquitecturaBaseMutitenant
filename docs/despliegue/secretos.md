@@ -2,6 +2,18 @@
 
 Un secreto es un valor que no puede quedar en el repo: contraseñas, claves de firma, certificados y tokens de proveedores. En local van en los **user-secrets** de .NET, fuera de la carpeta del proyecto. En producción van en **variables de entorno** que llena el gestor de secretos del host. No hay `appsettings.Production.json`, y ningún valor real pasa por un archivo commiteado ni por un chat.
 
+## Dónde va cada valor
+
+```mermaid
+flowchart TD
+  A["¿Es una clave o un dato de tu instalación?"] -->|"Sí"| B["User-secrets en tu PC, variables de entorno en producción"]
+  A -->|"No"| C["¿Es un tope, un plazo o un cupo?"]
+  C -->|"Sí"| D["Se carga en pantalla"]
+  C -->|"No"| E["Es un ajuste técnico: appsettings.json, en el repo"]
+```
+
+**Por ejemplo:** la contraseña del correo es `Email:Smtp:Password` en los user-secrets de tu PC. En producción, la misma clave es la variable `Email__Smtp__Password`. Cuántos meses se guardan los ingresos, en cambio, se cambia [en pantalla](en-pantalla.md).
+
 ## La plantilla
 
 [`docs/operations/secretos.plantilla.json`](../operations/secretos.plantilla.json) tiene la forma del JSON que se carga en local, con una descripción en lugar de cada valor. Hoy cubre:

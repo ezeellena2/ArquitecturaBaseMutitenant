@@ -2,6 +2,18 @@
 
 **Regla:** usar la plataforma exige aceptar los términos y la privacidad vigentes, con versión y fecha registradas. `LoginMethods` es la única fuente de los contactos de ingreso, y la baja conserva la auditoría y borra o anonimiza cada dato según su política.
 
+**Cómo se da de baja una cuenta:**
+
+```mermaid
+flowchart TD
+  A["La persona, o Plataforma, pide la baja"]
+  A -->|"Hay un impedimento"| B["No se acepta, p. ej. si es la única Dueña"]
+  A -->|"Se puede"| C["Se programa la baja y se cierran sus sesiones"]
+  C -->|"La cancela, si no está suspendida"| D["Vuelve a estar activa"]
+  C -->|"Vence el plazo"| E["Se limpian sus datos en cada organización"]
+  E --> F["Se anonimiza la cuenta; la auditoría queda"]
+```
+
 ## Cómo se hace
 1. **Legales:** `LegalDocuments` y `LegalDocumentContents` guardan cada versión publicada por idioma, y no se editan.
 2. **Aceptación.** El pedido puede traer una confirmación booleana. Al aceptar, `LegalAcceptances` guarda la cuenta, el documento, la versión y la fecha UTC. La IP y el agente del navegador son opcionales. Al completar la baja, `ClearPersonalMetadata` retira ambos y conserva la prueba.

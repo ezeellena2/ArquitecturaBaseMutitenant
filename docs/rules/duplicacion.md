@@ -2,6 +2,18 @@
 
 **Regla:** compartí la lógica que debe cambiar junta. Si dos áreas o módulos la necesitan, ubicá la pieza común en la capa que corresponde y conservá los contratos y permisos de cada caso. `DuplicateCodeTests` rechaza dos tramos de producción de 100 tokens consecutivos iguales.
 
+**Cómo se decide dónde va una pieza que se repite:**
+
+```mermaid
+flowchart TD
+  A["Vas a escribir una validación o un cálculo"] --> B["Buscás si ya existe en las carpetas comunes"]
+  B -->|"Existe"| C["La usás"]
+  B -->|"No existe"| D["¿Hace falta en dos lugares?"]
+  D -->|"No"| E["Queda en su área"]
+  D -->|"Sí"| F["La creás una sola vez, en la capa que corresponde"]
+  F --> G["Cada lado la llama con su contrato y su permiso"]
+```
+
 ## Cómo se hace
 1. **Antes de escribir,** buscá en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/` e `Infrastructure/`.
 2. **Si no existe y hace falta en dos lugares,** creala una vez: en Application, un helper con un sufijo de la lista cerrada de [capas-y-flujo](capas-y-flujo.md) o una regla nueva en `ValidationRules`; en Infrastructure, un método compartido de la consulta o de la configuración de EF; en Domain, un value object.

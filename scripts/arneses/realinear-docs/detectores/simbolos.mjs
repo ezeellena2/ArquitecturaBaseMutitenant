@@ -1,5 +1,5 @@
 import { contextoDe } from '../../comun/hallazgos.mjs';
-import { lineas, lineasPlaneadas } from '../../comun/markdown.mjs';
+import { lineas, lineasPlaneadas, secciones } from '../../comun/markdown.mjs';
 import { mapaDeCapas } from '../../comun/rutas.mjs';
 import { parecidos } from '../../comun/similitud.mjs';
 
@@ -22,7 +22,7 @@ const delFramework = new Set([
   'TimeProvider', 'FakeTimeProvider', 'BackgroundService', 'TreatWarningsAsErrors', 'UseExceptionHandler',
   'RequestLocalizationOptions', 'AuthenticationOptions', 'IdentityOptions', 'CookieAuthenticationOptions',
   // ASP.NET Core, EF Core y Microsoft.Extensions que nombran las fichas (contexto HTTP, DbContext, migraciones y opciones).
-  'HttpContext', 'DbContext', 'AddDbContext', 'CreateTable', 'IAuthenticationSchemeProvider', 'LoggerFilterOptions', 'BindConfiguration',
+  'HttpContext', 'HttpRequest', 'BadRequest', 'FeatureGate', 'DbContext', 'AddDbContext', 'CreateTable', 'IAuthenticationSchemeProvider', 'LoggerFilterOptions', 'BindConfiguration',
   // Hooks de React y de las librerías del front (TanStack, React Router, React Hook Form, i18n, oidc).
   'useState', 'useEffect', 'useMemo', 'useCallback', 'useRef', 'useContext', 'useReducer', 'useLayoutEffect', 'useId', 'useTransition',
   'useDeferredValue', 'useSyncExternalStore', 'useQuery', 'useMutation', 'useInfiniteQuery', 'useQueryClient', 'useSuspenseQuery',
@@ -34,6 +34,10 @@ const delFramework = new Set([
 const extensionesDeArchivo = new Set(['cs', 'ts', 'tsx', 'md', 'json', 'mjs', 'resx', 'yml', 'ps1', 'html', 'txt', 'csproj', 'props', 'slnx']);
 
 const esInterfaz = (n) => /^I[A-Z]/.test(n);
+
+/** Lo que una ficha prohíbe se nombra justamente porque no tiene que existir. */
+const lineasProhibidas = (archivo, texto) => new Set(/^docs\/rules\//.test(archivo)
+  ? secciones(texto).filter((s) => s.titulo === 'Prohibido').flatMap((s) => s.lineas.map((l) => l.n)) : []);
 
 export async function detectar(ctx) {
   // Nombres de proyecto (`ArchitectureTests`, `Api.IntegrationTests`): terminan en un sufijo del repo y no son tipos.
@@ -48,6 +52,7 @@ export async function detectar(ctx) {
     if (!archivo.endsWith('.md') || ctx.excluido(archivo)) continue;
     const texto = await ctx.leer(archivo);
     const planeadas = lineasPlaneadas(texto, ctx.etapasCerradas);
+    const prohibidas = lineasProhibidas(archivo, texto);
     for (const l of lineas(texto)) {
       if (l.codigo || planeadas.has(l.n)) continue;
       for (const m of l.contenido.matchAll(/`([^`\n]+)`/g)) {
@@ -71,7 +76,7 @@ export async function detectar(ctx) {
           continue;
         }
         if (existe(tipo)) continue;
-        if (!conFormaDelRepo.test(tipo) || proyectos.has(tipo)) continue;
+        if (!conFormaDelRepo.test(tipo) || proyectos.has(tipo) || (prohibidas.has(l.n) && !tipo.endsWith('Tests'))) continue;
 
         const cercanos = parecidos(tipo, todos(), { tolerancia: 3 }).filter((c) => c.nombre !== tipo);
         const unico = cercanos.length === 1 || (cercanos.length > 1 && cercanos[0].distancia < cercanos[1].distancia);
