@@ -9,7 +9,7 @@
 | Pantalla | Qué se decide | Para | Capturas |
 |---|---|---|---|
 | **`NT1-Avisos`** | si Avisos queda así: la lista aprobada, con el menú de hoy y solo lo que va a existir | la primera entrega ([N1](etapas/n01-bandeja/spec.md)) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades-celular.jpg) · [todas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/README.md) |
-| **`NT2-Demora`** | si cada uno puede pedir «avisame si se demora» para sí, desde Mis recordatorios | la segunda etapa ([N2](etapas/n02-escalamientos/spec.md) B) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora-celular.jpg) |
+| **`NT2-Demora`** | si quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí, desde Mis recordatorios | la segunda etapa ([N2](etapas/n02-escalamientos/spec.md) B) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora-celular.jpg) |
 
 En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, que se aprueba con ella.
 
@@ -20,8 +20,8 @@ En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, qu
 | Etapa | Pantallas aprobadas | Compacta | Qué se ajusta al programarla |
 |---|---|---|---|
 | [N0](etapas/n00-cimientos/spec.md) | no tiene | — | — |
-| [N1](etapas/n01-bandeja/spec.md) | 01 Avisos | `LC3-V3B-Bandeja` | sin Recordar, Preferencias ni Correo hasta que existan |
-| [N2](etapas/n02-escalamientos/spec.md) | 04–05 recordatorios · 06–09 reglas, prueba y agenda | `LC2-V3B-Recordatorios`, `LC2-V3B-Agenda`, `LC3-V3B-Reglas` | Reglas y Agenda entran por Administración |
+| [N1](etapas/n01-bandeja/spec.md) | 01 Avisos | `LC3-V3B-Bandeja` | sin Recordar, Preferencias ni Correo hasta que existan. El plazo del historial es un campo más en Configuración de Plataforma |
+| [N2](etapas/n02-escalamientos/spec.md) | 04–05 recordatorios · 06–09 reglas, prueba y agenda | `LC2-V3B-Recordatorios`, `LC2-V3B-Agenda`, `LC3-V3B-Reglas` | Reglas y Agenda entran por Administración. Los topes, en Configuración de Plataforma, sin tablero propio |
 | [N3](etapas/n03-correo/spec.md) | 02–03 y 10–14 · `NA-Entrega`, `NA-Campana` | `LC3-V3B-Entregas`, `LC3-V3B-Remitentes` | 02 y 03 se programan acá y no en N1 |
 | [N4](etapas/n04-politicas/spec.md) | 15–22 · `NA-Revision`, `NA-Crear`, `NA-Seguimiento`, `NA-Aprobacion`, `NA-AprobacionP`, `NA-Impacto`, `NA-ImpactoP`, `NA-Baja`, `NA-Protegida` | `LC3-V3C-Plantillas`, `LC3-V3C-Operadores` | — |
 | [N5](etapas/n05-plataforma/spec.md) | 23–27 · `NA-Comunicado` | `LC3-V3C-Comunicados` | — |

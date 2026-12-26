@@ -41,7 +41,7 @@ Una regla dice: **si una solicitud de [formulario] sigue sin decidirse después 
 - **Se corta sola** si la deciden, la corrigen o la anulan antes. Corregida, empieza otra espera.
 - **Un aviso por solicitud y persona** (D5). Si otra regla salta después, ese aviso se actualiza, suma el motivo y vuelve a figurar sin leer.
 - **Al pausar,** se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas. Es el texto aprobado de la 06.
-- **La propia que dejó de andar se ve,** con su motivo: «En pausa: se apagó en tu organización el 03/01», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes».
+- **La propia que dejó de andar se ve,** con su motivo: «En pausa: estos avisos se apagaron en tu organización el 03/01/2027», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes».
 - **Probar sin enviar** toma una solicitud real y dice qué pasaría y a cuántos les llegaría, nunca a quiénes ni sus preferencias. Hace falta poder ver esa solicitud. No guarda ni avisa.
 - Son horas corridas: cuentan la noche y el fin de semana, y se dice. Las hábiles llegan con el calendario de [N8](../n08-secuencias/spec.md).
 
