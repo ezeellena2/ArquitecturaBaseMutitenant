@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Notifications;
@@ -217,7 +218,7 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Versiones apagadas de los puertos neutrales usados en un turno de canal.</summary>
+    /// <summary>Versiones apagadas de los puertos neutrales usados en un turno de canal y de la ayuda.</summary>
     public static IServiceCollection AddConversationPorts(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -227,6 +228,7 @@ public static class DependencyInjection
         services.TryAddScoped<IConversationAgentReader, DisabledConversationAgent>();
         services.TryAddScoped<IConversationAgentSettings, DisabledConversationAgent>();
         services.TryAddScoped<ISpeechTranscriber, DisabledSpeechTranscriber>();
+        services.TryAddScoped<IHelpArticleReader, DisabledHelpArticleReader>();
         return services;
     }
 }

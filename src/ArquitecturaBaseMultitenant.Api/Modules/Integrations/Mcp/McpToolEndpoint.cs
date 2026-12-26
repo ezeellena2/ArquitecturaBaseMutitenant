@@ -3,19 +3,20 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Options;
 using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
 internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
-    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback)
+    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback,
+    McpHelpTool help, ProblemDetailsFactory problems)
 {
     private static readonly JsonSerializerOptions ArgumentsJson = new(JsonSerializerDefaults.Web)
     {
@@ -58,6 +59,12 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
             return result.IsSuccess ? Success(new { received = true }) : Error(result.Error);
         }
 
+        if (entry.Tool.Name == McpHelpTool.Name)
+        {
+            var result = await help.SearchAsync(arguments, ArgumentsJson, ct);
+            return result.IsSuccess ? Success(result.Value) : Error(result.Error);
+        }
+
         return await ReportAsync(entry, arguments, ct);
     }
 
@@ -89,10 +96,10 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
 
     private CallToolResult Error(Error error)
     {
-        var context = accessor.HttpContext!;
-        var details = ProblemDetailsMapper.Create(error.Type, error.Code, ErrorTexts.Get(error.Code));
-        ProblemDetailsMapper.AddTraceId(details, context);
-        return Pack(new { error.Code, detail = details.Detail, traceId = details.Extensions[ProblemDetailsMapper.TraceIdExtension] }, true);
+        // Con el texto del módulo y los errores de cada campo, como en la ruta HTTP: así quien llama sabe qué corregir.
+        var details = ProblemDetailsMapper.FromError(error, problems, accessor.HttpContext!);
+        details.Extensions.TryGetValue(ProblemDetailsMapper.ErrorsExtension, out var errors);
+        return Pack(new ToolError(error.Code, details.Detail, errors, details.Extensions[ProblemDetailsMapper.TraceIdExtension]), true);
     }
 
     private CallToolResult Pack(object? value, bool failed)
@@ -105,6 +112,10 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
             Content = [new TextContentBlock { Text = structured.GetRawText() }],
         };
     }
+
+    /// <summary>Un rechazo para quien llama por MCP: el mismo código, texto y campos que da la ruta HTTP.</summary>
+    private sealed record ToolError(string Code, string? Detail,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Errors, object? TraceId);
 
     private sealed record ReportInput(IReadOnlyList<ReportFilter>? Filters, IReadOnlyList<ReportGrouping>? GroupBy,
         IReadOnlyList<ReportMetricSelection>? Metrics, IReadOnlyList<ReportSort>? Sort);

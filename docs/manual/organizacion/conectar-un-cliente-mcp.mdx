@@ -146,6 +146,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Qué hace | Herramienta |
 |---|---|
 | Listar formularios y ver uno | `org_forms_v1`, `org_form_v1` |
+| Listar carpetas, ver una y encontrar en cuál está un formulario | `org_form_folders_v1`, `org_form_folder_v1`, `org_form_folder_menu_v1` |
+| Listar catálogos, con sus carpetas | `org_form_catalogs_v1` |
 | Ver envíos abiertos y retiro | `org_form_lifecycle_v1` |
 | Ver las planillas de respuestas y sus columnas | `org_form_records_overview_v1`, `org_form_record_columns_v1` |
 | Buscar respuestas y ver una | `org_form_record_search_v1`, `org_form_record_v1` |
@@ -158,15 +160,18 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Crear, editar o quitar un rol | `roles_create_v1`, `roles_edit_v1`, `roles_remove_v1` |
 | Invitar, cambiar los roles o quitar a una persona | `users_invite_v1`, `users_edit_v1`, `users_remove_v1` |
 | Editar las opciones de un catálogo o descartar uno propuesto | `catalogoptions_edit_v1`, `formcatalogs_discard_v1` |
+| Crear, cambiar, mover o borrar una [carpeta](/manual/formularios/carpetas) | `formfolders_create_v1`, `formfolders_edit_v1`, `formfolders_move_v1`, `formfolders_remove_v1` |
+| Elegir qué hay en una carpeta, o en qué carpetas está un formulario o un catálogo | `formfolders_forms_assign_v1`, `forms_folders_assign_v1`, `formcatalogs_folders_assign_v1` |
 | Cambiar los límites de archivos y documentos de Formularios | `forms_settings_edit_v1`, `forms_settings_edit_v2` |
 | Editar, crear o dar de baja asistentes de WhatsApp, y asignarlos a un equipo | `assistant_agent_edit_v2`, `assistants_create_v1`, `assistants_remove_v1`, `whatsappteams_assistant_edit_v1` |
 | Elegir quién atiende Clientes e Internos | `whatsappattention_edit_v1` |
 | Descartar un tema sin respuesta o un formulario que falta | `unansweredtopics_dismiss_v1`, `missingforms_dismiss_v1` |
 
-**Comentarios**
+**Ayuda y comentarios**
 
 | Qué hace | Herramienta |
 |---|---|
+| Leer cómo se usa la aplicación, solo de lo que la integración puede usar | `org_help_v1` |
 | Avisar qué le faltó o no entendió al agente; lo ves en **Comentarios del agente** | `submit_feedback_v1` |
 
 ## Errores comunes
@@ -183,6 +188,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 ## Para probar
 
 Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas: tienen que aparecer solo lecturas. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar: aparece `users_invite_v1`. Rotá el secreto: el cliente tiene que dejar de conectar hasta que cargues el nuevo.
+
+Con un rol que tenga **Diseñar formularios**, pedile al agente: «Ordená en una carpeta Compras los formularios que no tienen carpeta». Tiene que leerlos, crear la carpeta y ponerlos adentro; el resultado se ve en el menú y en la auditoría, a nombre de la integración. Sacale ese rol y pedile que la borre: la herramienta ya no está.
 
 ## Seguí con
 

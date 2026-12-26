@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -9,7 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Definiciones del mismo servicio que consulta el editor, bajo el acceso de Formularios.</summary>
-internal sealed class FormReadSource(IFormDefinitionService definitions) : IReadCapabilitySource
+internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFolderReader folders) : IReadCapabilitySource
 {
     internal const string List = "org_forms";
     internal const string Get = "org_form";
@@ -18,7 +19,8 @@ internal sealed class FormReadSource(IFormDefinitionService definitions) : IRead
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         Define(List, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
-            new("status", "string", Values: Enum.GetNames<FormStatusFilter>())]),
+            new("status", "string", Values: Enum.GetNames<FormStatusFilter>()),
+            new("folderId", "uuid"), new("withoutFolder", "boolean")]),
         Define(Get, [new("formId", "uuid", true)]),
         Define(Lifecycle, [new("formId", "uuid", true)]),
     ];
@@ -30,27 +32,7 @@ internal sealed class FormReadSource(IFormDefinitionService definitions) : IRead
         switch (capability.Key)
         {
             case List:
-                var list = await definitions.ListAsync(new ListFormsRequest
-                {
-                    Page = arguments.Page,
-                    PageSize = arguments.PageSize,
-                    Search = arguments.Text("search"),
-                    Status = arguments.EnumValue<FormStatusFilter>("status"),
-                }, ct);
-                return list.IsFailure ? list.Error : CapabilityValue.Of(list.Value, new(list.Value.Map(row => new
-                {
-                    row.Id,
-                    row.Name,
-                    row.Prefix,
-                    row.Audience,
-                    row.Status,
-                    row.QuestionCount,
-                    row.ActiveVersionNumber,
-                    row.RecordCount,
-                    row.DeactivatedAtUtc,
-                    row.AppOnly,
-                    LoadsInApp = row.CanLoad,
-                }), []));
+                return await ExecuteListAsync(arguments, ct);
             case Get:
                 var form = await definitions.GetAsync(arguments.Id("formId")!.Value, ct);
                 return form.IsFailure ? form.Error : CapabilityValue.Of(form.Value, new(new
@@ -80,6 +62,64 @@ internal sealed class FormReadSource(IFormDefinitionService definitions) : IRead
             default:
                 throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form definition capability.");
         }
+    }
+
+    private async Task<Result<CapabilityData>> ExecuteListAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var list = await definitions.ListAsync(new ListFormsRequest
+        {
+            Page = arguments.Page,
+            PageSize = arguments.PageSize,
+            Search = arguments.Text("search"),
+            Status = arguments.EnumValue<FormStatusFilter>("status"),
+            FolderId = arguments.Id("folderId"),
+            WithoutFolder = arguments.Flag("withoutFolder") ?? false,
+        }, ct);
+        if (list.IsFailure) return list.Error;
+
+        // Lo que pide asignar carpetas por MCP: sale de las carpetas del formulario y no de su diseño, así que no viene en la fila.
+        var versions = await folders.ListFormFolderVersionsAsync([.. list.Value.Items.Select(row => row.Id)], ct);
+        return CapabilityValue.Of(list.Value.Map(row => new
+        {
+            row.Id,
+            row.Name,
+            row.Prefix,
+            row.Audience,
+            row.Status,
+            row.QuestionCount,
+            row.UpdatedAtUtc,
+            row.ActiveVersionNumber,
+            row.PublishedAtUtc,
+            row.Publication,
+            row.RecordCount,
+            row.LastRecord,
+            row.DeactivatedAtUtc,
+            row.HasRecords,
+            row.OpenSends,
+            row.Retirement,
+            row.CanLoad,
+            row.AppOnly,
+            row.WhatsAppConnected,
+            row.Pending,
+            row.Folders,
+            row.FolderCount,
+            FoldersVersion = versions[row.Id],
+        }), new(list.Value.Map(row => new
+        {
+            row.Id,
+            row.Name,
+            row.Prefix,
+            row.Audience,
+            row.Status,
+            row.QuestionCount,
+            row.ActiveVersionNumber,
+            row.RecordCount,
+            row.DeactivatedAtUtc,
+            row.AppOnly,
+            LoadsInApp = row.CanLoad,
+            row.Folders,
+            row.FolderCount,
+        }), []));
     }
 
     private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters) =>

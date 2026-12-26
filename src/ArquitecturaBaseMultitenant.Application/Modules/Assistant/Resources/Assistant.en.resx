@@ -45,13 +45,17 @@
   <data name="Tool.read_action" xml:space="preserve"><value>Read an action</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Prepare an action</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Build a report</value></data>
-  <data name="Tool.org_forms" xml:space="preserve"><value>List forms</value></data>
+  <data name="Tool.org_forms" xml:space="preserve"><value>List forms and the folders each one is in. withoutFolder returns the ones without a folder.</value></data>
   <data name="Tool.org_form" xml:space="preserve"><value>Read a form definition and its rules</value></data>
   <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Read the lifecycle of a form</value></data>
   <data name="Tool.org_form_records_overview" xml:space="preserve"><value>List published forms with responses</value></data>
   <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Read response questions and columns</value></data>
   <data name="Tool.org_form_record_search" xml:space="preserve"><value>Search responses to a form</value></data>
   <data name="Tool.org_form_record" xml:space="preserve"><value>Read a sealed form response</value></data>
+  <data name="Tool.org_form_folders" xml:space="preserve"><value>List and search form and catalog folders. If several share a name, refer to the right one by its id. rootsOnly is only for people who manage forms.</value></data>
+  <data name="Tool.org_form_folder" xml:space="preserve"><value>Read a folder and how many subfolders, forms, and catalogs it has.</value></data>
+  <data name="Tool.org_form_folder_menu" xml:space="preserve"><value>Tell where a form is opened: with search, the folder of each matching form. Without search, the menu folders or, with folderId, the forms in a top-level folder, one page at a time with the total.</value></data>
+  <data name="Tool.org_form_catalogs" xml:space="preserve"><value>List catalogs and the folders each one is in. withoutFolder returns the ones without a folder.</value></data>
   <data name="Tool.read_forms" xml:space="preserve"><value>Read the names and questions of available forms, without answers.</value></data>
   <data name="Tool.read_catalogs" xml:space="preserve"><value>Read the names and fields of active catalogs, without option values.</value></data>
   <data name="Tool.propose_form" xml:space="preserve"><value>Prepare a form draft for the person to review.</value></data>

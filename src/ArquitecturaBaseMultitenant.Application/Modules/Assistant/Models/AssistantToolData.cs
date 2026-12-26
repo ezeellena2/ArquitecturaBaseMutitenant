@@ -28,7 +28,6 @@ public sealed record AssistantPendingToolRow(string Area, string Kind, string? S
 public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData;
 // Las personas van en el constructor y no en una propiedad `required`: ignorada al escribir, esa hace fallar la serialización.
 public sealed record AssistantCapabilityProjectionToolData(object Data, [property: JsonIgnore] IReadOnlyList<Guid> SubjectUserIds) : AssistantToolData;
-}
 
 /// <summary>
 /// Una consulta que el modelo pidió mal (argumentos fuera del esquema o algo que no existe), con quien pregunta todavía
@@ -37,6 +36,10 @@ public sealed record AssistantCapabilityProjectionToolData(object Data, [propert
 public sealed record AssistantToolRejectionData(string Code) : AssistantToolData
 {
     public string Outcome { get; } = AssistantActionToolData.Rejected;
+
+    /// <summary>El motivo de cada argumento que no sirve: sin eso, el modelo sabe que algo está mal pero no qué cambiar.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string[]>? Errors { get; init; }
 }
 
 /// <summary>

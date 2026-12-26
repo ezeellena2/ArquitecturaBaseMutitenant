@@ -27,6 +27,7 @@ internal static class McpRegistration
         services.AddScoped<McpCapabilityCatalog>();
         services.AddScoped<McpToolEndpoint>();
         services.AddScoped<McpFeedbackTool>();
+        services.AddScoped<McpHelpTool>();
         services.AddMcpActionWriters();
         services.AddMcpServer(options => options.ServerInfo = new Implementation
         {
@@ -36,7 +37,8 @@ internal static class McpRegistration
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .WithListToolsHandler((request, ct) => request.Services!.GetRequiredService<McpToolEndpoint>().ListAsync(ct))
             .WithCallToolHandler((request, ct) => request.Services!.GetRequiredService<McpToolEndpoint>().CallAsync(request.Params, ct))
-            .WithListResourcesHandler((_, _) => ValueTask.FromResult(new ListResourcesResult { Resources = [] }));
+            .WithListResourcesHandler((request, ct) => request.Services!.GetRequiredService<McpHelpTool>().ListResourcesAsync(ct))
+            .WithReadResourceHandler((request, ct) => request.Services!.GetRequiredService<McpHelpTool>().ReadResourceAsync(request.Params, ct));
         return services;
     }
 

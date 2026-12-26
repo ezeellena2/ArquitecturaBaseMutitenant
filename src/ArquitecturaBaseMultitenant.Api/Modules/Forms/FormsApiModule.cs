@@ -21,6 +21,7 @@ public static class FormsApiModule
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormMissingTopicMcpWriter>();
+        services.AddScoped<IMcpActionWriter, FormFolderMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSource(FormActionTracing.SourceName));
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>

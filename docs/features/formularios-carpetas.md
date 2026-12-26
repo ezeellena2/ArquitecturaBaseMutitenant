@@ -41,8 +41,16 @@ Ordenan formularios y catálogos en dos niveles y arman el menú de todos los d�
 - Los cuatro listados de Formularios y el de Catálogos aceptan `folderId` (una raíz incluye sus subcarpetas) o `withoutFolder`, nunca los dos. Cada fila trae hasta tres carpetas y el total.
 - En el front, el módulo suma la sección al menú, su panel y su bloque en «Más» por el punto de extensión `ModuleSidebarExtension`; el marco no conoce Formularios.
 
+## Asistente, MCP y ayuda
+
+- Lecturas: `org_form_folders`, `org_form_folder`, `org_form_folder_menu` (con búsqueda, para «¿dónde abro Remito?») y `org_form_catalogs`; `org_forms` suma el filtro y las carpetas.
+- Escrituras: siete acciones de `FormFolderActionSource`. Por MCP las hace `FormFolderMcpWriter`; en el Asistente se confirman en los mismos diálogos de la pantalla y se ofrecen cuando el modelo está calificado ([acciones](asistente-acciones.md)).
+- El artículo de ayuda de carpetas lo leen el Asistente y MCP (`org_help_v1` y `resources/read`), solo con un permiso que use carpetas.
+- **Por WhatsApp no se consultan ni se cambian carpetas:** un cliente no tiene cuenta, y a un empleado el canal solo le ofrece consultar y preparar formularios y catálogos. Otra herramienta se rechaza aunque tenga el permiso. El motivo está en la matriz.
+
 ## Lo verifica
 
 - `FormFolderCrudTests`, `FormFolderAssignmentTests` y `FormTemplateUseFolderTests`: reglas, topes y carreras con dos actores, también borrar un catálogo mientras se lo asigna, en los dos órdenes. `FormCatalogDeletionTests`: una carpeta no cuenta como uso.
 - `FormFolderMenuTests` y `FormFolderListFilterTests`: cada permiso por separado, más de 20 filas y 500 carpetas. `FormFolderRlsTests` y `RouteIsolationMatrixTests`: dos organizaciones que no se ven.
+- `McpFormFolderTests`: el camino completo por MCP y qué queda sin cada permiso. `FormFolderAssistantTests` y `AssistantActionContractTests`: las lecturas y las acciones en el Asistente. `FormFolderActionSourceTests`: qué destino elige cada propuesta y qué muestra. `AssistantAccessPolicyTests`: WhatsApp rechaza las carpetas aun con todos los permisos.
 - En el front: `FormsFolderMenu`, `FolderDialogs`, `FolderProposalDialogs`, `EmojiField` y las `*.folders` de cada pantalla.

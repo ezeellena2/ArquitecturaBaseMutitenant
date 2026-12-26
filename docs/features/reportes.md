@@ -1,6 +1,6 @@
 # Reportes
 
-**Revisado:** 2026-12-22
+**Revisado:** 2026-12-26
 
 En los listados de empresa, la lectura de permisos se comparte dentro de la consulta. Se mantiene el control de acceso al pedir un reporte y al recuperar los datos.
 
@@ -30,7 +30,7 @@ Cada área declara una vez, en Application, lo que un canal puede usar ([ADR 007
 
 | Pieza | Qué declara | Sufijo |
 |---|---|---|
-| `IReadCapabilitySource` | las lecturas (`ReadCapability`: clave, versión, acceso, permisos, módulo y parámetros), que ejecuta con el mismo `I<X>Service` que su controller | `ReadSource` |
+| `IReadCapabilitySource` | las lecturas (`ReadCapability`: clave, versión, acceso, permisos, módulo y parámetros; `AnyOfPermissions` si alcanza con uno de varios), que ejecuta con el mismo `I<X>Service` que su controller | `ReadSource` |
 | `IReportDatasetSource` | los datasets (`ReportDatasetDefinition`), con su consulta base en Infrastructure | `DatasetSource` |
 | `IAssistantActionSource` | las acciones que se crean, editan o eliminan ([ADR 0068](../decisions/0068-acciones-del-asistente.md)) | `ActionSource` |
 

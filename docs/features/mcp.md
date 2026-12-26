@@ -65,6 +65,8 @@ La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) descr
 - Se publican las lecturas y los reportes del acceso Empresa del [catálogo de capacidades](reportes.md#catálogo-de-capacidades), y solo las acciones que tienen un escritor MCP (`IMcpActionWriter`) para su ruta de guardado. Por eso, por ejemplo, anular una respuesta o los datos de las personas de Formularios no salen por MCP.
 - Los reportes reciben `metrics` y, opcionalmente, `filters`, `groupBy` y `sort`; devuelven hasta 50 filas agregadas con sus columnas, el total y `truncated` ([Reportes](reportes.md)).
 - Los destinos y las empresas van por UUID. Una versión vieja da conflicto. Repetir una acción con la misma clave de idempotencia y los mismos argumentos devuelve el recibo sin repetir el efecto.
+- Los textos de una acción se limpian al entrar, como en la web ([textos libres](../rules/textos-libres.md)): dos nombres que se ven igual son el mismo.
+- Un error trae `code`, `detail` y `traceId`. Si el problema está en un argumento, suma `errors` con el motivo de cada uno, por ejemplo en `parentFolder`. En una lista dice la posición.
 - Cada herramienta tiene abajo su sección con una llamada y una respuesta de ejemplo abreviada; un test exige una por herramienta publicada.
 
 ### `org_users_v1`
@@ -141,9 +143,9 @@ Llamada `{"name":"whatsapp_chats_v1","arguments":{"metrics":[{"key":"count"}]}}`
 
 ### `org_forms_v1`
 
-Lista las definiciones de la organización con `forms.read` y Formularios habilitado. Admite texto de búsqueda y estado.
+Lista las definiciones de la organización con `forms.read` y Formularios habilitado. Admite texto de búsqueda, estado y `folderId` o `withoutFolder` para detectar formularios sin carpeta. Cada fila trae sus carpetas y `foldersVersion`, la `version` que pide [`forms_folders_assign_v1`](#forms_folders_assign_v1).
 
-Llamada `{"name":"org_forms_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+Llamada `{"name":"org_forms_v1","arguments":{"page":1,"pageSize":10,"withoutFolder":true}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000010","name":"Pedido","folders":[],"folderCount":0,"foldersVersion":3449494362}],"totalCount":1}}`.
 
 ### `org_form_v1`
 
@@ -299,6 +301,80 @@ Descarta un tema de formularios que faltan de la organización de la credencial.
 
 Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
 
+### `org_form_folders_v1`
+
+Lista y busca carpetas con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create`, `formapprovals.decide`, `formcatalogs.read` o `formcatalogs.manage`. Admite `page`, `pageSize`, `search`, `scope` (`forms` o `catalogs`) y `rootsOnly` (solo con `forms.manage`). Un filtro que la credencial no puede usar vuelve como `Validation.Failed` en ese argumento.
+
+Llamada `{"name":"org_form_folders_v1","arguments":{"page":1,"pageSize":20,"scope":"forms"}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000001","parentFolderId":null,"parentName":null,"name":"Ventas","icon":"📁","systemKey":null}],"totalCount":1,"page":1,"pageSize":20}}`.
+
+### `org_form_folder_v1`
+
+Consulta una carpeta con `forms.manage`: su `version`, que piden las escrituras, y los recuentos de su subárbol, para mirarlos antes de borrarla.
+
+Llamada `{"name":"org_form_folder_v1","arguments":{"folderId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","parentFolderId":null,"parentName":null,"name":"Ventas","icon":"📁","systemKey":null,"version":1,"subfolderCount":1,"formCount":3,"catalogCount":1,"directFormCount":2,"directCatalogCount":1,"canMove":false,"canDelete":true}}`.
+
+### `org_form_folder_menu_v1`
+
+Dice dónde se abre un formulario, con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create` o `formapprovals.decide`. Con `search` devuelve una fila por cada carpeta donde está un formulario activo que coincide, de a una página (`page` y `pageSize`), y `folderId` limita la búsqueda a una carpeta raíz. Sin `search` devuelve las carpetas raíz que la credencial puede ver o, con `folderId`, el panel de una con sus formularios y subcarpetas.
+
+Llamada `{"name":"org_form_folder_menu_v1","arguments":{"search":"Remito"}}`. Respuesta `{"value":{"items":[{"formId":"00000000-0000-4000-8000-000000000010","formName":"Remito","folderId":"00000000-0000-4000-8000-000000000002","folderName":"Despacho","parentFolderId":"00000000-0000-4000-8000-000000000001","parentFolderName":"Operaciones","openTarget":"Entry","canAddRecord":true}],"totalCount":1,"page":1,"pageSize":20}}`.
+
+### `org_form_catalogs_v1`
+
+Lista catálogos de la organización con `formcatalogs.read` y admite `folderId` o `withoutFolder` para detectar catálogos sin carpeta. Cada fila trae sus carpetas y `foldersVersion`, la `version` que pide [`formcatalogs_folders_assign_v1`](#formcatalogs_folders_assign_v1).
+
+Llamada `{"name":"org_form_catalogs_v1","arguments":{"page":1,"pageSize":20,"withoutFolder":true}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000020","name":"Sucursales","source":"Manual","valueType":"Text","optionsCount":4,"isActive":true,"usable":true,"usedByCount":1,"folders":[],"folderCount":0,"foldersVersion":3449494362}],"totalCount":1,"page":1,"pageSize":20}}`.
+
+### `formfolders_create_v1`
+
+Crea una carpeta de primer nivel o una subcarpeta con `forms.manage`. Pide `name` e `idempotencyKey`, y admite `parentFolder` (carpeta raíz por nombre exacto o identificador; sin ella queda en el primer nivel) e `icon` (emoji único opcional).
+
+Llamada `{"name":"formfolders_create_v1","arguments":{"name":"Ventas","icon":"💼","idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"id":"00000000-0000-4000-8000-000000000001","parentFolderId":null,"name":"Ventas","icon":"💼","systemKey":null,"version":1}`.
+
+### `formfolders_edit_v1`
+
+Edita el nombre o el emoji de una carpeta con `forms.manage`. Recibe `target`, `version` y lo que cambia, `name` o `icon`: lo que no se manda queda como está.
+
+Llamada `{"name":"formfolders_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":1,"name":"Comercial","icon":"📊"}}`. Respuesta `{"version":2}`.
+
+### `formfolders_move_v1`
+
+Mueve una carpeta con `forms.manage`. `parentFolder` va siempre: una carpeta raíz por nombre exacto o identificador, o vacío para dejarla en el primer nivel. Si falta, no se mueve y responde `Validation.Failed` en `parentFolder`.
+
+Llamada `{"name":"formfolders_move_v1","arguments":{"target":"00000000-0000-4000-8000-000000000002","version":1,"parentFolder":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":2}`.
+
+### `formfolders_remove_v1`
+
+Borra una carpeta (y sus subcarpetas si es raíz) y sus vínculos con `forms.manage`, conservando todos los formularios y catálogos. Antes leé en [`org_form_folder_v1`](#org_form_folder_v1) la `version` y cuántas subcarpetas, formularios y catálogos incluye.
+
+Llamada `{"name":"formfolders_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":2}}`. Respuesta `{"removed":true}`.
+
+### `formfolders_forms_assign_v1`
+
+Agrega o quita formularios en una carpeta con `forms.manage`. Recibe `target`, `version` y `forms` con hasta 200 nombres exactos, identificadores u operaciones `add`/`remove`. Agregar y quitar el mismo en un pedido da error en su lugar de la lista.
+
+Llamada `{"name":"formfolders_forms_assign_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":2,"forms":[{"op":"add","value":"00000000-0000-4000-8000-000000000010"}]}}`. Respuesta `{"version":3}`.
+
+### `forms_folders_assign_v1`
+
+Agrega o quita carpetas de un formulario con `forms.manage`. Recibe `target` (el formulario), `folders` y `version`, que es el `foldersVersion` de su fila en [`org_forms_v1`](#org_forms_v1) o la `version` que devolvió la última asignación. No es la del formulario ni la de la carpeta.
+
+Llamada `{"name":"forms_folders_assign_v1","arguments":{"target":"00000000-0000-4000-8000-000000000010","version":3449494362,"folders":[{"op":"add","value":"00000000-0000-4000-8000-000000000001"}]}}`. Respuesta `{"revision":"EeWU9IGVjBDjAV0L8ER6IvBoqKZH9HXfFc4serS48_E","folderIds":["00000000-0000-4000-8000-000000000001"],"version":2568068001}`.
+
+### `formcatalogs_folders_assign_v1`
+
+Agrega o quita carpetas de un catálogo con `formcatalogs.manage`. Recibe `target` (el catálogo), `folders` y `version`, que es el `foldersVersion` de su fila en [`org_form_catalogs_v1`](#org_form_catalogs_v1) o la `version` que devolvió la última asignación.
+
+Llamada `{"name":"formcatalogs_folders_assign_v1","arguments":{"target":"00000000-0000-4000-8000-000000000020","version":3449494362,"folders":[{"op":"add","value":"00000000-0000-4000-8000-000000000001"}]}}`. Respuesta `{"revision":"EeWU9IGVjBDjAV0L8ER6IvBoqKZH9HXfFc4serS48_E","folderIds":["00000000-0000-4000-8000-000000000001"],"version":2568068001}`.
+
+### `org_help_v1`
+
+Lee las guías de uso de lo que la credencial puede usar, también disponibles como recursos `help://<topicKey>` con `resources/list` y `resources/read`. `topicKey` pide un tema y `search` trae hasta tres que tengan esa palabra en el título. Sin ninguno de los dos, o si nada coincide, devuelve en `topics` los temas que puede pedir. Filtra y revalida siempre acceso Business, permisos vigentes y módulos habilitados.
+
+Los artículos vienen con el Asistente. En una instalación sin ese módulo la herramienta no se ofrece, `resources/list` va vacío y el resto del servidor sigue igual.
+
+Llamada `{"name":"org_help_v1","arguments":{"topicKey":"forms.folders","language":"es"}}`. Respuesta `{"articles":[{"topicKey":"forms.folders","title":"Carpetas de formularios y catálogos","text":"# Carpetas de formularios y catálogos"}]}`.
+
 ### `submit_feedback_v1`
 
 Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. `traceId` es opcional.
@@ -324,6 +400,7 @@ Los textos en es y en están en `IntegrationsTexts.resx`.
 | `Integrations.Credential.Invalid` (401) | `POST /mcp` sin una credencial válida, vigente y de una organización activa | «La credencial de integración no es válida.» |
 | `Integrations.ModuleDisabled` (409) | el módulo está apagado en la organización | «El módulo Integraciones está apagado para esta organización.» |
 | error MCP `InvalidParams` (`McpToolEndpoint`) | la herramienta pedida no está disponible para esta credencial | «La herramienta no está disponible.» |
+| error MCP `ResourceNotFound` (`McpHelpTool`) | el artículo pedido no existe o esta credencial no lo puede leer | «El recurso no está disponible. Listá los recursos para ver los que podés leer.» |
 
 ## Primer despliegue
 
@@ -344,3 +421,4 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 - `IntegrationCredentialManagementTests`, `IntegrationCredentialIsolationTests` e `IntegrationRolePermissionTests` comprueban administración, rotación, aislamiento, permisos y escrituras.
 - `IntegrationCredentialExpiryJobTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
 - `CapabilityCoverageTests` cruza las escrituras HTTP de Empresa con las del MCP. `McpDocumentationTests` cruza el catálogo público con los nombres documentados acá.
+- `McpFormFolderTests` organiza carpetas solo con lo que devuelven las herramientas, prueba qué queda sin cada permiso y qué ayuda recibe cada credencial. `McpHelpTests` comprueba que el servidor siga en pie sin los artículos.

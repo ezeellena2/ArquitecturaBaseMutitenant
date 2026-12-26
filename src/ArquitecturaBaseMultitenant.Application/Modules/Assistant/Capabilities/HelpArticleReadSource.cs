@@ -35,9 +35,7 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var modules = new List<string>();
         foreach (var key in help.Catalog.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
             if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);
-        var routes = help.Catalog.Where(article => article.Accesses.Contains(me.Access)
-            && (article.Permission is null || granted.Contains(article.Permission, StringComparer.Ordinal))
-            && (article.Module is null || modules.Contains(article.Module, StringComparer.Ordinal)))
+        var routes = help.Catalog.Where(article => article.IsVisibleTo(me.Access, granted, modules))
             .Select(article => article.RouteKey).Distinct(StringComparer.Ordinal).ToArray();
         var language = (await new CultureProfiles(cultures).LoadAsync(me.Culture, cancellationToken)).Entry.LanguageCode;
         var articles = await help.SearchAsync(new HelpArticleRequest(arguments.Text("topicKey"), arguments.Text("search")),
@@ -47,10 +45,18 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         {
             var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
             if (metadata is null || !metadata.Accesses.Contains(me.Access)
-                || !await policy.CanExecuteAsync(me.Access, metadata.Permission is { } permission ? [permission] : [], null, cancellationToken)
-                || metadata.Module is { } module && !await availability.IsAvailableAsync(module, cancellationToken)) continue;
+                || !await IsStillAllowedAsync(me.Access, metadata, cancellationToken)) continue;
             authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text));
         }
         return new AssistantHelpToolData(authorized);
+    }
+
+    // El permiso y el módulo pudieron cambiar mientras se leía el artículo: se miran de nuevo, con lo que vale ahora.
+    private async Task<bool> IsStillAllowedAsync(Access access, HelpArticleMetadata article, CancellationToken ct)
+    {
+        if (article.Module is { } module && !await availability.IsAvailableAsync(module, ct)) return false;
+        foreach (var choice in article.PermissionChoices)
+            if (await policy.CanExecuteAsync(access, choice, null, ct)) return true;
+        return false;
     }
 }
