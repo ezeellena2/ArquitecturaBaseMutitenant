@@ -2,14 +2,14 @@
 
 Mensajería con RabbitMQ, recuperación, limpiezas y tareas programadas de Plataforma.
 
-Para identificar qué corre hoy, consultá el [inventario de trabajos](../../architecture/trabajos-de-fondo.md) y las [limpiezas y retención](../../architecture/limpiezas-y-retencion.md). Las tareas programadas usan la [especificación compartida del traspaso 22](../traspasos/22/spec.md) y el [contrato de despliegue](../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma).
+Para identificar qué corre hoy, consultá el [inventario de trabajos](../../architecture/trabajos-de-fondo.md) y las [limpiezas y retención](../../architecture/limpiezas-y-retencion.md). Para verlos y administrarlos desde Plataforma hay un solo desarrollo, con una [spec](10-tareas-de-plataforma/spec.md) para los dos paneles, el de horarios y el de colas.
 
 | Trabajo | Tareas | Especificación |
 |---|---|---|
 | E10 · Mensajería por eventos | [Plan](10-mensajeria/plan.md) | [Contrato técnico](10-mensajeria/contrato-tecnico.md) |
-| E10 · Administración de tareas programadas desde Plataforma | [Plan](10-tareas-de-plataforma/plan.md) | [Traspaso 22](../traspasos/22/spec.md) |
+| Trabajos de Plataforma · los dos paneles, sin esperar la etapa 10 | [Plan](10-tareas-de-plataforma/plan.md) | [Spec](10-tareas-de-plataforma/spec.md), [catálogo](10-tareas-de-plataforma/spec-parte-catalogo.md), [canales](10-tareas-de-plataforma/spec-parte-canales.md), [contrato](10-tareas-de-plataforma/spec-parte-contrato.md) y [casos](10-tareas-de-plataforma/spec-parte-casos.md) |
 
-**Partes del plan de tareas de Plataforma, un archivo por job:**
+**Fichas de los 20 trabajos, un archivo por job:**
 
 - [Job 1 · Retención del Outbox](10-tareas-de-plataforma/job-01-retencion-del-outbox.md)
 - [Job 2 · Bajas y retenciones por RabbitMQ](10-tareas-de-plataforma/job-02-bajas-y-retenciones-por-rabbitmq.md)
