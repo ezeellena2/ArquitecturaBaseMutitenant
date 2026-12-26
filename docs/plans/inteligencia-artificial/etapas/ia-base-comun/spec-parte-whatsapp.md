@@ -10,7 +10,7 @@ El número identifica el chat. Los permisos son de la cuenta. Tiene que pasar to
 
 | Condición | Si falta |
 |---|---|
-| La organización lo prendió en Configuración › Asistente. **Viene apagado** | sigue como hoy |
+| La organización lo prendió en Configuración › Asistente. **Viene apagado** (Ezequiel, 26/12) | sigue como hoy |
 | Número de la organización, con WhatsApp y el Asistente prendidos | sigue como hoy |
 | Teléfono verificado de un miembro activo | es un cliente: va a Clientes, como hoy |
 | La persona [lo permitió desde su cuenta](#la-primera-vez) para ese chat | contesta quien contesta hoy, y le llega [el enlace para permitirlo](#la-primera-vez) |
@@ -80,7 +80,7 @@ La respuesta siempre dice de qué empresa habla. No depende del modelo: sin `com
 
 ## Qué ve quien atiende Internos
 
-**Recomendado: solo quien preguntó.** En el chat queda la pregunta, como hoy, y en lugar de la respuesta «El Asistente le respondió en privado», con su estado de envío. La respuesta salió con los permisos de Ana, y quien atiende puede no tenerlos.
+**La respuesta la lee solo quien preguntó.** Lo decidió Ezequiel el 26/12. En el chat queda la pregunta, como hoy, y en lugar de la respuesta «El Asistente le respondió en privado», con su estado de envío. La respuesta salió con los permisos de Ana, y quien atiende puede no tenerlos.
 
 **Todo lo que le manda su Asistente** deja ese texto fijo y pasa el mismo control al mandar: la respuesta, una repregunta, la tarjeta, el resultado y un error. El contenido **no se guarda** en el chat, así que no aparece en la lista, la búsqueda, los avisos en vivo, la exportación ni el historial del asistente de Internos, tampoco en una copia vieja de la app. A sus «Mensajes» personales va el mismo texto fijo: un dato de la organización no sale de ella.
 

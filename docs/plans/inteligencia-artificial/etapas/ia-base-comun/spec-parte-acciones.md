@@ -130,7 +130,7 @@ Estimado el 26/12 **sin gastar**, con Claude Sonnet 5.5, el modelo por defecto d
 | Lo mismo con Haiku 5.5, si se ofrece | 195 | USD 0,7 | USD 2 |
 
 - **Se corre tres veces** porque el modelo no contesta siempre igual. Los que fallan se corrigen y se repiten: conviene sumar un 30 %.
-- **Tope propuesto:** USD 5 para la primera tanda. Se mide y, si el costo por caso se parece, hasta USD 60 en total para las 35.
+- **Tope autorizado por Ezequiel el 26/12:** USD 5 para la primera tanda. Se mide y, si el costo por caso se parece, hasta USD 60 en total para las 35. Se le avisa antes de correr cada una.
 - **Se puede bajar a la mitad** con la caché de instrucciones del proveedor dentro del mismo turno: de USD 0,073 a USD 0,038 por caso. Vale también para el uso diario, y hoy la app no la pide. Es una tarea optativa del plan.
 - Es una estimación: el margen lo da la entrada medida, que estuvo entre 5.200 y 6.900 tokens por llamada.
 

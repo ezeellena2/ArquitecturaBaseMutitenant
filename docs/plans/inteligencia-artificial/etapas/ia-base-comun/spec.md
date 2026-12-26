@@ -33,6 +33,9 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 - **Ver el MCP:** la dirección para copiar, la configuración lista para pegar, qué herramientas tiene cada integración según sus roles y una prueba de conexión.
 - Un sistema externo con credencial guarda directo por MCP, como hoy.
 - Un operador de Plataforma pregunta por WhatsApp y desde su propio Claude, solo para consultar. Lo contestó en el chat de Paneles.
+- Lo que el Asistente le contesta a un empleado por WhatsApp lo lee solo él. Quien atiende Internos ve que se le respondió en privado.
+- El WhatsApp de los empleados lo prende cada organización: viene apagado.
+- Probar las acciones con la IA real: USD 5 primero y, si da lo esperado, hasta USD 60 en total.
 
 **Qué falta hoy,** comprobado en el código del 26/12: no hay ícono; la lista de acciones calificadas está vacía, así que el chat no ofrece ninguna; un empleado no puede consultar datos por WhatsApp; ninguno de los 32 artículos de ayuda dice los pasos; Plataforma lee seis cosas y no tiene reportes ni propuestas; y sumar una lectura obliga a tocar hasta ocho archivos compartidos.
 
@@ -82,7 +85,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ninguno está aprobado:** los aprueba Ezequiel antes de programar su parte. Las 42 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Los de la entrega E1 los aprobó Ezequiel el 26/12.** Los demás los aprueba antes de programar su parte. Las 42 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|

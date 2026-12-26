@@ -233,7 +233,7 @@ Es una fila de la condición con que se cierra cualquier desarrollo. **Casi todo
 - si algo de cada persona se declaró como de la organización: por MCP lo vería cualquier credencial;
 - si las diez respuestas son las que espera una persona.
 
-La calificación con el modelo real es aparte: gasta y pide el visto bueno de Ezequiel.
+La calificación con el modelo real es aparte, porque gasta. Lo autorizado el 26/12 cubre las 35 acciones de esta base: las de cada área nueva se piden con su costo.
 
 **La matriz tampoco se copia.** El build escribe `docs/contracts/assistant-capabilities.json`: cada lectura, reporte y acción con sus canales, su permiso, cómo se confirma y el motivo de lo que no sale. GitHub lo compara, así que un cambio de canal se ve en el PR. En la spec, la [matriz](../../../../guides/nuevo-desarrollo.md#matriz-por-operación) se escribe antes de programar; en la ficha, después, va el enlace a ese archivo y solo lo que hay que explicar.
 

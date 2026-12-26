@@ -23,7 +23,7 @@ E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez en chats distintos
 - Qué dejó K1 en `McpToolEndpoint` y `WhatsAppInboundService`.
 - Si entró el período de membresía de Notificaciones (N0), que borra el chat de quien deja la organización. Si no, lo hace A4 como está en su B5: `AssistantMembershipEndParticipant`.
 - Dónde quedaron la campana y las herramientas en `Topbar.tsx` y `AppBar.tsx`.
-- Los tableros, aprobados.
+- Los tableros, aprobados. Los de E1 ya están (26/12).
 
 ## Contrato
 
@@ -74,7 +74,7 @@ Va en este orden: A1, A3, A4. A2 y A5, a la par, después de A1.
 | **H2 · Guardar del lado del servidor** (R) | `ActionSaveInvoker` sale de `McpActionInvoker`, que lo usa. `IAssistantActionWriter` pasa a Application; `RoleActionWriter` y `OrganizationUserActionWriter` salen de Integraciones. `BindReceipt` reemplaza a `BindIntegration`: los tipos de recibo y quienes lo rearman pasan al núcleo, y autorizan a quien guardó. Toda acción con botón lo deja, y se mira antes que la versión. `AuditEntries.Channel` | `ActionSaveInvokerTests`: permiso quitado, versión cambiada, clave repetida también al editar, dos copias. `McpActionInvokerTests` cambia de dueño del recibo y conserva sus casos. Se actualiza [quitar Integraciones](../../../../guides/quitar-integraciones.md) | W1 |
 | **H3 · Las que faltan** | Escritor para las tres de `formpersondata` y para `formdocuments.reopen`, sin MCP. `FormPersonDataActionSource` pasa a `IAssistantActionPreparationSource`, con `org_person_data@1`. Las dos nuevas de Usuarios, `users.invitation.resend@1` y `users.status.edit@1`, con su escritor | el mismo pedido por la ruta y por el escritor deja el mismo registro y la misma auditoría; `CapabilityCoverageTests` | H1, H2 |
 | **H4 · El botón en WhatsApp** (R) | tarjeta con dos botones o enlace; `WhatsAppInboundService` sella y encola `SaveWhatsAppAssistantAction`, con su ruta; el consumidor usa `attempts`, `ActionSaveInvoker` y `applied`. Pasados diez minutos no guarda | `WhatsAppActionButtonTests`: cada fila de la [tabla](spec-parte-whatsapp.md#confirmar-con-el-botón), la app y el teléfono a la vez, y que el resultado y el error también dejan el texto fijo | H3, W5 |
-| **H5 · La calificación** | un caso por tipo y acción en `TestFeatures/AssistantQualification/`, un comando que corre una tanda, corta al llegar al tope y escribe `qualified-actions.json` | con el modelo simulado, completo. **Con el real, solo con el visto bueno de Ezequiel** | H1 |
+| **H5 · La calificación** | un caso por tipo y acción en `TestFeatures/AssistantQualification/`, un comando que corre una tanda, corta al llegar al tope y escribe `qualified-actions.json` | con el modelo simulado, completo. **Con el real, hasta el [tope autorizado](spec-parte-acciones.md#cuánto-cuesta)** | H1 |
 
 ### E4
 
@@ -153,7 +153,7 @@ El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/
 - **E2E real:** `scripts/test-e2e-real-assistant.mjs` y `scripts/e2e/mcp.mjs` suman las diez preguntas con el modelo simulado. WhatsApp, con Meta simulado.
 - **Recorrido:** el ícono en Usuarios, un rol, un formulario, Mi cuenta y una organización de Plataforma; quitar la referencia; cambiar de pantalla con el panel abierto; quitar el permiso desde otra sesión; permitir y cortar WhatsApp; «invitá a Ana» y «mandale también a Pedro», hasta verlas en el listado; apagar el módulo.
 - **Galería,** a 1440, 390 y 320 y en las cuatro marcas: los tableros `IA-Ctx` de cada entrega.
-- **Con el visto bueno de Ezequiel:** un teléfono real con WhatsApp Web y la primera tanda de la calificación, con su tope.
+- **Avisándole a Ezequiel:** un teléfono real con WhatsApp Web, y la primera tanda de la calificación, hasta los USD 5 que autorizó.
 
 ## Relación con otras etapas
 
@@ -164,13 +164,11 @@ El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/
 
 Vacía al empezar.
 
-## Para decidir
+## Decidido
 
-Se escribió con lo recomendado. Ninguna frena E1a.
+Ezequiel contestó las cuatro el 26/12, con lo recomendado. No se vuelven a preguntar.
 
-| Decisión | Recomendado |
-|---|---|
-| ¿Quién lee en Internos lo que el Asistente le contestó a un empleado? | solo quien preguntó. Quien atiende ve «El Asistente le respondió en privado» |
-| ¿Cada organización prende el WhatsApp de sus empleados? | sí: viene apagado, y además cada empleado lo permite una vez desde la app |
-| ¿Cuánto se gasta para probar las acciones con la IA de verdad? | USD 5 primero; si da lo esperado, hasta USD 60 en total |
-| Los tableros | aprobarlos por entrega |
+- La respuesta por WhatsApp la lee solo quien preguntó.
+- El WhatsApp de los empleados lo prende cada organización. Viene apagado.
+- La calificación con la IA real: USD 5 primero y hasta USD 60 en total.
+- Los tableros de E1, aprobados. Los de E2 a E5 se aprueban antes de programar cada una.
