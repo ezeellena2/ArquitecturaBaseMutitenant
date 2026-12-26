@@ -25,12 +25,12 @@ Mientras se mudan los datos de una organización a otra base (E10-H), o si esa b
 |---|---|---|
 | `Tenancy.Tenant.Maintenance` | sus datos se están moviendo | el pedido no hizo nada ni gastó su clave de idempotencia |
 | `Tenancy.Tenant.ReloadRequired` | ya terminó, pero la sesión entró antes | lo mismo. Hay que volver a entrar |
-| `Tenancy.Tenant.DataUnavailable` | su base no responde | nada: puede cortarse a la mitad. Repetir con la misma clave o la misma `version` no duplica |
+| `Tenancy.Tenant.DataUnavailable` | su base no responde | nada: puede cortarse a la mitad y el resultado queda sin confirmar. Hay que comprobarlo antes de repetir, aun con la misma clave, porque un 5xx [la libera](../rules/idempotencia.md) |
 
 - Además de `code` y `traceId` llevan `organizationName` y `tenantId`, como una organización suspendida. No llevan `Retry-After`, porque no se sabe cuánto falta.
 - Primero se autoriza: 401, 403 y 404 responden como siempre. Recién después sale el 503, igual para un id propio, uno ajeno y uno inventado.
 - Los declara toda operación que admite el acceso de empresa, menos `GET /api/me`, que hace falta para cambiar de perfil. El front lee sus ejemplos en `docs/contracts/examples/organization-availability.json`.
-- Dónde se decide y qué sigue funcionando: [Multitenancy](../rules/multitenancy.md) y [sesiones](identidad.md#sesiones).
+- Qué sigue funcionando está en [Multitenancy](../architecture/multitenancy.md#7-estados). Dónde se decide, en su [ficha de reglas](../rules/multitenancy.md) y en [sesiones](identidad.md#sesiones).
 
 ## Carpetas
 
