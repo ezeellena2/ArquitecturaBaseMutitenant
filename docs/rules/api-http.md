@@ -45,12 +45,12 @@
 - `Api/Controllers/Organization/RolesController.cs` y `Api/Contracts/Organization/*Role*`
 
 ## Lo verifica
-- `ControllerInputContractTests` (E1) y `ControllerOutputContractTests` (E7): solo contratos y respuestas admitidas, sin validar a mano.
+- `ControllerInputContractTests` (E1) y `ControllerOutputContractTests` (E7): solo contratos y respuestas admitidas, sin validar a mano. `OpenApiErrorTextsTests` (E18): ningún error publicado muestra su código en lugar del texto.
 - `ControllerServiceRepositoryTests` (E0): un controller depende de un servicio y de nada más fuera de su lista cerrada.
 - `SensitiveToStringLoggingTests` (E1): ningún contrato con datos sensibles los muestra al loguearse.
 - `RequestBodyLimitTests` (E0, KAN-685): el tope por defecto puesto en Kestrel, el 413 al pasarlo y un tope propio en toda ruta que recibe archivos.
 - `SecurityHeadersTests` (E9) y `BrowserSecurityTests` (E9): los encabezados en toda respuesta y las cookies seguras.
-- `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo. `OpenApiErrorTextsTests` (E18): ningún error publicado muestra su código en lugar del texto.
+- `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo.
 
 ## Detalle
 [backend.md §5](../architecture/backend-capas.md#controller) · [backend.md §19](../architecture/backend-hosting.md#19-front-y-hosting) · [errores técnicos del contrato](../features/contrato-http.md)
