@@ -1,13 +1,15 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 
-internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantContext tenant) : IFormDocumentRepository
+internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantContext tenant, IFormDocumentRetentionPolicy policy, TimeProvider clock)
+    : IFormDocumentRepository
 {
     public Task LockSourceAsync(Guid sourceMessageId, CancellationToken ct) =>
         db.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenant.RequiredTenantId, "forms-document-source", sourceMessageId)], ct);
@@ -42,8 +44,8 @@ internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantCon
         .Select(row => new FormDocumentWorkRow(row.FileId, row.ConversationId, row.SourceMessageId, row.CompanyId, row.SenderUserId, row.SenderContactId, row.State, row.Read,
             row.DefinitionId, row.VersionId, row.ExtractionOperationId, row.LastChangedAtUtc)).SingleOrDefaultAsync(ct);
 
-    public Task<Guid?> FindDuplicateAsync(Guid exceptId, Guid? companyId, string sha256, CancellationToken ct) =>
-        db.Set<FormDocument>().AsNoTracking().Where(row => row.TenantId == tenant.RequiredTenantId && row.CompanyId == companyId
+    public async Task<Guid?> FindDuplicateAsync(Guid exceptId, Guid? companyId, string sha256, CancellationToken ct) =>
+        await (await RetainedAsync(ct)).Where(row => row.CompanyId == companyId
             && row.Id != exceptId && row.Sha256 == sha256 && row.DuplicateOfId == null)
             .OrderBy(row => row.ReceivedAtUtc).ThenBy(row => row.Id).Select(row => (Guid?)row.Id).FirstOrDefaultAsync(ct);
 
@@ -68,7 +70,7 @@ internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantCon
         IReadOnlyCollection<string> signatures, CancellationToken ct)
     {
         if (signatures.Count == 0) return new Dictionary<string, Guid>(StringComparer.Ordinal);
-        var rows = await db.Set<FormDocument>().AsNoTracking().Where(row => row.TenantId == tenant.RequiredTenantId &&
+        var rows = await (await RetainedAsync(ct)).Where(row =>
             row.DefinitionId == definitionId && row.CompanyId == companyId && row.Id != excludedId && row.DuplicateOfId == null &&
             row.DuplicateSignature != null && signatures.Contains(row.DuplicateSignature))
             .OrderBy(row => row.ReceivedAtUtc).ThenBy(row => row.Id).Select(row => new { row.DuplicateSignature, row.Id }).ToArrayAsync(ct);
@@ -87,4 +89,12 @@ internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantCon
 
     public void Add(FormDocument document) => db.Add(document);
     public void Remove(FormDocument document) => db.Remove(document);
+
+    /// <summary>Lo vencido no cuenta como repetido aunque la limpieza del día todavía no haya pasado: nadie puede abrirlo.</summary>
+    private async Task<IQueryable<FormDocument>> RetainedAsync(CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var window = new FormDocumentWindow(await policy.EffectiveDocumentLimitsAsync(ct), clock.GetUtcNow().UtcDateTime);
+        return window.Retained(db.Set<FormDocument>().AsNoTracking().Where(row => row.TenantId == tenantId));
+    }
 }
