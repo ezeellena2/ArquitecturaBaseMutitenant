@@ -45,8 +45,10 @@ public sealed class WhatsAppOpenBroadcastIndexTests
             """, Ct);
         plans.Clear();
 
-        Assert.Equal([10, 20, 30, 40, 50], await SearchAsync(after: null, limit: 100));
-        Assert.Equal([30, 40], await SearchAsync(after: 20, limit: 2));
+        var all = await SearchAsync(after: null, limit: 100);
+        var page = await SearchAsync(after: 20, limit: 2);
+        Assert.Equal([10, 20, 30, 40, 50], all);
+        Assert.Equal([30, 40], page);
 
         var searches = plans.Where(plan => plan.Contains("WhatsAppBroadcasts", StringComparison.Ordinal)).ToArray();
         Assert.Equal(2, searches.Length);
