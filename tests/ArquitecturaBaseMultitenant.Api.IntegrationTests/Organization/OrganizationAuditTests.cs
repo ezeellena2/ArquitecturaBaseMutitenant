@@ -7,7 +7,9 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -25,6 +27,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
@@ -367,10 +370,9 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid());
         var before = await EntryIdsAsync(client);
 
-        // El proceso de fondo corre más de una vez: el vencimiento queda registrado una sola.
-        var worker = ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services);
-        await worker.RunAsync(Ct);
-        await worker.RunAsync(Ct);
+        // El aviso puede llegar más de una vez: el vencimiento queda registrado una sola.
+        await DueInvitations.RecordAsync(factory.Services, Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         // Tablero Auditoria-Org: «Venció la invitación a …», en su empresa, por el Sistema y con la fecha en que venció.
         var entry = Assert.Single(await NewEntriesAsync(client, before));
@@ -383,8 +385,8 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// El registro horario todavía no pasó: quien cierra una invitación ya vencida deja antes su vencimiento, por el Sistema, con su
-    /// fecha y con las empresas que cerrarla le saca a la persona. El registro horario, después, no suma otra entrada.
+    /// El aviso todavía no llegó: quien cierra una invitación ya vencida deja antes su vencimiento, por el Sistema, con su fecha y con las
+    /// empresas que cerrarla le saca a la persona. El aviso, después, no suma otra entrada.
     /// </summary>
     [Theory]
     [InlineData("revoke")]
@@ -402,7 +404,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         var before = await EntryIdsAsync(client);
 
         await CloseInvitationAsync(action, client, company.TenantId, invited, email);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         var entries = await NewEntriesAsync(client, before);
         var expiry = Assert.Single(entries, IsExpiry);
@@ -460,7 +462,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
 
         async Task<bool> RecordAsync()
         {
-            await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(host.Services).RunAsync(Ct);
+            await DueInvitations.RecordAsync(host.Services, Ct);
             return true;
         }
     }
@@ -485,7 +487,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         }, Ct))
             Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
         await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         var before = await EntryIdsAsync(client);
         var texts = await TextsAsync();
         Assert.Contains("Invitó a ca•••@example.test", texts);
@@ -529,7 +531,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         await InviteToCompanyAsync(client, company, email.Value, await CreateOrganizationRoleAsync(client, "Recursos humanos"));
         var invited = await InvitedAsync(client, email.Value);
         await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         var before = await EntryIdsAsync(client);
 
         await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
@@ -585,6 +587,67 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
                 $"/api/users/{invited.GetProperty("memberId").GetGuid():D}?version={invited.GetProperty("version").GetUInt32()}", Ct),
         };
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>
+    /// Cada invitación deja un aviso para su hora, sin otro igual si arranca otra copia. La que emitió la versión anterior, o la que perdió
+    /// su aviso con la cola, lo recupera al arrancar, y RabbitMQ la deja en la auditoría sin que nadie recorra las organizaciones.
+    /// </summary>
+    [Fact]
+    public async Task The_queue_records_the_expiry_with_the_notice_each_invitation_leaves()
+    {
+        using var client = Client();
+        var company = await StageCompanyMemberAsync(client, "Auditoría por aviso");
+        await InviteToCompanyAsync(client, company, "carla.bianchi@example.test");
+        var invitationId = (await InvitedAsync(client, "carla")).GetProperty("invitationId").GetGuid();
+        var expiresAtUtc = await InTenantAsync(company.TenantId, services => services.GetRequiredService<ApplicationDbContext>().Invitations
+            .Where(invitation => invitation.Id == invitationId).Select(invitation => invitation.ExpiresAtUtc).SingleAsync(Ct));
+
+        var (notice, deliverAtUtc) = Assert.Single(await NoticesAsync());
+        Assert.InRange(notice.DueUtc, expiresAtUtc, expiresAtUtc.AddMinutes(1));
+        Assert.InRange(deliverAtUtc, notice.DueUtc, notice.DueUtc.AddMinutes(1));
+        await RecoverAsync();
+        Assert.Single(await NoticesAsync());
+        await LoseNoticesAsync();
+        await RecoverAsync();
+        Assert.Equal(notice, Assert.Single(await NoticesAsync()).Message);
+
+        var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invitationId);
+        var before = await EntryIdsAsync(client);
+        await RecoverAsync();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        JsonElement[] entries;
+        while ((entries = await NewEntriesAsync(client, before)).Length == 0) await Task.Delay(100, limit.Token);
+        var entry = Assert.Single(entries);
+        Assert.True(IsExpiry(entry));
+        Assert.Equal(expiredAtUtc, entry.GetProperty("occurredAtUtc").GetDateTime().ToUniversalTime());
+
+        Task<IReadOnlyList<(CheckInvitationExpiries Message, DateTime DeliverAtUtc)>> NoticesAsync() =>
+            ScheduledNotices.ListAsync<CheckInvitationExpiries>(factory, "invitations.check-expiries", row => row.TenantId == company.TenantId, Ct);
+
+        async Task LoseNoticesAsync()
+        {
+            await using var admin = NpgsqlDataSource.Create(factory.AdminConnectionString);
+            await using var lose = admin.CreateCommand("DELETE FROM dispatch.dispatch_events WHERE contract = 'invitations.check-expiries' AND tenant_id = $1");
+            lose.Parameters.AddWithValue(company.TenantId);
+            Assert.Equal(1, await lose.ExecuteNonQueryAsync(Ct));
+        }
+
+        // Lo que hace en esta organización cada copia al arrancar, y cuando vuelve RabbitMQ.
+        Task RecoverAsync() => InTenantAsync(company.TenantId, async services =>
+        {
+            var requested = await services.GetRequiredService<IInvitationExpiryService>().RequestPendingAsync(after: null, Ct);
+            Assert.True(requested.IsSuccess);
+            return requested;
+        });
+    }
+
+    private async Task<TResult> InTenantAsync<TResult>(Guid tenantId, Func<IServiceProvider, Task<TResult>> work)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await work(scope.ServiceProvider);
     }
 
     /// <summary>Deja la invitación vencida hace esos días, en segundos enteros, como si hubiera pasado el tiempo.</summary>
@@ -644,7 +707,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
             "Auditoría quién actúa", "Motivo interno");
         await OrganizationJourney.CreateCompanyAsync(ownerClient, "Delta S.A.", Ct);
         await OrganizationJourney.InviteExpiredAsync(factory, ownerClient, tenant.Id, "carla.bianchi@example.test", Ct);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         // Tablero Auditoria-Org: «Quién» ofrece las personas, «Sistema» y «Plataforma», en ese orden.
         var actorsJson = await JsonAsync(ownerClient, "/api/organization/audit/actors?period=all");

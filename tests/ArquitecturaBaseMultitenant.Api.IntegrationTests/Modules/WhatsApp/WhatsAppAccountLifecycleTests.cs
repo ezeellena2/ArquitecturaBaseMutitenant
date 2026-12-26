@@ -59,7 +59,7 @@ public sealed class WhatsAppAccountLifecycleTests(ApiFactory factory) : IClassFi
         await using (var claimScope = host.Services.CreateAsyncScope())
         {
             var deletions = claimScope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
-            var claimed = await deletions.ClaimNextAsync(Ct);
+            var claimed = await deletions.ClaimAsync(original.UserId, Ct);
             Assert.True(claimed.IsSuccess); Assert.NotNull(claimed.Value); Assert.Equal(original.UserId, claimed.Value.UserId);
             var planned = await deletions.PlanAsync(claimed.Value, Ct);
             Assert.True(planned.IsSuccess);
@@ -100,7 +100,7 @@ public sealed class WhatsAppAccountLifecycleTests(ApiFactory factory) : IClassFi
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var deletions = scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
-            var claimed = await deletions.ClaimNextAsync(Ct);
+            var claimed = await deletions.ClaimAsync(customer.UserId, Ct);
             Assert.Equal(customer.UserId, claimed.Value!.UserId);
             work = (await deletions.PlanAsync(claimed.Value, Ct)).Value;
         }

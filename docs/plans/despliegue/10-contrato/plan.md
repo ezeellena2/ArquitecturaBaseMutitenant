@@ -46,13 +46,13 @@ Fuente de los modos aprobados por ID para JP1, JP2, B13 y F8. Las tareas instala
 
 | ID · job | Frecuencia inicial | Programación editable | Pausa y desactivación | Ejecutar ahora | Se habilita cuando |
 |---|---|---|---|---|---|
-| `rate-limit.counter-cleanup` (7), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9, cuando todas las copias separaron la recuperación de borrados. El 10, tras separarse del aviso. |
+| `rate-limit.counter-cleanup` (7), `files.safety-net` (9) y la limpieza de comentarios de integraciones (10) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. El 9 y el 10 ya están separados de los borrados y del aviso. |
 | `idempotency.cleanup` (8) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia y reactivación automática. No admite desactivación indefinida | Sí | JP3 |
 | `whatsapp.flow-session-cleanup` (14) | Diaria | Frecuencia, días, hora y zona | Hasta 7 días, con advertencia por datos sensibles acumulados y reactivación automática. No admite desactivación indefinida | Sí | JP3 y el arreglo inmediato que protege respuestas recibidas a tiempo. |
 | `whatsapp.template-sync` (15) | Diaria | Frecuencia, días, hora y zona | Desactivado sin fecha y reactivación | Sí | JP3. La desactivación, cuando todas las copias recuperan altas y bajas por RabbitMQ con la tarea apagada. «Ejecutar ahora», con la reserva común de JP4. |
 | `whatsapp.message-retention` (16) | Diaria, 03:45 UTC | Hora y zona | Hasta 7 días, con reactivación automática. No admite desactivación indefinida. | Sí, con confirmación | JP3, protección de pendientes y lectura de la pausa por todas las versiones activas. |
 | `forms.document-retention` (17) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el reparto por organización del job 17. |
-| `assistant.retention` (19) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3 y el borrado de archivos liberados por RabbitMQ en todas las copias. |
+| `assistant.retention` (19) | Diaria | Hora y zona | Desactivación con advertencia y reactivación | Sí | JP3. El borrado de archivos liberados ya va por RabbitMQ. |
 | `assistant.snapshot-retention` (20) | Cada hora | Intervalo de 1 a 24 horas enteras, minuto y zona | Desactivación con advertencia y reactivación | Sí | JP3, corrección de permisos, vigencia al leer y verificación del procesamiento por lotes. |
 
 **Para toda tarea configurable.**

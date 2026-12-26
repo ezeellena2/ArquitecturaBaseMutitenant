@@ -5,7 +5,6 @@ using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
-using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -18,7 +17,6 @@ using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity.Deletion;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
@@ -26,7 +24,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Legal;
@@ -248,21 +245,22 @@ public sealed partial class AccountDeletionTests
     }
 
     /// <summary>
-    /// Las retenciones se recorren en páginas de cien hasta terminarlas. El tope de cuentas por corrida no las corta, y uno más
-    /// grande que la página tampoco las frena.
+    /// La baja deja un solo aviso para la fecha en que termina la retención, sean cuantas sean las copias, y ese aviso las recorre en páginas
+    /// de cien hasta terminarlas.
     /// </summary>
     [Theory]
-    [InlineData(100, 100)]
-    [InlineData(101, 100)]
-    [InlineData(101, 101)]
-    [InlineData(101, 10_000)]
-    public async Task Each_worker_run_replaces_every_expired_copy_whatever_the_account_batch_size(int copies, int batchSize)
+    [InlineData(100)]
+    [InlineData(101)]
+    public async Task One_notice_replaces_every_expired_copy_of_the_person(int copies)
     {
-        await using var setup = await SharedDeletionSetup.CreateAsync(factory,
-            services => services.AddSingleton(Options.Create(new AccountDeletionOptions { BatchSize = batchSize })),
-            new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
+        await using var setup = await SharedDeletionSetup.CreateAsync(factory, new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
         await setup.AddDealsAsync(copies);
         await setup.DeleteAsync();
+        var untilUtc = setup.Clock.GetUtcNow().UtcDateTime.AddDays(1);
+        var notice = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+            row => row.SubjectId == setup.Journey.PersonalId, Ct)).Message;
+        Assert.Equal(AccountDeletionStage.RetainedCopies, notice.Stage);
+        Assert.InRange(notice.DueUtc, untilUtc, untilUtc.AddSeconds(1));
         setup.Clock.Advance(TimeSpan.FromDays(1));
 
         await setup.RunWorkerAsync();
@@ -273,11 +271,32 @@ public sealed partial class AccountDeletionTests
     }
 
     /// <summary>
-    /// Una copia que no se puede reemplazar se deshace sola: las demás siguen, también las de la página que viene, y ella se
-    /// intenta una vez por corrida.
+    /// Una persona puede tener miles de copias, por ejemplo una por mensaje: la baja mira sus plazos una vez, y no de a una, que no entraría en
+    /// el plazo del aviso.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_copies_of_a_person_never_multiply_the_queries_of_their_deletion(bool retained)
+    {
+        var sql = new QueryCounter();
+        await using var setup = await SharedDeletionSetup.CreateAsync(factory,
+            services => services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sql)),
+            retained ? [new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(10))] : []);
+        await setup.AddDealsAsync(1);
+        var one = await setup.CountParticipantQueriesAsync(sql);
+        await setup.AddDealsAsync(20);
+
+        Assert.Equal(one, await setup.CountParticipantQueriesAsync(sql));
+        Assert.Equal(retained ? 21 : 0, (await setup.RetentionsAsync()).Count);
+    }
+
+    /// <summary>
+    /// Las copias que no se pueden reemplazar se deshacen solas: las demás siguen, también las de la página que viene. Ellas esperan juntas su
+    /// próximo intento, con un solo aviso, y uno repetido no lo adelanta ni deja otro.
     /// </summary>
     [Fact]
-    public async Task A_copy_that_reverts_is_tried_once_per_run_and_never_stops_the_others()
+    public async Task A_copy_that_reverts_waits_for_its_next_attempt_and_never_stops_the_others()
     {
         var failing = new FailingCopies();
         await using var setup = await SharedDeletionSetup.CreateAsync(factory, services =>
@@ -289,23 +308,32 @@ public sealed partial class AccountDeletionTests
         await setup.AddDealsAsync(101);
         await setup.DeleteAsync();
         setup.Clock.Advance(TimeSpan.FromDays(1));
-        failing.EntityId = (await setup.RetentionsAsync())[0].EntityId;
+        failing.EntityIds = [.. (await setup.RetentionsAsync()).Take(2).Select(row => row.EntityId)];
+        var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
+        var notice = new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc);
 
-        await setup.RunWorkerAsync();
+        for (var delivery = 0; delivery < 2; delivery++) Assert.True((await DueDeletions.ConsumeAsync(setup.Factory.Services, notice, Ct)).IsSuccess);
 
-        Assert.Equal(1, failing.Attempts);
-        Assert.Equal(failing.EntityId, Assert.Single(await setup.RetentionsAsync(), row => row.CopyReplacedAtUtc is null).EntityId);
-        Assert.False((await setup.StoredDealAsync(failing.EntityId)).ConsumerCopyDeleted);
-        failing.EntityId = Guid.Empty;
-        await setup.RunWorkerAsync();
+        Assert.Equal(2, failing.Attempts);
+        var next = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+            row => row.SubjectId == setup.Journey.PersonalId && row.DueUtc > nowUtc.AddMinutes(1), Ct)).Message;
+        Assert.InRange(next.DueUtc, nowUtc.AddHours(1), nowUtc.AddHours(1).AddSeconds(1));
+        var pending = (await setup.RetentionsAsync()).Where(row => row.CopyReplacedAtUtc is null).ToArray();
+        Assert.Equal(failing.EntityIds.Order(), pending.Select(row => row.EntityId).Order());
+        Assert.All(pending, row => Assert.Equal(next.DueUtc, row.RetryAtUtc));
+        foreach (var id in failing.EntityIds) Assert.False((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
+        failing.EntityIds = [];
+        setup.Clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Assert.True((await DueDeletions.ConsumeAsync(setup.Factory.Services, next, Ct)).IsSuccess);
         Assert.All(await setup.RetentionsAsync(), row => Assert.NotNull(row.CopyReplacedAtUtc));
     }
 
     /// <summary>
-    /// El reclamo de cuentas y las retenciones son dos trabajos: que uno falle no deja al otro sin correr, y la corrida figura fallida.
+    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla no se da por
+    /// hecho, y la cola lo repite.
     /// </summary>
     [Fact]
-    public async Task A_claim_that_fails_does_not_stop_the_expired_retentions_and_leaves_the_run_failed()
+    public async Task A_claim_that_fails_is_left_to_the_queue_and_does_not_stop_the_expired_retentions()
     {
         await using var setup = await SharedDeletionSetup.CreateAsync(factory,
             new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
@@ -318,8 +346,13 @@ public sealed partial class AccountDeletionTests
             services.AddScoped(_ => DispatchProxy.Create<IAccountDeletionRepository, BrokenClaims>());
         }));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ActivatorUtilities.CreateInstance<AccountDeletionJob>(broken.Services).RunAsync(Ct));
+        var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
+        var userId = setup.Journey.Account.UserId;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.Account, userId, nowUtc), Ct));
+        Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc), Ct)).IsSuccess);
 
         Assert.True((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
         Assert.Equal(setup.Clock.GetUtcNow().UtcDateTime, Assert.Single(await setup.RetentionsAsync()).CopyReplacedAtUtc);
@@ -415,7 +448,7 @@ public sealed partial class AccountDeletionTests
 
     private sealed class FailingCopies
     {
-        internal Guid EntityId { get; set; }
+        internal HashSet<Guid> EntityIds { get; set; } = [];
         internal int Attempts { get; set; }
     }
 
@@ -423,7 +456,7 @@ public sealed partial class AccountDeletionTests
     {
         public Task ReplaceAsync(string entityTypeKey, Guid entityId, Guid consumerTenantId, Guid businessTenantId, CancellationToken cancellationToken)
         {
-            if (entityId != failing.EntityId) return real.ReplaceAsync(entityTypeKey, entityId, consumerTenantId, businessTenantId, cancellationToken);
+            if (!failing.EntityIds.Contains(entityId)) return real.ReplaceAsync(entityTypeKey, entityId, consumerTenantId, businessTenantId, cancellationToken);
             failing.Attempts++;
             throw new InvalidOperationException("Simulated copy failure.");
         }
@@ -455,8 +488,7 @@ public sealed partial class AccountDeletionTests
             {
                 ConfigureServices = services =>
                 {
-                    services.RemoveAll<TimeProvider>();
-                    services.AddSingleton<TimeProvider>(clock);
+                    DueDeletions.UseClock(services, clock);
                     foreach (var policy in policies) services.AddSingleton<IRetainedOnConsumerDeletion>(policy);
                     configure(services);
                 },
@@ -546,7 +578,7 @@ public sealed partial class AccountDeletionTests
             await AssertClosedAsync();
         }
 
-        internal Task RunWorkerAsync() => ActivatorUtilities.CreateInstance<AccountDeletionJob>(engagement.Services).RunAsync(Ct);
+        internal Task RunWorkerAsync() => DueDeletions.RunAsync(engagement.Services, Ct);
 
         internal async Task RepeatParticipantAsync()
         {
@@ -563,6 +595,26 @@ public sealed partial class AccountDeletionTests
                 await participant.ExecuteAsync(context, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        /// <summary>Cuántas consultas hace el participante, sin contar el guardado.</summary>
+        internal async Task<int> CountParticipantQueriesAsync(QueryCounter sql)
+        {
+            await using var scope = engagement.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(journey.PersonalId);
+            var participant = Assert.Single(services.GetServices<IAccountDeletionParticipant>().OfType<EngagementDeletionParticipant>());
+            var queries = 0;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                sql.Target = services.GetRequiredService<ApplicationDbContext>();
+                sql.Reset();
+                await participant.ExecuteAsync(new AccountDeletionContext(journey.Account.UserId, clock.GetUtcNow().UtcDateTime, journey.PersonalId,
+                    TenantKind.Personal), ct);
+                queries = sql.Commands;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+            return queries;
         }
 
         internal async Task ProcessRetentionAsync(ConsumerDataRetentionRow work)

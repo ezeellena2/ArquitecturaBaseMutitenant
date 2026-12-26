@@ -19,6 +19,7 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
     public const string ExecuteTurnIdentity = "assistant.execute-turn";
     public const string TranscribeAudioIdentity = "assistant.transcribe-audio";
     public const string RecheckBudgetAlertsIdentity = "assistant.recheck-budget-alerts";
+    public const string DeleteReleasedFilesIdentity = "assistant.delete-released-files";
 
     public IEnumerable<QueuedMessageDefinition> Messages
     {
@@ -46,6 +47,17 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 requiresKeyRing: true,
                 runsAsPlatform: true,
                 fairness: QueuedMessageFairness.Bounded("Una señal por cambio que puede darle destinatario a un aviso, y una por aviso: hasta cuatro por organización y mes.")) with
+            { OnInterruption = QueuedMessageInterruption.Retry };
+            // Espera al almacén, como el borrado del núcleo: va en su cola. Borrar un archivo es repetible y no usa las claves. Agotados los
+            // reintentos, lo pide otra vez la limpieza diaria.
+            yield return QueuedMessageDefinition.For<DeleteReleasedAssistantFiles>(
+                DeleteReleasedFilesIdentity,
+                QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+                requiresKeyRing: false,
+                runsAsPlatform: false,
+                queue: CoreQueueNames.Files,
+                executionTimeout: TimeSpan.FromMinutes(2),
+                fairness: QueuedMessageFairness.Bounded("Una por conversación o adjunto con archivos que borra una persona, una por baja de cuenta y una por organización en cada vuelta de la limpieza diaria. Cada una borra hasta cien y, si queda más, deja otra: las que llegan juntas no repiten nada.")) with
             { OnInterruption = QueuedMessageInterruption.Retry };
         }
     }

@@ -62,10 +62,19 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         // lote por cada lote de todas las organizaciones: con muchas, no llegaba a borrar lo que entra en un día.
         var progress = new Progress();
         await DrainAsync(clock, [MessagesLane(progress), .. Drains.Select(drain => DrainLane(drain, progress))], progress, ct);
-        await DrainAsync(clock, [.. dueOrganizations.Select(id => OrganizationLane(id, progress))], progress, ct);
         LogPartial(progress);
-        if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
+        var cleared = progress.Cleared + await PurgeOrganizationsAsync(dueOrganizations, clock, ct);
+        if (cleared != 0) LogCleared(logger, cleared);
         discoveryFailure?.Throw();
+        return cleared;
+    }
+
+    /// <summary>Los chats de esas organizaciones, un lote de cada una por vuelta, hasta que no queda nada vencido o se gasta el presupuesto.</summary>
+    internal async Task<int> PurgeOrganizationsAsync(IReadOnlyList<Guid> organizationIds, TimeProvider clock, CancellationToken ct)
+    {
+        var progress = new Progress();
+        await DrainAsync(clock, [.. organizationIds.Select(id => OrganizationLane(id, progress))], progress, ct);
+        LogPartial(progress);
         return progress.Cleared;
     }
 
@@ -171,16 +180,6 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception);
             return false;
         }
-    }
-
-    /// <summary>Los chats de la organización del scope, lote por lote hasta que no queda nada vencido o se gasta el presupuesto.</summary>
-    internal async Task<int> PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
-    {
-        var progress = new Progress();
-        var prefills = new WhatsAppPrefillProgress();
-        await DrainAsync(services.GetRequiredService<TimeProvider>(), [token => OrganizationBatchAsync(services, progress, prefills, token)], progress, ct);
-        LogPartial(progress);
-        return progress.Cleared;
     }
 
     private CleanupLane OrganizationLane(Guid organizationId, Progress progress)

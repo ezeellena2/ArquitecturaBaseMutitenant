@@ -20,9 +20,9 @@ public sealed class WhatsAppTemplateStateTests
         Assert.Equal(("902", WhatsAppTemplateStatus.Pending, WhatsAppTemplateCategory.Marketing),
             (discovered.MetaTemplateId, discovered.Status, discovered.Category));
 
-        discovered.MarkPendingDeletion(Now.AddMinutes(3));
+        // Esa marca solo la dejaba la versión anterior: lo que llega de Meta no la saca.
+        typeof(WhatsAppTemplateState).GetProperty(nameof(WhatsAppTemplateState.PendingDeletion))!.SetValue(discovered, true);
         discovered.Apply("902", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null, Now.AddMinutes(4));
-        Assert.True(discovered.IsUnowned);
         Assert.True(discovered.PendingDeletion);
     }
 

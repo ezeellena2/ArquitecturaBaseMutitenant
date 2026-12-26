@@ -1,0 +1,40 @@
+name: Roturas temporales
+
+# Rama temporal del punto 7: rompe cada regla nueva a propósito y comprueba que falle su prueba. No se integra.
+on:
+  push:
+    branches: ['borrador/roturas-**']
+
+permissions:
+  contents: read
+
+jobs:
+  romper:
+    name: Romper cada regla y mirar qué falla
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Configurar Docker
+        run: |
+          echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+      - name: Compilar
+        run: |
+          for p in Domain.UnitTests Application.UnitTests ArchitectureTests Api.IntegrationTests; do
+            dotnet build "tests/ArquitecturaBaseMultitenant.$p/ArquitecturaBaseMultitenant.$p.csproj" --configuration Release -p:RunAnalyzers=false -p:OpenApiGenerateDocuments=false
+          done
+      - name: Romper
+        run: bash roturas.sh
+      - name: Guardar las salidas
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: roturas
+          path: salida
+          retention-days: 3

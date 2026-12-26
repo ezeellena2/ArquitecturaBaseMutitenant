@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 
+/// <summary>Los documentos que llegan para cargar un formulario: guardarlos, tomarlos para trabajar y reconocer uno repetido.</summary>
 internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantContext tenant, IFormDocumentRetentionPolicy policy, TimeProvider clock)
     : IFormDocumentRepository
 {

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -12,8 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 /// <summary>Proyecta los números de la organización del claim y el de Plataforma; el contador sale del mes en la zona de cada número.</summary>
-internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenantContext tenant, ITimeZoneService zones, TimeProvider clock)
-    : IWhatsAppChannelReader
+internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenantContext tenant, ITimeZoneService zones, IFeatureCatalog features,
+    TimeProvider clock) : IWhatsAppChannelReader
 {
     public async Task<PagedResult<WhatsAppNumberResponse>> ListOrganizationAsync(WhatsAppNumberListRequest request, DateTime nowUtc,
         CancellationToken ct)
@@ -171,9 +172,15 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         var pending = context.Set<WhatsAppTemplateState>().AsNoTracking()
             .Where(state => state.OperationId != null || state.PendingDeletion || state.Status == WhatsAppTemplateStatus.Pending)
             .Select(state => state.WabaId);
+        // Con WhatsApp apagado la pasada no hace nada por la organización: entrar todos los días solo dejaría una advertencia.
+        var attended = context.Tenants.AsNoTracking()
+            .WithModule(context, features.All.Single(module => module.Key == WhatsAppFeature.Key), clock.GetUtcNow().UtcDateTime)
+            .Select(organization => organization.Id);
+        var anyway = global::ArquitecturaBaseMultitenant.Domain.Mutante.Es("y7");
         // La de Plataforma es una sola y va siempre: sus plantillas del sistema también se crean a mano en Meta.
-        return Accounts(await UsableFirst(Active().Where(value => value.OrganizationId == null || pending.Contains(value.WabaId)
-                || (value.OrganizationId != null && missing.Contains(value.OrganizationId.Value))))
+        return Accounts(await UsableFirst(Active().Where(value => value.OrganizationId == null
+                || ((anyway || attended.Contains(value.OrganizationId.Value))
+                    && (pending.Contains(value.WabaId) || missing.Contains(value.OrganizationId.Value)))))
             .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken) { OrganizationId = value.OrganizationId }).ToArrayAsync(ct));
     }
 

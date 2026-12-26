@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7 cerrado. Al 26/12/2026 le faltan el 2, el 4, el 10, el 12 y el 19 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| El punto 7 cerrado. Al 26/12/2026 le falta el 12 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -114,7 +114,7 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 
 ## Entrega 2 · Cambiar 7, 8 y 14
 
-**Antes de programarla,** decir en un solo lugar qué publica cada contrato. El de la [etapa 10](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) describe las mismas rutas que K2. Falta también el identificador de la limpieza de comentarios (el 10).
+**Antes de programarla,** decir en un solo lugar qué publica cada contrato. El de la [etapa 10](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) describe las mismas rutas que K2. La limpieza de comentarios (el 10) es `integrations.feedback-retention`.
 
 **Dos publicaciones, en este orden.** B8 trae todo lo que hay que saber leer, y nadie lo escribe todavía. Recién cuando todas las copias tienen B8 entra lo demás ([0060](../../../decisions/0060-dos-versiones-conviven.md)). En local alcanza con dos PR seguidos.
 
@@ -141,7 +141,7 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 - §5: «El horario puede salir de lo guardado, en la zona elegida. El catálogo repone el del código solo si no hay nada guardado»;
 - §7: «Cambiar un horario y correr un trabajo se hacen desde Trabajos, con su permiso, segundo factor, motivo y evento. `/ops/hangfire` sigue de solo lectura».
 
-**Los demás, de a uno (B12).** Cada trabajo se habilita con su ficha cumplida: su fila de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea), sus modos, su advertencia y su prueba. El 9 y el 10, separados. El 15, con altas y bajas que se recuperan solas. El 16, con pausa de hasta siete días. El 17 ya tiene la capacidad medida (`CleanupCapacityTests`); el 19, no. El 20, con intervalo de 1 a 24 horas, que no entra en un cron y pide su propio cálculo. Los plazos y sus simuladores son de Configuración y tienen un solo dueño.
+**Los demás, de a uno (B12).** Cada trabajo se habilita con su ficha cumplida: su fila de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea), sus modos, su advertencia y su prueba. El 9 y el 10 ya están separados. El 15, con altas y bajas que se recuperan solas. El 16, con pausa de hasta siete días. El 17 y el 19 ya tienen la capacidad medida (`CleanupCapacityTests`). El 20, con intervalo de 1 a 24 horas, que no entra en un cron y pide su propio cálculo. Los plazos y sus simuladores son de Configuración y tienen un solo dueño.
 
 ### Horarios desde Plataforma
 
@@ -210,7 +210,7 @@ Revisar cada responsabilidad por separado según [trabajos de fondo](../../../ru
 | Un evento fija un vencimiento o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir | Ejecutar una baja al terminar su gracia |
 | El calendario exige mantenimiento por lotes o una conciliación indispensable | Mantener Hangfire con exclusión entre copias y justificar la frecuencia | Limpiar cada día los envíos terminados |
 
-Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 17 por reloj: 12 una vez por día, el 20 y los del 2 y el 4 cada hora, el 19 cada 15 minutos y el 12 cada 5.
+Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 15 por reloj: 13 una vez por día, el 20 una vez por hora y el 12 cada 5 minutos. El 2, el 4, el 11, el 13 y el 18 ya salen por RabbitMQ.
 
 ### Jobs
 

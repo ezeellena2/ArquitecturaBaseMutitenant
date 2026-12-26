@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Legal;
@@ -7,15 +9,42 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
 /// <summary>
-/// Decide a qué organizaciones entra la baja, ejecuta la limpieza de cada una y luego purga credenciales y cierra la cuenta. Los
-/// estados cacheados cambian con las generaciones que avanza cada commit (ADR 0052).
+/// Toma la cuenta, decide a qué organizaciones entra la baja, ejecuta la limpieza de cada una y luego purga credenciales y cierra la
+/// cuenta. Los estados cacheados cambian con las generaciones que avanza cada commit (ADR 0052).
 /// </summary>
 internal sealed class AccountDeletionProcessor(IAccountDeletionRepository repository, IAccountDeletionTenantReader tenants,
     IUserRepository users, ILoginMethodRepository methods, ILoginMethodReader loginMethods,
-    IEnumerable<IAccountDeletionParticipant> participants, AccountDeletionNotifier notifier)
+    IEnumerable<IAccountDeletionParticipant> participants, AccountDeletionNotifier notifier, IMessageQueue queue)
 {
     /// <summary>Lo que dura la reserva desde el reclamo y desde cada paso que la renueva.</summary>
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(15);
+
+    /// <summary>Lo que se espera para volver a intentar lo que falló: no se abandona, y tampoco se insiste cada medio minuto.</summary>
+    internal static readonly TimeSpan FailureWait = TimeSpan.FromHours(1);
+
+    /// <summary>Lo menos que le queda a un paso que empieza. Es más que lo que dura un aviso: nadie toma la cuenta mientras corre.</summary>
+    private static readonly TimeSpan StepMargin = TimeSpan.FromMinutes(10);
+
+    /// <summary>Lo que se espera a quien está escribiendo en la cuenta.</summary>
+    private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
+
+    internal async Task<AccountDeletionClaim?> ClaimAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
+    {
+        var claim = new AccountDeletionClaim(userId, Guid.CreateVersion7());
+        var notice = NoticeAt(userId, nowUtc + LeaseDuration);
+        if (await repository.ClaimAsync(userId, claim.LeaseId, nowUtc, notice.DueUtc, ct))
+        {
+            await SendAsync(notice, nowUtc, ct);
+            return claim;
+        }
+
+        // Le toca ahora, pero alguien está escribiendo en la cuenta: vuelve enseguida. Si le toca más tarde, ese aviso ya está.
+        if (await repository.IsDueAsync(userId, nowUtc, ct)) await SendAsync(NoticeAt(userId, nowUtc + BusyWait), nowUtc, ct);
+        return null;
+    }
+
+    internal Task PostponeAsync(AccountDeletionClaim claim, DateTime nowUtc, CancellationToken ct) =>
+        MoveLeaseAsync(claim.UserId, claim.LeaseId, nowUtc, FailureWait, FailureWait, ct);
 
     /// <summary>
     /// Lo que solo puede dejar un miembro queda cubierto por su membresía: en una organización esa fila se conserva al quitarlo.
@@ -55,9 +84,24 @@ internal sealed class AccountDeletionProcessor(IAccountDeletionRepository reposi
     }
 
     // Se renueva con lo que confirma cada paso: una baja larga no la pierde mientras avanza, y si el proceso se corta, vence.
-    private async Task<bool> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, CancellationToken ct)
+    private Task<bool> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, CancellationToken ct) =>
+        MoveLeaseAsync(userId, leaseId, nowUtc, StepMargin, LeaseDuration, ct);
+
+    /// <summary>
+    /// La reserva y el aviso de su vencimiento van siempre juntos: si la copia se corta o la baja falla, ese aviso la retoma, y cualquier otro
+    /// la encuentra tomada y termina. Así hay un solo intento en camino por cuenta, aunque los avisos se repitan.
+    /// </summary>
+    private async Task<bool> MoveLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, TimeSpan margin, TimeSpan duration, CancellationToken ct)
     {
         await methods.LockUserAsync(userId, ct);
-        return await repository.RenewLeaseAsync(userId, leaseId, nowUtc, nowUtc + LeaseDuration, ct);
+        var notice = NoticeAt(userId, nowUtc + duration);
+        var lease = await repository.RenewLeaseAsync(userId, leaseId, nowUtc, nowUtc + margin, notice.DueUtc, ct);
+        if (lease == AccountDeletionLease.Moved) await SendAsync(notice, nowUtc, ct);
+        return lease != AccountDeletionLease.Lost;
     }
+
+    private Task SendAsync(ProcessAccountDeletion notice, DateTime nowUtc, CancellationToken ct) => queue.SendAtAsync(notice, notice.DueUtc, nowUtc, ct);
+
+    private static ProcessAccountDeletion NoticeAt(Guid userId, DateTime dueUtc) =>
+        ProcessAccountDeletion.At(AccountDeletionStage.Account, userId, dueUtc);
 }

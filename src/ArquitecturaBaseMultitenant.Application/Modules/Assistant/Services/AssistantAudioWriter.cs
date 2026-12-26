@@ -14,8 +14,10 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>La grabación guardada, y si este pedido la guardó o ya estaba.</summary>
 internal sealed record AssistantAudioSaved(AssistantAudio Audio, bool Retained);
 
+/// <summary>La vida de una grabación: guardarla con su cobro reservado, transcribirla una sola vez, nombrarla en una consulta y sacarla.</summary>
 internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, IStoredFileReader files, StoredFileWriter stored,
     AssistantSnapshotPrivacyGuard privacy, AssistantLimitGuard limits, AssistantUsageWriter usage,
     IMessageQueue queue, TimeProvider clock, IOptions<AssistantOptions> options)
@@ -89,9 +91,15 @@ internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, ISto
         return Result.Success();
     }
 
-    internal async Task RemoveAsync(AssistantAudio audioRow, CancellationToken ct, bool alreadySettled = false)
+    /// <summary>Saca juntas las de una conversación, o todas las de la cuenta. No cierra ningún cobro.</summary>
+    internal async Task RemoveOwnedAsync(Guid owner, Guid? conversationId, CancellationToken ct)
     {
-        if (!alreadySettled && audioRow.State == AssistantAudioState.Pending)
+        if (await audio.RemoveOwnedAsync(owner, conversationId, ct) is { Count: > 0 } removed && !global::ArquitecturaBaseMultitenant.Domain.Mutante.Es("y6")) await stored.ReleaseAsync(removed, ct);
+    }
+
+    internal async Task RemoveAsync(AssistantAudio audioRow, CancellationToken ct)
+    {
+        if (audioRow.State == AssistantAudioState.Pending)
         {
             var complete = await usage.CompleteAsync(Binding(audioRow), audioRow.Id, ct);
             if (complete.IsFailure) throw new InvalidOperationException("An admitted audio could not be closed.");

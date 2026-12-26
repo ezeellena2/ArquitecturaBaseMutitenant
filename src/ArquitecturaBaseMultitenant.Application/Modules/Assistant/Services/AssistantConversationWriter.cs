@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Lo que deja guardado un pedido: la referencia para repetirlo, la respuesta y, si se creó recién, su fila.</summary>
 internal sealed record AssistantDurableWrite(IdempotentReference Reference, AssistantDurableSnapshot Snapshot, IVersioned? Row)
 {
     internal AssistantDurableSnapshot AfterSave() => Row is null ? Snapshot : Snapshot with
@@ -19,9 +20,13 @@ internal sealed record AssistantDurableWrite(IdempotentReference Reference, Assi
     };
 }
 
+/// <summary>
+/// Los cambios que una persona hace en sus conversaciones: crearlas, hacer una consulta rápida, cambiarles el nombre, guardarlas, opinar y
+/// borrarlas. Cada uno va con el lock de la conversación, y repetir el pedido devuelve lo mismo.
+/// </summary>
 internal sealed class AssistantConversationWriter(AssistantConversationWriteGuard scope, IAssistantConversationRepository repository,
     IPlatformAssistantConversationRepository platform, IAssistantDurableRepository durable, AssistantConversationPolicy policy,
-    AssistantSnapshotPrivacyGuard privacy, AssistantAudioCleanupWriter audio, TimeProvider clock)
+    AssistantSnapshotPrivacyGuard privacy, AssistantConversationRemover remover, AssistantFileReleaseIssuer releases, TimeProvider clock)
 {
     internal async Task<Result<AssistantDurableWrite>> CreateAsync(CancellationToken ct)
     {
@@ -117,12 +122,7 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
         if (allowed.IsFailure) return allowed;
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, version);
-        await durable.StageFileCleanupAsync(Owner, Access, id, clock.GetUtcNow().UtcDateTime, ct);
-        await durable.RemoveContentAsync(Owner, Access, id, ct);
-        if (Access == Access.Business) await audio.RemoveConversationAsync(Owner, id, ct);
-        // Global technical work survives this cascade long enough to settle accounting.
-        if (row is PlatformAssistantConversation global) platform.Remove(global);
-        else repository.Remove((AssistantConversation)row);
+        if (await remover.RemoveAsync(row, Access, ct) && !global::ArquitecturaBaseMultitenant.Domain.Mutante.Es("y8")) await releases.RequestAsync(ct);
         return Result.Success();
     }
 

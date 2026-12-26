@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
@@ -24,6 +26,9 @@ internal static class LegalRegistration
         services.AddScoped<AccountDeletionCanceller>();
         services.AddScoped<AccountDeletionSessionRestorer>();
         services.AddScoped<IAccountDeletionProcessingService, AccountDeletionProcessingService>();
+        services.AddScoped<IAccountDeletionTriggerService, AccountDeletionTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<ProcessAccountDeletion>>(provider => provider.GetRequiredService<IAccountDeletionTriggerService>());
+        services.AddSingleton<IQueuedMessageContributor, LegalQueuedMessageContributor>();
         services.AddScoped<AccountDeletionProcessor>();
         services.AddScoped<AccountDeletionCancelIssuer>();
         return services;

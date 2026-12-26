@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Files;
 
+/// <summary>Borra del almacén los archivos que ya nadie usa, de a lotes, y vuelve a pedir los que quedaron sin borrar.</summary>
 internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader reader, IStoredFileRepository repository, IFileStore files,
     IUnitOfWork unitOfWork, IMessageQueue queue, ITenantContext tenant, TimeProvider clock, ILogger<StoredFileCleanupService> logger)
     : IStoredFileCleanupService

@@ -368,7 +368,7 @@
   "Modules.Forms.PlatformFormTemplatesTests": 11,
   "Modules.Forms.PublishedRereadVersionMigrationTests": 1,
   "Modules.Forms.QueryIndexPlanTests": 18,
-  "Modules.Integrations.IntegrationCredentialExpiryJobTests": 1,
+  "Modules.Integrations.IntegrationCredentialExpiryNoticeTests": 1,
   "Modules.Integrations.IntegrationFeedbackTests": 3,
   "Modules.Integrations.IntegrationListQueryCountTests": 8,
   "Modules.Integrations.McpActionInvokerTests": 0,

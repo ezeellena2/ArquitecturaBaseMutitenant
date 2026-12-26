@@ -178,7 +178,7 @@ public sealed class AssistantDurableTransportTests(ApiFactory factory)
             return row;
         }
         public Task RemoveContentAsync(Guid owner, Access access, Guid conversation, CancellationToken ct) => Inner.RemoveContentAsync(owner, access, conversation, ct);
-        public Task StageFileCleanupAsync(Guid owner, Access access, Guid conversation, DateTime nowUtc, CancellationToken ct) => Inner.StageFileCleanupAsync(owner, access, conversation, nowUtc, ct);
+        public Task<bool> StageFileCleanupAsync(Guid owner, Access access, Guid conversation, DateTime nowUtc, CancellationToken ct) => Inner.StageFileCleanupAsync(owner, access, conversation, nowUtc, ct);
     }
 
     private sealed record FaultStore(IIdempotencyStore Inner, TransportFault Fault) : IIdempotencyStore

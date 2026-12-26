@@ -24,7 +24,7 @@ Aplicar el [contrato de la spec](spec.md#contrato-) y el [contrato común](../..
 
 | ID | Responsable | Trabajo y prueba de aceptación | Estado |
 |---|---|---|---|
-| K0 | Contrato | Verificar KAN-477, KAN-784, ADR y K0 del motor, K1 del módulo quitable, H01/H07, permisos de empresa y modalidad de P2. Revisar que los ejemplos comerciales no definan lógica fija del producto. | Pendiente |
+| K0 | Contrato | Verificar KAN-477, KAN-784, ADR y K0 del motor, K1 del módulo quitable, H01, permisos de empresa y modalidad de P2. Revisar que los ejemplos comerciales no definan lógica fija del producto. | Pendiente |
 | K1 | Contrato y diseño | Separar descubrir, autorizar, consultar y publicar. Contrastar con los controles independientes de la spec y McpCapabilityCatalogTests. Probar el mismo identificador en dos empresas, omisión de filtro y cursor revocado. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Conexión | Back y front B1/F1 | En Modules/ExternalDatabases por capa y pantalla EnlaceBDMCP implementar asistentes de instalación, sonda, rotación y baja. Probar permiso excesivo, identidad distinta, 409 con borrador, pérdida de túnel y recuperación sin fuga. | Pendiente |
 | Permisos | Back y front B2/F2 | En catálogo y PermisosBDMCP probar selección amplia y granular, destino, esquema cambiado, empresa sin partición, columna excluida y permiso directo ausente. | Pendiente |

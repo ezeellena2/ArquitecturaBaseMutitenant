@@ -22,7 +22,7 @@ flowchart TD
 3. Cuando llega la hora, una copia intenta tomar el bloqueo de PostgreSQL para ese identificador. Si la anterior todavía trabaja, se saltea esa vuelta. Dos trabajos distintos sí pueden correr a la vez.
 4. `ScheduledJobDispatcher` abre un ámbito para ejecutar el trabajo. Si pierde la sesión del bloqueo, cancela la ejecución. Los trabajos que recorren organizaciones usan `TenantJobRunner` para entrar a cada una por separado.
 
-Un horario marca cuándo toca revisar el estado. Por ejemplo, una invitación puede haber vencido aunque todavía no haya pasado el proceso que la marca como vencida. Probá el acceso por separado.
+Un horario marca cuándo toca revisar el estado. Por ejemplo, una conversación del Asistente puede haber vencido aunque todavía no haya pasado la limpieza que la borra. Probá por separado que ya no aparezca en la lista.
 
 ## 2. Leer el tablero
 
