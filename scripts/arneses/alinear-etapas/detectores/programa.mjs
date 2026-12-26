@@ -43,7 +43,7 @@ export async function contrastar(ctx, fases, prefijo = 'etapa-', indice = PLAN) 
 }
 
 export async function detectar(ctx, leerFront) {
-  const fases = programa.filter(f=>f.plan && f.spec && f.id!=='E26');
+  const fases = programa.filter(f=>f.plan && f.spec);
   const errores = await contrastar(ctx,fases);
   errores.push(...await revisarCatalogos(ctx,leerFront));
   for (const archivo of ctx.archivos.archivos) {

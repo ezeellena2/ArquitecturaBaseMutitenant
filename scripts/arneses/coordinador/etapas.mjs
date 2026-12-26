@@ -167,7 +167,8 @@ soporte('S5','Clasificación','S1',pendiente,[815]);
 
 const fiscal = pasos('E26 e integraciones');
 fiscal('E26-K1','Contrato y plan de carpetas','INTEGRAL',verificada);
-fiscal('E26','Carpetas de formularios y catálogos','E26-K1',curso,[785],'26-carpetas','26-carpetas');
+// Cerró con su plan retirado: por eso no declara plan ni spec. Lo vigente está en docs/features/formularios-carpetas.md.
+fiscal('E26','Carpetas de formularios y catálogos','E26-K1',verificada,[785]);
 fiscal('191','Selección previa de catálogo','E10 MS',pendiente,[793]);
 fiscal('253','Selección por inicial en WhatsApp','191',pendiente,[794]);
 // Soporte ya no termina en S7: ARCA espera a todas sus ramas.

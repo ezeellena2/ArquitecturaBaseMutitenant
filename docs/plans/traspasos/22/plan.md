@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · Comparación de código cerrada el 16/12/2026. Ocho decisiones y [34 tableros T22R aprobados en las cuatro marcas, con SQL sujeto a K0](spec.md#diseño-aprobado-del-traspaso-22). Los [12 tableros de E26](../../formularios/etapas/26-carpetas/spec.md) completan los 46 aprobados en escritorio y teléfono. Visor (324) y recuperación del envío (KAN-667) verificados. Retirar la comparación cuando las entregas incorporen las pruebas y referencias pendientes. [Hoja de ruta](../../plan-de-desarrollo.md) · [Backlog](../../../backlog.md).
+**Estado:** en curso · Comparación de código cerrada el 16/12/2026. Ocho decisiones y [34 tableros T22R aprobados en las cuatro marcas, con SQL sujeto a K0](spec.md#diseño-aprobado-del-traspaso-22). Los [12 tableros de E26](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/5e36c67a9a4e4e16ad16a3df0e1360add869bc8e/docs/design/estudio/E26-CM1/README.md) completan los 46 aprobados en escritorio y teléfono. Visor (324) y recuperación del envío (KAN-667) verificados. Retirar la comparación cuando las entregas incorporen las pruebas y referencias pendientes. [Hoja de ruta](../../plan-de-desarrollo.md) · [Backlog](../../../backlog.md).
 
 ## Alcance y orden
 
