@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · Una etapa `soporte`, después del Centro de avisos y antes de ARCA. [V3F aprobada el 17/12/2026](diseno-v3f.md) y [consultas de la decisión 327 del 19/12](diseno-v3f.md#listas-compactas). Programación sin iniciar.
+**Estado:** pendiente · Una etapa `soporte`, antes de ARCA, con el período de membresía entregado y sin esperar todo el Centro de avisos. [V3F aprobada el 17/12/2026](diseno-v3f.md) y [consultas de la decisión 327 del 19/12](diseno-v3f.md#listas-compactas). Programación sin iniciar.
 
 **Spec:** [Spec de soporte](spec.md) · [H1–H9 y pruebas cruzadas X1–X5](spec-parte-contratos-y-pruebas.md) · [Matriz por operación y auditoría](spec-parte-matriz-y-auditoria.md) · [Traspaso 21](traspaso.md) · [Revisión](revision.md).
 
@@ -19,6 +19,8 @@ Por tarea, prueba dirigida que falle primero, corrección, prueba verde y build 
 > Chat Contrato. Ejecutá K0 y después K1 de `docs/plans/soporte/plan.md`. Contrastá la spec y sus dos partes con los dos repos actuales. Anotá diferencias antes de congelar rutas. Entregá OpenAPI, cliente, ejemplos y pruebas compatibles en ambos commits e indicá sus referencias a Back y Front. No empieces B1 ni F1.
 
 ### K0 · Lo que dejaron las etapas anteriores (R) · pendiente
+
+De E10, Módulos y el Centro, lo único que frena K1 es el período de membresía. Del resto se confirma lo que ya esté entregado. Las demás filas conservan su condición.
 
 | Confirmar en código, pruebas y documentación | Condición para pasar a K1 |
 |---|---|
@@ -121,7 +123,7 @@ Con autorización y máquina libre, verificar Jira, Azure, IA y Meta de desarrol
 
 ## Relación con otras etapas
 
-**Usa de las anteriores.** [E10-H](../almacenamiento/10-almacenamiento-hibrido/plan.md), [transporte E10](../trabajos-de-fondo/10-mensajeria/plan.md), [Módulos y suscripciones](../modulos-y-suscripciones/spec.md), archivos, Asistente, WhatsApp y Centro N0–N12 según K0.
+**Usa de las anteriores.** El período de membresía y, según K0, lo ya entregado de [E10-H](../almacenamiento/10-almacenamiento-hibrido/plan.md), [transporte E10](../trabajos-de-fondo/10-mensajeria/plan.md), [Módulos y suscripciones](../modulos-y-suscripciones/spec.md), archivos, Asistente, WhatsApp y Centro N0–N12.
 
 **Deja para las siguientes.** Antes de ARCA, origen privado del Centro, entrega al proveedor recuperable y pruebas de aislamiento por período reutilizables. Mantener el recorrido en la prueba integral del bloque.
 

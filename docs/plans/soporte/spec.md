@@ -1,6 +1,6 @@
 # Soporte de la app · Especificación de producto
 
-**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Después del Centro de avisos y antes de ARCA. [Diseño aprobado y plan S1–S7](plan.md). Programación pendiente.
+**Estado:** pendiente · [D1–D5 aprobadas el 16/12/2026](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). Antes de ARCA, con el período de membresía entregado y sin esperar todo el Centro de avisos. [Diseño aprobado y plan S1–S7](plan.md). Programación pendiente.
 
 **Partes de esta spec.** [Contratos y pruebas H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) y [matriz por operación y auditoría](spec-parte-matriz-y-auditoria.md). Aplicar ambas a K0, K1 y S1–S7.
 
@@ -138,7 +138,7 @@ Verificar perfil de auditoría, licencias, descubrimiento H9, ubicación E10-H, 
 
 ## Requisitos previos
 
-[Almacenamiento](../almacenamiento/10-almacenamiento-hibrido/plan.md), [mensajería](../trabajos-de-fondo/10-mensajeria/plan.md), [Módulos y suscripciones](../modulos-y-suscripciones/spec.md), [Centro N0–N12](../notificaciones/plan-maestro.md) y Diseño. Deja a las áreas siguientes un ejemplo de extensión del Centro y entrega privada al proveedor.
+El período de membresía y Diseño. De [Almacenamiento](../almacenamiento/10-almacenamiento-hibrido/plan.md), [mensajería](../trabajos-de-fondo/10-mensajeria/plan.md), [Módulos y suscripciones](../modulos-y-suscripciones/spec.md) y el [Centro N0–N12](../notificaciones/plan-maestro.md) usa lo que ya esté entregado, sin esperar el resto. Deja a las áreas siguientes un ejemplo de extensión del Centro y entrega privada al proveedor.
 
 ## Fuera de esta etapa
 

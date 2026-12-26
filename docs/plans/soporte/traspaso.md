@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** insumo · se retira cuando las siete fases y sus pruebas estén en las fichas y el manual de Multitenant. La [revisión independiente](revision.md) identifica diferencias con el código publicado. La [spec](spec.md) incorpora las [decisiones D1–D5 aprobadas el 16/12/2026](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5).
 
-Recibido el 16/12/2026. Reemplaza el capítulo 04 del traspaso 20. Siguen vigentes las [decisiones 304 y 305](../formularios/hoja-de-ruta.md#5-decisiones-de-producto) y el [orden de la hoja de ruta](../plan-de-desarrollo.md). El [plan S1–S7](plan.md) se ejecutará después del [Centro de avisos](../notificaciones/plan-maestro.md). El usuario aprobó las 18 parejas multitenant en cuatro marcas y ambos idiomas el 16/12/2026. Las referencias SO de origen conservan su valor histórico.
+Recibido el 16/12/2026. Reemplaza el capítulo 04 del traspaso 20. Siguen vigentes las [decisiones 304 y 305](../formularios/hoja-de-ruta.md#5-decisiones-de-producto) y el [orden de la hoja de ruta](../plan-de-desarrollo.md). El [plan S1–S7](plan.md) no espera todo el [Centro de avisos](../notificaciones/plan-maestro.md), solo el período de membresía. El usuario aprobó las 18 parejas multitenant en cuatro marcas y ambos idiomas el 16/12/2026. Las referencias SO de origen conservan su valor histórico.
 
 Una persona de una organización cuenta un problema o pide una mejora. La app guarda su pedido, confirma la recepción y hace el seguimiento contra el proyecto de soporte del proveedor. El equipo trabaja en Jira. La persona ve la conversación, responde, puede sumarse al pedido de un compañero y confirma si se arregló. El pedido sobre la app es distinto de la atención de los clientes de cada organización.
 

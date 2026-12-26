@@ -33,7 +33,7 @@ La ventana de confirmación determina si se puede contestar «¿Se arregló?». 
 
 ### H3 · Período de membresía · S1–S7
 
-Consumir la autoridad de [N1](../notificaciones/etapas/n01-bandeja/spec.md) antes de K1. Resolver `MembershipPeriodId` y generación en servidor. Incluirlos en destinatarios, entregas, preferencias, autoría, seguimiento, acuses, propuestas, autorizaciones de subida y reproducción, enlaces, cursores privados y estado del front. No usar la fecha de ingreso ni pedir el período en el formulario. Mantener estable la identidad de los efectos externos ya realizados. Un reingreso no habilita duplicarlos.
+Consumir el período de membresía antes de K1. Notificaciones lo entrega aparte, antes que la bandeja de [N1](../notificaciones/etapas/n01-bandeja/spec.md). Resolver `MembershipPeriodId` y generación en servidor. Incluirlos en destinatarios, entregas, preferencias, autoría, seguimiento, acuses, propuestas, autorizaciones de subida y reproducción, enlaces, cursores privados y estado del front. No usar la fecha de ingreso ni pedir el período en el formulario. Mantener estable la identidad de los efectos externos ya realizados. Un reingreso no habilita duplicarlos.
 
 Distinguir suspensión temporal, que impide operar mientras dura, de fin de pertenencia, que cierra el período. Revalidar antes de aceptar, ejecutar, mostrar y enviar. Cerrar entregas cancelables, conservar los resultados inciertos para conciliación y descartar respuestas de la sesión anterior. Las referencias viejas no se reasignan por teléfono, correo, usuario ni miembro.
 
@@ -92,7 +92,7 @@ K1 registra ruta exacta, permisos, actor, idempotencia y cada writer habilitado 
 
 ### H9 · Descubrimiento del plan · K0
 
-En K0, tras [N0](../notificaciones/etapas/n00-cimientos/spec.md), verificar que la clave `soporte` identifica un [plan](plan.md), una [spec](spec.md) con sus dos partes y siete recorridos funcionales S1–S7. El registro común parte de S1 tras N12. Comprobar por separado el descubrimiento documental y la cobertura visual. El filtro de tableros de `alinear-etapas` limitado a FRM y WA deja fuera Soporte. Si persiste al arrancar, el responsable de K0 debe extender el detector común y probarlo antes de acreditar K0.
+En K0 verificar que la clave `soporte` identifica un [plan](plan.md), una [spec](spec.md) con sus dos partes y siete recorridos funcionales S1–S7. El registro común parte de S1 tras el período de membresía. Comprobar por separado el descubrimiento documental y la cobertura visual. El filtro de tableros de `alinear-etapas` limitado a FRM y WA deja fuera Soporte. Si persiste al arrancar, el responsable de K0 debe extender el detector común y probarlo antes de acreditar K0.
 
 **Inventario visual.** En el front cotejar los IDs y revisiones de cada `docs/design/estudio/<carpeta>/canvas.json` con los tableros y los archivos de `docs/design/recorridos/`. La etiqueta histórica de los manifiestos `soporte.md · S…` corresponde a `docs/plans/soporte/spec.md`. Resolver por clave y fase. Verificar cada pareja de escritorio y teléfono con el prefijo `M-` para celular.
 
