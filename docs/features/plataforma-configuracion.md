@@ -10,7 +10,7 @@ La configuración global del servicio: registro y altas, contacto, nombre y corr
 - **Conflicto:** una versión vieja da 409 sin guardar ni dejar evento.
 - **Guardado:** el cambio y su `SecurityEvent` van juntos, y la caché se invalida después del commit.
 - **Campos que faltan:** en el PUT conservan lo guardado; un logo vacío lo quita.
-- **Contacto sin sesión:** Ingreso y Registro leen los correos de contacto con `GET /api/contact`.
+- **Contacto sin sesión:** `GET /api/contact` da los correos de contacto. Con la cuenta suspendida, el ingreso y los registros muestran el de soporte; si no hay o no se puede leer, el aviso va sin dirección.
 - **Qué va en pantalla y qué en `appsettings`:** [reglas de negocio en pantalla](../despliegue/en-pantalla.md).
 
 | Grupo | Campos | Valores y límites |

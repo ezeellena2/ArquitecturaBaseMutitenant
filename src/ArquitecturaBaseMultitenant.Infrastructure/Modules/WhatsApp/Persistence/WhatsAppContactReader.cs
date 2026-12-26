@@ -97,6 +97,16 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
         ids.Count == 0 ? new Dictionary<Guid, WhatsAppConsent>()
             : await Customers().Where(customer => ids.Contains(customer.Id)).ToDictionaryAsync(customer => customer.Id, customer => customer.Consent, ct);
 
+    public Task<WhatsAppChatTemplateRow?> FindChatTemplateAsync(Guid outboxMessageId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return (from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
+                join chat in context.Set<WhatsAppChat>().AsNoTracking() on message.ChatId equals chat.Id
+                where message.TenantId == tenantId && message.OutboxMessageId == outboxMessageId && message.TemplateId != null
+                    && chat.TenantId == tenantId
+                select new WhatsAppChatTemplateRow(message.TemplateId!.Value, chat.CustomerId)).FirstOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlySet<string>> ListExistingAsync(IReadOnlyCollection<string> waIds, CancellationToken ct)
     {
         if (waIds.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
