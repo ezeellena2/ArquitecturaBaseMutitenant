@@ -1,10 +1,10 @@
 # Módulos · operación e integración
 
-**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/modulos-y-suscripciones/spec.md) y la [matriz](../plans/modulos-y-suscripciones/matriz-de-operaciones.md) definen contrato y acceso.
+**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/modulos-y-suscripciones/spec.md) y su [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) definen contrato y acceso.
 
 ## Añadir un módulo
 
-1. Declarar clave estable, accesos, ubicación de cada dato y comportamiento sin filas. Registrar el contribuyente de catálogo. El módulo decide qué hace un usuario autorizado y el núcleo comercial calcula si hay un derecho de uso.
+1. Declarar clave estable, nombre y descripción en es y en, accesos, ubicación de cada dato y comportamiento sin filas. Registrar el contribuyente de catálogo: con eso aparece en Plataforma como «No se ofrece». El módulo decide qué hace un usuario autorizado y el núcleo calcula si hay un derecho de uso. Lo mínimo para venderlo son [cuatro puntos](../plans/modulos-y-suscripciones/spec.md#qué-trae-un-módulo-para-poder-venderse).
 2. Definir permisos y contribuciones de límites. Incluir tipo, unidades, máximo, mínimo y valor inicial. La configuración de una organización siempre queda dentro del techo efectivo. Una reserva de consumo usa una operación durable que soporta dos réplicas.
 3. Inventariar qué se exporta, qué se borra, qué se anonimiza y qué se conserva como evidencia. Declarar dependencias con otros módulos, vínculos de archivos, referencias compartidas y orden de retiro. Separar datos exclusivos de Personal.
 4. Declarar acciones humanas, propuesta del Asistente, lecturas y exclusiones del dataset y de MCP. Registrar hechos con propietario, identidad, revisión, finalidad, vigencia, destinatario y señal de cancelación. Conservar el servicio esencial al retirar complementos.
@@ -48,22 +48,22 @@ El relevo de `AccountNotice` identifica la versión propietaria por efecto. Prob
 
 | Hallazgo | Tareas responsables | Resultado que se debe demostrar |
 | --- | --- | --- |
-| MS-01 | K0, B5, B7, B8, F4 | Dos organizaciones y un precio conservan distintos primeros cobros al salir al checkout alojado. La vuelta del navegador no concede acceso. |
-| MS-02 | B2, B9, B10, F7 | Una autorización pendiente no acredita cobro. Duplicado técnico y segundo pago real se distinguen. |
-| MS-03 | B4, B8, B10, F3 | Acuse tardío de una baja no recorta el período pagado ni modifica otra contratación. |
-| MS-04 | B5, B8, B10, B12, F5 | El aumento diferido mantiene precio previo y nuevo preaviso por contrato. |
-| MS-05 | B1, B7–B10, F4 | Tras una respuesta perdida hay una intención, una recuperación correlacionada y ningún enlace ni token almacenado. Probar dos pestañas, regreso tardío y permiso revocado. |
-| MS-06 | B7, B9, F9 | Una firma inválida no se guarda. Un evento de Prueba nunca actualiza Real. |
-| MS-07 | B2–B6, F8 | Cortesía, prueba, pedido y pago conservan sus dueños ante escrituras simultáneas. |
-| MS-08 | B1, B4, B11, F2 | Retirar la oferta no impide gestionar obligaciones existentes. |
-| MS-09 | B4, B5, B13, F8 | Caducidad de topes sin escritura y conservación de permisos ocultos sin ampliar delegación. |
-| MS-10 | B3, B4, B8–B12, E10-H | Traslado y reversión sin mezcla de bases ni escritura con versión vencida. |
-| MS-11 | B11, F3 | ZIP protegido por solicitante y primer lote de purga excluyente frente a reactivación. |
-| MS-12 | B9–B12, E10 | Cero sondeo en reposo, pérdida de broker y recuperación por efecto con dos réplicas. |
-| MS-13 | B12, N0–N3 | Ocho hechos con propietario único y todos los destinos autorizados. |
-| MS-14 | B1, B13, F1, F3 | Permisos, reporte e invocación directa se revocan juntos. Confirmación humana del pedido. |
-| MS-15 | K0, B1–B3, B13, F1 | Detección y lectura de toda la spec, dos versiones y respuestas paginadas coherentes. |
-| MS-16 | B7, B10, F9 | Bloqueo de dinero real hasta emisión fiscal de Plataforma. |
+| MS-01 | K2, B16, B17, F13 | Dos organizaciones y un precio conservan distintos primeros cobros al salir al checkout alojado. La vuelta del navegador no concede acceso. |
+| MS-02 | B18, B19, F14 | Una autorización pendiente no acredita cobro. Duplicado técnico y segundo pago real se distinguen. |
+| MS-03 | B17, B19, F13 | Acuse tardío de una baja no recorta el período pagado ni modifica otra contratación. |
+| MS-04 | B9, B19, B20, F9 | El aumento diferido mantiene precio previo y nuevo preaviso por contrato. |
+| MS-05 | B16–B19, F13 | Tras una respuesta perdida hay una intención, una recuperación correlacionada y ningún enlace ni token almacenado. Probar dos pestañas, regreso tardío y permiso revocado. |
+| MS-06 | B16, B18, F15 | Una firma inválida no se guarda. Un evento de Prueba nunca actualiza Real. |
+| MS-07 | B2, B5, B6, B10, F6 | Cortesía, prueba, pedido y pago conservan sus dueños ante escrituras simultáneas. |
+| MS-08 | B3, B4, B5, F2, F4 | Retirar la oferta no impide gestionar obligaciones existentes. |
+| MS-09 | K1, B11, F10 | Caducidad de topes sin escritura y conservación de permisos ocultos sin ampliar delegación. |
+| MS-10 | B2, B3, B4, B21, B22 | Traslado y reversión sin mezcla de bases ni escritura con versión vencida. |
+| MS-11 | B21, B22, F16 | ZIP protegido por solicitante y primer lote de purga excluyente frente a reactivación. |
+| MS-12 | B10, B19, B22 | Cero sondeo en reposo, pérdida de broker y recuperación por efecto con dos réplicas. |
+| MS-13 | B7, B12, B20 | Ocho hechos con propietario único y todos los destinos autorizados. |
+| MS-14 | B8, F3 | Pantalla, Asistente, WhatsApp y MCP se revocan juntos, también por llamada directa. El pedido lo confirma una persona. |
+| MS-15 | K0, K1, F1 | Detección y lectura de toda la spec, dos versiones y respuestas paginadas coherentes. |
+| MS-16 | B16, B19, F15 | Bloqueo de dinero real hasta emisión fiscal de Plataforma. |
 
 ## Medición y responsables
 
@@ -73,13 +73,13 @@ Aplicar los [límites de auditoría](../operations/auditoria-tecnica.md#límites
 | --- | --- | --- |
 | A04.2–4 · O01–T01, SDK, imágenes y plantillas | Inventario completo de dependencias y licencias y análisis de ambos commits | Seguridad revisa 100 % de alertas y licencias, cero defectos confirmados abiertos. Tratar avisos críticos en 24 h, altos en 7 días, medios en 30 y bajos en 90. |
 | A11.4 · páginas, topes, cuotas y lotes | X e Y con datos crecientes, 50 operadores y exportación en paralelo. P95 en ms, ocupación por grupo y planes SQL | Persistencia comprueba conexión hasta 50 ms, SQL interactivo hasta 100 ms, ocupación media hasta 70 % y hasta 85 % en 60 s. Cero agotamientos y dos conexiones de configuración libres en B1ms. |
-| A12.4 · F2–F9 | 20 ciclos de lista, filtro, detalle y regreso. Navegador y perfil iguales | Front comprueba P95 de filtro hasta 750 ms y regreso hasta 1.000 ms, mediana desde última tecla hasta 250 ms. Incremento tras recolección hasta 5 MiB, máximo 25 MiB y sin crecimiento continuo. |
+| A12.4 · las pantallas de MS | 20 ciclos de lista, filtro, detalle y regreso. Navegador y perfil iguales | Front comprueba P95 de filtro hasta 750 ms y regreso hasta 1.000 ms, mediana desde última tecla hasta 250 ms. Incremento tras recolección hasta 5 MiB, máximo 25 MiB y sin crecimiento continuo. |
 | A15.4 · trabajos y archivos | Pérdida de réplica y restauración total con cobros y archivos identificables | Operación verifica cero confirmaciones perdidas ante caída de réplica. Recuperación ante desastre hasta 60 minutos y pérdida admisible hasta 5 minutos. |
 | A16.3–4 · servicio y destinos | Inyectar alerta, agotar una partición y recuperar. Medir segundos, errores, gasto mensual y costo por 1.000 solicitudes | Operación verifica aviso crítico en 120 s, margen mínimo 30 %, al menos 50 operadores y menos de 1 % de errores. Objetivo de infraestructura USD 100, máximo USD 150 mensuales. Separar proveedores y consumo por organización. |
 
 ## Carpetas
 
-Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Features` y `Api/Features`. Los componentes de facturación y las contribuciones nuevas se detallan en [Pasos](../plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md). La recuperación se cruza con el inventario de despliegue y el [plan de mensajería](../plans/trabajos-de-fondo/10-mensajeria/plan.md).
+Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Features` y `Api/Features`. Los archivos nuevos de cada entrega están en el [plan](../plans/modulos-y-suscripciones/plan.md). La recuperación se cruza con el inventario de despliegue y el [plan de mensajería](../plans/trabajos-de-fondo/10-mensajeria/plan.md).
 
 ## Lo verifica
 

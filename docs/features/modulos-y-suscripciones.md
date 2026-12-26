@@ -1,6 +1,14 @@
 # Módulos y suscripciones
 
-**Diseño aprobado de producto · implementación comercial pendiente.** Hoy Plataforma puede habilitar módulos por organización y administrar el vencimiento de sus concesiones. El sistema combina las distintas fuentes de acceso. La contratación, los cobros y las nuevas consultas que se describen a continuación corresponden a la [etapa MS](../plans/modulos-y-suscripciones/plan.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
+**Diseño aprobado de producto · implementación pendiente.** Hoy Plataforma puede prender un módulo por organización y ponerle fecha de fin, y el sistema combina las distintas vías por las que un módulo está prendido. La organización todavía no tiene dónde verlo ni cómo pedirlo. Todo lo que sigue corresponde a la [etapa MS](../plans/modulos-y-suscripciones/plan.md). La [operación y pruebas](modulos-operacion.md) distingue las comprobaciones futuras de las capacidades existentes.
+
+| Entrega | Qué suma |
+| --- | --- |
+| 1 · Ver y pedir | La organización ve sus módulos y hasta cuándo, pide uno y sigue su pedido. Plataforma decide qué se ofrece, y aprueba o rechaza. Sin precio ni cobro |
+| 2 · Prueba, precios y topes | Probar gratis una vez, precio publicado, qué límite rige, y un correo antes de que un módulo se termine |
+| 3 · WhatsApp apagado y de vuelta | El corte de emergencia frena todo. Al reactivar, una persona revisa lo que quedó esperando |
+| 4 · Mercado Pago | Suscribirse, cambiar la tarjeta y darse de baja. Con plata real, recién cuando Plataforma pueda facturar |
+| 5 · Exportar y borrar | Llevarse los datos de un módulo apagado. Hasta entonces no se borra nada |
 
 **Diseño de las listas.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con la etapa MS. Conservar en la lista importe, período, vigencia y cualquier rechazo relevante. La ficha amplía el alcance. La vuelta del proveedor no acredita el pago.
 
@@ -12,20 +20,24 @@ Lucía administra Grupo Delta. Puede tener acceso Personal y trabajar también e
 | --- | --- |
 | Persona en acceso Personal | Sus interacciones personales. Sin pedidos, suscripciones ni archivos privados de la organización. |
 | Integrante de la organización | Uso funcional sujeto al permiso y a la disponibilidad. Sin gestión comercial por el solo hecho de usar el módulo. |
-| Administración con `modules.manage` | Consulta, pedido, cancelación de pedido, prueba, suscripción, tarjeta, baja y exportación permitidas por estado. |
+| Quien tiene «Ver módulos» (`modules.read`) | Qué módulos hay, cuáles están prendidos, hasta cuándo y en qué quedó cada pedido. No pide. |
+| Quien tiene «Administrar módulos» (`modules.manage`) | Lo anterior, y además pide y cancela. Con las entregas siguientes, prueba, suscripción, tarjeta, baja y exportación, según el estado. |
 | Operador de Plataforma | Las funciones individuales que tenga habilitadas para catálogo, precios, pedidos, suscripciones, organizaciones o configuración. |
-| Asistente | Consultar con los permisos vigentes y preparar un pedido. La persona confirma una vez en el diálogo de Módulos. |
-| Cliente MCP | Consultas de estado, vigencia y límites autorizadas por la organización, con credencial y alcance de lectura. |
+| Asistente, en el Inicio o con el ícono | Contesta con los permisos de quien pregunta y arma un pedido, que la persona confirma con un botón. |
+| WhatsApp del empleado | Lo mismo que el Asistente, con su teléfono vinculado. Un cliente no recibe nada de módulos. |
+| Cliente MCP | Consulta estado, fecha de fin y pedidos, si la credencial tiene «Ver módulos». No pide ni contrata. |
 
-La [matriz de operaciones](../plans/modulos-y-suscripciones/matriz-de-operaciones.md) identifica las 31 rutas, la confirmación y la exclusión de cada dato reservado.
+La [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) dice qué se puede desde cada lugar, cómo se confirma y por qué no se puede desde los demás.
 
 ## Recorrido de una organización
 
 ### Elegir y solicitar
 
-El diseño aprobado presenta los módulos en filas comparables en escritorio y fichas en celular. En Organización → Módulos, Lucía encuentra precio mensual en ARS, vigencia, próximo importe cuando corresponde y acciones disponibles. En el menú de Formularios elige Pedir. Puede pedirlo directamente o revisar una propuesta del asistente. En ambos casos la persona confirma el envío. El pedido no inicia una suscripción ni genera un cargo. Si cambian el permiso o la oferta antes de confirmar, el pedido no se envía. Se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
+El diseño aprobado presenta los módulos en filas comparables en escritorio y fichas en celular. En Administración → Módulos, Lucía encuentra qué tiene prendido, hasta cuándo y qué puede hacer. Desde la entrega 2, también el precio por mes en pesos y el que viene. En el menú de Formularios elige Pedir. Puede pedirlo directamente o revisar una propuesta del asistente. En ambos casos la persona confirma el envío. El pedido no inicia una suscripción ni genera un cargo. Si cambian el permiso o la oferta antes de confirmar, el pedido no se envía. Se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
 
-Al aprobar, Plataforma puede fijar un vencimiento al final de un día en la zona de Grupo Delta. El acceso se habilita sin cargo. Al rechazar, se muestra únicamente el motivo comunicable. La nota de seguridad del operador permanece privada.
+Al aprobar, Plataforma puede fijar un vencimiento al final de un día en la zona de Grupo Delta. El acceso se habilita sin cargo. Al rechazar, se muestra únicamente el motivo comunicable. La nota de seguridad del operador permanece privada. La respuesta queda en Módulos y llega por correo a quien administra los módulos y tiene uno verificado.
+
+Un módulo con fecha de fin se puede volver a pedir antes de que venza, para que no haya un corte. Aprobar nunca lo acorta. Si Plataforma puso mal una fecha, la corrige desde la ficha de la organización.
 
 ### Probar sin tarjeta
 
@@ -62,7 +74,7 @@ Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote,
 
 ## Qué administra Plataforma
 
-En el **Catálogo**, el operador compara las modalidades ofrecidas y los contratos activos. Retirar un módulo de la oferta cierra las altas y conserva la gestión de contratos y datos anteriores. Desde la **Ficha** puede revisar el motivo del último cambio, el historial de precios y el detalle de cada vigencia.
+En el **Catálogo**, el operador ve qué se ofrece, cuántas organizaciones lo usan y cuántos pedidos esperan. Desde la entrega 2 compara además las modalidades y los precios. Retirar un módulo de la oferta cierra las altas y conserva la gestión de contratos y datos anteriores. Desde la **Ficha** puede revisar el motivo del último cambio, el historial de precios y el detalle de cada vigencia.
 
 Al registrar un **Nuevo precio** se muestran los topes del plan, el motivo y las organizaciones que recibirán el aviso. El precio publicado queda en el historial. Si el aviso llega el 16 de diciembre y se requieren 30 días, la cuota del 5 de enero mantiene el importe anterior. La del 5 de febrero puede aplicar el aumento si el proveedor lo confirma a tiempo.
 
@@ -101,11 +113,13 @@ Cada cambio requiere autorización, versión y motivo. Se conserva lo prometido 
 
 ### Qué avisos recibe la organización
 
-Los ejemplos aprobados cubren ocho hechos. Para cada persona se evalúan por separado el permiso, el destino y el canal. Si cambian antes de entregar, se vuelven a comprobar. Un correo ya aceptado se conserva aunque falte confirmar WhatsApp.
+Los ejemplos aprobados cubren ocho hechos. El 26/12 se sumaron dos, sobre un módulo que está por terminar o que terminó. Para cada persona se evalúan por separado el permiso, el destino y el canal. Volver a comprobarlos justo antes de entregar es de Notificaciones: hasta entonces se miran al encolar. Un correo ya aceptado se conserva aunque falte confirmar WhatsApp.
 
 | Hecho | Qué debe quedar claro | Canal previsto |
 | --- | --- | --- |
 | Resolución del pedido | Aprobar no autoriza un cobro. Al rechazar se comunica solo el motivo público | Correo y WhatsApp autorizado |
+| Un módulo está por terminar | Último día y cómo pedir para seguir. Sale una semana antes | Solo correo |
+| Un módulo terminó | Qué día, si llegó su fecha o si lo apagó Plataforma, y cómo pedirlo de nuevo | Solo correo |
 | Fin de prueba | Fecha y continuidad por otro acceso, por ejemplo una cortesía | Correo y WhatsApp autorizado |
 | Cobro rechazado | Cuota afectada y cómo regularizarla | Correo y WhatsApp autorizado |
 | Suspensión | Alcance y qué gestión sigue disponible | Correo y WhatsApp autorizado |
@@ -125,9 +139,9 @@ La lectura segura excluye referencias financieras, medios de pago, motivos inter
 ## Carpetas
 
 - El comportamiento vigente de acceso está en [Módulos habilitados](../rules/modulos-habilitados.md), `Domain/Features`, `Application/Services/Features`, `Application/Services/Platform` y `Infrastructure/Features`.
-- La etapa prevé las áreas `Billing` del núcleo, las pantallas de organización y Plataforma y sus contribuciones por interfaces. [Decisiones D1–D7](../decisions/0069-modulos-y-suscripciones.md).
+- La oferta y los pedidos van en las mismas carpetas `Features`, junto al derecho de uso. El cobro suma el área `Billing` del núcleo. [Decisiones D1–D7](../decisions/0069-modulos-y-suscripciones.md).
 - [Guía visual y recorrido](../plans/modulos-y-suscripciones/diseno.md) y [contrato de integración](../plans/modulos-y-suscripciones/spec-parte-invariantes.md).
 
 ## Lo verifica
 
-Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. B1–B13 y F1–F9 incorporan las pruebas comerciales de la [matriz](../plans/modulos-y-suscripciones/matriz-de-operaciones.md). La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.
+Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. Cada tarea del [plan](../plans/modulos-y-suscripciones/plan.md) trae la suya, y las [catorce preguntas](../plans/modulos-y-suscripciones/spec-parte-canales.md#las-preguntas-con-que-se-cierra) se repiten por el Asistente, WhatsApp y MCP. La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.
