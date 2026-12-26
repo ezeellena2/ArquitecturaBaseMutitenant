@@ -35,6 +35,7 @@ La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma 
 
 - **P3 ·** «Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que se prendió al aprobar un pedido. Hoy la ficha solo edita la fila de Plataforma: el módulo seguiría prendido después de tocar «Apagar», y una fecha mal puesta no se podría corregir.
 - **El correo de P4 sale también si lo apaga Plataforma.** Es el mismo aviso, y sin él nadie sabría por qué se cortó.
+- **Once frases de pantallas ya aprobadas cambian,** porque confundían al leerlas ([cuáles](diseno.md#frases-que-cambian)).
 
 Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 
