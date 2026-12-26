@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -35,6 +36,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// </summary>
 internal sealed class FlowRetirementWorld : IAsyncDisposable
 {
+    // Uno detrás de otro: al azar, entre mil personas dos pueden recibir el mismo número.
+    private static int s_lastPhone = RandomNumberGenerator.GetInt32(30_000_000, 59_000_000);
+
     internal const string Contract = "whatsapp.check-flow-deprecation";
     internal const string Token = "token-retiro";
 
@@ -186,7 +190,7 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
     /// <summary>Las filas de un envío, sin guardar.</summary>
     public static (Send Send, object[] Rows) NewSend(IServiceProvider services, ConnectedOrganization organization, WhatsAppFlowBinding binding, DateTime expiresAtUtc)
     {
-        var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+        var phone = PhoneNumber.Create("+54911" + Interlocked.Increment(ref s_lastPhone).ToString(CultureInfo.InvariantCulture)).Value;
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         var sentAtUtc = expiresAtUtc.AddHours(-3);
         var customer = WhatsAppCustomer.Create(phone, sentAtUtc);
