@@ -10,7 +10,7 @@
 - **Plataforma** es el Asistente de quien opera el servicio.
 - **Si el canal está apagado, no contesta.** Sin el módulo WhatsApp no hay WhatsApp. Sin Asistente no hay chat ni WhatsApp que consulte. Sin Integraciones no hay MCP. **La página y el correo andan siempre.** Por eso WhatsApp se pide desde la página o el Asistente, y el Asistente, desde la página.
 
-**Cuándo anda cada uno.** La página, el correo y Plataforma, con la entrega 1. Los demás se suman a medida que entra la Base de IA: primero preguntar en el Asistente y por MCP, después por WhatsApp, y al final pedir con un botón ([tabla](plan.md#back)). Un operador consulta fuera de la web con la última parte, la E5. Hasta entonces, el Asistente explica cómo se pide y da el enlace.
+**Cuándo anda cada uno.** La página, el correo y Plataforma, con la entrega 1. Los demás se suman a medida que entra la Base de IA: primero preguntar en el Asistente y por MCP, después por WhatsApp, y al final pedir con un botón ([tabla](plan.md#back)). Hasta entonces, el Asistente explica cómo se pide y da el enlace. La última parte, la E5, deja que un operador consulte fuera de la web.
 
 ## Entrega 1
 
@@ -59,7 +59,7 @@ Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando 
 |---|---|---|
 | **Compromete** | Un pedido compromete a la organización y lo confirma una persona (D7). Una credencial no es una persona. La acción lo declara en su `Exposure`, aunque tenga el escritor que usa WhatsApp | Con una credencial que tiene «Administrar módulos», la herramienta no se lista. Llamarla por su nombre da el error de herramienta inexistente y no crea nada |
 | **Cliente** | Quien le escribe a la organización no es parte de ella | La pregunta 11, con un teléfono sin vincular y con uno vinculado a otra organización |
-| **Credencial** | La de una organización nunca lleva permisos de Plataforma, y la que un operador saca para sí solo consulta | Con la credencial más amplia no aparece ninguna `platform_`, ni listando ni llamándola |
+| **Credencial** | La de una organización nunca lleva permisos de Plataforma, y la que un operador saca para sí solo consulta | Con la credencial más amplia de una organización no aparece ninguna `platform_`, ni listando ni llamándola |
 | **Número** | Por WhatsApp un operador solo consulta: un chat no pide el segundo factor | Pedirle que apruebe da el enlace a la pantalla y no cambia nada |
 | **Personas** | Nombra a quien pidió o decidió. Fuera de la web no sale ninguna consulta de Plataforma que nombre a alguien | Contesta que eso se ve en la web, con el enlace, y no nombra a nadie |
 | **Otro acceso** | Es de Plataforma y la persona está en una organización | Desde la organización, ni el Dueño la ve ni la puede llamar |
