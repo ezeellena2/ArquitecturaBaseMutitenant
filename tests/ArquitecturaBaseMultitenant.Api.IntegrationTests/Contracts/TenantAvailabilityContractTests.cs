@@ -71,10 +71,12 @@ public sealed partial class TenantAvailabilityContractTests(SimulatedAvailabilit
 
         Assert.Equal(reservations, await ReservationsAsync(owner.TenantId));
         Assert.DoesNotContain(owner.Account.UserId, api.SlotHolders);
-        // Que nadie haya pedido un lugar de subida no fue casualidad: sin el mantenimiento, los mismos pedidos lo piden.
+        // Que nadie haya pedido un lugar de subida no fue casualidad: sin el mantenimiento, los mismos pedidos lo piden. Las rutas que
+        // lo piden son de módulos quitables, así que puede no haber ninguna.
         api.Availability.Set(owner.TenantId, TenantAvailabilityState.Available);
-        foreach (var upload in routes.Where(route => route.TakesUploadSlot)) (await SendAsync(owner.Client, upload)).Dispose();
-        Assert.Contains(owner.Account.UserId, api.SlotHolders);
+        var uploads = routes.Where(route => route.TakesUploadSlot).ToArray();
+        foreach (var upload in uploads) (await SendAsync(owner.Client, upload)).Dispose();
+        Assert.Equal(uploads.Length > 0, api.SlotHolders.Contains(owner.Account.UserId));
     }
 
     [Fact]
