@@ -52,13 +52,22 @@ test('el período de membresía se entrega solo: hasta verificarlo frena la band
   assert.deepEqual(faltan('N1','verificada'), []);
 });
 
+// Todo lo que espera un hito, también a través de otros.
+function previos(id, vistos = new Set()) {
+  for (const previo of programa.find(f => f.id === id).requiere) if (!vistos.has(previo)) previos(previo, vistos.add(previo));
+  return [...vistos];
+}
+
+test('ningún paso de un desarrollo se puede saltear antes de darlo por terminado', () => {
+  for (const [grupo, cierre] of [['Trabajos de Plataforma', '319'], ['Módulos y suscripciones', 'MS'],
+    ['Centro de avisos', 'N12'], ['Soporte', 'ARCA1']]) {
+    const llegan = [cierre, ...previos(cierre)];
+    assert.deepEqual(programa.filter(f => f.grupo === grupo && !llegan.includes(f.id)).map(f => f.id), [], grupo);
+  }
+});
+
 test('Módulos, Avisos, Soporte, Carpetas, Marca y la consulta de trabajos no esperan la etapa 10', () => {
   const porId = new Map(programa.map(f => [f.id, f]));
-  // Todo lo que espera un hito, también a través de otros.
-  function previos(id, vistos = new Set()) {
-    for (const previo of porId.get(id).requiere) if (!vistos.has(previo)) previos(previo, vistos.add(previo));
-    return [...vistos];
-  }
   const espera = (id, grupo) => previos(id).filter(previo => porId.get(previo).grupo === grupo);
   const de = grupo => programa.filter(f => f.grupo === grupo).map(f => f.id);
   const modulos = de('Módulos y suscripciones');
@@ -176,7 +185,7 @@ test('los paneles muestran qué corre y qué está trabado sin K1, y solo guarda
   assert.deepEqual(requiere('JP5'),['JP2']);
   assert.deepEqual(requiere('JP6'),['JP4','JP5']);
   assert.deepEqual(requiere('JP7'),['JP6']);
-  assert.deepEqual(requiere('319'),['JP7']);
+  assert.deepEqual(requiere('319'),['JP3','JP7']);
   assert.ok(requiere('I1').includes('319') && requiere('I1').includes('AZURE'));
   assert.ok(!requiere('ASIGNAR').includes('319'));
 });

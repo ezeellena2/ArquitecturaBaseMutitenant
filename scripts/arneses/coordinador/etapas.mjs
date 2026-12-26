@@ -116,7 +116,7 @@ jobs('JP4','Historial, lo que está trabado y correr ahora','JP2');
 jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
 jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
 jobs('JP7','Documentación, QA y cierre local · B5 y F4','JP6');
-jobs('319','Trabajos de Plataforma, los dos paneles','JP7');
+jobs('319','Trabajos de Plataforma, los dos paneles','JP3 JP7');
 op('I1','Operación y pruebas en destino','H10 BORDE 319 META AZURE',externa,[654,854]);
 op('I2','Reversión y verificación en destino','I1',externa);
 op('E10','Cierre de operación','I2 E10-PLAN');
