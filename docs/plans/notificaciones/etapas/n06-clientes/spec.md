@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, y [N3](../n03-correo/plan.md), por el correo. No usa nada de N5, y H09 es para dos bases.
+**Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, y [N3](../n03-correo/plan.md), por el correo. No usa nada de N5.
 
 ## Qué leer
 
@@ -94,7 +94,7 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 
 **Baja de un clic.** Usar una prueba opaca de un solo uso limitada a la baja. Una repetición conserva el 204 neutro. Antes de habilitar, verificar que borde, acceso HTTP, aplicación, trazas y errores omiten la prueba incluso al rechazarla. Un GET no cambia el consentimiento.
 
-**Recepción de correo.** En K1 resolver la referencia pública mediante un índice global de enrutamiento de H01 antes de leer tablas por organización. Verificar firma, destino, generación y pertenencia antes de procesar. Ignorar el ámbito declarado por el cuerpo. Probar dos organizaciones, referencia revocada y traslado sin procesar en el destino anterior.
+**Recepción de correo.** En K1 resolver la referencia pública mediante un índice global de enrutamiento de H01 antes de leer tablas por organización. Verificar firma y pertenencia antes de procesar. Ignorar el ámbito declarado por el cuerpo. Probar dos organizaciones y una referencia revocada.
 
 ### Errores propios
 
@@ -123,7 +123,7 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 | G | `ContactSuppressionBarriers` | `BindingRef:g, Purpose:k, Channel:k, Generation:i, BlockedAtUtc:t, ConfirmedAtUtc:t?` | Núcleo. Clave opaca por vínculo, finalidad y canal. Un retiro pendiente impide admisión local y remota |
 | T | `ContactFrequencyWindows` | `SubjectRef:g, Purpose:k, WindowStartUtc:t, Reserved:i, Sent:i` | Única sujeto, propósito y ventana. Cupo adicional transversal por emisor |
 
-**Despliegue y reversión.** Habilitar primero retiro y supresión en todos los destinos, después altas verificadas y recién entonces campañas. Conciliar la posición de retiros antes de abrir un emisor. Al desactivar la venta, mantener preferencias y recepción de quejas.
+**Despliegue y reversión.** Habilitar primero retiro y supresión, después altas verificadas y recién entonces campañas. Conciliar la posición de retiros antes de abrir un emisor. Al desactivar la venta, mantener preferencias y recepción de quejas.
 
 **Carga y aislamiento.** Selección por páginas con corte estable, deduplicación por identidad autorizada y cuota por lote. Revalidar supresiones sin descargar la lista al navegador.
 

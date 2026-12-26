@@ -90,7 +90,7 @@ Operativas, con `ITenantOwned`, filtro, RLS, inventario y cruces, salvo la últi
 
 Nada propio es auditable ni entra en `AutomationDeliveries`.
 
-**Una sola base alcanza.** El envío y su fila en la cola de salida se guardan en la misma transacción, con una clave única por efecto. No se crea `DeliveryAcceptances`: el comprobante entre dos bases es de H07 y llega cuando haya dos.
+**Una sola base alcanza.** El envío y su fila en la cola de salida se guardan en la misma transacción, con una clave única por efecto. No se crea `DeliveryAcceptances`, que sería un comprobante entre dos bases.
 
 **El control al salir.** Hoy `EmailChannelSender` lo corre sin organización, y ahí no se ve nada de una: rechazaría todos. Suma que una política pueda pedir correr **en la organización de su mensaje.** Contesta sí o no, y nada más. Quien anota que hay que rehacerlo es el `IOutboxDeliveryObserver` del módulo, que corre después, en su organización. El correo vence con la vigencia de avisos que ya fija Plataforma.
 

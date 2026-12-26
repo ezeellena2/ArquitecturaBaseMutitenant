@@ -24,12 +24,11 @@ Se mira al recibir, antes y después de cada herramienta y otra vez justo antes 
 
 ### La primera vez
 
-Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp». Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
+Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp» o en Mi cuenta, desde Empresa. Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
 
-**Por decidir antes de la E2 · quien entró por una invitación.** Es el caso común de un empleado, y su cuenta no tiene espacio Personal: no llega a esa pantalla, y sin ese espacio hoy tampoco se prepara el vínculo de su chat (`WhatsAppConversationLinkWriter`).
+**Quien entró por una invitación lo permite desde Empresa** (Ezequiel, 26/12/2026). Es el caso común de un empleado, y su cuenta no tiene espacio Personal. El enlace que recibe lleva a cada uno a la pantalla que puede usar, y no le crea un espacio que no pidió. Alcanza con su teléfono verificado; si no lo tiene, lo agrega ahí mismo. **Falta dibujarlo.**
 
-- **Recomendado:** que lo permita también desde Mi cuenta, en Empresa. Hay que dibujarlo.
-- **La otra:** que el enlace lo lleve a Personal, que se crea al entrar por primera vez. No suma pantallas, pero le pide ingresar de nuevo y le abre un espacio que no pidió.
+**El permiso está en un solo lugar por persona.** Con espacio Personal, en el vínculo del chat, que lo exige (`ConsumerTenantId`). Sin él, del lado de la organización. Si más adelante crea su espacio, el permiso pasa al vínculo cuando este nace. Así, cortarlo en cualquiera de las dos pantallas lo corta.
 
 **Qué se hace con cada mensaje** depende de quién atiende Internos. A quien no lo permitió no se le lee con IA nada que hoy no se lea:
 
@@ -38,11 +37,11 @@ Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «
 | el asistente | se clasifica, como hoy. Si es una consulta, le llega el enlace, hasta una vez por día | se clasifica. La consulta va a su Asistente |
 | una persona | no se clasifica. El enlace le llega una sola vez, con un texto fijo | se clasifica. La consulta va a su Asistente; lo demás, a quien atiende |
 
-**No suma dónde guardar.** La pregunta que espera es el último mensaje del chat, si tiene menos de una hora: se clasifica al permitirlo. Cada aviso (el enlace, o que lo atiende una persona) deja su fila en `WhatsAppAssistantActions`, sin contenido, y antes de mandar otro se mira la última.
+**La pregunta que espera no suma dónde guardar.** Es el último mensaje del chat, si tiene menos de una hora: se clasifica al permitirlo. Cada aviso (el enlace, o que lo atiende una persona) deja su fila en `WhatsAppAssistantActions`, sin contenido, y antes de mandar otro se mira la última.
 
 **No alcanza con el vínculo de hoy.** Se puede hacer con un botón en el mismo chat, y muchos se hicieron solo para ver «Mensajes». Los que ya existen no ganan nada hasta que la persona lo permita. Por eso tampoco se acepta el aviso con un botón de WhatsApp: podría tocarlo otra persona.
 
-Se corta desde esa misma pantalla. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja. Se corta solo al desvincular el chat, al cambiar de teléfono y al dejar la organización: quien vuelve lo permite de nuevo.
+Se corta desde cualquiera de las dos pantallas. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja. Se corta solo al desvincular el chat, al cambiar de teléfono y al dejar la organización: quien vuelve lo permite de nuevo.
 
 ### Un número que también está en un celular
 

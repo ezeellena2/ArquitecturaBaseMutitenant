@@ -73,7 +73,7 @@ La [separación en microservicios](https://learn.microsoft.com/en-us/azure/archi
 
 ## Datos ✓
 
-Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar dueño, base operativa, RLS, clasificación, conservación, exportación, borrado y recuperación tras mudanza. H01 precede a fijar persistencia y H07 al uso de trabajo durable afectado. Evitar dependencias transaccionales entre bases.
+Solo entornos efímeros con datos sintéticos. Para cada futura entidad indicar dueño, base operativa, RLS, clasificación, conservación, exportación, borrado y recuperación. H01 precede a fijar persistencia. Evitar dependencias transaccionales entre bases.
 
 ## Pasos ✓
 
