@@ -6,6 +6,49 @@ No hace falta empezar por los `using` ni entender toda la solución. Elegí una 
 
 El controller traduce HTTP a una operación. El servicio coordina validaciones, reglas y guardado. Domain expresa conceptos y errores del negocio. Un puerto (`I…Repository`, `I…Reader`, `I…Service` de integración) dice qué necesita el servicio; Infrastructure implementa el acceso a base o proveedor externo.
 
+## Crear, editar y borrar
+
+Es igual en todas las áreas. Lo propio de cada una está en su ficha.
+
+**Cómo se crea algo, con un rol de ejemplo:**
+
+```mermaid
+flowchart TD
+  A["Guarda el formulario (un doble clic no crea dos)"] --> B["Se comprueba el permiso"]
+  B -->|"No lo tiene"| X["403: no se crea"]
+  B -->|"Lo tiene"| C["Se revisan los datos"]
+  C -->|"Algo está mal"| Y["400: se marca el campo"]
+  C -->|"Están bien"| D["Se comprueban las reglas y se guarda todo junto"]
+  D -->|"El nombre ya existe"| Z["409: no se crea"]
+  D -->|"Sale bien"| E["201: queda creado"]
+```
+
+**Cómo se edita:**
+
+```mermaid
+flowchart TD
+  A["Abre la ficha, que trae su versión"] --> B["Guarda los cambios con esa versión"]
+  B -->|"Sin permiso"| X["403: no se cambia"]
+  B -->|"Con permiso"| C["Se revisan los datos y las reglas"]
+  C -->|"Algo no cumple"| Y["Se avisa y no se guarda nada"]
+  C -->|"Cumple"| D["¿Alguien lo cambió antes?"]
+  D -->|"Sí"| Z["409: no se pisa el cambio ajeno"]
+  D -->|"No"| E["Se guarda todo junto"]
+```
+
+**Cómo se borra:**
+
+```mermaid
+flowchart TD
+  A["Elige borrar y lo confirma"] --> B["Se comprueba el permiso"]
+  B -->|"No lo tiene"| X["403: no se borra"]
+  B -->|"Lo tiene"| C["¿Está en uso?"]
+  C -->|"Sí"| Y["409: no se borra"]
+  C -->|"No"| D["¿Alguien lo cambió antes?"]
+  D -->|"Sí"| Z["409: no se borra"]
+  D -->|"No"| E["Se borra y queda en la auditoría"]
+```
+
 ## Ejemplo completo: crear un rol, del clic a la base y la vuelta
 
 Roles es el área de referencia: lo que veas acá se repite en las demás.

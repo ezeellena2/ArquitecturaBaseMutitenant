@@ -88,6 +88,20 @@ El coordinador nunca escribe en Jira ni en GitHub, y `ticket.mjs` borra esas tre
 
 Cada chat toma **un ticket de To Do** y lo entrega por pull request, como [cualquier cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/AGENTS.md#forma-de-trabajo). Pueden trabajar varios chats a la vez con reservas compatibles.
 
+**Por qué estados pasa un ticket:**
+
+```mermaid
+flowchart TD
+  A["Tareas por hacer"] -->|"Un chat lo toma"| B["En curso"]
+  A -->|"Una persona se lo da al bot"| C["Para el bot"]
+  C -->|"El bot comenta el plan"| D["Plan por aprobar"]
+  D -->|"Se aprueba"| B
+  B -->|"PR abiertos"| E["En revisión"]
+  E -->|"Piden correcciones"| B
+  E -->|"Integrado, con visto bueno"| F["Finalizada"]
+  B -->|"Se descarta"| F
+```
+
 ### Antes de repartir el trabajo
 
 Desde la raíz del back, ejecutá `node scripts/arneses/coordinador/programa.mjs --json` y buscá **ASIGNAR**. Mirá el campo `faltan`. Si enumera alguno de los tres requisitos de Auditoría (`REV-AUD`), mensajería (`RABBIT`) o Arneses (`ARNESES`), podés analizar candidatos con `preparar` y `paralelos`, pero `iniciar` bloquea las reservas nuevas, incluso las devoluciones. Las reservas existentes pueden seguir su revisión, entrega y liberación.
