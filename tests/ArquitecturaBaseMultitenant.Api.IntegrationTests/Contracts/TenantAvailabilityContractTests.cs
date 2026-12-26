@@ -131,7 +131,11 @@ public sealed partial class TenantAvailabilityContractTests(SimulatedAvailabilit
                 if (declared.Length == 0) continue;
                 Assert.Equal(Codes, declared.Select(error => error!["code"]!.GetValue<string>()));
                 Assert.All(declared, error => Assert.Equal(503, error!["status"]!.GetValue<int>()));
-                var examples = operation!["responses"]!["503"]!["content"]!["application/problem+json"]!["examples"]!;
+                var unavailable = operation!["responses"]!["503"]!;
+                // Ninguno de los tres dice cuánto falta. Si la operación anuncia el encabezado, es por otro error.
+                if (unavailable["headers"]?["Retry-After"] is { } retryAfter)
+                    Assert.StartsWith("Opcional", retryAfter["description"]!.GetValue<string>(), StringComparison.Ordinal);
+                var examples = unavailable["content"]!["application/problem+json"]!["examples"]!;
                 foreach (var example in Codes.SelectMany(code => new[] { "es", "en" }, (code, language) => examples[$"{code}.{language}"]!["value"]!))
                 {
                     Assert.NotEmpty(example["organizationName"]!.GetValue<string>());

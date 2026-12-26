@@ -152180,7 +152180,7 @@
             "description": "Service Unavailable; Assistant.Provider.Unavailable; Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
             "headers": {
               "Retry-After": {
-                "description": "Segundos hasta el siguiente intento.",
+                "description": "Opcional: segundos hasta el siguiente intento, iguales a retryAfter, solo cuando la respuesta incluye esa metadata.",
                 "schema": {
                   "type": "integer"
                 }
@@ -161884,7 +161884,7 @@
             "description": "Service Unavailable; Assistant.Provider.Unavailable",
             "headers": {
               "Retry-After": {
-                "description": "Segundos hasta el siguiente intento.",
+                "description": "Opcional: segundos hasta el siguiente intento, iguales a retryAfter, solo cuando la respuesta incluye esa metadata.",
                 "schema": {
                   "type": "integer"
                 }
@@ -172918,7 +172918,7 @@
             "description": "Service Unavailable; Assistant.Provider.Unavailable",
             "headers": {
               "Retry-After": {
-                "description": "Segundos hasta el siguiente intento.",
+                "description": "Opcional: segundos hasta el siguiente intento, iguales a retryAfter, solo cuando la respuesta incluye esa metadata.",
                 "schema": {
                   "type": "integer"
                 }
