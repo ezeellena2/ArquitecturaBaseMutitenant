@@ -176,10 +176,8 @@ public sealed partial class TenantScopeUsageTests
         Assert.DoesNotContain(control.Select(call => call.Owner), AccessInitializers.Contains);
     }
 
-    private const string InvitationExpiryJob =
-        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryJob";
-    private const string IntegrationCredentialExpiryJob =
-        "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs.IntegrationCredentialExpiryJob";
+    private const string IntegrationFeedbackRetentionJob =
+        "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs.IntegrationFeedbackRetentionJob";
     private const string InvitationRetentionJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionJob";
     private const string OutboxRetentionJob =
@@ -199,8 +197,11 @@ public sealed partial class TenantScopeUsageTests
     {
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            InvitationExpiryJob,
-            IntegrationCredentialExpiryJob,
+            // Trabajo 4: al arrancar, vuelve a dejar el aviso de los vencimientos en las organizaciones que tienen alguno.
+            "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpirySafetyNetParticipant",
+            // Trabajo 10: al arrancar, vuelve a dejar el aviso de las credenciales sin avisar en las organizaciones que tienen alguna.
+            "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.IntegrationCredentialExpirySafetyNetParticipant",
+            IntegrationFeedbackRetentionJob,
             InvitationRetentionJob,
             OutboxRetentionJob,
             OutboxDeliveryProcessor,

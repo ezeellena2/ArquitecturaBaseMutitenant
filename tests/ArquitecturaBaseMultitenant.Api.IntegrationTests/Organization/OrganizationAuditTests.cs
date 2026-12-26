@@ -367,10 +367,9 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid());
         var before = await EntryIdsAsync(client);
 
-        // El proceso de fondo corre más de una vez: el vencimiento queda registrado una sola.
-        var worker = ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services);
-        await worker.RunAsync(Ct);
-        await worker.RunAsync(Ct);
+        // El aviso puede llegar más de una vez: el vencimiento queda registrado una sola.
+        await DueInvitations.RecordAsync(factory.Services, Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         // Tablero Auditoria-Org: «Venció la invitación a …», en su empresa, por el Sistema y con la fecha en que venció.
         var entry = Assert.Single(await NewEntriesAsync(client, before));
@@ -383,8 +382,8 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// El registro horario todavía no pasó: quien cierra una invitación ya vencida deja antes su vencimiento, por el Sistema, con su
-    /// fecha y con las empresas que cerrarla le saca a la persona. El registro horario, después, no suma otra entrada.
+    /// El aviso todavía no llegó: quien cierra una invitación ya vencida deja antes su vencimiento, por el Sistema, con su fecha y con las
+    /// empresas que cerrarla le saca a la persona. El aviso, después, no suma otra entrada.
     /// </summary>
     [Theory]
     [InlineData("revoke")]
@@ -402,7 +401,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         var before = await EntryIdsAsync(client);
 
         await CloseInvitationAsync(action, client, company.TenantId, invited, email);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         var entries = await NewEntriesAsync(client, before);
         var expiry = Assert.Single(entries, IsExpiry);
@@ -460,7 +459,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
 
         async Task<bool> RecordAsync()
         {
-            await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(host.Services).RunAsync(Ct);
+            await DueInvitations.RecordAsync(host.Services, Ct);
             return true;
         }
     }
@@ -485,7 +484,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         }, Ct))
             Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
         await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         var before = await EntryIdsAsync(client);
         var texts = await TextsAsync();
         Assert.Contains("Invitó a ca•••@example.test", texts);
@@ -529,7 +528,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         await InviteToCompanyAsync(client, company, email.Value, await CreateOrganizationRoleAsync(client, "Recursos humanos"));
         var invited = await InvitedAsync(client, email.Value);
         await ExpireInvitationAsync(company.TenantId, invited.GetProperty("invitationId").GetGuid(), days: 31);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         var before = await EntryIdsAsync(client);
 
         await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
@@ -644,7 +643,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
             "Auditoría quién actúa", "Motivo interno");
         await OrganizationJourney.CreateCompanyAsync(ownerClient, "Delta S.A.", Ct);
         await OrganizationJourney.InviteExpiredAsync(factory, ownerClient, tenant.Id, "carla.bianchi@example.test", Ct);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
 
         // Tablero Auditoria-Org: «Quién» ofrece las personas, «Sistema» y «Plataforma», en ese orden.
         var actorsJson = await JsonAsync(ownerClient, "/api/organization/audit/actors?period=all");

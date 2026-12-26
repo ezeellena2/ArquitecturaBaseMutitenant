@@ -82,9 +82,9 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         // tampoco debe provocar una entrada inútil en InvitationRetentionJob.
         await SeedSinglePreservedClosedInvitationAsync(host.Services, businessTenants[16], ownerUserId, nowUtc);
 
-        // 1) Con 50 organizaciones y 15 espacios personales sin filas elegibles: 0 entradas a alcances en InvitationExpiryJob e InvitationRetentionJob.
+        // 1) Con 50 organizaciones y 15 espacios personales sin filas elegibles: 0 entradas a alcances al registrar vencimientos y en InvitationRetentionJob.
         probe.Arm();
-        await RunJobAsync<InvitationExpiryJob>(host);
+        await DueInvitations.RecordAsync(host.Services, Ct);
         var expiryIdle = probe.Disarm();
         Assert.Empty(expiryIdle.EnteredTenants);
         Assert.Contains(
@@ -104,7 +104,7 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         var expiredInvitationId = await SeedDuePendingInvitationAsync(host.Services, dueExpiryTenant, ownerUserId, nowUtc);
 
         probe.Arm();
-        await RunJobAsync<InvitationExpiryJob>(host);
+        await DueInvitations.RecordAsync(host.Services, Ct);
         var expirySingle = probe.Disarm();
         Assert.Equal([dueExpiryTenant], expirySingle.EnteredTenants);
         Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, dueExpiryTenant, expiredInvitationId));
@@ -117,7 +117,7 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         await CloseAsync(host.Services, closedTenant);
 
         probe.Arm();
-        await RunJobAsync<InvitationExpiryJob>(host);
+        await DueInvitations.RecordAsync(host.Services, Ct);
         var expiryClosed = probe.Disarm();
         Assert.Equal([closedTenant], expiryClosed.EnteredTenants);
         Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, closedTenant, expiredInClosedId));
@@ -140,7 +140,7 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         var pendingOwnerTenant = businessTenants[19];
         var pendingOwnerId = await SeedDuePendingInvitationAsync(host.Services, pendingOwnerTenant, ownerUserId, nowUtc.AddDays(-30));
         await AddPendingOwnerAsync(host.Services, pendingOwnerTenant, pendingOwnerId);
-        await RunJobAsync<InvitationExpiryJob>(host);
+        await DueInvitations.RecordAsync(host.Services, Ct);
         var unrecordedTenant = businessTenants[20];
         var unrecordedId = await SeedDuePendingInvitationAsync(host.Services, unrecordedTenant, ownerUserId, nowUtc.AddDays(-30));
 

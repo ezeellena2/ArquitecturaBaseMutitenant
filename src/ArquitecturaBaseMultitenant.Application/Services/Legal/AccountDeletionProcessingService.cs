@@ -18,14 +18,12 @@ internal sealed class AccountDeletionProcessingService(IAccountDeletionRepositor
 {
     private const int RetentionPageSize = 100;
 
-    public Task<Result<AccountDeletionClaim?>> ClaimNextAsync(CancellationToken ct) =>
-        OperationLog.RunAsync<AccountDeletionClaim?>(logger, timeProvider, "ClaimAccountDeletion", () =>
-            unitOfWork.ExecuteInTransactionAsync<Result<AccountDeletionClaim?>>(async innerCt =>
+    public Task<Result<AccountDeletionReservation>> ClaimAsync(Guid userId, CancellationToken ct) =>
+        OperationLog.RunAsync<AccountDeletionReservation>(logger, timeProvider, "ClaimAccountDeletion", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<AccountDeletionReservation>>(async innerCt =>
             {
-                var leaseId = Guid.CreateVersion7();
                 var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-                var userId = await repository.ClaimAsync(leaseId, nowUtc, nowUtc + AccountDeletionProcessor.LeaseDuration, innerCt);
-                return Result.Success(userId is { } claimed ? new AccountDeletionClaim(claimed, leaseId) : null);
+                return await repository.ClaimAsync(userId, Guid.CreateVersion7(), nowUtc, nowUtc + AccountDeletionProcessor.LeaseDuration, innerCt);
             }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<AccountDeletionWork>> PlanAsync(AccountDeletionClaim claim, CancellationToken ct) =>
@@ -42,10 +40,10 @@ internal sealed class AccountDeletionProcessingService(IAccountDeletionRepositor
             return result;
         });
 
-    public Task<Result<ConsumerDataRetentionPage>> ListExpiredRetentionsAsync(RetentionCursor? after, CancellationToken ct) =>
+    public Task<Result<ConsumerDataRetentionPage>> ListExpiredRetentionsAsync(Guid consumerTenantId, RetentionCursor? after, CancellationToken ct) =>
         OperationLog.RunAsync<ConsumerDataRetentionPage>(logger, timeProvider, "ListExpiredConsumerRetentions", async () =>
         {
-            var rows = await retentions.ListExpiredAsync(timeProvider.GetUtcNow().UtcDateTime, after, RetentionPageSize, ct);
+            var rows = await retentions.ListExpiredAsync(consumerTenantId, timeProvider.GetUtcNow().UtcDateTime, after, RetentionPageSize, ct);
             return new ConsumerDataRetentionPage(rows,
                 rows.Count < RetentionPageSize ? null : new RetentionCursor(rows[^1].RetainUntilUtc, rows[^1].RetentionId));
         });

@@ -17,7 +17,6 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.TestHost;
@@ -341,7 +340,7 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         }
 
         // La baja entera: la cuenta nunca fue miembro de esta organización, que aparece por la ubicación que dejó al responder.
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
 
         await using var verify = factory.Services.CreateAsyncScope();
         var verification = verify.ServiceProvider;
@@ -436,11 +435,10 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         await using (var claim = factory.Services.CreateAsyncScope())
         {
             var deletions = claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
-            var claimed = await deletions.ClaimNextAsync(Ct);
+            var claimed = await deletions.ClaimAsync(leaving.UserId, Ct);
             Assert.True(claimed.IsSuccess);
-            Assert.NotNull(claimed.Value);
-            Assert.Equal(leaving.UserId, claimed.Value.UserId);
-            var planned = await deletions.PlanAsync(claimed.Value, Ct);
+            Assert.NotNull(claimed.Value.Claim);
+            var planned = await deletions.PlanAsync(claimed.Value.Claim, Ct);
             Assert.True(planned.IsSuccess);
             work = planned.Value;
         }

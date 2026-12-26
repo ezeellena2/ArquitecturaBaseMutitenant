@@ -1,5 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
@@ -12,11 +14,12 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
 /// <summary>
 /// Programa una baja ya autorizada, dentro de la transacción del llamador: consulta los bloqueos de los módulos,
-/// fija la fecha según la gracia, revoca las sesiones, avisa a los participantes y encola el aviso. La usan la
-/// baja que pide la persona y la que inicia Plataforma.
+/// fija la fecha según la gracia y deja el aviso para esa hora, revoca las sesiones, avisa a los participantes y a la
+/// persona. La usan la baja que pide la persona y la que inicia Plataforma.
 /// </summary>
 internal sealed class AccountDeletionScheduler(IUserRepository users, IEnumerable<IAccountDeletionParticipant> participants,
-    ISignInService sessions, IPlatformSettingsReader settings, AccountDeletionNotifier notifier, ILoginMethodRepository methods)
+    ISignInService sessions, IPlatformSettingsReader settings, AccountDeletionNotifier notifier, ILoginMethodRepository methods,
+    IMessageQueue queue)
 {
     internal async Task<Error?> CheckBlocksAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
@@ -46,6 +49,8 @@ internal sealed class AccountDeletionScheduler(IUserRepository users, IEnumerabl
         var context = new AccountDeletionContext(account.Id, nowUtc);
         foreach (var participant in participants) await participant.OnRequestedAsync(context, ct);
         var scheduledForUtc = nowUtc.AddDays(grace);
+        // Si cancela, el aviso llega igual y no encuentra nada que hacer. Una baja nueva deja el suyo.
+        await queue.SendAtAsync(new ProcessAccountDeletion(AccountDeletionStage.Account, account.Id, scheduledForUtc), scheduledForUtc, nowUtc, ct);
         var loginMethods = await methods.ListByUserIdAsync(account.Id, ct);
         if (operatorId is null) await notifier.RequestedAsync(account, loginMethods, nowUtc, scheduledForUtc, ct);
         else await notifier.PlatformRequestedAsync(account, loginMethods, nowUtc, scheduledForUtc,

@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -9,9 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Identity.Deletion;
 
-/// <summary>Reemplaza la copia de la persona o fija su retención legal dentro del paso Personal de la baja.</summary>
+/// <summary>
+/// Reemplaza la copia de la persona o fija su retención legal dentro del paso Personal de la baja. Cada fecha de retención deja su aviso
+/// para reemplazarlas a esa hora.
+/// </summary>
 internal sealed class EngagementDeletionParticipant(ApplicationDbContext database, ITenantContext tenant,
-    EngagementCopyDeletion copies) : AccountDeletionParticipant
+    EngagementCopyDeletion copies, IMessageQueue queue) : AccountDeletionParticipant
 {
     public override async Task ExecuteAsync(AccountDeletionContext context, CancellationToken ct)
     {
@@ -19,6 +24,7 @@ internal sealed class EngagementDeletionParticipant(ApplicationDbContext databas
         database.RequireTransaction();
         if (tenant.RequiredTenantId != consumerTenantId)
             throw new InvalidOperationException("Shared consumer deletion needs its personal tenant scope.");
+        var retained = new HashSet<DateTime>();
         foreach (var entityType in copies.SharedTypes())
         {
             var policy = copies.RetentionFor(entityType.ClrType);
@@ -39,9 +45,15 @@ internal sealed class EngagementDeletionParticipant(ApplicationDbContext databas
                     continue;
                 }
 
+                var retainUntilUtc = context.NowUtc.Add(policy.RetentionPeriod);
                 database.ConsumerDataRetentions.Add(ConsumerDataRetention.Schedule(entityTypeKey, row.Id,
-                    consumerTenantId, shared.BusinessTenantId, policy.Reason, context.NowUtc.Add(policy.RetentionPeriod)));
+                    consumerTenantId, shared.BusinessTenantId, policy.Reason, retainUntilUtc));
+                retained.Add(retainUntilUtc);
             }
         }
+
+        foreach (var retainUntilUtc in retained)
+            await queue.SendAtAsync(new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, consumerTenantId, retainUntilUtc),
+                retainUntilUtc, context.NowUtc, ct);
     }
 }

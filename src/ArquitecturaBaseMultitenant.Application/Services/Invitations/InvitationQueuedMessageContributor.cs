@@ -1,0 +1,19 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+
+namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
+
+internal sealed class InvitationQueuedMessageContributor : IQueuedMessageContributor
+{
+    public IEnumerable<QueuedMessageDefinition> Messages { get; } =
+    [
+        QueuedMessageDefinition.For<CheckInvitationExpiries>(
+            "invitations.check-expiries",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: false,
+            fairness: QueuedMessageFairness.Bounded("Una por invitación, para la hora en que vence. Cada una anota todo lo vencido de su organización: las que llegan juntas no repiten nada."))
+            // Repetirla no anota dos veces: cada invitación se reclama con su bloqueo y su marca se confirma con la entrada.
+            with { OnInterruption = QueuedMessageInterruption.Retry },
+    ];
+}

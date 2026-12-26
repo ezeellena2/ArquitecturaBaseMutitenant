@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<EngagementCopyDeletion>();
         services.AddScoped<IConsumerCopyDeletion>(provider => provider.GetRequiredService<EngagementCopyDeletion>());
         services.AddScoped<IAccountDeletionParticipant, EngagementDeletionParticipant>();
+        services.AddScoped<IAccountDeletionRunner, AccountDeletionRunner>();
         // La exportación OpenAPI no atiende requests ni tiene claves de firma o base de datos.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
         {
@@ -107,6 +108,8 @@ public static class DependencyInjection
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, AccountDeletionSafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, InvitationExpirySafetyNetParticipant>();
         services.AddScoped<StartupRecoveryCoordinator>();
         AddCoreScheduledJobs(services);
         // El borrado de archivos liberados espera al almacén externo: va en su cola, fuera de work (KAN-698).
@@ -154,9 +157,7 @@ public static class DependencyInjection
     // Los trabajos programados del núcleo que borran o vencen datos (cada uno corre una vez entre copias).
     private static void AddCoreScheduledJobs(IServiceCollection services)
     {
-        services.AddScheduledJob<AccountDeletionJob>();
         services.AddScheduledJob<IdentityRetentionJob>();
-        services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
         services.AddScheduledJob<NotificationReadCleanupJob>();
         services.AddScheduledJob<RateLimitCounterCleanupJob>();

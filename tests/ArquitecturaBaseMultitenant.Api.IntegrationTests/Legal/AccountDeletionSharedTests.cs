@@ -5,7 +5,6 @@ using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
-using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -18,7 +17,6 @@ using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity.Deletion;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
@@ -26,7 +24,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Legal;
@@ -247,20 +244,13 @@ public sealed partial class AccountDeletionTests
         }
     }
 
-    /// <summary>
-    /// Las retenciones se recorren en páginas de cien hasta terminarlas. El tope de cuentas por corrida no las corta, y uno más
-    /// grande que la página tampoco las frena.
-    /// </summary>
+    /// <summary>Las retenciones se recorren en páginas de cien hasta terminarlas.</summary>
     [Theory]
-    [InlineData(100, 100)]
-    [InlineData(101, 100)]
-    [InlineData(101, 101)]
-    [InlineData(101, 10_000)]
-    public async Task Each_worker_run_replaces_every_expired_copy_whatever_the_account_batch_size(int copies, int batchSize)
+    [InlineData(100)]
+    [InlineData(101)]
+    public async Task One_notice_replaces_every_expired_copy_of_the_person(int copies)
     {
-        await using var setup = await SharedDeletionSetup.CreateAsync(factory,
-            services => services.AddSingleton(Options.Create(new AccountDeletionOptions { BatchSize = batchSize })),
-            new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
+        await using var setup = await SharedDeletionSetup.CreateAsync(factory, new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
         await setup.AddDealsAsync(copies);
         await setup.DeleteAsync();
         setup.Clock.Advance(TimeSpan.FromDays(1));
@@ -274,10 +264,10 @@ public sealed partial class AccountDeletionTests
 
     /// <summary>
     /// Una copia que no se puede reemplazar se deshace sola: las demás siguen, también las de la página que viene, y ella se
-    /// intenta una vez por corrida.
+    /// intenta una vez por aviso.
     /// </summary>
     [Fact]
-    public async Task A_copy_that_reverts_is_tried_once_per_run_and_never_stops_the_others()
+    public async Task A_copy_that_reverts_is_tried_once_per_notice_and_never_stops_the_others()
     {
         var failing = new FailingCopies();
         await using var setup = await SharedDeletionSetup.CreateAsync(factory, services =>
@@ -302,10 +292,11 @@ public sealed partial class AccountDeletionTests
     }
 
     /// <summary>
-    /// El reclamo de cuentas y las retenciones son dos trabajos: que uno falle no deja al otro sin correr, y la corrida figura fallida.
+    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla se lanza, así
+    /// la cola lo reintenta.
     /// </summary>
     [Fact]
-    public async Task A_claim_that_fails_does_not_stop_the_expired_retentions_and_leaves_the_run_failed()
+    public async Task A_claim_that_fails_does_not_stop_the_expired_retentions()
     {
         await using var setup = await SharedDeletionSetup.CreateAsync(factory,
             new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
@@ -318,8 +309,12 @@ public sealed partial class AccountDeletionTests
             services.AddScoped(_ => DispatchProxy.Create<IAccountDeletionRepository, BrokenClaims>());
         }));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ActivatorUtilities.CreateInstance<AccountDeletionJob>(broken.Services).RunAsync(Ct));
+        var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.Account, setup.Journey.Account.UserId, nowUtc), Ct));
+        Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc), Ct)).IsSuccess);
 
         Assert.True((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
         Assert.Equal(setup.Clock.GetUtcNow().UtcDateTime, Assert.Single(await setup.RetentionsAsync()).CopyReplacedAtUtc);
@@ -546,7 +541,7 @@ public sealed partial class AccountDeletionTests
             await AssertClosedAsync();
         }
 
-        internal Task RunWorkerAsync() => ActivatorUtilities.CreateInstance<AccountDeletionJob>(engagement.Services).RunAsync(Ct);
+        internal Task RunWorkerAsync() => DueDeletions.RunAsync(engagement.Services, Ct);
 
         internal async Task RepeatParticipantAsync()
         {

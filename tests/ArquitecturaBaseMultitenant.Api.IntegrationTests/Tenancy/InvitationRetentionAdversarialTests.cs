@@ -75,8 +75,8 @@ public sealed class InvitationRetentionAdversarialTests(ApiFactory factory)
         await RunAsync<InvitationRetentionJob>();
         Assert.Equal(all, await RemainingAsync(tenantId, all));
 
-        await RunAsync<InvitationExpiryJob>();
-        await RunAsync<InvitationExpiryJob>();
+        await DueInvitations.RecordAsync(factory.Services, Ct);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         await AssertRecordedOnceAsync();
 
         await RunAsync<InvitationRetentionJob>();

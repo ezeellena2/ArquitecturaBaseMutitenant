@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Configuration.Invitations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -20,8 +21,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 /// </summary>
 internal sealed class InvitationIssuer(IInvitationRepository invitations, IMemberRepository members,
     ITenantContext tenantContext, IInvitationTokenProtector tokens, InvitationIssuingGuard guard,
-    InvitationDeliveryIssuer delivery, IEnumerable<IInvitationAdmission> admissions, IOptions<InvitationOptions> options,
-    TimeProvider timeProvider)
+    InvitationDeliveryIssuer delivery, IEnumerable<IInvitationAdmission> admissions, IMessageQueue queue,
+    IOptions<InvitationOptions> options, TimeProvider timeProvider)
 {
     public async Task<Result<Guid>> IssueAsync(IssueInvitationRequest request, CancellationToken cancellationToken)
     {
@@ -82,10 +83,13 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
             return MemberErrors.InvalidTransition;
         }
         var secret = tokens.GenerateSecret();
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var invitation = Invitation.Issue(member.Id, request.InviterUserId, request.Destination, request.Channel,
-            tokens.Hash(secret), timeProvider.GetUtcNow().UtcDateTime, TimeSpan.FromDays(options.Value.LifetimeDays),
+            tokens.Hash(secret), nowUtc, TimeSpan.FromDays(options.Value.LifetimeDays),
             request.Consent, request.InviterIntegrationCredentialId);
         invitations.Add(invitation);
+        // Vence por fecha, sin que nadie haga nada: si llega a esa hora sin aceptarse, este aviso la deja en la auditoría.
+        await queue.SendAtAsync(new CheckInvitationExpiries(tenantId, invitation.ExpiresAtUtc), invitation.ExpiresAtUtc, nowUtc, cancellationToken);
         var token = tokens.Protect(new InvitationTokenData(tenantId, invitation.Id, secret));
         // B6: la invitación guarda el mensaje de la cola que la lleva; su estado de entrega sale de ahí al leer.
         if (await delivery.EnqueueAsync(invitation, organization, token, userId, destination.Value, cancellationToken,

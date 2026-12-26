@@ -568,7 +568,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
 
     private static async Task<bool> RunExpiryAsync(IServiceProvider services)
     {
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(services, Ct);
         return true;
     }
 
@@ -730,7 +730,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var expiresAtUtc = issuedAtUtc.AddDays(7);
-        // Vencida pendiente: su vencimiento ya quedó en la auditoría, como lo deja InvitationExpiryJob, salvo que la prueba lo pida.
+        // Vencida pendiente: su vencimiento ya quedó en la auditoría, como lo deja InvitationExpiryService, salvo que la prueba lo pida.
         DateTime? recordedAtUtc = revokedAtUtc is null && recorded ? expiresAtUtc.AddHours(1) : null;
         Assert.Equal(1, await services.GetRequiredService<ApplicationDbContext>().Invitations
             .Where(invitation => invitation.Id == invitationId)
