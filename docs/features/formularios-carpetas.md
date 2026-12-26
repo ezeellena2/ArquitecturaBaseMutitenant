@@ -2,7 +2,7 @@
 
 **Revisado:** 2026-12-26
 
-Ordenan formularios y catálogos en dos niveles y arman el menú de todos los días. Una carpeta no da ni quita permisos, y borrar una nunca borra lo que tiene. Lo común del módulo (rutas, permisos, carpetas del código y tests) está en el [resumen](formularios.md). La [matriz por operación](../plans/formularios/etapas/26-carpetas/spec.md#matriz-por-operación-asistente-mcp-conocimiento-contextual-y-auditoría) dice qué se hace por pantalla, Asistente, WhatsApp y MCP.
+Ordenan formularios y catálogos en dos niveles y arman el menú de todos los días. Una carpeta no da ni quita permisos, y borrar una nunca borra lo que tiene. Lo común del módulo (rutas, permisos, carpetas del código y tests) está en el [resumen](formularios.md). La [matriz por operación](#matriz-por-operación) dice qué se hace por pantalla, Asistente, WhatsApp y MCP.
 
 ## Carpetas, subcarpetas y vínculos
 
@@ -48,16 +48,32 @@ flowchart TD
 
 ## Menú, panel y listados
 
-- El menú trae una fila por carpeta raíz y el panel, los primeros formularios de cada carpeta, cortados en la base. No hay caché: relee con el aviso en vivo de Formularios, que ahora también llega a quien carga, aprueba o ve respuestas.
+- El menú trae una fila por carpeta raíz y el panel, los primeros formularios de cada carpeta, cortados en la base. No hay caché: depende de tablas de este módulo, que la caché del núcleo no conoce. Relee con el aviso en vivo de Formularios, que también llega a quien carga, aprueba o ve respuestas.
 - Los cuatro listados de Formularios y el de Catálogos aceptan `folderId` (una raíz incluye sus subcarpetas) o `withoutFolder`, nunca los dos. Cada fila trae hasta tres carpetas y el total.
 - En el front, el módulo suma la sección al menú, su panel y su bloque en «Más» por el punto de extensión `ModuleSidebarExtension`; el marco no conoce Formularios.
 
-## Asistente, MCP y ayuda
+## Matriz por operación
 
-- Lecturas: `org_form_folders`, `org_form_folder`, `org_form_folder_menu` (con búsqueda, para «¿dónde abro Remito?») y `org_form_catalogs`; `org_forms` suma el filtro y las carpetas.
-- Escrituras: siete acciones de `FormFolderActionSource`. Por MCP las hace `FormFolderMcpWriter`; en el Asistente se confirman en los mismos diálogos de la pantalla y se ofrecen cuando el modelo está calificado ([acciones](asistente-acciones.md)).
-- El artículo de ayuda de carpetas lo leen el Asistente y MCP (`org_help_v1` y `resources/read`), solo con un permiso que use carpetas.
-- **Por WhatsApp no se consultan ni se cambian carpetas:** un cliente no tiene cuenta, y a un empleado el canal solo le ofrece consultar y preparar formularios y catálogos. Otra herramienta se rechaza aunque tenga el permiso. El motivo está en la matriz.
+Las rutas cuelgan de `/api/organization/forms`. Los permisos se vuelven a mirar al pedir y al guardar, también con una credencial de MCP.
+
+| Operación | Quién puede | Pantalla | Asistente | WhatsApp | MCP | Prueba |
+|---|---|---|---|---|---|---|
+| Ver el menú y abrir una carpeta | cada permiso de la [tabla](#qué-ve-cada-permiso) | `GET /folders/menu` y `/folders/{id}/panel` | `org_form_folder_menu`, con búsqueda para «¿dónde abro Remito?» | no | `org_form_folder_menu_v1` | `FormFolderMenuTests` |
+| Buscar carpetas para filtrar o elegir | la misma tabla | `GET /folders/options` | `org_form_folders`. `org_forms` y `org_form_catalogs` suman el filtro y las carpetas de cada fila | no | las mismas, con `_v1` | `FormFolderListFilterTests` |
+| Ver una carpeta, o las de un formulario o catálogo | `forms.manage`; las de un catálogo, `formcatalogs.manage` | `GET /folders/{id}`, `/{id}/folders` y `/catalogs/{id}/folders` | `org_form_folder`, y las de cada fila | no | `org_form_folder_v1` | `FormFolderAssistantTests` |
+| Leer la guía | un permiso que use carpetas | en el Asistente | `help_article` | no | `org_help_v1` y `resources/read` | `AssistantHelpTests` |
+| Crear | `forms.manage` | `POST /folders` | `formfolders.create@1` | no | `formfolders_create_v1` | `FormFolderCrudTests` |
+| Cambiar el nombre o el ícono | `forms.manage` | `PUT /folders/{id}` | `formfolders.edit@1` | no | `formfolders_edit_v1` | `FormFolderCrudTests` |
+| Mover | `forms.manage` | `PUT /folders/{id}/parent` | `formfolders.move@1` | no | `formfolders_move_v1` | `FormFolderCrudTests` |
+| Borrar | `forms.manage` | `DELETE /folders/{id}` | `formfolders.remove@1`, con los recuentos | no | `formfolders_remove_v1` | `FormFolderCrudTests` |
+| Elegir los formularios de una carpeta | `forms.manage` | `PUT /folders/{id}/forms` | `formfolders.forms.assign@1` | no | `formfolders_forms_assign_v1` | `FormFolderAssignmentTests` |
+| Elegir las carpetas de un formulario | `forms.manage` | `PUT /{id}/folders` | `forms.folders.assign@1` | no | `forms_folders_assign_v1` | `FormFolderAssignmentTests` |
+| Elegir las carpetas de un catálogo | `formcatalogs.manage` | `PUT /catalogs/{id}/folders` | `formcatalogs.folders.assign@1` | no | `formcatalogs_folders_assign_v1` | `FormFolderAssignmentTests` |
+| Usar una plantilla y elegir dónde queda | `forms.manage`, y `formcatalogs.manage` si trae catálogos | `POST /templates/{id}/use` | no: en la app | no | no: en la app | `FormTemplateUseFolderTests` |
+
+- **Las siete escrituras** salen de `FormFolderActionSource`. En el Asistente se confirman en los mismos diálogos de la pantalla y se ofrecen cuando el modelo está calificado ([acciones](asistente-acciones.md)). Por MCP las hace `FormFolderMcpWriter`.
+- **Por WhatsApp no se consultan ni se cambian carpetas.** Un cliente no tiene cuenta. A un empleado el canal solo le ofrece consultar y preparar formularios y catálogos, y rechaza otra herramienta aunque tenga el permiso. Es igual en todos los módulos y lo cambia la [base común de IA](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-canales.md) (pendiente).
+- **No hay reportes:** una carpeta ordena, no registra lo que pasó.
 
 ## Lo verifica
 

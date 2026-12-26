@@ -91,7 +91,7 @@ Decisión 334 del 19/12/2026. Aprobadas en Genérico las 97 parejas de Formulari
 
 | Tramo | Tareas | Condiciones de implementación |
 | --- | --- | --- |
-| V4A | G001–G023 | Mantener carga, navegación y destino autorizado. Carpetas G002–G007 esperan E26. G016 se contrasta con T22R |
+| V4A | G001–G023 | Mantener carga, navegación y destino autorizado. Las carpetas, G002–G007, se programaron con la E26. G016 se contrasta con T22R |
 | V4B | G024–G044 | Diferenciar propuesta, borrador y publicación. G035 conserva WhatsApp externo. G041 espera T22R |
 | V4C | G045–G068 | G046 selecciona por nombre y consulta desde el menú. G051–G053 esperan T22R. G056 separa participante y operador |
 | V4D | G069–G087 | G069 conserva las columnas de escritorio y dos líneas en teléfono. Menú y consulta del mismo pedido. Selección compartida con exportación y tablero. G083 espera T22R |
