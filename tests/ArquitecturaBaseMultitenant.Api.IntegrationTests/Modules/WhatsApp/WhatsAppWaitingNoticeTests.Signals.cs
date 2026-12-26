@@ -762,15 +762,19 @@ public sealed partial class WhatsAppWaitingNoticeTests
                 : ValueTask.FromResult(result);
     }
 
-    private static async Task ChangeAssistantAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk,
+    private static Task ChangeAssistantAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk, bool enabled, DateOnly? expiresOn = null) =>
+        ChangeModuleAsync(world, desk, "assistant", enabled, expiresOn);
+
+    /// <summary>Un operador prende, apaga o le pone fecha al módulo de esa organización, desde Plataforma.</summary>
+    private static async Task ChangeModuleAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk, string module,
         bool enabled, DateOnly? expiresOn = null)
     {
         using var op = await OperatorAsync(world);
         var version = await desk.ReadAsync(db => db.TenantFeatures.AsNoTracking()
-            .Where(feature => feature.TenantId == desk.TenantId && feature.FeatureKey == "assistant")
+            .Where(feature => feature.TenantId == desk.TenantId && feature.FeatureKey == module)
             .Select(feature => feature.Version).SingleAsync(Ct));
-        using var saved = await op.PutAsJsonAsync($"/api/platform/tenants/{desk.TenantId:D}/features/assistant",
-            new { enabled, source = expiresOn.HasValue ? "Trial" : "Manual", version, expiresOn, reason = "Cambio del Asistente" }, Ct);
+        using var saved = await op.PutAsJsonAsync($"/api/platform/tenants/{desk.TenantId:D}/features/{module}",
+            new { enabled, source = expiresOn.HasValue ? "Trial" : "Manual", version, expiresOn, reason = "Cambio del módulo" }, Ct);
         Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
     }
 

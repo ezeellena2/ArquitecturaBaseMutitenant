@@ -88,20 +88,20 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
         lock (_gate) _pending.RemoveAll(signal => signal.DueAt <= Now);
     }
 
-    /// <summary>Entrega en orden las que ya vencieron, con las que esas dejen.</summary>
-    public async Task DeliverAsync(CancellationToken ct)
+    /// <summary>Entrega en orden las que ya vencieron, con las que esas dejen. Las consume este host o la <paramref name="copy"/> que se pida.</summary>
+    public async Task DeliverAsync(CancellationToken ct, WebApplicationFactory<Program>? copy = null)
     {
-        while (TakeDue() is { } signal) await ConsumeAsync(Host, signal.Message, ct);
+        while (TakeDue() is { } signal) await ConsumeAsync(copy ?? Host, signal.Message, ct);
     }
 
     /// <summary>Pasa el tiempo: cada señal se entrega a su hora.</summary>
-    public async Task AdvanceAsync(TimeSpan by, CancellationToken ct)
+    public async Task AdvanceAsync(TimeSpan by, CancellationToken ct, WebApplicationFactory<Program>? copy = null)
     {
         var until = Now + by;
         while (Pending is [var next, ..] && next.DueAt <= until)
         {
             _clock.MoveTo(next.DueAt);
-            await DeliverAsync(ct);
+            await DeliverAsync(ct, copy);
         }
         _clock.MoveTo(until);
     }
