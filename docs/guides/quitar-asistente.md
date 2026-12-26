@@ -84,6 +84,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus archivos, sus 
 | `Api.IntegrationTests/Modules/Integrations/McpFormFolderTests.cs` | Sacás `Help_lists_every_article_the_credential_can_read_and_none_it_cannot`, que lee los artículos del módulo. Las demás pruebas de carpetas por MCP quedan. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 | `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
+| `ArchitectureTests/CommonPieces.txt` | Borrás las filas del módulo y las clases suyas que nombran otras áreas; `CommonPieceIntegrationTests` dice cuáles. En `docs/rules/integrarse-con-lo-comun.md`, cambiás los ejemplos que eran del módulo. Con el módulo se va el índice de los artículos: sacás también la pieza `ayuda` de la prueba, de la lista y de su ficha. |
 
 ## Permisos persistidos y aprovisionamiento
 

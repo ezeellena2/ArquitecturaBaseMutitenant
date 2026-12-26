@@ -112,6 +112,7 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | `ArchitectureTests/ConversationAgentContractTests.cs` | Retirás los casos sobre pruebas y opciones del asistente de WhatsApp, cambios de modo, envío y esquemas de chat. Conservás los rangos de Plataforma y las comprobaciones de Formularios que todavía aplican. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 | `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
+| `ArchitectureTests/CommonPieces.txt` | Borrás las filas del módulo y las clases suyas que nombran otras áreas; `CommonPieceIntegrationTests` dice cuáles. En `docs/rules/integrarse-con-lo-comun.md`, cambiás los ejemplos que eran del módulo. |
 
 ## Guardas que permanecen
 
