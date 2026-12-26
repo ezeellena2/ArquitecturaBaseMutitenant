@@ -85,7 +85,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Se abren desde su [guía](../../../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/IA-Empresas/README.md#asistente-en-contexto). **Manda sobre el dibujo:** donde hay pestañas va el selector que toca, porque las pestañas son solo de una ficha ([F4 y F5](plan.md#front)).
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cinco pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Se abren desde su [guía](../../../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/IA-Empresas/README.md#asistente-en-contexto). **Manda sobre el dibujo:** donde hay pestañas va el selector que toca, porque las pestañas son solo de una ficha ([F4 y F5](plan.md#front)).
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
@@ -95,7 +95,8 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro par
 | `IA-CtxPersona` · `M-IA-CtxPersona` | el panel en el acceso personal | E1 |
 | `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme»: lo mío, toda la organización y el operador con lo apagado | E1, nuevo |
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
-| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2. Falta dibujar y aprobar cómo se permite desde Mi cuenta, en Empresa |
+| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
+| `IA-CtxCuenta` · `M-IA-CtxCuenta` | permitirlo desde Mi cuenta, en Empresa: el enlace, el permiso, cómo quedó, cortarlo, sin WhatsApp en la cuenta y con otro teléfono | E2, nuevo |
 | `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3, nuevo |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
