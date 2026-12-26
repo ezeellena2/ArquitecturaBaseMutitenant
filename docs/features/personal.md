@@ -57,6 +57,17 @@ Antes de cada transición, el método de dominio usa `PartyPolicy` para exigir l
 
 Toda entidad `IConsumerBusinessShared` define su método de reemplazo de la copia personal como parte del contrato de Domain. Ese método borra todos los campos personales copiados, deja el registro, su resumen de negocio y su estado, y puede repetirse sin alterar el resultado. Un marcador técnico distingue una copia borrada de un campo que ya era `null`. Al leer una copia borrada se traduce `FormattingTexts.DeletedAccount` (`Formatting.resx`): «Cuenta borrada» nunca se guarda como nombre ni se infiere solamente de `ConsumerName == null`.
 
+**Qué pasa con la copia cuando se ejecuta la baja:**
+
+```mermaid
+flowchart TD
+  A["Se ejecuta la baja de la cuenta"] --> B["¿El módulo tiene que conservar la copia?"]
+  B -->|"No"| C["Se borran los datos personales de la copia"]
+  B -->|"Sí"| D["Se anota hasta cuándo se conserva"]
+  D -->|"Vence el plazo"| C
+  C --> E["Queda el registro, que muestra «Cuenta borrada»"]
+```
+
 Un módulo con una obligación de retención declara una política `IRetainedOnConsumerDeletion` **en Application**, bajo `Interfaces/Integrations/Legal`: identifica el tipo compartido, el motivo y el plazo. Su implementación se registra explícitamente con el módulo. La entidad de Domain no implementa un puerto de Application ni conoce la política legal del worker. Sin política, la copia se reemplaza al procesar la baja; con política, se registra el vencimiento y el worker la reemplaza al vencer. El plazo no habilita lecturas de la cuenta ni cambia el aislamiento de las partes.
 
 El participante de eliminación actúa en el espacio personal, dentro del alcance y la transacción abiertos por el worker; conserva RLS `Parties`, no llama `Enter`, no abre otra UoW y no guarda por su cuenta. La auditoría ya escrita se conserva y nunca contiene la copia personal. Si un módulo guarda otros datos privados de una identidad, registra también su `IAccountDeletionParticipant` y declara en qué organizaciones puede tenerlos ([datos personales](../rules/datos-personales.md)). Además de la baja, cada tabla del módulo con datos personales nombra quién la purga y a qué plazo, o por qué se conserva ([ADR 0062](../decisions/0062-retencion-de-los-datos-del-ingreso.md)).

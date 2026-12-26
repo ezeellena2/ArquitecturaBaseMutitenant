@@ -10,6 +10,17 @@ En Cuentas, el filtro Operadores permite revisar la identidad y abrir la ficha d
 
 ## Operadores y permisos
 
+**Cómo se cambian los permisos de un operador o se lo quita:**
+
+```mermaid
+flowchart TD
+  A["Un operador cambia permisos o quita a otro"] --> B["Se comprueba quién pide y qué quedaría"]
+  B -->|"Algo no se cumple"| C["Se rechaza (403 o 409) y nada cambia"]
+  B -->|"Cambia permisos"| D["Rigen los permisos nuevos"]
+  B -->|"Lo quita"| E["Deja de ser operador"]
+  E --> F["Se borra su autenticador y se cierran sus sesiones"]
+```
+
 - **Catálogo único:** `PlatformPermissions.All`, también con las claves del Asistente, WhatsApp, Integraciones y Formularios; ningún módulo agrega permisos de Plataforma por su cuenta. `PlatformPermissions.Includes` dice qué incluye cada uno (`manage` incluye su `read`). Los textos van en `Permissions.resx` ([permisos](../rules/permisos.md)).
 - **Asignación:** `PlatformPermissionAssignment` (`platform.PlatformPermissionAssignments`), una por cuenta, con versión `xmin`. Rechaza la lista vacía (`Platform.Operator.PermissionsRequired`), una clave fuera del catálogo (`Platform.Operator.PermissionNotFound`) y una repetida (`Platform.Operator.PermissionRepeated`).
 - **Lectura sin caché:** `PlatformPermissionService` lee la asignación guardada. Exige cuenta activa, indicador de operador e invitación aceptada; un indicador sin asignación no concede nada. `GET /api/me` devuelve los permisos en `effectivePermissions.platform` solo con `access=platform`.
@@ -24,6 +35,18 @@ En Cuentas, el filtro Operadores permite revisar la identidad y abrir la ficha d
 - **Seed:** el operador inicial recibe el catálogo completo y deja `PlatformOperatorGranted` con actor `System`. Repetir el seed conserva una asignación existente. Un indicador viejo sin asignación se repara con `PlatformPermissions.LegacyBootstrap`.
 
 ### Invitación de un operador
+
+**Cómo se suma un operador:**
+
+```mermaid
+flowchart TD
+  A["Un operador invita, con los permisos que da"] --> B["Invitación pendiente"]
+  B -->|"Pasa el plazo"| C["Invitación vencida"]
+  C -->|"Se reenvía"| B
+  B -->|"Entra con dos factores"| D["Operador activo"]
+  B -->|"Se revoca"| E["Se borra la cuenta invitada"]
+  C -->|"Se revoca"| E
+```
 
 | Estado en Cuentas | Qué es | Qué puede pasar |
 |---|---|---|

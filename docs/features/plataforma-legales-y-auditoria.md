@@ -6,6 +6,18 @@ La publicación de documentos legales y la auditoría de seguridad que une event
 
 ## Documentos legales
 
+**Cómo se publica una versión nueva y qué le pasa a cada persona:**
+
+```mermaid
+flowchart TD
+  A["Un operador publica el texto y la fecha de vigencia"] --> B["Queda una versión nueva, que no se edita"]
+  B -->|"Antes de la fecha"| C["Todavía no obliga a nadie"]
+  B -->|"Desde la fecha"| D["Cada cuenta tiene una versión por aceptar"]
+  C -->|"Llega la fecha"| D
+  D --> E["Hasta aceptarla, la API responde 403"]
+  E -->|"La persona acepta"| F["Sigue usando la aplicación"]
+```
+
 - **Rutas:** `GET /api/platform/legal-documents`, `GET /{id}` y `POST`, con `platform.legal.manage`. El POST lleva Idempotency-Key y responde 201 con el id y el número.
 - **Versión nueva:** publicar crea una versión nueva e inmutable de Términos o Privacidad. El número es el último del tipo más uno, bajo un lock por tipo; ninguna versión se edita ni se borra.
 - **Qué pide:** el texto en cada cultura habilitada y la fecha civil de vigencia, de hoy en adelante en la zona del operador. No pide motivo.

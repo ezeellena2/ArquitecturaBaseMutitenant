@@ -8,6 +8,29 @@ Cubre cómo Formularios usa WhatsApp para mandar y recibir formularios, y lo que
 
 Formularios y WhatsApp se hablan solo por los puertos de `Application/Interfaces/Integrations/StructuredData/` (`IStructuredFormChannel`, `IStructuredFormSource`, `IStructuredRecordSink`, `IStructuredRecordSource`, `IStructuredContactSource`, `IStructuredDocumentConversation`), con su versión apagada si falta uno de los dos módulos. La conducta del formulario está en [Formularios](formularios.md).
 
+**Cómo se manda un formulario por chat y vuelve la respuesta:**
+
+```mermaid
+flowchart TD
+  A["En el chat se toca «Enviar formulario»"] --> B["Se comprueba que se pueda y sale el envío"]
+  B -->|"Vence sin respuesta"| C["«Venció sin respuesta»"]
+  B -->|"La persona lo completa"| D["Se verifica contra lo que se ofreció"]
+  D -->|"Coincide"| E["«Guardada»"]
+  D -->|"No se puede guardar"| F["«No se pudo guardar»"]
+```
+
+**Cómo se retira de Meta una versión que ya no se usa:**
+
+```mermaid
+flowchart TD
+  A["Versión dada de baja, borrada o reemplazada"] --> B["Se espera que no queden envíos abiertos"]
+  B --> C["Se pide a Meta retirar el Flow"]
+  C -->|"Meta lo confirma"| D["Retirado"]
+  C -->|"No se confirma"| E["Se consulta o reintenta con espera"]
+  E --> C
+  E -->|"4 rechazos o unos 3 días"| F["«No se pudo deprecar»"]
+```
+
 - **Para empleados no hace falta un número conectado:** el formulario se publica en la aplicación ([Publicar un formulario](../manual/formularios/publicar.mdx)). Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar.
 - **Publicar** arma un Flow por versión y por cuenta de Meta (`WhatsAppFlowBinding`, `WhatsAppFlowClient`); ver [Lo que exige Meta en un Flow](#lo-que-exige-meta-en-un-flow).
 - **Enviar formulario** desde Clientes o Internos (`GET`/`POST …/conversations/{id}/forms`): el `GET` trae con cada formulario lo que impide mandarlo (`Forms.Offer.*`). El envío crea una `WhatsAppFlowSession` con su token y la oferta cifrada, que vence según el plazo de la Configuración de WhatsApp de la organización (`flowSessionHours`, hasta el máximo de Plataforma).
@@ -23,6 +46,18 @@ Formularios y WhatsApp se hablan solo por los puertos de `Application/Interfaces
 ## Lo que exige Meta en un Flow
 
 Lo arma `WhatsAppFlowBuilder` (partes `.Screens`, `.Logic`, `.LogicPlan`, `.Conditions`, `.Prefill` y `.Documents`) con los topes de `WhatsAppFlowLimits`; lo publica y verifica `WhatsAppFlowClient` y lo manda `WhatsAppCloudClient`. Es Flow JSON `7.3` estático (sin endpoint), en la versión de Graph de `WhatsApp:GraphApiVersion`.
+
+**Cómo se publica un formulario en Meta:**
+
+```mermaid
+flowchart TD
+  A["Se publica una versión, con un número conectado"] --> B["Por cada cuenta de Meta se crea y publica el Flow"]
+  B -->|"No se sabe si salió"| C["Solo se consulta: no se repite"]
+  B -->|"Meta contesta"| D["Se verifica el Flow publicado"]
+  C -->|"Si Meta dio su id"| D
+  D -->|"Publicado y coincide"| E["Queda publicado en esa cuenta"]
+  D -->|"Rechazado o bloqueado"| F["La publicación falla"]
+```
 
 **Perfiles** (`WhatsAppFlowBinding`). Cada binding guarda el suyo y la respuesta se verifica con él; se aceptan respuestas de r9 a r14, y una de un perfil desconocido se deja para otra copia y, pasado un día, se rechaza.
 

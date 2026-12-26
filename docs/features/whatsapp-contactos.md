@@ -6,6 +6,17 @@ Cubre los contactos de una organización, su importación y «Cargar teléfonos�
 
 ## Contactos
 
+**Cómo un contacto acepta o rechaza promociones:**
+
+```mermaid
+flowchart TD
+  A["«Sin respuesta»"] -->|"Bot, importación o a mano"| B["«Acepta»"]
+  A -->|"Bot o a mano"| C["«No acepta»"]
+  B -->|"«No recibir más» o «baja»"| D["«Se dio de baja»"]
+  C -->|"«No recibir más» o «baja»"| D
+  D -->|"La persona toca «Sí» al bot"| B
+```
+
 - Cada contacto guarda nombre, etiquetas (hasta `WhatsAppFeature.MaxContactTags`), número y consentimiento de promociones con su origen (`Bot`, `Import`, `Manual`, `Unsubscribe`) y fecha. «Atender clientes» los ve, los edita con versión y cambia el consentimiento a mano; una baja solo la deshace la persona.
 - Un contacto sin nombre toma el de su perfil de WhatsApp una sola vez, al pasar a la organización; el nombre del perfil se guarda cifrado.
 - La lista filtra por etiqueta y consentimiento y busca por nombre y número. La ficha lista sus conversaciones y las difusiones que le salieron.
@@ -14,6 +25,17 @@ Cubre los contactos de una organización, su importación y «Cargar teléfonos�
 - El alta de contactos de una organización se serializa con un lock por organización, y la entrada y la importación bloquean la fila que actualizan.
 
 ## Cargar teléfonos
+
+**Cómo se carga una lista de teléfonos para invitar:**
+
+```mermaid
+flowchart TD
+  A["Se pegan o se suben los teléfonos"] --> B["Se revisa fila por fila, sin guardar"]
+  B --> C["Cada uno: se invita, se vincula o no se carga"]
+  C -->|"Se confirma el permiso"| D{"¿Las invitaciones entran en el tope?"}
+  D -->|"No"| E["No se guarda ni se manda nada"]
+  D -->|"Sí"| F["Sale una invitación por WhatsApp a cada uno"]
+```
 
 - `phone-imports/preview` decide por fila, sin guardar: un teléfono verificado de un miembro activo «ya es miembro»; uno inactivo, inválido, repetido o de un país no habilitado no se carga; cualquier otro se invita. Un número con cuenta que no es miembro se ve igual que uno sin cuenta.
 - `phone-imports` invita en una transacción con la plantilla `invitacion_organizacion`, la empresa y los roles elegidos (los roles van solo con empresa); una invitación pendiente de ese teléfono se reemplaza. Pide `consentConfirmed: true` (400 `WhatsApp.PhoneImport.ConsentRequired`) y guarda quién lo confirmó y cuándo.

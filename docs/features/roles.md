@@ -56,6 +56,32 @@ En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre
 
 ## Escrituras
 
+**Lo propio de los roles al crear y editar:**
+
+```mermaid
+flowchart TD
+  A["Se guarda un rol"]
+  A -->|"Es de sistema"| X["403: no se cambia"]
+  A -->|"Es propio"| B["¿Cambia dónde vale y tiene personas?"]
+  B -->|"Sí"| Y["409: no puede cambiar dónde vale"]
+  B -->|"No"| C["¿Quien pide tiene cada permiso que suma o saca?"]
+  C -->|"No"| Z["403: nadie da lo que no tiene"]
+  C -->|"Sí"| D["Se guarda, con lo que incluye cada permiso"]
+```
+
+**Lo propio de los roles al borrar:**
+
+```mermaid
+flowchart TD
+  A["Se pide borrar un rol"]
+  A -->|"Es de sistema"| X["403: no se borra"]
+  A -->|"Es propio"| B["¿Tiene personas asignadas?"]
+  B -->|"Sí"| Y["409: primero hay que sacárselo"]
+  B -->|"No"| C["¿Lo usa una integración?"]
+  C -->|"Sí"| Z["409: no se borra"]
+  C -->|"No"| D["Se borra"]
+```
+
 - Validan afuera y guardan en una sola `IUnitOfWork` con `Version`; una versión vieja responde 409. Cada escritura avanza en el mismo commit la generación de la caché de permisos ([cache](../rules/cache.md)).
 - **Nombre único** por organización + empresa + nombre normalizado, con `NULLS NOT DISTINCT` (`UniqueKeys.RoleName`): se repite entre empresas, no dentro de una ni entre los roles sin empresa. Repetirlo da 409 `Roles.Role.AlreadyExists`, también cuando dos altas chocan en el índice.
 - **Nadie da lo que no tiene** ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md)): cada permiso que se agrega o se quita, con lo que incluye, lo tiene que tener quien pide donde vale el rol; si no, 403 `Roles.Role.PermissionsNotHeld`. Lo decide `OrganizationDelegationGuard`, que relee lo de quien pide adentro de la transacción; `OrganizationDelegationPolicy` calcula también `grantable`.

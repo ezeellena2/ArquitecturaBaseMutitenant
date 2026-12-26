@@ -21,6 +21,21 @@ El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y D
 
 ### Estados y rutas
 
+**Cómo cambia de estado una organización:**
+
+```mermaid
+flowchart TD
+  A["Alguien registra su organización"] -->|"Si requiere aprobación"| B["Espera aprobación"]
+  A -->|"Si el alta es abierta"| C["Activa"]
+  H["Plataforma crea una"] --> C
+  B -->|"Plataforma aprueba y avisa"| C
+  B -->|"Rechaza (avisa) o cierra"| E["Cerrada"]
+  G["Falló el alta"] -->|"Plataforma reintenta"| C
+  C -->|"Suspende, sin avisar"| D["Suspendida"]
+  D -->|"Reactiva, sin avisar"| C
+  D -->|"Cierra, sin avisar"| E
+```
+
 | Acción | Ruta (`/api/platform/tenants`) | Desde → hasta | Aviso |
 |---|---|---|---|
 | Crear | `POST` | → Activa, con primera empresa y Dueño invitado | invitación al Dueño |
@@ -47,11 +62,35 @@ El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y D
 
 ### Acceso a datos privados
 
+**Cómo entra Plataforma a los datos privados de una organización:**
+
+```mermaid
+flowchart TD
+  A["El operador pide una acción sobre una organización"] --> B["Se comprueba su permiso y que haya un motivo"]
+  B -->|"No cumple"| C["Se rechaza y no entra"]
+  B -->|"Cumple"| D["Primero se anota la entrada en la auditoría"]
+  D --> E["Se abre el acceso a esa organización"]
+  E --> F["Se hace la acción y se cierra el acceso"]
+  F -->|"Si la acción falla"| G["La anotación de entrada queda igual"]
+```
+
 - **Rutas que entran:** módulos (escritura), dominios y página pública leen o escriben datos de la organización bajo su RLS.
 - **Orden:** `PlatformScopeAccessService` valida el acceso, el permiso guardado y el motivo, y confirma primero el `SecurityEvent` de entrada en su propia transacción. Después, `PlatformActionGuard` entra con `ITenantScope.Enter`, sin transacción abierta, y restaura el alcance al terminar ([multitenancy](../rules/multitenancy.md)).
 - **Una falla posterior** conserva el registro de entrada.
 
 ### Módulos por organización
+
+**Cómo se prende o se apaga un módulo en una organización:**
+
+```mermaid
+flowchart TD
+  A["Plataforma prende o apaga un módulo, con motivo"] --> B["Se comprueba el módulo y la versión"]
+  B -->|"Otro la cambió antes"| C["Responde 409 y no cambia nada"]
+  B -->|"Está bien"| D["Se guarda y queda en la auditoría"]
+  D --> E["El módulo se entera en el mismo guardado"]
+  E -->|"Quedó apagado"| F["Sus rutas responden 404"]
+  E -->|"Se prendió"| G["Retoma lo que tenía pendiente"]
+```
 
 - **Catálogo:** cada módulo instalado declara su clave, su alcance (Consumer, Business o Both) y si arranca prendido con `IFeatureDefinitionContributor`. `Domain/Features/Features.All` queda vacío.
 
@@ -73,6 +112,16 @@ El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y D
 - **Gate:** con el módulo apagado, sus rutas responden 404 antes de mirar permisos. `GET /api/me` trae en `features` solo las claves efectivas del acceso activo ([modulos-habilitados](../rules/modulos-habilitados.md)).
 
 ### Página pública: moderación
+
+**Cómo modera Plataforma una página pública:**
+
+```mermaid
+flowchart TD
+  A["Plataforma despublica la página, con motivo"] --> B["Sale de línea, se bloquea y se avisa a los Dueños"]
+  B --> C["La organización no puede publicarla"]
+  C -->|"Plataforma lo permite"| D["Se quita el bloqueo y se avisa a los Dueños"]
+  D --> E["La organización publica su borrador cuando quiere"]
+```
 
 - **Lectura:** `GET /{id}/public-site` (`platform.tenants.manage`) devuelve solo nombre, slug, versión y `publishedAtUtc`; nunca contenido, logo ni contacto.
 - **Escritura:** `POST …/unpublish` y `POST …/allow-publish` piden motivo (`PublicSite.PublicPage.BlockReasonRequired`), versión e Idempotency-Key, y responden 200 con la versión de la página.

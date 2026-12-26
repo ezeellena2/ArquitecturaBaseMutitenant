@@ -2,6 +2,17 @@
 
 **Un vencimiento y un borrado pueden ocurrir en momentos distintos.** Una invitación vencida ya no permite entrar, aunque todavía figure en la base. La aplicación conserva el registro durante un plazo para poder consultar qué pasó. Después, una limpieza lo elimina por lotes.
 
+**Cómo se pasa de un vencimiento a un borrado:**
+
+```mermaid
+flowchart TD
+  A["Vence un dato, por ejemplo una invitación"] --> B["Deja de valer, pero sigue en la base"]
+  B --> C["Se conserva durante su plazo"]
+  C -->|"Llega la pasada de limpieza"| D["Se borra un lote"]
+  D -->|"Queda por borrar"| E["Sigue en otra pasada"]
+  E --> D
+```
+
 Las tablas muestran los **valores iniciales** con los módulos instalados. Para investigar un caso, consultá los [plazos configurados en pantalla](../despliegue/en-pantalla.md), la configuración efectiva de la instalación y el [calendario de trabajos](trabajos-de-fondo.md#3-trabajos-por-reloj). Todas las horas de esta guía son UTC. El plazo indica desde cuándo se puede procesar el dato. El momento efectivo depende de la siguiente pasada y del atraso que haya.
 
 ## 1. Cuentas, acceso y avisos
@@ -36,6 +47,19 @@ Las tablas muestran los **valores iniciales** con los módulos instalados. Para 
 ## 4. Cuándo desaparece un archivo
 
 Supongamos que se elimina un documento de un formulario. Para saber por qué todavía ocupa espacio, seguí el recorrido del [archivo compartido](../rules/archivos.md).
+
+**Cómo se borra un archivo:**
+
+```mermaid
+flowchart TD
+  A["El módulo suelta el archivo"] -->|"Nadie más lo usa"| B["Se pide su borrado en la cola de archivos"]
+  B --> C["Se intenta borrar el archivo y su miniatura"]
+  C -->|"Sale bien"| D["Se elimina su registro"]
+  C -->|"Falla"| E["El mensaje se reintenta"]
+  E -->|"Sigue sin borrarse"| F["El rescate de cada hora lo vuelve a pedir"]
+  F --> C
+  F -->|"Es el décimo rescate"| G["Queda una advertencia para revisar"]
+```
 
 1. El módulo libera su referencia. Mientras el archivo conserve un uso válido, hay que preservarlo.
 2. Cuando queda liberado, se pide su eliminación en la cola `files` de [RabbitMQ](rabbitmq.md). El consumidor verifica qué archivos del lote siguen liberados, borra cada original y su miniatura si existe, y después elimina los registros que completó. Si falla un archivo, los demás pueden terminar.

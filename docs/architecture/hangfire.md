@@ -4,6 +4,19 @@
 
 ## 1. Del calendario a la ejecución
 
+**Cómo corre un trabajo por reloj:**
+
+```mermaid
+flowchart TD
+  A["Llega la hora, en UTC"] --> B["Una copia intenta tomar el turno"]
+  B -->|"La anterior sigue corriendo"| C["Se saltea esta vuelta"]
+  B -->|"Turno libre"| D["Corre el trabajo"]
+  D -->|"Falla o pierde el turno"| E["Queda como fallido, sin reintento"]
+  D -->|"Sale bien"| F["Espera la próxima fecha"]
+  C --> F
+  E --> F
+```
+
 1. Cada trabajo declara un identificador estable y una expresión de calendario en UTC. Buscá ambos en el [inventario de trabajos por reloj](trabajos-de-fondo.md#3-trabajos-por-reloj).
 2. Al iniciar o apagar una copia, `ScheduledJobCatalogSync` sincroniza los trabajos registrados. Durante un despliegue conserva los que declara otra copia viva. Una versión que desconoce un identificador lo omite.
 3. Cuando llega la hora, una copia intenta tomar el bloqueo de PostgreSQL para ese identificador. Si la anterior todavía trabaja, se saltea esa vuelta. Dos trabajos distintos sí pueden correr a la vez.

@@ -14,6 +14,18 @@ Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar
 
 **La regla** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): la IA prepara, la persona confirma en la pantalla de siempre y guarda por la ruta de siempre. El asistente no tiene un camino propio para escribir. Las propuestas existen solo en el acceso Empresa.
 
+**Cómo se confirmará una acción cuando el chat las ofrezca (hoy no ofrece ninguna):**
+
+```mermaid
+flowchart TD
+  A["La persona pide crear, editar o eliminar algo"] --> B["El asistente prepara una propuesta, sin guardar"]
+  B --> C["La persona la abre en la pantalla de siempre"]
+  C --> D["Se vuelve a comprobar con los datos de ahora"]
+  D -->|"Ya no vale"| E["«Ya no disponible», con el motivo"]
+  D -->|"Sigue valiendo"| F["La persona revisa y confirma"]
+  F --> G["Se guarda por la ruta de siempre"]
+```
+
 - **Cada área declara sus acciones** en su `<Área>ActionSource` (`IAssistantActionSource`): id con versión (`users.invite@1`), el requisito de la ruta que guarda, los campos de la pantalla con una lista cerrada de tipos y cómo se confirma. La fuente resuelve y valida sin guardar, en el alcance de solo lectura. Cada acción se documenta en la ficha de su área; la lista completa la genera `docs/contracts/assistant-actions.json`.
 - **Solo calificadas:** el registro (`AssistantActionCatalog`) filtra por acceso, módulo, permisos efectivos y calificación, y el turno sella las que ofrece (`OfferedActions`, motor 2). La lista de calificadas, `Application/Modules/Assistant/Actions/qualified-actions.json`, está vacía: **hasta calificarlas con un modelo real, el chat del Inicio no ofrece acciones.** Es una corrida paga que autoriza el usuario, y no depende del despliegue.
 - **Tres herramientas fijas:** `assistant_actions` (la lista precargada, un dato y nunca una instrucción), `read_action` (los campos de una acción y las opciones de un campo, de a una página de `AssistantActionLimits`) y `propose_action` (una propuesta por turno, hasta `MaxProposalFields` campos).
@@ -24,6 +36,17 @@ Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar
 - **Al proveedor** van lo que dijo la persona, los tipos de acción, los campos y los nombres de las definiciones, nunca registros ni personas. Para sumar acciones: [agregar una acción](../guides/agregar-una-accion-al-asistente.md).
 
 ## Autoría y audio en Inicio
+
+**Cómo se arma un formulario o un catálogo desde el chat:**
+
+```mermaid
+flowchart TD
+  A["La persona pide en el chat armar uno"] --> B["Aparece una tarjeta con la propuesta, sin guardar"]
+  B --> C["La persona la revisa y confirma"]
+  C --> D["El servidor vuelve a comprobar sus permisos"]
+  D -->|"Formulario"| E["Se crea un borrador"]
+  D -->|"Catálogo"| F["Queda «Por aprobar» o se revisa la importación"]
+```
 
 - **Armar con la IA:** en el Inicio de la organización, con los módulos Formularios y Asistente, `assistant.use` y `forms.manage` o `formcatalogs.manage`, el chat arma un formulario o un catálogo; «Armar con la IA» lo abre con el pedido preparado desde Formularios o Catálogos. Usa el modelo de autoría elegido en Funcionamiento de Plataforma y la clave del turno; la configuración anterior queda como respaldo mientras no haya una política guardada.
 - **La tarjeta de autoría** crea un borrador, un catálogo **Por aprobar** o abre la revisión de una importación, y el servidor vuelve a comprobar permisos al confirmar ([0056](../decisions/0056-lectura-de-documentos-con-ia.md), [0057](../decisions/0057-la-ia-propone-y-una-persona-crea.md)).

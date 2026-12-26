@@ -6,6 +6,19 @@ Lo primero que ve un miembro al entrar a `/org`: arriba, una tarjeta por área c
 
 ## Conducta
 
+**Cómo se arma «Para resolver»:**
+
+```mermaid
+flowchart TD
+  A["La persona entra al Inicio"]
+  A -->|"Con roles de organización"| B["Ve las tarjetas de sus áreas"]
+  A -->|"Sin esos roles"| C["Ve «Tus empresas»"]
+  B --> D["Cada área aporta lo que está pendiente"]
+  C --> D
+  D --> E["Se releen los permisos y sale lo que ya no puede"]
+  E --> F["Se ordena: primero lo urgente, después lo más viejo"]
+```
+
 - `GET /api/home` (`HomeController`, `[Access(Business)]`, sin permiso propio) lo arma `HomeService` en un solo pedido de lectura. No hay tabla: nada se guarda ni se descarta, y una fila se va sola cuando cambia su estado.
 - **Dos vistas,** elegidas con los permisos de los roles de la organización asignados (`BusinessPermissions.Assigned`, en la misma lectura de `GetBusinessPermissionsAsync`):
   - con alguno, las tarjetas de la organización: una por área solo si tiene su permiso (`users.read`, `roles.read`, `companies.read`, `publicpage.manage`, `settings.read`, `audit.read`; `OrganizationHomeAreasBuilder`);

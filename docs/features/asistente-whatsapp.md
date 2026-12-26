@@ -22,6 +22,19 @@ El mismo módulo contesta los chats de WhatsApp en modo Asistente; la atención,
 
 Un turno de WhatsApp sigue los pasos de la [ADR 0070](../decisions/0070-motor-que-contesta-whatsapp.md); el pedido lo arma `AssistantChannelTurnBuilder`.
 
+**Cómo contesta un chat y cuándo lo pasa a una persona:**
+
+```mermaid
+flowchart TD
+  A["Llegan mensajes a un chat en modo Asistente"] --> B["Se juntan hasta que la persona deja de escribir"]
+  B --> C["La IA propone qué contestar"]
+  C -->|"Falla o tope de IA del mes"| D["Pasa a «Necesita una persona», con su motivo"]
+  C -->|"Propuesta lista"| E["Se comprueban la propuesta y los topes del día"]
+  E -->|"No valida o llegó al tope"| D
+  E -->|"El caso pide una persona"| D
+  E -->|"Todo en orden"| F["Sale la respuesta por el chat"]
+```
+
 - **La ráfaga:** los textos y audios transcriptos de un chat en modo Asistente, con la ventana de 24 horas abierta, esperan 4 s sin mensajes nuevos, con un tope de 15 s desde el primero, y se procesan juntos. Un audio espera su transcripción.
 - **La historia** (`WhatsAppAssistantTurnReader`): hasta 10 mensajes de las últimas 24 horas que entraron o salieron de verdad, y hasta 10 acciones ya aplicadas.
 - **Recuperación de una respuesta ya cobrada.** Al liquidar una ráfaga se guarda la propuesta validada y cifrada en la misma transacción. La copia privada vence a las 24 horas y usa el circuito de limpieza de resultados del asistente. Si se interrumpe la escritura en el chat, al recibir de nuevo la misma ráfaga se puede recuperar sin otra llamada al modelo. La recuperación exige la misma organización, canal, conversación, entrada, fecha de la ráfaga, modalidad y contexto del asistente. Se vuelve a validar la propuesta y el chat antes de aplicarla. Un borrador manual solo se recupera como borrador. Si la llamada pudo ocurrir y falta una copia válida, el turno queda con resultado incierto sin repetir el gasto.

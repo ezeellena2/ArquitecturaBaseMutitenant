@@ -4,6 +4,20 @@ Cuando un pedido genera trabajo, la API registra el evento en PostgreSQL dentro 
 
 ## Del pedido al consumidor
 
+**Cómo viaja un mensaje:**
+
+```mermaid
+flowchart TD
+  A["El cambio y su mensaje se guardan juntos"] --> B["Una copia lo publica en RabbitMQ"]
+  B --> C["Una copia lo recibe y lo reserva"]
+  C -->|"Ya estaba resuelto"| D["Se da por recibido"]
+  C -->|"Falta hacerlo"| E["El servicio hace el trabajo"]
+  E -->|"Sale bien"| D
+  E -->|"Error y quedan intentos"| F["Se entrega de nuevo más tarde"]
+  F --> C
+  E -->|"Sin más intentos"| G["Queda fallido o en revisión"]
+```
+
 1. `DispatchMessageQueue` comprueba el alcance y la definición del catálogo. Las funciones en `messaging` deciden la ruta en la base titular. Una ruta pausada impide confirmar nuevas entregas.
 2. La confirmación despierta por `LISTEN/NOTIFY` al publicador. Una sola copia por origen publica a RabbitMQ. Al tomar el relevo o recuperar la conexión, primero escucha y luego drena. Si una señal se pierde con la conexión sana, el evento puede quedar pendiente hasta la próxima señal, reconexión o recuperación explícita.
 3. El publicador espera la confirmación del broker. RabbitMQ distribuye las referencias de trabajo entre las copias suscritas a cada cola. Para entregas diferidas y reintentos se conserva la fecha correspondiente.

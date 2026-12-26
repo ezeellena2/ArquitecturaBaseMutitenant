@@ -35,6 +35,18 @@ flowchart TD
 
 ## Sesiones
 
+**Qué pasa con lo que no se guardó si la sesión se cierra:**
+
+```mermaid
+flowchart TD
+  A["La sesión se cierra"] -->|"No hay nada sin guardar"| X["Va al ingreso"]
+  A -->|"Hay algo sin guardar"| B["La pantalla queda: «Tu sesión se cerró»"]
+  B -->|"Salir sin guardar"| X
+  B -->|"Ingresa en otra pestaña"| C["¿Es la misma cuenta?"]
+  C -->|"No"| B
+  C -->|"Sí"| D["Sigue donde estaba; lo pendiente se envía una vez"]
+```
+
 - **Dos cookies** ([ADR 0044](../decisions/0044-sesion-de-plataforma-aparte.md)): `Identity.Application` para persona y empresa, `Identity.Platform` para Plataforma. Las dos son HttpOnly, Secure, SameSite Lax, con duración de `SessionLifetimeOptions` y renovación deslizante, y validan el security stamp. Permiten usar Plataforma con una cuenta y persona o empresa con otra en el mismo navegador. `/connect/authorize` lee solo la del acceso pedido.
 - **Cambiar de perfil** reutiliza la cookie pública: el servidor emite tokens nuevos para el acceso elegido, sin pedir otro código.
 - **Al recargar,** cada pestaña pide el acceso y la organización que tenía (`auth/recoveryAccess.ts` del front, que guarda solo el id). Si esa organización ya no se puede abrir, la elige el servidor, como al ingresar.
@@ -46,6 +58,29 @@ flowchart TD
 
 ## Registro
 
+**Cómo se registra una persona:**
+
+```mermaid
+flowchart TD
+  A["Escribe correo o teléfono y acepta los términos"]
+  A -->|"Ocupado o alta cerrada"| X["Se avisa y no sale ningún código"]
+  A -->|"Está libre"| B["Recibe un código y lo escribe"]
+  B --> C["Se crean juntos la cuenta y su espacio Personal"]
+  C --> D["Entra como persona"]
+```
+
+**Cómo se registra una empresa:**
+
+```mermaid
+flowchart TD
+  A["Acepta los términos y verifica su correo o teléfono"]
+  A -->|"No tenía cuenta"| B["Se crea la cuenta, sin espacio Personal"]
+  A -->|"Ya tenía cuenta"| C["Se usa esa misma cuenta"]
+  B --> D["Carga organización, dirección y primera empresa"]
+  C --> D
+  D --> E["Se crea todo junto y queda como Dueño"]
+```
+
 - **Persona** (`POST /api/auth/signup` y `/verify`, `AccountService`): crea en una sola transacción la cuenta, un método verificado, el espacio Personal, su membresía y la aceptación legal. Pide solo el destino y `acceptedTerms: true` (sin eso, 400 `Validation.Failed` en `acceptedTerms`); nombre y apellido se cargan después. `PlatformSettings.ConsumerSignup = Closed` responde `Auth.Signup.Closed`.
 - **Destino ocupado:** un correo o teléfono verificado de otra cuenta responde 400 `Auth.Signup.EmailTaken` / `PhoneTaken` sin emitir código.
 - **Google desde Registro:** el front pide un token en `GET /api/auth/external/google/antiforgery` y envía un formulario `POST /api/auth/external/google` con `acceptedTerms: true`; un enlace armado por otro sitio no puede registrar la aceptación.
@@ -53,6 +88,27 @@ flowchart TD
 - **Preferencias:** cultura, zona y moneda de la organización salen de los catálogos de referencia; el registro puede mandar la cultura y la zona del navegador como datos ocultos (`UserCultureResolver`).
 
 ## Métodos de ingreso
+
+**Cómo se agrega un correo o teléfono y se elige el principal:**
+
+```mermaid
+flowchart TD
+  A["En Mi cuenta agrega un correo o teléfono"]
+  A -->|"Es de otra cuenta"| X["Se avisa en el campo y no sale código"]
+  A -->|"Está libre"| B["Recibe un código en ese destino"]
+  B -->|"Lo escribe bien"| C["Queda verificado y se avisa a los otros"]
+  C -->|"Si quiere"| D["Lo elige como principal"]
+```
+
+**Cómo se quita un método de ingreso:**
+
+```mermaid
+flowchart TD
+  A["Elige quitar un método"]
+  A -->|"Sería el último"| X["409: no se quita el último, ni el último propio"]
+  A -->|"Queda otro que sirve"| B["Se quita; si era el principal, pasa a otro"]
+  B --> C["Se avisa a los otros métodos"]
+```
 
 - **Una sola fuente:** `identity.LoginMethods` (`Type` Email, Phone o Google; `Value`; `IsPrimary`; `VerifiedAtUtc`; `ManagedByTenantId`; `InvitationOriginTenantId`). Un método verificado es único en todo el sistema por (`Type`, `Value`); uno pendiente, solo dentro de su cuenta. En Google, `Value` es el subject y `ContactEmail` el correo para mostrar y avisar. `AspNetUsers.Email` y `PhoneNumber` son copias del principal, sin unicidad ni uso para buscar. Ciclo de vida: [ADR 0033](../decisions/0033-metodos-de-ingreso.md).
 - **Método propio:** el que no es administrado por una organización y no nació de una invitación (`LoginMethod.IsPersonalBackup`). Una cuenta sin un método propio disponible ve el aviso «Agregá un correo personal o tu WhatsApp…» en la [campana](notificaciones.md) y al aceptar una invitación (`needsPersonalLoginMethod`).
@@ -92,6 +148,19 @@ flowchart TD
 
 ## Invitaciones
 
+**Cómo se acepta una invitación, con cuenta y sin cuenta:**
+
+```mermaid
+flowchart TD
+  S["Abre el enlace de la invitación"]
+  S -->|"Vencida o ya usada"| X["No se puede aceptar"]
+  S -->|"Vigente"| A["Ve quién invita y qué le da"]
+  A -->|"Con cuenta o por teléfono"| B["Ingresa para aceptar"]
+  A -->|"Sin cuenta, por correo"| C["Con «Aceptar» crea la cuenta y acepta los términos"]
+  B --> D["Queda activa y recién ahí tiene sus roles"]
+  C --> D
+```
+
 - **Reserva:** `InvitationIssuer` emite dentro de la transacción de quien invita, reserva un `Member(Invited)` sin cuenta (`UserId` vacío hasta vincular) y encola el envío por `IInvitationChannel`. El destino (`InvitationIdentity`) es un correo o, desde «Cargar teléfonos», un teléfono. La vigencia sale de `InvitationOptions`. Emitir, reenviar y revocar desde Usuarios: [Organizaciones](organizaciones.md).
 - **El enlace** lleva un token en el fragmento de `/invitacion`; la fila guarda solo su hash. `POST /api/invitations/preview` muestra quién invita, la organización, las empresas y los roles sin consumirla; `POST /api/invitations/accept` la acepta una vez. El token viaja solo en el cuerpo, nunca en la URL ni en los logs.
 - **Aceptar sin cuenta** crea la cuenta sin espacio Personal; el botón «Aceptar» es la aceptación legal (`acceptedTerms: true`). Con cuenta, «Ingresá para aceptar» abre `/login?returnUrl=%2Finvitacion` y vuelve a la invitación; `/invitacion` es el único retorno admitido.
@@ -106,12 +175,34 @@ flowchart TD
 
 ## Términos y privacidad
 
+**Cómo se acepta una versión nueva de los términos:**
+
+```mermaid
+flowchart TD
+  A["Empieza a regir una versión nueva"] --> B["Con la sesión abierta, se pide aceptarla"]
+  B --> C["La persona la acepta"]
+  C -->|"Cambió mientras tanto"| B
+  C -->|"Sigue vigente"| D["Se guarda y puede seguir usando la app"]
+```
+
 - `platform.LegalDocuments` (`Terms` o `Privacy`, versión y vigencia) con el texto por idioma en `platform.LegalDocumentContents`. Los publica Plataforma y nunca se editan. Se leen sin sesión en `GET /api/legal/terms` y `/privacy`.
 - `identity.LegalAcceptances` guarda documento, versión, instante, IP y user agent; la baja borra solo la IP y el user agent.
 - Toda identidad nace con su aceptación: registro personal, registro de empresa y aceptar una invitación sin cuenta. Una cuenta creada por el código de una invitación no la registra: acepta en la pantalla de términos.
 - `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` en las rutas de `/api` con sesión hasta aceptar las versiones pendientes, salvo `GET /api/me`, `GET /api/legal/terms`, `GET /api/legal/privacy` y `POST /api/legal/accept`. Una publicación mientras se acepta da `Legal.Document.VersionChanged`.
 
 ## Baja de la cuenta
+
+**Cómo se pide la baja, cómo se cancela y cómo se ejecuta:**
+
+```mermaid
+flowchart TD
+  A["Cuenta activa"]
+  A -->|"Es la única Dueña"| X["409: no la puede pedir"]
+  A -->|"Pide la baja"| B["Por borrar: se cierran sus sesiones"]
+  B -->|"Ingresa y la cancela"| A
+  B -->|"Pasa el plazo"| C["Se limpian sus datos en cada organización"]
+  C --> D["La cuenta queda borrada y sin datos personales"]
+```
 
 - **Pedirla** (`POST /api/me/deletion`, `AccountDeletionService`): con la sesión iniciada y un motivo, sin otro código. `AccountDeletionPolicy` frena a un operador (`Legal.AccountDeletion.PlatformOperator`), una baja ya pedida (`AlreadyPending`) y lo que informe un módulo (`Blocked`).
 - **La única Dueña** de una organización no cerrada, incluidas las suspendidas, no puede pedirla: 409 `Legal.AccountDeletion.LastAdmin` (`LastTenantAdminGuard`, la misma regla que la baja de Plataforma; ver [Roles](roles.md)). `GET /api/me/login-methods` trae `soleOwnerOrganizations` para mostrar el motivo antes.

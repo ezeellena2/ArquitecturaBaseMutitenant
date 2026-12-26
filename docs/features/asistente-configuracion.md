@@ -6,6 +6,17 @@ Cuándo el asistente está configurado, las dos claves, el catálogo de modelos,
 
 ## Estado y configuración
 
+**Cómo se prende el Asistente en una organización, según la clave que elija:**
+
+```mermaid
+flowchart TD
+  A["La organización guarda la configuración"] -->|"Clave de Plataforma"| B["Usa la clave y los topes de Plataforma"]
+  A -->|"Clave propia"| C["Plataforma lo permite y hay un Dueño con correo"]
+  C -->|"Se cumple"| D["Se prueba la clave nueva y se guarda cifrada"]
+  B --> E["Queda configurado si hay clave y un modelo que sirva"]
+  D --> E
+```
+
 - **Funcionamiento de Plataforma:** `/plataforma/asistente/configuracion?tab=operations` administra modelos por tarea, clave y modelo de transcripción y ajustes avanzados de duración y subidas. `GET/PUT /api/platform/assistant/operations` exige `platform.assistant.configure`. Guardar exige motivo y revisión; una revisión vieja da 409. La política queda en `AssistantPlatformSettings.Operations`; la clave de transcripción tiene un propósito de Data Protection independiente y nunca sale por HTTP.
 - **Aplicación de cambios:** cada pedido o fase de trabajo lee una instantánea de PostgreSQL dentro de su alcance. La llamada al proveedor y la subida ya iniciadas conservan sus parámetros; los siguientes pasos revalidan modelo, clave y permisos vigentes. Los plazos de turnos admitidos quedan sellados. La cola de subidas conserva reservas y espera existentes al bajar capacidad; un pedido atrasado no puede reponer límites de una revisión anterior.
 - **Primer guardado:** mientras no haya política guardada (`hasStoredPolicy: false`) mandan los valores de arranque, y una tarea sin modelo de arranque (WhatsApp, documentos o armado) sigue apagada: instalar no cambia la conducta ni el gasto. Desde el primer guardado manda la base y una tarea en `null` usa el modelo general. La pantalla lo avisa antes de guardar y la auditoría compara contra lo que regía. Quitar la clave de transcripción desde pantalla impide reactivarla mediante el respaldo de arranque. Reservas, renovaciones, cierre, latidos y gracia de adjuntos son valores internos, no variables de entorno editables.
@@ -24,6 +35,29 @@ Cuándo el asistente está configurado, las dos claves, el catálogo de modelos,
 - **El catálogo de modelos** (`AssistantModelPrice` con `ModelTechnical`) se edita en la base, sin reinicio: precios por millón, capacidades, esfuerzos, límites de tokens y tarifas de caché. Se ofrece para el chat un modelo Anthropic activo con texto, herramientas y pensamiento adaptativo que entre en los límites técnicos del turno (`AssistantTechnicalLimits`); el resto se guarda sin ofrecerse. Cada turno sella su modelo y sus precios: editarlos no recalcula lo consumido ([ADR 0051](../decisions/0051-precision-tecnica-de-costos-ia.md)).
 
 ## Cupos, topes y uso
+
+**Qué pasa cuando una consulta llega al tope del día o del mes:**
+
+```mermaid
+flowchart TD
+  A["Una persona manda una consulta"] --> B["Se mira su cupo del día"]
+  B -->|"Se agotó"| C["Se rechaza (429) hasta que se libere cupo"]
+  B -->|"Queda cupo"| D["Se mira el tope del mes"]
+  D -->|"No alcanza"| E["Se rechaza (429) hasta que cambie el mes"]
+  D -->|"Alcanza"| F["Se reserva y la consulta sigue"]
+```
+
+**Cuándo sale un aviso del tope del mes:**
+
+```mermaid
+flowchart TD
+  A["Se anota el costo de una consulta"] -->|"Llega al 80 % o al 100 %"| B["Se crea el aviso, una vez en el mes por cada marca"]
+  B --> C["Se busca quién lo reciba"]
+  C -->|"Hay quién"| D["Sale por correo: a los Dueños o a soporte"]
+  C -->|"No hay nadie"| E["Queda pendiente"]
+  E -->|"Se habilita alguien"| C
+  E -->|"Termina el mes"| F["Vence sin enviarse"]
+```
 
 - **El cupo diario** es por persona y organización, también con la clave de Plataforma: una persona en dos organizaciones tiene dos cupos. Corta a la medianoche de la zona de la organización o, fuera de una, de la zona del perfil (`AssistantQuotaDayResolver`). **Cambiar la zona no abre otro cupo:** cada fila guarda cuándo termina su día (`ExpiresAtUtc`), y cuentan juntas la fecha que corre y las que todavía no terminaron donde se contaron. La admisión, la subida, el estado y la pantalla de uso usan la misma suma (`Tally`), y `dailyResetAtUtc` es la hora en que entra la próxima consulta, que puede no ser la próxima medianoche. Al agotarse: 429 `Assistant.Limit.DailyReached` con `dailyLimit`, `dailyResetAtUtc` y `Retry-After`. El estado da `remainingMessages` solo cuando quedan 10 o menos.
 - **El tope mensual** es de la organización y de la clave que paga, por su mes lógico (`AssistantBudgetMonth`): 429 `Assistant.Limit.MonthlyReached`. El tope de Personas es uno solo para el espacio personal de todas las cuentas, por mes UTC, contado bajo un lock global: 429 `Assistant.Limit.PersonalMonthlyReached`, sin montos.

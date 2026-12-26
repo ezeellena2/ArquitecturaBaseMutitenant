@@ -6,6 +6,19 @@ Cubre las plantillas de Meta de cada organización y de Plataforma y las difusio
 
 ## Plantillas
 
+**La vida de una plantilla de la organización:**
+
+```mermaid
+flowchart TD
+  A["«Nueva plantilla» y «Mandar a Meta»"] --> B["«En revisión»"]
+  B -->|"Todas las cuentas aprueban"| C["«Aprobada»"]
+  B -->|"Alguna cuenta la rechaza"| D["«Rechazada»"]
+  C -->|"Meta la pausa"| E["«Pausada»"]
+  E -->|"Meta la vuelve a aprobar"| C
+  C -->|"«Borrar»"| F["Se quita de la app y de Meta"]
+  D -->|"«Borrar»"| F
+```
+
 - La organización crea Utility o Marketing y se mandan a Meta en la cuenta de cada número vigente; sin uno, 409 `WhatsApp.Template.NumberRequired`. El nombre de Meta sale del visible (minúsculas, sin acentos, con guiones bajos) y es único por organización (`WhatsApp.Template.NameTaken`).
 - Una Marketing lleva el botón «No recibir más» en su idioma. La plantilla guarda si se creó con el botón y el envío decide por eso, no por la categoría que Meta le ponga después: una Utility que Meta pasó a Marketing sale sin botón en un chat y no sirve para difusiones.
 - Lo que Meta dice de cada plantilla por cuenta vive en `identity.WhatsAppTemplateStates`: lo escriben la creación, los webhooks de estado y categoría y la sincronización, una transacción por cuenta, que además crea las que le falten a una cuenta vigente (KAN-703). Al conectar un número, y al abrir la pantalla de plantillas (como mucho una vez cada 10 minutos por cuenta, `identity.WhatsAppTemplateRefreshes`), sale `SyncWhatsAppTemplates` a la cola `whatsapp` y la pantalla muestra lo guardado sin esperar a Meta. La pasada diaria (`WhatsAppTemplateSyncJob`, una sola copia) le pregunta a Meta solo por la cuenta de Plataforma (que también trae las del sistema) y por las cuentas con algo pendiente: una plantilla en revisión, un borrado sin confirmar o una plantilla que falta. Una plantilla queda rechazada si alguna cuenta la rechazó, pausada si alguna la pausó y aprobada solo si la aprobaron todas.
@@ -15,6 +28,19 @@ Cubre las plantillas de Meta de cada organización y de Plataforma y las difusio
 - Una plantilla con encabezado de documento PDF se crea solo con `WhatsApp:EnableDocumentTemplateCreation` (`WhatsAppTemplateDocumentUpload`).
 
 ## Difusiones
+
+**La vida de una difusión:**
+
+```mermaid
+flowchart TD
+  A["«Programada»"] -->|"Llega la hora"| B["«Enviando»"]
+  B -->|"No quedan envíos"| C["«Enviada»"]
+  B -->|"No se puede mandar"| D["«Pausada»"]
+  D -->|"«Reanudar»"| B
+  D -->|"Vencido: se reprograma"| A
+  A -->|"«Cancelar difusión»"| E["«Cancelada»"]
+  D -->|"«Cancelar difusión»"| E
+```
 
 - **Crear y estimar:** solo con una Marketing aprobada creada con el botón (si no, 409 `WhatsApp.Broadcast.TemplateWithoutUnsubscribe`) que algún número conectado pueda mandar, y solo a los contactos que aceptan promociones, todos o los de una etiqueta (`WhatsApp.Broadcast.NoRecipients`). La estimación usa la tarifa vigente del país de cada número (`WhatsAppCostResolver`, redondeado a la moneda); sin tarifa, la de respaldo. Los destinatarios se fijan al crearla.
 - **Plazo de envío.** La estimación informa `maxValidityHours`. Al crear, `sendUntilUtc` es opcional. La ventana incluye el inicio y excluye el cierre. Para un envío inmediato el inicio es la hora del servidor al crearlo. El tope surge de sumar la vigencia de Plataforma al inicio de la revisión. La API rechaza un cierre anterior o igual al inicio o posterior al máximo. Si la vigencia se reduce, se respeta el menor límite observado. Una demora, un reinicio o un cambio de canal nunca otorgan más tiempo.

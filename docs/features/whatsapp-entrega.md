@@ -6,6 +6,18 @@ Cubre el webhook y la cola de entrada, la salida por el outbox con lo que pasa c
 
 ## Webhook y entrada durable
 
+**Cómo llega un mensaje, del aviso de Meta al chat:**
+
+```mermaid
+flowchart TD
+  A["Meta avisa que llegó un mensaje"] --> B{"¿La firma es válida?"}
+  B -->|"No"| C["401: no se guarda"]
+  B -->|"Sí"| D{"¿Número vigente y módulo encendido?"}
+  D -->|"No"| E["200: el mensaje se ignora"]
+  D -->|"Sí"| F["Se guarda en la cola y se responde 200"]
+  F -->|"Por orden de cada contacto"| G["Entra al chat de la organización o de Plataforma"]
+```
+
 - `WhatsAppWebhookFilter` corta el cuerpo real en 5 MiB (413) y verifica la firma `X-Hub-Signature-256` sobre los bytes originales antes del binder (401 `WhatsApp.Webhook.InvalidSignature`); un JSON firmado pero inválido es 400 `WhatsApp.Webhook.InvalidPayload`. El cuerpo original no se guarda ni se loguea.
 - La cuota del POST es el perfil `WhatsAppWebhook` por IP y la del GET de verificación, `loginVerify`; los valores iniciales están en `PlatformRateLimits` y Plataforma los edita en pantalla ([cuotas](../rules/cuotas.md)). El rechazo es 429 `WhatsApp.Webhook.TooManyRequests`.
 - `WhatsAppWebhookReader` procesa solo los campos `messages`, `smb_message_echoes`, `message_template_status_update`, `template_category_update`, `account_update` y `phone_number_quality_update`. Todo otro campo se ignora: `history` (el historial previo a conectar) y **`standby`**, por donde llegan los mensajes cuando el agente de IA de Meta es el primer respondedor del número; por eso ese agente va apagado ([WhatsApp y Meta](../despliegue/whatsapp-y-meta.md)).
@@ -22,6 +34,20 @@ Cubre el webhook y la cola de entrada, la salida por el outbox con lo que pasa c
 - Un mensaje de un tipo que esta versión no conoce se guarda como «Otro»; lo que una versión no entiende se deja para otra copia ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
 
 ## Operación y entrega
+
+**Cómo sale un mensaje y cómo puede terminar:**
+
+```mermaid
+flowchart TD
+  A["El mensaje queda «En cola»"] --> B["Se llama a Meta"]
+  B -->|"Meta lo acepta"| C["«Enviado», luego entregado o leído"]
+  B -->|"No lo acepta o no contesta"| D{"¿Se sabe si salió?"}
+  D -->|"No"| E["«Sin confirmar»: no se repite"]
+  D -->|"Sí: no salió"| F{"¿Es pasajero y quedan intentos?"}
+  F -->|"Sí"| A
+  F -->|"No"| G["«No se pudo mandar», con el motivo"]
+  C -->|"Meta avisa que falló"| G
+```
 
 - El outbox del núcleo cifra destino y payload, reclama con lease, manda a Meta fuera de la transacción y confirma en otra; `Sent` es aceptación, no entrega. Cada envío lleva como `OrderingKey` el HMAC del número que manda y el que recibe; el operador, el bot, los códigos y las confirmaciones van con prioridad 0, y difusiones, invitaciones y avisos de la cuenta con 1.
 - `WhatsAppCloudClient` clasifica cada intento solo por el código de Meta ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)), con el mapeo compartido `WhatsAppSendFailures`:

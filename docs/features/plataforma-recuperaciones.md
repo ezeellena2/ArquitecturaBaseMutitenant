@@ -8,6 +8,18 @@ La recuperación de una cuenta: el pedido público de la persona, sin sesión, y
 
 Las pantallas y los pasos de la persona están en [Identidad](identidad.md) y en el manual [Recuperar tu cuenta](../manual/identidad/recuperar-tu-cuenta.mdx). Acá va el contrato, porque el pedido (`AccountRecoveryRequest`) es de Plataforma.
 
+**Cómo se recupera una cuenta:**
+
+```mermaid
+flowchart TD
+  A["La persona escribe su correo o teléfono de antes"] -->|"No hay cuenta"| B["Se le dice y no sigue"]
+  A -->|"Hay cuenta"| C["Prueba con un código un método nuevo y libre"]
+  C --> D["Queda el pedido pendiente y salen los avisos"]
+  D --> E["Un operador lo revisa"]
+  E -->|"Aprueba"| F["El método nuevo queda como principal y se avisa"]
+  E -->|"Rechaza"| G["La cuenta queda como estaba y se avisa"]
+```
+
 | Paso | Ruta | Responde | Errores de campo |
 |---|---|---|---|
 | Comprobar el método de antes | `POST /api/account-recovery/preview` | 204 | 400 `Platform.AccountRecovery.AccountNotFound` / `PhoneAccountNotFound` |

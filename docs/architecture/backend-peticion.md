@@ -17,6 +17,19 @@ Parte de la [arquitectura del backend](backend.md). Qué sabe el backend de cada
 
 ## 16. Pipeline HTTP (`Program.cs`)
 
+**Por qué pasos pasa un pedido antes del controller:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] --> B["Se preparan encabezados, idioma y errores"]
+  B --> C["Se identifica quién llama"]
+  C --> D["Se cuenta la cuota por IP y por persona"]
+  D --> E["Se valida la organización y se cuenta su cuota"]
+  E --> F["Se miran términos, módulo encendido y permisos"]
+  F -->|"Todo bien"| G["Llega al controller"]
+  F -->|"Algo no se cumple"| H["Se corta con un error"]
+```
+
 El orden es el de `Program.cs`:
 
 | # | Paso | Para qué |
