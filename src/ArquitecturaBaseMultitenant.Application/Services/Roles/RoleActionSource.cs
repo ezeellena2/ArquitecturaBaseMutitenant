@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -282,7 +283,7 @@ internal sealed class RoleActionSource(
         if (action.Kind == AssistantActionKind.Remove)
             return new AssistantActionSaveRequest(new DeleteRoleRequest(target!.Id, expectedVersion ?? target.Version), target.CompanyId);
 
-        var name = TextOf(resolution, NameField) ?? target?.Name;
+        var name = TextNormalizer.CleanName(TextOf(resolution, NameField) ?? target?.Name);
         var description = TextOf(resolution, DescriptionField) is { } written
             ? string.IsNullOrWhiteSpace(written) ? null : written
             : target?.Description;

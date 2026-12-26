@@ -14,23 +14,25 @@ public sealed class Tenant : Entity, IVersioned
     private Tenant(TenantKind kind, string name, TenantStatus status)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (name.Length > TextLimits.OrganizationName)
+        var cleaned = IdentifierNormalizer.CollapseWhitespace(name);
+        if (cleaned.Length > TextLimits.OrganizationName)
         {
             throw new ArgumentOutOfRangeException(nameof(name));
         }
 
         Kind = kind;
-        Name = name;
+        Name = cleaned;
         Status = status;
     }
 
     private Tenant(Guid id, TenantKind kind, string name, TenantStatus status) : base(id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (name.Length > TextLimits.OrganizationName)
+        var cleaned = IdentifierNormalizer.CollapseWhitespace(name);
+        if (cleaned.Length > TextLimits.OrganizationName)
             throw new ArgumentOutOfRangeException(nameof(name));
         Kind = kind;
-        Name = name;
+        Name = cleaned;
         Status = status;
     }
 
@@ -84,9 +86,10 @@ public sealed class Tenant : Entity, IVersioned
         if (Kind != TenantKind.Business || Status == TenantStatus.Closed)
             return TenantErrors.InvalidTransition;
         if (string.IsNullOrWhiteSpace(name)) return TenantErrors.NameRequired;
-        if (name.Trim().Length > TextLimits.OrganizationName) return TenantErrors.NameTooLong;
+        var cleaned = IdentifierNormalizer.CollapseWhitespace(name);
+        if (cleaned.Length > TextLimits.OrganizationName) return TenantErrors.NameTooLong;
 
-        Name = name.Trim();
+        Name = cleaned;
         return Result.Success();
     }
 
