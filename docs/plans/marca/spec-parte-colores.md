@@ -107,7 +107,7 @@ Las dos encontraron errores que después se corrigieron, y por eso quedan como p
 - La vista previa se lee como una sola imagen con nombre, y no como otra aplicación.
 - Ningún estado se dice solo con color: «En uso», «Automático» y los avisos llevan su palabra. Las muestras de la vista previa dicen «Un botón» y «Un enlace», para que nadie las confunda con el botón de guardar.
 - En el celular, los campos miden 48 y todo lo que se toca, 44. Se prueba a 390 y a 320.
-- **Un enlace no se distingue solo por el color.** Adentro de un texto va siempre subrayado. En una lista o como acción, cuando el color no llega a 1,8 contra el de los textos: así pasa con el negro, el gris muy oscuro y los azules y bordós profundos.
+- **Con un color casi negro, los enlaces que van en ese color se subrayan,** como «Ver» o «Cargar». Pasa cuando el color no llega a 1,8 contra el de los textos: el negro, el gris muy oscuro y los azules y bordós profundos, como Noche. El 1,8 lo fija este plan: la de fábrica da 2,34, y con un 3 se subrayaría también la app de hoy. La navegación, los botones y los nombres de un listado no cambian: no dependen de ese color.
 - **Una marca roja se parece al rojo de borrar.** No se corrige: es su color. Lo que destruye lo dice siempre con su palabra, pide confirmar en un diálogo aparte y no se distingue solo por el color.
 
 ## La letra

@@ -14,8 +14,8 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 ## Qué hay hoy
 
-- **Las cuatro marcas** (Genérico, Nexobyte, Tower Travel y Del Sud) son muestras fijas en el código del front. Cualquiera las cambia con los círculos de la barra de arriba, solo para él y en esa pestaña.
-- **El logo** se sube en Página pública, con «Administrar la página pública». Se guarda como bytes en esa tabla, fuera de la pieza común de archivos. Sale también en los PDF y en los correos de reglas, pero solo si la página está publicada.
+- **Las cuatro marcas** (Genérico, Nexobyte, Tower Travel y Del Sud) son muestras fijas en el código del front. Cualquiera las cambia con los círculos de la barra de arriba, solo en su pestaña.
+- **El logo** se sube en Página pública, con «Administrar la página pública». Se guarda como bytes en esa tabla, fuera de la pieza común de archivos. Sale también en los PDF y en los correos de reglas, solo si la página está publicada.
 - **La letra** es una sola, Inter.
 
 ## Qué decidió Ezequiel y qué propongo
@@ -54,7 +54,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | Tamaños, esquinas, íconos, el lugar de las cosas y los textos | es la misma aplicación para todos |
 | Modo oscuro, código propio, una letra de afuera o un SVG | rompen pantallas o meten código ajeno |
 | El ingreso | la cuenta es una sola y sirve para varias organizaciones |
-| La invitación, los correos de la cuenta y quién figura como remitente | los manda la aplicación, y así quedó decidido (282) |
+| La invitación, los correos de la cuenta y quién figura como remitente | los manda la aplicación (282) |
 | Los colores y la foto de WhatsApp | son de WhatsApp y de Meta |
 | Una marca por empresa dentro de una organización | la 293 la fija por organización |
 
@@ -127,7 +127,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 
 ## Pantallas ✓
 
-**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. En MO2 falta que confirme el subrayado de los enlaces. MO5 y MO6 se aprueban antes de la suya. Son siete pares, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. En MO2 falta confirmar los enlaces subrayados. MO5 y MO6 se aprueban antes de la suya. Siete pares, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 | Tablero | Qué muestra | Entrega |
 | --- | --- | --- |
@@ -139,13 +139,13 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 | `MO-Publico` · `M-MO-Publico` | Página pública, correos, PDF, y el logo en Página pública con y sin permiso | 2 y 3 |
 | `MO-Canales` · `M-MO-Canales` | Las mismas preguntas en el Asistente, WhatsApp y un programa conectado, y sin permiso | 1 |
 
-- **Dos excepciones que quedaron aprobadas con el tablero:** la vista previa va al lado, a media pantalla, y una frase dice quién la ve y qué color se corrigió.
-- **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos no van.
+- **Dos excepciones aprobadas con el tablero:** la vista previa va al lado, a media pantalla, y una frase dice quién la ve y qué color se corrigió.
+- **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos no van. En la vista previa, los nombres del listado van en el color de los textos, como en la app.
 - **Por dibujar,** antes de cada entrega: «Más» del celular con el logo (2), el logo subido en Configuración de Plataforma (3) y Colores por pieza (4).
 
 ## Contrato ✓
 
-Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido lleva el identificador de la organización. Las rutas de imágenes y las públicas están en [Imágenes](spec-parte-imagenes.md#rutas).
+Todo bajo `[Access(Business)]`. La organización sale de la sesión, nunca del pedido. Las rutas de imágenes y las públicas están en [Imágenes](spec-parte-imagenes.md#rutas).
 
 | Método y ruta | Permiso | Entra y sale | Entrega |
 |---|---|---|---|
