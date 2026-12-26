@@ -11,7 +11,7 @@
 | Entrega | Sirve para | Tareas | Espera |
 |---|---|---|---|
 | **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B6, F1–F6 | tableros MO1 a MO4 y MO7; Carpetas en `main` para F2 y F3 |
-| **2 · Logo e ícono** | que se vea su logo en el menú, en la pestaña y donde hoy sale el de Página pública | K2, B7–B9, F7–F8 | la 1, el tablero MO5 y Base de IA E1b |
+| **2 · Logo e ícono** | que se vea su logo en el menú, en la pestaña y donde hoy sale el de Página pública | K2, B7–B9, F7–F8 | la 1, los tableros MO5 y MO6 (el logo en Página pública) y Base de IA E1b |
 | **3 · Hacia afuera** | que sus clientes lo reconozcan en la página, los correos y los PDF | K3, B10–B12, F9–F10 | la 2 y el tablero MO6 |
 | **4 · Colores por pieza** | marcas que quieren elegir hasta el borde de un campo (294) | K4, B13, F11 | la 1, un tablero nuevo y haber usado la 1 con marcas reales |
 

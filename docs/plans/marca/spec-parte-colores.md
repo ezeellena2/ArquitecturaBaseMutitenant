@@ -94,7 +94,7 @@ Las dos encontraron errores que después se corrigieron, y por eso quedan como p
 
 **Qué no midió:** lo deshabilitado, que las normas exceptúan, los íconos sin texto, las imágenes, los diálogos y las pantallas que no se abrieron. Leyendo el código aparecieron dos usos de hoy que con otra marca quedan apenas por debajo. La primera entrega los corrige:
 
-- el saludo del Inicio de un miembro, en el celular: blanco al 80 % sobre `--marca` (`PhoneHomeSheet.tsx`). Da entre 4,0 y 4,2 en nueve de los veinte casos. Va sin transparencia;
+- el saludo del Inicio de un miembro, en el celular: blanco al 80 % sobre `--marca` (`PhoneHomeSheet.tsx`). Da entre 4,0 y 4,5 en diez de los veinte casos. Va sin transparencia;
 - las cantidades en gris tenue sobre un encabezado (`OptionsDialog.tsx`, `CatalogFieldsDialog.tsx` y la flecha de ordenar de `DataTable.tsx`): dan 3,2 con un encabezado propio. Pasan a `--t2`, y una prueba prohíbe `--t3` sobre `--cab`.
 
 ## Accesibilidad del editor
