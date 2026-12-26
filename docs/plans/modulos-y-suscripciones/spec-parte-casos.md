@@ -44,7 +44,7 @@
 
 **Prueba.** Aprobar, prender, cambiar la fecha y apagar con la organización suspendida. Reactivarla y aprobar. Después cerrarla con otro pedido esperando y con uno que se manda en ese mismo momento.
 
-**Resultado exigido.** Suspendida, 409 en las tres primeras, el pedido sigue pendiente y apagar funciona. Reactivada, se aprueba. Al cerrarla no queda ningún pedido pendiente.
+**Resultado exigido.** Suspendida, `can` no trae las tres primeras y llamarlas da 409, el pedido sigue pendiente y apagar funciona. Reactivada, se aprueba. Al cerrarla no queda ningún pedido pendiente.
 
 ### VP-08 · El último día
 
@@ -86,4 +86,4 @@
 
 **Prueba.** Dos organizaciones que se llaman igual, una con un pedido. Pedirle al Asistente de Plataforma que lo apruebe por el nombre. Dar de baja la cuenta de quien pidió y la de quien decidió, con esa conversación guardada.
 
-**Resultado exigido.** La bandeja y el cuadro muestran la dirección de cada una, y el Asistente pregunta cuál. Donde estaba el nombre dice «Cuenta eliminada», también en la conversación.
+**Resultado exigido.** La bandeja y el cuadro muestran la dirección de cada una, y el Asistente pregunta cuál. Donde estaba el nombre dice «Cuenta borrada», también en la conversación.

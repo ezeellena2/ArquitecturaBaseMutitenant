@@ -10,7 +10,7 @@
 - **Plataforma** es el Asistente de quien opera el servicio.
 - **Si el canal está apagado, no contesta.** Sin el módulo WhatsApp no hay WhatsApp. Sin Asistente no hay chat ni WhatsApp que consulte. Sin Integraciones no hay MCP. **La página y el correo andan siempre.** Por eso WhatsApp se pide desde la página o el Asistente, y el Asistente, desde la página.
 
-**Cuándo anda cada uno.** La página, el correo y Plataforma, con la entrega 1. Los demás se suman a medida que entra la Base de IA: primero preguntar en el Asistente y por MCP, después por WhatsApp, y al final pedir con un botón ([tabla](plan.md#back)). Hasta entonces, el Asistente explica cómo se pide y da el enlace.
+**Cuándo anda cada uno.** La página, el correo y Plataforma, con la entrega 1. Los demás se suman a medida que entra la Base de IA: primero preguntar en el Asistente y por MCP, después por WhatsApp, y al final pedir con un botón ([tabla](plan.md#back)). Un operador consulta fuera de la web con la última parte, la E5. Hasta entonces, el Asistente explica cómo se pide y da el enlace.
 
 ## Entrega 1
 
@@ -22,12 +22,12 @@
 | Pedir un módulo · O03 | `modules.manage` | Diálogo «Pedir un módulo» | `modules.request@1`, con botón | La misma, con botón | No · Cliente | — | No · Compromete | VP-01, VP-06 · B4, B8, F3 |
 | Cancelar un pedido · O04 | `modules.manage` | Diálogo «¿Cancelar el pedido?» | `modules.withdraw@1`, abre la pantalla | Enlace a la pantalla | No · Cliente | — | No · Compromete | VP-02 · B4, B8, F3 |
 | Cómo se hace | quien abre la página | Ayuda | Artículo `modules.organization` | El mismo | No · Cliente | — | El mismo | VP-11 · B8 |
-| Ver qué se ofrece · P01 | `platform.modules.read` | Catálogo | No · Otro acceso | No · Número | No · Cliente | `platform_modules` | No · Credencial | VP-05 · B3, B8 |
+| Ver qué se ofrece · P01 | `platform.modules.read` | Catálogo | No · Otro acceso | Del operador, con E5 | No · Cliente | `platform_modules` | Del operador, con E5 | VP-05 · B3, B8 |
 | Cambiar la oferta · P03 | `platform.modules.manage` | «Cambiar oferta» | No · Otro acceso | No · Número | No · Cliente | `moduleoffers.edit@1`, abre la pantalla | No · Credencial | VP-05 · B3, B8, F4 |
-| Ver los pedidos y cuántos hay · P05, P06 | `platform.modules.read` | Pedidos | No · Otro acceso | No · Número | No · Cliente | `platform_module_requests` | No · Credencial | VP-07 · B5, B8 |
+| Ver los pedidos y cuántos hay · P05, P06 | `platform.modules.read` | Pedidos | No · Otro acceso | No · Personas | No · Cliente | `platform_module_requests` | No · Personas | VP-07 · B5, B8 |
 | Aprobar un pedido · P07 | `platform.modules.manage` | «Aprobar pedido» | No · Otro acceso | No · Número | No · Cliente | `modulerequests.approve@1`, abre la pantalla | No · Credencial | VP-02, VP-08 · B5, B8, F5 |
 | Rechazar un pedido · P08 | `platform.modules.manage` | «Rechazar pedido» | No · Otro acceso | No · Número | No · Cliente | `modulerequests.reject@1`, abre la pantalla | No · Credencial | VP-12 · B5, B8, F5 |
-| Ver los módulos de una organización · P12 | `platform.tenants.read` | Ficha, Módulos | No · Otro acceso | No · Número | No · Cliente | `platform_organization_modules` | No · Credencial | VP-03 · B6, B8 |
+| Ver los módulos de una organización · P12 | `platform.tenants.read` | Ficha, Módulos | No · Otro acceso | `platform_organization_status`, con E5 | No · Cliente | `platform_organization_modules` | La misma, con E5 | VP-03 · B6, B8 |
 | Prender, cambiar la fecha o apagar a mano · P20 | `platform.tenants.manage` | Ficha, Módulos | No · Otro acceso | No · Número | No · Cliente | Explica y da el enlace. Entra con la entrega 2 | No · Credencial | VP-04 · B6, F6 |
 
 La ruta de P20 ya existe y hoy no tiene acción. Queda en la lista de partida de la Base de IA y sale de ahí en la entrega 2, cuando la ficha suma los topes.
@@ -49,6 +49,8 @@ La ruta de P20 ya existe y hoy no tiene acción. Queda en la lista de partida de
 | Aviso de Mercado Pago · T01 | solo el proveedor, con su firma | No · Técnica | No · Técnica | No · Técnica | No · Técnica | No · Técnica | 4 |
 | Exportar los datos de un módulo apagado · O09 a O11 | `modules.manage`, y baja solo quien lo pidió (D6) | Explica y da el enlace · Archivo | Enlace · Archivo | No · Cliente | — | No · Archivo | 5 |
 
+**Fuera de la web,** un operador puede consultar también precios, topes y plazos, que no nombran a nadie. Las suscripciones y los cobros se ven solo en la web.
+
 Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando hasta que nadie la use.
 
 ## Por qué no, y qué prueba lo cuida
@@ -57,8 +59,9 @@ Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando 
 |---|---|---|
 | **Compromete** | Un pedido compromete a la organización y lo confirma una persona (D7). Una credencial no es una persona. La acción lo declara en su `Exposure`, aunque tenga el escritor que usa WhatsApp | Con una credencial que tiene «Administrar módulos», la herramienta no se lista. Llamarla por su nombre da el error de herramienta inexistente y no crea nada |
 | **Cliente** | Quien le escribe a la organización no es parte de ella | La pregunta 11, con un teléfono sin vincular y con uno vinculado a otra organización |
-| **Credencial** | Es de una sola organización y nunca lleva permisos de Plataforma | Con la credencial más amplia no aparece ninguna `platform_`, ni listando ni llamándola |
-| **Número** | El número de Plataforma no tiene IA. Que un operador pregunte por WhatsApp lo decide Ezequiel una vez para todos | El bot de Plataforma contesta lo de hoy |
+| **Credencial** | La de una organización nunca lleva permisos de Plataforma, y la que un operador saca para sí solo consulta | Con la credencial más amplia no aparece ninguna `platform_`, ni listando ni llamándola |
+| **Número** | Por WhatsApp un operador solo consulta: un chat no pide el segundo factor | Pedirle que apruebe da el enlace a la pantalla y no cambia nada |
+| **Personas** | Nombra a quien pidió o decidió. Fuera de la web no sale ninguna consulta de Plataforma que nombre a alguien | Contesta que eso se ve en la web, con el enlace, y no nombra a nadie |
 | **Otro acceso** | Es de Plataforma y la persona está en una organización | Desde la organización, ni el Dueño la ve ni la puede llamar |
 | **Única** | La prueba se usa una sola vez por módulo (D7) | Pedirla por el chat no la gasta |
 | **Plata** | Consentimiento y medio de pago son de una persona en la pantalla (D7) | Ningún canal devuelve un enlace de pago, una cotización ni datos de tarjeta |
@@ -81,7 +84,7 @@ Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando 
 
 | Lectura | Recibe | Lo que ve el modelo |
 |---|---|---|
-| `platform_modules` | — | módulo, si se ofrece, cuántas lo usan, cuántos pedidos esperan, y el último cambio con su motivo |
+| `platform_modules` | — | módulo, si se ofrece, cuántas lo usan y cuántos pedidos esperan. El último cambio no va: nombra a quien lo hizo, y así esta lectura puede salir fuera de la web |
 | `platform_module_requests` | estado, módulo, organización y página | hasta 20 filas con el total: organización con su dirección, módulo, estado, quién pidió y cuándo, qué tiene hoy, si se ofrece y la respuesta anterior |
 | `platform_organization_modules` | el id que da `platform_find_organization` | cada módulo con sus vías y fechas |
 
@@ -125,10 +128,8 @@ Lucía es la Dueña. Carla tiene «Ver módulos». Bruno carga formularios y no 
 
 **Cómo se prueban.** De la 1 a la 10, menos la 3, por el Asistente, WhatsApp del empleado y MCP, comparando los datos y no la redacción. La 14, por los dos primeros. Después se le quita el permiso a Lucía y se repiten: los tres las niegan. Se repite una vez más quitándolo entre la consulta y la respuesta. Son la batería `ChannelQuestions/modules` de la Base de IA, con un modelo simulado. Preguntarle a uno real pide el visto bueno de Ezequiel.
 
-## Queda para decidir, y es de todos
+## Lo que decide la Base de IA para todos
 
-- **Quién lee en Internos lo que se le contesta a un empleado.** Frena solo WhatsApp del empleado.
-- **Un operador por WhatsApp o desde su propio Claude.** Hoy no.
-- **Cambios de Plataforma preparados por chat,** que se confirman en la pantalla con segundo factor. Está escrito así. Si dice que no, el Asistente de Plataforma explica y da el enlace.
+**Ya decidido el 26/12:** un operador consulta por WhatsApp y desde su propio Claude, sin poder cambiar nada. Los cambios de Plataforma se preparan por chat y se confirman en la pantalla, con segundo factor.
 
-Las pregunta el coordinador, una sola vez para los seis desarrollos.
+**Falta** quién lee en Internos lo que se le contesta a un empleado. Frena solo WhatsApp del empleado, y lo pregunta el coordinador una sola vez.

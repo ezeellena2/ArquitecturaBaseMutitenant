@@ -146,7 +146,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 | P06 | `GET /api/platform/modules/requests/filter-counts` | `platform.modules.read` | los mismos filtros | 200, conteos |
 | P07 | `POST /api/platform/modules/requests/{id}/approve` `[Idempotent]` | `platform.modules.manage` | `{version, reason, expiresOn?}` | 200 `VersionResponse` |
 | P08 | `POST /api/platform/modules/requests/{id}/reject` `[Idempotent]` | `platform.modules.manage` | `{version, publicReason}` | 200 `VersionResponse` |
-| P12 | `GET /api/platform/tenants/{id}/features` (se amplía) | `platform.tenants.read` | — | suma `name`, `on`, `endsOn?`, `approvedVersion?` y `rows[]` |
+| P12 | `GET /api/platform/tenants/{id}/features` (se amplía) | `platform.tenants.read` | — | suma `name`, `on`, `endsOn?`, `approvedVersion?`, `rows[]` y `can[]` |
 | P20 | `PUT /api/platform/tenants/{id}/features/{featureKey}` (se amplía) | `platform.tenants.manage` | suma `approvedVersion?` | 200 `VersionResponse` |
 
 **`OrganizationModuleResponse`:** `{key, name, description, whenOff, offered, state, available, endsOn?, endedOn?, endedBy?, sources[], request?, can[]}`.
@@ -160,7 +160,9 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 
 **`PlatformModuleResponse`:** `{key, name, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
 
-**Un pedido en la bandeja:** `{id, tenantId, organizationName, organizationSlug, organizationStatus, key, moduleName, offered, state, requestedBy, requestedAtUtc, decidedBy?, decidedAtUtc?, reason?, publicReason?, expiresOn?, on, endsOn?, previous?, version}`. `requestedBy` y `decidedBy` son `{id, name?}`: sin nombre, la cuenta se dio de baja. `on` y `endsOn` son del módulo hoy. `previous` es la última respuesta a esa organización por ese módulo.
+**Un pedido en la bandeja:** `{id, tenantId, organizationName, organizationSlug, organizationStatus, key, moduleName, offered, state, requestedBy, requestedAtUtc, decidedBy?, decidedAtUtc?, reason?, publicReason?, expiresOn?, on, endsOn?, previous?, version, can[]}`. `requestedBy` y `decidedBy` son `{id, name?}`: sin nombre, la cuenta se dio de baja. `on` y `endsOn` son del módulo hoy. `previous` es la última respuesta a esa organización por ese módulo. Ordena por organización, estado y fecha del pedido.
+
+**`can` en Plataforma:** `approve` y `reject` en un pedido, y `enable`, `changeDate` y `disable` en la ficha. Vacío para quien solo mira. Lo calcula la misma `OrganizationModuleStatePolicy` que usa la organización: la pantalla no deduce nada.
 
 **`rows[]` de P12:** `{source, active, since?, endsOn?}`. Los campos de siempre siguen hablando de la fila de Plataforma, así el cliente anterior no cambia. Con `enabled: false`, o con una fecha, P20 exige `approvedVersion` si hay una aprobada vigente: la termina, y queda solo lo de Plataforma. Sin ese dato, o con otro, responde 409. Prender sin fecha no la toca.
 
@@ -187,19 +189,19 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 | Tabla | Columnas | Claves e índices |
 |---|---|---|
 | `platform.ModuleOffers` | `FeatureKey` (60), `IsOffered`, `Reason` (500), autoría y `xmin` | única por `FeatureKey`. Sin fila, no se ofrece |
-| `platform.ModuleRequests` | `Id`, `TenantId`, `FeatureKey`, `State`, `RequestedByUserId`, `RequestedAtUtc`, `DecidedByUserId?`, `DecidedAtUtc?`, `Reason?` (500), `PublicReason?` (500), `ExpiresOn?` y `xmin` | única parcial `(TenantId, FeatureKey)` con `State = 'Pending'`. Índices `(TenantId, FeatureKey, RequestedAtUtc, Id)` y `(State, RequestedAtUtc, Id)` |
+| `platform.ModuleRequests` | `Id`, `TenantId`, `FeatureKey`, `State`, `RequestedByUserId`, `RequestedAtUtc`, `DecidedByUserId?`, `DecidedAtUtc?`, `Reason?` (500), `PublicReason?` (500), `ExpiresOn?` y `xmin` | única parcial `(TenantId, FeatureKey)` con `State = 'Pending'`. Índices `(TenantId, FeatureKey, RequestedAtUtc, Id)`, `(State, RequestedAtUtc, Id)`, `(State, Id)` y `(RequestedAtUtc, Id)`: los dos últimos, por el orden de la bandeja |
 | `platform.TenantFeatures` (suma) | `EnabledSinceUtc?`, desde cuándo está prendida esa vía sin corte, y `EndedAtUtc?`, cuándo se apagó a mano | — |
 
 - **Por qué las dos columnas.** Cada guardado pisa la fecha de cambio y el vencimiento, así que hoy no se puede saber desde cuándo ni cuándo terminó. Las escribe solo el escritor del derecho. Apagar conserva la fecha que la fila tenía. Las usa también la entrega 3.
 - **Aislamiento.** Son globales, sin seguridad por fila en la base, como `TenantDomain`. Por eso hay dos puertos separados: el de la organización, que la toma de `ITenantContext`, y el de Plataforma. Una prueba de arquitectura tiene la lista cerrada de clases que pueden tocarlas. Un id ajeno da 404.
-- **Datos personales.** Guardan ids de cuentas, nunca nombres. Esas columnas terminan en `UserId`, así las reconoce `PersonalDataPurgeTests`, donde se declara que se conservan. La baja de una cuenta la anonimiza, y la bandeja y lo que guardó el Asistente pasan a decir «Cuenta eliminada». Se conservan como registro de la decisión.
+- **Datos personales.** Guardan ids de cuentas, nunca nombres. Esas columnas terminan en `UserId`, así las reconoce `PersonalDataPurgeTests`, donde se declara que se conservan. La baja de una cuenta la anonimiza, y la bandeja y lo que guardó el Asistente pasan a decir «Cuenta borrada». Se conservan como registro de la decisión.
 - **No crece con el uso.** Hay una fila por decisión de Plataforma, y pedir y cancelar mil veces reabre la misma.
 - **Dos versiones conviven.** Todo es aditivo y la versión anterior no lee lo nuevo. Los valores nuevos de `SecurityEventType` salen en el mismo corte que su lector, como en E23, porque todavía no hay una versión desplegada. Si la hubiera, primero va el lector.
 - **Caché:** no hay una nueva. Escribir `TenantFeatures` ya avanza la generación de la organización y `/api/me` trae el módulo.
 - **Cuotas.** Son rutas de `/api` y cuentan en las generales, por IP, persona y organización. Ninguna necesita un perfil propio.
 - **Registros.** Cada método de un servicio nuevo pasa por `OperationLog`. Van los ids del pedido, la organización y la cuenta, y la clave del módulo. Nunca un motivo, un nombre ni un correo.
 - **Si un módulo se saca del producto,** su oferta y sus pedidos quedan guardados y no se ven: el Catálogo, la bandeja, los conteos y la campana miran solo los instalados.
-- **Volumen.** La página de la organización hace una cantidad fija de consultas, sin importar cuántos módulos haya. La bandeja pagina con orden estable. El correo lee a los destinatarios en una consulta y los encola juntos.
+- **Volumen.** La página de la organización hace una cantidad fija de consultas, sin importar cuántos módulos haya. La bandeja pagina con orden estable. El correo lee en una consulta a los destinatarios con sus correos posibles, y los encola juntos. Cuál se usa lo decide una sola regla, la que hoy está adentro de `PlatformTenantNotifier`.
 
 ### Dónde va cada dato
 
