@@ -12,8 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Última decisión antes del POST. El transporte se ejecuta fuera de esta transacción.</summary>
 internal sealed class WhatsAppBroadcastDeliveryService(IWhatsAppBroadcastRepository broadcasts, IWhatsAppBroadcastDeliveryReader deliveries,
-    WhatsAppBroadcastChannelResolver channels, IWhatsAppContactReader contacts, WhatsAppModulePolicy module, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<WhatsAppBroadcastDeliveryService> logger) : IWhatsAppBroadcastDeliveryService
+    WhatsAppBroadcastChannelResolver channels, IWhatsAppContactReader contacts, WhatsAppModulePolicy module,
+    WhatsAppBroadcastPolicy policy, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppBroadcastDeliveryService> logger) : IWhatsAppBroadcastDeliveryService
 {
     public Task<Result<WhatsAppBroadcastPermit>> CheckAsync(Guid outboxMessageId, WhatsAppOutboundMessage message, CancellationToken ct) =>
         OperationLog.RunQuietAsync<WhatsAppBroadcastPermit>(logger, clock, "CheckWhatsAppBroadcastDelivery", () =>
@@ -35,6 +35,7 @@ internal sealed class WhatsAppBroadcastDeliveryService(IWhatsAppBroadcastReposit
                     return Denied(OutboxMessage.ExpiredCode);
                 if (!CanSendQueued(campaign, nowUtc))
                     return Denied(WhatsAppBroadcastPermit.Stopped);
+                if (!await policy.IsOrganizationActiveAsync(token)) return Denied(WhatsAppBroadcastPermit.OrganizationInactive);
                 if (!await module.IsCurrentEnabledAsync(token)) return Denied(WhatsAppBroadcastPermit.ModuleOff);
 
                 var resolution = await channels.ResolveAsync(campaign.TemplateId, token);

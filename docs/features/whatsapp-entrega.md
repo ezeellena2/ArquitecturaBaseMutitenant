@@ -68,11 +68,10 @@ flowchart TD
 
 | Trabajo | Cada cuánto | Qué hace |
 |---|---|---|
-| `WhatsAppBroadcastJob` | 5 min | respaldo del despacho de difusiones |
 | `WhatsAppFlowSessionCleanupJob` | diario, 03:50 | borra ofertas de Flow vencidas |
 | `WhatsAppTemplateSyncJob` | diario, 04:55 | sincroniza las plantillas pendientes con Meta, una copia |
 | `WhatsAppMessageRetentionJob` | diario, 03:45 | retención de chats y de la copia técnica |
 
-Al arrancar con las rutas activas, las copias se turnan para recuperar los pendientes del mismo origen. `WhatsAppChatMediaRescueJob` revisa las descargas de organizaciones y de Plataforma. `WhatsAppTurnRescueJob` revisa los turnos del asistente, las transcripciones y las copias de avisos. Si falta un turno vigente, se recupera respetando la fecha de los ítems. Ninguno de los dos se ejecuta cada cinco minutos. `WhatsAppFlowRetirementSafetyNetParticipant` les deja una señal a las organizaciones con un [retiro de Flows](whatsapp-flows.md#formularios-por-whatsapp) sin terminar, y lo repite una hora después por lo que haya atendido una copia de la versión anterior.
+Al arrancar con las rutas activas, las copias se turnan para recuperar los pendientes del mismo origen. `WhatsAppChatMediaRescueJob` revisa las descargas de organizaciones y de Plataforma. `WhatsAppTurnRescueJob` revisa los turnos del asistente, las transcripciones y las copias de avisos. Si falta un turno vigente, se recupera respetando la fecha de los ítems. Ninguno de los dos se ejecuta cada cinco minutos. `WhatsAppFlowRetirementSafetyNetParticipant` les deja una señal a las organizaciones con un [retiro de Flows](whatsapp-flows.md#formularios-por-whatsapp) sin terminar, y lo repite una hora después por lo que haya atendido una copia de la versión anterior. `WhatsAppBroadcastSafetyNetParticipant` hace lo mismo con las [difusiones abiertas](whatsapp-plantillas-y-difusiones.md#difusiones).
 
 Los avisos de negocio llegan por RabbitMQ (`DrainWhatsAppInbound`, `CheckWhatsAppWaitingNotices`, `RunWhatsAppAssistantTurns`, `DownloadChatMedia`, `ResendLostFlowReply`, `SyncWhatsAppTemplates` y las señales de difusiones y retiros). Los recurrentes corren una vez entre copias ([trabajos de fondo](../rules/trabajos-de-fondo.md)).

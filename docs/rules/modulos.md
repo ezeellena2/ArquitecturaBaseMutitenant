@@ -25,6 +25,7 @@ flowchart TD
 | `IPersistenceModelContributor` | su modelo EF, solo con las configuraciones de su namespace |
 | `IQueuedMessageContributor`, `IFileUseContributor`, `IAccountDeletionParticipant`, `IMembershipRetentionParticipant`, `IMembershipEndParticipant` | sus mensajes de cola, sus usos de archivos y su parte de la baja, con las organizaciones a las que tiene que entrar. También a quién conservar aunque venza su invitación y qué borra cuando termina una membresía ([datos personales](datos-personales.md)) |
 | `INoticeRecipientObserver`, `IModuleActivationObserver` | qué hace su aviso que esperaba a quién mandárselo, cuando alguien pasa a poder recibirlo o Plataforma prende el módulo. Corre en la transacción de ese cambio: solo deja mensajes, sin mirar si hay avisos ([trabajos de fondo](trabajos-de-fondo.md)) |
+| `IOutboxValidityObserver` | qué hace con los cierres que ya programó, cuando Plataforma acorta la vigencia de una clase de mensaje. Corre igual, en la transacción de ese cambio |
 | `IContentSecurityPolicySource` | orígenes https para `script-src`, `frame-src` o `connect-src`; el núcleo rechaza `'unsafe-*'`, `data:` y comodines sueltos |
 
 3. **Correos propios** (las alertas del Asistente, «Chats esperando»): el módulo arma sus textos y los pasa a `IEmailTemplateRenderer.RenderNoticeAsync`, el armado común, sin plantilla propia.

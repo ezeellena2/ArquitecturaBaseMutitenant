@@ -14,10 +14,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Las plantillas de la organización del claim (ADR 0038): se mandan a Meta en la cuenta de cada número vigente y Meta las
-/// aprueba; una aprobada no se edita, se duplica desde el front. Borrar la quita también de Meta.
+/// aprueba; una aprobada no se edita, se duplica desde el front. Borrar la quita también de Meta, y deja el aviso para mirar las difusiones
+/// que todavía la usan (trabajo 12).
 /// </summary>
 internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IWhatsAppTemplateRepository templates, WhatsAppTemplateIssuer issuer,
-    WhatsAppTemplateOperationWriter operations, IWhatsAppChannelReader channels, WhatsAppTemplateRefreshRequester refresh, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    WhatsAppTemplateOperationWriter operations, IWhatsAppChannelReader channels, WhatsAppTemplateRefreshRequester refresh,
+    WhatsAppBroadcastTriggerIssuer broadcasts, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
     ILogger<WhatsAppTemplateService> logger) : IWhatsAppTemplateService
 {
     public Task<Result<WhatsAppTemplateListResponse>> ListAsync(WhatsAppTemplateListRequest request, CancellationToken cancellationToken) =>
@@ -68,9 +70,12 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
         OperationLog.RunAsync(logger, clock, "WhatsAppTemplateDelete", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return Result.Failure(invalid);
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct =>
-                operations.RemoveAsync(id, request.Version, templates.GetAsync, templates.Remove, ct),
-                CommitPolicy.OnSuccess, cancellationToken);
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var removed = await operations.RemoveAsync(id, request.Version, templates.GetAsync, templates.Remove, ct);
+                if (removed.IsSuccess) await broadcasts.RecheckAsync(ct);
+                return removed;
+            }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return Result.Failure(saved.Error);
             await issuer.SubmitAsync(saved.Value, cancellationToken);
             return Result.Success();

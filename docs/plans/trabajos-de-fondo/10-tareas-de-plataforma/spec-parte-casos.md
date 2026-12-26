@@ -32,7 +32,7 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 - **Se cuenta por destinatario,** una vez, aunque haya tenido varios intentos.
 - **Con dos evidencias que no coinciden** se muestran las dos y el caso queda A revisar.
 - **En qué organización falló una limpieza no está acá.** No se guarda: se busca en los registros con el número de la corrida.
-- **Al empezar, confirmar el código del trabajo 12:** cambia cómo una difusión se frena y se retoma.
+- **Cómo se frena y se retoma una difusión** cambió con el trabajo 12: [quién retoma cada espera](job-12-difusiones-de-whatsapp.md#quién-retoma-cada-espera).
 - **Para decidir al llegar:** si la lista de organizaciones puede poner primero las que tienen algo frenado. Con cien, abrirlas de a una deja cien eventos y no ayuda. Recomendado: sí, con su propio evento.
 
 ### Contrato

@@ -7,9 +7,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Escribe lo que Meta dice de las plantillas de una cuenta de WhatsApp, dentro de la transacción del llamador y bajo el lock
 /// de la cuenta: al crear una, por los webhooks de estado y categoría, y al sincronizar (que además quita las que Meta ya no
-/// tiene). Solo cuentas de números vigentes.
+/// tiene). Solo cuentas de números vigentes. Si cambia algo que decide si una plantilla sirve, deja el aviso para mirar las difusiones de su
+/// organización (trabajo 12).
 /// </summary>
-internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels, TimeProvider clock)
+internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels,
+    WhatsAppBroadcastTriggerIssuer broadcasts, TimeProvider clock)
 {
     /// <summary>
     /// Aplica lo que vino de Meta. Con <paramref name="fullListAtUtc"/>, la hora en que se pidió la lista entera de la cuenta,
@@ -23,6 +25,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
         var current = (await states.ListAsync(wabaId, ct)).ToList();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var seen = new HashSet<(string, string)>();
+        var before = current.ToDictionary(state => state, Usable);
         foreach (var update in updates)
         {
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
@@ -55,10 +58,17 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 && !seen.Contains((value.MetaName, value.MetaLanguage))
                 && value.OperationId is null && value.ReviewReason is null).ToArray())
             {
-                states.Remove(stale);
+                states.Remove(stale); current.Remove(stale);
             }
         }
+        if (before.Any(state => !current.Contains(state.Key) || state.Value != Usable(state.Key))
+            && await channels.FindWabaOwnerAsync(wabaId, ct) is { } owner)
+            await broadcasts.RecheckAsync(owner.OrganizationId, ct);
     }
+
+    // Lo que mira la regla de envío de una difusión. Una recién llegada no la usa ninguna todavía.
+    private static (WhatsAppTemplateStatus, WhatsAppTemplateCategory, WhatsAppTemplateHeaderFormat?) Usable(WhatsAppTemplateState state) =>
+        (state.Status, state.Category, state.HeaderFormat);
 
     private static bool SkipUpdate(WhatsAppTemplateState? state, WhatsAppMetaTemplate update, DateTime? fullListAtUtc, DateTime nowUtc)
     {

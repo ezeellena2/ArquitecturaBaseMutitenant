@@ -16,4 +16,10 @@ public sealed record WhatsAppBroadcastPermit(DateTime? UntilUtc, string? DenialC
     public const string Stopped = "WhatsApp.Broadcast.Stopped";
     public const string ChannelBlocked = "WhatsApp.Broadcast.ChannelBlocked";
     public const string ModuleOff = "WhatsApp.Broadcast.ModuleOff";
+
+    /// <summary>Plataforma suspendió o cerró la organización: espera en la cola, sin gastar intentos.</summary>
+    public const string OrganizationInactive = "WhatsApp.Broadcast.OrganizationInactive";
+
+    /// <summary>Los motivos por los que un mensaje vuelve a la cola hasta que alguien lo saque o cambie lo que lo frena.</summary>
+    public static bool Holds(string? code) => code is ModuleOff or Stopped or ChannelBlocked or OrganizationInactive;
 }

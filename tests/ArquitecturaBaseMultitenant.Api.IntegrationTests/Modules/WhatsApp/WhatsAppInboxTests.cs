@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -14,7 +15,6 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -269,8 +269,7 @@ public sealed partial class WhatsAppInboxTests(ApiFactory factory)
             scheduledAtUtc = (DateTime?)null,
         }, Ct))
             Assert.Equal(HttpStatusCode.Created, broadcast.StatusCode);
-        await using (var broadcastScope = host.Services.CreateAsyncScope())
-            await broadcastScope.ServiceProvider.GetRequiredService<WhatsAppBroadcastJob>().RunOnceAsync(Ct);
+        await SignalQueue.ConsumeAsync(host, new CheckWhatsAppBroadcasts(tenant), Ct);
         var outboxBeforeBroadcast = await OutboxCountAsync(host);
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, broadcastCustomer, "Quiero la promo", Ct);
 

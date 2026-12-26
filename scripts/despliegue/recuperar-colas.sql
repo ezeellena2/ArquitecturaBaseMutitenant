@@ -42,6 +42,8 @@ BEGIN
           AND e.contract <> 'files.delete-stored-files'
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')
+          AND (e.contract <> 'whatsapp.check-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
+          AND (e.contract <> 'whatsapp.recheck-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NULL))
           AND (e.contract NOT IN ('identity.notify-account-recovery','identity.process-account-deletion','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices')
                OR (e.queue='work' AND e.tenant_id IS NULL))
           AND f.first_unknown_at IS NULL
@@ -56,6 +58,7 @@ BEGIN
                     'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates',
                     'whatsapp.check-flow-deprecation','whatsapp.check-waiting-notices','assistant.recheck-budget-alerts',
                     'whatsapp.recheck-waiting-notices','identity.process-account-deletion','invitations.check-expiries',
+                    'whatsapp.check-broadcasts','whatsapp.recheck-broadcasts',
                     'integrations.check-credential-expiries','assistant.delete-released-files')))))
         FOR UPDATE OF e NOWAIT
     )

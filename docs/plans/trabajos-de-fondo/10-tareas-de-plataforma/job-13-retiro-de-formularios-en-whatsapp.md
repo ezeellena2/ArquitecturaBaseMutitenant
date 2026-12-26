@@ -28,7 +28,7 @@ _Fecha de origen · 2026-12-18_
 - **Toda señal de algo vencido lleva la fecha que espera, también si ya pasó.** Quien la deja y quien la toma son copias distintas. Con el reloj apenas atrasado, la segunda no vería nada vencido y la daría por hecha. Así se vuelve a agendar en lugar de perderse. Lo prueba `WhatsAppFlowRetirementClockTests`.
 - **Una respuesta de una cuenta borrada despierta el retiro al minuto.** Sin el contacto no se sabe a qué envíos retenía, así que la señal espera lo que otra copia pudo haber visto vencido.
 - **Al arrancar reparte la misma copia.** La versión anterior no sabe leer una señal sin organización, así que la única es la de una hora después.
-- **`messaging.route_message` sigue sin clave de efecto ni revisión.** Cada señal vuelve a mirar las filas con su bloqueo: una repetida o vieja no hace nada. Las difusiones la siguen necesitando (J12.4).
+- **`messaging.route_message` sigue sin clave de efecto ni revisión.** Cada señal vuelve a mirar las filas con su bloqueo: una repetida o vieja no hace nada. Las [difusiones](job-12-difusiones-de-whatsapp.md#decisiones) tampoco la necesitaron.
 
 ## Un retiro trabado
 

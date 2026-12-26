@@ -237,7 +237,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Al cancelar una difusión, un mensaje que ya estaba saliendo puede llegar igual.** La ventana es de milisegundos. `WhatsAppCloudClient`.
 - **En Números no se puede ordenar la lista.** La ruta no acepta `sort`. `NumbersPage.tsx`.
 - **Evaluar la versión 5 del alta de números de Meta** antes del despliegue ([versiones](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/versions)). Se usa la 4. En la 5 la versión va en `extras` y el alta desde la aplicación WhatsApp Business viene prendida. `F/src/modules/whatsapp/numbers/signup/embeddedSignup.ts`.
-- **Se acepta con pocas copias, y se revisa si se pasa de dos:** una difusión con problemas puede tardar más en pausarse (hasta 3×N vueltas, `WhatsAppBroadcastLimitGuard.cs`), y el estado del número de Plataforma puede quedar 30 s viejo.
+- **Se acepta con pocas copias, y se revisa si se pasa de dos:** el estado del número de Plataforma puede quedar 30 s viejo.
 
 ## Asistente
 
