@@ -15,6 +15,8 @@ internal sealed partial class AssistantBudgetSafetyNetParticipant(
 {
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
+        // La vuelta de una hora después ya quedó guardada en la cola al arrancar.
+        if (startedAtUtc is null) return;
         await using var scope = scopes.CreateAsyncScope();
         var requested = await scope.ServiceProvider.GetRequiredService<IAssistantBudgetAlertService>().RequestRecoveryAsync(cancellationToken);
         if (requested.IsFailure) LogFailed(logger, requested.Error.Code);

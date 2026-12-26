@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -134,7 +135,8 @@ public sealed class AssistantUsageAuthorizationTests
     {
         var original = services.Single(row => row.ServiceType == typeof(IUnitOfWork));
         services.Replace(ServiceDescriptor.Scoped<IUnitOfWork>(provider => new ObservedUnitOfWork(
-            (IUnitOfWork)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!), probe)));
+            (IUnitOfWork)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!), probe,
+            provider.GetRequiredService<IHttpContextAccessor>())));
         services.RemoveAll<IChatClientFactory>();
         services.AddScoped<IChatClientFactory>(_ => new ObservedClients(probe));
     }
@@ -209,12 +211,13 @@ public sealed class AssistantUsageAuthorizationTests
         internal int ClientCalls;
     }
 
-    private sealed class ObservedUnitOfWork(IUnitOfWork inner, UsageProbe probe) : IUnitOfWork
+    // El alta del integrante deja avisos que esta misma copia atiende mientras tanto: cuenta solo lo que abre el pedido.
+    private sealed class ObservedUnitOfWork(IUnitOfWork inner, UsageProbe probe, IHttpContextAccessor request) : IUnitOfWork
     {
         public Task<TResult> ExecuteInTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> work,
             CommitPolicy policy, CancellationToken cancellationToken) where TResult : Result
         {
-            if (probe.ReadingUsage) Interlocked.Increment(ref probe.Transactions);
+            if (probe.ReadingUsage && request.HttpContext is not null) Interlocked.Increment(ref probe.Transactions);
             return inner.ExecuteInTransactionAsync(work, policy, cancellationToken);
         }
     }

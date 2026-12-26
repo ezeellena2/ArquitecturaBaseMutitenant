@@ -210,10 +210,11 @@ public sealed partial class DispatchCutoverTests
         store.Blocked.UnionWith(keys[..3]);
         var now = clock.GetUtcNow().UtcDateTime.AddHours(2);
         var cleanup = services.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IStoredFileCleanupService>();
-        for (var attempt = 1; attempt <= 4; attempt++)
+        var last = LastAttempt(services);
+        for (var attempt = 1; attempt <= last; attempt++)
         {
             var decision = await DeliverAsync(batch);
-            if (attempt == 4)
+            if (attempt == last)
             {
                 Assert.Equal(DispatchAction.Reject, decision.Action);
                 break;
@@ -241,7 +242,7 @@ public sealed partial class DispatchCutoverTests
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(batch)).Action);
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(next)).Action);
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(next)).Action);
-        Assert.All(keys[..2], key => Assert.Equal(5, store.Calls[key]));
+        Assert.All(keys[..2], key => Assert.Equal(last + 1, store.Calls[key]));
         Assert.Equal(0, (await cleanup.RequeueReleasedPageAsync(now, ct)).Value);
         await using var left = admin.CreateCommand("""SELECT count(*) FROM platform."PlatformStoredFiles" WHERE "Id"=ANY($1)""");
         left.Parameters.AddWithValue(ids);
@@ -253,7 +254,7 @@ public sealed partial class DispatchCutoverTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task Interrupted_file_deletion_reclaims_only_after_expiry_and_never_exceeds_four_attempts(
+    public async Task Interrupted_file_deletion_reclaims_only_after_expiry_and_never_exceeds_its_attempts(
         bool timeout, bool exhaust)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -289,7 +290,8 @@ public sealed partial class DispatchCutoverTests
                 services.GetRequiredService<QueuedMessageRunner>(), clock, services.GetRequiredService<IOptions<QueueOptions>>())
                 .ReceiveAsync("local", lineage, "files", batch, "files.delete-stored-files", token);
 
-        for (var attempt = 1; attempt <= (exhaust ? 4 : 1); attempt++)
+        var last = LastAttempt(services);
+        for (var attempt = 1; attempt <= (exhaust ? last : 1); attempt++)
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
             store.BeforeDelete = (name, token) =>
@@ -311,7 +313,7 @@ public sealed partial class DispatchCutoverTests
                 pending = await DeliverAsync(ct);
             }
             Assert.Equal(attempt, store.Calls[key]);
-            if (timeout && attempt == 4)
+            if (timeout && attempt == last)
             {
                 Assert.Equal(DispatchAction.Reject, pending.Action);
                 break;
@@ -336,8 +338,8 @@ public sealed partial class DispatchCutoverTests
             """);
         state.Parameters.AddWithValue(file.Value);
         state.Parameters.AddWithValue(batch);
-        Assert.Equal(exhaust ? "failed:4:true" : "done:2:false", await state.ExecuteScalarAsync(ct));
-        Assert.Equal(exhaust ? 4 : 2, store.Calls[key]);
+        Assert.Equal(exhaust ? FormattableString.Invariant($"failed:{last}:true") : "done:2:false", await state.ExecuteScalarAsync(ct));
+        Assert.Equal(exhaust ? last : 2, store.Calls[key]);
         Assert.Equal(store.Calls[key], store.Calls[thumbnail]);
         await using var remaining = db.CreateCommand("""SELECT count(*) FROM platform."PlatformStoredFiles" WHERE "Id"=$1""");
         remaining.Parameters.AddWithValue(file.Value);
@@ -423,6 +425,10 @@ public sealed partial class DispatchCutoverTests
             return (Assert.IsType<Guid>(await message.ExecuteScalarAsync(ct)), key);
         }
     }
+
+    /// <summary>Con cuál se rinde un borrado: el primero y uno por cada espera de su definición.</summary>
+    private static int LastAttempt(IServiceProvider services) =>
+        1 + services.GetRequiredService<QueuedMessageCatalog>().GetRequired(typeof(DeleteStoredFiles)).RetryDelays.Count;
 
     private sealed class FailingStore : IFileStore
     {

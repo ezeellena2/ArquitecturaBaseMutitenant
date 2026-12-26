@@ -12,4 +12,11 @@ public sealed record SyncWhatsAppTemplates(Guid? TenantId, IReadOnlyList<Guid> C
     /// <summary>Si hay operación, se recupera solo esa intención. Una entrega vieja termina sin contactar a Meta.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Guid? OperationId { get; init; }
+
+    /// <summary>
+    /// Cuándo se pidió un aviso general. Con esta hora deja de insistir a los pocos minutos, porque la pantalla y la pasada diaria lo vuelven
+    /// a pedir. El que no la trae insiste lo que marca su definición.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? RequestedAtUtc { get; init; }
 }
