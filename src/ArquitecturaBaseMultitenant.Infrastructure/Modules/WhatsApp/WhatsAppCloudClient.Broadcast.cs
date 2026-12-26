@@ -8,6 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
+/// <summary>
+/// Lo propio de una difusión al mandar: justo antes de llamar a Meta comprueba que ese destinatario todavía pueda recibirla, y si algo la frena
+/// pide mirar a su organización.
+/// </summary>
 internal sealed partial class WhatsAppCloudClient
 {
     // El 131047 de Meta también se traduce a WindowClosed. Solo ExpiredCode acredita que nunca se hizo el POST.
@@ -26,8 +30,7 @@ internal sealed partial class WhatsAppCloudClient
             if (result.IsFailure) return Retry(WhatsAppSendFailures.Unavailable);
             var permit = result.Value;
             if (permit.DenialCode is { } code)
-                return code is ModuleOffCode or BroadcastStoppedCode or ChannelBlockedCode
-                    ? OutboxDeliveryReceipt.Deferred(code) : Definitive(code);
+                return WhatsAppBroadcastPermit.Holds(code) ? OutboxDeliveryReceipt.Deferred(code) : Definitive(code);
 
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             // Todavía no se llamó a Meta, así que no salió nada: vuelve a la cola. Si otra copia ya la vio vencida, vale lo que anotó.
@@ -40,6 +43,22 @@ internal sealed partial class WhatsAppCloudClient
         {
             if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
             return Retry(WhatsAppSendFailures.Unavailable);
+        }
+    }
+
+    // Lo que frena a este mensaje suele frenar a los demás de su organización: pide mirarla para sacarlos de la cola (trabajo 12). Si no se
+    // pudo pedir, el mensaje vuelve a los 30 segundos y lo pide de nuevo.
+    private async Task RequestBroadcastReviewAsync(WhatsAppOutboundMessage message, CancellationToken ct)
+    {
+        if (tenants is null || message.BroadcastOrganizationId is not { } organizationId) return;
+        try
+        {
+            await tenants.RunInScopeAsync(organizationId, (services, token) =>
+                services.GetRequiredService<IWhatsAppBroadcastTriggerService>().RequestReviewAsync(token), ct);
+        }
+        catch (Exception exception)
+        {
+            if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
         }
     }
 }

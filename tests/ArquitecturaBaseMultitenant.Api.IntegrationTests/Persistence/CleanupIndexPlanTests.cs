@@ -105,7 +105,7 @@ public sealed class CleanupIndexPlanTests
 
     private static string? IndexOf(JsonElement node) => node.TryGetProperty("Index Name", out var name) ? name.GetString() : null;
 
-    private static IEnumerable<JsonElement> Nodes(JsonElement node)
+    internal static IEnumerable<JsonElement> Nodes(JsonElement node)
     {
         yield return node;
         if (node.TryGetProperty("Plans", out var children))
@@ -115,12 +115,12 @@ public sealed class CleanupIndexPlanTests
     }
 
     /// <summary>Un contexto que deja el plan de cada consulta en un aviso de su conexión; <c>auto_explain</c> lo carga el superusuario.</summary>
-    private static async Task<ApplicationDbContext> ExplainingContextAsync(ApiFactory isolated, List<string> plans)
+    internal static async Task<ApplicationDbContext> ExplainingContextAsync(ApiFactory isolated, List<string> plans, TenantContext? tenant = null)
     {
         var superuser = new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(superuser);
         options.UseOpenIddict<Guid>();
-        var context = new ApplicationDbContext(options.Options, new TenantContext());
+        var context = new ApplicationDbContext(options.Options, tenant ?? new TenantContext());
         await context.Database.OpenConnectionAsync(Ct);
         var connection = (NpgsqlConnection)context.Database.GetDbConnection();
         connection.Notice += (_, received) => plans.Add(received.Notice.MessageText);

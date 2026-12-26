@@ -25,8 +25,8 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
     ILogger<WhatsAppBroadcastService> logger) : IWhatsAppBroadcastService
 {
     /// <summary>
-    /// Tandas de la cola que saca al cancelar una pausada; lo que quede lo saca la vuelta de las difusiones, y mientras tanto no
-    /// sale: la cola mira la difusión de cada mensaje al mandarlo.
+    /// Tandas de la cola que saca al cancelar una pausada; lo que quede lo saca su aviso, y mientras tanto no sale: la cola mira la
+    /// difusión de cada mensaje al mandarlo.
     /// </summary>
     internal const int CancelWithdrawBatches = 2;
 
@@ -207,9 +207,10 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
     }
 
     /// <summary>
-    /// Saca de la cola lo que la pausada dejó, con tope (KAN-54): lo que no entra lo saca la vuelta de las difusiones, que trata
-    /// a una cancelada con cola como frenada, y la cola no lo manda (<c>WhatsAppCloudClient</c> la mira al mandar). Lo sacado no
-    /// se ve hasta el commit, así que cada tanda sigue desde la anterior.
+    /// Saca de la cola lo que la pausada dejó, con tope (KAN-54): lo que no entra lo saca un aviso de la misma transacción, que trata a
+    /// una cancelada con cola como frenada, y la cola no lo manda (<c>WhatsAppCloudClient</c> la mira al mandar). Lo sacado no se ve hasta
+    /// el commit, así que cada tanda sigue desde la anterior. Los lugares del cupo que deja los puede estar esperando otra difusión: ese mismo
+    /// aviso mira a toda la organización.
     /// </summary>
     private async Task WithdrawQueuedAsync(WhatsAppBroadcast broadcast, CancellationToken ct)
     {
@@ -218,13 +219,11 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
         for (var batch = 0; batch < CancelWithdrawBatches; batch++)
         {
             var queued = await broadcasts.ListQueuedAsync(broadcast.Id, after, WhatsAppBroadcastDispatchService.BatchSize, ct);
-            if (queued.Count == 0) return;
-            await queue.WithdrawAsync(queued, nowUtc, ct);
-            if (queued.Count < WhatsAppBroadcastDispatchService.BatchSize) return;
+            if (queued.Count > 0) await queue.WithdrawAsync(queued, nowUtc, ct);
+            if (queued.Count < WhatsAppBroadcastDispatchService.BatchSize) break;
             after = queued[^1].Id;
         }
-        // El resto se retira por un aviso dentro de la misma transacción, aunque no se ejecute el rescate de Hangfire.
-        await triggers.ScheduleAtAsync(new TriggerWhatsAppBroadcast(broadcast.TenantId, broadcast.Id, broadcast.ScheduleRevision), null, ct);
+        await triggers.ReviewAsync(ct);
     }
 
     private async Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct) =>

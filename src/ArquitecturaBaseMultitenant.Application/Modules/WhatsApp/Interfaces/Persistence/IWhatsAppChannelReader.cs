@@ -28,8 +28,10 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct);
     /// <summary>Para el arranque: organizaciones con esperas de cualquier plazo, con una marca o con el Asistente por vencer.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenWaitsAsync(DateTime nowUtc, Guid? after, int limit, CancellationToken ct);
-    /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// Para el arranque: las organizaciones con alguna difusión sin terminar, sea para cuando sea, o con algo de una terminada en la cola.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenBroadcastsAsync(Guid? after, int limit, CancellationToken ct);
     /// <summary>El número que recibió una entrada (por canal o, en filas anteriores, por el identificador de Meta), en cualquier estado.</summary>
     Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>

@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -19,13 +20,14 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// KAN-440 (ADR 0076 y 0077): los disparos puntuales agendados en RabbitMQ (<see cref="TriggerWhatsAppBroadcast"/> y
 /// <see cref="CheckWhatsAppFlowDeprecation"/>) ejecutan las difusiones en su <c>ScheduledAtUtc</c> y deprecan los Flows
-/// retirados sin depender del barrido de respaldo de Hangfire, manteniendo idempotentes pausa y reanudación. Las esperas, los cortes y los
+/// retirados sin que nada los recorra por reloj, manteniendo idempotentes pausa y reanudación. Las esperas, los cortes y los
 /// cruces del retiro, en <see cref="WhatsAppFlowRetirementSignalTests"/> y sus vecinas.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
@@ -158,6 +160,66 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         var dueUtc = dispatch.ScheduledAtUtc.GetValueOrDefault();
         Assert.InRange(dispatch.StartedAtUtc.GetValueOrDefault(), dueUtc, dueUtc.AddSeconds(5));
         Assert.Equal(2, await CountOutboxForBroadcastAsync(host.Services, scheduledId));
+    }
+
+    /// <summary>
+    /// Trabajo 12 por el transporte de verdad. Con la organización suspendida el inicio llega y no sale nada. Al reactivarla, la señal de
+    /// Plataforma le deja la suya y la difusión sigue sola. Y a una que quedó sin ningún aviso la retoma el arranque.
+    /// </summary>
+    [Fact]
+    public async Task A_reactivated_organization_and_a_broadcast_without_a_signal_continue_via_rabbitmq()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph(), settings: new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["WhatsApp:ProcessInboundInBackground"] = "true",
+        }).WithFakeCloud();
+        using var started = host.CreateClient();
+        await using var admin = NpgsqlDataSource.Create(isolated.AdminConnectionString);
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var (tenantId, _) = await WhatsAppBroadcastPacingTests.SeedBroadcastScenarioAsync(isolated, coexistence: false, 0, 0, nowUtc);
+
+        await ChangeOrganizationAsync(organization => organization.Suspend());
+        var held = await AddBroadcastAsync(notify: true);
+        await WaitUntilAsync(async () => await ServedAsync("whatsapp.trigger-broadcast") == 1, TimeSpan.FromSeconds(20));
+        Assert.Equal(0, await CountOutboxForBroadcastAsync(host.Services, held));
+
+        await ChangeOrganizationAsync(organization => organization.Activate());
+        await WaitUntilAsync(async () => await CountOutboxForBroadcastAsync(host.Services, held) == 2, TimeSpan.FromSeconds(20));
+
+        var forgotten = await AddBroadcastAsync(notify: false);
+        await using (var scope = host.Services.CreateAsyncScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastTriggerService>().RequestRecoveryAsync(Ct)).IsSuccess);
+        await WaitUntilAsync(async () => await CountOutboxForBroadcastAsync(host.Services, forgotten) == 2, TimeSpan.FromSeconds(20));
+        // Volvió a dejar el inicio y el cierre, y revisó una vez la organización: a nadie le salió dos veces.
+        await WaitUntilAsync(async () => await ServedAsync("whatsapp.check-broadcasts") >= 3, TimeSpan.FromSeconds(20));
+        Assert.Equal((2, 2), (await CountOutboxForBroadcastAsync(host.Services, held), await CountOutboxForBroadcastAsync(host.Services, forgotten)));
+
+        async Task<Guid> AddBroadcastAsync(bool notify)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            return await WhatsAppBroadcastPacingTests.AddBroadcastAsync(scope.ServiceProvider, tenantId, 2, nowUtc, notify: notify);
+        }
+
+        async Task ChangeOrganizationAsync(Func<Tenant, Result> change)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var organizations = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+                change((await organizations.GetByIdAsync(tenantId, ct))!), CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        }
+
+        async Task<long> ServedAsync(string contract)
+        {
+            await using var command = admin.CreateCommand("""
+                SELECT count(*) FROM dispatch.dispatch_events e JOIN dispatch.dispatch_effects f USING (origin, effect_key, revision)
+                WHERE e.contract = $1 AND e.tenant_id = $2 AND f.status = 'done'
+                """);
+            command.Parameters.AddWithValue(contract);
+            command.Parameters.AddWithValue(tenantId);
+            return Assert.IsType<long>(await command.ExecuteScalarAsync(Ct));
+        }
     }
 
     [Fact]

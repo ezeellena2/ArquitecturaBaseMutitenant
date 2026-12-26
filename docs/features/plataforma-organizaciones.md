@@ -55,7 +55,7 @@ flowchart TD
   - `Closed`: solo la crea Plataforma.
 - **Crear** (`PlatformTenantCreator`) recibe nombre, primera empresa, correo del Dueño, cultura y zona. El slug sale del nombre (`PlatformTenantSlugResolver`); ante colisión, reserva o nombre inválido usa `org-{operationId}`. No crea identidad: el miembro queda invitado y, al aceptar, recibe Dueño y Administrador de la primera empresa.
 - **Aprobar y reintentar** reutilizan `TenantProvisioner`, que completa roles, configuración y asignaciones faltantes. Reintentar puede recuperar al registrante autoservicio activo. Si no identifica a un responsable, devuelve 409 y la organización sigue en Falló el alta.
-- **Efectos de suspender o cerrar:** revocan solo los tokens de esa organización; la caché de estado se invalida después del commit. La identidad y el acceso Personal de sus miembros siguen.
+- **Efectos de suspender o cerrar:** revocan solo los tokens de esa organización; la caché de estado se invalida después del commit. La identidad y el acceso Personal de sus miembros siguen. Sus [difusiones de WhatsApp](whatsapp-plantillas-y-difusiones.md#difusiones) dejan de salir, y al reactivarla siguen solas las que están dentro del plazo.
 - **Destinatarios de los avisos** (`PlatformTenantNotifier`): solo Dueños con identidad y membresía activas. Se usa su principal verificado si tiene canal y no lo administra otra organización; si no, otro método verificado. Al aprobar entra también el Dueño recién preparado en esa misma transacción.
 - **Contenido y canal de los avisos:** nunca llevan el motivo interno y salen por la cola junto con el cambio. Con WhatsApp prendido, también por teléfono ([ADR 0049](../decisions/0049-precisiones-whatsapp-y-asistente.md)).
 
