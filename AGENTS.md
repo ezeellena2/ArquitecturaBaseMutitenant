@@ -28,7 +28,7 @@ Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/
 | recibir un correo, un CUIT o DNI, o un texto libre | [emails](docs/rules/emails.md), [identificacion-fiscal](docs/rules/identificacion-fiscal.md), [textos-libres](docs/rules/textos-libres.md) |
 | hacer una pantalla que edita algo | [concurrencia](docs/rules/concurrencia.md) |
 | crear, adaptar o comparar lienzos, tableros y marcas del front | [skill de Diseño](.agents/skills/diseno-multitenant/SKILL.md) y Estudio local del front |
-| programar un worker | [trabajos-de-fondo](docs/rules/trabajos-de-fondo.md) (eventos nuevos por RabbitMQ, sin sondear pendientes), [concurrencia](docs/rules/concurrencia.md), [multitenancy](docs/rules/multitenancy.md) |
+| programar un worker | [trabajos-de-fondo](docs/rules/trabajos-de-fondo.md), [rabbitmq](docs/rules/rabbitmq.md) (por evento, sin sondear pendientes), [concurrencia](docs/rules/concurrencia.md), [multitenancy](docs/rules/multitenancy.md) |
 | hacer un `POST` que crea o envía | [idempotencia](docs/rules/idempotencia.md) |
 | agregar una funcionalidad vendible u opcional | [modulos-habilitados](docs/rules/modulos-habilitados.md) |
 | tocar el registro, la cuenta o datos personales | [datos-personales](docs/rules/datos-personales.md) |

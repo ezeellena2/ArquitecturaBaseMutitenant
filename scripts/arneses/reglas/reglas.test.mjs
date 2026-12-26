@@ -39,6 +39,7 @@ test('cada ficha del back produce un hallazgo real al revisar el índice', async
     ],
     'src/App.Api/Modules/Forms/Controllers/FormsController.cs': ['public sealed class FormsController : ControllerBase {}'],
     'src/App.Infrastructure/Scheduling/CleanupJob.cs': ['class NewHost : IHostedService {}'],
+    'src/App.Infrastructure/Queues/OrdersQueue.cs': ['services.AddQueuedMessageCopySwitch<CloseOrder>(ready);'],
     [persistencia+'Seed/ReferenceData/currencies.json']: ['[{"Code":"USD"}]'],
     'src/Uno.cs': [bloque], 'src/Dos.cs': [bloque],
     'tests/App.UnitTests/OrderTests.cs': ['using Moq;'],
