@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 internal sealed class IntegrationCredentialWriter(IIntegrationCredentialRepository credentials,
     IIntegrationCredentialSecretRepository secrets, IIntegrationCredentialReader reader,
     IntegrationCredentialGuard roles, IntegrationCredentialIssuer issuer, IDurableIdempotencyWriter idempotency,
-    IntegrationCredentialAuditWriter audit, IntegrationCredentialExpiryIssuer expiries, ICurrentUser currentUser, TimeProvider clock)
+    IntegrationCredentialAuditWriter audit, ICurrentUser currentUser, TimeProvider clock)
 {
     internal async Task<Result<SavedIntegrationCredential>> CreateAsync(Guid tenantId, string? reason,
         CreateIntegrationCredentialRequest request, CancellationToken ct)
@@ -35,7 +35,6 @@ internal sealed class IntegrationCredentialWriter(IIntegrationCredentialReposito
         credentials.Add(credential);
         credentials.AddAssignments(assignments.Value.Additions);
         secrets.Add(IntegrationCredentialSecret.Create(tenantId, credential.Id, issued.Prefix, issued.Hash, expiryUtc));
-        await expiries.ScheduleAsync(expiryUtc, ct);
         BindSecret(tenantId, credential.Id);
         audit.Record(SecurityEventType.IntegrationCredentialCreatedByOperator, reason, nowUtc);
         return new SavedIntegrationCredential(credential, assignments.Value.Roles, null, issued.Value);
@@ -80,7 +79,6 @@ internal sealed class IntegrationCredentialWriter(IIntegrationCredentialReposito
             return IntegrationCredentialErrors.NameTaken;
         var secret = await secrets.GetForCredentialAsync(credential.Id, ct);
         secret.Rotate(issued.Prefix, issued.Hash, expiryUtc);
-        await expiries.ScheduleAsync(expiryUtc, ct);
         credentials.MarkUpdated(credential);
         BindSecret(tenantId, credential.Id);
         audit.Record(SecurityEventType.IntegrationCredentialRotatedByOperator, reason, nowUtc);

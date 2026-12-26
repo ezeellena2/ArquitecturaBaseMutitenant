@@ -5,14 +5,15 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
 /// <summary>
-/// Consume el aviso de cada baja (<see cref="ProcessAccountDeletion"/>). Una baja nunca queda sin cumplirse: mientras siga pedida, el aviso
-/// vuelve, sea porque la tiene otra copia o porque algo falló.
+/// Consume el aviso de cada baja (<see cref="ProcessAccountDeletion"/>). Una baja nunca queda sin cumplirse: mientras siga pedida, siempre hay
+/// un aviso guardado para la hora en que le toca.
 /// </summary>
 internal sealed class AccountDeletionTriggerService(
     IAccountDeletionRunner runner,
@@ -23,38 +24,44 @@ internal sealed class AccountDeletionTriggerService(
     TimeProvider clock,
     ILogger<AccountDeletionTriggerService> logger) : IAccountDeletionTriggerService
 {
-    private const int NoticesPerTransaction = 100;
+    internal const int PageSize = 100;
 
     public Task<Result> ConsumeAsync(ProcessAccountDeletion message, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "ProcessAccountDeletion", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            var retryAtUtc = message.Stage == AccountDeletionStage.RetainedCopies
-                ? await runner.ReplaceRetainedCopiesAsync(message.SubjectId, cancellationToken)
-                : await runner.DeleteAccountAsync(message.SubjectId, cancellationToken);
-            return retryAtUtc is { } dueUtc
-                ? await SendAsync([ProcessAccountDeletion.At(message.Stage, message.SubjectId, dueUtc)], cancellationToken)
-                : Result.Success();
-        });
-
-    public Task<Result> RequestPendingAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "RequestPendingAccountDeletions", async () =>
-        {
-            ProcessAccountDeletion[] pending =
-            [
-                .. (await deletions.ListScheduledAsync(cancellationToken))
-                    .Select(row => ProcessAccountDeletion.At(AccountDeletionStage.Account, row.UserId, row.ScheduledForUtc)),
-                .. (await retentions.ListPendingAsync(cancellationToken))
-                    .Select(row => ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId, row.RetainUntilUtc)),
-            ];
-            foreach (var notices in pending.Chunk(NoticesPerTransaction))
-            {
-                var sent = await SendAsync(notices, cancellationToken);
-                if (sent.IsFailure) return sent;
-            }
-
+            // Llegó antes de hora: el reloj de esta copia atrasa.
+            if (message.DueUtc > clock.GetUtcNow().UtcDateTime) return await SendAsync([message], cancellationToken);
+            if (message.Stage == AccountDeletionStage.RetainedCopies) await runner.ReplaceRetainedCopiesAsync(message.SubjectId, cancellationToken);
+            else await runner.DeleteAccountAsync(message.SubjectId, cancellationToken);
             return Result.Success();
         });
+
+    public Task<Result<RetentionCursor?>> RequestPendingAsync(AccountDeletionStage stage, RetentionCursor? after, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<RetentionCursor?>(logger, clock, "RequestPendingAccountDeletions", async () =>
+        {
+            var (notices, last) = stage == AccountDeletionStage.RetainedCopies
+                ? await ListRetainedCopiesAsync(after, cancellationToken) : await ListAccountsAsync(after, cancellationToken);
+            if (last is null) return Result.Success<RetentionCursor?>(null);
+            var sent = await SendAsync([.. notices.Distinct()], cancellationToken);
+            if (sent.IsFailure) return sent.Error;
+            return Result.Success(notices.Count < PageSize ? null : last);
+        });
+
+    private async Task<(IReadOnlyList<ProcessAccountDeletion> Notices, RetentionCursor? Last)> ListAccountsAsync(RetentionCursor? after, CancellationToken ct)
+    {
+        var rows = await deletions.ListScheduledAsync(after, PageSize, ct);
+        return ([.. rows.Select(row => ProcessAccountDeletion.At(AccountDeletionStage.Account, row.UserId, row.DueAtUtc))],
+            rows.Count == 0 ? null : new RetentionCursor(rows[^1].ScheduledForUtc, rows[^1].UserId));
+    }
+
+    private async Task<(IReadOnlyList<ProcessAccountDeletion> Notices, RetentionCursor? Last)> ListRetainedCopiesAsync(RetentionCursor? after,
+        CancellationToken ct)
+    {
+        var rows = await retentions.ListPendingAsync(after, PageSize, ct);
+        return ([.. rows.Select(row => ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId, row.RetryAtUtc ?? row.RetainUntilUtc))],
+            rows.Count == 0 ? null : new RetentionCursor(rows[^1].RetainUntilUtc, rows[^1].RetentionId));
+    }
 
     private Task<Result> SendAsync(IReadOnlyCollection<ProcessAccountDeletion> notices, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteInTransactionAsync(async ct =>

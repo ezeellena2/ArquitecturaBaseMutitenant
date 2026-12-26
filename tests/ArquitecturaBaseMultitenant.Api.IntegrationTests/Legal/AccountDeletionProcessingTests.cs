@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
+using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -137,14 +139,13 @@ public sealed class AccountDeletionProcessingTests
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var first = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimAsync(account.UserId, Ct);
-            Assert.Equal(account.UserId, first.Value.Claim?.UserId);
+            Assert.Equal(account.UserId, first.Value?.UserId);
         }
         await using (var scope = host.Services.CreateAsyncScope())
         {
-            // La tiene otra copia: dice cuándo vence su reserva.
+            // La tiene otra copia.
             var taken = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimAsync(account.UserId, Ct);
-            Assert.Null(taken.Value.Claim);
-            Assert.Equal(clock.GetUtcNow().UtcDateTime.AddMinutes(15), taken.Value.RetryAtUtc!.Value, TimeSpan.FromMilliseconds(1));
+            Assert.Null(taken.Value);
         }
 
         clock.Advance(TimeSpan.FromMinutes(16));
@@ -157,7 +158,7 @@ public sealed class AccountDeletionProcessingTests
             Assert.Equal(TenantStatus.Closed, (await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == personalId, Ct)).Status);
             Assert.True(await db.LoginMethods.AnyAsync(row => row.UserId == account.UserId, Ct));
         }
-        clock.Advance(TimeSpan.FromMinutes(16));
+        clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
         await DueDeletions.RunAsync(host.Services, Ct);
         await DueDeletions.RunAsync(host.Services, Ct);
         await using var checkedScope = host.Services.CreateAsyncScope();
@@ -335,7 +336,7 @@ public sealed class AccountDeletionProcessingTests
                 var result = await scope.ServiceProvider.GetRequiredService<InvitationIssuer>().IssueAsync(
                     new IssueInvitationRequest(account.Email, owner.UserId, InvitationChannel.Email), ct);
                 // Ya vio que la baja no empezó y todavía no escribió nada en la base.
-                claim = (await InScopeAsync(host.Services, service => service.ClaimAsync(account.UserId, ct))).Value.Claim;
+                claim = (await InScopeAsync(host.Services, service => service.ClaimAsync(account.UserId, ct))).Value;
                 return result;
             }, CommitPolicy.OnSuccess, Ct);
             Assert.Equal(account.UserId, claim?.UserId);
@@ -347,7 +348,7 @@ public sealed class AccountDeletionProcessingTests
             (await InScopeAsync(host.Services, service => service.PlanAsync(claim!, Ct))).Value;
     }
 
-    /// <summary>Una cuenta que falla queda tomada hasta que vence su reserva, y la que sigue se borra en la misma corrida.</summary>
+    /// <summary>Una cuenta que falla queda tomada hasta su próximo intento, y la que sigue se borra igual.</summary>
     [Fact]
     public async Task An_account_that_cannot_be_planned_does_not_stop_the_next_one()
     {
@@ -370,7 +371,7 @@ public sealed class AccountDeletionProcessingTests
         Assert.Equal(1, steps.BrokenPlans);
         Assert.Equal((UserStatus.PendingDeletion, UserStatus.Deleted), (await StatusAsync(broken.UserId), await StatusAsync(next.UserId)));
         steps.BrokenUserId = null;
-        clock.Advance(TimeSpan.FromMinutes(16));
+        clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
         await DueDeletions.RunAsync(host.Services, Ct);
         Assert.Equal(UserStatus.Deleted, await StatusAsync(broken.UserId));
 
@@ -380,6 +381,49 @@ public sealed class AccountDeletionProcessingTests
             return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
                 .AsNoTracking().SingleAsync(row => row.Id == userId, Ct)).Status;
         }
+    }
+
+    /// <summary>
+    /// Una baja que falla siempre. Su aviso puede llegar repetido, y cada arranque y cada corte de RabbitMQ dejan otro: igual hay un solo
+    /// intento por hora, y los que sobran terminan sin dejar nada.
+    /// </summary>
+    [Fact]
+    public async Task A_deletion_that_keeps_failing_is_tried_once_an_hour_however_many_notices_arrive()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var steps = new SlowSteps(clock, TimeSpan.Zero);
+        await using var host = Host(factory, clock, steps);
+        using var client = Client(host);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        steps.BrokenUserId = account.UserId;
+        await RequestExpiredDeletionAsync(host.Services, account.UserId, clock.GetUtcNow().UtcDateTime);
+        var first = new ProcessAccountDeletion(AccountDeletionStage.Account, account.UserId, clock.GetUtcNow().UtcDateTime);
+
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => DeliverAsync(first)));
+        Assert.Equal(1, steps.BrokenPlans);
+        for (var hour = 1; hour <= 2; hour++)
+        {
+            // Dos arranques más, y vuelve a llegar todo lo que quedó guardado para esta hora.
+            for (var start = 0; start < 2; start++)
+                await ActivatorUtilities.CreateInstance<AccountDeletionSafetyNetParticipant>(host.Services).RunAsync(startedAtUtc: null, Ct);
+            var before = clock.GetUtcNow().UtcDateTime;
+            clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
+            foreach (var notice in await NoticesAsync(before)) await DeliverAsync(notice);
+
+            Assert.Equal(1 + hour, steps.BrokenPlans);
+            // El aviso que cuida la reserva mientras corre y el del próximo intento.
+            Assert.Equal(2, (await NoticesAsync(clock.GetUtcNow().UtcDateTime)).Count);
+        }
+
+        async Task DeliverAsync(ProcessAccountDeletion notice) =>
+            Assert.True((await DueDeletions.ConsumeAsync(host.Services, notice, Ct)).IsSuccess);
+
+        async Task<IReadOnlyList<ProcessAccountDeletion>> NoticesAsync(DateTime afterUtc) =>
+            [.. (await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+                notice => notice.SubjectId == account.UserId && notice.DueUtc > afterUtc, Ct)).Select(row => row.Message)];
     }
 
     private static async Task RemoveMemberAsync(IServiceProvider services, Guid tenantId, Guid memberId)
@@ -398,7 +442,7 @@ public sealed class AccountDeletionProcessingTests
     {
         var claimed = await InScopeAsync(services, service => service.ClaimAsync(userId, Ct));
         Assert.True(claimed.IsSuccess);
-        if (claimed.Value.Claim is not { } claim) return null;
+        if (claimed.Value is not { } claim) return null;
         var planned = await InScopeAsync(services, service => service.PlanAsync(claim, Ct));
         Assert.True(planned.IsSuccess);
         return planned.Value;

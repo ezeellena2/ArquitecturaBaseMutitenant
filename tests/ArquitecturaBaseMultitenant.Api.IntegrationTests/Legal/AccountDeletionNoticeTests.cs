@@ -45,8 +45,10 @@ public sealed class AccountDeletionNoticeTests
         await RecoverAsync(factory);
         Assert.Single(await NoticesAsync(factory, account.UserId));
 
+        // Llegó su hora.
+        var delivered = first.Message with { DueUtc = Now(factory) };
         await ChangeAsync(factory, account.UserId, user => user.CancelDeletion(Now(factory)));
-        Assert.True((await DueDeletions.ConsumeAsync(factory.Services, first.Message, Ct)).IsSuccess);
+        Assert.True((await DueDeletions.ConsumeAsync(factory.Services, delivered, Ct)).IsSuccess);
         Assert.Equal(UserStatus.Active, (await FindAsync(factory, account.UserId)).Status);
         Assert.Single(await NoticesAsync(factory, account.UserId));
 
@@ -54,7 +56,7 @@ public sealed class AccountDeletionNoticeTests
         await ChangeAsync(factory, account.UserId, user => user.RequestDeletion("Segunda baja", Now(factory).AddDays(5), 30));
         await RecoverAsync(factory);
         Assert.Equal(2, (await NoticesAsync(factory, account.UserId)).Count);
-        Assert.True((await DueDeletions.ConsumeAsync(factory.Services, first.Message, Ct)).IsSuccess);
+        Assert.True((await DueDeletions.ConsumeAsync(factory.Services, delivered, Ct)).IsSuccess);
         Assert.Equal(UserStatus.PendingDeletion, (await FindAsync(factory, account.UserId)).Status);
         Assert.Equal(2, (await NoticesAsync(factory, account.UserId)).Count);
     }
@@ -96,8 +98,8 @@ public sealed class AccountDeletionNoticeTests
     }
 
     /// <summary>
-    /// Dos entregas a la vez: una borra la cuenta y la otra vuelve cuando vence la reserva de la primera. Si para entonces ya se cumplió, no
-    /// hace nada.
+    /// Dos entregas a la vez: una borra la cuenta y la otra la encuentra tomada. Lo que quede guardado, para cuando venza la reserva o para
+    /// mirar otra vez enseguida, no encuentra nada que hacer.
     /// </summary>
     [Fact]
     public async Task Two_deliveries_at_once_delete_the_account_once()
@@ -112,11 +114,11 @@ public sealed class AccountDeletionNoticeTests
 
         Assert.All(delivered, result => Assert.True(result.IsSuccess));
         Assert.Equal(UserStatus.Deleted, (await FindAsync(factory, account.UserId)).Status);
-        foreach (var again in await NoticesAsync(factory, account.UserId))
-        {
-            Assert.InRange(again.Message.DueUtc, notice.DueUtc.AddSeconds(20), notice.DueUtc.AddMinutes(16));
-            Assert.True((await DueDeletions.ConsumeAsync(factory.Services, again.Message, Ct)).IsSuccess);
-        }
+        var left = await NoticesAsync(factory, account.UserId);
+        Assert.All(left, again => Assert.InRange(again.Message.DueUtc, notice.DueUtc.AddSeconds(20), notice.DueUtc.AddMinutes(16)));
+        foreach (var again in left)
+            Assert.True((await DueDeletions.ConsumeAsync(factory.Services, again.Message with { DueUtc = Now(factory) }, Ct)).IsSuccess);
+        Assert.Equal(left.Count, (await NoticesAsync(factory, account.UserId)).Count);
     }
 
     private static async Task<ApiFactory> StartAsync()

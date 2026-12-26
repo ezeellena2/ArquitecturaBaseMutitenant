@@ -13,8 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed record AssistantAttachmentWrite(IdempotentReference Reference, AssistantAttachmentSummaryResponse Summary, IVersioned? Row);
 
-internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantConversationRepository privateConversations,
-    IPlatformAssistantConversationRepository platformConversations, IAssistantDurableRepository durable, IAssistantAttachmentRepository attachments,
+internal sealed class AssistantAttachmentWriter(ICurrentUser user, AssistantConversationResolver conversations,
+    IAssistantDurableRepository durable, IAssistantAttachmentRepository attachments,
     IIdempotentRequestContext requestContext, AssistantConversationPolicy policy, AssistantSnapshotPrivacyGuard privacy,
     AssistantFileReleaseIssuer releases, TimeProvider clock)
 {
@@ -34,7 +34,7 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantCon
                 await attachments.GetAsync(Owner, Access, conversationId, attachment.Id, ct) is null) return AssistantErrors.AttachmentNotFound;
             return new AssistantAttachmentWrite(existing.Reference, attachment, null);
         }
-        var conversation = await ConversationAsync(conversationId, input.ConversationVersion, ct);
+        var conversation = await conversations.FindAsync(Owner, Access, conversationId, input.ConversationVersion, ct);
         if (conversation is null) return AssistantErrors.ConversationNotFound;
         if (conversation.Version != input.ConversationVersion) throw new ConcurrencyConflictException("The conversation changed.");
         // KAN-51: la que cita una cuenta con la baja empezada es de solo lectura; como el envío de un turno, no recibe adjuntos.
@@ -72,6 +72,4 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantCon
 
     private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
     private Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
-    private async Task<IAssistantConversation?> ConversationAsync(Guid id, uint? version, CancellationToken ct) => Access == Access.Platform
-        ? await platformConversations.GetByIdAsync(Owner, id, version, ct) : await privateConversations.GetByIdAsync(Owner, Access, id, version, ct);
 }

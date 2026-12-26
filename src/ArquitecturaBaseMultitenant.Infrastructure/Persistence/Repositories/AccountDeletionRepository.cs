@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,8 +12,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 /// <summary>Reclama una cuenta vencida con un lease durable y lo renueva en cada paso de la baja, que bloquea la cuenta. Coordina además la purga global dentro de transacciones; los participantes tratan cada tenant por separado.</summary>
 internal sealed class AccountDeletionRepository(ApplicationDbContext context) : IAccountDeletionRepository
 {
-    public async Task<AccountDeletionReservation> ClaimAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc,
-        CancellationToken ct)
+    public async Task<bool> ClaimAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
         var claimed = await context.Database.SqlQuery<Guid>($"""
@@ -25,30 +26,42 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
             SET "DeletionLeaseId" = {leaseId}, "DeletionLeaseExpiresAtUtc" = {leaseExpiresAtUtc}
             FROM candidate c WHERE u."Id" = c."Id" RETURNING u."Id" AS "Value"
             """).ToArrayAsync(ct);
-        if (claimed.Length == 1) return new(new AccountDeletionClaim(userId, leaseId), null);
-        var since = await context.Database.SqlQuery<DateTime>($"""
-            SELECT GREATEST("DeletionScheduledForUtc", "DeletionLeaseExpiresAtUtc") AS "Value" FROM identity."AspNetUsers"
-            WHERE "Id" = {userId} AND "DeletionScheduledForUtc" IS NOT NULL AND "Status" IN ('PendingDeletion', 'Suspended')
-            """).ToArrayAsync(ct);
-        return new(null, since.Length == 0 ? null : since[0]);
+        return claimed.Length == 1;
     }
 
-    public async Task<IReadOnlyList<ScheduledAccountDeletionRow>> ListScheduledAsync(CancellationToken ct) =>
-        await context.Users.AsNoTracking()
-            .Where(user => user.DeletionScheduledForUtc != null && (user.Status == UserStatus.PendingDeletion || user.Status == UserStatus.Suspended))
-            .OrderBy(user => user.DeletionScheduledForUtc).ThenBy(user => user.Id)
-            .Select(user => new ScheduledAccountDeletionRow(user.Id, user.DeletionScheduledForUtc!.Value)).ToArrayAsync(ct);
+    public Task<bool> IsDueAsync(Guid userId, DateTime nowUtc, CancellationToken ct) => Scheduled().AnyAsync(user => user.Id == userId
+        && user.DeletionScheduledForUtc <= nowUtc && (user.DeletionLeaseExpiresAtUtc == null || user.DeletionLeaseExpiresAtUtc <= nowUtc), ct);
 
-    public async Task<bool> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc, CancellationToken ct)
+    public async Task<IReadOnlyList<ScheduledAccountDeletionRow>> ListScheduledAsync(RetentionCursor? after, int limit, CancellationToken ct)
+    {
+        var scheduled = Scheduled();
+        if (after is not null)
+            scheduled = scheduled.Where(user => user.DeletionScheduledForUtc > after.AtUtc
+                || user.DeletionScheduledForUtc == after.AtUtc && user.Id.CompareTo(after.Id) > 0);
+        return await scheduled.OrderBy(user => user.DeletionScheduledForUtc).ThenBy(user => user.Id).Take(limit)
+            .Select(user => new ScheduledAccountDeletionRow(user.Id, user.DeletionScheduledForUtc!.Value, user.DeletionLeaseExpiresAtUtc))
+            .ToArrayAsync(ct);
+    }
+
+    private IQueryable<ApplicationUser> Scheduled() => context.Users.AsNoTracking().Where(user => user.DeletionScheduledForUtc != null
+        && (user.Status == UserStatus.PendingDeletion || user.Status == UserStatus.Suspended));
+
+    public async Task<AccountDeletionLease> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime renewBeforeUtc,
+        DateTime leaseExpiresAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
-        var renewed = await context.Database.SqlQuery<Guid>($"""
-            UPDATE identity."AspNetUsers" SET "DeletionLeaseExpiresAtUtc" = {leaseExpiresAtUtc}
-            WHERE "Id" = {userId} AND "DeletionLeaseId" = {leaseId}
-                AND "DeletionLeaseExpiresAtUtc" > {nowUtc} AND "DeletionScheduledForUtc" <= {nowUtc}
-                AND "Status" IN ('PendingDeletion', 'Suspended') RETURNING "Id" AS "Value"
+        var moved = await context.Database.SqlQuery<bool>($"""
+            WITH held AS (
+                SELECT "Id", "DeletionLeaseExpiresAtUtc" < {renewBeforeUtc} AS short FROM identity."AspNetUsers"
+                WHERE "Id" = {userId} AND "DeletionLeaseId" = {leaseId}
+                    AND "DeletionLeaseExpiresAtUtc" > {nowUtc} AND "DeletionScheduledForUtc" <= {nowUtc}
+                    AND "Status" IN ('PendingDeletion', 'Suspended')
+                FOR UPDATE)
+            UPDATE identity."AspNetUsers" u
+            SET "DeletionLeaseExpiresAtUtc" = CASE WHEN held.short THEN {leaseExpiresAtUtc} ELSE u."DeletionLeaseExpiresAtUtc" END
+            FROM held WHERE u."Id" = held."Id" RETURNING held.short AS "Value"
             """).ToArrayAsync(ct);
-        return renewed.Length == 1;
+        return moved.Length == 0 ? AccountDeletionLease.Lost : moved[0] ? AccountDeletionLease.Moved : AccountDeletionLease.Kept;
     }
 
     /// <summary>

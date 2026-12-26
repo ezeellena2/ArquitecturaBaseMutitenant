@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -30,27 +29,14 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
             .Select(row => new AssistantConversationRetentionRow(row.Id, row.OwnerUserId, Access.Platform)).ToArrayAsync(ct);
     }
 
-    public async Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(RetentionCursor? after, CancellationToken ct)
-    {
-        if (tenant.TenantId is { } tenantId)
-        {
-            var files = after is null ? db.Set<AssistantFileCleanup>().AsNoTracking()
-                : db.Set<AssistantFileCleanup>().FromSqlInterpolated($"""
-                    SELECT * FROM tenant."AssistantFileCleanups"
-                    WHERE "TenantId" = {tenantId} AND ("CreatedAtUtc", "Id") > ({after.AtUtc}, {after.Id})
-                    """).AsNoTracking();
-            return await files.Where(row => row.TenantId == tenantId).OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id)
-                .Take(100).Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey, row.CreatedAtUtc)).ToArrayAsync(ct);
-        }
+    public async Task<IReadOnlyList<AssistantFileCleanupRow>> SampleCleanupAsync(int limit, CancellationToken ct) => tenant.TenantId is { } tenantId
+        ? await db.Set<AssistantFileCleanup>().AsNoTracking().Where(row => row.TenantId == tenantId).OrderBy(_ => EF.Functions.Random()).Take(limit)
+            .Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey)).ToArrayAsync(ct)
+        : await db.Set<PlatformAssistantFileCleanup>().AsNoTracking().OrderBy(_ => EF.Functions.Random()).Take(limit)
+            .Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey)).ToArrayAsync(ct);
 
-        var platform = after is null ? db.Set<PlatformAssistantFileCleanup>().AsNoTracking()
-            : db.Set<PlatformAssistantFileCleanup>().FromSqlInterpolated($"""
-                SELECT * FROM platform."PlatformAssistantFileCleanups"
-                WHERE ("CreatedAtUtc", "Id") > ({after.AtUtc}, {after.Id})
-                """).AsNoTracking();
-        return await platform.OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id)
-            .Take(100).Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey, row.CreatedAtUtc)).ToArrayAsync(ct);
-    }
+    public Task<bool> HasCleanupAsync(CancellationToken ct) => tenant.TenantId is { } tenantId
+        ? db.Set<AssistantFileCleanup>().AnyAsync(row => row.TenantId == tenantId, ct) : db.Set<PlatformAssistantFileCleanup>().AnyAsync(ct);
 
     public async Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
         CancellationToken ct)
@@ -73,20 +59,21 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
             .Select(row => new AssistantUnboundAttachmentRetentionRow(row.Id, row.ConversationId, row.OwnerUserId, Access.Platform)).ToArrayAsync(ct);
     }
 
-    public async Task RemoveCleanupAsync(Guid id, CancellationToken ct)
+    public async Task RemoveCleanupAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         db.RequireTransaction();
-        // Dos avisos del mismo alcance pueden coincidir: el segundo espera al primero, no encuentra la fila y sigue.
+        Guid[] deleted = [.. ids];
+        // Dos avisos del mismo alcance pueden coincidir: el segundo espera al primero, no encuentra las filas y sigue.
         if (tenant.TenantId is { } tenantId)
         {
             db.RemoveRange(await db.Set<AssistantFileCleanup>().FromSqlInterpolated($"""
-                SELECT * FROM tenant."AssistantFileCleanups" WHERE "TenantId" = {tenantId} AND "Id" = {id} FOR UPDATE
+                SELECT * FROM tenant."AssistantFileCleanups" WHERE "TenantId" = {tenantId} AND "Id" = ANY({deleted}) ORDER BY "Id" FOR UPDATE
                 """).ToArrayAsync(ct));
         }
         else
         {
             db.RemoveRange(await db.Set<PlatformAssistantFileCleanup>().FromSqlInterpolated($"""
-                SELECT * FROM platform."PlatformAssistantFileCleanups" WHERE "Id" = {id} FOR UPDATE
+                SELECT * FROM platform."PlatformAssistantFileCleanups" WHERE "Id" = ANY({deleted}) ORDER BY "Id" FOR UPDATE
                 """).ToArrayAsync(ct));
         }
     }

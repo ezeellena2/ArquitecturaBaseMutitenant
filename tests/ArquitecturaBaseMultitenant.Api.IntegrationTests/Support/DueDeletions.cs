@@ -18,18 +18,17 @@ internal static class DueDeletions
         ProcessAccountDeletion[] due;
         await using (var discovery = services.CreateAsyncScope())
         {
-            var accounts = await discovery.ServiceProvider.GetRequiredService<IAccountDeletionRepository>().ListScheduledAsync(ct);
-            var retained = await discovery.ServiceProvider.GetRequiredService<IConsumerDataRetentionReader>().ListPendingAsync(ct);
+            var accounts = await discovery.ServiceProvider.GetRequiredService<IAccountDeletionRepository>().ListScheduledAsync(null, 1_000, ct);
+            var retained = await discovery.ServiceProvider.GetRequiredService<IConsumerDataRetentionReader>().ListPendingAsync(null, 1_000, ct);
             due =
             [
-                .. accounts.Where(row => row.ScheduledForUtc <= nowUtc)
-                    .Select(row => new ProcessAccountDeletion(AccountDeletionStage.Account, row.UserId, row.ScheduledForUtc)),
-                .. retained.Where(row => row.RetainUntilUtc <= nowUtc)
-                    .Select(row => new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId, row.RetainUntilUtc)),
+                .. accounts.Select(row => new ProcessAccountDeletion(AccountDeletionStage.Account, row.UserId, row.DueAtUtc)),
+                .. retained.Select(row => new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId,
+                    row.RetryAtUtc ?? row.RetainUntilUtc)).Distinct(),
             ];
         }
 
-        foreach (var message in due) Assert.True((await ConsumeAsync(services, message, ct)).IsSuccess);
+        foreach (var message in due.Where(message => message.DueUtc <= nowUtc)) Assert.True((await ConsumeAsync(services, message, ct)).IsSuccess);
     }
 
     internal static async Task<Result> ConsumeAsync(IServiceProvider services, ProcessAccountDeletion message, CancellationToken ct)

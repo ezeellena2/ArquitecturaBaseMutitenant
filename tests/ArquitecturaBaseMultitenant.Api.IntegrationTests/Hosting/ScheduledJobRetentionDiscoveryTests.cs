@@ -53,7 +53,7 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
     [Fact]
     public async Task Fifty_empty_scopes_do_zero_entries_and_one_due_scope_per_job_enters_only_that_scope()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
 
         var clock = new FakeTimeProvider(Now);
@@ -82,9 +82,9 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         // tampoco debe provocar una entrada inútil en InvitationRetentionJob.
         await SeedSinglePreservedClosedInvitationAsync(host.Services, businessTenants[16], ownerUserId, nowUtc);
 
-        // 1) Con 50 organizaciones y 15 espacios personales sin filas elegibles: 0 entradas a alcances al registrar vencimientos y en InvitationRetentionJob.
+        // 1) Con 50 organizaciones y 15 espacios personales sin filas elegibles: 0 entradas a alcances al recuperar vencimientos y en InvitationRetentionJob.
         probe.Arm();
-        await DueInvitations.RecordAsync(host.Services, Ct);
+        await RecoverExpiriesAsync(host.Services);
         var expiryIdle = probe.Disarm();
         Assert.Empty(expiryIdle.EnteredTenants);
         Assert.Contains(
@@ -104,12 +104,13 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         var expiredInvitationId = await SeedDuePendingInvitationAsync(host.Services, dueExpiryTenant, ownerUserId, nowUtc);
 
         probe.Arm();
+        await RecoverExpiriesAsync(host.Services);
+        Assert.Equal([dueExpiryTenant], probe.Disarm().EnteredTenants);
+        probe.Arm();
         await DueInvitations.RecordAsync(host.Services, Ct);
-        var expirySingle = probe.Disarm();
-        Assert.Equal([dueExpiryTenant], expirySingle.EnteredTenants);
-        Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, dueExpiryTenant, expiredInvitationId));
         // La tanda vino incompleta: no hay una segunda vuelta que solo confirme que no queda nada.
-        Assert.Single(expirySingle.Commands, IsExpiryListing);
+        Assert.Single(probe.Disarm().Commands, IsExpiryListing);
+        Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, dueExpiryTenant, expiredInvitationId));
 
         // El vencimiento se registra también en una organización cerrada (trabajo 4), y sigue entrando solo a la que lo tiene.
         var closedTenant = businessTenants[7];
@@ -117,9 +118,9 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
         await CloseAsync(host.Services, closedTenant);
 
         probe.Arm();
+        await RecoverExpiriesAsync(host.Services);
+        Assert.Equal([closedTenant], probe.Disarm().EnteredTenants);
         await DueInvitations.RecordAsync(host.Services, Ct);
-        var expiryClosed = probe.Disarm();
-        Assert.Equal([closedTenant], expiryClosed.EnteredTenants);
         Assert.NotNull(await ReadInvitationExpiryRecordedAtAsync(host.Services, closedTenant, expiredInClosedId));
 
         var dueRetentionTenant = businessTenants[15];
@@ -241,6 +242,14 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
     /// <summary>La lista de una tanda del vencimiento: va por fecha y con tope.</summary>
     private static bool IsExpiryListing(string sql) => sql.Contains("\"ExpiryRecordedAtUtc\" IS NULL", StringComparison.Ordinal)
         && sql.Contains("\"ExpiresAtUtc\"", StringComparison.Ordinal) && sql.Contains("LIMIT", StringComparison.Ordinal);
+
+    /// <summary>Lo que hace cada copia al arrancar con los vencimientos: descubre qué organizaciones tienen alguno y les vuelve a dejar el aviso.</summary>
+    private static async Task RecoverExpiriesAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await Assert.Single(scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>().OfType<InvitationExpirySafetyNetParticipant>())
+            .RunAsync(startedAtUtc: null, Ct);
+    }
 
     private static async Task CloseAsync(IServiceProvider services, Guid tenantId)
     {

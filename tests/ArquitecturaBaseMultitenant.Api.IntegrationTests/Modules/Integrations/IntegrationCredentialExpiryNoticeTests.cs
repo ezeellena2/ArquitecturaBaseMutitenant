@@ -18,6 +18,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
@@ -96,16 +97,63 @@ public sealed class IntegrationCredentialExpiryNoticeTests(ApiFactory factory)
         Assert.Equal(secret.ExpiresAtUtc, secret.ExpiryNoticeForUtc);
     }
 
+    /// <summary>Cada aviso anuncia hasta cien y, si quedan más, deja el siguiente para la cola.</summary>
     [Fact]
-    public async Task One_notice_announces_every_credential_in_its_last_week()
+    public async Task One_notice_ends_up_announcing_every_credential_in_its_last_week()
     {
         var many = await SeedAsync(true, credentials: 101);
 
         await ConsumeAsync(many.TenantId);
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        Assert.Equal(101, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IntegrationCredentialSecret>()
-            .CountAsync(row => row.TenantId == many.TenantId && row.ExpiryNoticeForUtc == row.ExpiresAtUtc, Ct));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        while (await AnnouncedAsync() < 101) await Task.Delay(100, limit.Token);
+
+        async Task<int> AnnouncedAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IntegrationCredentialSecret>()
+                .CountAsync(row => row.TenantId == many.TenantId && row.ExpiryNoticeForUtc == row.ExpiresAtUtc, limit.Token);
+        }
+    }
+
+    /// <summary>
+    /// El aviso llega justo cuando alguien la está rotando. Espera a que termine: rotada, tiene otro vencimiento y su propio aviso. Si no se
+    /// confirma, avisa igual: salteada, nadie volvería a mirarla.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_notice_that_crosses_a_rotation_waits_for_it(bool confirmed)
+    {
+        var seeded = await SeedAsync(true);
+        await using var admin = NpgsqlDataSource.Create(factory.AdminConnectionString);
+        await using var connection = await admin.OpenConnectionAsync(Ct);
+        await using var rotation = await connection.BeginTransactionAsync(Ct);
+        await using (var rotate = new NpgsqlCommand("""
+            UPDATE identity."IntegrationCredentialSecrets" SET "ExpiresAtUtc" = "ExpiresAtUtc" + interval '90 days' WHERE "CredentialId" = $1
+            """, connection, rotation))
+        {
+            rotate.Parameters.AddWithValue(seeded.CredentialId);
+            Assert.Equal(1, await rotate.ExecuteNonQueryAsync(Ct));
+        }
+
+        var consuming = ConsumeAsync(seeded.TenantId);
+        await using (var waiting = admin.CreateCommand("""
+            SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%IntegrationCredentialSecrets%')
+            """))
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            while (await waiting.ExecuteScalarAsync(limit.Token) is not true) await Task.Delay(20, limit.Token);
+        }
+
+        if (confirmed) await rotation.CommitAsync(Ct);
+        else await rotation.RollbackAsync(Ct);
+        await consuming;
+
+        var secret = await ReadSecretAsync(seeded.TenantId, seeded.CredentialId);
+        Assert.Equal(confirmed ? null : secret.ExpiresAtUtc, secret.ExpiryNoticeForUtc);
     }
 
     /// <summary>

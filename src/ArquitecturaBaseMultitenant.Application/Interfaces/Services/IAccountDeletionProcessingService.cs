@@ -7,10 +7,15 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 /// <summary>Los pasos de la baja diferida: reclama una cuenta, planifica dónde limpiar, procesa cada organización por separado y confirma el cierre global.</summary>
 public interface IAccountDeletionProcessingService
 {
-    Task<Result<AccountDeletionReservation>> ClaimAsync(Guid userId, CancellationToken ct);
+    /// <summary>Toma esa cuenta si le toca ahora. Null si no: se canceló, ya se cumplió o la lleva otro aviso.</summary>
+    Task<Result<AccountDeletionClaim?>> ClaimAsync(Guid userId, CancellationToken ct);
     Task<Result<AccountDeletionWork>> PlanAsync(AccountDeletionClaim claim, CancellationToken ct);
     Task<Result> ProcessTenantAsync(AccountDeletionWork work, AccountDeletionTenantRow tenant, CancellationToken ct);
     Task<Result> CompleteAsync(AccountDeletionWork work, CancellationToken ct);
+    /// <summary>La baja falló: conserva la reserva hasta el próximo intento y deja su aviso.</summary>
+    Task<Result> PostponeAsync(AccountDeletionClaim claim, CancellationToken ct);
     Task<Result<ConsumerDataRetentionPage>> ListExpiredRetentionsAsync(Guid consumerTenantId, RetentionCursor? after, CancellationToken ct);
     Task<Result> ProcessRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct);
+    /// <summary>El reemplazo falló: anota el próximo intento y deja su aviso.</summary>
+    Task<Result> PostponeRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct);
 }

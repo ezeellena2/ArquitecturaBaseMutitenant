@@ -82,7 +82,7 @@ public sealed class AssistantSnapshotConcurrentDeletionTests
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         }
-        var firstWork = await ClaimAsync(); var secondWork = await ClaimAsync();
+        var firstWork = await ClaimAsync(first.UserId); var secondWork = await ClaimAsync(second.UserId);
         Assert.Equal(first.UserId, firstWork.UserId); Assert.Equal(second.UserId, secondWork.UserId);
         var firstTenant = Assert.Single(firstWork.Tenants, tenant => tenant.TenantId == tenantId);
         var secondTenant = Assert.Single(secondWork.Tenants, tenant => tenant.TenantId == tenantId);
@@ -146,11 +146,11 @@ public sealed class AssistantSnapshotConcurrentDeletionTests
         var survivor = await database.Set<AssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == unrelated.Id, ct);
         Assert.Equal(originalUnrelated, survivor.SnapshotJson); Assert.Equal(new[] { owner.UserId }, survivor.SubjectUserIds);
 
-        async Task<AccountDeletionWork> ClaimAsync()
+        async Task<AccountDeletionWork> ClaimAsync(Guid userId)
         {
             using var scope = host.Services.CreateScope();
             var deletions = scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
-            var claimed = await deletions.ClaimNextAsync(ct);
+            var claimed = await deletions.ClaimAsync(userId, ct);
             Assert.True(claimed.IsSuccess); Assert.NotNull(claimed.Value);
             var planned = await deletions.PlanAsync(claimed.Value, ct);
             Assert.True(planned.IsSuccess); return planned.Value;

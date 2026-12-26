@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Domain.Legal;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
@@ -12,20 +13,24 @@ internal sealed class ConsumerDataRetentionReader(ApplicationDbContext database)
         int maximumCount, CancellationToken cancellationToken)
     {
         if (maximumCount is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(maximumCount));
-        var expired = database.ConsumerDataRetentions.AsNoTracking()
-            .Where(retention => retention.CopyReplacedAtUtc == null && retention.RetainUntilUtc <= nowUtc
-                && retention.ConsumerTenantId == consumerTenantId);
-        if (after is not null)
-            expired = expired.Where(retention => retention.RetainUntilUtc > after.AtUtc
-                || retention.RetainUntilUtc == after.AtUtc && retention.Id.CompareTo(after.Id) > 0);
-        return await expired.OrderBy(retention => retention.RetainUntilUtc).ThenBy(retention => retention.Id).Take(maximumCount)
+        return await Pending(after).Where(retention => retention.RetainUntilUtc <= nowUtc && retention.ConsumerTenantId == consumerTenantId
+                && (retention.RetryAtUtc == null || retention.RetryAtUtc <= nowUtc))
+            .Take(maximumCount)
             .Select(retention => new ConsumerDataRetentionRow(retention.Id, retention.ConsumerTenantId, retention.RetainUntilUtc))
             .ToArrayAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<PendingConsumerRetentionRow>> ListPendingAsync(CancellationToken cancellationToken) =>
-        await database.ConsumerDataRetentions.AsNoTracking().Where(retention => retention.CopyReplacedAtUtc == null)
-            .Select(retention => new { retention.ConsumerTenantId, retention.RetainUntilUtc }).Distinct()
-            .OrderBy(row => row.RetainUntilUtc).ThenBy(row => row.ConsumerTenantId)
-            .Select(row => new PendingConsumerRetentionRow(row.ConsumerTenantId, row.RetainUntilUtc)).ToArrayAsync(cancellationToken);
+    public async Task<IReadOnlyList<PendingConsumerRetentionRow>> ListPendingAsync(RetentionCursor? after, int limit,
+        CancellationToken cancellationToken) => await Pending(after).Take(limit)
+            .Select(retention => new PendingConsumerRetentionRow(retention.Id, retention.ConsumerTenantId, retention.RetainUntilUtc, retention.RetryAtUtc))
+            .ToArrayAsync(cancellationToken);
+
+    private IQueryable<ConsumerDataRetention> Pending(RetentionCursor? after)
+    {
+        var pending = database.ConsumerDataRetentions.AsNoTracking().Where(retention => retention.CopyReplacedAtUtc == null);
+        if (after is not null)
+            pending = pending.Where(retention => retention.RetainUntilUtc > after.AtUtc
+                || retention.RetainUntilUtc == after.AtUtc && retention.Id.CompareTo(after.Id) > 0);
+        return pending.OrderBy(retention => retention.RetainUntilUtc).ThenBy(retention => retention.Id);
+    }
 }

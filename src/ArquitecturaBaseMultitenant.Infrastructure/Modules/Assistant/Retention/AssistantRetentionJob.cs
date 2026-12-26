@@ -81,6 +81,7 @@ internal sealed class AssistantRetentionJob(
         var maintenance = scope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>();
         var candidates = await maintenance.ListUnconfirmedAsync(
             "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+        if (candidates.Count == 0) return false;
         var referenced = (await scope.ServiceProvider.GetRequiredService<IAssistantRetentionRepository>()
             .ListReferencedStorageKeysAsync(candidates, ct)).ToHashSet(StringComparer.Ordinal);
         var files = scope.ServiceProvider.GetRequiredService<IFileStore>();
@@ -137,13 +138,33 @@ internal sealed class AssistantRetentionJob(
                 services.GetRequiredService<IAssistantRetentionService>(), unboundBeforeUtc, afterAudio, progress, token);
             return afterAudio is not null;
         });
-        // Los que dejó la versión anterior, los que se perdieron con la cola y los que agotaron sus intentos.
-        CleanupLane files = Scoped(tenantId, async (services, token) =>
+        CleanupLane[] purges = tenantId is null ? [conversations, attachments] : [conversations, attachments, audios];
+        var running = purges.Length;
+        // Una sola vez por alcance, cuando los demás terminaron: lo que soltó esta pasada, lo que dejó la versión anterior, lo que se perdió
+        // con la cola y lo que agotó sus intentos.
+        CleanupLane files = async ct =>
         {
-            await progress.TryAsync(() => services.GetRequiredService<IAssistantRetentionService>().RequestReleasedFilesAsync(token), token);
+            if (running > 0) return true;
+            await jobs.RunInScopeAsync(tenantId, (services, token) => progress.TryAsync(
+                () => services.GetRequiredService<IAssistantRetentionService>().RequestReleasedFilesAsync(token), token), ct);
             return false;
-        });
-        return tenantId is null ? [conversations, attachments, files] : [conversations, attachments, audios, files];
+        };
+        return [.. purges.Select(Counted), files];
+
+        // También cuando falla: el carril se cierra igual.
+        CleanupLane Counted(CleanupLane purge) => async ct =>
+        {
+            var more = false;
+            try
+            {
+                more = await purge(ct);
+                return more;
+            }
+            finally
+            {
+                if (!more) running--;
+            }
+        };
     }
 
     private CleanupLane Scoped(Guid? tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> batch) =>

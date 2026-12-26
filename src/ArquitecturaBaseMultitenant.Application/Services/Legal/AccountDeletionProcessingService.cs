@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
@@ -10,21 +12,18 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
 /// <summary>Reclama bajas vencidas y procesa cada tenant en una transacción con alcance propio antes del cierre global.</summary>
-internal sealed class AccountDeletionProcessingService(IAccountDeletionRepository repository,
+internal sealed class AccountDeletionProcessingService(
     AccountDeletionProcessor processor, ITenantScope tenantScope, IConsumerDataRetentionReader retentions,
-    IConsumerDataRetentionRepository retentionRepository, IConsumerCopyDeletion consumerCopies,
+    IConsumerDataRetentionRepository retentionRepository, IConsumerCopyDeletion consumerCopies, IMessageQueue queue,
     IUnitOfWork unitOfWork, TimeProvider timeProvider,
     ILogger<AccountDeletionProcessingService> logger) : IAccountDeletionProcessingService
 {
     private const int RetentionPageSize = 100;
 
-    public Task<Result<AccountDeletionReservation>> ClaimAsync(Guid userId, CancellationToken ct) =>
-        OperationLog.RunAsync<AccountDeletionReservation>(logger, timeProvider, "ClaimAccountDeletion", () =>
-            unitOfWork.ExecuteInTransactionAsync<Result<AccountDeletionReservation>>(async innerCt =>
-            {
-                var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-                return await repository.ClaimAsync(userId, Guid.CreateVersion7(), nowUtc, nowUtc + AccountDeletionProcessor.LeaseDuration, innerCt);
-            }, CommitPolicy.OnSuccess, ct));
+    public Task<Result<AccountDeletionClaim?>> ClaimAsync(Guid userId, CancellationToken ct) =>
+        OperationLog.RunAsync<AccountDeletionClaim?>(logger, timeProvider, "ClaimAccountDeletion", () =>
+            unitOfWork.ExecuteInTransactionAsync(async innerCt => Result.Success(
+                await processor.ClaimAsync(userId, timeProvider.GetUtcNow().UtcDateTime, innerCt)), CommitPolicy.OnSuccess, ct));
 
     public Task<Result<AccountDeletionWork>> PlanAsync(AccountDeletionClaim claim, CancellationToken ct) =>
         OperationLog.RunAsync(logger, timeProvider, "PlanAccountDeletion", () => unitOfWork.ExecuteInTransactionAsync(
@@ -64,6 +63,23 @@ internal sealed class AccountDeletionProcessingService(IAccountDeletionRepositor
             }, CommitPolicy.OnSuccess, ct);
         });
 
+    public Task<Result> PostponeRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, timeProvider, "PostponeConsumerRetention", async () =>
+        {
+            using var scope = tenantScope.Enter(expired.ConsumerTenantId);
+            return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+            {
+                var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+                // Si otra copia la reemplazó o ya la pospuso, el próximo intento es de ella.
+                if (await retentionRepository.GetForProcessingAsync(expired, nowUtc, innerCt) is not { } retention) return Result.Success();
+                var notice = ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, retention.ConsumerTenantId,
+                    nowUtc + AccountDeletionProcessor.FailureWait);
+                retention.Postpone(notice.DueUtc);
+                await queue.SendAtAsync(notice, notice.DueUtc, nowUtc, innerCt);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct);
+        });
+
     public Task<Result> CompleteAsync(AccountDeletionWork work, CancellationToken ct) =>
         OperationLog.RunAsync(logger, timeProvider, "CompleteAccountDeletion", async () =>
         {
@@ -71,4 +87,11 @@ internal sealed class AccountDeletionProcessingService(IAccountDeletionRepositor
                 innerCt => processor.CompleteAsync(work, timeProvider.GetUtcNow().UtcDateTime, innerCt), CommitPolicy.OnSuccess, ct);
             return result;
         });
+
+    public Task<Result> PostponeAsync(AccountDeletionClaim claim, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, timeProvider, "PostponeAccountDeletion", () => unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await processor.PostponeAsync(claim, timeProvider.GetUtcNow().UtcDateTime, innerCt);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct));
 }

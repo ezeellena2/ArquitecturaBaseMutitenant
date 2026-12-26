@@ -24,7 +24,8 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
     public async Task<AssistantConversationSummaryResponse?> FindByIdAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        var row = await Conversations(ownerUserId, access, null, await ExpiredUntilUtcAsync(ct)).Where(value => value.Id == conversationId).SingleOrDefaultAsync(ct);
+        // Vencida, se sigue abriendo por su enlace mientras no se borró: guardarla o escribirle desde una pestaña abierta la recupera.
+        var row = await Conversations(ownerUserId, access, null, expiredUntilUtc: null).Where(value => value.Id == conversationId).SingleOrDefaultAsync(ct);
         return row is null ? null : Summary(row);
     }
 
@@ -39,17 +40,18 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
     }
 
     /// <summary>
-    /// Sin guardar, una conversación deja de estar para su dueño a los N días sin actividad que le promete la pantalla, aunque la limpieza
-    /// del día todavía no haya pasado.
+    /// Sin guardar, una conversación deja de aparecer en la lista de su dueño a los N días sin actividad que le promete la pantalla, aunque
+    /// la limpieza del día todavía no haya pasado.
     /// </summary>
     private async Task<DateTime> ExpiredUntilUtcAsync(CancellationToken ct) =>
         clock.GetUtcNow().UtcDateTime.AddDays(-await retention.RetentionDaysAsync(ct));
 
-    private IQueryable<ConversationRow> Conversations(Guid ownerUserId, Access access, bool? saved, DateTime expiredUntilUtc)
+    private IQueryable<ConversationRow> Conversations(Guid ownerUserId, Access access, bool? saved, DateTime? expiredUntilUtc)
     {
         if (access == Access.Platform)
             return context.Set<PlatformAssistantConversation>().AsNoTracking().Where(value => value.OwnerUserId == ownerUserId
-                    && (saved == null || value.IsSaved == saved) && (value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
+                    && (saved == null || value.IsSaved == saved)
+                    && (expiredUntilUtc == null || value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
                 .Select(value => new ConversationRow
                 {
                     Id = value.Id,
@@ -63,7 +65,8 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
                 });
         var tenantId = tenant.RequiredTenantId;
         return context.Set<AssistantConversation>().AsNoTracking().Where(value => value.TenantId == tenantId && value.OwnerUserId == ownerUserId && value.Access == access
-                && (saved == null || value.IsSaved == saved) && (value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
+                && (saved == null || value.IsSaved == saved)
+                && (expiredUntilUtc == null || value.IsSaved || value.Activity.LastActivityAtUtc > expiredUntilUtc))
             .Select(value => new ConversationRow
             {
                 Id = value.Id,

@@ -11,48 +11,31 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Borra una cuenta cuya baja venció, o reemplaza las copias de un espacio personal cuya retención legal terminó. Cada reclamo, plan,
-/// organización, cierre y retención va en su scope. La reserva de la cuenta vence si se interrumpe el proceso, y el aviso la retoma.
+/// organización, cierre y retención va en su scope. La reserva de la cuenta vence si se interrumpe el proceso, y su aviso la retoma.
 /// </summary>
 internal sealed partial class AccountDeletionRunner(
     IServiceScopeFactory scopes,
-    TimeProvider clock,
     ILogger<AccountDeletionRunner> logger) : IAccountDeletionRunner
 {
-    /// <summary>Lo menos que se espera para volver a mirar lo que otra transacción tenía tomado.</summary>
-    internal static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
-
-    /// <summary>Lo que se espera para volver a intentar lo que falló: no se abandona, y tampoco se insiste cada medio minuto.</summary>
-    internal static readonly TimeSpan FailureWait = TimeSpan.FromHours(1);
-
-    public async Task<DateTime?> DeleteAccountAsync(Guid userId, CancellationToken ct)
+    public async Task DeleteAccountAsync(Guid userId, CancellationToken ct)
     {
-        DateTime? retryAtUtc = null;
-        var deleted = await TryAsync(async () =>
-        {
-            var reserved = await InScopeAsync(service => service.ClaimAsync(userId, ct));
-            if (reserved.IsFailure) return reserved.Error;
-            if (reserved.Value.Claim is { } claim) return await DeleteClaimedAsync(claim, ct);
-            if (reserved.Value.RetryAtUtc is { } sinceUtc) retryAtUtc = NotBefore(sinceUtc);
-            return Result.Success();
-        }, ct);
-        return deleted ? retryAtUtc : clock.GetUtcNow().UtcDateTime + FailureWait;
+        // Si falla el reclamo no quedó nada a medias, y la cola repite este mismo aviso.
+        if ((await InScopeAsync(service => service.ClaimAsync(userId, ct))).Value is not { } claim) return;
+        if (!await TryAsync(() => DeleteClaimedAsync(claim, ct), ct)) await PostponeAsync(service => service.PostponeAsync(claim, ct));
     }
 
-    public async Task<DateTime?> ReplaceRetainedCopiesAsync(Guid consumerTenantId, CancellationToken ct)
+    public async Task ReplaceRetainedCopiesAsync(Guid consumerTenantId, CancellationToken ct)
     {
-        var replaced = true;
         for (RetentionCursor? after = null; ;)
         {
             // El cursor pasa también por la que falla: se intenta una vez por aviso.
-            var page = await ListExpiredAsync(consumerTenantId, after, ct);
+            var page = (await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after, ct))).Value;
             foreach (var expired in page.Items)
-                replaced &= await TryAsync(() => InScopeAsync(service => service.ProcessRetentionAsync(expired, ct)), ct);
-            if (page.Next is not { } next) break;
+                if (!await TryAsync(() => InScopeAsync(service => service.ProcessRetentionAsync(expired, ct)), ct))
+                    await PostponeAsync(service => service.PostponeRetentionAsync(expired, ct));
+            if (page.Next is not { } next) return;
             after = next;
         }
-
-        var left = await ListExpiredAsync(consumerTenantId, after: null, ct);
-        return left.Items.Count == 0 ? null : clock.GetUtcNow().UtcDateTime + (replaced ? BusyWait : FailureWait);
     }
 
     private async Task<Result> DeleteClaimedAsync(AccountDeletionClaim claim, CancellationToken ct)
@@ -68,10 +51,7 @@ internal sealed partial class AccountDeletionRunner(
         return await InScopeAsync(service => service.CompleteAsync(planned.Value, ct));
     }
 
-    private async Task<ConsumerDataRetentionPage> ListExpiredAsync(Guid consumerTenantId, RetentionCursor? after, CancellationToken ct) =>
-        (await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after, ct))).Value;
-
-    /// <summary>Falso si falló: queda en el registro y quien llama vuelve más tarde. La cancelación sí sale.</summary>
+    /// <summary>Falso si falló: queda en el registro y quien llama deja el próximo intento. La cancelación sí sale.</summary>
     private async Task<bool> TryAsync(Func<Task<Result>> step, CancellationToken ct)
     {
         try
@@ -87,10 +67,10 @@ internal sealed partial class AccountDeletionRunner(
         }
     }
 
-    private DateTime NotBefore(DateTime sinceUtc)
+    private async Task PostponeAsync(Func<IAccountDeletionProcessingService, Task<Result>> postpone)
     {
-        var earliestUtc = clock.GetUtcNow().UtcDateTime + BusyWait;
-        return sinceUtc > earliestUtc ? sinceUtc : earliestUtc;
+        var postponed = await InScopeAsync(postpone);
+        if (postponed.IsFailure) LogFailed(logger, postponed.Error.Code);
     }
 
     private async Task<TResult> InScopeAsync<TResult>(Func<IAccountDeletionProcessingService, Task<TResult>> step)

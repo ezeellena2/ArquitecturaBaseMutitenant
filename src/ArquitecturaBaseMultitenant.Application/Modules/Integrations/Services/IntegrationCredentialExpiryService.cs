@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -13,8 +14,12 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>
+/// Avisa de las credenciales que entraron en su última semana (trabajo 10), una sola vez por vencimiento. Una tanda por aviso: si queda más,
+/// deja el siguiente en la misma transacción.
+/// </summary>
 internal sealed class IntegrationCredentialExpiryService(IIntegrationCredentialExpiryRepository expiries, IntegrationCredentialExpiryIssuer issuer,
-    IPlatformTenantFeatureAvailability features, ITenantContext tenant, ILiveNoticeOutbox liveNotices, IUnitOfWork unitOfWork,
+    IPlatformTenantFeatureAvailability features, ITenantContext tenant, ILiveNoticeOutbox liveNotices, IMessageQueue queue, IUnitOfWork unitOfWork,
     TimeProvider timeProvider, ILogger<IntegrationCredentialExpiryService> logger) : IIntegrationCredentialExpiryService
 {
     private const int BatchSize = 100;
@@ -26,14 +31,11 @@ internal sealed class IntegrationCredentialExpiryService(IIntegrationCredentialE
             // Con el módulo apagado no se avisa ni se marca nada: prenderlo deja otro aviso.
             if (!await features.IsBusinessModuleEnabledAsync(tenant.RequiredTenantId, IntegrationsFeature.Key, cancellationToken))
                 return Result.Success();
-            for (var more = true; more;)
+            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                var notified = await NotifyBatchAsync(message.DueUtc, cancellationToken);
-                if (notified.IsFailure) return notified;
-                more = notified.Value == BatchSize;
-            }
-
-            return Result.Success();
+                if (await NotifyBatchAsync(message.DueUtc, ct) == BatchSize) await queue.SendAsync(message, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
     public Task<Result> RequestPendingAsync(CancellationToken cancellationToken) =>
@@ -43,22 +45,21 @@ internal sealed class IntegrationCredentialExpiryService(IIntegrationCredentialE
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken));
 
-    private Task<Result<int>> NotifyBatchAsync(DateTime dueUtc, CancellationToken cancellationToken) =>
-        unitOfWork.ExecuteInTransactionAsync<Result<int>>(async ct =>
+    /// <summary>Cuántas avisó: una tanda llena puede dejar otras.</summary>
+    private async Task<int> NotifyBatchAsync(DateTime dueUtc, CancellationToken ct)
+    {
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        // Si el reloj de esta copia atrasa apenas, igual vale la fecha del aviso.
+        var cutoffUtc = (dueUtc > nowUtc ? dueUtc : nowUtc).AddDays(IntegrationCredential.ExpiryNoticeDays);
+        var address = LiveNoticeAddress.Tenant(tenant.RequiredTenantId);
+        var notified = 0;
+        foreach (var secret in await expiries.LockUnreportedAsync(nowUtc, cutoffUtc, BatchSize, ct))
         {
-            var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-            // Si el reloj de esta copia atrasa apenas, igual vale la fecha del aviso.
-            var cutoffUtc = (dueUtc > nowUtc ? dueUtc : nowUtc).AddDays(IntegrationCredential.ExpiryNoticeDays);
-            var due = await expiries.LockUnreportedAsync(nowUtc, cutoffUtc, BatchSize, ct);
-            var address = LiveNoticeAddress.Tenant(tenant.RequiredTenantId);
-            var notified = 0;
-            foreach (var secret in due)
-            {
-                if (!secret.RecordExpiryNotice()) continue;
-                liveNotices.Add(address, new LiveNotice(LiveNoticeKind.IntegrationCredentialExpiry, secret.CredentialId));
-                notified++;
-            }
+            if (!secret.RecordExpiryNotice()) continue;
+            liveNotices.Add(address, new LiveNotice(LiveNoticeKind.IntegrationCredentialExpiry, secret.CredentialId));
+            notified++;
+        }
 
-            return notified;
-        }, CommitPolicy.OnSuccess, cancellationToken);
+        return notified;
+    }
 }

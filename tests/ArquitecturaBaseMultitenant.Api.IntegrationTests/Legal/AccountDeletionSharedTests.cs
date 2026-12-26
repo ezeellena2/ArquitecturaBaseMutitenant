@@ -271,11 +271,11 @@ public sealed partial class AccountDeletionTests
     }
 
     /// <summary>
-    /// Una copia que no se puede reemplazar se deshace sola: las demás siguen, también las de la página que viene, y ella se
-    /// intenta una vez por aviso.
+    /// Una copia que no se puede reemplazar se deshace sola: las demás siguen, también las de la página que viene. Ella espera su próximo
+    /// intento, y un aviso repetido no lo adelanta ni deja otro.
     /// </summary>
     [Fact]
-    public async Task A_copy_that_reverts_is_tried_once_per_notice_and_never_stops_the_others()
+    public async Task A_copy_that_reverts_waits_for_its_next_attempt_and_never_stops_the_others()
     {
         var failing = new FailingCopies();
         await using var setup = await SharedDeletionSetup.CreateAsync(factory, services =>
@@ -288,23 +288,30 @@ public sealed partial class AccountDeletionTests
         await setup.DeleteAsync();
         setup.Clock.Advance(TimeSpan.FromDays(1));
         failing.EntityId = (await setup.RetentionsAsync())[0].EntityId;
+        var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
+        var notice = new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc);
 
-        await setup.RunWorkerAsync();
+        for (var delivery = 0; delivery < 2; delivery++) Assert.True((await DueDeletions.ConsumeAsync(setup.Factory.Services, notice, Ct)).IsSuccess);
 
         Assert.Equal(1, failing.Attempts);
+        var next = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+            row => row.SubjectId == setup.Journey.PersonalId && row.DueUtc > nowUtc.AddMinutes(1), Ct)).Message;
+        Assert.InRange(next.DueUtc, nowUtc.AddHours(1), nowUtc.AddHours(1).AddSeconds(1));
+        Assert.Equal(next.DueUtc, Assert.Single(await setup.RetentionsAsync(), row => row.CopyReplacedAtUtc is null).RetryAtUtc);
         Assert.Equal(failing.EntityId, Assert.Single(await setup.RetentionsAsync(), row => row.CopyReplacedAtUtc is null).EntityId);
         Assert.False((await setup.StoredDealAsync(failing.EntityId)).ConsumerCopyDeleted);
         failing.EntityId = Guid.Empty;
-        await setup.RunWorkerAsync();
+        setup.Clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Assert.True((await DueDeletions.ConsumeAsync(setup.Factory.Services, next, Ct)).IsSuccess);
         Assert.All(await setup.RetentionsAsync(), row => Assert.NotNull(row.CopyReplacedAtUtc));
     }
 
     /// <summary>
-    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla vuelve a la
-    /// hora, todas las veces que haga falta: una baja no se abandona.
+    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla no se da por
+    /// hecho, y la cola lo repite.
     /// </summary>
     [Fact]
-    public async Task A_claim_that_fails_comes_back_later_and_does_not_stop_the_expired_retentions()
+    public async Task A_claim_that_fails_is_left_to_the_queue_and_does_not_stop_the_expired_retentions()
     {
         await using var setup = await SharedDeletionSetup.CreateAsync(factory,
             new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
@@ -320,14 +327,11 @@ public sealed partial class AccountDeletionTests
         var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
         var userId = setup.Journey.Account.UserId;
 
-        Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
-            new ProcessAccountDeletion(AccountDeletionStage.Account, userId, nowUtc), Ct)).IsSuccess);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.Account, userId, nowUtc), Ct));
         Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
             new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc), Ct)).IsSuccess);
 
-        var again = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
-            notice => notice.SubjectId == userId && notice.DueUtc > nowUtc, Ct));
-        Assert.InRange(again.Message.DueUtc, nowUtc.AddHours(1), nowUtc.AddHours(1).AddSeconds(1));
         Assert.True((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
         Assert.Equal(setup.Clock.GetUtcNow().UtcDateTime, Assert.Single(await setup.RetentionsAsync()).CopyReplacedAtUtc);
     }

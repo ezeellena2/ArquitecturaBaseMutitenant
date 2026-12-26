@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
 /// <summary>
-/// Consume el aviso de cada vencimiento (<see cref="CheckInvitationExpiries"/>): registra con <see cref="InvitationExpiryWriter"/> todo lo
-/// que venció pendiente en la organización y nadie cerró todavía, de a una tanda por transacción.
+/// Consume el aviso de cada vencimiento (<see cref="CheckInvitationExpiries"/>): registra con <see cref="InvitationExpiryWriter"/> lo que
+/// venció pendiente en la organización y nadie cerró todavía. Una tanda por aviso: si queda más, deja el siguiente en la misma transacción.
 /// </summary>
 internal sealed class InvitationExpiryService(
     IInvitationRepository invitations,
@@ -29,43 +29,36 @@ internal sealed class InvitationExpiryService(
     internal static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
 
     public Task<Result> ConsumeAsync(CheckInvitationExpiries message, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, timeProvider, "CheckInvitationExpiries", async () =>
+        OperationLog.RunAsync(logger, timeProvider, "CheckInvitationExpiries", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            for (var more = true; more;)
+            var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+            // Llegó antes de hora: el reloj de esta copia atrasa.
+            if (message.DueUtc > nowUtc)
             {
-                var recorded = await RecordBatchAsync(cancellationToken);
-                if (recorded.IsFailure) return recorded;
-                more = recorded.Value;
+                await queue.SendAtAsync(message, message.DueUtc, nowUtc, ct);
+                return Result.Success();
             }
 
-            // Sin registrar todavía, porque otra transacción la está cerrando o porque el reloj de esta copia atrasa: vuelve enseguida. Si la
-            // otra la cierra, no hay nada que registrar.
-            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
-            {
-                if (await invitations.HasUnrecordedExpiryAsync(message.DueUtc, ct)) await queue.SendAsync(message, BusyWait, ct);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, cancellationToken);
-        });
+            var expired = await invitations.ListUnrecordedExpiriesAsync(nowUtc, BatchSize, ct);
+            var recorded = await expiries.RecordAsync(expired, nowUtc, ct);
+            // Una tanda llena puede dejar otras. Si no registró ninguna traería las mismas, y espera como lo que otra transacción está
+            // cerrando: si la otra la cierra, no hay nada que registrar.
+            if (expired.Count == BatchSize && recorded > 0) await queue.SendAsync(message, ct);
+            else if (recorded < expired.Count) await queue.SendAsync(message, BusyWait, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken));
 
     public Task<Result> RequestPendingAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, timeProvider, "RequestPendingInvitationExpiries", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
             var dates = await invitations.ListUnrecordedExpiryDatesAsync(ct);
-            // Todo lo que ya venció se registra con un solo aviso.
-            foreach (var expiry in dates.Select(date => CheckInvitationExpiries.For(tenant.RequiredTenantId, date > nowUtc ? date : nowUtc)).Distinct())
+            // Para todo lo que ya venció alcanza con un aviso, que sale enseguida.
+            var overdue = dates.Where(date => date <= nowUtc).Order().Take(1);
+            foreach (var expiry in dates.Where(date => date > nowUtc).Concat(overdue)
+                .Select(date => CheckInvitationExpiries.For(tenant.RequiredTenantId, date)).Distinct())
                 await queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, ct);
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken));
-
-    /// <summary>Verdadero si puede quedar otra tanda: vino llena y registró algo. Una llena que no registró ninguna traería las mismas.</summary>
-    private Task<Result<bool>> RecordBatchAsync(CancellationToken cancellationToken) =>
-        unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async ct =>
-        {
-            var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-            var expired = await invitations.ListUnrecordedExpiriesAsync(nowUtc, BatchSize, ct);
-            var recorded = await expiries.RecordAsync(expired, nowUtc, ct);
-            return expired.Count == BatchSize && recorded > 0;
-        }, CommitPolicy.OnSuccess, cancellationToken);
 }

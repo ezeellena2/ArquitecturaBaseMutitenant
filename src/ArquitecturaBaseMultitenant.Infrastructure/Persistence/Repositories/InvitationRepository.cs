@@ -84,13 +84,6 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
             .Take(limit).ToArrayAsync(cancellationToken);
     }
 
-    public Task<bool> HasUnrecordedExpiryAsync(DateTime untilUtc, CancellationToken cancellationToken)
-    {
-        context.RequireTransaction();
-        _ = tenantContext.RequiredTenantId;
-        return UnrecordedExpiries().AnyAsync(invitation => invitation.ExpiresAtUtc <= untilUtc, cancellationToken);
-    }
-
     public async Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(CancellationToken cancellationToken)
     {
         context.RequireTransaction();

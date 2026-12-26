@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -11,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// Despertador de un solo paso al arrancar el host (enmienda 2026-12-08 a ADR 0076, KAN-472): reencola en RabbitMQ cualquier
 /// trabajo pendiente o con lease vencido que hubiera quedado sin sobre tras una caída abrupta o un reinicio de todas las réplicas,
 /// sin frenar el arranque. Hace lo mismo una hora después, por lo que dejó la versión anterior, y cuando RabbitMQ vuelve después de un
-/// corte, por si perdió una cola. Un lock compartido evita que dos copias hagan la pasada al mismo tiempo.
+/// corte, por si perdió una cola. Con la base caída insiste hasta que una pasada termine. Un lock compartido evita que dos copias la hagan
+/// al mismo tiempo.
 /// </summary>
 internal sealed partial class BackgroundWakeupBootstrap(
     IServiceScopeFactory scopes,
@@ -19,8 +21,14 @@ internal sealed partial class BackgroundWakeupBootstrap(
     TimeProvider clock,
     ILogger<BackgroundWakeupBootstrap> logger) : IHostedService, IDisposable
 {
-    /// <summary>Lo que se espera después de reconectar: primero llega lo que la cola conservó, y varias colas vuelven juntas.</summary>
+    /// <summary>
+    /// Lo que se espera después de reconectar: primero llega lo que la cola conservó, y varias colas vuelven juntas. Es también la primera
+    /// espera después de una pasada que la base cortó.
+    /// </summary>
     internal static readonly TimeSpan ReconnectionDelay = TimeSpan.FromSeconds(30);
+
+    /// <summary>Hasta dónde se duplica esa espera, para no cargar una base que no se recupera.</summary>
+    private static readonly TimeSpan LongestDelay = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// Lo que puede seguir atendiendo la versión anterior durante un despliegue. Lo que ella deja no tiene señal, así que se mira una vez
@@ -29,47 +37,75 @@ internal sealed partial class BackgroundWakeupBootstrap(
     internal static readonly TimeSpan PreviousVersionMargin = TimeSpan.FromHours(1);
 
     private readonly CancellationTokenSource _stopping = new();
-    private Task _run = Task.CompletedTask;
-    private Task _recovery = Task.CompletedTask;
-    private int _recovering;
+    // Varias suscripciones vuelven juntas y alcanza con una pasada. La que vuelve mientras corre una pide otra.
+    private readonly Channel<bool> _reconnections = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+    private long _reconnectedAtTicks;
+    private Task _start = Task.CompletedTask;
+    private Task _reconnection = Task.CompletedTask;
+
+    private enum Outcome
+    {
+        Done,
+        TakenByAnother,
+        Interrupted,
+    }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         // Antes de atender pedidos: lo que se cree desde acá lo atiende esta copia y el rescate no lo toca.
         var startedAtUtc = clock.GetUtcNow().UtcDateTime;
-        _run = Task.Run(async () =>
+        _start = Task.Run(async () =>
         {
-            await RunOnceAsync(startedAtUtc, _stopping.Token);
+            await RecoverAsync(startedAtUtc);
             await Task.Delay(PreviousVersionMargin, clock, _stopping.Token);
-            await RunOnceAsync(startedAtUtc: null, _stopping.Token);
+            await RecoverAsync(startedAtUtc: null);
         }, CancellationToken.None);
+        _reconnection = Task.Run(RecoverReconnectionsAsync, CancellationToken.None);
         return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _stopping.CancelAsync();
-        await Task.WhenAll(_run, _recovery).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAll(_start, _reconnection).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
-    /// <summary>
-    /// Se llama por cada suscripción que vuelve. Varias juntas piden una sola pasada, y cada participante aplica su antigüedad mínima: lo
-    /// que sigue en una cola sana no se vuelve a avisar.
-    /// </summary>
+    /// <summary>Se llama por cada suscripción que vuelve: lo publicado hasta ahora pudo perderse con la cola.</summary>
     internal void RecoverAfterReconnection()
     {
-        if (_stopping.IsCancellationRequested || Interlocked.Exchange(ref _recovering, 1) == 1) return;
-        _recovery = Task.Run(async () =>
-        {
-            await Task.Delay(ReconnectionDelay, clock, _stopping.Token);
-            Interlocked.Exchange(ref _recovering, 0);
-            await RunOnceAsync(startedAtUtc: null, _stopping.Token);
-        }, CancellationToken.None);
+        Interlocked.Exchange(ref _reconnectedAtTicks, clock.GetUtcNow().UtcTicks);
+        _reconnections.Writer.TryWrite(true);
     }
 
     public void Dispose() => _stopping.Dispose();
 
-    private async Task RunOnceAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
+    // La que hace otra copia sirve también para esta: las dos arrancaron o llevan una hora.
+    private async Task RecoverAsync(DateTime? startedAtUtc)
+    {
+        for (var wait = ReconnectionDelay; await TryRecoverAsync(startedAtUtc) == Outcome.Interrupted; wait = Longer(wait))
+            await Task.Delay(wait, clock, _stopping.Token);
+    }
+
+    // La que otra copia tiene en curso pudo mirar antes de que se perdiera la cola: esta espera y hace la suya.
+    private async Task RecoverReconnectionsAsync()
+    {
+        await foreach (var _ in _reconnections.Reader.ReadAllAsync(_stopping.Token))
+        {
+            var wait = ReconnectionDelay;
+            do
+            {
+                await Task.Delay(wait, clock, _stopping.Token);
+                wait = Longer(wait);
+                // Las que volvieron durante la espera quedan cubiertas por esta pasada.
+                while (_reconnections.Reader.TryRead(out var _)) { }
+            }
+            while (await TryRecoverAsync(new DateTime(Interlocked.Read(ref _reconnectedAtTicks), DateTimeKind.Utc)) != Outcome.Done);
+        }
+    }
+
+    private static TimeSpan Longer(TimeSpan wait) => wait * 2 < LongestDelay ? wait * 2 : LongestDelay;
+
+    private async Task<Outcome> TryRecoverAsync(DateTime? startedAtUtc)
     {
         try
         {
@@ -78,21 +114,27 @@ internal sealed partial class BackgroundWakeupBootstrap(
             if (held is null)
             {
                 LogSkipped(logger);
-                return;
+                return Outcome.TakenByAnother;
             }
 
-            using var lease = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken, locks.GetLeaseToken(StartupRecoveryCoordinator.Id));
+            var lease = locks.GetLeaseToken(StartupRecoveryCoordinator.Id);
+            using var running = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, lease);
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>()
-                .ExecuteAsync(startedAtUtc, lease.Token);
+            var finished = await scope.ServiceProvider.GetRequiredService<StartupRecoveryCoordinator>()
+                .ExecuteAsync(startedAtUtc, running.Token);
+            return finished ? Outcome.Done : Outcome.Interrupted;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
         {
+            throw;
         }
         catch (Exception exception)
         {
+            // También cuando la base suelta el lock a mitad de camino.
             ExceptionLog.Write(logger, nameof(BackgroundWakeupBootstrap), exception);
+            return exception is OperationCanceledException || StartupRecoveryCoordinator.IsDatabaseDown(exception)
+                ? Outcome.Interrupted
+                : Outcome.Done;
         }
     }
 

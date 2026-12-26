@@ -14,38 +14,57 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Invitations;
 
 /// <summary>
-/// El aviso del vencimiento de las invitaciones: cuándo vale la pena pedir otra tanda, cuándo vuelve y qué lleva cada entrada.
+/// El aviso del vencimiento de las invitaciones: cuándo deja otro para la tanda siguiente, cuándo vuelve y qué lleva cada entrada.
 /// </summary>
 public sealed class InvitationExpiryServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 25, 12, 15, 0, TimeSpan.Zero);
 
     /// <summary>
-    /// Incompleta, no queda otra. Llena, se pide la siguiente, salvo que no haya registrado ninguna: traería las mismas. Lo que otra
-    /// transacción tenía tomado no se toca, y el aviso vuelve enseguida por eso.
+    /// Cada aviso anota una tanda. Incompleta, no queda otra. Llena, deja enseguida el siguiente, salvo que no haya registrado ninguna: traería
+    /// las mismas. Lo que otra transacción tenía tomado no se toca, y el aviso vuelve un rato después por eso.
     /// </summary>
     [Theory]
-    [InlineData(0, 0, 1)]
-    [InlineData(InvitationExpiryService.BatchSize - 1, InvitationExpiryService.BatchSize - 1, 1)]
-    [InlineData(InvitationExpiryService.BatchSize, InvitationExpiryService.BatchSize, 2)]
-    [InlineData(InvitationExpiryService.BatchSize, 1, 2)]
-    [InlineData(InvitationExpiryService.BatchSize, 0, 1)]
-    public async Task Another_batch_follows_only_a_full_one_that_recorded_something(int listed, int claimed, int batches)
+    [InlineData(0, 0, null)]
+    [InlineData(InvitationExpiryService.BatchSize - 1, InvitationExpiryService.BatchSize - 1, null)]
+    [InlineData(InvitationExpiryService.BatchSize - 1, 1, 30)]
+    [InlineData(InvitationExpiryService.BatchSize, InvitationExpiryService.BatchSize, 0)]
+    [InlineData(InvitationExpiryService.BatchSize, 1, 0)]
+    [InlineData(InvitationExpiryService.BatchSize, 0, 30)]
+    public async Task Another_notice_follows_a_full_batch_and_what_someone_else_is_closing(int listed, int claimed, int? secondsLater)
     {
         Invitation[] expired = [.. Enumerable.Range(0, listed).Select(_ => Expired(Guid.CreateVersion7()))];
         var world = new World(expired, claimed, []);
 
         Assert.True((await world.Service.ConsumeAsync(Notice, TestContext.Current.CancellationToken)).IsSuccess);
 
-        Assert.Equal(batches, world.Batches);
+        Assert.Equal(1, world.Batches);
         Assert.Equal(expired.Take(claimed).Select(invitation => invitation.Id), world.Entries.Select(entry => (Guid)entry[2]!));
         Assert.Equal(claimed, expired.Count(invitation => invitation.ExpiryRecordedAtUtc == Now.UtcDateTime));
-        Assert.Equal(listed == claimed ? 0 : 1, world.Sent.Count);
-        Assert.All(world.Sent, sent =>
+        if (secondsLater is not { } seconds)
         {
-            Assert.Same(Notice, sent.Message);
-            Assert.Equal(InvitationExpiryService.BusyWait, sent.Delay);
-        });
+            Assert.Empty(world.Sent);
+            return;
+        }
+
+        var (message, delay) = Assert.Single(world.Sent);
+        Assert.Same(Notice, message);
+        Assert.Equal(TimeSpan.FromSeconds(seconds), delay);
+    }
+
+    /// <summary>El reloj de la copia que lo recibe atrasa: todavía no venció nada acá, así que vuelve a su hora en vez de darse por hecho.</summary>
+    [Fact]
+    public async Task A_notice_that_arrives_before_its_time_comes_back_at_that_time()
+    {
+        var world = new World([Expired(Guid.CreateVersion7())], 1, []);
+        var early = Notice with { DueUtc = Now.UtcDateTime.AddSeconds(5) };
+
+        Assert.True((await world.Service.ConsumeAsync(early, TestContext.Current.CancellationToken)).IsSuccess);
+
+        Assert.Equal(0, world.Batches);
+        var (message, delay) = Assert.Single(world.Sent);
+        Assert.Same(early, message);
+        Assert.InRange(delay, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -77,12 +96,13 @@ public sealed class InvitationExpiryServiceTests
         {
             var invitations = InterfaceStub.Of<IInvitationRepository>(new()
             {
-                [nameof(IInvitationRepository.ListUnrecordedExpiriesAsync)] = _ => Task.FromResult<IReadOnlyList<Invitation>>(
-                    Batches++ == 0 ? expired : []),
+                [nameof(IInvitationRepository.ListUnrecordedExpiriesAsync)] = _ =>
+                {
+                    Batches++;
+                    return Task.FromResult<IReadOnlyList<Invitation>>(expired);
+                },
                 [nameof(IInvitationRepository.ClaimUnrecordedExpiriesAsync)] = arguments => Task.FromResult<IReadOnlyList<Guid>>(
                     [.. ((IReadOnlyCollection<Guid>)arguments[0]!).Take(claimed)]),
-                [nameof(IInvitationRepository.HasUnrecordedExpiryAsync)] = _ => Task.FromResult(
-                    expired.Any(invitation => invitation.ExpiryRecordedAtUtc is null)),
             });
             var companies = InterfaceStub.Of<ICompanyMembershipRepository>(new()
             {

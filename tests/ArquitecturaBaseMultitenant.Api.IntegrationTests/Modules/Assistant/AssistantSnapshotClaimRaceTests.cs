@@ -332,11 +332,9 @@ public sealed class AssistantSnapshotClaimRaceTests
                 .Select(row => row.Id).ToArrayAsync(ct);
             Assert.Equal(new[] { targetId }, candidates);
             var lease = Guid.CreateVersion7();
-            var claimed = await services.GetRequiredService<IAccountDeletionRepository>().ClaimAsync(lease, now,
+            var claimed = await services.GetRequiredService<IAccountDeletionRepository>().ClaimAsync(targetId, lease, now,
                 now.AddMinutes(expiredLease ? -1 : 15), ct);
-            if (claimed is null) return Result.Success<AccountDeletionClaim?>(null);
-            Assert.Equal(targetId, claimed.Value);
-            return new AccountDeletionClaim(claimed.Value, lease);
+            return Result.Success(claimed ? new AccountDeletionClaim(targetId, lease) : null);
         }, CommitPolicy.OnSuccess, Ct)).Value;
         if (claim is null) return null;
         // Con la reserva ya vencida no hay plan: la cuenta la toma otro reclamo.

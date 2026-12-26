@@ -32,9 +32,6 @@ public interface IInvitationRepository
     Task<IReadOnlyList<Invitation>> ListUnrecordedExpiriesAsync(DateTime nowUtc, int limit,
         CancellationToken cancellationToken);
 
-    /// <summary>Si queda alguna que venció pendiente hasta esa hora y todavía no quedó en la auditoría.</summary>
-    Task<bool> HasUnrecordedExpiryAsync(DateTime untilUtc, CancellationToken cancellationToken);
-
     /// <summary>Las fechas en que vencen o vencieron las que todavía no quedaron en la auditoría, sin repetir.</summary>
     Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(CancellationToken cancellationToken);
 
