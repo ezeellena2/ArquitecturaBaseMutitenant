@@ -26,14 +26,15 @@ internal sealed partial class IntegrationFeedbackRetentionJob(IServiceScopeFacto
             organizationIds = await discovery.ServiceProvider.GetRequiredService<IIntegrationFeedbackRetentionService>()
                 .ListOrganizationIdsAsync(cancellationToken);
 
-        await CleanupDrain.RunAsync(clock, [.. organizationIds.Select(id => runner.Lane(id, async (services, ct) =>
+        if (!await CleanupDrain.RunAsync(clock, [.. organizationIds.Select(id => runner.Lane(id, async (services, ct) =>
         {
             var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync(BatchSize, ct);
             // Otra tanda solo después de una completa: una que no avanza, aunque haya más, queda para la noche siguiente.
             if (purged.IsSuccess) return purged.Value >= BatchSize;
             LogFailed(logger, purged.Error.Code);
             return false;
-        }))], cancellationToken);
+        }))], cancellationToken))
+            CleanupDrain.LogUnfinished(logger, Id);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Integration feedback cleanup failed: {Failure}")]

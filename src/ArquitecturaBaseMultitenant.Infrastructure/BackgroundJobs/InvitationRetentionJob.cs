@@ -55,8 +55,9 @@ internal sealed partial class InvitationRetentionJob(
     internal async Task PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
     {
         var sweep = new Sweep();
-        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [token => PurgeBatchAsync(services, sweep, token)], ct,
-            exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception));
+        if (!await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [token => PurgeBatchAsync(services, sweep, token)], ct,
+                exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception)))
+            CleanupDrain.LogUnfinished(logger, Id);
         LogRemoved(sweep);
     }
 
