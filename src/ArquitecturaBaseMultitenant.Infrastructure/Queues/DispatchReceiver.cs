@@ -76,6 +76,7 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
+            runner.ReportTimeCut(definition, claim.Attempt, claim.Message.TenantId, definition.EffectiveExecutionTimeout);
             // El cierre tiene su propio plazo. Si se apaga la copia, la reserva queda para el relevo.
             if (!CanRepeat(claim.Message, definition)) return new("review", true, Reject);
         }
@@ -108,6 +109,7 @@ internal sealed class DispatchReceiver(
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
+            runner.ReportTimeCut(claim.Definition, claim.Attempt, claim.Message.TenantId, ClosureTimeout);
             return new("review", true, Reject);
         }
     }
