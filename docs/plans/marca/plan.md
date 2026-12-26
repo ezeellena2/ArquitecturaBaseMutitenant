@@ -12,7 +12,7 @@
 
 | Entrega | Sirve para | Tareas | Espera |
 |---|---|---|---|
-| **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B5, F1–F6 | Carpetas en `main` para F2 y F3. Los tableros MO1 a MO4 y MO7 ya están aprobados |
+| **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B5, F1–F6 | El aviso del coordinador. Carpetas, que esperaban F2 y F3, ya está en `main`, y los tableros MO1 a MO4 y MO7, aprobados |
 | **2 · Logo e ícono** | que se vea su logo en el menú, en la pestaña y donde hoy sale el de Página pública | K2, B7–B9, F7–F8 | la 1, los tableros MO5 y MO6 (el logo en Página pública) y Base de IA E1b |
 | **3 · Hacia afuera** | que sus clientes lo reconozcan en la página, los correos y los PDF | K3, B10–B12, F9–F10 | la 2 y el tablero MO6 |
 | **4 · Colores por pieza** | marcas que quieren elegir hasta el borde de un campo (294) | K4, B13, F11 | la 1, un tablero nuevo y haber usado la 1 con marcas reales |
@@ -66,7 +66,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 **Front.**
 
-> Desde el commit de K1, ejecutá F1 a F6. F1 puede ir ya. F2 y F3 tocan el menú y el marco: esperan a Carpetas en `main`. Copiá los tableros MO1 a MO4.
+> Desde el commit de K1, ejecutá F1 a F6. F1 puede ir ya. F2 y F3 tocan el menú y el marco, sobre lo que dejó Carpetas en `main`. Copiá los tableros MO1 a MO4.
 
 | Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
 |---|---|---|---|---|
@@ -130,7 +130,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 ## Qué va a la par y con quién choca
 
-- **Entrega 1:** después de K1, el back y F1 y F4 van a la vez. F2 y F3 esperan a Carpetas. B3 y la primera parte de F5 entran juntas.
+- **Entrega 1:** después de K1, el back y F1 y F4 van a la vez. F2 y F3 van sobre lo que dejó Carpetas. B3 y la primera parte de F5 entran juntas.
 - **Entregas 2 y 4** no se tocan entre sí, salvo la migración. La 3 va después de la 2.
 
 | Dónde | Con quién | Cómo se evita |

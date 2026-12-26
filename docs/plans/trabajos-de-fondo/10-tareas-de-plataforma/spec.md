@@ -19,7 +19,7 @@ Un operador entra a **Administración → Trabajos** y encuentra dos vistas.
 
 | Entrega | Qué se puede hacer | Espera |
 |---|---|---|
-| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia qué corre ni cuándo | K1, Carpetas y el punto 7 en `main` |
+| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia qué corre ni cuándo | El punto 7 en `main`, y solo para lo que toca los mismos trabajos. K1 y Carpetas ya están |
 | **2 · Cambiar** | Cambiar el horario de los trabajos 7, 8 y 14, frenarlos y correrlos ahora. Los demás se suman de a uno | La 1 |
 | **3 · Casos de una organización** | Elegir una organización con un motivo y ver qué tiene trabado | La 1 y el trabajo 12 en `main` |
 | **4 · Intervenir** | Tomar un caso, conciliar un resultado dudoso y volver a pedir un borrado | La 3 |
@@ -259,11 +259,11 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 
 | Marca | Qué confirmar | Qué asume esta spec |
 |---|---|---|
-| Punto 7 | Qué trabajos quedaron, con qué horario y cuáles se partieron | Quedan 14 por reloj. Salieron el 2, el 4, el 11 y el 12 |
+| Punto 7 | Qué trabajos quedaron, con qué horario y cuáles se partieron | Quedan 14 por reloj. Salieron el 2, el 4, el 11 y el 12. Al 26/12/2026 salió el 11 y quedan 17 |
 | Archivos | Si un borrado agotado queda en `failed` y si otra tarea lo vuelve a pedir | El 9 ya no los rescata cada hora |
 | Descubrimientos | Si se retiran las políticas para contar en todas las organizaciones | Las dos funciones crean la suya |
 | Base de IA | Que su E1 esté en `main` | Si no está, la pantalla sale igual |
-| Carpetas | El menú, Inicio y el marco del front | Se suma una sola entrada |
+| Carpetas, en `main` desde el 26/12 | El menú, Inicio y el marco del front | Se suma una sola entrada |
 
 ## Decisiones tomadas
 
@@ -293,4 +293,4 @@ Cada entrega cierra sola: sus casos TR, sus preguntas, la [ficha](plan.md#docume
 
 ## Requisitos previos
 
-K1, Carpetas y el punto 7 en `main`. La E1 de la Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.
+El punto 7 en `main`, para lo que toca los mismos trabajos. K1 y Carpetas ya están. La E1 de la Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.

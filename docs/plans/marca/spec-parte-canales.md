@@ -120,7 +120,7 @@ Las entregas son las de la [base común](../inteligencia-artificial/etapas/ia-ba
 
 | Canal | Qué espera | De quién |
 |---|---|---|
-| Pantalla | Carpetas en `main`. Los tableros de la primera entrega ya están aprobados | Carpetas |
+| Pantalla | nada: Carpetas ya está en `main`, y los tableros de la primera entrega, aprobados | — |
 | Cambiar, por MCP | la herramienta va con las piezas de hoy, en la misma tarea que la ruta: una prueba exige que toda escritura tenga su escritor. La `version` que pide la da la consulta del renglón de abajo | — |
 | Asistente, ícono y MCP: preguntar | que cada área declare sus lecturas, sus textos y su pantalla | Base de IA, E1a |
 | La ayuda por palabras, las exclusiones y la batería de preguntas | el control automático | Base de IA, E1b |

@@ -14,7 +14,7 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 |---|---|---|---|---|
 | 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero, también en su chat del Asistente. Lo usan Soporte y la separación de bases | nada | sí, chica |
 | 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?», «¿qué quedó sin aprobar?» y «¿me aprobaron la 82?» | 1 y, para B2, la primera entrega de la base común de IA | no |
-| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1, y Carpetas y K1 en `main` | sí |
+| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1 | sí |
 | 4 | [N2 A · Recordatorios](etapas/n02-escalamientos/plan.md) | «recordame mañana a las 9» | 3 | sí |
 | 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3 | sí |
 | 6 | [N3 A · Cómo lo recibo](etapas/n03-correo/plan.md) | un correo por día y «¿por qué no me llegó?» | 5 | sí |
@@ -96,7 +96,7 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 | Base de IA | sus entregas E1a (declarar y preguntar), E1b (el control), E2 (WhatsApp) y E3 (el botón). Mis dos pedidos ya están en su plan: el requisito `Self`, para «mi recordatorio», y una pantalla por acceso, para «mis avisos» | los canales de cada entrega |
 | Base de IA | saber que toco lo suyo en dos lugares: N0 borra las conversaciones de quien se va, que también pidió Soporte, y N1 suma el punto de retorno por fuente, que sirve a toda lectura que junte áreas | 1 y 2 |
 | Quien arregle errores sueltos | [dos errores](spec-parte-canales.md#dos-errores-de-hoy) de los pendientes cuando hay una aprobación esperando, en el Asistente y por MCP. La base no los arregla del todo | ya |
-| Carpetas y K1 | estar en `main`: tocan el menú, el marco y los avisos en vivo | entrega 3 |
+| Carpetas y K1 | nada: ya están en `main`. El menú, el marco y los avisos en vivo se tocan sobre lo que dejaron | — |
 | Módulos | cómo se declara un módulo para poder venderlo. No frena | entrega 5 |
 | Coordinador | `etapas.mjs`: **N0 es el período de membresía,** así que la fila `MEMBRESIA` sobra; N1 y Soporte S1 esperan N0, y lo demás, lo de la tabla de arriba. `plan-de-desarrollo.md` y los enlaces a lo que se retiró | que el conductor acepte los planes |
 

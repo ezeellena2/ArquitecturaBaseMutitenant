@@ -108,8 +108,8 @@ op('H10','Operación híbrida','H03 H04 H05 H06 H07 H08 H09');
 const jobs = pasos('Trabajos de Plataforma');
 jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
 jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0',verificada);
-jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1 E26',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
-// Todo arranca con Carpetas en `main`: toca el menú y el contrato. Solo guardar un horario
+jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
+// Lo que esperaba de Carpetas, el menú y el contrato en `main`, ya está: su verificación no lo frena. Solo guardar un horario
 // (JP3) espera el contrato de despliegue: ver qué corre y qué está trabado, no.
 jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2 K1');
 jobs('JP4','Historial, lo que está trabado y correr ahora','JP2');
@@ -165,8 +165,8 @@ soporte('S3','Video','S1',pendiente,[813]);
 soporte('S5','Clasificación','S1',pendiente,[815]);
 
 const fiscal = pasos('E26 e integraciones');
-fiscal('E26-K1','Contrato y plan de carpetas','INTEGRAL');
-fiscal('E26','Carpetas de formularios y catálogos','E26-K1',pendiente,[785],'26-carpetas','26-carpetas');
+fiscal('E26-K1','Contrato y plan de carpetas','INTEGRAL',verificada);
+fiscal('E26','Carpetas de formularios y catálogos','E26-K1',curso,[785],'26-carpetas','26-carpetas');
 fiscal('191','Selección previa de catálogo','E10 MS',pendiente,[793]);
 fiscal('253','Selección por inicial en WhatsApp','191',pendiente,[794]);
 // Soporte ya no termina en S7: ARCA espera a todas sus ramas.
@@ -182,9 +182,9 @@ fiscal('COBRO','Cobros reales autorizados','MS FACTURA',externa);
 fiscal('INTEGRACIONES','Integraciones de la decisión 76','E26',pendiente,[805]);
 const otros = pasos('Otros desarrollos');
 otros('MARCA','Marca por organización','INTEGRAL',pendiente,[806],'marca','marca');
-// Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan. Lo que necesitaba de K1, qué
-// contesta una organización en mantenimiento, ya está en `main`.
-otros('IA-BASE','Base común de IA','E26',pendiente,[],'ia-base-comun','ia-base-comun');
+// Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan. Lo que necesitaba de K1 y de
+// Carpetas ya está en `main`: la verificación de Carpetas no la frena.
+otros('IA-BASE','Base común de IA','INTEGRAL',pendiente,[],'ia-base-comun','ia-base-comun');
 otros('CONSUMO','Consumo de WhatsApp','E10',pendiente,[807]);
 otros('PASE','Migración de clientes y módulos en uso','E10 MS MARCA',pendiente,[808]);
 otros('BOT','Bot de desarrollo','',curso,[809]);

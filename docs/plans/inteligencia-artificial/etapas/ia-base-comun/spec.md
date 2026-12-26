@@ -157,7 +157,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
-| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | K1 y Carpetas en `main` |
+| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | nada: K1 y Carpetas ya están en `main` |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | E1 |
 | **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |
@@ -188,7 +188,7 @@ La matriz por operación está en [Canales](spec-parte-canales.md#matriz-por-ope
 
 | Qué | Qué asume esta spec |
 |---|---|
-| K1 y Carpetas en `main` | traen `AnyOfPermissions`, el parámetro de sí o no, `McpHelpTool`, cuatro lecturas y siete acciones. Lo personal y la ayuda se apoyan ahí |
+| K1 y Carpetas, en `main` desde el 26/12 | trajeron `AnyOfPermissions`, el parámetro de sí o no, `McpHelpTool`, cuatro lecturas y siete acciones. Lo personal y la ayuda se apoyan ahí |
 | La barra del teléfono después de Carpetas | el lugar del ícono en `AppBar` y en `Topbar` |
 | El cupo y los topes | siguen siendo por persona y organización, y por mes |
 | Lo que dejaron los otros desarrollos | qué lecturas ya se escribieron con el [contrato](spec-parte-declaracion.md) |
@@ -216,7 +216,7 @@ Es el criterio de cierre. Cada fila termina en verde o con su exclusión escrita
 
 | Desde dónde | Preguntar, hoy | Cómo termina | Pedir que haga algo, hoy | Cómo termina |
 |---|---|---|---|---|
-| Asistente en Inicio | Sí: explica, consulta y reporta. Los pasos de cómo se hace algo, no | suma fuentes, ayuda con pasos y las preguntas que hoy no contesta (E1) | 26 acciones programadas, apagadas. Solo crea formularios y catálogos | E3: cada acción se prende cuando pasa su calificación |
+| Asistente en Inicio | Sí: explica, consulta y reporta. Los pasos de cómo se hace algo, no | suma fuentes, ayuda con pasos y las preguntas que hoy no contesta (E1) | 33 acciones programadas, apagadas. Solo crea formularios y catálogos | E3: cada acción se prende cuando pasa su calificación |
 | Ícono en cada pantalla | No: diseñado, sin programar | E1 | No | E3 |
 | WhatsApp de empleados | No contesta datos del sistema | E2, si la organización lo prende y la persona lo permite | Solo crea formularios y catálogos | E3, con botón o enlace |
 | WhatsApp de clientes | Sí, con lo que cargó la organización | igual | Sí: ofrece formularios o pasa a una persona | igual. Afuera lo demás: el número no prueba quién es (P4) |
@@ -231,4 +231,4 @@ Al cerrar cada entrega se actualizan este cuadro, las fichas de Asistente, MCP y
 
 ## Requisitos previos
 
-K1 y Carpetas en `main`. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.
+K1 y Carpetas, que ya están en `main`. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.

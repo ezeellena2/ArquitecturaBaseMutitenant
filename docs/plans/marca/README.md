@@ -13,4 +13,4 @@ Cada organización elige sus colores, su letra, su logo y su ícono, y se ven en
 | [Casos de color](casos-de-color.json) | veinte marcas con el resultado exacto y los pares de contraste, para que el back y el front den lo mismo |
 | [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md) | siete pares y sus láminas. **Aprobados el 26/12/2026 los de la primera entrega** (MO1 a MO4 y MO7). Faltan MO5 y MO6 |
 
-**Estado:** diseño del 26/12/2026, sin programar. Los tableros de la primera entrega están aprobados. La programación arranca con K1 y Carpetas en `main` y el aviso del coordinador.
+**Estado:** diseño del 26/12/2026, sin programar. Los tableros de la primera entrega están aprobados. K1 y Carpetas ya están en `main`: la programación arranca con el aviso del coordinador.

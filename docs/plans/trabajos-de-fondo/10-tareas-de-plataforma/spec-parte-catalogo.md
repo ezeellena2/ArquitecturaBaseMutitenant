@@ -11,13 +11,13 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | Clave | Nombre | Incluye | ¿Se nota? | Trabajos por horario | Mensajes |
 |---|---|---|---|---|---|
 | `deliveries` | Correos y mensajes | Códigos, invitaciones y avisos | Sí | 1 | `messaging.drain-outbox` |
-| `accounts` | Cuentas y bajas | Recuperar el acceso y borrar una cuenta | Sí | 3 | `identity.notify-account-recovery` y los de las bajas cuando salga el 2 |
-| `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | los del vencimiento cuando salga el 4 |
+| `accounts` | Cuentas y bajas | Recuperar el acceso y borrar una cuenta | Sí | 3 | `identity.notify-account-recovery`, y `identity.process-account-deletion` cuando salga el 2 |
+| `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | `invitations.check-expiries`, cuando salga el 4 |
 | `notifications` | Avisos de la campana | — | — | 6 | — |
 | `limits` | Límites de uso | — | — | 7, 8 | — |
-| `files` | Archivos | Fotos, audios y documentos que ya no se usan | No | 9 | `files.delete-stored-files` |
-| `integrations` | Integraciones | Credenciales por vencer | No | 10 | el aviso de credenciales cuando se parta el 10 |
-| `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | Sí | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices` |
+| `files` | Archivos | Fotos, audios y documentos que ya no se usan | No | 9 | `files.delete-stored-files`, y `assistant.delete-released-files` cuando el 19 borre por cola: lo manda el Asistente, pero frenado no lo nota nadie |
+| `integrations` | Integraciones | Credenciales por vencer | No | 10 | `integrations.check-credential-expiries`, cuando se parta el 10 |
+| `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | Sí | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices`, `recheck-waiting-notices` |
 | `whatsapp.assistant` | Asistente en WhatsApp | Lo que contesta el Asistente en un chat | Sí | — | `run-assistant-turns`, `run-assistant-turn` |
 | `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | Sí | — | `trigger-broadcast` |
 | `whatsapp.templates` | Plantillas de WhatsApp | Los cambios que hace Meta | No | 15 | `sync-templates` |
@@ -28,7 +28,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | `assistant.conversations` | Conversaciones del Asistente | Lo que se le pregunta al Asistente | Sí | 19, 20 | `execute-turn`, `transcribe-audio` |
 | `assistant.budget` | Avisos del tope de IA | — | No | — | `recheck-budget-alerts` |
 
-Son 17 funciones y cubren los 29 mensajes de hoy. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
+Son 17 funciones y cubren los 30 mensajes que hay al 26/12/2026. Los cuatro que faltan ya tienen su ruta en la base (`ScheduledNoticeRoutes`), sin código que los mande. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
 
 ### Lo que cuenta cada una
 
@@ -76,13 +76,13 @@ Lo declara cada mensaje. La lista de avisos y turnos sale de lo que ya declara h
 | 19 · `assistant.retention` | Limpieza de conversaciones del Asistente (Conversaciones del Asistente) | Borra las conversaciones y adjuntos que pasaron el plazo de la configuración del Asistente | Quedan guardadas más de lo prometido | Después, con advertencia |
 | 20 · `assistant.snapshot-retention` | Limpieza de copias del Asistente (Copias temporales del Asistente) | Vacía las copias de trabajo de más de un día | Nadie lo nota | Después. Cada 1 a 24 horas |
 
-**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12. El 2 (baja de cuentas), el 4 (vencimiento de invitaciones), el 11 (chats esperando) y el 12 (difusiones) salen con el punto 7. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
+**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12, y el 11 (chats esperando), desde el 26/12. El 2 (baja de cuentas), el 4 (vencimiento de invitaciones) y el 12 (difusiones) salen con el punto 7. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
 
 **Qué dice cada uno al terminar.** El detalle de quién se calla qué se levantó el 26/12 y va a cambiar con el punto 7. Lo que no cambia es la regla: cada falla que hoy se anota con `LogFailed`, `ExceptionLog.Write` o un `Result` ignorado suma una falla al resultado; un corte por tiempo de `CleanupDrain` marca trabajo pendiente; salir sin hacer nada dice por qué, y separa «no hacía falta» de «falta configurarlo». La cantidad lleva su unidad: «Borró 48 mensajes».
 
 | Qué calla hoy | Trabajos |
 |---|---|
-| La falla de una organización o de una parte | 1, 2, 3, 4, 5, 9, 10, 11, 12, 14, 15, 16, 17, 19 y 20 |
+| La falla de una organización o de una parte | 1, 2, 3, 4, 5, 9, 10, 12, 14, 15, 16, 17, 19 y 20 |
 | Solo la que vuelve como resultado con error. La que lanza una excepción sí deja la corrida fallida, sin decir cuántas | 6, 7 y 8 |
-| Que se acabó el tiempo con trabajo pendiente | todos los que usan `CleanupDrain` |
-| Que no corrió porque está apagado o faltan claves | 11, 12 y 15 |
+| Que se acabó el tiempo con trabajo pendiente | todos los que usan `CleanupDrain`. Desde el 26/12 queda en el log (`LogUnfinished`), y falta en el resultado |
+| Que no corrió porque está apagado o faltan claves | 12 y 15 |

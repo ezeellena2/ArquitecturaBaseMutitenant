@@ -186,7 +186,7 @@ Martín aprueba y a Lucía le aparece sin recargar. Al otro día la encuentra, l
 
 | Qué | Qué asume esta spec |
 |---|---|
-| N0, Carpetas y K1 en `main` | los dos últimos tocan el menú, el marco y los avisos en vivo |
+| N0 en `main`. Carpetas y K1 ya están | los dos últimos tocaron el menú, el marco y los avisos en vivo |
 | `PlatformSettings` | nadie más la tiene abierta: Módulos la toca en su segunda entrega |
 | E1a, E1b y E2 de la base común de IA | traen `Exposure` y `Screen`, el control por área y la pregunta por WhatsApp. Hasta E1a, MCP publica sola toda lectura de Empresa: las de esta etapa esperan eso. `my_notices` no, porque vale en los tres accesos y hoy esas no se publican |
 | `my_notices` | la base la usa de ejemplo, sin tenerla en sus tareas. Se escribe acá |

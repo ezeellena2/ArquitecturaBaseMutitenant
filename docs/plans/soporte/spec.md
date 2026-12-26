@@ -38,7 +38,7 @@ Lo decidió Ezequiel. No se vuelve a preguntar.
 
 | Entrega | Qué puede hacer la gente | Espera | Con qué arranca, sin rehacer después |
 |---|---|---|---|
-| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | **La pantalla:** solo el período de membresía (N0, chica y sin esperas). Su lugar en el menú, Carpetas. **Los canales:** la parte de la Base de IA que trae cada uno | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
+| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | **La pantalla:** solo el período de membresía (N0, chica y sin esperas). **Los canales:** la parte de la Base de IA que trae cada uno | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
 | **S2 · Conversar** | Leer lo que contesta Soporte, responder, decir si se arregló y borrar lo cerrado, con aviso en la campana | S1 | Cada respuesta, resolución y reapertura se guarda con id, episodio y fecha. Si N1 ya está, van a su historial; si no, la campana de hoy las arma al leer |
 | **S4 · Parecidos** | Encontrar un pedido igual y sumarse | S2, porque sumarse deja un mensaje | Búsqueda en PostgreSQL y D1. Nada de terceros |
 | **S2b · Avisos por WhatsApp** | Enterarse sin abrir la app y elegir de qué | S2. **Meta, solo para avisar pasadas las 24 horas** | Un interruptor propio detrás de un puerto del núcleo, que después implementan N8 y N11 |
@@ -206,7 +206,7 @@ Lecturas, reporte, exclusiones y sus pruebas: [matriz](spec-parte-matriz-y-audit
 | Base común de IA, para consultar (E1a) | `Exposure`, `Routes`, `Screen` y los textos en el módulo |
 | Base común de IA, para mandar (E2 y E3) | `ConfirmIn` e `IAssistantActionWriter`. Que por WhatsApp «no me anda…» y «avisale a soporte…» vayan al Asistente de la persona y no a quien atiende |
 | Base común de IA, para los topes (E4) | La enmienda de la 0068 que deja preparar en el chat un cambio que pide segundo factor |
-| Contrato de almacenamiento (K1 de la etapa 10) | Si ya entró, las rutas de Soporte declaran sus tres respuestas 503 y los avisos en vivo siguen su forma |
+| Contrato de almacenamiento (K1 de la etapa 10) | Ya entró: las rutas de Soporte declaran sus tres respuestas 503 y los avisos en vivo siguen su forma |
 | Carpetas | El menú y el marco ya integrados. Soporte suma un lugar al pie, sobre Administración |
 | Nombre del módulo | Si Módulos ya entró, `helpdesk` trae su nombre y su descripción para la oferta |
 | Jira | Que SOP acepte Error y Tarea, la firma de sus señales y el filtro por etiqueta. Antes de usarlo en serio, no antes de programar |
@@ -230,4 +230,4 @@ Cada entrega cierra con sus casos, sus preguntas por canal y su documentación: 
 
 ## Requisitos previos
 
-Para la pantalla: el período de membresía (N0) en `main`. Su lugar en el menú espera a Carpetas. Para los canales: la Base común de IA. Los tableros ya están aprobados. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.
+Para la pantalla: el período de membresía (N0) en `main`. El menú que dejó Carpetas ya está en `main`. Para los canales: la Base común de IA. Los tableros ya están aprobados. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.

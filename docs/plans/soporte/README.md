@@ -6,7 +6,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 |---|---|---|
 | Soporte · Pedidos al proveedor en siete fases | [Plan](plan.md) | [Spec](spec.md) |
 
-**Puesto al día el 26/12/2026, sin programar.** La primera entrega es cargar un pedido con capturas, ver los propios y su estado, y que Plataforma los vea, con Jira simulado. La pantalla espera solo el período de membresía, y su lugar en el menú, a Carpetas. Los canales, la Base común de IA. No espera la etapa 10 ni todo Notificaciones. Va antes de ARCA. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
+**Puesto al día el 26/12/2026, sin programar.** La primera entrega es cargar un pedido con capturas, ver los propios y su estado, y que Plataforma los vea, con Jira simulado. La pantalla espera solo el período de membresía: el menú que dejó Carpetas ya está en `main`. Los canales, la Base común de IA. No espera la etapa 10 ni todo Notificaciones. Va antes de ARCA. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
 
 ## Partes de la especificación
 

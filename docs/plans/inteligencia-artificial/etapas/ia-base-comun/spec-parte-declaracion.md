@@ -239,7 +239,7 @@ La calificación con el modelo real es aparte, porque gasta. Lo autorizado el 26
 
 ## Qué se puede escribir hoy
 
-La base entra cuando K1 y Carpetas estén en `main`. Mientras tanto, cada área puede avanzar sin tocar archivos centrales:
+La base es lo que sigue a K1 y Carpetas, que ya están en `main`. Mientras tanto, cada área puede avanzar sin tocar archivos centrales:
 
 | Ya | Cuando la base esté en `main` |
 |---|---|

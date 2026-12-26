@@ -153,7 +153,7 @@ Están en [canales](spec-parte-canales.md). Cada etapa sale con sus canales: nin
 
 ## Qué verificar al arrancar
 
-Cada etapa trae su lista. Para todas: Carpetas y K1 en `main`, y qué dejó la [base común de IA](../inteligencia-artificial/README.md).
+Cada etapa trae su lista. Para todas: cómo quedó `main` con Carpetas y K1, que ya están, y qué dejó la [base común de IA](../inteligencia-artificial/README.md).
 
 ## Fuera
 

@@ -38,7 +38,7 @@ Son 26 en `main` ([contrato](../../../../contracts/assistant-actions.json)). El 
 | `whatsappattention.edit@1` · Cambiar la atención de las bandejas | pantalla | lo mismo, para toda la organización (4) |
 | `unansweredtopics.dismiss@1` · Descartar una pregunta sin respuesta | pantalla | descarta (1) |
 
-Quedan **ocho con botón y 18 con pantalla.** Carpetas suma siete: crear, renombrar, mover y las tres de asignar van con botón, porque una carpeta ordena y no da permisos. Borrar una carpeta va con pantalla.
+Quedan **ocho con botón y 18 con pantalla.** Carpetas sumó siete, y son 33: crear, renombrar, mover y las tres de asignar van con botón, porque una carpeta ordena y no da permisos. Borrar una carpeta va con pantalla.
 
 **Se suman dos que hacen falta todos los días en Usuarios** y hoy no existen: `users.invitation.resend@1`, reenviar una invitación, con botón y con el aviso de que sale otro correo; y `users.status.edit@1`, dar de baja o reactivar, con pantalla. Las palabras son las de la app: «Quitar de la organización» no es «Dar de baja», que se puede revertir.
 

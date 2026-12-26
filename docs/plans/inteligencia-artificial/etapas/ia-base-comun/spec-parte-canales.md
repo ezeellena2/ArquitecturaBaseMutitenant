@@ -13,7 +13,7 @@ E1 a E5 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
 |---|---|---|---|---|---|---|---|---|
 | Preguntar parado en una pantalla (`POST …/messages` con `context`) | quien usa el Asistente, con el permiso de esa pantalla | ícono, E1 | E1 | no hay pantalla: se nombra el registro, E2 | no (c) | E1 | manda el identificador, hoy | `AssistantContextTests` |
-| Saber cómo se hace algo | quien puede ver esa pantalla | manual, hoy | hoy; con los pasos y por palabras, E1 | E2 | no (c) | hoy | con Carpetas | `HelpArticleCatalogTests`, nueva |
+| Saber cómo se hace algo | quien puede ver esa pantalla | manual, hoy | hoy; con los pasos y por palabras, E1 | E2 | no (c) | hoy | hoy | `HelpArticleCatalogTests`, nueva |
 | «Qué podés pedirme» (`GET …/capabilities` y `assistant_catalog`) | cada persona, lo suyo; todo, `assistant.configure` o `platform.assistant.read` | E1 | E1 | cuenta ejemplos y manda el enlace, E2 | no (c) | E1 | `tools/list`, hoy | `AssistantCapabilitiesEndpointTests` |
 | «Conectar por MCP» (`GET …/integrations/tools`) | `integrations.manage` | E1 | explica los pasos, E1 | explica los pasos, E2 | no (c) | no (d) | no (f) | `IntegrationToolsEndpointTests` |
 | Aceptar el aviso del Asistente | la propia persona | hoy | hoy | no (l): manda el enlace | no aplica | hoy | no (a) | `AssistantNoticeTests` |

@@ -80,7 +80,7 @@ test('Soporte se abre en ramas, ARCA las espera a todas y nadie espera a la Base
   const ultimas = soporte.filter(f => !soporte.some(otra => otra.requiere.includes(f.id))).map(f => f.id);
   assert.deepEqual(ultimas.filter(id => !requiere('ARCA1').includes(id)), []);
   // Las pantallas salen sin ella. Lo que se pregunta y se hace por chat entra con cada una de sus entregas.
-  assert.deepEqual(requiere('IA-BASE'), ['E26']);
+  assert.deepEqual(requiere('IA-BASE'), ['INTEGRAL']);
   assert.deepEqual(programa.filter(f => f.requiere.includes('IA-BASE')), []);
 });
 
@@ -169,7 +169,7 @@ test('los paneles muestran qué corre y qué está trabado sin K1, y solo guarda
   assert.deepEqual(requiere('JP0'),['T22','J3']);
   assert.deepEqual(porId.get('JP0').faltan,[]);
   assert.deepEqual(requiere('JP1'),['JP0']);
-  assert.deepEqual(requiere('JP2'),['JP1','E26']);
+  assert.deepEqual(requiere('JP2'),['JP1']);
   assert.ok(requiere('K1').includes('H01'));
   assert.deepEqual(requiere('JP3'),['JP2','K1']);
   assert.deepEqual(requiere('JP4'),['JP2']);
@@ -188,8 +188,8 @@ test('el plan de los paneles declara su spec completa y nombra todos sus pasos',
   const plan=readFileSync(new URL('../../../'+ruta,import.meta.url),'utf8');
   assert.ok(declaraciones(plan,porPlan(ruta).spec,ruta).propias);
   for(const id of programa.filter(f=>/^JP\d+$/.test(f.id)).map(f=>f.id)) assert.ok(plan.includes(id),id);
-  // Toca el menú y el contrato que cambia Carpetas: no se empieza antes.
-  assert.deepEqual(evaluar(programa).find(f=>f.id==='JP2').faltan.filter(id=>id!=='E26'),[]);
+  // Carpetas ya dejó en `main` el menú y el contrato que toca: nada lo frena.
+  assert.deepEqual(evaluar(programa).find(f=>f.id==='JP2').faltan,[]);
 });
 
 test('la integral cerró con E12 y la revisión externa verificadas (decisión 313) y soltó lo que la esperaba',()=>{
@@ -200,7 +200,7 @@ test('la integral cerró con E12 y la revisión externa verificadas (decisión 3
   assert.deepEqual(inicio.requiere,['E25','RABBIT','REV-AUD']);
   assert.deepEqual(cierre.requiere,[inicio.id,'E12','ACCIONES','COSTURAS','EXTERNA','TRABAJOS']);
   assert.equal(cierre.estado,'verificada');
-  for (const id of ['H01','E26-K1','MARCA']) {
+  for (const id of ['H01','E26-K1','MARCA','IA-BASE']) {
     assert.deepEqual(filas.find(f=>f.id===id).faltan,[],id);
     for (const parte of ['E12','EXTERNA'])
       assert.deepEqual(evaluar(reabrir(parte)).find(f=>f.id===id).faltan,[cierre.id],parte+' frena '+id);

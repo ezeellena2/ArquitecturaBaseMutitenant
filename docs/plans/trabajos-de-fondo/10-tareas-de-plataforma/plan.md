@@ -25,7 +25,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos. Al arrancar se vuelve a contrastar con lo que dejó el punto 7 | — |
 | JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las siete `ARQ` de consulta | — |
-| JP2 · Contrato | JP1 y Carpetas (E26) | Rutas, permisos, textos, ejemplos y dobles. Es propio: no usa nada del contrato de almacenamiento, pero toca los mismos archivos y arranca con los dos en `main` | K1, K2, K3 |
+| JP2 · Contrato | JP1 | Rutas, permisos, textos, ejemplos y dobles. Es propio: no usa nada del contrato de almacenamiento. Toca los mismos archivos que él y que Carpetas, y los dos ya están en `main` | K1, K2, K3 |
 | JP3 · Horario guardado | JP2 | Manda lo guardado aunque arranque una copia vieja | B8, B9 |
 | JP4 · Ejecución, historial y lo trabado | JP2 | Cada corrida dice cómo terminó. Lo trabado se cuenta una vez. Correr ahora deja un solo efecto | B1–B7, B10, B11 |
 | JP5 · Pantallas | JP2 | Las dos vistas, el historial, la edición y la confirmación | F1–F3 |
@@ -36,8 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| K1 y Carpetas en `main` | Almacenamiento y Carpetas | Todo el código. Tocan `openapi.json`, el menú y el inventario |
-| El punto 7 cerrado | Quien cierre el punto 7 | B2, B3 y B5: tocan los mismos trabajos y sus descubrimientos |
+| El punto 7 cerrado. Al 26/12/2026 le faltan el 2, el 4, el 10, el 12 y el 19 | Quien cierre el punto 7 | De B2 en adelante: B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos. K1, B1 y el front no lo esperan |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -58,7 +57,7 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 | Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
 |---|---|---|---|
 | B1 · Historial y reparto (R) | `Domain/Platform/ScheduledJobRun.cs`, su configuración, repositorio y `ScheduledJobRunService`: empezar, terminar, omitir y borrar lo de más de 90 días. Una migración con la tabla y el reparto del permiso. Sus filas en el inventario de almacenamiento y en `TableRetention.txt` | La migración `PlatformOperatorIntegrationPermissions`. `NotificationReadRepository.DeleteExpiredAsync` | `ScheduledJobRunTests` nuevo: abre, cierra, omite y borra de a 500. El reparto, como `PlatformOperatorIntegrationUpgradeTests`: quien ve Auditoría, quien administra operadores, ambos y ninguno. La vuelta atrás no toca permisos ni eventos. `StorageLocationTests` |
-| B2 · Cada trabajo dice cómo terminó (R) | `IScheduledJob.RunAsync` devuelve `ScheduledJobResult`. `ScheduledJobDispatcher` anota y deja en rojo lo que tuvo fallas. `SkipWhenRunningAttribute` anota la omisión. `CleanupDrain` y `TenantJobRunner` devuelven fallas y pendientes en lugar de solo anotarlos, y cada `*Job.cs` los junta | `AssistantRetentionProgress`, que ya cuenta fallas, omitidos y corte por tiempo | TR-01 a TR-03 en `ScheduledJobClusterTests`. `CleanupDrainTests`. Un caso por trabajo en su propia prueba: una organización falla y las demás terminan |
+| B2 · Cada trabajo dice cómo terminó (R) | `IScheduledJob.RunAsync` devuelve `ScheduledJobResult`. `ScheduledJobDispatcher` anota y deja en rojo lo que tuvo fallas. `SkipWhenRunningAttribute` anota la omisión. `CleanupDrain` ya devuelve si lo cortó el tiempo: suma las fallas. `TenantJobRunner` devuelve las dos cosas en lugar de solo anotarlas, y cada `*Job.cs` los junta | `AssistantRetentionProgress`, que ya cuenta fallas, omitidos y corte por tiempo | TR-01 a TR-03 en `ScheduledJobClusterTests`. `CleanupDrainTests`. Un caso por trabajo en su propia prueba: una organización falla y las demás terminan |
 | B3 · Funciones y textos | `WorkFunction` y `IWorkFunctionContributor` en Application. `QueuedMessageDefinition` suma `Function` y `ResolvedBy`; `IScheduledJob`, `Function` y `Texts`. Un catálogo que valida al arrancar. Los textos de cada función y trabajo, en los recursos de su módulo | `QueuedMessageCatalog` y `ReportDatasetDefinition.Texts` | `WorkFunctionCatalogTests` nuevo: ninguno sin función, textos ni forma de resolverse. `CoreTextsNeutralTests`, `ModuleIsolationTests` y `ModuleRemovalGuideTests` |
 | B4 · Leer los trabajos | `PlatformScheduledJobsController`, `PlatformScheduledJobService` y dos lectores: el de corridas y `ScheduledJobCalendarReader`, que lee `hangfire.hash`, el estado de lo último encolado en `hangfire.job` y si el bloqueo está tomado, con la conexión de EF | `PlatformAuditController` y `PlatformAuditService` | `PlatformScheduledJobTests` nuevo: TR-01, TR-03, TR-04 y TR-06. La próxima vez, igual a `GetRecurringJobs()`. Tres consultas en `PlatformListQueryCountTests` |
 | B5 · Las funciones de lo trabado (R) | Una migración con `messaging.read_stuck_work` y sus índices, creados sin bloquear, y las dos que cuentan archivos y difusiones de todas las organizaciones, cada una con su política. La línea de Difusiones en `StorageCrossings.txt`: es la que cruza, por `platform.Tenants` | `messaging.has_work_signal` y su índice, en `DispatchWorkSignalIndex` | `StuckWorkFunctionTests` nuevo: TR-05, y que ninguna devuelva un identificador ni corra dentro de una organización. Que `mt_app` siga sin leer `dispatch`, como `DispatchOutboxMigrationTests`. Con 100.000 mensajes, plan por índice y menos de 500 ms. La vuelta atrás saca funciones e índices sin tocar un mensaje |
@@ -105,9 +104,9 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 
 ### Cómo arrancar cada parte
 
-**Contrato y back.**
+**Contrato y back.** K1 y B1 no esperan el punto 7. De B2 en adelante, sí.
 
-> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
+> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. Si el punto 7 sigue abierto, frená después de B1 y avisale al coordinador. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
 
 **Front.**
 
@@ -131,6 +130,7 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 
 - **B8.** Le toca si hay un pedido sin vencer, o si pasó una hora del horario guardado desde la última corrida **terminada**. Así no omite un pedido a mano ni lo que Hangfire retoma cuando una copia se apaga a la mitad.
 - **B8.** Una copia anterior a B8 comparte la cola y corre sin mirar. Por eso las dos publicaciones, y en TR-07 la copia vieja es una que ya tiene B8.
+- **B8.** Un horario que cambia en el código ya se acomoda solo: al salir la última copia vieja queda el nuevo, y su primera corrida puede tardar hasta un día (`ScheduledJobClusterTests`). El que elige un operador, no: la copia vieja se lo pisaría.
 - **B9 y B10.** Después del commit no se hace nada a mano: el mensaje guardado asegura que se aplique o se corra aunque la copia se caiga. A pedido, en pausa o apagado, el trabajo queda en el calendario con una fecha que no llega.
 - **B10.** Al empezar se vuelve a mirar que el operador siga activo y con permiso, que no hayan pasado 10 minutos y que el trabajo no esté frenado. Si no, Omitida. El evento se guarda también cuando el pedido se une a otra corrida.
 
@@ -139,7 +139,7 @@ Buscar mira todas las funciones y también lo que incluyen, aunque el filtro est
 - §5: «El horario puede salir de lo guardado, en la zona elegida. El catálogo repone el del código solo si no hay nada guardado»;
 - §7: «Cambiar un horario y correr un trabajo se hacen desde Trabajos, con su permiso, segundo factor, motivo y evento. `/ops/hangfire` sigue de solo lectura».
 
-**Los demás, de a uno (B12).** Cada trabajo se habilita con su ficha cumplida: su fila de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea), sus modos, su advertencia y su prueba. El 9 y el 10, separados. El 15, con altas y bajas que se recuperan solas. El 16, con pausa de hasta siete días. El 17 y el 19, con la capacidad medida. El 20, con intervalo de 1 a 24 horas, que no entra en un cron y pide su propio cálculo. Los plazos y sus simuladores son de Configuración y tienen un solo dueño.
+**Los demás, de a uno (B12).** Cada trabajo se habilita con su ficha cumplida: su fila de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea), sus modos, su advertencia y su prueba. El 9 y el 10, separados. El 15, con altas y bajas que se recuperan solas. El 16, con pausa de hasta siete días. El 17 ya tiene la capacidad medida (`CleanupCapacityTests`); el 19, no. El 20, con intervalo de 1 a 24 horas, que no entra en un cron y pide su propio cálculo. Los plazos y sus simuladores son de Configuración y tienen un solo dueño.
 
 ### Horarios desde Plataforma
 
@@ -208,7 +208,7 @@ Revisar cada responsabilidad por separado según [trabajos de fondo](../../../ru
 | Un evento fija un vencimiento o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir | Ejecutar una baja al terminar su gracia |
 | El calendario exige mantenimiento por lotes o una conciliación indispensable | Mantener Hangfire con exclusión entre copias y justificar la frecuencia | Limpiar cada día los envíos terminados |
 
-Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7.
+Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 17 por reloj: 12 una vez por día, el 20 y los del 2 y el 4 cada hora, el 19 cada 15 minutos y el 12 cada 5.
 
 ### Jobs
 

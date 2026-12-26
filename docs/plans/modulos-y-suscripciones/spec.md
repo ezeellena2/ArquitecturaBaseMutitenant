@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · puesta al día el 26/12/2026 contra el código del back `34a43b6ec` y del front `cf26824e`. Nada de esto está programado. El trabajo 11 ya está en `main`: la entrega 1 arranca con el aviso del coordinador, y su menú, con Carpetas.
+**Estado:** pendiente · puesta al día el 26/12/2026 contra el código del back `34a43b6ec` y del front `cf26824e`. Nada de esto está programado. El trabajo 11, K1 y Carpetas ya están en `main`: la entrega 1 arranca con el aviso del coordinador.
 
 La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma lo aprueba o lo rechaza. Después se suman la prueba gratis, los precios y los topes, y al final el cobro.
 
@@ -81,7 +81,7 @@ Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 | Entrega | Qué suma | Cuándo puede arrancar | Tickets |
 |---|---|---|---|
 | **2 · Prueba, precios y topes** | Probar gratis una vez, precio publicado, topes incluidos y excepciones por organización, con sus dos plazos en Configuración. Avisar antes de que un módulo se termine, y decirle a Plataforma a quién se le termina | La 1 en `main` | KAN-786, 787, 788 |
-| **3 · WhatsApp apagado y de vuelta** | El apagado de emergencia frena también los trabajos sin sesión. Al reactivar, una persona revisa lo que quedó esperando | El apagado, ya, coordinado con K1. La reactivación, con la 1 en `main` | KAN-497, 825 |
+| **3 · WhatsApp apagado y de vuelta** | El apagado de emergencia frena también los trabajos sin sesión. Al reactivar, una persona revisa lo que quedó esperando | El apagado, ya: K1 está en `main`. La reactivación, con la 1 en `main` | KAN-497, 825 |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta, darse de baja y conciliar | La 2 en `main`. El proveedor simulado no espera. El real necesita la cuenta de prueba | KAN-789, 790 |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado y borrarlos con aviso | Decidir cuánto se guardan | KAN-573, 791 |
 
@@ -98,8 +98,8 @@ La 1 no se rehace con las que siguen. El derecho ya admite una fila por vía. La
 | H07 y las bases separadas | No espera | Oferta, pedido, derecho y decisión viven en la central, juntos en un guardado. No cruzan ni con dos bases |
 | H01 | Hecha | [Inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md), con 192 tablas ubicadas |
 | E10 y RabbitMQ en la nube | No espera | La entrega 1 no suma mensajes. Las diez familias ya andan en local |
-| **Trabajo 11 en `main`** | **Espera** | Cambia los mismos dos archivos: `PlatformFeatureWriter.cs` e `IModuleActivationObserver.cs` |
-| **Carpetas y K1 en `main`** | **Espera el menú y los canales** | Tocan el marco del front y los archivos del catálogo |
+| Trabajo 11 | Ya está en `main` | Cambió los mismos dos archivos: `PlatformFeatureWriter.cs` e `IModuleActivationObserver.cs` |
+| Carpetas y K1 | Ya están en `main` | Cambiaron el marco del front y los archivos del catálogo: se parte de esa versión |
 | **Base de IA, por partes** | **Esperan solo los canales** | Preguntar, con su E1a. WhatsApp, con E2. Pedir con un botón, con E3. La página y Plataforma no la esperan |
 | **Mercado Pago** | **Espera la entrega 4** | Cuenta de prueba, claves que carga Ezequiel y dirección pública (KAN-789) |
 | **Cobrar de verdad** | **Espera la factura de Plataforma** | KAN-802. Todo lo demás se termina y se prueba sin eso |
@@ -278,5 +278,5 @@ Con los dos hitos de siempre. **«Código listo»:** VP-01 a VP-14 en verde, las
 
 ## Requisitos previos
 
-- El trabajo 11 en `main`. Para el menú, además Carpetas. Para los canales, K1, Carpetas y la parte de la Base de IA que use cada uno.
+- El trabajo 11, K1 y Carpetas, que ya están en `main`. Para los canales, la parte de la Base de IA que use cada uno.
 - Ningún proveedor real, plantilla de Meta ni gasto de IA.

@@ -12,7 +12,7 @@ _Fecha de origen · 2026-12-16_
 
 | Entrega | Arranca con |
 |---|---|
-| S1 · Pedir y ver | N0. El lugar en el menú, Carpetas. Los canales, cada parte de la Base de IA |
+| S1 · Pedir y ver | N0. Los canales, cada parte de la Base de IA. Carpetas ya dejó el menú en `main` |
 | S2 · Conversar | S1 en `main` |
 | S4 · Parecidos | S2 en `main` |
 | S2b · Avisos por WhatsApp | S2 en `main`. La plantilla, solo para después de 24 horas |

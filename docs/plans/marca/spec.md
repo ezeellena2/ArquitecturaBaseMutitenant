@@ -196,7 +196,7 @@ El detalle, con archivos, dependencias y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Espera |
 |---|---|---|
-| **1 · Colores y letra** | el editor, la vista previa, volver atrás y las consultas y cambios por chat | Carpetas en `main`. Lo del chat, la Base de IA |
+| **1 · Colores y letra** | el editor, la vista previa, volver atrás y las consultas y cambios por chat | La pantalla, nada: Carpetas ya está en `main`. Lo del chat, la Base de IA |
 | **2 · Logo e ícono** | subirlos y verlos en el menú, «Más», la pestaña y donde hoy sale el logo | la 1 |
 | **3 · Hacia afuera** | página pública, correos, PDF y logo de Plataforma | la 2 |
 | **4 · Colores por pieza** | la 294 completa | la 1. Conviene después de usar la 1 con marcas reales |
@@ -267,7 +267,7 @@ La [matriz por operación](spec-parte-canales.md#matriz-por-operación), los can
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| ⚙ Carpetas | cómo quedaron `Sidebar.tsx`, `PrivateLayoutFrame.tsx`, `Breadcrumbs.tsx` y `MorePage.tsx` | el menú de Administración sigue siendo una lista en `navigation/business.ts` |
+| ⚙ Carpetas | cómo quedaron `Sidebar.tsx`, `PrivateLayoutFrame.tsx`, `Breadcrumbs.tsx` y `MorePage.tsx` | el menú de Administración sigue siendo una lista en `navigation/business.ts`. Así quedó el 26/12 |
 | ⚙ Base de IA | si E1a ya entró, y si la tarjeta admite una vista previa del área | [lo que hoy dice su contrato](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md) |
 | ⚙ Colores | que nadie sumó otro uso de `--marca` con letra blanca o con transparencia | hoy lo usan 48 archivos |
 | ⚙ Letras | el peso real de cada paquete y su ancho contra Inter | Public Sans mide 2,4 % menos. Las otras cinco no se midieron: no están en el proyecto |
@@ -294,4 +294,4 @@ Dominio propio, instalar la app con ícono propio, modo oscuro, marca por empres
 
 ## Requisitos previos
 
-K1 y Carpetas en `main`, y el aviso del coordinador. **No espera la etapa 10, ni Módulos, ni ningún proveedor.**
+El aviso del coordinador. K1 y Carpetas ya están en `main`. **No espera la etapa 10, ni Módulos, ni ningún proveedor.**

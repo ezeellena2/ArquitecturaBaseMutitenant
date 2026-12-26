@@ -88,7 +88,7 @@ Lo de la entrega 1 está en la [spec](spec.md#qué-verificar-al-arrancar-).
 | --- | --- | --- |
 | 2 | `ModuleLimitResolver` recibe la organización y hoy la descarta | Se suman la excepción y el valor del plan sin tocar los módulos. Si tiene caché, su generación avanza con el valor de la organización y con los precios |
 | 2 | Quién más está tocando `PlatformSettings` | Un dueño por vez, con el panel de trabajos, Marca y Soporte |
-| 3 | K1 y el trabajo 12 en `main` | La entrada de WhatsApp ya no cambia por otro lado |
+| 3 | El trabajo 12 en `main`. K1 ya está | La entrada de WhatsApp ya no cambia por otro lado |
 | 4 | `RateLimitMiddleware` deja pasar una ruta fuera de `/api` que no declara perfil | El webhook declara uno de los trece, por IP, con su límite en el borde y su prueba de 429. Uno nuevo lleva ADR |
 | 4 | Si Plataforma ya puede facturarles a las organizaciones | Todavía no. Real queda apagado y cada primer cobro guarda «Factura pendiente». La hoja de ruta de ARCA tiene que sumar esa factura (KAN-802) |
 | 5 | Que apagar un módulo no borra sus datos: `WhatsAppModuleOffKeepsDataTests`, `AssistantModuleOffKeepsDataTests` y `FormsModuleOffKeepsDataTests` | Se suman un exportador y un borrador por módulo, y la prueba que le falta a Integraciones |

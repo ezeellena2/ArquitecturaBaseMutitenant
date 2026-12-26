@@ -20,7 +20,7 @@ _Fecha de origen · 2026-09-27_
 | En paralelo desde el inicio | **322 · alcance SQL** dentro de [KAN-477](integraciones/bases-externas-por-tunel/plan.md#kan-784--alcance-por-empresa). Validar en K0 los cuatro pares SQL, incluida la identidad y el constructor declarativo. Si cambia alguna vista, presentar solo la diferencia. SQL-K0 requiere MCP y T22. Completar los nueve ensayos y la aceptación adicional de §9 antes de la ADR y SQL-K1. Implementar 322 tras SQL-K1, H01 y H07. KAN-476 puede avanzar por separado con el contrato de herramientas compartido, sin esperar todos los proveedores de 318. Para N10 validar cada conector por separado, con dobles mientras falte el real. |
 | E10 | De los demás desarrollos solo prueba en destino (I1) lo que terminaron en local, sin frenar su código. La [319 · tareas de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md) ya tiene inventario, decisiones y pantallas aprobadas para los 20 trabajos. Consultar trabajos y colas no espera el [contrato K1 de E10](despliegue/10-contrato/plan.md). Guardar un horario y ejecutar (B13), sí. Los datos están clasificados en H01 y los [errores de una organización en mantenimiento](almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) ya son contrato. Comprobar convivencia con B6 y aplicar el [control de costos](despliegue/10-despliegue/plan.md#puerta-de-costos-en-producción-obligatoria). El trabajo local puede avanzar sin esperar la nube ni el cierre de E10-H. |
 | Módulos y suscripciones | Incluir **323 · reactivación de WhatsApp** (KAN-825) tras comprobar el apagado de emergencia en trabajos sin sesión (KAN-497). Separar revisión humana de mensajes y registro único de respuestas Flow válidas anteriores al corte. Oferta, precios, pedidos, cobros y límites van en la [base central](almacenamiento/10-almacenamiento-hibrido/inventario.md#lo-que-todavía-no-tiene-tabla), así que no esperan H07. Va en [cinco entregas](modulos-y-suscripciones/plan.md): ver y pedir sin cobrar, prueba con precios y topes, WhatsApp apagado y de vuelta, Mercado Pago en Prueba, y exportar y borrar. |
-| Después | ARCA sigue a Soporte. E26 precede a las integraciones de la decisión 76. La 191 conserva su lugar después de E10 y Módulos, y habilita la selección por inicial en WhatsApp (253). El cobro real de Módulos espera facturación de Plataforma. |
+| Después | ARCA sigue a Soporte. E26 está programada y revisada desde el 26/12, y falta su verificación: precede a las integraciones de la decisión 76. La 191 conserva su lugar después de E10 y Módulos, y habilita la selección por inicial en WhatsApp (253). El cobro real de Módulos espera facturación de Plataforma. |
 
 ### Seis desarrollos en tandas
 
@@ -28,9 +28,9 @@ _Fecha de origen · 2026-09-27_
 
 | Tanda | Qué entra | Quién lo programa | Arranca con |
 |---|---|---|---|
-| 0 | Faltan entrar a `main` [Carpetas](formularios/etapas/26-carpetas/spec.md) (E26) y los [trabajos automáticos](trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs) que quedan. El contrato K1 de [almacenamiento](almacenamiento/10-almacenamiento-hibrido/plan.md) ya está. | Lo que ya está en curso | Ya |
-| 1 | **[Base común de IA](inteligencia-artificial/etapas/ia-base-comun/plan.md),** E1a: el ícono en cada pantalla y cómo declara cada área lo suyo. | Antigravity | La tanda 0 en `main` |
-| 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | La tanda 0 en `main` |
+| 0 | [Carpetas](formularios/etapas/26-carpetas/spec.md) (E26) y el contrato K1 de [almacenamiento](almacenamiento/10-almacenamiento-hibrido/plan.md) ya están en `main`. Faltan cinco [trabajos automáticos](trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs): bajas de cuentas (2), invitaciones vencidas (4), credenciales por vencer (10), difusiones (12) y conversaciones del Asistente (19). | Lo que ya está en curso | Ya |
+| 1 | **[Base común de IA](inteligencia-artificial/etapas/ia-base-comun/plan.md),** E1a: el ícono en cada pantalla y cómo declara cada área lo suyo. | Antigravity | El aviso del coordinador. Lo que esperaba ya está en `main` |
+| 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | El aviso del coordinador, para el contrato, B1 y las pantallas. El resto del back toca los mismos trabajos: con la tanda 0 completa |
 | 2 | **[Marca](marca/plan.md):** colores y letra. | Antigravity | La tanda 1 en `main` |
 | 2 | **[Notificaciones](notificaciones/plan.md),** N0: el período de membresía, solo y primero. Después, **[Módulos](modulos-y-suscripciones/plan.md):** ver y pedir, sin cobro. | Codex | La tanda 1 en `main`. N0 no espera a nadie más, y Módulos va detrás |
 | 3 | **[Soporte](soporte/plan.md),** S1: pedir ayuda y ver en qué quedó. | Antigravity | N0 en `main` |
@@ -44,7 +44,7 @@ _Fecha de origen · 2026-09-27_
 
 | Pieza | En qué orden |
 |---|---|
-| Menú de Administración de la organización | Configuración, Módulos, Marca y Página pública. Cada desarrollo suma una sola entrada, con Carpetas en `main` |
+| Menú de Administración de la organización | Configuración, Módulos, Marca y Página pública. Cada desarrollo suma una sola entrada, sobre el menú que dejó Carpetas |
 | «Para resolver» de Plataforma (`PlatformToResolve.tsx`) | Trabajos, Organizaciones, Recuperaciones y Módulos. Cada grupo se lee aparte: si uno falla, los otros siguen |
 | Limpiar una imagen al subirla (`FileUseDefinition` y `FileIntake.cs`) | Es una sola pieza del núcleo. La hace Soporte S1 (B2), y el logo de Marca (B7) la usa y le suma achicar y medir la luz. Si Marca llega antes, la hace Marca |
 | Dónde viven `StoredFiles` y `StoredFileLinks` | En la base de cada organización, hasta que el logo de Marca (B7) los pasa a las dos. Ahí salen también los cruces que haya sumado Soporte |
