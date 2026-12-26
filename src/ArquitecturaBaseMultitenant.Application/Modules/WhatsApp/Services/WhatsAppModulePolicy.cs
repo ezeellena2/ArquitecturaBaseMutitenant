@@ -20,11 +20,10 @@ internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, ITenant
     internal Task<bool> IsCurrentEnabledAsync(CancellationToken ct) => IsEnabledAsync(tenant.RequiredTenantId, ct);
 
     /// <summary>
-    /// Lo mismo, y un «apagado» de la caché se confirma en la base: la señal que deja prender el módulo puede llegar antes de que la caché
-    /// se entere, y si se descarta nadie retoma lo que esperaba.
+    /// La señal puede llegar antes de actualizarse la caché, tanto al apagar el módulo como al prenderlo.
     /// </summary>
-    internal async Task<bool> IsCurrentEnabledNowAsync(CancellationToken ct) =>
-        await IsCurrentEnabledAsync(ct) || await IsStoredEnabledAsync(tenant.RequiredTenantId, ct);
+    internal Task<bool> IsCurrentEnabledNowAsync(CancellationToken ct) =>
+        IsStoredEnabledAsync(tenant.RequiredTenantId, ct);
 
     /// <summary>Lo que dice la base, sin pasar por la caché.</summary>
     internal async Task<bool> IsStoredEnabledAsync(Guid organizationId, CancellationToken ct) =>

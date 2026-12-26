@@ -391,6 +391,26 @@ public sealed class WhatsAppFlowRetirementSignalTests
     }
 
     [Fact]
+    public async Task A_late_signal_cannot_retire_a_flow_when_the_cache_still_says_the_module_is_on()
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false);
+        var organization = await world.OrganizationAsync();
+        var flow = await world.FlowAsync(organization, Guid.CreateVersion7());
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        var active = await scope.ServiceProvider.GetRequiredService<ITenantFeatureCache>().ListAsync(organization.Id, Ct);
+        Assert.Contains(active, row => row.Key == WhatsAppFeature.Key && row.Enabled);
+        await world.SetModuleAsync(organization, enabled: false);
+        await using var stale = world.NewHost(transport: false, builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<ITenantFeatureCache>(new StaleFeatures(active)))));
+
+        await FlowRetirementWorld.ConsumeAsync(stale, new(organization.Id));
+        await FlowRetirementWorld.ConsumeAsync(stale, new(organization.Id, WhatsAppFlowDeprecationSignal.Due));
+
+        Assert.Equal(0, world.AskedFor(flow));
+        Assert.Null((await world.ReadAsync(flow)).DeprecationState);
+    }
+
+    [Fact]
     public async Task A_signal_is_not_dropped_because_the_cache_still_says_the_module_is_off()
     {
         // La señal de la reactivación puede llegar antes de que la caché se entere de que el módulo volvió.
@@ -454,10 +474,10 @@ public sealed class WhatsAppFlowRetirementSignalTests
         Assert.Equal(0, world.AskedFor(open));
     }
 
-    /// <summary>Una caché que todavía no se enteró de ningún módulo prendido.</summary>
-    private sealed class StaleFeatures : ITenantFeatureCache
+    /// <summary>Una copia que todavía conserva las habilitaciones anteriores al cambio.</summary>
+    private sealed class StaleFeatures(IReadOnlyList<TenantFeatureRow>? rows = null) : ITenantFeatureCache
     {
         public Task<IReadOnlyList<TenantFeatureRow>> ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<TenantFeatureRow>>([]);
+            Task.FromResult<IReadOnlyList<TenantFeatureRow>>(rows ?? []);
     }
 }
