@@ -2,65 +2,78 @@
 
 **Estado:** pendiente · parte de la [spec](spec.md). Preguntar es la entrega E2; confirmar con un botón, la E3.
 
-**La idea: WhatsApp es otra ventana a la conversación que esa persona ya tiene con su Asistente.** La pregunta entra por Internos, corre en el mismo motor que el Inicio, con la cuenta y los permisos de quien escribe, y la respuesta vuelve por WhatsApp. No hay otro motor, otro presupuesto ni otra copia de los datos, y se puede seguir en la app donde se dejó.
+**La idea: WhatsApp es otra ventana al Asistente que esa persona ya tiene.** La pregunta entra por el chat de la organización, corre en el mismo motor que el Inicio, con la cuenta y los permisos de quien escribe, y la respuesta vuelve por WhatsApp. No hay otro motor, otro presupuesto ni otra copia de los datos.
 
 ## Quién puede preguntar
 
-El número identifica el chat. Quien da los permisos es la cuenta que la persona **vinculó** a ese chat con un código. Tiene que pasar todo esto:
+El número identifica el chat. Los permisos son de la cuenta. Tiene que pasar todo esto:
 
 | Condición | Si falta |
 |---|---|
+| La organización lo prendió en Configuración › Asistente. **Viene apagado** | sigue como hoy |
 | Número de la organización, con WhatsApp y el Asistente prendidos | sigue como hoy |
 | Teléfono verificado de un miembro activo | es un cliente: va a Clientes, como hoy |
-| Chat vinculado a su cuenta antes de ese mensaje | contesta el asistente de Internos y, una vez por día, «Para contestarte con datos de la organización, vinculá este chat a tu cuenta», con el enlace |
-| Internos en modo Asistente y sin tomar | contesta la persona que atiende |
-| Permiso `assistant.use` | contesta el asistente de Internos |
-| Aviso del Asistente aceptado | se le muestra ([abajo](#el-aviso-del-asistente)) |
-| Sin documentos legales por aceptar | «Antes tenés que aceptar los términos nuevos», con el enlace a la app |
+| La persona [lo permitió desde su cuenta](#la-primera-vez) para ese chat | contesta quien contesta hoy y, una vez por día, le llega el enlace para permitirlo |
+| Permiso `assistant.use` | contesta quien contesta hoy |
+| Nadie tomó el chat ni está esperando a una persona que pidió | «Este chat lo está atendiendo una persona. Para consultarle a tu Asistente, entrá a la app», una vez y con el enlace |
+| Sin documentos legales por aceptar | «Antes tenés que aceptar los términos nuevos», con el enlace |
+
+**Anda también cuando a Internos lo atienden personas,** que es como viene de fábrica. La consulta la contesta su Asistente y no queda esperando a nadie. Lo demás va a quien atiende, como hoy.
 
 Se mira al recibir, antes y después de cada herramienta y otra vez justo antes de mandar.
 
+### La primera vez
+
+Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp». Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
+
+**No alcanza con el vínculo de hoy.** Se puede hacer con un botón en el mismo chat, y muchos se hicieron solo para ver «Mensajes». Los que ya existen no ganan nada hasta que la persona lo permita. Por eso tampoco se acepta el aviso con un botón de WhatsApp: podría tocarlo otra persona.
+
+Se corta desde esa misma pantalla. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja.
+
+### Un número que también está en un celular
+
+Si la organización usa el mismo número en la app WhatsApp Business de un celular (`Coexistence`), quien tiene ese celular lee todos los chats. Entonces por WhatsApp va solo «Te contesté en la app», con el enlace: ni datos, ni tarjetas, ni resultados. Se mira al mandar, porque puede cambiar al volver a conectar el número.
+
 ## Qué pasa con cada mensaje
 
-1. **Se clasifica,** con la clasificación que ya existe. Suma «consulta» y deja de pedir permiso para crear formularios.
+1. **Se clasifica.** Hoy eso depende de tener prendido Formularios y un modelo apto para armarlos: se separa. La paga la organización, con el modelo de «Conversaciones de WhatsApp».
 
    | Pide | Contesta |
    |---|---|
    | crear un formulario o un catálogo | el camino de hoy, con su borrador y su botón |
    | un dato, un reporte, cómo se hace algo o un cambio | su Asistente |
-   | lo demás: un saludo, algo que la organización cargó para Internos, hablar con alguien, o si no está claro | el asistente de Internos, como hoy |
+   | lo demás, o si no está claro | quien contesta hoy |
 
-2. **La pregunta entra en su conversación.** Una por ventana de 24 horas, así «¿y en Norte?» se entiende. En la app aparece en su lista como «Por WhatsApp». Si la anterior todavía se está contestando, la nueva espera.
-3. **Corre igual que en el Inicio,** con el mismo modelo y el mismo catálogo. Lo que un área excluyó de WhatsApp no se ofrece.
-4. **Vuelve en texto corto:** hasta cinco filas y el total («Te muestro 5 de 34»), y el enlace a esa misma conversación, donde están la tabla, la planilla y las fuentes. Un reporte manda el resumen. Un audio usa la transcripción que ya se hace.
-5. **Justo antes de mandar** se vuelve a mirar la cuenta, el vínculo, la membresía, el módulo y el permiso de lo que se consultó. Si algo se quitó, no sale: «Ya no puedo mostrarte eso.»
+   **Si lo último que recibió fue de su Asistente, hace menos de una hora,** lo que no está claro va a su Asistente: «Norte», «1», «dale» o lo que sigue a «Cambiar algo».
+2. **La pregunta entra en su conversación,** una por día y solo con lo que se habló por WhatsApp. En la app aparece como «Por WhatsApp · 26/12». Si la sigue en la app o se llena, por WhatsApp empieza otra. Si la anterior todavía se está contestando, la nueva espera y la despierta el cierre de la otra.
+3. **Corre igual que en el Inicio,** con el mismo modelo y el mismo catálogo. Lo que un área excluyó de WhatsApp no se ofrece ni se ejecuta: el canal viaja sellado con el turno hasta cada herramienta.
+4. **Vuelve en texto corto:** hasta cinco filas y el total («Te muestro 5 de 34»), y el enlace a esa conversación en la app, donde están la tabla, la planilla y las fuentes. Si hay que elegir, van botones, hasta tres, o una lista, hasta diez. Un audio usa la transcripción que ya se hace.
+5. **Justo antes de mandar** se vuelve a autorizar cada consulta que se usó, con su empresa. Si algo se quitó, no sale: «Ya no puedo mostrarte eso».
+
+**Una foto, un documento o una planilla** siguen el camino de hoy: cargar documentos o armar un formulario. Su Asistente no los lee por WhatsApp en esta entrega. **Si pide varias cosas juntas,** contesta la consulta y dice qué quedó sin hacer.
 
 ## Quién paga y con qué tope
 
 - **La organización,** con el presupuesto mensual del Asistente que ya tiene. Una consulta cuesta lo mismo que en el Inicio: unos USD 0,035, medidos el 21/12, más menos de un centavo para clasificar.
-- **El cupo diario es uno solo por persona,** sumando Inicio, ícono y WhatsApp. Otro canal no da más consultas.
+- **El cupo diario es el de siempre,** por persona y organización, sumando Inicio, ícono y WhatsApp. Otro canal no da más consultas.
 - **No gasta** el tope de respuestas del asistente de Internos ni usa plantillas: siempre contesta dentro de la ventana de 24 horas.
-- Sin lugar, contesta un texto fijo, sin IA: «Llegaste a tus consultas de hoy. Mañana podés seguir.» o «La organización llegó al tope del Asistente de este mes.»
-
-## El aviso del Asistente
-
-La primera vez, antes de consultar, va el mismo aviso que en la app: «Tus consultas las procesa un proveedor de IA; no subas datos sensibles», con el enlace a privacidad y el botón «Entendido». La pregunta queda esperando y se contesta al tocarlo. Vale para los dos lados: quien ya lo aceptó en la app no lo ve. Hoy, a quien no lo aceptó nadie se lo dice.
+- Sin lugar, contesta un texto fijo, sin IA: «Usaste tus 50 consultas de hoy en Grupo Delta. Vuelven mañana.» o «Grupo Delta llegó al tope del mes del Asistente.»
 
 ## Si ve varias empresas
 
-La **organización** la fija el número: quien trabaja en dos le escribe al de cada una. La **empresa:**
+La **organización** la fija el número. La **empresa:**
 
 - si puede ver una sola, se usa esa y se la nombra;
-- si la pregunta la nombra, esa;
-- si hay varias y no dijo cuál, pregunta una vez: «¿De cuál? Norte o Sur». Vale para el resto de la conversación.
+- si la pregunta la nombra, esa. En la app, si está parada en la ficha de una empresa, esa;
+- si hay varias y no se sabe, pregunta una vez, con botones: «¿De cuál?». Vale hasta que nombre otra o cambie de pantalla.
 
-No depende del modelo: sin `companyId`, la consulta devuelve «falta la empresa» con las que puede ver. Es la misma regla en la app.
+La respuesta siempre dice de qué empresa habla. No depende del modelo: sin `companyId`, la consulta devuelve «falta la empresa» con las que puede ver. Es la misma regla en la app.
 
 ## Qué ve quien atiende Internos
 
 **Recomendado: solo quien preguntó.** En el chat queda la pregunta, como hoy, y en lugar de la respuesta «El Asistente le respondió en privado», con su estado de envío. La respuesta salió con los permisos de Ana, y quien atiende puede no tenerlos.
 
-El texto **no se guarda** en el chat. Por eso no aparece en la lista, la búsqueda, los avisos en vivo, la exportación ni el historial del asistente de Internos, tampoco en una copia vieja de la app. A sus «Mensajes» personales va ese mismo texto fijo: un dato de la organización no sale de ella.
+**Todo lo que le manda su Asistente** deja ese texto fijo y pasa el mismo control al mandar: la respuesta, una repregunta, la tarjeta, el resultado y un error. El contenido **no se guarda** en el chat, así que no aparece en la lista, la búsqueda, los avisos en vivo, la exportación ni el historial del asistente de Internos, tampoco en una copia vieja de la app. A sus «Mensajes» personales va el mismo texto fijo: un dato de la organización no sale de ella.
 
 ## Confirmar con el botón
 
@@ -69,53 +82,61 @@ El texto **no se guarda** en el chat. Por eso no aparece en la lista, la búsque
 Al tocar «Invitar»:
 
 1. La entrada de WhatsApp sella el botón y encola. No guarda ahí: el servicio abre su propia transacción y no se anidan.
-2. El consumidor vuelve a mirar cuenta, vínculo, miembro, módulo y chat, y entra como esa persona.
-3. Pide la clave del intento de la propuesta, **la misma que usaría la app.**
-4. `ActionSaveInvoker` autoriza, vuelve a resolver y validar con la versión que se mostró, autoriza de nuevo y llama al escritor del área.
+2. El consumidor vuelve a mirar cuenta, permiso del chat, miembro, módulo y chat, y entra como esa persona.
+3. Pide la clave del intento de la propuesta, **la misma que usaría la app,** y mira si ese intento ya dejó su recibo.
+4. Compara lo que se nombra con lo sellado en la propuesta y con la versión que se mostró. `ActionSaveInvoker` autoriza, valida, autoriza de nuevo y llama al escritor del área.
 5. Marca la propuesta como guardada y contesta «Invité a ana@ejemplo.com», con «Ver».
 
 | Si… | Pasa |
 |---|---|
-| lo toca dos veces, o en el teléfono y en la app | hay una sola clave: se guarda una vez y al otro se le dice «Eso ya está hecho» |
-| el botón es de una propuesta vieja | «Esa propuesta ya cambió. Usá los botones de la última.» |
+| lo toca dos veces, o la cola repite el mensaje | el recibo del intento dice que ya está: «Eso ya está hecho» |
+| confirma en el teléfono y en la app a la vez | el segundo espera, relee la propuesta y dice «Eso ya está hecho». Nunca muestra un error de clave |
+| el botón es de una propuesta que se corrigió | «Esa propuesta ya cambió. Usá la última.» |
 | pasaron 24 horas | «Esta propuesta venció. Si todavía querés hacerlo, pedímelo de nuevo.» Tocar un botón abre la ventana, así que se puede contestar |
-| perdió el permiso | «Ya no tenés permiso para invitar personas. No guardé nada.» |
-| lo que iba a cambiar ya es otro | «Cambió desde que te lo mostré. No guardé nada.» |
-| desvinculó el teléfono o dejó de ser miembro | «No guardé nada: este chat ya no está vinculado a tu cuenta.» |
-| alguien tomó el chat | «No guardé nada: este chat lo está atendiendo una persona», con el enlace para hacerlo en la app |
-| se apagó el módulo o el Asistente | «Esa función ya no está prendida. No guardé nada.» |
+| la cola se atrasó más de diez minutos | no guarda: «Tardé más de lo normal y no guardé nada. ¿Lo hago ahora?», con el botón |
+| perdió el permiso | «Ya no tenés permiso para invitar usuarios. No guardé nada.» |
+| lo que se iba a cambiar, o un rol que se nombró, ya es otro | «Cambió desde que te lo mostré. No guardé nada», y se muestra de nuevo |
+| ahora pide la pantalla (al rol le sumaron un permiso) | manda el enlace. No guarda |
+| lo cortó, desvinculó el teléfono o dejó de ser miembro | «No guardé nada: este chat ya no está permitido en tu cuenta.» |
+| alguien tomó el chat | «No guardé nada: este chat lo está atendiendo una persona», con el enlace a la app |
+| se apagó el módulo, el Asistente o el permiso de la organización | «Esa función ya no está prendida. No guardé nada.» |
 | la regla de la ruta lo rechaza | el motivo de siempre: «Esa persona ya es parte de la organización.» |
-| se cortó en el medio | la cola repite con la misma clave. Si no se puede comprobar: «No pude confirmar si quedó. Fijate en Usuarios.» |
+| no se puede comprobar si quedó | «No pude confirmar si quedó. Fijate en Usuarios.» |
 | escribe «sí» | no guarda: «Tocá Invitar para confirmarlo.» |
 
-**Un teléfono prestado o robado** puede consultar y confirmar lo simple mientras siga vinculado. Lo limita que lo delicado pide entrar en la app, que el vínculo se corta desde Mi cuenta en el momento y que cada cambio queda en la auditoría a nombre de la persona.
+**Un teléfono prestado** puede consultar y confirmar lo simple mientras esté permitido. Lo limita que lo delicado pide entrar en la app, que invitar con botón es solo a [roles sin acceso a datos sensibles](spec-parte-acciones.md#las-acciones-de-hoy), que se corta en el momento desde dos lugares y que la auditoría dice que el cambio fue **por WhatsApp**.
 
 ## Datos de WhatsApp
 
-**No suma tablas ni columnas.**
+**No suma tablas.** Suma dos columnas y la ruta de cada mensaje de cola.
 
-| Dato | Dónde queda |
-|---|---|
-| La pregunta y la respuesta | `AssistantMessages`, en la conversación privada de la persona, con su plazo. `ContextJson` dice que vino de WhatsApp y a qué chat se contesta |
-| La propuesta y su intento | `AssistantProposals`, como en la app |
-| Qué chat, qué propuesta y qué botón | `WhatsAppAssistantActions`, con tipos nuevos y sin el contenido |
-| El texto por mandar | el envío pendiente, cifrado, que se vacía al terminar |
+| Dato | Dónde queda | Entrega |
+|---|---|---|
+| Que la persona lo permitió, y cuándo | `AssistantAllowedAtUtc` en `engagement.WhatsAppConversationLinks`. Nula en los vínculos de hoy | E2 |
+| Que la organización lo prendió | `EmployeeWhatsAppEnabled` en `tenant.AssistantOrganizationSettings`, apagado | E2 |
+| La pregunta y la respuesta | `AssistantMessages`, en la conversación privada de la persona, con su plazo. `ContextJson` dice que vino de WhatsApp, a qué chat se contesta y qué consultas se usaron, con su empresa | E1 |
+| La propuesta y su intento | `AssistantProposals`, como en la app | — |
+| Qué chat, qué propuesta y qué botón | `WhatsAppAssistantActions`, con tipos nuevos y sin el contenido | — |
+| El texto por mandar | el envío pendiente, cifrado, que se vacía al terminar | — |
 
+- **La cola.** `messaging.route_message` tiene la lista cerrada de mensajes: cada uno nuevo lleva su migración. Se declaran en el núcleo, porque Asistente y WhatsApp no se conocen. Van uno por pregunta, uno por respuesta y uno por botón, con el cupo de la persona como tope.
 - **Datos personales:** la exportación, la baja de la cuenta y el borrado son los del Asistente. Borrar la conversación en la app no borra lo que ya llegó al teléfono, y se avisa ahí.
-- **Dos versiones:** `Assistant:Channel:PersonQuestionsEnabled` se prende un despliegue después. Hasta entonces nadie clasifica como consulta.
-- **Volumen:** un mensaje de cola por pregunta, otro por respuesta y otro por botón, con el cupo de la persona como tope. Nada consulta cada tanto.
-- **Ubicación (H01):** todo es de la organización. Los teléfonos, los vínculos y la aceptación del aviso siguen donde están.
+- **Dos versiones:** `Assistant:Channel:PersonQuestionsEnabled` se prende un despliegue después. Hasta entonces la configuración no muestra la opción y nadie clasifica como consulta, así que una copia vieja nunca recibe un botón que no conoce.
+- **Ubicación (H01):** la organización guarda sus conversaciones. El vínculo, los teléfonos y la aceptación del aviso siguen donde están.
 
-## Las dos piezas nuevas
+## Las piezas nuevas
 
-- **`ILinkedAccountScope`:** entra como la cuenta vinculada después de revalidarla, para escribir. Es la hermana de `RunForLinkedAccountAsync`, que sigue para lo que solo lee: clasificar y controlar la entrega.
-- **`ILinkedPersonAssistant`:** el puerto con el que WhatsApp pregunta, lee la respuesta, acepta el aviso y confirma. Lo implementa el módulo Asistente. Si se retira, no hay consultas y Internos sigue como hoy.
+- **`ILinkedAccountScope`:** entra como la cuenta vinculada después de revalidarla, para escribir. Es la hermana de `RunForLinkedAccountAsync`, que sigue para lo que solo lee.
+- **`ILinkedPersonAssistant`:** el puerto con el que WhatsApp pregunta, lee la respuesta y confirma. Lo implementa el módulo Asistente. Si se retira, Internos sigue como hoy.
+- **El canal en `ExecutionActor`:** se sella en el turno y llega a cada herramienta, que corre en un alcance propio.
 
 ## Qué verificar
 
 - Las [diez preguntas](spec-parte-canales.md#diez-preguntas) dan los mismos datos que en el Inicio, y sin el permiso no dan ninguno.
-- Dos empleados del mismo chat de Internos no ven la respuesta del otro: ni por la API, la búsqueda, los avisos en vivo, la exportación o el modelo.
-- Quitar el permiso, el vínculo o el módulo entre preguntar y mandar deja la respuesta sin salir.
+- Otro empleado no ve nada de lo que mandó el Asistente: ni por la API, la búsqueda, los avisos en vivo, la exportación o el modelo. Con el número también en un celular, no sale ningún dato.
+- Un vínculo de antes no consulta nada hasta que la persona lo permite.
+- Quitar el permiso, la empresa, el vínculo o el módulo entre preguntar y mandar deja la respuesta sin salir.
+- «Norte», «1» y «dale» llegan a su Asistente después de una pregunta suya, y a quien atiende si no.
 - Cada fila de la tabla del botón, con dos copias de la Api y con el mensaje repetido por la cola.
-- Un empleado sin vincular, uno sin permiso y un cliente reciben exactamente lo de hoy.
-- Con el módulo Asistente retirado, WhatsApp compila y contesta. Con WhatsApp retirado, el Asistente también.
+- Un empleado sin permitirlo, uno sin permiso y un cliente reciben exactamente lo de hoy.
+- Con el módulo Asistente retirado, WhatsApp compila y contesta. Con WhatsApp o Integraciones retirados, el Asistente también.

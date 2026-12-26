@@ -12,7 +12,9 @@ La pantalla del catálogo. Agrupada por área, con un renglón por cosa: un ejem
 | Quien configura el Asistente (`assistant.configure`) | además, todo lo de su organización, con el permiso que pide y lo que está apagado |
 | El operador (`platform.assistant.read`) | todo, de los tres accesos, con **lo apagado y por qué** |
 
-**Los motivos que se muestran** salen de lo mismo que decide si anda: «falta probarla con la IA real» (no está en la calificación del modelo en uso), «el módulo no está prendido» y el motivo escrito de cada canal excluido («MCP: es de cada persona»). El operador no entra a ninguna organización: ve lo que existe y lo que se decidió en el código, no quién lo tiene.
+**Los motivos que se muestran** salen de lo mismo que decide si anda: «falta probarla con la IA real» (no está en la calificación del modelo en uso; a la organización se le dice «todavía no»), «el módulo no está prendido» y el motivo escrito de cada canal excluido («MCP: es de cada persona»). Un canal que todavía no salió no figura. El operador no entra a ninguna organización: ve lo que existe y lo que se decidió en el código, no quién lo tiene.
+
+**La misma lista es una consulta,** `assistant_catalog@1`. Con ella el Asistente contesta «¿qué podés hacer?», dice qué permiso falta y distingue lo que todavía no hace («Se hace en Empresas») de lo que no existe. Trae únicamente lo del acceso de quien pregunta.
 
 La lista se arma en el momento con lo que cada área declaró. Los ejemplos también son de cada área. Para arrancar se usan los que ya escribió la coordinación y vio Ezequiel (`.local/coordinacion/planes-2612/catalogo.mjs`). No llama a la IA.
 
@@ -24,16 +26,19 @@ En Configuración › Integraciones, con `integrations.manage`. Hoy la direcció
 
 - **La dirección,** con «Copiar». La da el servidor (`IPublicOrigin`), terminada en `/mcp`.
 - **La configuración lista para pegar,** con la dirección ya puesta, para Claude Code, Claude Desktop, Codex y otros. Sale de las mismas recetas del [manual](../../../../manual/organizacion/conectar-un-cliente-mcp.mdx). Donde va el secreto dice `TU-SECRETO`: el secreto no se guarda ni se vuelve a mostrar.
-- **Qué hace:** cada herramienta con su nombre, si consulta o guarda, el permiso que pide y un ejemplo. Al elegir una credencial marca cuáles ve hoy, con sus roles y sus empresas.
+- **Qué hace:** cada herramienta con su nombre, si consulta o guarda, el permiso que pide y un ejemplo. Al elegir una credencial de la organización marca cuáles ve hoy, con sus roles y sus empresas: la misma cuenta que hace `tools/list`, pero para la credencial elegida y no para quien mira.
+- **Un aviso si conviene separarla:** cuando la misma credencial lee lo que escriben los clientes y también guarda, un texto de ellos podría confundir al programa que la usa. Sugiere una para leer y otra para guardar.
 - **La prueba de conexión,** en los dos momentos en que se puede:
   - **al crear o rotar,** con el secreto a la vista, «Probar la conexión» llama a `/mcp` desde esa pantalla y dice «Anda. Ve 12 herramientas: 9 consultan y 3 guardan», o que no pudo comprobarlo. No se guarda ni se registra nada nuevo;
-  - **después,** muestra el último pedido que llegó con esa credencial, con «Volver a mirar». Es el dato que ya existe (`LastUsedAtUtc`).
+  - **después,** muestra el último pedido que llegó con esa credencial, con «Volver a mirar». El dato ya existe (`LastUsedAtUtc`), pero hoy se anota como mucho una vez por hora: pasa a una por minuto, así sirve para saber si anda.
+
+**Cada herramienta dice qué clase es,** con las marcas de MCP: `readOnlyHint` si consulta y `destructiveHint` si quita o borra. Un programa puede pedirle permiso a su dueño antes de usar una de esas. Los campos con texto que escribió alguien de afuera van marcados.
 
 **Los tableros aprobados** (`V6C-MCP`, 14 parejas) cubren crear, rotar, dar de baja, el detalle con sus comentarios, los avisos y los permisos; la dirección, solo en la entrega del secreto (C04). C08 a C10 prueban conexiones **salientes,** que son otra cosa. **Faltaba dibujar,** y está en `IA-CtxConectar`: la dirección con la credencial ya creada, la configuración para pegar, la lista por credencial y la prueba.
 
 ## Lo que le falta a MCP para guardar
 
-De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y casi todas la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman siete lecturas, con el permiso de su pantalla y para todos los canales:
+De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y casi todas la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman ocho lecturas, con el permiso de su pantalla y para todos los canales:
 
 | Lectura | Le sirve a |
 |---|---|
@@ -44,6 +49,7 @@ De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el id
 | `org_whatsapp_teams@1` | `whatsappteams.assistant.edit` |
 | `org_whatsapp_attention@1` | `whatsappattention.edit` |
 | `org_whatsapp_unanswered_topics@1` | `unansweredtopics.dismiss` |
+| `org_form_documents@1` | no guarda por MCP. Les sirve a las tres acciones de documentos en el chat, y contesta «¿ya leyeron mi documento?» |
 
 De paso, el Asistente encuentra «el catálogo Repuestos» sin adivinar y contesta «¿qué preguntas quedaron sin respuesta?».
 

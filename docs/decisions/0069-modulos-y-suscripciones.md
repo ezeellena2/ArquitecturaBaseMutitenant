@@ -139,3 +139,16 @@ El usuario aprobó [la pantalla combinada](../plans/modulos-y-suscripciones/dise
 La decisión fija el recorrido deseado. KAN-789 debe demostrar fechas individuales, medios admitidos, recuperación, aviso de precio, abandono y cambio de medio. Si falla una condición, la contratación afectada queda bloqueada. Volver a la captura integrada para el alta requiere revisar el diseño y una nueva decisión. Se conservan D1–D7 y las restricciones de Real.
 
 La habilitación comercial y el acceso técnico se evalúan por separado. Una emergencia técnica jamás inicia el borrado. La transición comercial confirma efectos locales y trabajo durable en la misma base según [0081](0081-almacenamiento-hibrido.md) y [0083](0083-transporte-rabbitmq.md). Notificaciones puede incorporar luego los hechos sin duplicar la entrega.
+
+### 2026-12-26 · Primera entrega, WhatsApp y permiso para ver
+
+El usuario aprobó ver y pedir como primera entrega, sin precio ni cobro. No espera la etapa 10. Falta programarlo: el detalle está en la [especificación](../plans/modulos-y-suscripciones/spec.md).
+
+- **D7 suma WhatsApp y el botón.** El Asistente y el WhatsApp del empleado consultan igual. Pedir un módulo se confirma con un botón en la conversación, según la [0068](0068-acciones-del-asistente.md). Por MCP solo se consulta: un pedido compromete a la organización y lo confirma una persona. Contratar, probar, pagar, dar de baja, exportar y administrar siguen en la pantalla.
+- **Dos permisos en lugar de uno.** «Ver módulos» consulta y «Administrar módulos» lo incluye, pide y cancela. De entrada los tiene el Dueño. Así, preguntar hasta cuándo se tiene algo no obliga a poder pedirlo.
+- **Se puede volver a pedir antes de que venza,** para que no haya un corte en el medio.
+- **Se avisa el final:** un correo una semana antes y otro ese día, desde la segunda entrega.
+- **`Approved` se escribe desde la primera entrega** y no recién con el cobro (§8): todas las copias ya lo leen.
+- **Sin recorridos periódicos** (§3 y §5). Conciliar, avisar y borrar se agendan por mensaje cuando nace el hecho, como pide la [0083](0083-transporte-rabbitmq.md). Reemplaza «otro trabajo concilia cada tanto».
+- **Un aviso del proveedor es único por modo, cuenta y evento,** no solo por proveedor y evento: así un aviso de Prueba nunca tapa a uno Real.
+- **No hay reporte de módulos.** Con una fila por módulo, la consulta alcanza.

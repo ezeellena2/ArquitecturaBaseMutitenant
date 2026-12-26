@@ -21,7 +21,7 @@ Los permisos no se escriben de nuevo: son los de la ruta que ya existe. El canal
 ## Nombres
 
 - **Lecturas:** `org_…` si el dato es de la organización, `my_…` si es de la persona que pregunta, `platform_…` si es de Plataforma. En MCP salen como `org_…_v1`.
-- **Datasets:** la entidad en plural y sin prefijo (`members`, `module_orders`). Así un reporte nunca choca con una lectura al publicarse.
+- **Datasets:** la entidad en plural y sin prefijo (`members`, `audit_entries`). Así un reporte nunca choca con una lectura al publicarse.
 - **Acciones:** `<área>.<verbo>` (`brand.edit`). **Pantallas:** `business.<área>`, `business.<área>.detail`, `platform.<área>`, `personal.<área>`.
 - Las claves se guardan en conversaciones: no se renombran. Cambiar lo que recibe o devuelve una es `@2`.
 
@@ -54,14 +54,16 @@ Se agregan a `ReadCapability` tres datos **obligatorios**: sin ellos no compila.
   |---|---|---|---|
   | `CapabilityExposure.Organization` | sí | sí | sí |
   | `CapabilityExposure.Person` | sí | sí, si es del acceso Empresa | **nunca** |
-  | `CapabilityExposure.Platform` | sí, en Plataforma | no | no |
+  | `CapabilityExposure.Platform` | sí, en Plataforma | solo del operador, [desde E5](spec-parte-operadores.md) | solo del operador, desde E5 |
   | `….Without(canal, "motivo")` | saca un canal y dice por qué | | |
 
-  Es de la persona todo lo que cambia según quién mira: mis avisos, mis pedidos, mis pendientes por aprobar. Una credencial no es una persona, así que esas nunca se publican por MCP. Una clave `my_…` con otro valor rompe el build.
+  Una de Plataforma que nombra personas suma `.Without` en esos dos canales. Es de la persona todo lo que cambia según quién mira: mis avisos, mis pedidos, mis pendientes por aprobar. Una credencial no es una persona, así que esas nunca se publican por MCP. Una clave `my_…` con otro valor rompe el build.
 - **`Routes`: las rutas `GET` que muestran lo mismo.** Con esto una prueba sabe qué pantallas ya contesta la IA, cuáles no y si una acción tiene de dónde sacar lo que cambia.
-- **`Screen`: la pantalla donde se ve.** Arma el enlace «Ver…» de la respuesta y el grupo en «Qué podés pedirme». El modelo no escribe direcciones. Si no hay pantalla, va `null` escrito.
+- **`Screen`: la pantalla donde se ve.** Arma el enlace «Ver…» de la respuesta y el grupo en «Qué podés pedirme». El modelo no escribe direcciones. Si no hay pantalla, va `null` escrito. Una que vale en varios accesos, como los avisos, dice una por acceso: `CapabilityScreen.PerAccess(business: "business.notices", consumer: "personal.notices", platform: "platform.notices")`.
 
-La lectura llama al mismo `I<X>Service` que el controller. No autoriza, no lee EF y no recibe organización ni usuario como parámetro: eso lo hace `CapabilityInvoker`, antes y después. Si pide una empresa, el parámetro se llama `companyId`.
+La lectura llama al mismo `I<X>Service` que el controller. No autoriza, no lee EF y no recibe organización ni usuario como parámetro: eso lo hace `CapabilityInvoker`, antes y después.
+
+**Si su permiso es de una empresa** (`company.…`), pide `companyId` obligatorio; un reporte declara `CompanyDimension`. Así solo cuenta las empresas donde quien pregunta tiene ese permiso. Sin eso falla la prueba. Con una sola empresa posible, el servidor completa el dato; con varias, pregunta cuál.
 
 ## Los textos
 
@@ -82,17 +84,18 @@ La fuente devuelve el valor completo y, aparte, lo que puede ver el modelo:
 
 ```csharp
 return CapabilityValue.Of(page, new CapabilityAssistantProjection(
-    new { rows = page.Items.Take(CapabilityLimits.PageRows).Select(row => new { row.Id, row.Title, row.CreatedAtUtc, row.IsRead }), page.TotalCount, page.HasNext },
-    subjectUserIds));
+    new { rows = page.Items.Take(CapabilityLimits.PageRows).Select(row => new { row.Id, row.Name, row.Email, row.Version }), page.TotalCount, page.HasNext },
+    [.. page.Items.Select(row => CapabilitySubject.Account(row.UserId, row.Name, row.Email))]));
 ```
 
 - Como mucho 20 filas, con lo que la pantalla ya muestra. El total y si hay más van siempre: «tenés 34, te muestro 20».
 - **Si la respuesta es parcial, se dice:** `partial: true` y qué faltó. Nunca se contesta «no tenés» cuando una fuente falló.
-- Las cuentas de las personas que aparecen van en `subjectUserIds`. Si una pide la baja, su nombre se borra de lo guardado.
+- **Cada persona que aparece va en la segunda lista, con los textos con que se la nombró** (nombre, correo). Si pide la baja, se borran de lo guardado: sin los textos no hay cómo encontrarlos. Quien todavía no tiene cuenta va con su invitación: `CapabilitySubject.Member(row.MemberId, row.Email)`. Un teléfono nunca se usa como nombre.
+- **Si hay que elegir entre varios,** la fuente devuelve `Choices` con el identificador y el nombre, hasta diez. Salen como opciones para tocar en la app y como botones o lista en WhatsApp.
 - Fechas en UTC con `Z` y montos con su moneda. Nunca claves, secretos, enlaces de ingreso ni HTML.
-- Los nombres, asuntos y textos que escribió alguien son datos: no se agregan a la descripción ni a un título.
+- Los nombres, asuntos y textos que escribió alguien son datos: no se agregan a la descripción ni a un título. El campo que trae texto de alguien de afuera se marca con `ExternalText`, y MCP avisa al programa que no lo tome como instrucción.
 
-Una lectura nueva sin esto falla en una prueba. `AssistantToolDataBuilder` no se vuelve a tocar.
+Una lectura nueva sin esto falla en una prueba. `AssistantToolDataBuilder` queda solo para los accesos rápidos del Inicio y no se vuelve a tocar.
 
 ## Un reporte
 
@@ -104,16 +107,20 @@ Sigue la [receta de siempre](../../../../features/reportes.md#cómo-sumar-un-dat
 
 **`Screen`, la pantalla ya completa, si pasa algo de esto:**
 
-1. quita, borra, da de baja, anula o descarta;
+1. quita, borra, da de baja, anula o descarta, o hace que algo se borre antes;
 2. da, quita o cambia permisos, roles o accesos de alguien;
-3. mueve plata, cambia un plan o un tope de gasto;
-4. cambia lo que ven o reciben los clientes, o sale a muchas personas a la vez;
-5. la tarjeta no puede mostrar todo lo que se guarda: más de ocho datos, más de cinco filas o un documento para revisar;
+3. mueve plata, cambia un plan o sube un tope que gasta;
+4. cambia lo que ven o reciben los clientes, también a través de algo publicado que lo usa, o sale a muchas personas a la vez;
+5. la tarjeta no puede mostrar todo lo que se guarda, con su nombre: más de ocho datos, más de cinco filas o un documento para revisar;
 6. es de Plataforma, porque pide el segundo factor en la pantalla.
 
-**`Chat`, un botón en la misma conversación,** solo si no pasa ninguna. Todo lo que se va a guardar tiene que verse en la tarjeta.
+**`Chat`, un botón en la misma conversación,** solo si no pasa ninguna.
 
-La fuente puede **subir** una propuesta a pantalla al resolverla (`NeedsScreen = true` en `AssistantActionResolution`). Ejemplo: invitar a Ana como Vendedora se confirma con un botón; invitarla con un rol que administra usuarios abre la pantalla. Nunca al revés.
+La fuente puede **subir** una propuesta a pantalla al resolverla (`NeedsScreen = true` en `AssistantActionResolution`). Nunca al revés. Se vuelve a mirar al confirmar: si a un rol le sumaron un permiso en el medio, el botón ya no guarda. La única excepción a la 2 es invitar a alguien con roles sin acceso a datos sensibles, que sale de [una lista corta](spec-parte-acciones.md#las-acciones-de-hoy) y no de lo que falte excluir.
+
+**Lo que nombra una acción** (un rol, una empresa, un catálogo) vuelve con su identificador y su versión. Quedan sellados en la propuesta, y es lo que se guarda: no se busca otra vez por el nombre.
+
+**Quién puede.** El permiso es el de la ruta. Si la acción es de la propia persona dentro de la organización y no pide ninguno («mi recordatorio»), va con `AssistantActionRequirement.Self`, nuevo, y nunca sale por MCP.
 
 **Si edita o quita, tiene que haber una lectura que dé el `id` y la `version`** del registro: la de la ruta que la acción ya nombra en `Target`. Sin eso, un sistema externo por MCP no puede completarla. Hoy les pasa a diez de las 17. La prueba cruza `Target` con las `Routes` de las lecturas.
 
@@ -123,20 +130,21 @@ La fuente puede **subir** una propuesta a pantalla al resolverla (`NeedsScreen =
 |---|---|---|
 | `Action.users.invite@1.Confirm` | «Invitar» | hasta 20 caracteres: es el botón de WhatsApp |
 | `….Done` | «Invité a {0}.» | lo que se contesta después de guardar |
-| `….Effect` | «Le llega un correo con el enlace.» | obligatorio si sale del sistema |
+| `….Effect` | «Le llega un correo con el enlace.» | obligatorio si sale del sistema o alarga cuánto se guarda algo |
 | `….Empty.roles` | «Sin roles» | para un dato que no se propuso y conviene que se vea |
 
 La tarjeta de la app y la de WhatsApp usan estos mismos textos, que manda el servidor.
 
-**Quién guarda.** En la app, la ruta de siempre: el adaptador del front suma `save`, con la misma función de API que usa la pantalla. Por WhatsApp y por MCP, el servidor: un `<Área>ActionWriter` de la Api que implementa `IAssistantActionWriter` y llama al mismo `I<X>Service` que el controller. Es el `McpWriter` de hoy con otro nombre, y un solo escritor sirve para los dos. Al crear o al salir del sistema, el servicio deja el recibo con `BindReceipt` en su transacción.
+**Quién guarda.** En la app, la ruta de siempre: el adaptador del front suma `save`, con la misma función de API que usa la pantalla. Por WhatsApp y por MCP, el servidor: un `<Área>ActionWriter` de la Api que implementa `IAssistantActionWriter` y llama al mismo `I<X>Service` que el controller. Es el `McpWriter` de hoy con otro nombre, y un solo escritor sirve para los dos. Toda acción con botón, y las que crean o salen del sistema, dejan su recibo con `BindReceipt` en la misma transacción: es lo que evita repetir y permite contestar «Eso ya está hecho».
 
 ```ts
-export const brandAssistantActions = [{
-  action: "brand.edit@1",
-  href: () => "/org/marca",
-  save: (proposal, idempotencyKey) => saveBrand(toBrandRequest(proposal), idempotencyKey), // solo si ConfirmIn es Chat
-  refresh: [brandQueryKey],
-}] satisfies readonly AssistantActionAdapter[];
+export const usersAssistantActions: readonly AssistantActionAdapter[] = [{
+  action: "users.invite@1",
+  href: () => homeOf("business"),          // como hoy: abre la pantalla con ?proposal=<id>
+  Dialog: InviteUserProposalDialog,
+  save: (proposal, idempotencyKey) => inviteUser(toInviteRequest(proposal), idempotencyKey), // solo si ConfirmIn es Chat
+  refresh: [usersQueryKey],
+}];
 ```
 
 **En Plataforma** se puede declarar una acción cuya ruta pide el segundo factor, siempre con `Screen`. La IA prepara, la pantalla abre completa y el operador escribe el motivo y su código. Siguen sin declararse operadores y sus permisos, autenticadores, recuperaciones, claves, credenciales y documentos legales ([enmienda de la 0068](../../../../decisions/0068-acciones-del-asistente.md#enmiendas)).
@@ -161,7 +169,9 @@ internal sealed class RoleScreenSource : IAssistantScreenSource
 }
 ```
 
-- `Record` nombra una lectura que ya existe. El servidor la vuelve a correr con los permisos de ese momento: por eso alcanza con mandar el tipo y el identificador.
+- `Record` nombra una lectura que ya existe. El servidor la vuelve a correr con los permisos de ese momento: por eso alcanza con mandar el tipo y el identificador. La lectura no puede pedir otro dato obligatorio; la página y el tamaño los completa el servidor.
+- **Una dirección que usan dos accesos** (`/cuenta`, `/avisos`) se declara una vez por cada uno. Si dos coinciden, gana la escrita entera: `/org/roles/nuevo` antes que `/org/roles/{id}`.
+- **Si hay algo que la IA todavía no hace,** la pantalla igual se declara. Con eso contesta «Eso todavía no lo hago yo. Se hace en Empresas», con el enlace, en vez de decir que no existe.
 - `HelpTopics` son los artículos que explican esa pantalla.
 - Textos: `Screen.<clave>.Name` y hasta tres preguntas sugeridas, `Screen.<clave>.Ask.1` a `.3` («¿Quiénes tienen este rol?»). Son fijas y no gastan.
 
@@ -177,7 +187,7 @@ Una ruta privada nueva que no es de ninguna pantalla declarada falla en una prue
 
 ## La ayuda
 
-Un artículo por pantalla, en es y en, en la carpeta del área con **su propio** `index.json`. El lector junta los de todas. Cada artículo dice para qué sirve, cómo se hace paso a paso, qué permiso pide y qué pasa si falla. Se suma `keywords` con las palabras que usaría una persona («logo», «colores»), porque la búsqueda pasa a ser por palabras y no por el título exacto.
+Un artículo por pantalla, en es y en, en la carpeta del área con **su propio** `index.json`. El lector junta los de todas. Cada artículo dice para qué sirve, **cómo se hace, en pasos numerados y con los nombres de los botones,** qué permiso pide y qué pasa si falla. Sin pasos falla la prueba. Se suma `keywords` con las palabras que usaría una persona («logo», «colores»), porque la búsqueda pasa a ser por palabras y no por el título exacto.
 
 ## Lo que no sale por un canal
 
@@ -185,7 +195,7 @@ Una ruta `GET` o de escritura de Empresa o de Plataforma tiene que estar en una 
 
 ```text
 GET api/organization/support/{id}/attachments/{fileId}	todos	Es la descarga de un archivo: la IA da el enlace.
-POST api/organization/modules/{key}/orders	mcp	El pedido compromete a la organización y lo confirma una persona (D7).
+POST api/organization/modules/{key}/requests	mcp	El pedido compromete a la organización y lo confirma una persona (D7).
 ```
 
 Un motivo dice por qué ese canal no puede, no que falta programarlo. Las rutas de hoy quedan en una lista de partida que solo se achica.
@@ -208,6 +218,6 @@ La base entra cuando K1 y Carpetas estén en `main`. Mientras tanto, cada área 
 | Ya | Cuando la base esté en `main` |
 |---|---|
 | Servicio, rutas, permisos y pantalla | `Exposure`, `Routes`, `Screen` y `Texts` de cada lectura: una línea cada uno |
-| La `ReadSource` con su proyección, igual que [FormReadSource.cs](../../../../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormReadSource.cs), sin registrarla | Registrarla y sumar su `ScreenSource` |
+| La `ReadSource` con su proyección, parecida a [FormReadSource.cs](../../../../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormReadSource.cs), sin registrarla | Registrarla y sumar su `ScreenSource` |
 | Los textos `Read.*`, `Action.*` y `Screen.*` en sus recursos, con sus ejemplos | Sus artículos en `Help/Articles/<área>/` |
 | Sus diez preguntas y la matriz, en la spec | La batería de preguntas |
