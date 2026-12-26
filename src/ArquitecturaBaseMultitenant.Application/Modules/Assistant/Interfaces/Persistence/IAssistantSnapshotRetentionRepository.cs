@@ -3,6 +3,9 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 
+/// <summary>
+/// Las respuestas guardadas para repetir un pedido al Asistente: cuáles vencieron, vaciarlas y quitar las de una cuenta que se borra.
+/// </summary>
 public interface IAssistantSnapshotRetentionRepository
 {
     Task<IReadOnlyList<AssistantSnapshotRetentionCandidate>> ListExpiredAsync(DateTime nowUtc, int limit, CancellationToken ct,

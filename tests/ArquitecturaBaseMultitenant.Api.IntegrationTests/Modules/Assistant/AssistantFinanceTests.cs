@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -8,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -296,6 +299,106 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         var technical = await db.Set<AssistantFinancialCall>().AsNoTracking().SingleAsync(row => row.OperationId == operation.Id, Ct);
         Assert.True(technical.IsEstimated); Assert.Equal(.011264m, technical.Cost.Amount);
         Assert.Equal(1, (await db.Set<AssistantPlatformKeyDailyQuota>().SingleAsync(row => row.UserId == binding.UserId, Ct)).ConsumedQueries);
+    }
+
+    /// <summary>
+    /// Quien usó el Asistente por años tiene miles de consultas cerradas. Su baja las desvincula juntas, como lo haría el dominio con cada
+    /// una, y sin una sola consulta de más: de a una, no entraría en el plazo del aviso y no se borraría nunca. La que quedó abierta se cierra
+    /// antes, y la fila técnica de cada una se borra. Lo de otra persona y lo de otra organización no se toca.
+    /// </summary>
+    [Theory]
+    [InlineData(Access.Business)]
+    [InlineData(Access.Consumer)]
+    public async Task Deleting_an_account_unlinks_its_closed_operations_as_the_domain_does_however_many_there_are(Access access)
+    {
+        var sql = new QueryCounter();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sql))));
+        var few = await OwnerAsync();
+        var many = await OwnerAsync();
+        AssistantFinancialBinding[] others = [access == Access.Business ? many with { UserId = few.UserId } : await PersonalAsync(),
+            new(many.UserId, Access.Business, (await BusinessAsync()).ScopeTenantId)];
+        Guid?[] scopes = [few.ScopeTenantId, many.ScopeTenantId, .. others.Select(other => other.ScopeTenantId)];
+        await UseAsync(few, closed: 1);
+        await UseAsync(many, closed: 6);
+        foreach (var other in others) await AdmitAndCompleteAsync(factory, other);
+        Guid[] kept = [.. await Task.WhenAll(others.Select(AddWorkAsync))];
+        Guid[] works = [await AddWorkAsync(few), await AddWorkAsync(many), await AddWorkAsync(many), .. kept];
+        var before = await OperationsAsync(row => scopes.Contains(row.ScopeTenantId));
+
+        Assert.Equal(await DeleteAsync(few), await DeleteAsync(many));
+
+        Guid[] ids = [.. before.Keys];
+        var after = await OperationsAsync(row => ids.Contains(row.Id));
+        var identity = Assert.Single(after.Where(row => IsOf(many, before[row.Key])).Select(row => row.Value.UserId).Distinct());
+        Assert.NotEqual(many.UserId, identity);
+        Assert.Equal(8, before.Values.Count(row => IsOf(many, row)));
+        foreach (var (id, operation) in before.Where(row => !IsOf(few, row.Value)))
+        {
+            if (IsOf(many, operation))
+            {
+                operation.Complete(after[id].CompletedAtUtc!.Value);
+                operation.MarkContentDeleted();
+                operation.Anonymize(identity!.Value);
+            }
+
+            Assert.Equal(JsonSerializer.Serialize(operation), JsonSerializer.Serialize(after[id]));
+        }
+
+        using var read = factory.Services.CreateScope();
+        Assert.Equal(kept.Order(), (await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantTurnWork>().AsNoTracking()
+            .Where(row => works.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(Ct)).Order());
+
+        Task<AssistantFinancialBinding> OwnerAsync() => access == Access.Business ? BusinessAsync() : PersonalAsync();
+
+        async Task<Guid> AddWorkAsync(AssistantFinancialBinding owner)
+        {
+            var work = AssistantTurnWork.Create(Guid.CreateVersion7(), owner.UserId!.Value, owner.Access, owner.ScopeTenantId,
+                owner.Access == Access.Business ? TenantKind.Business : TenantKind.Personal, "es-AR", "UTC", null, Guid.CreateVersion7(), "fixture-haiku",
+                "medium", AssistantKeyFunding.PlatformKey, NowUtc, NowUtc.AddMinutes(5));
+            Assert.True((await WriteAsync(factory, owner, services =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().Add(work);
+                return Task.FromResult(Result.Success());
+            })).IsSuccess);
+            return work.Id;
+        }
+
+        // Con su consulta cortada a mitad de camino y una reserva que no llegó a usarse.
+        async Task UseAsync(AssistantFinancialBinding owner, int closed)
+        {
+            for (var query = 0; query < closed; query++) await AdmitAndCompleteAsync(factory, owner);
+            var released = (await ReserveAsync(factory, owner, Guid.CreateVersion7())).Value;
+            Assert.True((await CompleteAsync(factory, owner, released.Id, invoke: false)).IsSuccess);
+            var open = (await ReserveAsync(factory, owner, Guid.CreateVersion7())).Value;
+            Assert.True((await WriteAsync(factory, owner, async services =>
+                await Writer(services).BeginCallAsync(owner, open.Id, 1, false, Ct) is { IsFailure: true } refused ? refused.Error : Result.Success())).IsSuccess);
+        }
+
+        async Task<int> DeleteAsync(AssistantFinancialBinding owner)
+        {
+            var commands = 0;
+            Assert.True((await WriteAsync(host, owner, async services =>
+            {
+                var participant = Assert.Single(services.GetServices<IAccountDeletionParticipant>().OfType<AssistantAccountDeletionParticipant>());
+                sql.Target = services.GetRequiredService<ApplicationDbContext>();
+                sql.Reset();
+                await participant.ExecuteAsync(new AccountDeletionContext(owner.UserId!.Value, NowUtc, owner.ScopeTenantId), Ct);
+                commands = sql.Commands;
+                return Result.Success();
+            })).IsSuccess);
+            return commands;
+        }
+
+        async Task<Dictionary<Guid, AssistantFinancialOperation>> OperationsAsync(Expression<Func<AssistantFinancialOperation, bool>> which)
+        {
+            using var scope = factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantFinancialOperation>().AsNoTracking()
+                .Where(which).ToDictionaryAsync(row => row.Id, Ct);
+        }
+
+        static bool IsOf(AssistantFinancialBinding owner, AssistantFinancialOperation operation) =>
+            operation.UserId == owner.UserId && operation.ScopeTenantId == owner.ScopeTenantId;
     }
 
     private async Task<AssistantFinancialBinding> PersonalAsync()
