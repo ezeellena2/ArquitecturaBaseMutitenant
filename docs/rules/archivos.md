@@ -35,6 +35,7 @@
 | Excepción | Dónde | Motivo |
 |---|---|---|
 | `StorageKey` fuera de `Domain/Files/` | los adjuntos del Asistente (`AssistantAttachmentBase` y sus limpiezas) | anteriores a la pieza común; los declara `StoredFileArchitectureTests` hasta que pasen a ella |
+| Bytes en una tabla y no en `StoredFiles` | el logo de la página pública (`PublicPage.LogoBytes`, hasta 512 KB) | es público, chico y se guarda con la página |
 
 ## Copiá de
 - `Domain/Files/StoredFile.cs`: la entidad y su par de Plataforma.

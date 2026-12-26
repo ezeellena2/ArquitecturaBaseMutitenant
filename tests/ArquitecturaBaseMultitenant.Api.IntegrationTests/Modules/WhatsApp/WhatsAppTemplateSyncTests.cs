@@ -602,14 +602,15 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// Se desconecta el número mientras Meta contesta su pedido. Lo que Meta confirmó queda guardado igual. Lo que no contestó sigue
-    /// pendiente por el otro número de la cuenta, con su propio aviso, y nada queda en revisión.
+    /// El número se desconecta, o pasa a pedir reconexión, mientras Meta contesta su pedido. Lo que Meta confirmó queda guardado igual. Lo
+    /// que no contestó sigue pendiente por el otro número de la cuenta, con su propio aviso, y nada queda en revisión.
     /// </summary>
     [Theory]
     [InlineData("created")]
+    [InlineData("created_by_one_that_reconnects")]
     [InlineData("deleted")]
     [InlineData("unanswered")]
-    public async Task A_number_disconnected_while_meta_answers_never_leaves_its_template_in_review(string answer)
+    public async Task A_number_that_leaves_while_meta_answers_never_leaves_its_template_in_review(string answer)
     {
         var templates = new FakeTemplates();
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
@@ -632,21 +633,93 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         }
 
         if (answer == "created") templates.AfterCreate = _ => DisconnectNumberAsync(owner, leaving);
+        else if (answer != "unanswered") templates.AfterCreate = _ => SetStatusAsync(host, leaving.Id, WhatsAppNumberStatus.ReconnectRequired);
         else templates.BeforeCreate = async _ =>
         {
             await DisconnectNumberAsync(owner, leaving);
             templates.CreateFailures[waba] = WhatsAppErrors.NumberMetaRejected("timeout");
         };
-        using (var created = await CreateTemplateAsync(owner, "Turno")) Assert.Equal(answer == "created", created.IsSuccessStatusCode);
+        using (var created = await CreateTemplateAsync(owner, "Turno")) Assert.Equal(answer != "unanswered", created.IsSuccessStatusCode);
 
         var state = Assert.Single(await StatesAsync(host, waba));
         Assert.Equal((staying.Id, null), (state.SourceChannelId, state.ReviewReason));
-        if (answer == "created") Assert.Equal((null, "1", false), (state.OperationId, state.MetaTemplateId, state.IsUnowned));
+        if (answer != "unanswered") Assert.Equal((null, "1", false), (state.OperationId, state.MetaTemplateId, state.IsUnowned));
         else
         {
             var id = Assert.IsType<Guid>(state.OperationId);
             Assert.Contains(await ScheduledAsync(tenantId, id), notice => notice.ChannelIds.Contains(staying.Id));
         }
+    }
+
+    /// <summary>
+    /// Antes de volver a pedir un alta se compara con lo que hay en Meta. Si en ese rato el número pasa a pedir reconexión, todavía no salió
+    /// nada: la retoma enseguida el otro número de la cuenta.
+    /// </summary>
+    [Fact]
+    public async Task A_number_that_stops_working_before_asking_hands_its_template_over()
+    {
+        var templates = new FakeTemplates();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var waba = "waba-hands-" + WhatsAppAttentionJourney.NewNumberId();
+        var leaving = await ConnectNumberAsync(owner, waba);
+        var staying = await ConnectNumberAsync(owner, waba);
+        templates.CreateFailures[waba] = WhatsAppErrors.NumberMetaRejected("timeout");
+        using (var pending = await CreateTemplateAsync(owner, "Turno")) Assert.False(pending.IsSuccessStatusCode);
+        templates.CreateFailures.Clear();
+        templates.DuringList = _ => SetStatusAsync(host, leaving.Id, WhatsAppNumberStatus.ReconnectRequired);
+        var id = Assert.IsType<Guid>(Assert.Single(await StatesAsync(host, waba)).OperationId);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var accounts = await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListTemplateAccountsAsync(false, Ct);
+            Assert.True((await scope.ServiceProvider.GetRequiredService<WhatsAppTemplateIssuer>()
+                .ExecuteAsync(accounts.Single(account => account.ChannelId == leaving.Id), id, true, Ct)).IsSuccess);
+        }
+
+        Assert.Empty(templates.Created);
+        var state = Assert.Single(await StatesAsync(host, waba));
+        Assert.Equal((staying.Id, id, null, null), (state.SourceChannelId, state.OperationId, state.ReviewReason, state.StartedAtUtc));
+        Assert.Contains(await ScheduledAsync(tenantId, id), notice => notice.ChannelIds.Contains(staying.Id));
+    }
+
+    /// <summary>
+    /// La falla de un número llega tarde, cuando otro de la cuenta ya la retomó: no le suelta la reserva, que es lo que evita pedirla dos
+    /// veces a Meta.
+    /// </summary>
+    [Fact]
+    public async Task A_late_failure_does_not_release_the_number_that_took_the_template()
+    {
+        var templates = new FakeTemplates();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var waba = "waba-late-" + WhatsAppAttentionJourney.NewNumberId();
+        var first = await ConnectNumberAsync(owner, waba);
+        var second = await ConnectNumberAsync(owner, waba);
+        templates.CreateFailures[waba] = WhatsAppErrors.NumberMetaRejected("timeout");
+        using (var pending = await CreateTemplateAsync(owner, "Turno")) Assert.False(pending.IsSuccessStatusCode);
+        var id = Assert.IsType<Guid>(Assert.Single(await StatesAsync(host, waba)).OperationId);
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var numbers = await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListAccountNumbersAsync(waba, Ct);
+        var operations = scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateOperationService>();
+        var (late, current) = (numbers.Single(row => row.ChannelId == first.Id), numbers.Single(row => row.ChannelId == second.Id));
+        Assert.NotNull((await operations.BeginAsync(late, id, Ct)).Value);
+        // Pasó el plazo de su reserva y la tomó el otro.
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, await db.Set<WhatsAppTemplateState>().Where(row => row.WabaId == waba).ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.StartedAtUtc, TimeProvider.System.GetUtcNow().UtcDateTime.AddMinutes(-10)), Ct));
+        db.ChangeTracker.Clear();
+        Assert.NotNull((await operations.BeginAsync(current, id, Ct)).Value);
+
+        Assert.True((await operations.FinishAsync(late, id, null, null, true, Ct)).IsSuccess);
+
+        var state = Assert.Single(await StatesAsync(host, waba));
+        Assert.Equal((second.Id, id), (state.SourceChannelId, state.OperationId));
+        Assert.NotNull(state.StartedAtUtc);
     }
 
     /// <summary>

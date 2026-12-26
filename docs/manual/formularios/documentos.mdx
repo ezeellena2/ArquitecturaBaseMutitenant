@@ -4,6 +4,7 @@ sidebarTitle: "Documentos recibidos"
 description: "Compará lo que leyó la IA con el original y convertilo en una respuesta, sin cargas repetidas."
 orden: 6
 icon: "scan-text"
+keywords: ["foto de un remito", "leer un PDF", "planilla de pedidos", "cargar un Excel"]
 ---
 
 Cuando alguien manda por WhatsApp una foto, un PDF, un Word o un Excel, la IA puede reconocer qué formulario corresponde, leer sus datos y proponer la respuesta prellenada. Una persona la revisa y la pasa al formulario, salvo que el formulario permita cargarla sola.
@@ -57,12 +58,14 @@ La respuesta se guarda a nombre de quien mandó el documento, con el original ad
   <Accordion title="Los plazos">
     Una propuesta vencida figura como **Venció**. El plazo para conservar el original cuenta desde el vencimiento de la propuesta o desde el descarte manual. Mientras dure ese plazo, podés elegir **Volver a abrir** en la bandeja. Si quien la mandó vuelve a mandar el archivo, ya no se le pide por WhatsApp que complete la propuesta vencida.
 
-    También podés pedírselo al Asistente. En la tarjeta **Volver a abrir un documento**, comprobá que sea el documento correcto antes de confirmar. Cuando veas **Documento reabierto**, podés revisarlo de nuevo. La reapertura no repite la lectura con IA ni crea una respuesta.
+    Volver a abrirlo no repite la lectura con IA ni crea una respuesta.
 
     Al terminar la conservación, el documento deja de aparecer y ya no se puede descargar ni reabrir, aunque la limpieza siga pendiente. Si más adelante llega otra vez el mismo archivo, entra como un documento nuevo. Consultá los plazos en [Configuración de Formularios](/manual/formularios/configuracion).
   </Accordion>
   <Accordion title="Planillas de Excel">
-    Cada planilla admite hasta 50 operaciones. El total declarado por una tabla de Excel queda fuera del conteo, incluso si hay una nota numérica al costado. Si otra tabla tiene una operación en esa misma fila, podés usarla al elegir la columna de esa tabla.
+    De una planilla se leen hasta 50 filas. Si tiene más, no se lee ninguna y hay que partirla. De las filas leídas, solo unas pocas siguen solas, sea que se carguen o que se le ofrezcan por WhatsApp a quien la mandó: las que dice **Formularios por planilla** en [Configuración](/manual/formularios/configuracion), que son 3 si nadie lo cambió. Las demás quedan en **Propuesto** para que las revises.
+
+    El total declarado por una tabla de Excel queda fuera del conteo, incluso si hay una nota numérica al costado. Si otra tabla tiene una operación en esa misma fila, podés usarla al elegir la columna de esa tabla.
 
     Una suma manual de varios importes de la misma columna queda **Para revisar**, incluso si está redondeada. Se usa el valor guardado en el archivo. Una operación llamada «Total» se conserva.
   </Accordion>

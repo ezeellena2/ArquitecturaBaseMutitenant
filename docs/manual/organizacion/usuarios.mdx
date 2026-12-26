@@ -4,6 +4,7 @@ sidebarTitle: "Usuarios"
 description: "Invitá a una persona, seguí su invitación y cambiale los roles, las empresas o el estado."
 orden: 1
 icon: "users"
+keywords: ["invitar", "sumar un empleado", "se fue un empleado", "sacarle el acceso", "agregar una persona"]
 ---
 
 **Usuarios** lista a todas las personas de la organización y a las invitadas. Desde ahí invitás, cambiás roles y empresas, das de baja o quitás a alguien.
@@ -14,19 +15,8 @@ icon: "users"
 
 Buscá por nombre o correo. En el celular, abrí **Filtrar usuarios** para elegir el estado y el orden. Con permiso para ver empresas, también podés elegir una o buscar personas sin empresa.
 
-Si dos personas tienen el mismo nombre en la página actual, fijate en el correo junto al nombre o, si falta, en el teléfono. Comprobá ese dato en **⋮** antes de elegir **Reactivar**, que se aplica en el momento. Si elegís **Quitar de la organización**, volvé a verificarlo en la confirmación. Ante la duda, cancelá.
-
-<Frame caption="Los dos Alex Paz pertenecen a la misma empresa. El correo permite distinguirlos.">
+<Frame caption="La lista de usuarios. Si dos personas se llaman igual, el correo las distingue.">
   <img src="/manual/organizacion/img/usuarios.jpg" alt="Dos filas de Alex Paz con los correos alex.sur@example.test y alex.norte@example.test. El punto verde indica que ambos están activos." />
-</Frame>
-
-## Consultar o editar
-
-- **Para consultar**, tocá el nombre, el avatar o, si falta el nombre, el correo o el teléfono. Se abre **Detalle del usuario** sobre la lista. Cada vez que lo abrís, se vuelven a consultar el contacto, los roles y las empresas. Si al consultar ya no tenés permiso para ver usuarios, el detalle se cierra. En el celular aparece desde abajo. Tocá **Cerrar** para volver a la misma fila.
-- **Para editar**, abrí **⋮** en la fila de la persona. Elegí **Editar acceso**, **Administrar roles** o **Administrar empresas**. La ficha se abre en la sección elegida. **Ver detalle** abre la misma consulta breve que el nombre.
-
-<Frame caption="Antes de cambiar el acceso, comprobá el correo en el título del menú.">
-  <img src="/manual/organizacion/img/usuarios-acciones-movil.jpg" alt="Menú de Alex Paz con alex.norte@example.test y las opciones para consultar el detalle o cambiar el acceso, los roles y las empresas." />
 </Frame>
 
 ## Antes de empezar
@@ -51,6 +41,17 @@ Si dos personas tienen el mismo nombre en la página actual, fijate en el correo
     En **⋮** de la fila, elegí **Editar acceso** para cambiar el estado o **Administrar roles** para cambiar los roles de la organización. Si hay pestañas, estos cambios se hacen en **Acceso**. Confirmá con **Guardar cambios**. Con **Volver a Usuarios** recuperás la búsqueda, los filtros y el orden.
   </Step>
 </Steps>
+
+## Consultar o editar
+
+- **Para consultar**, tocá el nombre, el avatar o, si falta el nombre, el correo o el teléfono. Se abre **Detalle del usuario** sobre la lista. Cada vez que lo abrís, se vuelven a consultar el contacto, los roles y las empresas. Si al consultar ya no tenés permiso para ver usuarios, el detalle se cierra. En el celular aparece desde abajo. Tocá **Cerrar** para volver a la misma fila.
+- **Para editar**, abrí **⋮** en la fila de la persona. Elegí **Editar acceso**, **Administrar roles** o **Administrar empresas**. La ficha se abre en la sección elegida. **Ver detalle** abre la misma consulta breve que el nombre.
+
+Si dos personas tienen el mismo nombre en la página actual, fijate en el correo junto al nombre o, si falta, en el teléfono. Comprobá ese dato en **⋮** antes de elegir **Reactivar**, que se aplica en el momento. Si elegís **Quitar de la organización**, volvé a verificarlo en la confirmación. Ante la duda, cancelá.
+
+<Frame caption="Antes de cambiar el acceso, comprobá el correo en el título del menú.">
+  <img src="/manual/organizacion/img/usuarios-acciones-movil.jpg" alt="Menú de Alex Paz con alex.norte@example.test y las opciones para consultar el detalle o cambiar el acceso, los roles y las empresas." />
+</Frame>
 
 ## Cambiar el acceso a una empresa
 
@@ -86,16 +87,6 @@ Si la entrega figura **Sin confirmar** en el detalle, al volver a la lista tambi
 - **Quitar de la organización** lo saca y le quita los roles. Su cuenta y su perfil personal siguen funcionando.
 - **Revocar invitación** hace que el enlace deje de funcionar y saca a la persona de la lista, con los roles y las empresas que le habías ofrecido. Podés volver a invitarla cuando quieras.
 
-## Si llegaste desde una propuesta del Asistente
-
-Cuando abrís una [propuesta del Asistente](/manual/asistente/acciones) para invitar, cambiar roles o quitar a alguien, la pantalla trae los datos preparados y dice **Propuesta del asistente**. **Volver al Asistente** te lleva de nuevo a la conversación. En la ficha, mientras no guardes, primero te pregunta **¿Salir sin guardar?**. Al entrar desde **Usuarios**, ese enlace no aparece.
-
-Antes de quitar a alguien, la confirmación muestra la organización y la persona, y un aviso con lo que va a perder. Es igual si lo pedís desde la lista, desde la ficha o desde una propuesta.
-
-<Frame caption="Comprobá la persona y leé el aviso antes de confirmar.">
-  <img src="/manual/organizacion/img/usuarios-propuesta.jpg" alt="Confirmación para quitar a una persona abierta desde una propuesta, con la organización, la persona, el aviso y el enlace Volver al Asistente." />
-</Frame>
-
 ## Comportamientos no obvios
 
 <AccordionGroup>
@@ -116,6 +107,16 @@ Antes de quitar a alguien, la confirmación muestra la organización y la person
   </Accordion>
   <Accordion title="Hay un tope de invitaciones por correo">
     Hay un límite diario por persona que invita y por organización. Al llegar, no se manda ni se guarda nada.
+  </Accordion>
+  <Accordion title="Antes de quitar a alguien">
+    La confirmación muestra la organización y la persona, y un aviso con lo que va a perder. Es igual desde la lista y desde la ficha.
+  </Accordion>
+  <Accordion title="Si llegaste desde una propuesta del Asistente">
+    Todavía no está prendido: ver [Propuestas y cambios](/manual/asistente/acciones). Cuando lo esté, la pantalla trae los datos preparados y dice **Propuesta del asistente**. **Volver al Asistente** te lleva de nuevo a la conversación; si no guardaste, antes te pregunta **¿Salir sin guardar?**.
+
+    <Frame caption="Comprobá la persona y leé el aviso antes de confirmar.">
+      <img src="/manual/organizacion/img/usuarios-propuesta.jpg" alt="Confirmación para quitar a una persona abierta desde una propuesta, con la organización, la persona, el aviso y el enlace Volver al Asistente." />
+    </Frame>
   </Accordion>
   <Accordion title="Las invitaciones por WhatsApp">
     Con el módulo WhatsApp prendido, también se invita por teléfono. Desde **⋮** junto a **Invitar usuario**, elegí [Cargar teléfonos](/manual/whatsapp/cargar-telefonos).

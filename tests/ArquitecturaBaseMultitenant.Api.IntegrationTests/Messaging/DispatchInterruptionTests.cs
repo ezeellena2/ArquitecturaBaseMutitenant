@@ -22,6 +22,8 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
     [InlineData("forms.prepare-published-document-rereads", false)]
     [InlineData("forms.auto-load-document", false)]
     [InlineData("whatsapp.resend-lost-flow-reply", false)]
+    [InlineData("whatsapp.check-waiting-notices", false)]
+    [InlineData("whatsapp.recheck-waiting-notices", false)]
     [InlineData("forms.read-document", true)]
     [InlineData("forms.extract-document", true)]
     [InlineData("assistant.transcribe-audio", true)]

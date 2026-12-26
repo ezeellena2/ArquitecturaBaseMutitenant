@@ -2,18 +2,28 @@
 
 Plantilla multitenant **B2B + B2C**: una persona tiene una sola cuenta con dos accesos que no se mezclan, **como persona** y **como empresa**, y cada organización puede tener su página pública en un subdominio. Trae los accesos y la mecánica; no trae módulos de negocio. Usa .NET 10, Aspire 13.6 y PostgreSQL. El front vive en `../ArquitecturaBaseMutitenantFront`.
 
-## Documentación
+Trae cuatro módulos que se pueden sacar: WhatsApp, Asistente, Formularios e Integraciones.
 
-- [`AGENTS.md`](AGENTS.md): índice de reglas y del arnés.
-- [`docs/architecture/backend.md`](docs/architecture/backend.md): capas, patrones y carpetas.
-- [`docs/guides/leer-backend.md`](docs/guides/leer-backend.md): cómo seguir un recorrido del controller a las reglas y la base.
-- [`docs/architecture/multitenancy.md`](docs/architecture/multitenancy.md): organizaciones, empresas y aislamiento.
-- [`docs/architecture/arbol.md`](docs/architecture/arbol.md): estructura objetivo, archivo por archivo.
-- [`docs/rules/README.md`](docs/rules/README.md): fichas de reglas.
-- [`docs/decisions/README.md`](docs/decisions/README.md): decisiones.
-- [`docs/plans/plan-de-desarrollo.md`](docs/plans/plan-de-desarrollo.md): plan de desarrollo por etapas.
-- [`docs/despliegue/`](docs/despliegue/README.md): configuración, secretos y despliegue.
+## Empezá por acá
 
-## Levantar, probar y desplegar
+| Quiero… | Abrí |
+|---|---|
+| levantarlo en mi máquina | [Levantar en local](docs/despliegue/levantar-en-local.md) |
+| entender cómo viaja un pedido | [Desarrollo](docs/architecture/README.md) |
+| leer el código sin perderme | [Cómo leer un flujo del backend](docs/guides/leer-backend.md) |
+| sumar un área | [Agregar un área](docs/guides/agregar-un-area.md) |
+| saber qué regla se aplica y por qué | [Reglas](docs/rules/README.md) · [Decisiones](docs/decisions/README.md) |
+| configurarlo o desplegarlo | [Despliegue](docs/despliegue/README.md) |
+| ver qué sigue | [Hoja de ruta](docs/plans/plan-de-desarrollo.md) |
 
-Estas secciones se completan a medida que avanza el plan: cómo levantar y probar, en la Etapa 0; cómo desplegar, en la Etapa 10.
+La misma documentación, con buscador y con el manual de uso: <https://arquitectura-base-multitenant.mintlify.site>.
+
+## Probar
+
+```powershell
+dotnet build ArquitecturaBaseMultitenant.slnx
+dotnet test --project tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ArquitecturaBaseMultitenant.Domain.UnitTests.csproj
+node scripts/tocado.mjs
+```
+
+El último prueba solo lo que cambiaste. La integración necesita Docker abierto. Cómo se entrega un cambio: [Forma de trabajo](AGENTS.md#forma-de-trabajo). Los agentes de IA empiezan por [`AGENTS.md`](AGENTS.md).

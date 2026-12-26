@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-20_
 
-**Estado:** limpieza y horario hechos el 26/12/2026. Queda lo del panel, parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
+**Estado:** pendiente · La limpieza y el horario están hechos desde el 26/12/2026. Queda lo del panel, parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
 **Decisión aprobada.** `assistant.snapshot-retention` corre en Hangfire **una vez por hora**, al minuto 07. Sin mensajes por copia ni consultas adicionales de recuperación. Queda que sea [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
 

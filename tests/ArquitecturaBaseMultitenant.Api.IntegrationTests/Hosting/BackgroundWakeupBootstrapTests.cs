@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -12,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// sola vez entre las copias que arrancan juntas: toma el mismo lock que la red periódica.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
+public sealed partial class BackgroundWakeupBootstrapTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -132,6 +135,27 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         Assert.Equal(1, recorded.LaterRuns);
     }
 
+    /// <summary>
+    /// El que al arrancar deja en la cola su señal para una hora después no la repite en la vuelta de esa hora: si no, miraría una vez más a
+    /// las dos horas y agendaría de nuevo todo lo que espera.
+    /// </summary>
+    private async Task AssertKeepsItsOwnLaterSignalAsync<TParticipant, TSignal>()
+        where TParticipant : IBackgroundSafetyNetParticipant where TSignal : class, IQueuedMessage
+    {
+        var queue = new RecordingQueue();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(queue))));
+        await using var scope = host.Services.CreateAsyncScope();
+        var participant = Assert.Single(scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>().OfType<TParticipant>());
+
+        await participant.RunAsync(TimeProvider.System.GetUtcNow().UtcDateTime, Ct);
+        Assert.Contains((typeof(TSignal), (TimeSpan?)BackgroundWakeupBootstrap.PreviousVersionMargin), queue.Sent);
+        queue.Sent.Clear();
+        await participant.RunAsync(startedAtUtc: null, Ct);
+
+        Assert.DoesNotContain(queue.Sent, sent => sent.Message == typeof(TSignal));
+    }
+
     // Si una aserción falla, el rescate se suelta y cada copia se detiene con tope y suelta el lock para el test siguiente.
     private static async Task StopAndDisposeAsync(SlowParticipant slow, params BackgroundWakeupBootstrap[] bootstraps)
     {
@@ -149,6 +173,23 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
 
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(IBackgroundSafetyNetParticipant participant) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(participant)));
+
+    private sealed class RecordingQueue : IMessageQueue
+    {
+        internal ConcurrentQueue<(Type Message, TimeSpan? Delay)> Sent { get; } = new();
+
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage
+        {
+            Sent.Enqueue((typeof(TMessage), null));
+            return Task.CompletedTask;
+        }
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage
+        {
+            Sent.Enqueue((typeof(TMessage), delay));
+            return Task.CompletedTask;
+        }
+    }
 
     // El registro de las copias: avisa cuando una saltea el rescate porque otra tiene el lock (LogSkipped).
     private sealed class SkippedSignal : ILogger<BackgroundWakeupBootstrap>
