@@ -16,7 +16,7 @@ El catálogo de módulos instalados es el origen de las claves. Se ofrece solo l
 
 ### MS-07 · Cada vía tiene su dueño
 
-El origen de una fila no cambia. `Plan` se lee y no se escribe. `Manual` y `Trial` son concesiones de Plataforma. `Approved` se vincula a un pedido. `SelfTrial`, a la fila única de `ModuleTrials`. `Subscription`, a la contratación. El control manual acepta solo las de Plataforma: nunca traduce una prueba gratis a una cortesía ni escribe una fila comercial.
+`Plan` se lee y no se escribe. `Manual` y `Trial` son de Plataforma y comparten una fila, que puede pasar de cortesía a manual. `Approved` se vincula a un pedido. `SelfTrial`, a la fila única de `ModuleTrials`. `Subscription`, a la contratación. Las demás no cambian de origen. La ficha **escribe** solo la de Plataforma, y **termina** además la aprobada y la prueba gratis cuando se apaga o se cambia la fecha (P3). Nunca toca una suscripción ni convierte una prueba gratis en cortesía.
 
 El bloqueo es por organización y módulo, se toma antes de leer y en orden estable si son varios. El escritor calcula el cambio efectivo y deja el aviso en el mismo guardado.
 
@@ -64,7 +64,7 @@ Para cada precio se fija el corte del preaviso y se prepara el cambio de cada co
 | Pago aprobado de la cuota correcta | Se aplica una vez tras verificar importe, período, ambiente y contrato. Habilita hasta el límite cubierto |
 | Primer rechazo de una cuota | Gracia desde ese rechazo por los días sellados. Los reintentos no la extienden. Al vencer se suspende solo esa vía |
 | Baja propia, con su confirmación remota | Se respeta lo pagado y la prueba. Sin período cubierto termina el derecho de la suscripción. La baja que inicia el proveedor vale en el acto |
-| Pausa, cierre o suspensión de la organización | La pausa del proveedor suspende la vía. Cerrar da de baja en el acto. Suspender la organización conserva los contratos |
+| Pausa, cierre o suspensión de la organización | La pausa del proveedor suspende la vía. Cerrar da de baja en el acto. Suspender la organización conserva los contratos, y falta decidir quién los puede dar de baja |
 | Aviso tardío o doble aprobación | Un vínculo viejo no cambia nada. El mismo pago no tiene efecto. Otro pago del período queda `Duplicate`, para devolver a mano |
 | Reversión o contracargo | Se conservan pago, evidencia y factura, y lo revisa Plataforma (D5). Nunca hay devolución automática ni más cobertura por una reversión |
 
@@ -81,7 +81,7 @@ Producción ofrece comprar solo en Real. Se exige que Plataforma pueda facturar 
 - **Central:** catálogo, pedidos, derechos, precios, pruebas, topes, suscripciones, cobros, bandeja y guarda. Sin clave foránea, unión ni transacción con una tabla operativa.
 - **Operativa** (entrega 5): `ModuleDataExports` y `ModulePurgeProgress`, con RLS forzada. El avance es único por organización, módulo, ciclo y lote, con versión de asignación, cursor, último acuse y resultado. La ubicación se resuelve al consumir. Tras un traslado se rechaza la versión vieja aunque coincida `xmin`. Una base demorada no ocupa todos los turnos.
 - **Guarda.** `ModuleDataRetentions` sella ciclo, pérdida efectiva, plazo, días de aviso, aviso aceptado y fin. Vence lo más tarde entre el fin de la guarda y el aviso aceptado más su plazo. Sin aviso posible no se borra y se avisa a Plataforma. Cambiar un plazo no adelanta lo prometido. Con guarda y aviso en 30 días, el aviso sale enseguida y una demora corre la fecha. Un corte técnico nunca la inicia. Los comprobantes fiscales no se borran nunca.
-- **Archivo.** Una solicitud por ciclo en construcción. Se genera fuera de la transacción y se registra con `StoredFileWriter`. El vínculo se reemplaza recién cuando está listo. O10 y O11 comprueban solicitante, acceso y ciclo antes y después de abrir. Se baja desde la pantalla, sin enlaces portadores.
+- **Archivo.** Una solicitud por ciclo en construcción. Se genera fuera de la transacción y se registra con `StoredFileWriter`. El vínculo se reemplaza recién cuando está listo. O10 y O11 comprueban solicitante, acceso y ciclo antes y después de abrir. Se baja desde la pantalla, sin enlaces portadores. **«Administrar módulos» no da derecho a leer:** además hace falta el permiso de lectura de esos datos, aunque el módulo esté apagado. Se pide y se vuelve a mirar al bajar.
 - **Borrado contra reactivación.** Volver a prenderlo antes del primer lote cancela todo sin tocar datos. Después del primer lote confirmado se muestra `Purging` y no hay alta hasta el final. Si falta el acuse, se consulta el avance guardado. Un ciclo nuevo no reconoce turnos del anterior.
 - **Qué exporta y borra cada módulo.** Formularios, WhatsApp, Asistente e Integraciones declaran datos, dependencias, archivos, lo que excluyen y lo que conservan, sin secretos ni datos privados ajenos. La baja de una cuenta, la de una suscripción y el cierre de una organización tienen efectos distintos.
 
@@ -105,12 +105,14 @@ Si se pierde RabbitMQ con vencimientos lejanos, vale el procedimiento común de 
 
 ## Avisos
 
-Ocho hechos. Cada uno se identifica una sola vez y se entrega por persona, canal y destino. Con esto Notificaciones puede tomarlos después sin repetir un envío: el dueño de cada efecto es uno solo, también con dos versiones conviviendo, al volver atrás o al quitar Automatizaciones.
+Diez hechos: los ocho aprobados el 16/12 y dos que propongo (P4). Cada uno se identifica una sola vez y se entrega por persona, canal y destino. Con esto Notificaciones puede tomarlos después sin repetir un envío: el dueño de cada efecto es uno solo, también con dos versiones conviviendo, al volver atrás o al quitar Automatizaciones.
 
 | Hecho | Entrega | Qué lo identifica | Canales | Qué se comprueba antes de mandar |
 | --- | --- | --- | --- | --- |
 | `ModuleRequestDecided` | 1 | Pedido y decisión | Correo, y WhatsApp con `modulo_pedido_resuelto` | Una sola decisión. Nunca la nota interna |
 | `ModuleTrialEnded` | 2 | Prueba y vencimiento | Correo, y WhatsApp con `modulo_prueba_terminada` | Que no haya suscripción ni otra vía |
+| `ModuleAccessEnding` · P4 | 2 | Módulo y último día | Correo | Una semana antes. Que no siga por otra vía ni tenga ya otra fecha |
+| `ModuleAccessEnded` · P4 | 2 | Módulo y fin | Correo | Que siga apagado. Dice si llegó su fecha o si lo apagó Plataforma |
 | `ModulePriceChanging` | 2 | Precio y contrato, importe y vigencia | Correo, y WhatsApp con `modulo_precio_nuevo` | Cubrir a cada contrato, no solo a cada persona |
 | `ModuleChargeRejected` | 4 | Cuota y apertura de la gracia | Correo, y WhatsApp con `modulo_cobro_rechazado` | Un aviso al abrir. Un pago posterior lo resuelve |
 | `ModuleSuspended` | 4 | Vía y suspensión | Correo, y WhatsApp con `modulo_suspendido` | No anunciar apagado ni borrado si sigue otra vía |
@@ -119,7 +121,7 @@ Ocho hechos. Cada uno se identifica una sola vez y se entrega por persona, canal
 | `ModuleExportReady` | 5 | Exportación y solicitante | Solo correo | Solo la vigente y a quien la pidió. Lleva a la pantalla, sin adjunto |
 
 - **De quién:** de Plataforma, nunca con el correo ni el número de la organización.
-- **A quién:** personas activas con `modules.manage` y correo confirmado, salvo la exportación. Una dirección repetida recibe uno. En su idioma, con montos y fechas por `DisplayFormatter` y en la zona de la organización.
+- **A quién:** personas activas con `modules.manage`, salvo la exportación. A su correo principal verificado si no lo administra otra organización, y si no, a otro verificado. Una dirección repetida recibe uno. En su idioma, con montos y fechas por `DisplayFormatter` y en la zona de la organización.
 - **Con la organización suspendida** (NOT-052) solo son candidatos el rechazo con vencimiento, la baja confirmada, la suspensión y el riesgo de borrado.
 - **Las seis plantillas de WhatsApp** son Utility, en es y en. Pedirlas a Meta necesita el permiso de Ezequiel y no frena ninguna entrega.
 - **«Para resolver»:** un cobro rechazado y una suspensión le aparecen a quien tiene `modules.manage`, con `IPendingItemSource`. Leer un aviso no resuelve la deuda.

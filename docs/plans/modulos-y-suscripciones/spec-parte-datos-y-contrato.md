@@ -36,7 +36,7 @@
 | Aviso firmado y su bandeja | `WhatsAppWebhookController.cs`, `WhatsAppMessage.cs` y `WhatsAppInboundDrainService.cs` |
 | Orígenes del proveedor en la CSP, y su SDK | `MetaContentSecurityPolicySource.cs` y, en el front, `embeddedSignup.ts` |
 | «Para resolver» | `OrganizationDomainPendingItems.cs` |
-| Exportación y borrado por lotes | `AssistantExportService.cs` y `AccountDeletionProcessor.cs` |
+| Qué exportar y borrado por lotes | `AssistantExportService.cs` y `AccountDeletionProcessor.cs`. Armar el archivo en segundo plano es una pieza nueva: hoy ninguna exportación lo hace |
 
 ## Contrato ✓
 
@@ -53,7 +53,7 @@ Van en `OrganizationModulesController.cs`, bajo `/api/organization/modules`, con
 | 4 | O06 `POST /{key}/subscription` `[Idempotent]` | `{quoteId, priceId, consent, consentRevision}` | 201 `{id, state}` con identificador local y `Location` a O01. Admite `Pending`. Sin enlace ni token en el replay |
 | 4 | O07 `PUT /{key}/subscription/card` | `{version, cardToken}` | 200 `VersionResponse` |
 | 4 | O08 `POST /{key}/subscription/cancel` `[Idempotent]` | `{version}` | 200 `VersionResponse` |
-| 5 | O09 `POST /{key}/exports` `[Idempotent]` | `{}` | 202 `{id}`, con el enlace a O10 |
+| 5 | O09 `POST /{key}/exports` `[Idempotent]`. O09 a O11 piden además el permiso de lectura de los datos de ese módulo | `{}` | 202 `{id}`, con el enlace a O10 |
 | 5 | O10 `GET /exports/{id}` | — | 200 `{id, key, state, readyAtUtc?, sizeBytes?, canDownload, version}` |
 | 5 | O11 `GET /exports/{id}/file` | — | 200 `.zip`, adjunto, `no-store` y `nosniff` |
 
@@ -168,7 +168,7 @@ Las tablas comerciales son centrales, en `platform`. La exportación y el avance
 
 | Entrega | Tabla | Columnas | Claves e índices |
 | --- | --- | --- | --- |
-| 2 | `ModuleOffers` (suma) | `AllowsTrial`. En la 4, `AllowsSubscription` | — |
+| 2 | `ModuleOffers` (suma) | `AllowsRequest`, que arranca prendido en lo que ya se ofrece, y `AllowsTrial`. En la 4, `AllowsSubscription` | — |
 | 2 | `ModulePrices` | `Id`, `FeatureKey`, `Amount` (`numeric(18,2)`), `Currency` (ARS), `Interval` (`Month`), `StartsOn` y `StartsAtUtc`, `Limits` (jsonb `[{key, value}]`), `NoticeDays`, `NoticeDueAtUtc`, `TermsRevision` y `Reason` (≤500) | única por `(FeatureKey, StartsOn)`; índice `(FeatureKey, StartsAtUtc)`. Nunca cambian el monto, la fecha ni los topes |
 | 2 | `ModuleTrials` | `Id`, `TenantId`, `FeatureKey`, `StartedAtUtc`, `EndsAtUtc`, `StartedBy` y `EndNoticeSentAtUtc?` | única por `(TenantId, FeatureKey)`, para siempre: es el registro de las pruebas |
 | 2 | `TenantLimitOverrides` | `Id`, `TenantId`, `LimitKey` (≤80), `Value` (`numeric(18,4)`), `ExpiresOn?`, `ExpiresAtUtc?` y `Reason` | única `(TenantId, LimitKey)`. Vencida, el resolvedor la ignora |

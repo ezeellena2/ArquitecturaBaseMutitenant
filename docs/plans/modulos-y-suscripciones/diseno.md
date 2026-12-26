@@ -14,14 +14,14 @@ La primera entrega usa siete de las trece pantallas y no muestra nada que todav�
 
 | Pantalla | Estados que se programan | Qué se saca |
 | --- | --- | --- |
-| **Módulos** · `MS-E1-Modulos`, sobre `LC2-MS-Modulos` | Prendido sin fecha, prendido hasta una fecha, cortesía, dos vías, apagado que se puede pedir, pedido enviado, rechazado con su motivo, terminó el día tal, no disponible por ahora. Solo ver, carga, vacío, error y sin permiso | Precio, prueba, suscripción, tarjeta, baja y exportar |
+| **Módulos** · `MS-E1-Modulos`, sobre `LC2-MS-Modulos` | Prendido sin fecha, prendido hasta una fecha, cortesía que no se puede seguir, dos vías, apagado que se puede pedir, pedido enviado, para seguir y con la oferta retirada, rechazado con su motivo, cancelado, terminó, lo apagó Plataforma, no disponible por ahora. Solo ver, carga, vacío, error y sin permiso | Precio, prueba, suscripción, tarjeta, baja y exportar |
 | **Pedir** · `MS-Pedir` | Pedir, enviado, cancelar, motivo del rechazo, ya lo pidió otra persona, se dejó de ofrecer y propuesta del Asistente | — |
-| **Catálogo** · `MS-E1-Catalogo`, sobre `LC2-MS-Catalogo` | Se ofrece, no se ofrece, se puede pedir, pedidos esperando y «Cambiar oferta» con motivo | Precio, probar, suscribirse y suscripciones activas |
+| **Catálogo** · `MS-E1-Catalogo`, sobre `LC2-MS-Catalogo` | Se ofrece, no se ofrece, cuántas lo usan, pedidos esperando y «Cambiar oferta» con motivo | Precio, pedir aparte, probar, suscribirse y suscripciones activas |
 | **Pedidos** · `LC2-MS-Pedidos` y `MS-Pedidos` | Lista con filtros, aprobar con fecha opcional, rechazar, resuelto por otra persona, organización suspendida y cerrada | — |
-| **Ficha de la organización** · `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con sus fechas y «Apagar» | La vista Topes |
+| **Ficha de la organización** · `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con sus fechas, «Apagar» y «Cambiar la fecha» | La vista Topes |
 | **Avisos** · `MS-Mensajes` | Pedido aprobado y pedido rechazado, por correo | Los otros seis hechos y WhatsApp |
 
-**Dos tableros son nuevos y necesitan la aprobación de Ezequiel:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, si se puede pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
+**Dos tableros son nuevos y necesitan la aprobación de Ezequiel:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, cuántas organizaciones lo usan. La oferta tiene un solo casillero, porque en esta entrega ofrecer es dejar pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
 
 Están en `docs/design/estudio/MS-Entrega1/` del front, con 22 y 10 situaciones. En **Recorridos**, «Módulos · Entrega 1» las cruza en 15 pasos con Pedir, Pedidos y la ficha de la organización.
 
@@ -31,7 +31,7 @@ Están en `docs/design/estudio/MS-Entrega1/` del front, con 22 y 10 situaciones.
 | --- | --- | --- |
 | Módulos | Prender por dos vías y dejar vencer una. El menú ⋮ y el detalle dicen lo mismo. Con la oferta retirada se sigue viendo lo propio | 1 |
 | Pedir | Un pedido a mano y uno propuesto. Confirmar una vez, cancelar y leer un rechazo. Al cerrar, el foco vuelve a su botón | 1 |
-| Catálogo | Ofrecer y dejar pedir son dos cosas. Con un error, lo escrito queda a la vista | 1 |
+| Catálogo | Al dejar de ofrecer se lee cuántas lo usan y cuántos pedidos esperan. Con un error, lo escrito queda a la vista | 1 |
 | Pedidos | Filtros y totales, una decisión tomada en otra pantalla y una organización cerrada, con el motivo de los botones apagados | 1 |
 | Organización | Los orígenes se leen, y se prende o apaga a mano. En la 2, qué tope rige después de vencer una excepción | 1 y 2 |
 | Confirmar | La prueba única con su último día. La baja, con su fecha y sin reembolso | 2 y 4 |
@@ -43,6 +43,24 @@ Están en `docs/design/estudio/MS-Entrega1/` del front, con 22 y 10 situaciones.
 | Avisos | Idioma, zona, importes y enlaces, sin datos de otros | todas |
 
 **En todas:** carga, vacío, error con reintento, permiso quitado y organización suspendida. Las cuatro marcas y los dos idiomas, teclado, foco, contraste, textos largos, botones de 44 px y 320 px sin desborde.
+
+### Frases que cambian
+
+Los tableros aprobados siguen mandando en todo lo demás. Estas frases confundían al leerlas como una persona:
+
+| Dónde | Hoy dice | Pasa a decir |
+| --- | --- | --- |
+| Pedir algo que ya tiene | «Solicitás acceso para Grupo Delta, sin cargo» | «Hoy lo tenés hasta el 31/03/2027. Este pedido es para seguir después, sin cargo» |
+| Pedir | «Recibís la respuesta por correo» | «La respuesta queda en Módulos», y «te llega por correo» solo a quien tiene uno verificado |
+| Pedido enviado, cancelado y rechazado | «solicitud» | «pedido» |
+| Aprobar un pedido | «Vencimiento opcional» | «Último día (opcional). Si lo dejás vacío, no vence» |
+| Aprobar con la oferta retirada | falta | «Dejaron de ofrecer Formularios. Para aprobarlo, volvé a ofrecerlo» |
+| Rechazar un pedido | «Las notas internas quedan en Plataforma» | se saca: no hay dónde escribirlas |
+| Correo aprobado | «Ya podés usarlo sin iniciar una suscripción» | «Está prendido hasta el 31/12/2026. Para usarlo, cada persona necesita su permiso, que se da en Roles». Al renovar, «sigue prendido hasta» |
+| Correo rechazado | «No aprobamos tu pedido» | «No se aprobó el pedido de Formularios»: les llega también a quienes no lo pidieron |
+| En todas | «Vence», «Acceso hasta», «Sin vencimiento», «No vence» | «Hasta el» y «Sin fecha de fin» |
+| En todas | «Disponible» para lo aprobado o lo ofrecido | solo para un corte del servicio |
+| Ficha de Plataforma | «Prueba», para lo que presta Plataforma | «Cortesía»: la prueba gratis va a ser otra cosa |
 
 **Tres detalles ya corregidos que no se pueden perder.** En Suscribirme, el resumen y la casilla dicen lo mismo, y sin aumento anunciado no aparece ninguna fecha futura. En Nuevo precio, al tocar «Guardar precio» apagado se lee entero el motivo y que no se puede deshacer. En Configuración, la ayuda de un plazo no tapa el siguiente.
 

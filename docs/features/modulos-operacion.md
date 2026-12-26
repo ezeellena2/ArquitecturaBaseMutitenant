@@ -61,7 +61,7 @@ El relevo de `AccountNotice` identifica la versión propietaria por efecto. Prob
 | MS-11 | B21, B22, F16 | ZIP protegido por solicitante y primer lote de purga excluyente frente a reactivación. |
 | MS-12 | B10, B19, B22 | Cero sondeo en reposo, pérdida de broker y recuperación por efecto con dos réplicas. |
 | MS-13 | B7, B12, B20 | Ocho hechos con propietario único y todos los destinos autorizados. |
-| MS-14 | B8, F3, F7 | Pantalla, Asistente, WhatsApp y MCP se revocan juntos, también por llamada directa. El pedido lo confirma una persona. |
+| MS-14 | B8, F3 | Pantalla, Asistente, WhatsApp y MCP se revocan juntos, también por llamada directa. El pedido lo confirma una persona. |
 | MS-15 | K0, K1, F1 | Detección y lectura de toda la spec, dos versiones y respuestas paginadas coherentes. |
 | MS-16 | B16, B19, F15 | Bloqueo de dinero real hasta emisión fiscal de Plataforma. |
 
