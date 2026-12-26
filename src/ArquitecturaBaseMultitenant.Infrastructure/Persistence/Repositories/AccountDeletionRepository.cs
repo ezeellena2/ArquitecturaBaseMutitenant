@@ -14,6 +14,7 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
     public async Task<bool> ClaimAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime leaseExpiresAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
+        // Bloquea una sola fila, por su Id: no hay un orden que cuidar.
         var claimed = await context.Database.SqlQuery<Guid>($"""
             WITH candidate AS (
                 SELECT "Id" FROM identity."AspNetUsers"
@@ -48,6 +49,7 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
         DateTime leaseExpiresAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
+        // También una sola fila.
         var moved = await context.Database.SqlQuery<bool>($"""
             WITH held AS (
                 SELECT "Id", "DeletionLeaseExpiresAtUtc" < {renewBeforeUtc} AS short FROM identity."AspNetUsers"
