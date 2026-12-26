@@ -1,4 +1,4 @@
-# Multitenancy B2B + B2C: accesos, empresas, páginas públicas e interacción
+# Organizaciones y aislamiento
 
 > Complementa a [`backend.md`](backend.md). Un cambio que toca el modelo de accesos o el aislamiento requiere un ADR; un cambio técnico, como la CSP o la caché, no lo necesita y se actualiza junto con el código. Rehecho el 2026-09-27 con la definición del usuario (ADR 0030).
 
@@ -122,6 +122,7 @@ Página pública:   Draft ──(publicar)──► Published ──(despublicar
 ```
 
 - A una organización que no está activa no se puede entrar. Sus usuarios reciben 403 con el código de su estado: `Tenancy.Tenant.Suspended` si está suspendida, `Tenancy.Tenant.PendingApproval` mientras la plataforma no la aprobó (alta con aprobación) y `Tenancy.Tenant.Closed` si está cerrada. Su página muestra "no disponible". Los datos compartidos quedan visibles para la persona en modo solo lectura.
+- En mantenimiento (E10-H) la organización sigue `Active`: es otro dato, `TenantAvailabilityState`, que se mira después de autorizar. Se frena todo su acceso de empresa, también para leer, y siguen `GET /api/me`, el ingreso, Personal, sus otras organizaciones, Plataforma, el sitio público y los webhooks. Los errores están en el [contrato HTTP](../features/contrato-http.md#la-organización-no-está-disponible).
 - Rechazar una organización que espera aprobación la deja en `Closed`, con motivo y `SecurityEvent`, y se le avisa a quien la registró. Su cuenta y su espacio personal siguen funcionando.
 - `PublicPageStatus` sigue siendo `Draft | Published`: la moderación es un **bloqueo** en `PublicPage` (`PublishBlockedAtUtc`, `PublishBlockedReason` y `PublishBlockedByUserId`). Si la plataforma despublica la página, con motivo (`POST /api/platform/tenants/{id}/public-site/unpublish`, `platform.tenants.manage`), esta vuelve a `Draft` con el bloqueo, se les avisa a los Dueños y queda en la auditoría de seguridad. Mientras esté bloqueada, la organización ve el motivo y «Despublicada por la plataforma», y no puede publicarla (`PublicSite.PublicPage.PublishBlocked`). Solo la plataforma levanta el bloqueo, con «Permitir publicar» (`POST .../public-site/allow-publish`, también con motivo): la página queda en `Draft` y la organización la publica cuando quiera. Mientras no esté publicada, el sitio público responde 404.
 - Suspender una identidad revoca sus sesiones en los dos accesos.

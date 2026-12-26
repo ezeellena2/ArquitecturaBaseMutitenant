@@ -1,6 +1,6 @@
 # Integraciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Módulo quitable `integrations`: una organización les da a sistemas externos credenciales con roles propios, y esos sistemas leen, piden reportes y hacen cambios por un servidor MCP (Model Context Protocol) con las mismas reglas que la web.
 
@@ -58,6 +58,7 @@ La [ADR 0079](../decisions/0079-conexiones-mcp-salientes-del-asistente.md) descr
 - El orden de cada pedido (`IntegrationCredentialMiddleware`): la cuota por IP; la credencial y que la organización esté activa (si no, 401 `Integrations.Credential.Invalid`); el módulo prendido (si no, 404); las cuotas `tenant` e `integrationCall` de la credencial, que se ajustan en la configuración de Plataforma ([cuotas](../rules/cuotas.md)), y el último uso. Un 429 informa `Retry-After`.
 - Desde que se confirma una rotación, el secreto anterior recibe 401.
 - Las escrituras pasan por los mismos servicios y reglas que la web, quedan atribuidas a la integración y, con clave de idempotencia, recuperan su recibo aunque la respuesta se haya perdido ([idempotencia](../rules/idempotencia.md)).
+- **Con la organización en mantenimiento o con sus datos sin responder**, `initialize` y `tools/list` siguen y cada `tools/call` devuelve un resultado con `isError: true` y `{ code, detail, traceId }` ([errores](#errores)). Quien no tiene la herramienta recibe que no está disponible, como siempre. En mantenimiento no ejecuta nada ni gasta la `idempotencyKey`: el cliente espera unos minutos y repite con la misma clave. Con los datos sin responder no se garantiza, porque puede cortarse a la mitad: antes de repetir un cambio, comprueba si quedó guardado. En los dos casos vuelve a leer antes de editar o quitar, porque la `version` pudo cambiar en el medio. Hoy ninguna organización queda así: hacen falta los traslados entre bases (E10-H).
 
 ## Herramientas
 
@@ -312,7 +313,7 @@ Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_
 
 ## Errores
 
-Los textos en es y en están en `IntegrationsTexts.resx`.
+Los textos en es y en están en `IntegrationsTexts.resx`, y los de `Tenancy`, que son del núcleo, en `Errors.resx`.
 
 | Código | Cuándo | Texto |
 |---|---|---|
@@ -324,6 +325,8 @@ Los textos en es y en están en `IntegrationsTexts.resx`.
 | `Integrations.Credential.Invalid` (401) | `POST /mcp` sin una credencial válida, vigente y de una organización activa | «La credencial de integración no es válida.» |
 | `Integrations.ModuleDisabled` (409) | el módulo está apagado en la organización | «El módulo Integraciones está apagado para esta organización.» |
 | error MCP `InvalidParams` (`McpToolEndpoint`) | la herramienta pedida no está disponible para esta credencial | «La herramienta no está disponible.» |
+| `Tenancy.Tenant.Maintenance` (en el resultado) | la organización está en mantenimiento | «La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.» |
+| `Tenancy.Tenant.DataUnavailable` (en el resultado) | la base con los datos de la organización no responde | «No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.» |
 
 ## Primer despliegue
 
@@ -343,4 +346,5 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 
 - `IntegrationCredentialManagementTests`, `IntegrationCredentialIsolationTests` e `IntegrationRolePermissionTests` comprueban administración, rotación, aislamiento, permisos y escrituras.
 - `IntegrationCredentialExpiryJobTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
+- `McpPausedOrganizationTests` comprueba que una organización en mantenimiento o sin sus datos no ejecuta ninguna herramienta ni gasta la clave, y que lo demás responde igual.
 - `CapabilityCoverageTests` cruza las escrituras HTTP de Empresa con las del MCP. `McpDocumentationTests` cruza el catálogo público con los nombres documentados acá.

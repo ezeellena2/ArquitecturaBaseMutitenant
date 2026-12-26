@@ -1,4 +1,4 @@
-# Bot de desarrollo: pedirle trabajo, seguirlo e intervenir
+# El bot de desarrollo
 
 El bot lleva un ticket de KAN hasta sus PR con agentes de Claude que corren en GitHub Actions, fuera de cualquier PC.
 Planifica, programa cada subtarea con TDD, la revisa, la arregla y la verifica. Las personas deciden en tres frenos:

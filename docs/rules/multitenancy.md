@@ -3,7 +3,7 @@
 **Regla:** una persona tiene **una** cuenta con **dos accesos que no se mezclan**: como persona (`access=consumer`) y como empresa (`access=business`). La organización sale **solo** del claim `tenant_id` del acceso activo, y todo dato es **privado**, **público** o **compartido**, cada clase con su esquema, su filtro y su política RLS (la seguridad por fila de PostgreSQL).
 
 ## Cómo se hace
-1. **Declarar el acceso de la ruta:** `[Access(Consumer)]` para lo de las personas, `[Access(Business)]` más un permiso para administrar una organización y `[Access(Platform)]` para el backoffice ([permisos](permisos.md)).
+1. **Declarar el acceso de la ruta:** `[Access(Consumer)]` para lo de las personas, `[Access(Business)]` más un permiso para administrar una organización y `[Access(Platform)]` para el backoffice ([permisos](permisos.md)). A todo lo de empresa lo frena además `TenantAvailabilityFilter` si la organización está en mantenimiento, sin su base o con una sesión de antes (E10-H).
 2. **Lo público:** `[PublicSite][AllowAnonymous]`, solo si responde en el subdominio de una organización publicada (`PublicSiteController`). Lo anónimo del dominio principal lleva solo `[AllowAnonymous]`, y su controller va en la lista de `AccessDeclarationTests`.
 3. **Clasificar el dato:**
    - privado: `: Entity, ITenantOwned`, esquema `tenant` y `migrationBuilder.EnableTenantRls(Schemas.Tenant, "<Tabla>")`;
@@ -33,6 +33,7 @@
 | Una entidad sin clase, esquema o filtro | queda fuera de RLS | `DataClassificationTests` |
 | `Enter`, `SetFromAccess` o abrir la conexión del contexto fuera de las clases declaradas | la organización quedaría mal fijada | `TenantScopeUsageTests` |
 | Una ruta sin `[Access]` ni `[PublicSite]`, o `[PublicSite]` con Business o Platform | el acceso queda ambiguo | `AccessDeclarationTests` |
+| `[IgnoresTenantAvailability]` fuera de `GET /api/me` | tocaría datos que se están moviendo | `AccessDeclarationTests` |
 | `[PublicSite]` en el dominio principal (el directorio es `[AllowAnonymous]`) | lo público responde solo en un subdominio publicado | `RouteIsolationMatrixTests` |
 | Que una empresa lea la cuenta o el espacio personal de una persona, o 403 por un recurso ajeno | solo ve la copia compartida; el 403 revela que existe | `RouteIsolationMatrixTests` |
 | Elegir el tenant activo con un segmento o parámetro de ruta | el alcance privado sale del claim. Plataforma puede identificar la organización que administra | el arnés informa una sola vez bajo [api-http](api-http.md). Las pruebas de aislamiento comprueban el alcance efectivo |
@@ -43,8 +44,7 @@
 | `IgnoreQueryFilters(["SoftDelete"])` | fuera de `LoginInvitationRepository` | ver lo borrado sin quitar el aislamiento ([persistencia-ef](persistencia-ef.md)) |
 
 ## Copiá de
-- Dato privado: `Domain/Authorization/Role.cs`.
-- Invitación privada: `Domain/Invitations/Invitation.cs` y `Infrastructure/Persistence/Configurations/Tenant/InvitationConfiguration.cs`.
+- Dato privado: `Domain/Authorization/Role.cs`, `Domain/Invitations/Invitation.cs` y `Infrastructure/Persistence/Configurations/Tenant/InvitationConfiguration.cs`.
 - Datos público y compartido: `TestFeatures/Isolation/Poster.cs` y `Deal.cs` (la plantilla no trae módulos de negocio).
 - Sitio público: `Api/Tenancy/PublicSiteResolutionMiddleware.cs` y `Infrastructure/Persistence/Readers/PublicSiteReader.cs`.
 
@@ -54,7 +54,7 @@
 - `QueryFilterBypassTests` (E0): nadie quita los filtros de aislamiento fuera de las excepciones.
 - `AccessDeclarationTests` (E0): toda acción declara su acceso y las anónimas son una lista cerrada.
 - `TenantContextTests` (E0) y `TenantConnectionTests` (E0): entrar con la conexión o la transacción abiertas se rechaza, y la conexión siguiente lleva la organización del alcance.
-- `RouteIsolationMatrixTests` (E9): en toda ruta, lo ajeno da 404 igual que un identificador inventado, sin devolver ni cambiar nada.
+- `RouteIsolationMatrixTests` (E9): en toda ruta, lo ajeno da 404 igual que un identificador inventado, sin devolver ni cambiar nada. `TenantAvailabilityTests` (E10) y `TenantRevisionTests` (E10): el mantenimiento no se nota desde afuera, no gasta claves y una sesión de antes no guarda.
 
 ## Detalle
 [architecture/multitenancy.md](../architecture/multitenancy.md) · [permisos](permisos.md) · [api-http](api-http.md)

@@ -58,14 +58,12 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             }
         }
 
+        // Lo global y los chats de las organizaciones van en dos tandas, cada una con su tiempo. En la misma vuelta, lo global hacía un
+        // lote por cada lote de todas las organizaciones: con muchas, no llegaba a borrar lo que entra en un día.
         var progress = new Progress();
-        CleanupLane[] lanes =
-        [
-            MessagesLane(progress),
-            .. Drains.Select(drain => DrainLane(drain, progress)),
-            .. dueOrganizations.Select(id => OrganizationLane(id, progress)),
-        ];
-        await DrainAsync(clock, lanes, progress, ct);
+        await DrainAsync(clock, [MessagesLane(progress), .. Drains.Select(drain => DrainLane(drain, progress))], progress, ct);
+        await DrainAsync(clock, [.. dueOrganizations.Select(id => OrganizationLane(id, progress))], progress, ct);
+        LogPartial(progress);
         if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
         discoveryFailure?.Throw();
         return progress.Cleared;
@@ -78,8 +76,13 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             progress.Failed = true;
             ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception);
         });
-        if (!completed || progress.Failed || progress.Retained > 0 || progress.HasProtected)
-            LogPartial(logger, progress.Cleared, progress.Retained, !completed, progress.Failed, progress.HasProtected);
+        progress.Exhausted |= !completed;
+    }
+
+    private void LogPartial(Progress progress)
+    {
+        if (progress.Exhausted || progress.Failed || progress.Retained > 0 || progress.HasProtected)
+            LogPartial(logger, progress.Cleared, progress.Retained, progress.Exhausted, progress.Failed, progress.HasProtected);
     }
 
     private sealed class Progress
@@ -87,6 +90,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         public int Cleared { get; set; }
         public int Retained { get; set; }
         public bool Failed { get; set; }
+        public bool Exhausted { get; set; }
         public bool HasProtected { get; set; }
     }
 
@@ -175,6 +179,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         var progress = new Progress();
         var prefills = new WhatsAppPrefillProgress();
         await DrainAsync(services.GetRequiredService<TimeProvider>(), [token => OrganizationBatchAsync(services, progress, prefills, token)], progress, ct);
+        LogPartial(progress);
         return progress.Cleared;
     }
 
