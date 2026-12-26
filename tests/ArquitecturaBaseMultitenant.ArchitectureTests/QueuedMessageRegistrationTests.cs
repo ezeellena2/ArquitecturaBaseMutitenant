@@ -18,8 +18,11 @@ public sealed partial class QueuedMessageRegistrationTests
     {
         var table = Read("docs", "architecture", "trabajos-de-fondo.md");
 
-        Assert.Empty(Definitions().Select(definition => definition.Identity)
-            .Where(identity => !table.Contains($"| `{identity}` |", StringComparison.Ordinal)));
+        var missing = Definitions().Select(definition => definition.Identity)
+            .Where(identity => !table.Contains($"| `{identity}` |", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Empty(missing);
     }
 
     [Fact]
