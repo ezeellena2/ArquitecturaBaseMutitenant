@@ -123,6 +123,13 @@ public sealed class FormFolderRlsTests(ApiFactory factory)
             """));
         Assert.Equal((PostgresErrorCodes.ForeignKeyViolation, FormsForeignKeys.FormFolderParent), (nested.SqlState, nested.ConstraintName));
 
+        // Sin el dato que ata el nivel, la clave no se revisa: entraría un tercer nivel, o un padre que no existe o es de otra organización.
+        foreach (var parent in new[] { "@ownSub", "gen_random_uuid()" })
+        {
+            var unbound = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(Insert($"{parent}, false, NULL", "sin nivel")));
+            Assert.Equal((PostgresErrorCodes.CheckViolation, "CK_FormFolders_ParentIsRoot"), (unbound.SqlState, unbound.ConstraintName));
+        }
+
         Task<int> RunAsync(string text) => ExecuteAsync(sql, text, own, own);
 
         static string Insert(string level, string name) => $"""

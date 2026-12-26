@@ -1,6 +1,6 @@
 # E26 · Carpetas de formularios y catálogos (plan)
 
-**Estado:** en curso · K1, B1 a B6 y F1 a F5 programadas y revisadas; falta la verificación (`verificar-etapa.js`) · **Ticket:** [KAN-785](https://ezequielellena0003.atlassian.net/browse/KAN-785) · **Spec:** [spec.md](spec.md) · **Decisiones:** 231, 265, 320 e IW1-B/IC1-C de ArquitecturaBase (confirmadas por el usuario el 25/12/2026). **H01:** `operativa` ([inventario](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md)).
+**Estado:** en curso · K1, B1 a B6 y F1 a F5 programadas, revisadas y verificadas el 26/12; falta cerrar el ticket y retirar este plan · **Ticket:** [KAN-785](https://ezequielellena0003.atlassian.net/browse/KAN-785) · **Spec:** [spec.md](spec.md) · **Decisiones:** 231, 265, 320 e IW1-B/IC1-C de ArquitecturaBase (confirmadas por el usuario el 25/12/2026). **H01:** `operativa` ([inventario](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md)).
 
 ## Forma de trabajo
 
