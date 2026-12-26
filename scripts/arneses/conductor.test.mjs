@@ -388,7 +388,7 @@ test('conductor: los tests enteros corren en copias de HEAD con la fila pesada y
   const t = promptDe(llamadas, 'tests enteros');
   assert.match(t, /git clone --local \. \.local\/copias\/prueba-tests\/ArquitecturaBaseMutitenant y git clone --local \.\.\/ArquitecturaBaseMutitenantFront \.local\/copias\/prueba-tests\/ArquitecturaBaseMutitenantFront/);
   assert.match(t, /carril\.mjs fila "dotnet build ArquitecturaBaseMultitenant\.slnx" \(0 errores y 0 advertencias\)/);
-  assert.match(t, /carril\.mjs fila "dotnet test --no-build" \(con Docker\)/);
+  assert.match(t, /carril\.mjs fila --entera "cierre de la etapa" "dotnet test --no-build" \(con Docker\)/);
   assert.match(t, /npm run build, npm run lint, npm test .* y npm run contracts:check/);
   assert.match(t, /realinear-docs --detectar, estado-docs --detectar y conformidad --detectar --plan docs\/plans\/2026-11-19-etapa-prueba\.md/);
   assert.match(t, /borrá \.local\/copias\/prueba-tests/);
