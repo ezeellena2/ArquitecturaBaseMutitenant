@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using ArquitecturaBaseMultitenant.Application.Common.Files;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -36,7 +37,9 @@ internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader 
             {
                 try
                 {
-                    await DeleteObjectsAsync(candidate, ct);
+                    await files.DeleteWithinAsync(candidate.StorageKey, StoredFileCleanupPolicy.FileTimeout, clock, ct);
+                    if (candidate.ThumbnailKey is { } thumbnail)
+                        await files.DeleteWithinAsync(thumbnail, StoredFileCleanupPolicy.FileTimeout, clock, ct);
                     deleted.Add(candidate.Id);
                 }
                 catch (Exception error)
@@ -61,21 +64,6 @@ internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader 
             failure?.Throw();
             return Result.Success();
         });
-
-    private async Task DeleteObjectsAsync(ReleasedFileRow file, CancellationToken ct)
-    {
-        using var timeout = new CancellationTokenSource(StoredFileCleanupPolicy.FileTimeout, clock);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-        try
-        {
-            await files.DeleteAsync(file.StorageKey, linked.Token);
-            if (file.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, linked.Token);
-        }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
-        {
-            throw new TimeoutException("The file storage did not answer in time.");
-        }
-    }
 
     public async Task<Result<int>> RequeueReleasedPageAsync(DateTime cutoffUtc, CancellationToken ct)
     {

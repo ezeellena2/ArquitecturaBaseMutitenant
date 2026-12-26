@@ -422,6 +422,12 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     /// <summary>Corre cuando Meta ya creó una plantilla en la cuenta, antes de responder: lo que pasa a la par. Si ahí se corta el
     /// pedido, no hay respuesta, como con el cliente real.</summary>
     public Func<string, Task>? AfterCreate { get; set; }
+    /// <summary>Corre cuando el pedido de crear llegó a Meta, antes de que decida qué contestar.</summary>
+    public Func<string, Task>? BeforeCreate { get; set; }
+    /// <summary>Como <see cref="AfterCreate"/>, cuando Meta ya la borró.</summary>
+    public Func<string, Task>? AfterDelete { get; set; }
+    /// <summary>Los tokens que Meta rechaza con 190 al crear, borrar o listar.</summary>
+    public ConcurrentDictionary<string, bool> RejectedTokens { get; } = new(StringComparer.Ordinal);
 
     public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
         Task.FromResult(MessagingLimitFailure is { } failure ? Result.Failure<int?>(failure) : Result.Success(MessagingLimit));
@@ -429,6 +435,8 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public async Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
     {
         Assert.False(string.IsNullOrEmpty(token));
+        if (BeforeCreate is { } before) await before(wabaId);
+        if (RejectedTokens.ContainsKey(token)) return Result.Failure<WhatsAppMetaTemplate>(WhatsAppErrors.NumberMetaRejected("190"));
         if (CreateFailures.TryGetValue(wabaId, out var accountFailure)) return Result.Failure<WhatsAppMetaTemplate>(accountFailure);
         if (Failure is { } failure) return Result.Failure<WhatsAppMetaTemplate>(failure);
         Created.Enqueue((wabaId, submission));
@@ -438,17 +446,21 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
             submission.MetaName, submission.MetaLanguage, WhatsAppTemplateStatus.Pending, submission.Category, null));
     }
 
-    public Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct)
+    public async Task<Result> DeleteAsync(string wabaId, string token, string metaName, string metaTemplateId, CancellationToken ct)
     {
         Deleted.Enqueue((wabaId, metaName));
-        if (DeleteFailures.TryGetValue(wabaId, out var accountFailure)) return Task.FromResult(Result.Failure(accountFailure));
+        if (RejectedTokens.ContainsKey(token)) return Result.Failure(WhatsAppErrors.NumberMetaRejected("190"));
+        if (DeleteFailures.TryGetValue(wabaId, out var accountFailure)) return Result.Failure(accountFailure);
         if (Accounts.TryGetValue(wabaId, out var current))
             Accounts[wabaId] = [.. current.Where(item => item.MetaName != metaName || item.MetaTemplateId != metaTemplateId)];
-        return Task.FromResult(Result.Success());
+        if (AfterDelete is { } after) await after(wabaId);
+        return Result.Success();
     }
 
     public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
-        Task.FromResult(Result.Success(Accounts.TryGetValue(wabaId, out var templates) ? templates : (IReadOnlyList<WhatsAppMetaTemplate>)[]));
+        Task.FromResult(RejectedTokens.ContainsKey(token)
+            ? Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190"))
+            : Result.Success(Accounts.TryGetValue(wabaId, out var templates) ? templates : (IReadOnlyList<WhatsAppMetaTemplate>)[]));
 }
 
 internal sealed class CapturedLogs : ILoggerProvider

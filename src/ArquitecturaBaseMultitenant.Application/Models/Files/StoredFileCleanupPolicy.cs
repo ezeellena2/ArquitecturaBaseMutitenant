@@ -5,7 +5,6 @@ public static class StoredFileCleanupPolicy
     public const int BatchSize = 100;
 
     /// <summary>Cuántas páginas vuelve a encolar el rescate por dueño en una vuelta; el resto queda para la siguiente.</summary>
-    public const int MaxPagesPerRun = 20;
 
     /// <summary>
     /// Cuántas veces vuelve el rescate sobre un archivo antes de dejarlo para revisar. Cada pedido reintenta un día por su cuenta y el
