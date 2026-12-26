@@ -48,6 +48,11 @@ test('markdown: enlaces con ancla, sin código ni URLs', () => {
   ]);
 });
 
+test('markdown: un ancla escrita a mano vale como un título, salvo que sea un ejemplo de código', () => {
+  const texto = '<a id="viejo-título"></a><a id="otro"></a>\n## Nuevo\n\n`<a id="ejemplo">`\n\n```\n<a id="bloque">\n```\n';
+  assert.deepEqual([...anclas(texto)], ['viejo-título', 'otro', 'nuevo']);
+});
+
 test('markdown: rutas entre backticks y anclas de títulos', () => {
   const texto = ['## 1. Los cuatro niveles', 'Mirá `src/A/B.cs` y `Foo` y `docs/x.md`.'].join('\n');
   assert.deepEqual(rutasEnBackticks(texto).map((r) => r.valor), ['src/A/B.cs', 'docs/x.md']);
