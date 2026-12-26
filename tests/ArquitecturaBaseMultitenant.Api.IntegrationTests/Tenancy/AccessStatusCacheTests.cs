@@ -121,6 +121,7 @@ public sealed class AccessStatusCacheTests : IDisposable
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }

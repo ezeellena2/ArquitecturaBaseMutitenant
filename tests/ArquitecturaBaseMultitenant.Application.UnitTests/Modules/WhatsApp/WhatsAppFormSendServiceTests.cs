@@ -865,6 +865,7 @@ public sealed partial class WhatsAppFormSendServiceTests
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success<IReadOnlyList<UserDeletionStateRow>>(
                 [.. userIds.Select(userId => new UserDeletionStateRow(userId, !Active.Contains(userId)))]));

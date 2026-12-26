@@ -65,6 +65,7 @@ public sealed class UserDeletionStateReaderTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var reader = scope.ServiceProvider.GetRequiredService<IUserStatusReader>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => reader.LockDeletionStatesAsync([], Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.LockForCleanupAsync(Guid.CreateVersion7(), Ct));
     }
 
     [Fact]

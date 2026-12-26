@@ -12,7 +12,6 @@ clave foránea | tenant.WhatsAppChats -> identity.WhatsAppChannels | numero
 
 # Consultas: el tipo de Infrastructure que las arma y la tabla que le queda en la otra base.
 consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantPlatformKeyDailyQuotas | baja-de-cuenta
-consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantTurnWorks | fin-de-membresia
 consulta | AssistantUsageReader -> platform.AssistantBudgetMonths | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialCalls | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialOperations | gasto-total

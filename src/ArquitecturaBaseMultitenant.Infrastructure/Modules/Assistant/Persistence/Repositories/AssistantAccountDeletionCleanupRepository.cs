@@ -22,10 +22,6 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
     public async Task<IReadOnlyList<AssistantTurnWork>> LockMembershipWorksAsync(Guid userId, Guid tenantId, CancellationToken ct)
     {
         db.RequireTransaction();
-        // Los escritores toman FOR SHARE sobre esta cuenta antes de revalidar el acceso. Quien llegue después verá la salida.
-        await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM identity."AspNetUsers" WHERE "Id" = {userId} ORDER BY "Id" FOR UPDATE
-            """).SingleAsync(ct);
         return await db.Set<AssistantTurnWork>().FromSql($"""
             SELECT * FROM platform."AssistantTurnWorks"
             WHERE "OwnerUserId" = {userId} AND "ScopeTenantId" = {tenantId} AND "Status" IN ('Pending', 'Running')

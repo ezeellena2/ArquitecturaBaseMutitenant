@@ -9,7 +9,7 @@ public interface IAssistantAccountDeletionCleanupRepository
     /// <summary>Scopes with a live snapshot that cites the account, across tenants (database function).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsCitingAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<AssistantTurnWork>> ListActiveWorksAsync(Guid userId, CancellationToken ct);
-    /// <summary>Espera las escrituras de la cuenta y toma solo sus turnos abiertos de esta organización.</summary>
+    /// <summary>Con la cuenta ya bloqueada, toma solo sus turnos abiertos de esta organización.</summary>
     Task<IReadOnlyList<AssistantTurnWork>> LockMembershipWorksAsync(Guid userId, Guid tenantId, CancellationToken ct);
     /// <summary>Vacía las respuestas propias, conservando las claves de repetición y las copias ajenas.</summary>
     Task ClearOwnedSnapshotsAsync(Guid userId, Guid tenantId, CancellationToken ct);

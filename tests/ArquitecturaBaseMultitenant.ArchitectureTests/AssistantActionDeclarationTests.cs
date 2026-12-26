@@ -135,6 +135,18 @@ public sealed partial class AssistantActionDeclarationTests
         Assert.Empty(missing);
     }
 
+    [Theory]
+    [InlineData("es-AR", "como sus conversaciones, y no se puede recuperar")]
+    [InlineData("en-US", "such as their conversations, is also deleted and can't be recovered")]
+    public void Removing_a_member_warns_about_irreversible_private_data_loss(string language, string warning)
+    {
+        var sources = SourceTypes().Select(type => (IAssistantActionSource)RuntimeHelpers.GetUninitializedObject(type));
+        var source = Assert.Single(sources, item => item.Definitions.Any(action => action.Key == "users.remove@1"));
+        var removal = Assert.Single(source.Definitions, action => action.Key == "users.remove@1");
+        var description = source.Texts.GetString(ActionTexts.DescriptionKey(removal), CultureInfo.GetCultureInfo(language));
+        Assert.Contains(warning, description, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_dependency_tree_of_every_source_only_reads()
     {

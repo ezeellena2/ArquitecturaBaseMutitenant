@@ -16,7 +16,7 @@
   <data name="Action.users.edit@1.Field.company" xml:space="preserve"><value>Empresa</value></data>
   <data name="Action.users.edit@1.Field.companyRoles" xml:space="preserve"><value>Roles en la empresa</value></data>
   <data name="Action.users.remove@1.Name" xml:space="preserve"><value>Quitar de la organización</value></data>
-  <data name="Action.users.remove@1.Description" xml:space="preserve"><value>Quita a una persona de la organización y de sus empresas. Se le avisa.</value></data>
+  <data name="Action.users.remove@1.Description" xml:space="preserve"><value>Quita a una persona de la organización y de sus empresas. También se borra lo que tenía guardado en privado en la organización, como sus conversaciones, y no se puede recuperar. Se le avisa.</value></data>
   <data name="Action.roles.create@1.Name" xml:space="preserve"><value>Nuevo rol</value></data>
   <data name="Action.roles.create@1.Description" xml:space="preserve"><value>Crea un rol de la organización o de una empresa, con su nombre, su descripción y sus permisos.</value></data>
   <data name="Action.roles.create@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
