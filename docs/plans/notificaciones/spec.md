@@ -109,6 +109,8 @@ Las rutas de cada etapa están en su spec. Comunes a todas:
 | Entregas y sus resultados | hasta cerrar lo dudoso, y después su plazo | no sale nada nuevo | quedan sin nombre |
 | Archivos exportados | horas | se liberan | se liberan |
 
+**La clave de cada efecto** junta la organización o la persona, el origen, el hecho, el caso, la revisión, la fecha, el paso, a quién y por dónde. Reprogramar cambia la fecha de esa clave aunque vuelva al mismo día: el mensaje viejo no revive.
+
 Cada tabla nueva lleva filtro, RLS, su fila en `TableRetention.txt`, en el inventario de almacenamiento y en la guarda de datos personales.
 
 **Quién despierta.** Nada busca pendientes cada tanto.

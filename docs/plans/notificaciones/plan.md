@@ -86,6 +86,7 @@ Vale para todas las etapas, así no se repite en cada una:
 - **Que el historial quede vacío** donde no se usan aprobaciones. Se mira a la semana de usarlo, y se suman las novedades que ya están dibujadas.
 - **Que las reglas aburran.** Un aviso por solicitud y persona, y pausar a mano.
 - **Que la demora máxima de RabbitMQ no llegue a un año.** Se prueba en N2 antes de escribir.
+- **Tickets de otras áreas sobre lo mismo.** Mirarlos al arrancar N3 y N7: KAN-81 (telemetría), 531 (aviso al equipo), 760 y 761 (relectura), 764 (vaciado), 825 (reactivación), 826 (presupuesto), 830 y 849 (aprobación y demora) y 860 (carga de WhatsApp).
 
 ## Decisiones para Ezequiel
 

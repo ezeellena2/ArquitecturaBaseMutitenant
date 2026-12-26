@@ -1,6 +1,6 @@
 # Entrega, escala y recuperación
 
-Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue define las garantías de entrega del [programa N0–N12](../plans/notificaciones/plan-maestro.md). Depende de la resolución de almacenamiento y transporte de E10.
+Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue es el diseño de la entrega para [N2 a N12](../plans/notificaciones/plan.md): no está programado. Con la base única de hoy no espera la etapa 10. Lo que habla de dos bases o de un traslado vale cuando existan.
 
 ## Tres registros distintos
 
@@ -134,7 +134,7 @@ El panel previsto distingue atraso de programación, espera de transporte, esper
 
 Ante un pico de fallos, detener nuevas admisiones del canal afectado, conservar las obligaciones, confirmar el estado del proveedor, reparar el contrato o credencial y reabrir por lotes bajo cuota. Ante una baja, revocar de inmediato, invalidar suscripciones y completar la limpieza por destino. Purgar también en organizaciones suspendidas o cerradas. La evidencia mínima de deduplicación debe durar el horizonte de reproducción. Una obligación abierta no se borra para vaciar una cola.
 
-Ver [matriz de pruebas y operación](../plans/notificaciones/verificacion.md).
+Ver [guardia, casos del cierre y carga](../plans/notificaciones/etapas/n12-operacion/spec-parte-guardia-e-incidencias.md).
 
 ## Cómo interviene cada control antes de salir (N3–N12)
 
@@ -205,7 +205,7 @@ El panel distingue población seleccionada, elegibles, exclusiones, admisiones, 
 
 ## Pruebas de entrega y recuperación (N3, N11 y N12)
 
-Para AV-12A usá la [matriz de cobertura por familia y contrato](../plans/notificaciones/revision-transversal.md#transporte-y-recuperación-por-familia). Contrastar el registro de la versión desplegada antes de elegir el procedimiento. La existencia de una cola no certifica la recuperación de cualquier efecto.
+Para AV-12A partí de lo que admite [recuperar-colas.sql](../../scripts/despliegue/recuperar-colas.sql) y de su [procedimiento](../despliegue/base-de-datos.md). Contrastar el registro de la versión desplegada antes de elegir el procedimiento. La existencia de una cola no certifica la recuperación de cualquier efecto.
 
 ### Una obligación y sus intentos (AV-03A y AV-03B)
 
