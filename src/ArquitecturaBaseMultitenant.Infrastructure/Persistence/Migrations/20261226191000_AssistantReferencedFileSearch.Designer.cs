@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261226175000_ConsumerRetentionRetry")]
-    partial class ConsumerRetentionRetry
+    [Migration("20261226191000_AssistantReferencedFileSearch")]
+    partial class AssistantReferencedFileSearch
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -5812,9 +5812,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime>("RetainUntilUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("RetryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
