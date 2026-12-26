@@ -1,0 +1,125 @@
+name: Borrador temporal
+
+# Rama temporal del punto 7: compila y prueba lo que toca un cambio antes de abrir su PR. No se integra.
+on:
+  push:
+    branches: ['borrador/trabajos-**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: borrador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reglas:
+    name: Compilar, tests rápidos y reglas
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Desvíos de documentación
+        run: node scripts/arneses/arnes.mjs realinear-docs --detectar --repo back || test "$?" = 2
+      - name: Compilar
+        if: always()
+        id: compilar
+        run: dotnet build ArquitecturaBaseMultitenant.slnx --configuration Release
+      - name: Contrato
+        if: always() && steps.compilar.outcome == 'success'
+        run: git diff --exit-code -- docs/contracts
+      - name: Domain
+        if: always() && steps.compilar.outcome == 'success'
+        run: dotnet test --project tests/ArquitecturaBaseMultitenant.Domain.UnitTests/ArquitecturaBaseMultitenant.Domain.UnitTests.csproj --configuration Release --no-build
+      - name: Application
+        if: always() && steps.compilar.outcome == 'success'
+        run: dotnet test --project tests/ArquitecturaBaseMultitenant.Application.UnitTests/ArquitecturaBaseMultitenant.Application.UnitTests.csproj --configuration Release --no-build
+      - name: Arquitectura
+        if: always() && steps.compilar.outcome == 'success'
+        run: dotnet test --project tests/ArquitecturaBaseMultitenant.ArchitectureTests/ArquitecturaBaseMultitenant.ArchitectureTests.csproj --configuration Release --no-build
+      - name: Formato
+        if: always() && steps.compilar.outcome == 'success'
+        run: dotnet format ArquitecturaBaseMultitenant.slnx --verify-no-changes --no-restore
+
+  integracion:
+    name: Integración · ${{ matrix.nombre }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: cuentas, invitaciones y credenciales
+            clases: >-
+              *AssistantTurnDeletionConcurrencyTests *WhatsAppConversationLinkTests *GlobalExceptionHandlerTests *DatabaseFaultTests *NetworkFaultTests *AccountDeletionNoticeTests *AccountDeletionProcessingTests *AccountDeletionTests *AccountDeletionLoginTests *AccountDeletionParticipantsTests
+              *AccountDeletionPurgeRaceTests *InvitationAcceptanceTests *InvitationRetentionTests *InvitationRetentionAdversarialTests *InvitationsTests
+              *OrganizationAuditTests *OrganizationUsersTests *IntegrationCredentialExpiryNoticeTests *IntegrationCredentialManagementTests *IntegrationFeedbackTests
+              *PlatformAccountDeletionTests *PlatformAccountStateTests *NotificationsTests *SecurityOptionsTests *IdentityRetentionTests
+              *WhatsAppPhoneInvitationTests *WhatsAppAccountLifecycleTests *WhatsAppAccountDeletionTests *FormsMembershipEndTests
+          - nombre: lo de la segunda revisión
+            clases: >-
+              *AssistantFinanceTests *AssistantLinkedAttachmentDeletionTests *AssistantAudioTests *AssistantListQueryCountTests *AssistantTurnExecutionTests
+              *AssistantConversationTests *AssistantPersistenceTests *AssistantDurableWritesTests *AssistantModuleOffKeepsDataTests *AssistantRetentionTests
+              *WhatsAppTemplateSyncTests *WhatsAppChatRetentionCeilingTests *WhatsAppFlowSessionRetentionTests *WhatsAppModuleOffKeepsDataTests
+              *WhatsAppChatContentIsolationTests *WhatsAppRetentionTests *InvitationRetentionTests *InvitedLoginCodeTests
+              *InvitationDeliveryMigrationTests *InvitationWhatsAppConsentMigrationTests *LoginInvitationOutboxBackfillMigrationTests
+          - nombre: asistente, colas y arranque
+            clases: >-
+              *FormsAccountDeletionTests *FormsPersonalDataPurgeTests *AssistantFinanceTests *CleanupDrainTests *FileRescueTests *StoredFileLifecycleTests *FormActionFairnessTests *AssistantRetentionTests *AssistantRetentionIsolationTests *AssistantLinkedAttachmentDeletionTests *AssistantAttachmentsTests
+              *AssistantAttachmentsConcurrencyTests *AssistantUploadRecoveryTests *AssistantConversationRuntimeVersionTests *AssistantDurableDeletionTests
+              *AssistantDurableTransportTests *AssistantModuleOffKeepsDataTests *AssistantSnapshotClaimRaceTests *AssistantSnapshotConcurrentDeletionTests
+              *AssistantSnapshotSubjectDeletionTests *AssistantSnapshotRetentionTests *AssistantTurnContextPrivacyTests *BackgroundCatalogTests
+              *BackgroundWakeupBootstrapTests *ScheduledJobRetentionDiscoveryTests *ScheduledJobClusterTests *ScheduledNoticeRouteMigrationTests
+              *DispatchOutboxMigrationTests *DispatchTransportTests *DispatchHandoverTests *DispatchReceiverTests *CleanupIndexPlanTests *RlsPolicyInventoryTests
+              *BackgroundSchemaGrantsTests *WhatsAppFlowRetirementSignalTests *MigrationsTests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Configurar Docker
+        run: |
+          echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+      - name: Compilar
+        run: >-
+          dotnet build tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj
+          --configuration Release -p:RunAnalyzers=false -p:OpenApiGenerateDocuments=false
+      - name: Probar
+        env:
+          CLASES: ${{ matrix.clases }}
+        run: |
+          set -f
+          dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj \
+            --configuration Release --no-build -- --filter-class $CLASES
+
+  medir:
+    name: Medir bajas y conversaciones
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Configurar Docker
+        run: |
+          echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+      - name: Compilar
+        run: >-
+          dotnet build tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj
+          --configuration Release -p:RunAnalyzers=false -p:OpenApiGenerateDocuments=false
+      - name: Medir
+        run: |
+          dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj \
+            --configuration Release --no-build --output Detailed -- --explicit only --filter-method "*CleanupCapacityTests.An_account_with*" "*CleanupCapacityTests.Assistant_conversations*"
