@@ -32,7 +32,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 | 2 | ¿Un empleado puede mandar el pedido desde el WhatsApp de su organización? D3 fijó el número de la plataforma | Lucía le escribe al número de Delta «no me anda la planilla» | Sí: es el mismo Asistente de la app y ya sabe quién es. El de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización |
 | 3 | ¿Un sistema externo conectado por MCP puede abrir pedidos? | El de stock de Delta deja de poder leer respuestas y abre un pedido como «Integración Stock» | Sí, si el Dueño le da ese permiso. Solo abrir, siempre a la vista de la organización y con su nombre. Lo sigue y lo contesta una persona que puede ver los de todos |
 
-**Propuesto, técnico.** Lo que no figura arriba y no salió de una decisión lo definió este chat; está en [Decisiones tomadas](#decisiones-tomadas).
+**Propuesto, técnico.** Lo que no salió de una decisión está en [Decisiones tomadas](#decisiones-tomadas).
 
 ## Las entregas y qué espera cada una
 
@@ -98,7 +98,7 @@ Jira cambia el estado ─► señal firmada ─► el mismo turno relee ─► p
 - La señal no trae el dato: solo dice qué ticket mirar. Una que no es nuestra se descarta. **Si una se pierde, se recupera:** una vez por día se compara lo que cambió en Jira en los últimos 35 días con lo que hay acá, y se relee solo lo distinto.
 - A Jira van el título, el detalle, el tipo, las capturas, la organización, el nombre y el correo de quien pide, la pantalla y su ruta sin identificadores, la versión de la Api que lo recibió y el código de la falla. Nunca el teléfono ni el nombre de los archivos. La pantalla lo muestra antes de enviar.
 - **La pantalla, la ruta y el código los revisa el servidor.** La ruta tiene que ser de la app, va sin consulta y con los identificadores reemplazados; el código, con su forma. Lo que no cumple se descarta.
-- **Las capturas se limpian al entrar:** se enderezan y se guardan sin los datos de la cámara ni la ubicación. Hoy el núcleo no lo hace.
+- **Las capturas se limpian al entrar:** se enderezan y se guardan sin los datos de la cámara ni la ubicación. Hoy el núcleo no lo hace. Como pueden mostrar a otra persona, la pantalla lo avisa antes de subirlas.
 - **Si quien pidió borra su cuenta antes de que salga, no va a Jira.** La bandeja dice por qué.
 
 ### Reportar una falla
@@ -178,9 +178,10 @@ S1 completa. Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md
 - **Cola.** Una propia, `helpdesk`, porque espera a un proveedor, y **un solo turno por organización,** `helpdesk.sync-requests`. De cada pedido lo publica en la bandeja, manda a Jira lo que falte y relee si una señal lo pidió. Dos turnos sobre la misma fila se pisarían la hora y los intentos. Se retoma solo al arrancar y al prender el módulo, sin recorridos. La cola se da de alta en la base y en `scripts/despliegue/recuperar-colas.sql` en la misma entrega.
 - **Avisos en vivo.** Van a la cuenta de quien participa y a quien puede ver los de todos. Nunca a toda la organización: el navegador recibe el identificador, y así se sabría de un privado.
 - **Auditoría.** Ninguna tabla de Soporte es `IAuditable`: autor, canal y fecha están en el pedido, y una entrada con su texto la leería otra gente y no se podría borrar. Lo que abre una integración deja una, sin título ni texto.
-- **Datos personales.** El texto es de la organización y se borra a los días que fija el tope, contados desde que se cerró. Al darse de baja la cuenta se quita el autor y queda el pedido. La bandeja borra su fila con el pedido. **Lo que ya fue a Jira queda en Jira:** lo dice la pantalla y lo suma el [procedimiento de baja](../../operations/runbook.md).
+- **Datos personales.** El pedido y sus capturas son de la organización: se borran a los días que fija el tope, contados desde que se cerró, y no van en la exportación personal. Las capturas de uno que lleva un año sin cambios se borran aunque siga abierto, y queda el texto. Las abre solo quien ve el pedido, con su sesión: nunca van a la IA, a MCP ni por una dirección pública. Al darse de baja la cuenta se quita el autor y queda el pedido. La bandeja borra su fila con el pedido. **Lo que ya fue a Jira queda en Jira:** lo dice la pantalla y lo suma el [procedimiento de baja](../../operations/runbook.md).
 - **Limpieza.** `helpdesk.retention`, diaria, después de leer qué cambió en Jira. La central dice qué organizaciones tienen algo vencido y entra solo a esas, también con el módulo apagado o la organización suspendida.
-- **Dos versiones.** Todo es nuevo y el módulo nace apagado: se prende cuando ya no quedan copias viejas. El período entra un despliegue antes. Si N1 no lo hizo, la migración de S1 repite el reparto y agrega la restricción de N0. `Helpdesk` va al final de `LiveNoticeKind` y se emite un despliegue después de saber leerlo.
+- **Dos versiones.** Todo es nuevo y el módulo nace apagado: se prende cuando ya no quedan copias viejas. El período entra un despliegue antes. Si N1 no lo hizo, la migración de S1 repite el reparto y agrega la restricción de N0. `Helpdesk` va al final de `LiveNoticeKind` y se emite un despliegue después de saber leerlo. Para volver atrás se apaga el módulo: las tablas quedan sin uso y ningún turno corre.
+- **Fechas.** UTC con `Z`. La lista y sus filtros usan la zona de la persona; el reporte, la de la organización; la bandeja, la del operador.
 - **Volumen.** Unos pocos pedidos por persona y miles por organización grande. Lista y totales salen de una consulta con índice. Si una organización manda mil, espera ella y no las demás. Cada envío toma un lugar de `UploadQueue` antes de leerse y sus capturas se limpian de a una. En reposo, una sola consulta por día a Jira, y ninguna si no hay pedidos.
 
 ## Pasos ✓
@@ -211,7 +212,7 @@ Lecturas, reporte, exclusiones y sus pruebas: [matriz](spec-parte-matriz-y-audit
 | Qué | Qué asume esta spec |
 |---|---|
 | Período de membresía (N0) | `Member.PeriodId`, que se lee con `IMemberReader.FindByUserIdAsync` y nunca sale por la Api. Cambia al volver a entrar, sigue al suspender y ya lo tienen los miembros de hoy |
-| Base común de IA, para consultar (E1a) | `Exposure`, `Routes`, `Screen` y los textos en el módulo. **Que el Asistente borre las conversaciones y propuestas de quien deja la organización:** hoy no lo hace, y ahí quedaría un privado viejo |
+| Base común de IA, para consultar (E1a) | `Exposure`, `Routes`, `Screen` y los textos en el módulo. **Que el Asistente borre las conversaciones y propuestas de quien deja la organización:** hoy no lo hace, no figura en el plan de esa base, y ahí quedaría un privado viejo |
 | Base común de IA, para mandar (E2 y E3) | `ConfirmIn` e `IAssistantActionWriter`. Que por WhatsApp «no me anda…» y «avisale a soporte…» vayan al Asistente de la persona y no a quien atiende |
 | Contrato de almacenamiento (K1 de la etapa 10) | Si ya entró, las rutas de Soporte declaran sus tres respuestas 503 y los avisos en vivo siguen su forma |
 | Carpetas | El menú y el marco ya integrados. Soporte suma un lugar al pie, sobre Administración |
@@ -228,8 +229,6 @@ Técnicas, para no volver a preguntarlas:
 - **La IA no recibe el detalle ni los títulos de privados ajenos.** Una conversación guardada no se borra con el pedido. Da el estado y el enlace.
 - **El Jira simulado es un servidor chico aparte,** que levantan `aspire run`, el E2E y el recorrido. Muestra los tickets y deja moverlos. La app le habla con el mismo cliente que a Jira. Con él se usa S1 en la PC.
 - **Sin Jira, ni siquiera el simulado, el módulo no se ofrece.** A medio configurar, la Api no arranca. El secreto de la señal es aparte y se puede cargar después.
-- **`helpdesk.delete` entra en S2,** cuando hay algo que borrar. Un permiso sin uso no se crea.
-- **«Actualizar» en S1 vuelve a leer la lista.** Pedirle a Jira que se ponga al día es de S2.
 - **Un operador se entera por Jira,** que es donde trabaja. La campana le avisa solo si algo lleva más de una hora sin pasar.
 
 ## Fuera de esta etapa

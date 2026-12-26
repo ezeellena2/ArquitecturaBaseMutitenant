@@ -37,7 +37,7 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 - **Quién decide.** Otro puerto, `IServiceNoticePreference`. Lo implementa Soporte con sus tres interruptores y el silencio por pedido. N8 y N11 lo reemplazan sin tocar quien manda.
 - **Plantilla `soporte_novedad`,** Utility. Es: «Hay novedades en un pedido de soporte de {{1}}.», botón «Ver pedido». En: «There’s an update on a support request from {{1}}.», botón «View request». `{{1}}` es la organización. Nunca lleva el asunto, el texto ni archivos.
 - **Si contestan el aviso,** esa respuesta no entra al pedido: se contesta con el enlace. Sumarla al pedido se decide cuando S2b esté andando.
-- **Datos:** `tenant.HelpdeskNoticePreferences`, `tenant.HelpdeskNoticeDeliveries` (qué hechos cubrió cada envío) y el silencio en el participante.
+- **Datos:** `tenant.HelpdeskNoticePreferences`, `tenant.HelpdeskNoticeDeliveries` (qué hechos cubrió cada envío) y el silencio en el participante. Al terminar el período se borran.
 
 ### Parecidos · S4
 
@@ -60,7 +60,7 @@ Busca por palabras en título y detalle, sin acentos y desde el comienzo de cada
 - **Guiado y sin IA:** qué organización, si es problema o mejora, qué pasó, privado o no, y el resumen con «Enviar» y «Cambiar algo». Hasta cinco fotos.
 - **Lo que escribe en el recorrido no queda en Consultas:** ahí dice «Pedido de soporte», sin el texto. Si no, lo leería un operador que solo atiende chats, sin el permiso ni el registro.
 - La identidad sale del teléfono verificado de una cuenta activa. Con una sola organización habilitada no la pregunta, pero siempre la muestra. Sin ninguna, orienta sin decir en cuáles está.
-- **Datos:** `platform.HelpdeskChatDrafts`, central y cifrado, vence a las 24 horas. Al confirmar, entra a la organización como esa persona y llama al mismo servicio.
+- **Datos:** `platform.HelpdeskChatDrafts`, central y cifrado, vence a las 24 horas y se borra con la baja de la cuenta. Al confirmar, entra a la organización como esa persona y llama al mismo servicio.
 
 ### Video · S3
 
@@ -126,7 +126,8 @@ Cada página de mensajes trae un comprobante de hasta dónde se mostró sin huec
 
 - **Permiso.** Nada se graba por abrir el pedido ni por haber dado permiso antes. Hace falta tocar «Grabar» y aceptar en el navegador. Cancelar o negar no deja nada prendido.
 - **Repetir y renovar.** La misma clave devuelve el mismo permiso, sin gastar otro. Vencido, se pide otro: si el archivo ya estaba completo se usa; si no, empieza de nuevo en otro lugar. Nunca se mezclan partes.
-- **Sin la ubicación.** Un video del teléfono trae dónde se grabó. Se guarda sin ese dato; si no se puede sacar, no se acepta.
+- **Sin la ubicación.** Un video del teléfono trae dónde se grabó. Se guarda sin ese dato; si no se puede sacar, no se acepta. La grabación de pantalla no toma el micrófono.
+- **No se copia a Jira.** Muestra todo lo que había en la pantalla, y de ahí no se podría borrar. El ticket lleva el enlace a la bandeja, donde lo ve un operador con el permiso y queda registrado. Se borra con el pedido o al año sin cambios, como las capturas.
 - **Ver.** Por rangos y sin bajar todo. Se vuelve a autorizar en cada rango. Si el archivo no se puede leer por partes, se resuelve en el puerto común, no cargándolo entero en memoria.
 
 **Prueba.** Cortar después de subir y antes de saberlo, renovar dos veces a la vez, vencer a mitad de una parte y perder el acceso entre dos rangos.

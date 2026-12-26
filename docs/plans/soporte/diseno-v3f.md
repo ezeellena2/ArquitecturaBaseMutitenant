@@ -47,6 +47,7 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | «quienes tienen lectura total» | «quienes pueden ver los pedidos de todos» |
 | «esta nueva membresía» | «Acá ves lo que pediste desde que volviste a entrar» |
 | Nada, antes de enviar | «Después de enviarlo no se puede cambiar ni borrar» |
+| Nada, junto a las capturas y al video | «Revisá que no muestren datos de otras personas» |
 
 **Dónde queda en el menú.** «Soporte» va al pie, sobre Administración; en el teléfono, en «Más». Rutas: `/org/soporte`, `/org/soporte/nuevo`, `/org/soporte/:id` y `/plataforma/soporte`, dentro de Gestión.
 

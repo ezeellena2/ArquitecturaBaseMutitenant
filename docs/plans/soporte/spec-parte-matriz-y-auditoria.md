@@ -19,7 +19,7 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
 | `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp [2]; MCP guarda directo, si el rol de la integración trae el permiso [3] |
 
-**Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
+**Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 
 **Si faltan datos, lo dice.** Los cerrados se borran a los días del tope: «En octubre quedan 2. Los cerrados se borran a los 90 días, así que pudo haber más.» Si la búsqueda por una palabra no encuentra, muestra los que hay antes de decir que no hay ninguno. Si hace rato que Jira no contesta, da el último estado **y de cuándo es**.
 

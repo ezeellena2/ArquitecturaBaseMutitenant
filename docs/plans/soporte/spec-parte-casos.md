@@ -14,21 +14,21 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-02 · Privado
 
-**Prueba.** Lucía crea uno privado y uno compartido. Bruno abre los dos enlaces y una captura de cada uno, con la app abierta mientras se crean y cambian de estado. Alguien con `audit.read` y sin lectura total busca el privado en Auditoría, en su reporte y por MCP. Repetir con `helpdesk.readall` y al quitárselo.
+**Prueba.** Lucía crea uno privado y uno compartido. Bruno abre los dos enlaces y una captura de cada uno, con la app abierta mientras se crean y cambian de estado. Alguien con `audit.read` y sin lectura total busca el privado en Auditoría, en su reporte y por MCP. Repetir con `helpdesk.readall` y al quitárselo con la lista abierta.
 
 **Resultado exigido.** El privado y su captura dan 404 a Bruno, igual que uno inventado, y a su navegador no le llega nada de él. La auditoría no lo nombra. Con lectura total los ve. Al quitarla, dejan de verse también por enlace. Los totales nunca lo delatan.
 
 ### SP-03 · Dos organizaciones
 
-**Prueba.** Lucía trabaja en Delta y en Bosque. Abrir en una lo de la otra por lista, búsqueda, enlace y captura, y cambiar de organización con la lista abierta.
+**Prueba.** Lucía trabaja en Delta y en Bosque. Abrir en una lo de la otra por lista, búsqueda, enlace, captura y miniatura, y cambiar de organización con la lista abierta. En Delta tiene roles en dos empresas: mirar desde las dos.
 
-**Resultado exigido.** 404 y cero filas ajenas. La pantalla no deja nada de la anterior.
+**Resultado exigido.** 404 y cero filas ajenas. La pantalla no deja nada de la anterior, tampoco una captura ya vista. Desde las dos empresas ve lo mismo.
 
 ### SP-04 · Vuelve a entrar
 
-**Prueba.** Quitar a Lucía e invitarla de nuevo con el mismo rol. Mirar «Míos», abrir su privado viejo, repetir el envío anterior con su clave, abrir la conversación con el Asistente donde lo contó y tocar la tarjeta y el botón de WhatsApp de antes. Aparte, suspenderla y reactivarla.
+**Prueba.** Quitar a Lucía e invitarla de nuevo con el mismo rol. Mirar «Míos», abrir su privado viejo y sus capturas, repetir el envío anterior con su clave, abrir la conversación con el Asistente donde lo contó y tocar la tarjeta y el botón de WhatsApp de antes. Aparte, suspenderla y reactivarla.
 
-**Resultado exigido.** «Míos» vacío, con su explicación; 404 en el privado y en la repetición; la conversación vieja no está y ningún botón envía. Tras la suspensión conserva todo.
+**Resultado exigido.** «Míos» vacío, con su explicación; 404 en el privado, en sus capturas y en la repetición; la conversación vieja no está y ningún botón envía. Tras la suspensión conserva todo.
 
 ### SP-05 · Jira caído
 
@@ -92,8 +92,8 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-15 · Baja y conservación
 
-**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer un pedido cerrado y otro que se reabrió ese día.
+**Prueba.** Dar de baja la cuenta de Lucía con un pedido ya en Jira y otro por salir. Vencer un pedido cerrado y otro que se reabrió ese día. Dejar uno abierto un año sin cambios. Repetir con la organización suspendida.
 
-**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borra solo el cerrado, con sus capturas y su fila de la bandeja. Jira no se toca.
+**Resultado exigido.** Quedan los pedidos sin su nombre, y el que no había salido no sale. Se borra solo el cerrado, con sus capturas, sus miniaturas y su fila de la bandeja. El que lleva un año pierde las capturas y conserva el texto. Jira no se toca.
 
 **Dónde quedan D1 a D5.** D1, en SP-02. D2 y D4, en [S6 y S2](spec-parte-contratos-y-pruebas.md). D3, en S7. D5, en SP-04 y sus [reglas](spec-parte-contratos-y-pruebas.md#d5-historial-al-volver-a-la-organización).
