@@ -4,7 +4,7 @@ sidebarTitle: "Guía del producto"
 description: "Elegí una tarea para ver qué necesitás, qué cambia al terminar y cómo resolver los problemas más comunes."
 ---
 
-Si es tu primera vez, mirá [cómo moverte entre áreas desde la compu o el celular](/manual/identidad/inicio).
+Si es tu primera vez, [creá tu cuenta](/manual/identidad/crear-tu-cuenta), [registrá tu empresa](/manual/identidad/registrar-tu-empresa) o [aceptá la invitación](/manual/identidad/aceptar-una-invitacion) que te mandaron. Si ya entraste, mirá [cómo moverte entre áreas](/manual/identidad/inicio) desde la compu o el celular.
 
 <CardGroup cols={2}>
   <Card title="Entrar a mi cuenta" icon="user" href="/manual/identidad/index">
@@ -16,13 +16,13 @@ Si es tu primera vez, mirá [cómo moverte entre áreas desde la compu o el celu
   <Card title="Trabajar con formularios" icon="clipboard-list" href="/manual/formularios/index">
     Diseñar, cargar, aprobar y exportar respuestas. Revisar documentos recibidos.
   </Card>
-  <Card title="Atender por WhatsApp" icon="comments" href="/manual/whatsapp/index">
+  <Card title="Atender por WhatsApp" icon="message-circle" href="/manual/whatsapp/index">
     Atender una consulta, pasar un chat y revisar una difusión.
   </Card>
-  <Card title="Usar el Asistente" icon="wand-magic-sparkles" href="/manual/asistente/index">
-    Pedir un reporte o revisar una propuesta antes de confirmarla.
+  <Card title="Usar el Asistente" icon="sparkles" href="/manual/asistente/index">
+    Preguntar por tus datos, pedir un reporte o armar un formulario con la IA.
   </Card>
-  <Card title="Operar Plataforma" icon="sliders" href="/manual/plataforma/index">
+  <Card title="Operar Plataforma" icon="shield" href="/manual/plataforma/index">
     Revisar organizaciones, módulos y pedidos de recuperación como operador.
   </Card>
 </CardGroup>
@@ -35,10 +35,17 @@ Si es tu primera vez, mirá [cómo moverte entre áreas desde la compu o el celu
 
 ## Si desarrollás u operás el sistema
 
-| Necesito entender… | Empezá por |
-|---|---|
-| Cómo está armado el sistema | [Arquitectura](/architecture/index) · [Aislamiento entre organizaciones](/architecture/multitenancy) |
-| Qué corre en segundo plano | [Hangfire y los horarios](/architecture/hangfire) · [RabbitMQ y los mensajes](/architecture/rabbitmq) · [Inventario](/architecture/trabajos-de-fondo) |
-| Cómo instalar y configurar | [Despliegue](/despliegue/index) |
-| Cómo implementar un cambio | [Reglas](/rules/index) · [Agregar un área](/guides/agregar-un-area) · [Decisiones por tema](/decisions/index) |
-| Qué revisa Git antes del commit | [Arneses del back y del front](/guides/reglas-del-cambio) · [Dónde ver los errores y avisos](/guides/reglas-del-cambio#qué-pasa-cuando-hacés-un-commit) |
+<CardGroup cols={2}>
+  <Card title="Desarrollo" icon="blocks" href="/architecture/index">
+    Cómo está hecho por dentro, recetas para agregar algo y cómo se trabaja.
+  </Card>
+  <Card title="Despliegue" icon="rocket" href="/despliegue/index">
+    Levantarlo en tu máquina, configurarlo y publicarlo.
+  </Card>
+  <Card title="Reglas" icon="ruler" href="/rules/index">
+    Cómo se programa cada cosa, con un ejemplo para copiar.
+  </Card>
+  <Card title="Decisiones" icon="scale" href="/decisions/index">
+    Por qué el sistema es así y qué se descartó.
+  </Card>
+</CardGroup>

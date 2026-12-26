@@ -26,11 +26,8 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct);
     /// <summary>Las organizaciones con algún número vigente: las que pueden tener chats esperando.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct);
-    /// <summary>
-    /// Las organizaciones activas y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419). Sin valor por
-    /// defecto: un lector que no la responde no compila, en vez de volver a entrar a todas las organizaciones cada minuto.
-    /// </summary>
-    Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct);
+    /// <summary>Para el arranque: organizaciones con esperas de cualquier plazo, con una marca o con el Asistente por vencer.</summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenWaitsAsync(DateTime nowUtc, Guid? after, int limit, CancellationToken ct);
     /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>El número que recibió una entrada (por canal o, en filas anteriores, por el identificador de Meta), en cualquier estado.</summary>
@@ -38,8 +35,8 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>
     Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>
-    /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero y después los más viejos:
-    /// con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
+    /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero, después los más viejos y
+    /// al final los que hay que reconectar: con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
     /// </summary>
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct);
     /// <summary>
@@ -82,6 +79,3 @@ public sealed record WhatsAppWabaOwnerRow(Guid? OrganizationId)
 {
     public bool IsOwnedBy(Guid? organizationId) => OrganizationId == organizationId;
 }
-
-/// <summary>Destinos con avisos «Chats esperando» / «Consultas esperando» vencidos o por rearmar (B14, KAN-419).</summary>
-public sealed record WhatsAppDueWaitingNoticesRow(IReadOnlyList<Guid> OrganizationIds, bool PlatformDue);

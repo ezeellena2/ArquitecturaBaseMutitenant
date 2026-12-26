@@ -5,7 +5,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Rep
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAudioRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantBudgetAlertRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantProposalRepository.cs | 1
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantSnapshotRetentionRepository.cs | 3
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantTurnRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormActionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormDefinitionRepository.cs | 1
@@ -30,6 +29,8 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/2026121518
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216010328_QueueDispatchRoutes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261217113055_BroadcastDispatchRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261225193625_AssistantBudgetRecheckRoute.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261226122235_WhatsAppWaitingNoticeRoute.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261226180000_ScheduledNoticeRoutes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216012125_DispatchTurnReservations.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ConsumerDataRetentionRepository.cs | 1

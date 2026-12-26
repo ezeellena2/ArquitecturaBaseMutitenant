@@ -4,6 +4,20 @@ Cuando un pedido genera trabajo, la API registra el evento en PostgreSQL dentro 
 
 ## Del pedido al consumidor
 
+**Cómo viaja un mensaje:**
+
+```mermaid
+flowchart TD
+  A["El cambio y su mensaje se guardan juntos"] --> B["Una copia lo publica en RabbitMQ"]
+  B --> C["Una copia lo recibe y lo reserva"]
+  C -->|"Ya estaba resuelto"| D["Se da por recibido"]
+  C -->|"Falta hacerlo"| E["El servicio hace el trabajo"]
+  E -->|"Termina"| D
+  E -->|"Falla y se puede repetir"| F["Se entrega de nuevo más tarde"]
+  F --> C
+  E -->|"Falla y no se puede más"| G["Queda fallido o en revisión"]
+```
+
 1. `DispatchMessageQueue` comprueba el alcance y la definición del catálogo. Las funciones en `messaging` deciden la ruta en la base titular. Una ruta pausada impide confirmar nuevas entregas.
 2. La confirmación despierta por `LISTEN/NOTIFY` al publicador. Una sola copia por origen publica a RabbitMQ. Al tomar el relevo o recuperar la conexión, primero escucha y luego drena. Si una señal se pierde con la conexión sana, el evento puede quedar pendiente hasta la próxima señal, reconexión o recuperación explícita.
 3. El publicador espera la confirmación del broker. RabbitMQ distribuye las referencias de trabajo entre las copias suscritas a cada cola. Para entregas diferidas y reintentos se conserva la fecha correspondiente.
@@ -14,6 +28,8 @@ El registro de un mensaje y su efecto externo se verifican por separado. Si se p
 ## Cómo verificar una entrega
 
 Si alguien dice «publiqué un formulario y sigue pendiente», anotá la hora y el identificador de seguimiento. Buscá `forms.execute-publication` en la cola `formpublications` del [inventario de mensajes](trabajos-de-fondo.md#2-mensajes). La cola `forms` atiende las acciones y los documentos. Comprobá que al menos una copia tenga habilitados el despacho (`FileDispatch:Enabled`) y el consumidor de publicaciones (`Forms:PublicationWorkerEnabled`). El control `rabbitmq` de [salud](../despliegue/salud-y-ops.md) observa las suscripciones de esa copia o, si solo publica, su canal de envío. Para confirmar la publicación, verificá también el estado del formulario. En [Hangfire](hangfire.md#2-leer-el-tablero) vas a ver las corridas del calendario, no una fila por formulario.
+
+En tu PC podés mirar las colas desde el [panel de RabbitMQ](../despliegue/base-de-datos.md#panel-de-rabbitmq-en-local).
 
 | Qué encontraste | Qué verificar |
 |---|---|

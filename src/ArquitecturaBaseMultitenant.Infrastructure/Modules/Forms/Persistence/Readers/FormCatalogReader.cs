@@ -38,7 +38,9 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     {
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = tenantContext.RequiredTenantId;
-        var catalogs = context.Set<FormCatalog>().AsNoTracking().Where(catalog => catalog.TenantId == tenantId)
+        var catalogs = FormFolderQueryFilters.FilterCatalogs(
+                context, tenantId, context.Set<FormCatalog>().AsNoTracking().Where(catalog => catalog.TenantId == tenantId),
+                request.FolderId, request.WithoutFolder)
             .ApplySearch(request.Search, catalog => catalog.Name);
         catalogs = request.Source switch
         {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
@@ -26,6 +27,30 @@ public sealed class AssistantToolsTests
         Assert.Equal(["Ana Pérez"], parsed[ana]);
         Assert.Equal([new string('x', 200)], parsed[juan]);
     }
+
+    /// <summary>
+    /// Todo lo que devuelve una herramienta se escribe para el modelo. Un tipo mal armado corta el turno con un error, y sin esto se ve
+    /// recién al usar esa lectura.
+    /// </summary>
+    [Fact]
+    public void Every_tool_result_can_be_written_for_the_model()
+    {
+        var types = typeof(AssistantToolData).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(AssistantToolData))).ToArray();
+        AssistantTurnJson.Options.MakeReadOnly(populateMissingResolver: true);
+
+        Assert.NotEmpty(types);
+        Assert.All(types, type => Assert.NotNull(AssistantTurnJson.Options.GetTypeInfo(type)));
+    }
+
+    [Fact]
+    public void A_projected_read_reaches_the_model_without_its_subjects()
+    {
+        var data = new AssistantCapabilityProjectionToolData(new { Name = "Ventas" }, [Guid.CreateVersion7()]);
+
+        Assert.Equal("""{"data":{"name":"Ventas"}}""", JsonSerializer.Serialize(data, data.GetType(), AssistantTurnJson.Options));
+    }
+
     [Theory]
     [InlineData("""{"page":1,"pageSize":20,"search":" person "}""", true)]
     [InlineData("""{"page":0,"pageSize":20,"search":"person"}""", false)]

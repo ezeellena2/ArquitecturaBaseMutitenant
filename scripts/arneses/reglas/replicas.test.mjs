@@ -68,6 +68,8 @@ test('un alta por reloj o una declaración de mensaje pide revisar transporte y 
     [['trabajos-de-fondo',true,3]]);
   assert.deepEqual(revisar(codigo+'\nint x = 1;',job,'@@ -4 +4 @@\n-int x = 0;\n+int x = 1;'),[]);
   assert.deepEqual(revisar('// services.AddScheduledJob<A>();\nvar s = "QueuedMessageFairness.Bounded(";',job),[]);
+  assert.deepEqual(revisar('QueuedMessageDefinition.For<Sync>("orders.sync", esperas);\nservices.AddQueuedMessageCopySwitch<Sync>(lista);',job),
+    [['rabbitmq',true,1],['rabbitmq',true,2]]);
   assert.deepEqual(revisar('QueuedMessageFairness.PerItemUntilTurn(reason)',servicio),[['trabajos-de-fondo',true,1]]);
 });
 

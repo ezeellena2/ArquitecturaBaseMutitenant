@@ -25,7 +25,9 @@ internal sealed class AssistantCapabilityCaller(AssistantAccessPolicy policy, IF
         if (granted is null) return available;
         foreach (var item in candidates)
             if ((item.Module is null || enabled.Contains(item.Module))
-                && item.Permissions.All(permission => AssistantAccessPolicy.Holds(granted, permission)))
+                && item.Permissions.All(permission => AssistantAccessPolicy.Holds(granted, permission))
+                && (item.AnyOfPermissions is not { Count: > 0 } anyOf
+                    || anyOf.Any(permission => AssistantAccessPolicy.Holds(granted, permission))))
                 available.Add(item);
         return available;
     }

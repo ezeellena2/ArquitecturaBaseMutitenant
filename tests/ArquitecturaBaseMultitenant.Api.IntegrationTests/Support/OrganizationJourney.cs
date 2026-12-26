@@ -50,7 +50,7 @@ internal static class OrganizationJourney
     }
 
     /// <summary>Suma una cuenta como miembro activo, sin roles.</summary>
-    internal static async Task<Guid> AddActiveMemberAsync(ApiFactory factory, Guid tenantId, Guid userId,
+    internal static async Task<Guid> AddActiveMemberAsync(WebApplicationFactory<Program> factory, Guid tenantId, Guid userId,
         CancellationToken ct)
     {
         await using var scope = factory.Services.CreateAsyncScope();

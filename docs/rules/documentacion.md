@@ -7,7 +7,7 @@
 
 | Si vas a contar… | Clase | Va en | Forma |
 |---|---|---|---|
-| cómo se hace algo, siempre igual | vivo | `docs/rules/` | hasta 60 líneas, título, `**Regla:**` y cinco secciones en orden. Usá `Cómo se hace`, `Prohibido`, `Copiá de`, `Lo verifica` y `Detalle`. El índice tiene su propio formato |
+| cómo se hace algo, siempre igual | vivo | `docs/rules/` | hasta 60 líneas sin contar el dibujo, título, `**Regla:**` y cinco secciones en orden. Usá `Cómo se hace`, `Prohibido`, `Copiá de`, `Lo verifica` y `Detalle`. El índice tiene su propio formato |
 | cómo usa una persona un proceso del producto | vivo | `docs/manual/<área>/` | `.mdx` con el molde de [Identidad](../manual/identidad/index.mdx): portada con el circuito y una página por tarea («Dónde está», «Antes de empezar», «Paso a paso», «Qué cambia», «Comportamientos no obvios», «Errores comunes» con el texto exacto de los resources, «Seguí con»); sin nombres de clases ni rutas de la API |
 | qué hace un área hoy | vivo | `docs/features/` | como [Roles](../features/roles.md). El resumen incluye `Carpetas` y `Lo verifica`. Las subpáginas del área pueden omitirlas |
 | cómo está armado el sistema | vivo | `docs/architecture/` | secciones numeradas |
@@ -19,7 +19,7 @@
 | qué se va a hacer en una etapa | de paso | `docs/plans/<área>/` | [etapa en paralelo](../guides/etapa-en-paralelo.md), 4.000 palabras como mucho |
 | la spec de una etapa | de paso | `spec.md` junto al plan | [plantilla](../plans/plantilla.md), 4.000 palabras como mucho |
 | material para escribir otra cosa | de paso | `docs/plans/<área>/` | libre, con su condición de salida |
-| lo que una revisión dejó para después | de paso | `docs/backlog.md` | una sección por origen |
+| lo que una revisión dejó para después | de paso | [`docs/backlog.md`](../backlog.md) | en la sección de su área: primero lo que notaría una persona, después la causa y el archivo. Quien lo resuelve lo borra en el mismo PR. **Excepción:** lo que deja el conductor de una etapa va al final, en «Verificación de la etapa `<clave>`» o «Para después de la etapa `<clave>`», porque [sus pasos](../guides/conducir-una-etapa.md) lo buscan por ese título. Al verificar la etapa, lo que siga pendiente pasa a su área |
 
 2. **Un documento de paso** lleva debajo del título `**Estado:** <palabra> · <detalle>`. Hay cuatro palabras: `pendiente`, `en curso`, `cerrado` e `insumo`, que además dice `se retira cuando …`.
 3. **Planes y specs.** Buscá el [área](../plans/README.md) y enlazá el trabajo desde su índice. En la raíz solo van el índice, la hoja de ruta y la plantilla. Para una serie usá `etapas/<clave>/plan.md` y `spec.md` en la misma carpeta. Conservá la clave de tarea y la fecha en el documento. Si varias áreas usan un contrato, enlazá una sola fuente. Apuntá a 4.000 palabras por archivo. El detector de formato admite hasta 4.500 en los planes de etapa y las specs abiertas. Si hace falta dividir una spec, continuá en `spec-parte-<tema>.md` con secciones enteras y su numeración. La principal indica qué contiene cada parte.
@@ -27,7 +27,7 @@
 5. **Una ficha funcional que el detector marca** y sigue siendo cierta lleva `**Revisado:** AAAA-MM-DD` debajo del título.
 6. **Una decisión** cambia con una enmienda fechada al final de su archivo, en «Enmiendas» (si la enmienda no entra en la fila, la decisión recibe archivo), o con una decisión nueva que la reemplaza. El cuerpo no se reescribe; cambian el estado y la fila, que dice siempre lo vigente.
 7. **Al cerrar una etapa,** se suma a `ClosedStages` en los dos repos, lo que sirve de su plan pasa a sus vivos y el plan se retira con `git rm` (queda en `git log --diff-filter=D -- <ruta>`).
-8. **Mintlify.** Editá los archivos `.md` o `.mdx` de `docs/`. Al subir cambios de documentación o del generador a `main`, [el workflow](../../.github/workflows/docs-site.yml) arma y valida el sitio. Solo CI escribe la rama `docs-site`. Comprobá la página publicada y los enlaces en la web.
+8. **Mintlify.** Editá los archivos `.md` o `.mdx` de `docs/`. Al subir cambios de documentación o del generador a `main`, [el workflow](../../.github/workflows/docs-site.yml) arma y valida el sitio. Solo CI escribe la rama `docs-site`. En la web, «Para probar» queda plegada sola: se escribe igual que siempre. Una página nueva fuera del manual suma su nombre corto, su ícono y una línea en [`menu.mjs`](../../scripts/docs-site/menu.mjs); una ficha o una decisión entra sola con su título. Comprobá la página publicada y los enlaces en la web. **Un proceso se explica con un dibujo:** `flowchart TD`, hasta doce cajas y tres columnas, para que se lea en el celular; o `sequenceDiagram`, si varias partes se coordinan. El color lo pone la web.
 9. **Para saber qué está viejo:** `node scripts/arneses/arnes.mjs estado-docs --detectar`, que no gasta tokens. Una contradicción de sentido solo la ve quien lee.
 10. **Antes del commit**, el [arnés del cambio](../guides/reglas-del-cambio.md) revisa problemas nuevos en las fichas, los estados de planes e insumos, la sección «Para probar» de las tareas del manual y los enlaces locales nuevos. Avisa ante un estado en un documento vivo. La revisión de huérfanos y de vigencia sigue en `estado-docs`.
 ### Entregables de un desarrollo
@@ -53,7 +53,7 @@ Con la implementación, creá o actualizá la ficha funcional con la matriz real
 - `calidad.test.mjs` (E11) controla que los documentos nuevos tengan área. `planes.test.mjs` (E11) comprueba las claves, las parejas y las reservas de las etapas. Al revisar, comprobá que el área elegida sea la responsable.
 - El [arnés del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) avisa por matrices ausentes o retiradas y secciones perdidas del resumen funcional. Compará las operaciones reales con la spec y la ficha.
 - `estado-docs.test.mjs` (E11): los detectores del arnés `estado-docs` (carpeta, estado, el estado cerrado de una decisión, largo, huérfanos y anuncios vencidos).
-- `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos.
+- `HarnessTests` (E0): el formato y los enlaces de las fichas, y `ClosedStages` igual en los dos repos. La prueba del armado de la web mira el largo y el ancho de cada dibujo.
 - `build.test.mjs` (E0) controla menú, guías, casos y capturas. `impacto.test.mjs` (E0) prueba el control por cambio que usan el coordinador, Git y CI.
 ## Detalle
 [Arnés](../architecture/arnes.md) · [arneses ejecutables](../../scripts/arneses/README.md)

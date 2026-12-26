@@ -21,9 +21,9 @@ Los números de caso identifican recorridos. En la primera serie, el 7 y el 14 c
 
 Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. También verifican que existan las fuentes y las pruebas del [catálogo](#cómo-ver-la-selección). Por ejemplo, al preparar solo `requestUuid.ts` se ejecuta `useIdempotentMutation.test.ts`. Al preparar solo `CacheTagInvalidator.cs` se comprueba que el cambio llegue a la otra réplica.
 
-**Cuándo corre.** Git lo hace al intentar el commit. Guardar un archivo en el editor no dispara pruebas. Para activar ambos clones juntos en Windows, ejecutá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` desde el back. En cada repo, `git config --get core.hooksPath` debe mostrar `scripts/hooks`.
+**Cuándo corre.** Git lo hace al intentar el commit. Guardar un archivo en el editor no dispara pruebas. Los hooks se activan una vez, en las [carpetas principales](../../scripts/hooks/README.md#instalación). En una copia de trabajo no los actives: [`tocado.mjs`](../../scripts/arneses/README.md#turnos-de-pruebas) hace los mismos controles antes de subir, y el CI los repite.
 
-**Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. Las suites completas siguen en CI. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
+**Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. En el PR corre [lo que toca el cambio](../architecture/backend-hosting.md#22-qué-corre-el-ci) y todo entero corre de noche. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
 
 ## Cuando cambia una regla
 
@@ -69,17 +69,12 @@ En las [fichas](../rules/README.md), leé la columna «Lo frena». Distingue las
 
 ```mermaid
 flowchart TD
-  A["18 casos revisados"] --> B["2 ya tenían un control"]
-  A --> C["2 errores que Vitest ya detectaba"]
-  A --> D["6 avisos nuevos"]
-  A --> E["8 decisiones de revisión humana"]
-  B --> F["Tipado y snapshots"]
-  C --> G["Corregí antes del commit"]
-  D --> H["Revisá la línea y el contexto"]
-  E --> I["Contrastá con el diseño, el flujo o el servidor"]
-  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
-  style D fill:#fef3c7,stroke:#b45309,color:#78350f
-  style E fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  A["18 casos revisados"] --> B["4 ya tenían un control"]
+  A --> C["6 avisos nuevos"]
+  A --> D["8 decisiones de revisión humana"]
+  B --> E["2 en tipado y snapshots y 2 en Vitest: corregí antes del commit"]
+  C --> F["Revisá la línea y el contexto"]
+  D --> G["Contrastá con el diseño, el flujo o el servidor"]
 ```
 
 Los números de las tablas corresponden al inventario de reglas del front. El [arnés del cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) usa el código TypeScript y JSX ya preparado. En un ticket revisa lo modificado dentro de la reserva. Estos controles no agregan pruebas a la [selección de Vitest](#los-12-casos-de-comportamiento-del-front).
@@ -219,7 +214,7 @@ Estos seis casos agregan nueve métodos del [catálogo del back](../../scripts/a
 | 28 · [Reentrega](../rules/trabajos-de-fondo.md) | `DispatchReceiver` | Se conservan el alcance, la reserva y el límite de reintentos hasta el cierre durable. |
 | 29 · [Relevo por organización](../rules/trabajos-de-fondo.md) | `OrganizationTurnQueue` | Un relevo fallido se revierte. El último intento interrumpido permite una recuperación acotada. Cada carril reemplaza solo su propio turno. |
 
-**Avisos del cambio.** Al registrar un trabajo con `AddScheduledJob`, confirmá que sea mantenimiento por calendario o un rescate existente. Al declarar el reparto con `QueuedMessageFairness`, revisá la ruta de RabbitMQ, la reentrega y qué ocurre si una organización manda una ráfaga. La conmutación real de Redis, el transporte de cada instalación y las consultas en reposo se comprueban en el entorno correspondiente.
+**Avisos del cambio.** Al registrar un trabajo con `AddScheduledJob`, confirmá que sea mantenimiento por calendario o un rescate existente. Al declarar el reparto con `QueuedMessageFairness`, revisá la ruta de RabbitMQ, la reentrega y qué ocurre si una organización manda una ráfaga. Al declarar un mensaje con `QueuedMessageDefinition` o un interruptor por copia con `AddQueuedMessageCopySwitch`, seguí la ficha de [RabbitMQ](../rules/rabbitmq.md): el alta en todos sus lugares y la cola que fuera de Development hay que crear. La conmutación real de Redis, el transporte de cada instalación y las consultas en reposo se comprueban en el entorno correspondiente.
 
 **Matriz por operación.** En una spec activa con sección de acciones del asistente o en un resumen funcional, el arnés avisa si falta la [matriz](nuevo-desarrollo.md#matriz-por-operación) al crear el documento o si se pierde una matriz reconocida. Busca las seis columnas con una fila completa o un enlace local a la matriz. También reconoce una parte titulada «Matriz por operación» y avisa si se retira «Carpetas» o «Lo verifica» del resumen. Revisá que estén todas las operaciones, permisos, exclusiones y pruebas. La [guía de desarrollo](nuevo-desarrollo.md) explica cómo comparar la spec con la implementación.
 
@@ -285,7 +280,7 @@ Comportamiento · F12 · src/shared/ui/fields/PhoneField.test.tsx
 
 - **Al hacer commit**, el hook agrupa los archivos sin repetirlos y usa hasta dos procesos de Vitest. Si algo quedó sin preparar, prueba la versión del índice en una copia temporal. Si falta una prueba elegida o falla, el detalle aparece en la terminal y el commit se frena.
 - **En un ticket**, se consideran las fuentes modificadas dentro de la reserva. Se conserva la prueba dirigida del ticket y se agregan las del catálogo una sola vez.
-- **Si solo cambiaste una ficha o un test**, esta selección automática queda vacía. Para verificar el propio test, ejecutalo directamente. En CI se mantiene la suite completa.
+- **Si solo cambiaste una ficha o un test**, esta selección automática queda vacía. Para verificar el propio test, ejecutalo directamente.
 
 El catálogo incluye además las pruebas de [edición, idempotencia y porcentajes](#los-23-casos-de-comportamiento). En total hay **22 rutas de producción y 20 archivos de prueba**. El selector trabaja por ruta exacta. Si movés una fuente o agregás una función en otro archivo, revisá su asociación. Las pruebas de interfaz simulan las respuestas del servidor. El aislamiento real se comprueba también en el back.
 
@@ -410,7 +405,7 @@ flowchart TD
 | 1 · Claves anidadas | **Error** si agregás, modificás o quitás una clave y queda sin pareja en español o inglés, incluso dentro de subcarpetas de módulos. | `parity.test.ts` comprueba los recursos cargados. El hook también considera qué versión preparaste. |
 | 2 · Variables | **Error** si una traducción pierde o cambia una variable como `{{nombre}}`. Podés reordenarlas o repetirlas. | Comparte con `parity.test.ts` la lista de nombres. Leé la frase para validar su sentido. |
 | 3 · Permisos planos | **Aviso** al leer, por ejemplo, `me.permissions`. Para decidir acceso usá `usePermissions`. | `usePermissions.test.ts` prueba el permiso efectivo. Revisá si la lectura decide acceso o muestra información. `role.permissions` puede describir un catálogo. |
-| 4 · Accesibilidad | **Error** al crear o renombrar un test de pantalla sin axe o quitar su comprobación, incluso fuera de `pages/`. | `harness.test.ts` amplió su alcance a nombres con inicial mayúscula y sufijo `Page.test.tsx` o `Page.spec.tsx`. `FormSettingsPage` ahora ejecuta axe en Vitest. El teclado, el foco y el contraste se prueban en navegador. |
+| 4 · Accesibilidad | **Error** al crear o renombrar un test de pantalla sin axe o quitar su comprobación, incluso fuera de `pages/`. | `harness.test.ts` amplió su alcance a nombres con inicial mayúscula y terminados en `Page.test.tsx`, o en `.spec.tsx` con el mismo nombre. `FormSettingsPage` ahora ejecuta axe en Vitest. El teclado, el foco y el contraste se prueban en navegador. |
 | 5 · Columnas móviles | **Error** si un array estático de columnas de `DataTable` o de `columns.tsx` queda sin una única columna principal. | `columns-mobile.test.ts` ahora cubre módulos además de áreas. Las columnas calculadas se comprueban al construir la tabla. |
 | 6 · Sesión | **Error** por acceso directo a `sessionStorage` fuera de los adaptadores y las excepciones de ingreso. | `datos-y-api-guard.test.ts` comparte la lista de excepciones. Revisá qué se conserva al salir o cambiar de acceso. |
 | 7 · Errores de la API | **Error** por decidir según el texto de un error, leer `traceId` o repetir el código de conflicto fuera de la capa correspondiente. | `error-usage.test.ts` revisa el proyecto. Probá la recuperación del formulario ante un conflicto. |
@@ -430,7 +425,7 @@ El [hook del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFron
 
 | Ficha del front | Qué frena el commit | Qué queda por comprobar |
 |---|---|---|
-| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature o cruzar módulos por alias o ruta relativa | Que la dependencia compartida tenga un dueño claro |
+| [Estructura y features](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/estructura-y-features.md) | Importar otra feature, cruzar módulos por alias o ruta relativa, o crear o mover un archivo con lógica sin su resumen | Que la dependencia compartida tenga un dueño claro y que el resumen diga algo que el nombre no dice |
 | [Personal](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/personal.md) | Importar una feature de Empresa desde Personal o al revés | Que cambiar de acceso separe datos, caché y acciones |
 | [Accesos y permisos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/accesos-y-permisos.md) | Decidir con `user.roles.includes(...)` | Revocar permisos y comprobar ruta, menú y respuesta de la API |
 | [Datos y API](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/rules/datos-y-api.md) | Usar `fetch` fuera de la capa de API, acceder a `localStorage` o `sessionStorage` fuera de las excepciones permitidas, fijar sondeo periódico o incluir un token en la URL de `EventSource` | Cancelación, reintentos, contrato y cambio de organización |
@@ -463,7 +458,7 @@ flowchart TD
   style F fill:#fef3c7,stroke:#b45309,color:#78350f
 ```
 
-Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En otro clon, activá los hooks con `git config core.hooksPath scripts/hooks` después de instalar las dependencias. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
+Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
 
 ## Los 32 temas del back
 
@@ -539,7 +534,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 |---|---|---|
 | [Persistencia EF](../rules/persistencia-ef.md) | Llamar a `ExecuteSqlRawAsync`, comparar `ConstraintName` con un literal o declarar `Get…` con `Task` en un puerto de lectura de persistencia | `EF.CompileQuery` y `EF.CompileAsyncQuery` pueden dejar a un conversor sin el contexto de la operación |
 | [API HTTP](../rules/api-http.md) | Registrar una ruta con `MapPost` o sus equivalentes, quitar el límite del cuerpo o exponer `DateTimeOffset` en un contrato | Un parámetro `[FromBody]` o `[FromQuery]` con nombre de tipo terminado en `Request` sin `HttpRequest` puede ser un modelo de Application. El test de arquitectura comprueba el tipo |
-| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico o inyectar un reader o repositorio en un controller | El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
+| [Capas y flujo](../rules/capas-y-flujo.md) | Importar Infrastructure desde Application, declarar un repositorio genérico, inyectar un reader o repositorio en un controller, o crear o mover un archivo sin su resumen | Tocar un archivo viejo que no tiene resumen. El conteo de dependencias, los sufijos de helpers y las llamadas entre servicios se verifican sobre código compilado |
 
 ### Módulos, módulos habilitados y duplicación
 
@@ -554,7 +549,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
 | [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real, afirmar enseguida cuántos consumidores tiene una cola o pasar `CancellationToken.None` directamente en una llamada con `await` |
-| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
+| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas sin contar el dibujo, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
 
 ## Cómo corregir una prueba y su explicación
 

@@ -9,12 +9,14 @@ internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates,
     IFormDefinitionRepository definitions, IFormCatalogRepository catalogs, FormTemplateDraftBuilder drafts,
     FormPrefixResolver prefixes, IFormPdfDesignRepository pdf, IFormAuthoringOutcomeRepository authoring, TimeProvider clock)
 {
-    internal async Task<Result<FormTemplateUseProposalResponse>> GetProposalAsync(Guid templateId, CancellationToken ct)
+    internal async Task<Result<ProposalResult>> GetProposalAsync(Guid templateId, CancellationToken ct)
     {
         var version = await LoadPublishedVersionAsync(await templates.FindAsync(templateId, ct), ct);
         if (version is null) return FormTemplateErrors.NotFound;
-        var proposed = FormTemplateDraft.Read(version.Snapshot).SuggestedPrefix ?? FormDefinition.SuggestPrefix(version.Name);
-        return new FormTemplateUseProposalResponse(version.Name, await prefixes.ProposeTemplateAsync(proposed, ct));
+        var draft = FormTemplateDraft.Read(version.Snapshot);
+        var proposed = draft.SuggestedPrefix ?? FormDefinition.SuggestPrefix(version.Name);
+        var proposal = new FormTemplateUseProposalResponse(version.Name, await prefixes.ProposeTemplateAsync(proposed, ct));
+        return new ProposalResult(proposal, draft.SystemFolderKey);
     }
 
     internal async Task<Result<CopyResult>> CopyAsync(UseFormTemplateRequest request, Guid actorId, bool canCopyCatalogs,
@@ -61,12 +63,17 @@ internal sealed class FormTemplateCopyCreator(IFormTemplateRepository templates,
 
         definitions.Add(form.Value);
         definitions.AddState(state);
-        return new CopyResult(form.Value, builtCatalogs.Value.Values.ToDictionary(copy => copy.Catalog.Id, copy => copy.Catalog));
+        return new CopyResult(form.Value, builtCatalogs.Value.Values.ToDictionary(copy => copy.Catalog.Id, copy => copy.Catalog),
+            source.SystemFolderKey);
     }
 
     private Task<FormTemplateVersion?> LoadPublishedVersionAsync(FormTemplate? template, CancellationToken ct) =>
         template is { State: FormTemplateState.Published, PublishedVersionId: { } versionId }
             ? templates.FindVersionAsync(versionId, ct) : Task.FromResult<FormTemplateVersion?>(null);
 
-    internal sealed record CopyResult(FormDefinition Definition, IReadOnlyDictionary<Guid, FormCatalog> Catalogs);
+    /// <summary>Lo que ve la persona y, aparte, la clave de la carpeta del sistema: el servicio la busca y le pone nombre.</summary>
+    internal sealed record ProposalResult(FormTemplateUseProposalResponse Proposal, string? SystemFolderKey);
+
+    internal sealed record CopyResult(FormDefinition Definition, IReadOnlyDictionary<Guid, FormCatalog> Catalogs,
+        string? SystemFolderKey = null);
 }

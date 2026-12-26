@@ -18,6 +18,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
         TimeSpan.FromMinutes(2),
     ];
 
+    private static readonly IReadOnlyList<TimeSpan> WaitingRetries =
+        QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1));
+
     /// <summary>El tramo del turno de descargas: 5 archivos o 20 s, lo que llegue primero (ADR 0080 §2).</summary>
     internal const int ChatMediaFilesPerTurn = 5;
 
@@ -79,7 +82,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             runsAsPlatform: true,
             queue: WhatsAppModule.InboundQueueName,
             executionTimeout: TimeSpan.FromMinutes(3),
-            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
+            fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma por aviso de Meta, reintento o reactivación, y una por vuelta de cada organización en pausa; la entrada se drena por lotes acotados.")) with { IsDrainSignal = true },
         QueuedMessageDefinition.For<RunWhatsAppAssistantTurns>(
             "whatsapp.run-assistant-turns", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
             executionTimeout: AssistantTurnTimeout,
@@ -104,7 +107,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
             { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
-            "whatsapp.sync-templates", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
+            "whatsapp.sync-templates",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(3),
             fairness: QueuedMessageFairness.Bounded("Una por alta o baja de plantilla y cuenta, por conexión o reactivación y cada diez minutos al abrir la pantalla."))
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
@@ -133,11 +138,15 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             { OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
-            DefaultRetries,
+            WaitingRetries,
             requiresKeyRing: true,
-            fairness: QueuedMessageFairness.Bounded("Una señal por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente; los avisos salen por el outbox."))
+            fairness: QueuedMessageFairness.Bounded("Una por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente. Al arrancar una copia, volver la organización, prender WhatsApp o cambiar el Asistente se suma una por equipo que todavía no vence y otra para la fecha del Asistente. Un cambio en una cuenta mira lo vencido una vez y no agenda nada. Los avisos salen por el outbox."))
             // Repetirla no manda otro correo: la marca del equipo y sus correos se confirman juntos.
-            with { OnInterruption = QueuedMessageInterruption.Retry },
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
+        QueuedMessageDefinition.For<RecheckWhatsAppWaitingNotices>(
+            "whatsapp.recheck-waiting-notices", WaitingRetries, requiresKeyRing: true, runsAsPlatform: true,
+            fairness: QueuedMessageFairness.Bounded("Una por cuenta u organización que puede volver a recibir y una por arranque de una copia, a la hora. Cada una reparte hasta cien organizaciones y, si hay más, sigue otra."))
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CopyWhatsAppFormActionNotices>(
             "whatsapp.copy-form-action-notices", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
             fairness: QueuedMessageFairness.PerOrganizationTurn(NoticesPerTurn, NoticeTurnDuration, DefaultRetries,

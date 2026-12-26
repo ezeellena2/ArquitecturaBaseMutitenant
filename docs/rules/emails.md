@@ -2,6 +2,17 @@
 
 **Regla:** El validador y el servicio comparten la misma regla de normalización y validación en `Email.Create`. Para guardar, comparar y controlar la unicidad usá `Email.Value`.
 
+**Qué se hace con un correo hasta guardarlo:**
+
+```mermaid
+flowchart TD
+  A["La persona escribe un correo"] -->|"Vacío y es opcional"| N["Queda sin dato"]
+  A -->|"Escribe algo"| B["Se recortan los bordes y se pasa a minúsculas"]
+  B --> C["Se comprueba que tenga forma de correo"]
+  C -->|"No la tiene"| D["Error en el campo"]
+  C -->|"La tiene"| E["Se guarda la forma que sirve para comparar"]
+```
+
 ## Cómo se hace
 1. El contrato de entrada (`*HttpRequest` y el `*Request` de Application) recibe `string?`.
 2. El validador usa `ValidEmail()`, `OptionalValidEmail()` o `ContactEmailOrPhone(...)` ([validacion](validacion.md)).

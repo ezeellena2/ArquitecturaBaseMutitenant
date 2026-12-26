@@ -28,6 +28,6 @@ Un arnés ejecutable detecta con un script (0 tokens), arregla solo lo mecánico
 | `--modelo <nombre>` · `--presupuesto <USD>` | pisan el modelo y el tope de gasto del manifiesto |
 | `--repo back\|front` | procesa un solo repo |
 | `--plan <ruta>` | el plan de la etapa; lo pide `conformidad` |
-| `--fusionar` | si todo verificó, trae el commit de la copia con `--ff-only`, sin crear una rama |
+| `--fusionar` | si todo verificó, trae el commit de la copia a tu rama, con `--ff-only` |
 
-Nunca hagas push ni crees ramas o worktrees. Si la corrida verificó y solo tocó documentación, traé su commit con `--fusionar` sin preguntar y avisá después. Si toca código, preguntá antes.
+Corrélo desde [tu copia y tu rama](../../../AGENTS.md#forma-de-trabajo), nunca desde una carpeta principal: ahí `--fusionar` dejaría el commit en `main`. Lo que trae entra después con tu PR.

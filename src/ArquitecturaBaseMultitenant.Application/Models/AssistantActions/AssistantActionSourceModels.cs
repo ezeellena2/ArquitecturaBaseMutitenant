@@ -38,7 +38,7 @@ public sealed record AssistantActionSubjectLabel(Guid UserId, string Label);
 
 /// <summary>
 /// El destino de una propuesta como está ahora: su id, su nombre leído del servidor y su versión. <c>Detail</c> es el dato que
-/// lo distingue de otro con el mismo nombre (el correo de una persona), o null si el nombre ya alcanza.
+/// lo distingue de otro con el mismo nombre (el correo de una persona) o, al borrar, lo que se va con él; null si el nombre ya alcanza.
 /// </summary>
 public sealed record AssistantActionTargetView(Guid Id, string Label, uint Version, string? Detail = null);
 

@@ -91,7 +91,7 @@ La pieza deja lugar para crecer sin tocar los módulos. Nada de esto se hace en 
 - **el antivirus,** en el lugar del paso 3;
 - **el espacio usado por cada organización,** que sale de una sola consulta sobre `StoredFiles` y alimenta un tope por plan con el resolvedor de la [0069](0069-modulos-y-suscripciones.md).
 
-Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea aparte ([backlog](../backlog.md#de-la-pieza-de-archivos-adr-0075)).
+Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea aparte ([backlog](../backlog.md#lo-demás)).
 
 ## Alternativas descartadas
 
@@ -116,3 +116,5 @@ Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea apart
 ## Enmiendas
 
 **2026-12-13.** La captura de una respuesta con archivos no se migró a un trabajo propio: KAN-398 decidió que la entrada de WhatsApp conserva su tabla y su reclamo por fila, y la drena una señal `DrainWhatsAppInbound` de Wolverine ([0076](0076-mensajeria-y-trabajos-programados.md)). La captura sigue dentro de ese drenaje, con 90 s por captura para bajar los archivos (`WhatsAppFlowFileCapture`) y sus esperas propias: desde 30 s, el doble cada vez hasta 1 h, y el rechazo recién con 5 fallas y un día cumplido (`WhatsAppFlowReplySchedule`).
+
+**2026-12-26.** El trabajo del punto 7 corre una vez por día en vez de cada hora. Cada borrado se reintenta solo por RabbitMQ durante un día, y al arrancar una copia, o en la pasada diaria, se vuelve a pedir lo que nadie está haciendo, incluido lo que se perdió con la cola. La conciliación de lo subido sin confirmar no cambia ([ficha](../rules/archivos.md)).

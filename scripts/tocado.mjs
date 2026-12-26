@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prueba en la PC solo lo que tocaste, antes de subir. GitHub corre después la misma selección, completa y en paralelo.
+ * Prueba en la PC solo lo que tocaste, antes de subir. GitHub corre después eso y algo más, en paralelo y en unos diez minutos.
+ * Todo entero corre de noche y al cerrar un grupo de PR, nunca en la PC.
  *
  *   node scripts/tocado.mjs                 lo que cambió respecto de origin/main, con y sin commit
  *   node scripts/tocado.mjs --plan          dice qué correría, sin correr nada
@@ -21,7 +22,7 @@ import { fallosDeTests, informe } from './arneses/verificar.mjs';
 import { baseDe, cambiosDesde, fotoDe, git } from './tocado/cambios.mjs';
 import { PREFIJO, leerClases } from './tocado/clases.mjs';
 import { MEDICION, armarPartes } from './tocado/partes.mjs';
-import { paraLaPc, seleccionar } from './tocado/seleccion.mjs';
+import { paraLaPc, paraSubir, seleccionar } from './tocado/seleccion.mjs';
 
 const SOLUCION = 'ArquitecturaBaseMultitenant.slnx';
 const CONTRATOS = ['docs/contracts/openapi.json', 'docs/contracts/assistant-actions.json'];
@@ -166,6 +167,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
   const duraciones = JSON.parse(readFileSync(join(raiz, MEDICION), 'utf8'));
   const seleccion = seleccionar(cambios, indice, duraciones);
   const pc = paraLaPc(seleccion, duraciones);
+  const enGitHub = paraSubir(seleccion, duraciones);
   const arquitectura = join(raiz, dirname(proyecto('ArchitectureTests')));
   const deDocumentos = readdirSync(arquitectura).filter((n) => n.endsWith('Tests.cs') && /\.md\b|"docs"|"\.github"/.test(readFileSync(join(arquitectura, n), 'utf8')))
     .map((n) => `ArquitecturaBaseMultitenant.ArchitectureTests.${n.slice(0, -3)}`);
@@ -174,8 +176,8 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
   const plan = planDe({ cambios, base, foto, clases: pc.corre.map((c) => c.nombre), deDocumentos, scripts: pruebasDeScripts(cambios.map((c) => c.ruta), hay) });
 
   escribir(`Cambiaron ${cambios.length} archivo(s) respecto de ${o.base ?? 'origin/main'}.`);
-  if (pc.corre.length) escribir(`Integración: ${pc.corre.length} clase(s) acá${pc.quedan.length ? ` y ${pc.quedan.length} quedan para GitHub` : ''}.`);
-  if (seleccion.motivoTodo) escribir(`GitHub va a correr toda la integración. ${seleccion.motivoTodo}.`);
+  if (pc.corre.length) escribir(`Integración: ${pc.corre.length} clase(s) acá y ${enGitHub.corre.length} en GitHub al subir.`);
+  if (seleccion.obligado) escribir(`GitHub va a correr toda la integración. ${seleccion.motivoTodo}.`);
   if (o.plan) {
     for (const paso of [...plan.antes, plan.compilar, ...plan.despues].filter(Boolean)) escribir(`  ${paso.nombre}: ${entreComillas(paso.comando).slice(0, 300)}`);
     for (const c of pc.corre.slice(0, 40)) escribir(`    ${c.nombre} (${c.segundos} s): ${c.motivo}`);
@@ -234,10 +236,14 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
   return fallaron.length ? 1 : 0;
 
   function avisarLoQueQueda() {
-    if (!pc.quedan.length) return;
-    const partes = armarPartes([...seleccion.clases.keys()], duraciones, indice, { todo: seleccion.todo });
-    const nombres = pc.quedan.slice(0, 8).map((c) => c.nombre.split('.').at(-1)).join(', ');
-    escribir(`Quedan para GitHub ${pc.quedan.length} clases, en ${partes.length} trabajo(s) a la vez: ${nombres}${pc.quedan.length > 8 ? ' y más' : ''}.`);
+    const aca = new Set(pc.corre.map((c) => c.nombre));
+    const faltan = enGitHub.corre.filter((c) => !aca.has(c.nombre));
+    if (faltan.length) {
+      const partes = armarPartes(enGitHub.corre.map((c) => c.nombre), duraciones, indice, { todo: seleccion.obligado });
+      const nombres = faltan.slice(0, 8).map((c) => c.nombre.split('.').at(-1)).join(', ');
+      escribir(`GitHub suma ${faltan.length} clases, en ${partes.length} trabajo(s) a la vez: ${nombres}${faltan.length > 8 ? ' y más' : ''}.`);
+    }
+    if (enGitHub.quedan.length) escribir(`Otras ${enGitHub.quedan.length} corren en la pasada completa.`);
   }
 }
 

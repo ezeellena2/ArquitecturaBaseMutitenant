@@ -45,5 +45,6 @@ internal sealed class WhatsAppTemplateRefreshRequester(IWhatsAppChannelReader ch
     }
 
     private Task SendAsync(bool platform, IReadOnlyList<Guid> channelIds, CancellationToken cancellationToken) =>
-        queue.SendAsync(new SyncWhatsAppTemplates(platform ? null : tenant.RequiredTenantId, channelIds), cancellationToken);
+        queue.SendAsync(new SyncWhatsAppTemplates(platform ? null : tenant.RequiredTenantId, channelIds) { RequestedAtUtc = clock.GetUtcNow().UtcDateTime },
+            cancellationToken);
 }

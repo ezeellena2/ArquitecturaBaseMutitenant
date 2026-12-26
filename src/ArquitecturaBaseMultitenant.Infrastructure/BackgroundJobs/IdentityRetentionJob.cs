@@ -64,7 +64,8 @@ internal sealed partial class IdentityRetentionJob(
         TimeProvider clock;
         await using (var scope = scopes.CreateAsyncScope())
             clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-        await CleanupDrain.RunAsync(clock, lanes, ct, exception => ExceptionLog.Write(logger, nameof(IdentityRetentionJob), exception));
+        if (!await CleanupDrain.RunAsync(clock, lanes, ct, exception => ExceptionLog.Write(logger, nameof(IdentityRetentionJob), exception)))
+            CleanupDrain.LogUnfinished(logger, Id);
 
         foreach (var tally in (Tally[])[codes, audits, tokens, authorizations, buckets, closedSessions, cancelTickets])
             if (tally.Total > 0) LogRemoved(logger, tally.Total, tally.Kind);

@@ -33,3 +33,5 @@ Cómo se usa: [conducir una etapa](../guides/conducir-una-etapa.md).
 **2026-11-24.** La [0071](0071-conductor-en-carriles.md) pone el back en carriles, cada uno en su copia de `main`, y acorta los agentes.
 
 **2026-11-27.** La revisión y el cierre pasan a las cinco fases de la [0071](0071-conductor-en-carriles.md): se va la puerta, y la etapa queda en «Código listo». «Verificada» la da otro workflow, `verificar-etapa.js`.
+
+**2026-12-24.** Los cambios entran a `main` por rama y PR ([0084](README.md#cómo-trabajamos)). El conductor y la verificación todavía commitean ahí: hay que adaptarlos antes de volver a usarlos.

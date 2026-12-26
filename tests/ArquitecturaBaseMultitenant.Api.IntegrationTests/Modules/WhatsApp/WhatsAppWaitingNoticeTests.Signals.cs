@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -331,8 +333,8 @@ public sealed partial class WhatsAppWaitingNoticeTests
         Assert.False(await desk.IsMarkedAsync(team, Ct));
 
         // Sin el módulo del asistente nadie contesta ese otro: espera a una persona desde que escribió.
-        await WhatsAppAttentionJourney.DisableAsync(world.Host, desk.TenantId, "assistant", Ct);
-        await WaitingNoticeWorld.ConsumeAsync(world.Host, new CheckWhatsAppWaitingNotices(desk.TenantId), Ct);
+        await ChangeAssistantAsync(world, desk, enabled: false);
+        await world.DeliverAsync(Ct);
         Assert.Equal(2, (await desk.EmailsAsync(Ct)).Count);
         Assert.Equal(WhatsAppAttentionMode.Assistant, (await ChatAsync(desk, attended)).AttentionMode);
     }
@@ -423,6 +425,174 @@ public sealed partial class WhatsAppWaitingNoticeTests
     }
 
     [Fact]
+    public async Task The_assistant_expiry_survives_an_early_delivery_and_an_older_expiry_cannot_notify()
+    {
+        await using var world = AssistantWorld(new WhatsAppAssistantTurnTests.FakeAgent());
+        var desk = await world.OrganizationAsync(Ct);
+        await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
+        await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
+        var team = await desk.TeamAsync(10, Ct);
+        await desk.WaitAsync(team, 15, Ct);
+        var today = DateOnly.FromDateTime(world.Now.UtcDateTime);
+        await ChangeAssistantAsync(world, desk, true, today.AddDays(2));
+        await world.DeliverAsync(Ct);
+        await ChangeAssistantAsync(world, desk, true, today.AddDays(90));
+        await world.DeliverAsync(Ct);
+        Assert.Contains(world.Pending, item => item.Delay > TimeSpan.FromDays(80));
+        await world.AdvanceAsync(TimeSpan.FromDays(6), Ct);
+        Assert.Empty(await desk.EmailsAsync(Ct));
+        // La entrega anticipada consume el único sobre. El vencimiento depende de que se agende de nuevo.
+        var expiry = Assert.IsType<CheckWhatsAppWaitingNotices>(Assert.Single(world.Pending).Message);
+        Assert.NotNull(expiry.AssistantExpiryUtc);
+        world.LoseQueue();
+        await WaitingNoticeWorld.ConsumeAsync(world.Host, expiry, Ct);
+        Assert.Equal(expiry, Assert.Single(world.Pending).Message);
+        Assert.Empty(await desk.EmailsAsync(Ct));
+        await world.AdvanceAsync(TimeSpan.FromDays(90), Ct);
+        Assert.Single(await desk.EmailsAsync(Ct));
+        Assert.Empty(world.Pending);
+    }
+
+    [Fact]
+    public async Task Startup_recovers_lost_and_future_waits_twice_but_only_once_per_period()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var world = new WaitingNoticeWorld(isolated);
+        var desk = await world.OrganizationAsync(Ct);
+        var platform = await world.PlatformAsync(Ct);
+        var team = await desk.TeamAsync(10, Ct);
+        await desk.WaitAsync(team, 3, Ct);
+        await platform.WaitAsync(await platform.TeamAsync(10, Ct), 15, Ct);
+        world.LoseQueue();
+        world.FreezeClock();
+
+        await RecoverAsync(world);
+        await RecoverAsync(world);
+        await world.DeliverAsync(Ct);
+        Assert.Empty(await desk.EmailsAsync(Ct));
+        Assert.Single(await platform.EmailsAsync(Ct));
+        await world.AdvanceAsync(TimeSpan.FromMinutes(8), Ct);
+        Assert.Single(await desk.EmailsAsync(Ct));
+        Assert.Equal(2, world.Pending.Count(item => item.Delay == TimeSpan.FromHours(1)));
+
+        // Una copia anterior confirma otro chat durante el despliegue y pierde la señal.
+        await desk.SignInAsync(Ct);
+        await desk.WaitAsync(await desk.TeamAsync(10, Ct), 15, Ct);
+        world.LoseImmediateSignals();
+        await world.AdvanceAsync(TimeSpan.FromMinutes(55), Ct);
+        Assert.Equal(2, (await desk.EmailsAsync(Ct)).Count);
+        Assert.Single(await platform.EmailsAsync(Ct));
+        Assert.Empty(world.Pending);
+    }
+
+    [Fact]
+    public async Task A_shorter_limit_sees_an_incoming_wait_even_when_the_message_is_not_committed_yet()
+    {
+        var hold = new CommitHold(db => db.ChangeTracker.Entries<WhatsAppChat>().Any());
+        await using var world = new WaitingNoticeWorld(factory, configure: hold.Install);
+        var desk = await world.OrganizationAsync(Ct);
+        var team = await desk.TeamAsync(30, Ct);
+        var chat = await desk.WaitAsync(team, 20, Ct);
+        await ResolveAsync(desk, chat);
+        var phone = (await ChatAsync(desk, chat)).WaId;
+        var (arrival, edit) = await hold.RaceAsync(world.Host.Services,
+            () => desk.ReceiveAsync(11, Ct, phone, "Espero una respuesta"),
+            async () => { await desk.SaveTeamAsync(team, 10, Ct); return chat; }, Ct);
+        Assert.Equal(await edit, await arrival);
+        await world.DeliverAsync(Ct);
+        Assert.Single(await desk.EmailsAsync(Ct));
+        await world.AdvanceAsync(TimeSpan.FromMinutes(35), Ct);
+        Assert.Single(await desk.EmailsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_waiting_signal_retries_for_a_day_then_stops()
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var signal = world.Host.Services.GetRequiredService<QueuedMessageCatalog>().All
+            .Single(item => item.MessageType == typeof(CheckWhatsAppWaitingNotices));
+        Assert.Equal(QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            signal.RetryDelays);
+        var desk = await world.OrganizationAsync(Ct);
+        await ExpiredDispatch.DeliverAsync(factory, world.Host.Services, new CheckWhatsAppWaitingNotices(desk.TenantId), Ct, exhausted: true);
+        Assert.True(signal.RetriesFailures);
+        Assert.Equal(QueuedMessageInterruption.Retry, signal.OnInterruption);
+    }
+
+    [Fact]
+    public async Task Verifying_the_only_email_in_a_waiting_team_wakes_it()
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var desk = await world.OrganizationAsync(Ct);
+        var team = await desk.TeamAsync(10, Ct);
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await services.GetRequiredService<IUserRepository>().SetPrimaryContactAsync(desk.Account.UserId, null, null, ct);
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.LoginMethods.RemoveRange(await db.LoginMethods
+                .Where(row => row.UserId == desk.Account.UserId && row.Type == LoginMethodType.Email).ToArrayAsync(ct));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        Assert.Null(await desk.ReadAsync(db => db.Users.AsNoTracking()
+            .Where(user => user.Id == desk.Account.UserId).Select(user => user.Email).SingleAsync(Ct)));
+        await desk.WaitAsync(team, 15, Ct);
+        await world.DeliverAsync(Ct);
+        Assert.False(await desk.IsMarkedAsync(team, Ct));
+
+        var email = $"{Guid.NewGuid():N}@example.test";
+        using var added = await AccountJourney.PostAsync(desk.Client, "/api/me/login-methods", new { email }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, added.StatusCode);
+        await world.DeliverAsync(Ct);
+        Assert.False(await desk.IsMarkedAsync(team, Ct));
+        var id = (await added.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("methodId").GetGuid();
+        var code = await PickupCodeReader.ReadAsync(world.Host.Services, email, Ct);
+        using var verified = await AccountJourney.PostAsync(desk.Client, $"/api/me/login-methods/{id}/verify", new { code }, Ct);
+        Assert.True(verified.IsSuccessStatusCode, await verified.Content.ReadAsStringAsync(Ct));
+        await world.DeliverAsync(Ct);
+        Assert.Single(await EmailsAsync(world.Host, email));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_only_recipient_returns_as_a_member_or_as_an_account(bool membership)
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var desk = await world.OrganizationAsync(Ct);
+        using var client = WhatsAppAttentionJourney.Client(world.Host);
+        var member = await AccountJourney.RegisterAsync(world.Host, client, Ct);
+        await WhatsAppFormSendTests.AddMemberWithPermissionsAsync(factory, desk.TenantId, member.UserId, Permissions.WhatsApp.Customers);
+        var memberId = await world.MemberIdAsync(desk.TenantId, member.UserId, Ct);
+        var team = await desk.TeamAsync(10, Ct, memberId);
+        using var op = await OperatorAsync(world);
+        await SetAsync(false);
+        await desk.WaitAsync(team, 15, Ct);
+        await world.DeliverAsync(Ct);
+        Assert.False(await desk.IsMarkedAsync(team, Ct));
+        await SetAsync(true);
+        await world.DeliverAsync(Ct);
+        Assert.True(await desk.IsMarkedAsync(team, Ct));
+        Assert.Single(await EmailsAsync(world.Host, member.Email.Value));
+
+        async Task SetAsync(bool active)
+        {
+            var path = $"/api/users/{memberId}";
+            using var saved = membership
+                ? await desk.Client.PutAsJsonAsync(path + "/status", new
+                {
+                    isActive = active,
+                    version = (await desk.Client.GetFromJsonAsync<JsonElement>(path, Ct)).GetProperty("version").GetUInt32(),
+                }, Ct)
+                : await PlatformJourney.PostAsync(op, $"/api/platform/accounts/{member.UserId}/{(active ? "reactivate" : "suspend")}",
+                    new { reason = "Prueba del aviso de espera" }, Ct);
+            Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+        }
+    }
+
+    [Fact]
     public async Task A_suspended_organization_gets_no_notice_until_it_is_active_again()
     {
         await using var world = new WaitingNoticeWorld(factory);
@@ -439,7 +609,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         Assert.Single(await other.EmailsAsync(Ct));
 
         await ChangeOrganizationAsync(world.Host, suspended.TenantId, organization => organization.Activate());
-        await WaitingNoticeWorld.ConsumeAsync(world.Host, new CheckWhatsAppWaitingNotices(suspended.TenantId), Ct);
+        await world.DeliverAsync(Ct);
         Assert.Single(await suspended.EmailsAsync(Ct));
     }
 
@@ -486,8 +656,8 @@ public sealed partial class WhatsAppWaitingNoticeTests
     }
 
     /// <summary>Un host con el asistente simulado, sin proveedor de IA.</summary>
-    private WaitingNoticeWorld AssistantWorld(WhatsAppAssistantTurnTests.FakeAgent agent) => new(factory,
-        WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud(), builder => builder.ConfigureTestServices(services =>
+    private WaitingNoticeWorld AssistantWorld(WhatsAppAssistantTurnTests.FakeAgent agent, ApiFactory? isolated = null) => new(isolated ?? factory,
+        WhatsAppAttentionJourney.Host(isolated ?? factory, new FakeGraph()).WithFakeCloud(), builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IConversationAgent>(agent);
             services.AddSingleton<IConversationAgentReader>(agent);
@@ -590,6 +760,31 @@ public sealed partial class WhatsAppWaitingNoticeTests
             eventData.Context?.ChangeTracker.Entries<WhatsAppTeamNotice>().Any() == true && Interlocked.Exchange(ref _cut, 1) == 0
                 ? throw new ExpectedCommitFailure()
                 : ValueTask.FromResult(result);
+    }
+
+    private static Task ChangeAssistantAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk, bool enabled, DateOnly? expiresOn = null) =>
+        ChangeModuleAsync(world, desk, "assistant", enabled, expiresOn);
+
+    /// <summary>Un operador prende, apaga o le pone fecha al módulo de esa organización, desde Plataforma.</summary>
+    private static async Task ChangeModuleAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk, string module,
+        bool enabled, DateOnly? expiresOn = null)
+    {
+        using var op = await OperatorAsync(world);
+        var version = await desk.ReadAsync(db => db.TenantFeatures.AsNoTracking()
+            .Where(feature => feature.TenantId == desk.TenantId && feature.FeatureKey == module)
+            .Select(feature => feature.Version).SingleAsync(Ct));
+        using var saved = await op.PutAsJsonAsync($"/api/platform/tenants/{desk.TenantId:D}/features/{module}",
+            new { enabled, source = expiresOn.HasValue ? "Trial" : "Manual", version, expiresOn, reason = "Cambio del módulo" }, Ct);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+    }
+
+    private static async Task<HttpClient> OperatorAsync(WaitingNoticeWorld world)
+    {
+        var op = WhatsAppAttentionJourney.Client(world.Host);
+        var account = await AccountJourney.RegisterAsync(world.Host, op, Ct);
+        await PlatformOperators.GrantAsync(world.Host.Services, account.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(op, "platform", Ct);
+        return op;
     }
 
     private static async Task ChangeOrganizationAsync(WebApplicationFactory<Program> host, Guid tenantId, Func<Tenant, Result> change)

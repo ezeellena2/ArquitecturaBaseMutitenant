@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
@@ -58,13 +59,13 @@ public sealed class AssistantHelpTests
             foreach (var language in new[] { "es", "en" })
             {
                 var context = new HelpArticleContext(metadata.Accesses[0], language, [metadata.RouteKey],
-                    metadata.Permission is { } permission ? [permission] : [], metadata.Module is { } module ? [module] : []);
+                    metadata.PermissionChoices[0], metadata.Module is { } module ? [module] : []);
                 var document = Assert.Single(await reader.SearchAsync(new(metadata.TopicKey, null), context, Ct));
-                Assert.NotEmpty(document.Title);
+                Assert.Equal(metadata.Titles[language], document.Title);
                 Assert.NotEmpty(document.Text);
                 Assert.Equal(metadata.RouteKey, document.RouteKey);
                 Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { AllowedRoutes = [] }, Ct));
-                if (metadata.Permission is not null)
+                if (metadata.PermissionChoices[0].Count > 0)
                     Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Permissions = [] }, Ct));
                 if (metadata.Module is not null)
                     Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Modules = [] }, Ct));
@@ -73,6 +74,22 @@ public sealed class AssistantHelpTests
                     Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Access = wrongAccess }, Ct));
             }
         }
+    }
+
+    /// <summary>La guía de carpetas les sirve a varias pantallas, cada una con su permiso: los mismos que abren el listado de carpetas.</summary>
+    [Fact]
+    public async Task The_folder_guide_is_read_with_any_permission_that_uses_folders_and_not_with_another()
+    {
+        using var provider = Provider();
+        var reader = provider.GetRequiredService<IHelpArticleReader>();
+        var folders = reader.Catalog.Single(row => row.TopicKey == "forms.folders");
+        var context = new HelpArticleContext(Access.Business, "es", [folders.RouteKey], [], ["forms"]);
+
+        var listing = new FormFolderReadSource(null!, null!, null!).Capabilities.Single(read => read.Key == FormFolderReadSource.ListFolders);
+        Assert.Equal(listing.AnyOfPermissions!.Order(StringComparer.Ordinal), folders.AnyOfPermissions.Order(StringComparer.Ordinal));
+        foreach (var choice in folders.PermissionChoices)
+            Assert.Single(await reader.SearchAsync(new(folders.TopicKey, null), context with { Permissions = choice }, Ct));
+        Assert.Empty(await reader.SearchAsync(new(folders.TopicKey, null), context with { Permissions = ["audit.read"] }, Ct));
     }
 
     [Fact]

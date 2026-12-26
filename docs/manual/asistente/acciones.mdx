@@ -6,6 +6,10 @@ orden: 1
 icon: "wand"
 ---
 
+<Warning>
+  **Todavía no está prendido.** Hoy el Asistente contesta preguntas, arma reportes y prepara [formularios y catálogos](/manual/formularios/publicar#pedírselo-al-asistente). Invitar, cambiar roles o anular una respuesta se hace en su pantalla. Esta página cuenta cómo va a ser cuando la plataforma lo habilite.
+</Warning>
+
 ## Dónde está
 
 Entrá **como empresa** y abrí el **Asistente**. Cuando pedís un cambio, la propuesta aparece como una tarjeta en la conversación, con el nombre de la acción (por ejemplo **Invitación de usuario**), los datos que preparó y el botón para revisarla al pie.
@@ -17,7 +21,7 @@ Entrá **como empresa** y abrí el **Asistente**. Cuando pedís un cambio, la pr
 ## Antes de empezar
 
 - Necesitás el mismo permiso que para hacer el cambio a mano. Para invitar, **Invitar usuarios**.
-- El Asistente prepara solo los cambios que la plataforma ya habilitó para su modelo. Si no hay ninguno habilitado, solo responde consultas.
+- La plataforma tiene que haber habilitado ese cambio. Mientras no lo haga, se hace en su pantalla.
 - Para el ejemplo usá una organización de prueba y un correo controlado: una invitación confirmada manda un correo.
 
 ## Paso a paso
@@ -45,6 +49,12 @@ Si pediste volver a abrir un [documento recibido](/manual/formularios/documentos
 
 <Frame caption="Comprobá el nombre del documento antes de abrir la propuesta.">
   <img src="/manual/asistente/img/reabrir-documento.jpg" alt="Tarjeta para volver a abrir Acta de visita.pdf con la opción Revisar y volver a abrir." />
+</Frame>
+
+Si pediste borrar una [carpeta](/manual/formularios/carpetas), la tarjeta dice cuántas subcarpetas, formularios y catálogos incluye. Al revisarla se abre la misma confirmación de siempre, ahí mismo, sin salir de la conversación. Lo que había adentro se conserva. Para crear, cambiar o mover carpetas, y para elegir qué va en cada una, es igual: se abre el diálogo de esa acción con lo que pediste.
+
+<Frame caption="La tarjeta dice qué incluye la carpeta antes de borrarla.">
+  <img src="/manual/asistente/img/acciones-carpetas.jpg" alt="Tarjeta del Asistente para borrar la carpeta Ventas, con la cantidad de subcarpetas, formularios y catálogos que incluye." />
 </Frame>
 
 ## Comportamientos no obvios
@@ -80,6 +90,8 @@ Si pediste volver a abrir un [documento recibido](/manual/formularios/documentos
 Con una propuesta de invitación en una organización de prueba, abrí **Revisar e invitar** y cerrá sin confirmar: en **Usuarios** no tiene que aparecer una invitación nueva y la tarjeta sigue abierta. Repetí con un cambio de roles, tocá **Volver al Asistente** y elegí **Salir sin guardar**: tenés que llegar a la misma conversación, no al inicio. Después quitá el permiso **Invitar usuarios** a esa cuenta y volvé a la conversación: la tarjeta tiene que decir **Ya no disponible**.
 
 Pedí volver a abrir un documento descartado que todavía se conserva. Verificá que la tarjeta identifique el archivo. Quitá el permiso **Ver respuestas** y volvé a la conversación. La tarjeta debe explicar que perdiste el permiso, ocultar el nombre del archivo y retirar la opción para abrirlo.
+
+Pedí borrar una carpeta con formularios y, antes de confirmar, sumale otro desde **Formularios**. Al confirmar avisa que la carpeta cambió: volvé a leer, compará el número nuevo y recién ahí borrala. Los formularios siguen en la lista. Si hay dos carpetas con el mismo nombre, el Asistente pregunta cuál en lugar de elegir una.
 
 ## Seguí con
 

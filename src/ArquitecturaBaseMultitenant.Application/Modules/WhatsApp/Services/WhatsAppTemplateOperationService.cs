@@ -46,6 +46,7 @@ internal sealed class WhatsAppTemplateOperationService(WhatsAppTemplateOperation
                 var operation = new WhatsAppTemplateOperation(id, row.MetaName, row.MetaLanguage,
                     row.RemovalRequestedAtUtc.HasValue ? row.MetaTemplateId : null, template is null ? null : WhatsAppTemplateIssuer.Submission(template),
                     row.SubmittedAtUtc.HasValue, template?.Version);
+                row.MoveToChannel(account.ChannelId);
                 row.Begin(now);
                 return Result.Success<WhatsAppTemplateOperation?>(operation);
             }, CommitPolicy.OnSuccess, ct));
@@ -56,11 +57,22 @@ internal sealed class WhatsAppTemplateOperationService(WhatsAppTemplateOperation
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppTemplateConfirm", () =>
             unitOfWork.ExecuteInTransactionAsync(async token =>
             {
-                var row = await writer.LockAsync(account, operationId, token);
+                var row = await writer.LockHeldAsync(account, operationId, token);
                 if (row is null || row.SourceTemplateId != operation.TemplateId) return Result.Success(false);
                 var now = clock.GetUtcNow().UtcDateTime;
                 var platform = tenant.TenantId is null;
-                if (!await writer.CurrentAsync(account, token) || writer.Reserved(row.MetaName)
+                if (!await writer.CurrentAsync(account, token))
+                {
+                    // Todavía no se le pidió nada a Meta: la retoma enseguida otro número de la cuenta.
+                    if (await writer.PassOnAsync(account, row, token) is { } next)
+                    {
+                        row.Release();
+                        await writer.ScheduleAsync(next, row, TimeSpan.Zero, token);
+                    }
+                    else row.RequireReview("identity_changed", now);
+                    return Result.Success(false);
+                }
+                if (writer.Reserved(row.MetaName)
                     || row.MetaTemplateId != operation.DeleteId
                     || (row.RemovalRequestedAtUtc.HasValue ? await templates.NameTakenAsync(platform, row.MetaName, token)
                         : (await templates.FindAsync(platform, operation.TemplateId, token))?.Version != operation.Version))
@@ -77,10 +89,16 @@ internal sealed class WhatsAppTemplateOperationService(WhatsAppTemplateOperation
         OperationLog.RunAsync(logger, clock, "WhatsAppTemplateFinish", () =>
             unitOfWork.ExecuteInTransactionAsync(async token =>
             {
-                var row = await writer.LockAsync(account, operationId, token);
+                // Lo que Meta confirmó vale aunque mientras tanto la haya tomado otro número de la cuenta: la operación es una sola. Una
+                // falla cuenta solo si este sigue a cargo, y rendirse le puede tocar a cualquiera.
+                var confirmed = reviewReason is null && !retry;
+                var row = confirmed || reviewReason == "retries_exhausted" ? await writer.LockAsync(account, operationId, token)
+                    : await writer.LockHeldAsync(account, operationId, token);
                 if (row is null) return Result.Success();
                 var now = clock.GetUtcNow().UtcDateTime;
-                if (!await writer.CurrentAsync(account, token)) row.RequireReview("connection_changed", now);
+                if (row.SourceChannelId == account.ChannelId && !await writer.CurrentAsync(account, token)
+                    && await writer.PassOnAsync(account, row, token) is null)
+                    row.RequireReview("connection_changed", now);
                 else if (reviewReason == "retries_exhausted" && await DeferIfBusyAsync(account, row, now, token)) return Result.Success();
                 else if (reviewReason is not null)
                 {
@@ -89,20 +107,26 @@ internal sealed class WhatsAppTemplateOperationService(WhatsAppTemplateOperation
                     row.RequireReview(reviewReason, now);
                 }
                 else if (retry) row.Release();
-                else if (row.RemovalRequestedAtUtc.HasValue)
-                {
-                    if (await templates.NameTakenAsync(tenant.TenantId is null, row.MetaName, token))
-                        row.RequireReview("identity_changed", now);
-                    else states.Remove(row);
-                }
-                else if (row.SourceTemplateId is not { } templateId
-                    || (await templates.FindAsync(tenant.TenantId is null, templateId, token))?.Version != row.SourceVersion
-                    || issued?.MetaTemplateId is null || issued.MetaName != row.MetaName || issued.MetaLanguage != row.MetaLanguage
-                    || row.MetaTemplateId is not null && row.MetaTemplateId != issued.MetaTemplateId)
-                    row.RequireReview("identity_changed", now);
-                else row.RecordIssued(issued.MetaTemplateId, issued.Status, issued.Category, issued.RejectionReason, now, issued.HeaderFormat);
+                else await RecordConfirmedAsync(row, issued, now, token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
+
+    /// <summary>Guarda lo que Meta confirmó: la retirada se borra y la creada queda emitida, si nadie las cambió en el medio.</summary>
+    private async Task RecordConfirmedAsync(WhatsAppTemplateState row, WhatsAppMetaTemplate? issued, DateTime nowUtc, CancellationToken ct)
+    {
+        var platform = tenant.TenantId is null;
+        if (row.RemovalRequestedAtUtc.HasValue)
+        {
+            if (await templates.NameTakenAsync(platform, row.MetaName, ct)) row.RequireReview("identity_changed", nowUtc);
+            else states.Remove(row);
+        }
+        else if (row.SourceTemplateId is not { } templateId
+            || (await templates.FindAsync(platform, templateId, ct))?.Version != row.SourceVersion
+            || issued?.MetaTemplateId is null || issued.MetaName != row.MetaName || issued.MetaLanguage != row.MetaLanguage
+            || row.MetaTemplateId is not null && row.MetaTemplateId != issued.MetaTemplateId)
+            row.RequireReview("identity_changed", nowUtc);
+        else row.RecordIssued(issued.MetaTemplateId, issued.Status, issued.Category, issued.RejectionReason, nowUtc, issued.HeaderFormat);
+    }
 
     private async Task<bool> DeferIfBusyAsync(WhatsAppTemplateAccountRow account, WhatsAppTemplateState row, DateTime nowUtc, CancellationToken ct)
     {

@@ -10,7 +10,7 @@ _Fecha de origen · 2026-12-18_
 
 **JP2 · Contratos internos.** Registrar consumidores y rutas por destino según [ADR 0083](../../../decisions/0083-transporte-rabbitmq.md). Al aceptar, programar cierre y recordatorios por separado con `IMessageQueue.SendAsync` en la misma transacción. Una reversión descarta todo. Al confirmar, `DispatchMessageQueue` deja el contenido en PostgreSQL y `DispatchWire` publica referencias con `x-opt-delivery-time` en colas quorum compartidas de [RabbitMQ 4.4](https://www.rabbitmq.com/docs/quorum-queues#delayed-messages). Entrega por suscripción desde la fecha UTC, sin sondeo.
 
-**Avisos.** Reutilizar `AccountDeletionNotifier` y `AccountNoticeIssuer`. Al entregar, revalidar solicitud, revisión, fecha, estado, canal y destinatario. Descartar recordatorios de bajas canceladas, sustituidas, vencidas o completadas. Deduplicar por solicitud, aviso y destino. Independizar el cierre de la entrega. Coordinar con el [Centro de avisos](../../notificaciones/plan-maestro.md) sin depender de etapas posteriores.
+**Avisos.** Reutilizar `AccountDeletionNotifier` y `AccountNoticeIssuer`. Al entregar, revalidar solicitud, revisión, fecha, estado, canal y destinatario. Descartar recordatorios de bajas canceladas, sustituidas, vencidas o completadas. Deduplicar por solicitud, aviso y destino. Independizar el cierre de la entrega. Coordinar con el [Centro de avisos](../../notificaciones/plan.md) sin depender de etapas posteriores.
 
 | Origen | Qué programar | Qué validar al recibir |
 |---|---|---|

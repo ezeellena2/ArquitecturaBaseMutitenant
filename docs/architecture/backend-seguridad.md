@@ -4,6 +4,19 @@ Parte de la [arquitectura del backend](backend.md). Cómo entra una persona con 
 
 ## 13. Autenticación: Identity + OpenIddict
 
+**Cómo se consigue y se renueva una sesión:**
+
+```mermaid
+flowchart TD
+  A["La aplicación manda el navegador a autorizar"] -->|"Sin sesión abierta"| B["La persona entra con su código o Google"]
+  A -->|"Con sesión abierta"| C["La aplicación canjea un código por sus tokens"]
+  B --> C
+  C --> D["Usa un token de acceso de corta duración"]
+  D -->|"Vence, y la API responde 401"| E["Lo renueva y recibe tokens nuevos"]
+  E -->|"Sale bien"| D
+  E -->|"Falla"| F["Se le pide ingresar de nuevo"]
+```
+
 - OpenIddict 7 corre como **servidor en la misma Api**:
   - Authorization Code + PKCE (obligatorio) + refresh tokens. Sin client credentials.
   - Endpoints `connect/authorize|token|logout|userinfo|revoke|introspect` (`AuthServerDefaults`).
@@ -12,7 +25,7 @@ Parte de la [arquitectura del backend](backend.md). Cómo entra una persona con 
 - **El issuer es fijo** (el dominio principal). Desde un subdominio, `authorize` y `logout` son navegaciones al dominio principal, donde vive la cookie de `/connect`; el canje del código, la renovación y `userinfo` van a `/connect/*` del propio origen del subdominio (multitenancy.md §5).
 - **Recuperación silenciosa en un subdominio:** `ConnectController` usa `GetActiveUserAsync` para `consumer` con `prompt=none`; una cuenta sin espacio personal recibe `login_required` sin crearlo. El ingreso interactivo conserva el alta, y Business mantiene `SelectAccessAsync` para recordar la organización al cambiar de perfil en silencio. La CSP amplía sólo `frame-ancestors` de `/connect/authorize` y `frame-src` del HTML de un subdominio con el esquema y puerto del issuer; las demás directivas y respuestas no cambian.
 - Duraciones configurables en `Authentication:Lifetimes` (`SessionLifetimeOptions`); por defecto, código 5 min, access token 15 min, refresh 30 días con rotación y cookie del navegador 30 días. `EnableTokenEntryValidation` permite la revocación inmediata.
-- **Claims** (`OpenIdPrincipalFactory`): `sub`, `name`, `email`, `access` (`consumer` | `business` | `platform`) y el tenant del acceso activo: `tenant_id` y `tenant_kind` (`personal` | `business`). `access`, `tenant_id` y `tenant_kind` viajan tanto en el access token como en el id token firmado: el SPA lee este último para elegir la ruta del acceso activo. **Ni los permisos ni los roles viajan en el token**: se consultan en vivo, con caché.
+- **Claims** (`OpenIdPrincipalFactory`): `sub`, `name`, `email`, `access` (`consumer` | `business` | `platform`) y el tenant del acceso activo: `tenant_id` y `tenant_kind` (`personal` | `business`). Una organización cuyos datos ya se mudaron alguna vez (E10-H) suma `tenant_revision` ([sesiones](../features/identidad.md#sesiones)). Estos cuatro últimos viajan tanto en el access token como en el id token firmado: el SPA lee este último para elegir la ruta del acceso activo. **Ni los permisos ni los roles viajan en el token**: se consultan en vivo, con caché.
 - Cookies de Identity solo para `/account` y `/connect` (HttpOnly, Secure, SameSite Lax). La Api usa bearer. Una política única (`CookiePolicyExtensions`) deja toda cookie de la Api Secure, HttpOnly, SameSite Lax como mínimo y sin `Domain`: ninguna se amplía a los subdominios. La de correlación de Google es Lax, porque Google vuelve con un GET de navegación a `/signin-google`.
 - La cookie de cada ingreso lleva un identificador aleatorio de sesión de navegador. Cada autorización OpenIddict conserva ese identificador; al salir se revocan todas las autorizaciones y refresh tokens de esa sesión, incluidos los accesos anteriores, sin cerrar las sesiones de otros dispositivos. La renovación conserva el identificador de autorización.
 - La autorización conserva también `access` y, si corresponde, `tenant_id`, para que `TokenRevoker` pueda revocar un acceso o una organización. `RevokeTenantAsync` consulta las autorizaciones de la organización con búsqueda indexada (`IX_OpenIddictAuthorizations_TenantId`), sin recorrer las de otras organizaciones.

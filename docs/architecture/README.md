@@ -31,8 +31,21 @@ Las doce reglas de la sección «Reglas que no se negocian» del [`AGENTS.md`](.
 | comprobar si dos tickets pueden avanzar a la vez | [Programa, reservas y pruebas en paralelo](../operations/jira.md#el-recorrido-de-un-ticket) |
 | saber de dónde salen monedas, países y zonas horarias | [Datos de referencia](datos-de-referencia.md) |
 | saber dónde va cada carpeta | [Árbol](arbol.md) |
-| seguir un flujo en el código | [Cómo leer un flujo del backend](../guides/leer-backend.md) |
+| seguir un pedido por el código, del clic a la base y la vuelta | [Cómo leer un flujo del backend](../guides/leer-backend.md) |
 | sumar un área entera | [Agregar un área](../guides/agregar-un-area.md) |
 | ver todos los estándares, definidos y propuestos | [Estándares](estandares.md) |
 | evaluar el back y el front y priorizar mejoras | [Auditoría técnica](../features/auditoria-tecnica.md) |
 | averiguar quién cambió un dato | [Auditoría de la organización](../manual/organizacion/auditoria.mdx) · [Auditoría de Plataforma](../manual/plataforma/auditoria.mdx) |
+
+## Palabras que vas a cruzarte
+
+| Palabra | Qué es |
+|---|---|
+| **Etapa** (E0, E12…) | un bloque numerado del plan. `(E12)` al lado de un test dice en qué etapa nació. De la E0 a la E25 están cerradas todas menos la E10, el despliegue |
+| **K1, B7, F3, I1** | una tarea de un plan: K es el contrato; B, el back; F, el front; I, la prueba en el entorno real. El número vale solo en ese plan |
+| **KAN-123** · **ADR 0061** · **(260)** | un ticket de Jira · una [decisión](../decisions/README.md) técnica · una [decisión de producto](../plans/formularios/hoja-de-ruta.md#5-decisiones-de-producto) |
+| **Ficha** | una página de [Reglas](../rules/README.md) o la que cuenta qué hace un área hoy. En una pantalla, el detalle de un registro |
+| **Arnés** | lo que te guía y te frena: las fichas, el `AGENTS.md` corto de cada carpeta y los tests de arquitectura. Los «ejecutables» son scripts que revisan el cambio ([cómo funciona](arnes.md)) |
+| **Tablero** y **lienzo** | el dibujo de una pantalla y el archivo que los reúne |
+| **Puerta** | por dónde entra cada persona (`/login`, `/login/empresa`). En textos viejos, la verificación de una etapa |
+| **Código listo** y **Verificada** | los dos hitos de una etapa: programada y revisada, y recorrida de punta a punta |

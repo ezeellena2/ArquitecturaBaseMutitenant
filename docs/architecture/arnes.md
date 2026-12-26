@@ -1,17 +1,17 @@
-# El arnés: cómo se guía a quien programa (persona o IA)
+# Cómo se cuidan las reglas
 
 > Quien abre un archivo tiene que poder encontrar **la regla, un ejemplo real y el test que detecta el incumplimiento**. El back y el [front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/architecture/arnes.md) comparten esta forma de trabajo.
 
 Para ver qué pasa al preparar un commit, consultá [Arneses del cambio](../guides/reglas-del-cambio.md). Incluye el circuito, ejemplos de errores y avisos, y los comandos para probar el cambio.
 
-Si varios chats comparten el mismo checkout, consultá [cómo comprobar dependencias y reservar archivos](../operations/jira.md#antes-de-repartir-el-trabajo). Para interpretar las mediciones de ambos repositorios, seguí [Auditoría técnica](../features/auditoria-tecnica.md).
+Si varios chats trabajan a la vez, consultá [cómo comprobar dependencias y reservar archivos](../operations/jira.md#antes-de-repartir-el-trabajo). Para interpretar las mediciones de ambos repositorios, seguí [Auditoría técnica](../features/auditoria-tecnica.md).
 
 ## 1. Los cuatro niveles
 
 | Nivel | Qué es | Dónde | Tamaño |
 |---|---|---|---|
 | 0. Índice | Reglas que no se negocian, "dónde va cada cosa" y la tabla "si vas a tocar X, leé Y" | `AGENTS.md` de la raíz (`CLAUDE.md` = `@AGENTS.md`) | ≤ 140 líneas |
-| 1. Fichas | Una por tema, con formato fijo (§2) | `docs/rules/<tema>.md` | 20 a 60 líneas cada una |
+| 1. Fichas | Una por tema, con formato fijo (§2) | `docs/rules/<tema>.md` | 20 a 60 líneas cada una, sin contar el dibujo |
 | 2. Punteros por carpeta | Responsabilidad y enlace a su ficha o feature | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) en cada carpeta del mapa (§3) | 1 a 3 líneas en las carpetas de capa; una línea, a `docs/features/<área>.md`, en las carpetas de un área |
 | 3. Verificación | [Controles del cambio](../guides/reglas-del-cambio.md#cobertura-y-alcance), pruebas de comportamiento, tests de arquitectura y analizadores | `scripts/hooks/pre-commit`, `tests/*.ArchitectureTests`, `.editorconfig`, `BannedSymbols.txt`, `CodeMetricsConfig.txt` | Cada ficha tiene algún control. Las decisiones que requieren criterio se revisan a mano. |
 
@@ -57,7 +57,7 @@ El mapa de responsabilidades y punteros vive en [arbol.md](arbol.md#mapa-de-carp
 
 ## 4. La tabla "si vas a tocar X, leé Y" (vive en el `AGENTS.md` raíz)
 
-La tabla está solo en el [`AGENTS.md` raíz](../../AGENTS.md#antes-de-escribir-código-el-arnés) y no se copia en otro lado. Cada fila lleva a una ficha de `docs/rules/` o, si el tema es operativo, a una guía de `docs/guides/` o `docs/operations/`.
+La tabla está en el [`AGENTS.md` raíz](../../AGENTS.md#antes-de-escribir-código-el-arnés), para los agentes, y en el [índice de reglas](../rules/README.md), que arma el menú de la web. Una fila nueva va en las dos. Cada fila lleva a una ficha de `docs/rules/` o, si el tema es operativo, a una guía de `docs/guides/` o `docs/operations/`.
 
 Para [empezar un desarrollo](../guides/nuevo-desarrollo.md), aplicá las fichas a cada recorrido y elegí qué prueba o detector cubre los riesgos nuevos.
 
@@ -84,6 +84,6 @@ El [CI del back](../../.github/workflows/ci.yml) descarga solo el back. Cuando e
 - **Carpeta nueva del mapa** → sus dos punteros en la misma tarea.
 - **Un desarrollo terminado** → su revisión de arquitectura, una vez ([revisar-arquitectura](../guides/revisar-arquitectura.md)); lo que encuentre que se pueda controlar con código se propone como test de arquitectura.
 - **Un agente inventó algo** → se corrige el código. Si el error se puede repetir, conviene aclarar la ficha o el puntero que no lo guió, pero no es un paso del cierre.
-- Al cerrar la etapa alcanza con el detector en 0 dentro de los tests enteros de la revisión (`node scripts/arneses/arnes.mjs realinear-docs --detectar`). El arnés completo ([arneses ejecutables](../../scripts/arneses/README.md), [ADR 0037](../decisions/0037-arneses-ejecutables.md)), que arregla lo mecánico y deja en una copia aparte de `HEAD`, sin ramas, lo que hace falta mirar, se corre solo si el detector encuentra algo. `HarnessTests` sigue siendo la red final.
+- Al cerrar la etapa alcanza con el detector en 0 dentro de los tests enteros de la revisión (`node scripts/arneses/arnes.mjs realinear-docs --detectar`). El arnés completo ([arneses ejecutables](../../scripts/arneses/README.md), [ADR 0037](../decisions/0037-arneses-ejecutables.md)), que arregla lo mecánico y deja en una copia aparte lo que hace falta mirar, se corre solo si el detector encuentra algo. `HarnessTests` sigue siendo la red final.
 
-Antes de cada commit, el [hook](../guides/reglas-del-cambio.md#qué-pasa-cuando-hacés-un-commit) revisa lo preparado y selecciona las pruebas asociadas. Quien programa también verifica el cambio con su prueba dirigida y la compilación correspondiente. Las suites completas corren en CI y en la revisión de la etapa. La [verificación de la etapa](../guides/conducir-una-etapa.md) incluye el E2E real, la comparación visual y los pasos de esa etapa. El recorrido completo queda para el cierre del bloque.
+Antes de cada commit, el [hook](../guides/reglas-del-cambio.md#qué-pasa-cuando-hacés-un-commit) revisa lo preparado y selecciona las pruebas asociadas. Quien programa también verifica el cambio con su prueba dirigida y la compilación correspondiente. El PR corre [lo que toca el cambio](backend-hosting.md#22-qué-corre-el-ci) y todo entero corre de noche y en la revisión de una etapa. La [verificación de la etapa](../guides/conducir-una-etapa.md) incluye el E2E real, la comparación visual y los pasos de esa etapa. El recorrido completo queda para el cierre del bloque.

@@ -186,7 +186,7 @@ public static class WhatsAppInfrastructureModule
     {
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
-        services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppWaitingNoticeSafetyNetParticipant>();
         AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppFlowRetirementSafetyNetParticipant>();

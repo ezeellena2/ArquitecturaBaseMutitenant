@@ -27,7 +27,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormsController(IFormDefinitionService forms, IFormPublicationService publications) : ControllerBase
+public sealed class BusinessFormsController(IFormDefinitionService forms, IFormPublicationService publications,
+    IFormFolderAssignmentService folderAssignments) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.Forms.Read)]
@@ -45,6 +46,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
             Sort = query.Sort,
             Search = query.Search,
             Status = query.Status,
+            FolderId = query.FolderId,
+            WithoutFolder = query.WithoutFolder ?? false,
         }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("overview")]
@@ -63,6 +66,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
             Sort = query.Sort,
             Search = query.Search,
             Status = query.Status,
+            FolderId = query.FolderId,
+            WithoutFolder = query.WithoutFolder ?? false,
         }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("filter-counts")]
@@ -102,6 +107,30 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(500)]
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await forms.GetAsync(id, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/folders")]
+    [HasPermission(Permissions.Forms.Manage)]
+    [ProducesResponseType<FormAssignedFoldersResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> GetFolders([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await folderAssignments.GetFormFoldersAsync(id, cancellationToken)).ToActionResult(this);
+
+    [HttpPut("{id:guid}/folders")]
+    [HasPermission(Permissions.Forms.Manage)]
+    [ProducesResponseType<FormAssignedFoldersResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> UpdateFolders([FromRoute] Guid id, [FromBody] UpdateAssignedFoldersHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await folderAssignments.UpdateFormFoldersAsync(new UpdateAssignedFoldersRequest(id, request.Revision, request.FolderIds), cancellationToken))
+        .ToActionResult(this);
 
     [HttpPut("{id:guid}/draft")]
     [ResponseVersion("Version")]

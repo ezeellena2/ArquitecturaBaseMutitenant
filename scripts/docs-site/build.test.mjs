@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { convert, rewriteLink } from './build.mjs';
+import { badDrawings, problems } from './dibujos.mjs';
 
 test('el menú muestra el tema y el artículo conserva el identificador de la decisión', () => {
   const page = convert('# ADR 0076 · Mensajes y trabajos\n', 'decisions/0076-t.md');
-  assert.match(page, /title: "ADR 0076 · Mensajes y trabajos"\nsidebarTitle: "Mensajes y trabajos"/);
-  assert.doesNotMatch(convert('# Decisiones', 'decisions/README.md'), /sidebarTitle/);
+  assert.match(page, /title: "ADR 0076 · Mensajes y trabajos"\nsidebarTitle: "Mensajes y trabajos"\nicon: "circle-check"/);
+  // El ícono distingue la que ya no rige y la que falta programar.
+  assert.match(convert('# ADR 0041 · T\n\n**Estado:** reemplazada por la 0043\n', 'decisions/0041-t.md'), /icon: "archive"/);
+  assert.match(convert('# ADR 0081 · T\n\n**Estado:** vigente · **Programada:** no (E10)\n', 'decisions/0081-t.md'), /icon: "clock"/);
 });
 
 test('del área técnica se llega a la tarea y al recorrido de QA', () => {
@@ -24,7 +28,8 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
   t.after(() => fs.rmSync(out, { recursive: true, force: true }));
   build(out);
   const read = file => fs.readFileSync(path.join(out, file), 'utf8');
-  const { navigation: { tabs } } = JSON.parse(read('docs.json'));
+  const { navigation: { languages: [{ language, tabs }] } } = JSON.parse(read('docs.json'));
+  assert.equal(language, 'es');
   // Un subgrupo (un tema con una página por parte) se recorre como sus páginas.
   const flat = list => list.flatMap(p => (typeof p === 'string' ? [p] : flat(p.pages)));
   const pages = tabs.flatMap(tab => tab.groups.flatMap(group => flat(group.pages)));
@@ -47,6 +52,8 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
     assert.ok(inventory.includes('(/' + target + ')'), target);
   }
   assert.equal(home.match(/^title: /gm)?.length, 1);
+  // En el buscador, el manual sale antes que la documentación técnica y que los recorridos de QA.
+  assert.deepEqual(manual.groups.slice(1).filter(group => !group.boost).map(group => group.pages[0]), ['manual/pruebas/index']);
   for (const group of manual.groups.slice(1)) assert.ok(home.includes('/' + group.pages[0]), group.group);
   for (const target of ['architecture/hangfire', 'architecture/rabbitmq', 'manual/pruebas/index']) {
     assert.ok(pages.includes(target), target);
@@ -78,7 +85,7 @@ test('el sitio armado permite ir de la portada al manual, a QA y a cada motor po
 
 test('el título sale del primer # y va al frontmatter', () => {
   const out = convert('# Guardado: una sola forma\n\nTexto.', 'rules/guardado.md');
-  assert.match(out, /^---\ntitle: "Guardado: una sola forma"\n---\n\nTexto\.$/);
+  assert.match(out, /^---\ntitle: "Guardado: una sola forma"\nsidebarTitle: "Guardar"\nicon: "save"\n---\n\nTexto\.\n$/);
 });
 
 test('escapa < y llaves fuera del código, y deja el código intacto', () => {
@@ -117,6 +124,15 @@ test('el manual arma un grupo por área, ordenado por ordenArea y orden', async 
     { group: 'Área A', pages: ['manual/a/index'] },
   ]);
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('lo que es para quien prueba queda plegado, y lo demás de la página, a la vista', async () => {
+  const { foldTesting } = await import('./build.mjs');
+  const page = '## Paso a paso\n\nTocá.\n\n## Para probar\n\nSimulá.\n\n<Frame>x</Frame>\n\n## Seguí con\n\nOtra.\n';
+  const folded = foldTesting(page);
+  assert.match(folded, /## Para probar\n\n<Accordion title="[^"]+">\n\nSimulá\.\n\n<Frame>x<\/Frame>\n\n<\/Accordion>\n\n## Seguí con\n\nOtra\.\n$/);
+  assert.ok(folded.startsWith('## Paso a paso\n\nTocá.\n\n'));
+  assert.equal(foldTesting('## Paso a paso\n\nTocá.\n'), '## Paso a paso\n\nTocá.\n');
 });
 
 test('la regla de una ficha va en un recuadro', () => {
@@ -170,7 +186,7 @@ test('el estado de una decisión va en un recuadro, amarillo si fue reemplazada'
   assert.doesNotMatch(convert('# T\n\n**Estado:** cerrado\n', 'plans/t.md'), /<Info>/);
 });
 
-test('una carpeta repartida en grupos con páginas no deja documentos fuera del menú', async () => {
+test('una página nueva tiene que estar en el menú, y el menú no nombra una que ya no está', async () => {
   const fs = await import('node:fs');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -178,9 +194,67 @@ test('una carpeta repartida en grupos con páginas no deja documentos fuera del 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guides-'));
   fs.mkdirSync(path.join(root, 'guides'));
   for (const f of ['a', 'b']) fs.writeFileSync(path.join(root, 'guides', `${f}.md`), '# x\n');
-  const groups = [{ group: 'Uno', dir: 'guides', pages: ['guides/a'] }, { group: 'Dos', dir: 'guides', pages: ['guides/b'] }];
-  assert.doesNotThrow(() => checkListed(groups, root));
+  const paths = ['guides/a', 'guides/b', 'rules/README'];
+  assert.doesNotThrow(() => checkListed(paths, ['guides'], root));
   fs.writeFileSync(path.join(root, 'guides', 'c.md'), '# x\n');
-  assert.throws(() => checkListed(groups, root), /falta en el menú: guides\/c/);
+  assert.throws(() => checkListed(paths, ['guides'], root), /falta en scripts\/docs-site\/menu\.mjs: guides\/c/);
+  assert.throws(() => checkListed([...paths, 'guides/c', 'guides/z'], ['guides'], root), /sobra en scripts\/docs-site\/menu\.mjs: guides\/z/);
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('cada pestaña abre con una tarjeta por grupo, y cada página se presenta con su ícono', async t => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { build } = await import('./build.mjs');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'portadas-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  build(out);
+  const read = page => fs.readFileSync(path.join(out, `${page}.md`), 'utf8');
+  const tabs = JSON.parse(fs.readFileSync(path.join(out, 'docs.json'), 'utf8')).navigation.languages[0].tabs.slice(1);
+  const flat = list => list.flatMap(p => (typeof p === 'string' ? [p] : flat(p.pages)));
+  assert.deepEqual(tabs.map(tab => tab.tab), ['Desarrollo', 'Despliegue', 'Reglas', 'Decisiones']);
+  for (const { tab, groups: [start, ...groups] } of tabs) {
+    const home = read(start.pages[0]);
+    assert.match(home, /^title: "¿/m, tab);
+    for (const group of groups) {
+      assert.ok(group.icon, `${tab} · ${group.group} no tiene ícono`);
+      assert.ok(home.includes(`<Card title=${JSON.stringify(group.group)} icon="${group.icon}" href="/${flat(group.pages)[0]}">`), group.group);
+    }
+    for (const page of flat([...start.pages, ...groups.flatMap(g => g.pages)])) assert.match(read(page), /^icon: "/m, page);
+  }
+  // Una decisión sin archivo propio vive en la página de su tema, y los enlaces llevan ahí.
+  assert.match(read('decisions/tema-identidad-y-cuentas'), /\*\*0030\*\*/);
+  // El tema tiene dos tablas con columnas distintas: ni los encabezados ni una columna que falta son decisiones.
+  assert.match(read('decisions/tema-identidad-y-cuentas'), /^- \*\*0009\*\* \(reemplazada por 0030\)\. /m);
+  for (const group of tabs.at(-1).groups.slice(1)) assert.doesNotMatch(read(flat(group.pages)[0]), /undefined|\*\*(?:Nº|---)\*\*/, group.group);
+  assert.equal(rewriteLink('../decisions/README.md', 'features/identidad.md', 'ADR 0030'), '/decisions/tema-identidad-y-cuentas');
+  assert.equal(rewriteLink('../decisions/README.md', 'features/identidad.md', 'decisiones'), '/decisions/index');
+});
+
+test('un enlace que dice el nombre del archivo muestra el nombre que la página tiene en el menú', () => {
+  assert.match(convert('# T\n\nVer [guardado](guardado.md) y [cómo guardar](guardado.md).\n', 'rules/t.md'), /Ver \[Guardar\]\(\/rules\/guardado\) y \[cómo guardar\]\(\/rules\/guardado\)\./);
+});
+
+test('cada dibujo de la documentación es corto y se lee en el celular', () => {
+  assert.deepEqual(badDrawings(fileURLToPath(new URL('../../docs/', import.meta.url))), []);
+  assert.deepEqual(problems('flowchart TD\n  A["Uno"] --> B["Dos"]\n  B -->|"Si falla"| A\n'), []);
+  assert.deepEqual(problems('flowchart LR\n  A["Uno"] --> B\n'), ['empieza con «flowchart TD»', 'la caja B no tiene texto']);
+  const wide = 'flowchart TD\n' + ['B', 'C', 'D', 'E'].map(id => `  A["Uno"] --> ${id}["Otra"]`).join('\n');
+  assert.deepEqual(problems(wide), ['4 cajas una al lado de la otra; máximo 3']);
+});
+
+test('un dibujo sale con el color de su pestaña sin que la página lo escriba', () => {
+  const drawing = file => convert('# T\n\n```mermaid\nflowchart TD\n  A --> B\n```\n', file).match(/```mermaid\n(.*)\nflowchart TD/)?.[1];
+  assert.match(drawing('features/asistente.md'), /'primaryBorderColor':'#4F46E5'/);
+  assert.match(drawing('despliegue/correo.md'), /'primaryBorderColor':'#EA580C'/);
+  assert.match(drawing('rules/guardado.md'), /'primaryBorderColor':'#059669'/);
+  const own = '# T\n\n```mermaid\n%%{init: {}}%%\nflowchart TD\n```\n';
+  assert.equal(convert(own, 'features/asistente.md').match(/%%\{init/g).length, 1);
+});
+
+test('la fecha de revisión va al pie y el renglón «Parte de…» pasa abajo del título', () => {
+  const page = convert('# T\n\n**Revisado:** 2026-12-13\n\nDe qué trata.\n', 'features/t.md');
+  assert.match(page, /---\n\nDe qué trata\.\n\n---\n\n\*Revisado el 13\/12\/2026\.\*\n$/);
+  assert.match(convert('# T\n\nParte de la [arquitectura](backend.md). Las herramientas.\n\n## 1\n', 'architecture/t.md'), /description: "Las herramientas\."\n---\n\n## 1/);
 });

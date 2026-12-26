@@ -2,6 +2,19 @@
 
 El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
 
+## Quién toca la base
+
+```mermaid
+flowchart TD
+  A["Una versión nueva cambia las tablas"] --> B["Entra como mt_owner, el dueño"]
+  C["La Api atiende un pedido"] --> D["Entra como mt_app y dice qué organización es"]
+  B --> E["Base appdb"]
+  D --> E
+  E --> F["RLS devuelve solo las filas que esa organización puede ver"]
+```
+
+**Por ejemplo:** si una consulta de datos privados se olvida de filtrar por organización, la base igual devuelve solo los de la organización del pedido. La Api entra como `mt_app`, que no puede saltear ese filtro ni cambiar las tablas.
+
 ## Roles
 
 | Rol | Para qué | Restricciones |
@@ -100,7 +113,7 @@ Con el transporte activo, el chequeo `rabbitmq` usa el estado de las conexiones 
 | Modo | Cómo habilitarlo antes de iniciar el AppHost | Recursos |
 |---|---|---|
 | Aislado | `FileDispatch__Sandbox=true` | API real en Development, PostgreSQL con 35 plazas de usuario y estadísticas de sentencias, Redis y RabbitMQ en puertos propios. Sin front ni túnel. Datos descartables y almacenamiento en una carpeta temporal del ensayo. Incompatible con el recorrido E2E aislado. |
-| Desarrollo habitual | Sin variables adicionales | Suma RabbitMQ 4.4 con volumen al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
+| Desarrollo habitual | Sin variables adicionales | Suma RabbitMQ 4.4 con volumen y [su panel](#panel-de-rabbitmq-en-local) al entorno local. Mantener este interruptor en todas las copias necesarias mientras haya trabajo asignado. |
 
 Para ensayar el corte manual de archivos desde cero, iniciar el entorno aislado con el corte automático apagado. Ejecutar desde la raíz del back sin otro AppHost del mismo proyecto en ejecución.
 
@@ -119,13 +132,25 @@ Al terminar, detener las altas, conciliar y ejecutar `aspire stop --apphost src/
 
 **Corte manual.** Con `FileDispatch__LocalCutover=false`, configurá las [rutas adicionales](#rutas-adicionales-en-laboratorio) y verificá que el conjunto de copias cubra todas las familias instaladas. Mantené el ingreso cerrado hasta completar el corte. Un consumidor también puede necesitar publicar un relevo en otra familia. Una pausa afecta la selección de rutas nuevas y deja intactos los encargos anteriores, incluso los rescates de archivos con historial.
 
-**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes. El [plan de E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
+**Alcance de los nombres.** Las claves `FileDispatch`, las conexiones `file-*` y los roles `file_*` corresponden a todas las colas. Se conservan para las instalaciones locales existentes, igual que el nodo `file-broker@localhost`: ahí están guardadas las colas. En pantalla se ven como `rabbitmq`. El [plan de E10](../plans/trabajos-de-fondo/10-mensajeria/plan.md#condiciones-de-salida-a-producción) prevé migrarlos junto con los secretos y permisos.
 
 **Configuración del host.** `FileDispatch:Enabled` se lee al iniciar la API. Si está activo requiere `FileDispatch:Origin` y tres cadenas de conexión. `file-publisher` y `file-receiver` deben apuntar al mismo servidor, puerto y base que la aplicación con roles propios `file_publisher` y `file_receiver`, sin multiplexación. `file-broker` contiene la URI AMQP con credenciales. Configurar los secretos fuera del repositorio. Al iniciar se valida acceso al origen de ambos roles. En desarrollo, [la preparación local](../../src/ArquitecturaBaseMultitenant.Infrastructure/Queues/DispatchDevelopment.cs) crea los roles y las colas para el origen `local` en loopback. Fuera de Development se requiere aprovisionamiento previo con cuentas separadas y permisos mínimos. Limitá los roles mediante políticas al origen autorizado. El publicador necesita `SELECT (family, origin, rabbit)` sobre `dispatch.routes` para comprobar la activación. No trasladar la cuenta de creación de colas de Aspire al despliegue.
 
 En la base local, el rol `file_publisher` usa [`client_connection_check_interval`](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-CLIENT-CONNECTION-CHECK-INTERVAL) de 30 segundos. PostgreSQL en Linux comprueba el cierre del socket mientras espera el bloqueo. No ejecuta SQL adicional. El plazo depende de que el sistema operativo detecte el corte de la conexión. En E10 comprobar el soporte y el ajuste por rol antes de desplegar.
 
 Cada publicador mantiene una sesión directa de PostgreSQL y puede abrir una conexión AMQP de publicación cuando detecta trabajo. Presupuestá hasta una por réplica habilitada. Cada suscripción habilitada usa una conexión AMQP y el paralelismo de su cola. Los receptores de la copia comparten el pool de PostgreSQL. Cada aviso puede generar una comprobación por copia. El turno exclusivo del origen dura una página. La generación avanza por página no vacía. Para recuperar un broker usá los scripts actualizados que comprueban también las sesiones en reposo (`dispatch-online:`). Al apagar, dejar terminar el cierre de las entregas y la escritura de confirmaciones. Antes de retirar la última copia revisar las obligaciones abiertas, incluso después de pausar las altas. La preparación no agrega verificaciones periódicas a la API.
+
+### Panel de RabbitMQ en local
+
+Al iniciar el AppHost, en Aspire aparece el recurso `rabbitmq` y en Docker, el contenedor `arquitecturabase-multitenant-rabbitmq`.
+
+1. Abrí **Panel de RabbitMQ** desde ese recurso o entrá en `http://localhost:15672`. Solo responde en tu PC.
+2. Ingresá con el usuario `guest` y la clave del parámetro `file-broker-password`, que está en la página de Aspire.
+3. En **Queues and Streams** mirá los mensajes que esperan y las escuchas de cada cola. Las `failed.*` guardan los rechazados.
+
+Usalo para mirar. Desde ahí se pueden borrar colas y mensajes, y la aplicación no se entera. Fuera de desarrollo no existe.
+
+**Si ya tenías el entorno armado,** borrá una vez, con la aplicación cerrada, el contenedor viejo `file-broker-…`. Las colas y los mensajes están en el volumen y se conservan. No los dejes prendidos a la vez: usarían los mismos datos.
 
 ## Ensayo de activación y reversión de archivos
 
@@ -273,7 +298,7 @@ DROP TABLE pg_temp.outbox_recovery;
 
 ## Recuperación manual de archivos si se pierde RabbitMQ
 
-Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un reinicio con disco conservado usa el relevo normal. Pausar la ruta de altas mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
+Aplicable únicamente a la familia `files` con PostgreSQL íntegro y pérdida confirmada de las colas. Un día después de cuando se esperaba, la app vuelve a pedir sola cada borrado perdido, al arrancar o en la pasada diaria. Este procedimiento es para no esperar. Un reinicio con disco conservado usa el relevo normal. Pausar la ruta de altas mantiene el historial de los archivos anteriores. Nunca ejecutar este procedimiento como tarea periódica.
 
 1. Aislar el broker perdido y revocar el acceso de los procesos anteriores. Detener los escritores, las suscripciones y los publicadores del origen, incluidos suplentes. Aplicar `pause` a la ruta `files` y comprobar `rabbit=false` con el origen asignado. Si queda alguna copia antigua activa, frenar.
 2. Preparar el broker vacío con sus permisos, las colas quorum `dispatch.files` y `failed.files`, rechazo al llenarse y transferencia a fallidos al menos una vez. Verificar publicación, consumo y diferidos en un entorno aislado. Inventariar también los fallidos en el respaldo o registro operativo. El outbox no reconstruye el contenido perdido de una cola de fallidos.
@@ -306,7 +331,7 @@ FROM dispatch.dispatch_events e JOIN pg_temp.files_to_recover i USING (origin,ev
 -- Si coinciden los IDs autorizados y ambas marcas son nulas, ejecutar COMMIT. Si hay dudas, ROLLBACK.
 ```
 
-5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar la cuarentena por separado. Los fallidos, los casos en revisión y las reservas vencidas los vuelve a pedir `files.safety-net` mientras a cada archivo le queden rescates. Si ya emitió otra revisión, el script rechaza el evento anterior.
+5. El [script](../../scripts/despliegue/recuperar-archivos.sql) exige el origen, linaje y generación correctos. Solo reabre publicaciones confirmadas del contrato v1 sin efecto, en estado `ready` o con reserva de borrado vencida. Conserva los IDs, las fechas, los intentos, las revisiones y la ruta. Un ID repetido, inválido o inelegible aborta todo el grupo. Los eventos sin publicar siguen en el outbox. Esperar las reservas vigentes y conciliar la cuarentena por separado. Los fallidos, los casos en revisión, las reservas vencidas y los perdidos hace más de un día los vuelve a pedir `files.safety-net` mientras a cada archivo le queden rescates. Si ya emitió otra revisión, el script rechaza el evento anterior.
 6. Con el ingreso cerrado, reactivar `files` con `rabbitmq` y la generación actual. Arrancar publicador y receptor compatibles contra el broker nuevo. El publicador lee al adquirir la titularidad. Verificar por ID la publicación, el estado de negocio y los archivos restantes antes de volver a habilitar altas. Mantener aislado el broker anterior. Este procedimiento no autoriza repetir envíos de WhatsApp, correo o IA.
 
 ## Cómo se aplican las migraciones hoy

@@ -88,16 +88,17 @@ public sealed class AssistantRetentionIsolationTests
             "personal", "/example", Guid.CreateVersion7(), "assistant.quick", 200, null, "{}", "fixture", expired.AddHours(1), [owner.UserId]);
         await SeedAsync(factory, null, [.. rows, .. indices]);
         await SeedAsync(factory, personal, next, AssistantSnapshotRetentionIndex.Create(next.Id, personal, next.CreatedAtUtc));
-        var writes = new WriteFault([indices[0].Id]);
+        var damaged = new EmptyingFault(indices[0].OperationId);
         var log = new FakeLogger<AssistantSnapshotRetentionJob>();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(writes));
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(damaged));
             services.AddSingleton<ILogger<AssistantSnapshotRetentionJob>>(log);
         }));
         var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(host.Services);
         Assert.Equal(100, await worker.RunOnceAsync(Ct));
-        Assert.Equal(1, writes.Attempts);
+        // Primero en su lote, que revierte entero, y después sola.
+        Assert.Equal(2, damaged.Attempts);
         Assert.Contains(log.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -108,7 +109,7 @@ public sealed class AssistantRetentionIsolationTests
             using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(personal);
             Assert.Null((await db.Set<AssistantDurableOperation>().SingleAsync(row => row.Id == next.Id, Ct)).SnapshotJson);
         }
-        writes.Blocked.Clear();
+        damaged.OperationId = null;
         Assert.Equal(1, await worker.RunOnceAsync(Ct));
         Assert.Equal(0, await worker.RunOnceAsync(Ct));
     }
@@ -136,6 +137,25 @@ public sealed class AssistantRetentionIsolationTests
         {
             if (eventData.Context!.ChangeTracker.Entries().Any(entry => entry.State == EntityState.Deleted
                 && entry.Entity is ArquitecturaBaseMultitenant.Domain.Common.Entity row && blocked.Contains(row.Id)))
+            {
+                Attempts++;
+                throw new InvalidOperationException("Simulated write failure");
+            }
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    /// <summary>Falla el vaciado de una copia, sola o dentro de su lote.</summary>
+    private sealed class EmptyingFault(Guid operationId) : DbCommandInterceptor
+    {
+        public Guid? OperationId { get; set; } = operationId;
+        public int Attempts { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (OperationId is { } id && command.CommandText.Contains("UPDATE platform.\"PlatformAssistantDurableOperations\"", StringComparison.Ordinal)
+                && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is Guid[] ids && ids.Contains(id)))
             {
                 Attempts++;
                 throw new InvalidOperationException("Simulated write failure");

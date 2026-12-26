@@ -46,7 +46,7 @@ El transporte se registra en `QueuesRegistration` con el catálogo de los módul
 
 ## 3. Varias copias y dos versiones (B6 y B7)
 
-Lo que la base dejó para el apagado y las dos versiones está en el [backlog](../../../backlog.md#queda-afuera-de-la-segunda-parte-de-la-base): se toma acá.
+Lo que la base dejó para el apagado y las dos versiones está en el [backlog](../../../backlog.md#lo-demás): se toma acá.
 
 ### 3.1 Los avisos en vivo cortan al apagar (B6)
 

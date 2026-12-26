@@ -10,6 +10,8 @@ public sealed record ListFormCatalogsRequest : PagedRequest
 
     public FormCatalogSourceFilter? Source { get; init; }
     public FormCatalogStatusFilter? Status { get; init; }
+    public Guid? FolderId { get; init; }
+    public bool WithoutFolder { get; init; }
 }
 
 /// <summary>

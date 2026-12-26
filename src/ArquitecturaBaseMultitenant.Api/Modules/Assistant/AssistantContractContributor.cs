@@ -225,7 +225,7 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
             if (status == "201" && !path.EndsWith("/models", StringComparison.Ordinal))
             { editable.Headers ??= new Dictionary<string, IOpenApiHeader>(); editable.Headers["Location"] = new OpenApiHeader { Schema = new OpenApiSchema { Type = JsonSchemaType.String }, Description = "Ruta privada del recurso creado." }; }
             if (status == "503")
-            { editable.Headers ??= new Dictionary<string, IOpenApiHeader>(); editable.Headers["Retry-After"] = new OpenApiHeader { Schema = new OpenApiSchema { Type = JsonSchemaType.Integer }, Description = "Segundos hasta el siguiente intento." }; }
+            { editable.Headers ??= new Dictionary<string, IOpenApiHeader>(); editable.Headers["Retry-After"] = new OpenApiHeader { Schema = new OpenApiSchema { Type = JsonSchemaType.Integer }, Description = "Opcional: segundos hasta el siguiente intento, iguales a retryAfter, solo cuando la respuesta incluye esa metadata." }; }
             if (status == "200" && (path.Contains("/attachments/", StringComparison.Ordinal) || path.EndsWith("/export", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal)))
             {
                 editable.Headers ??= new Dictionary<string, IOpenApiHeader>(); editable.Headers["Cache-Control"] = new OpenApiHeader { Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("no-store")!] } };

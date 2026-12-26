@@ -2,6 +2,18 @@
 
 **Regla:** toda entidad que se edita desde una pantalla lleva **versión**. Si dos personas la editan a la vez, la segunda que guarda recibe 409 `General.ConcurrencyConflict` y **no pisa** los cambios de la primera.
 
+**Qué pasa cuando dos personas editan lo mismo:**
+
+```mermaid
+flowchart TD
+  A["Dos personas abren la misma ficha"] --> B["La primera guarda: la ficha cambia de versión"]
+  B --> C["La segunda guarda con la versión vieja"]
+  C --> D["409: no pisa lo que guardó la primera"]
+  D --> E["La pantalla avisa que otra persona la cambió"]
+  E -->|"Ver lo nuevo"| F["Trae lo guardado; si había cambios, confirma"]
+  E -->|"Seguir editando"| G["Conserva lo que escribió en el formulario"]
+```
+
 ## Cómo se hace
 1. **La entidad** implementa `IVersioned` (`uint Version { get; }`). La convención de EF la mapea a la columna de sistema `xmin` de PostgreSQL con `IsRowVersion()`: no hace falta una columna nueva.
 2. **La lectura:** el `*Response` de la ficha trae `version`.
@@ -21,7 +33,7 @@
 ### Varias copias
 La Api corre en dos o más copias que atienden a todas las organizaciones. Lo que hace una copia en segundo plano no se repite en otra:
 - **Cada trabajo de fondo que borra o avisa corre una vez entre copias:** el recurrente por Hangfire y el disparado por un hecho por RabbitMQ ([trabajos-de-fondo](trabajos-de-fondo.md)). El reclamo por fila (`FOR UPDATE SKIP LOCKED` y un lease que vence) protege además entre versiones durante un despliegue ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
-- **El único trabajo recurrente que se turna con `IExclusiveSlots`** es la sincronización de plantillas de WhatsApp (`WhatsAppTemplateSyncJob`, con `ExclusiveCycle`).
+- **Un trabajo recurrente no suma otro turno propio:** el bloqueo de `ScheduledJobLocks` ya evita que se cruce consigo mismo, también con una versión anterior. Lo que no se puede repetir en un proveedor reserva además cada operación (`WhatsAppTemplateOperationService`).
 - **Todo archivo nuevo va por `StoredFiles`** y comparte la categoría del núcleo, que toda copia conoce ([archivos](archivos.md)). La limpieza borra solo sus categorías declaradas (`IFileStoreMaintenance.ListUnconfirmedAsync`); una categoría propia queda para lo anterior a la [ADR 0075](../decisions/0075-archivos-en-el-nucleo.md), nunca compartida: una copia vieja borraría lo que no conoce.
 - **Lo que sale para una misma persona respeta su orden:** el outbox toma lo siguiente de un destinatario solo si no tiene otra salida en curso (`NOT EXISTS` sobre su `OrderingKey`, en `OutboxDispatchStore`).
 - **Una copia con otro anillo de claves no toma lo que no puede abrir.** Al arrancar, los consumidores de la misma réplica comparten una sola verificación en curso. Cancelar una espera no interrumpe las demás. Si falla la consulta, la siguiente llamada vuelve a verificar. El control entre réplicas sigue en la base. Para cada mensaje con `RequiresKeyRing`, `QueuedMessageRunner` verifica el anillo y `DispatchReceiver` aplaza la entrega si no coincide, sin gastar un intento. El drenaje del outbox y de la entrada de WhatsApp consulta cada `IKeyRingReadiness` al empezar la vuelta.
@@ -53,7 +65,7 @@ Lo que no corre dos veces a la vez para una misma persona responde enseguida, si
 - `VersionedContractTests` (E2): toda edición de una entidad versionada pide `version` y responde la nueva.
 - `FormPersonDataTests` (E16): guardar sin cambios compara la versión y no escribe ni audita los valores.
 - `AssistantUploadSlotTests` (E12): una segunda subida de la misma persona recibe 429 enseguida y otra persona sigue subiendo.
-- `SharedMemoryStateTests` (E0, KAN-674), `RowLockOrderTests` (E0, KAN-677), `ExclusiveSlotLeaseTests` y `ExclusiveCycleLeaseTests` (E0, KAN-678) `QueuedMessageRetryJitterTests` (E0, KAN-680) y los topes en paralelo de `BusinessSignupTests`, `FormPersonDataTests` y `AssistantAttachmentsConcurrencyTests` (E0, KAN-675): estado en memoria, orden de los locks, `LeaseLost` atado al trabajo, reintentos desparramados y topes que no dejan pasar a dos.
+- `SharedMemoryStateTests` (E0, KAN-674), `RowLockOrderTests` (E0, KAN-677), `ExclusiveSlotLeaseTests` (E0, KAN-678), `QueuedMessageRetryJitterTests` (E0, KAN-680) y los topes en paralelo de `BusinessSignupTests`, `FormPersonDataTests` y `AssistantAttachmentsConcurrencyTests` (E0, KAN-675): estado en memoria, orden de los locks, `LeaseLost` atado al trabajo, reintentos desparramados y topes que no dejan pasar a dos.
 - `FormWorkLeaseTests` (E12) y `FormCatalogFileSlotTests` (E12): la barrera en PostgreSQL cuenta lugares por organización y en la instalación, vence sola y, tomada, se responde sin leer el archivo. `WhatsAppWaitingNoticeTests` (E10): con el lock compartido, atender el último chat mientras se guarda su aviso igual borra la marca.
 
 ## Detalle

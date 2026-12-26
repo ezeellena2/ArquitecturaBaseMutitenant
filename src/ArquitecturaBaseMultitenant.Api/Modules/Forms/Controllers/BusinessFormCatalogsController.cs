@@ -34,7 +34,8 @@ public sealed class BusinessFormCatalogsController(
     IFormCatalogService catalogs,
     IFormCatalogDeletionService deletion,
     IFormCatalogImportService imports,
-    IFormCatalogSourceService sources) : ControllerBase
+    IFormCatalogSourceService sources,
+    IFormFolderAssignmentService folderAssignments) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const long MaxImportRequestBytes = SpreadsheetLimits.MaxRequestBytes;
@@ -56,6 +57,8 @@ public sealed class BusinessFormCatalogsController(
             Sort = query.Sort,
             Source = query.Source,
             Status = query.Status,
+            FolderId = query.FolderId,
+            WithoutFolder = query.WithoutFolder ?? false,
         }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("filter-counts")]
@@ -96,6 +99,30 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(500)]
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await catalogs.GetAsync(id, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/folders")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ProducesResponseType<FormAssignedFoldersResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> GetFolders([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await folderAssignments.GetCatalogFoldersAsync(id, cancellationToken)).ToActionResult(this);
+
+    [HttpPut("{id:guid}/folders")]
+    [HasPermission(Permissions.Forms.CatalogsManage)]
+    [ProducesResponseType<FormAssignedFoldersResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> UpdateFolders([FromRoute] Guid id, [FromBody] UpdateAssignedFoldersHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await folderAssignments.UpdateCatalogFoldersAsync(new UpdateAssignedFoldersRequest(id, request.Revision, request.FolderIds), cancellationToken))
+        .ToActionResult(this);
 
     [HttpGet("{id:guid}/deletion")]
     [HasPermission(Permissions.Forms.CatalogsManage)]

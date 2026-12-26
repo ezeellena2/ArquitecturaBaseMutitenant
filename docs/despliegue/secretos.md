@@ -2,6 +2,18 @@
 
 Un secreto es un valor que no puede quedar en el repo: contraseñas, claves de firma, certificados y tokens de proveedores. En local van en los **user-secrets** de .NET, fuera de la carpeta del proyecto. En producción van en **variables de entorno** que llena el gestor de secretos del host. No hay `appsettings.Production.json`, y ningún valor real pasa por un archivo commiteado ni por un chat.
 
+## Dónde va cada valor
+
+```mermaid
+flowchart TD
+  A["¿Es una clave o un dato de tu instalación?"] -->|"Sí"| B["User-secrets en tu PC, variables de entorno en producción"]
+  A -->|"No"| C["¿Es un tope, un plazo o un cupo?"]
+  C -->|"Sí"| D["Se carga en pantalla"]
+  C -->|"No"| E["Es un ajuste técnico: appsettings.json, en el repo"]
+```
+
+**Por ejemplo:** la contraseña del correo es `Email:Smtp:Password` en los user-secrets de tu PC. En producción, la misma clave es la variable `Email__Smtp__Password`. Cuántos meses se guardan los ingresos, en cambio, se cambia [en pantalla](en-pantalla.md).
+
 ## La plantilla
 
 [`docs/operations/secretos.plantilla.json`](../operations/secretos.plantilla.json) tiene la forma del JSON que se carga en local, con una descripción en lugar de cada valor. Hoy cubre:
@@ -9,13 +21,14 @@ Un secreto es un valor que no puede quedar en el repo: contraseñas, claves de f
 - `Authentication:LoginCode:HashKey` y `Authentication:PlatformRecovery:HashKey`;
 - `Authentication:Google:ClientId` y `ClientSecret`;
 - `Email:Smtp:UserName`, `FromAddress` y `Password`;
+- `Seed:PlatformOwner:Email`, obligatoria mientras no haya un operador;
 - `DataProtection:Certificate:Base64`;
 - `Assistant:Platform:ApiKey`;
 - `WhatsApp:PhoneNumberId`, `AppId`, `EmbeddedSignupConfigId`, `AccessToken`, `AppSecret` y `VerifyToken`.
 
 **Le falta**, comparada con lo que lee el código:
 
-- `Seed:PlatformOwner:Email`, obligatoria mientras no haya un operador, y las opcionales `Seed:PlatformOwner:FirstName`, `LastName` y `Phone`;
+- las opcionales `Seed:PlatformOwner:FirstName`, `LastName` y `Phone`;
 - `DataProtection:Certificate:Password`, si el PFX tiene contraseña;
 - `Speech:OpenAI:ApiKey`, la de la transcripción de audios;
 - todo lo que solo existe en producción: `ConnectionStrings:appdb`, `ConnectionStrings:cache`, `Authentication:Issuer`, `Authentication:Clients:Web:*` y los certificados de OpenIddict `Authentication:Certificates:Signing:*` y `Authentication:Certificates:Encryption:*`.

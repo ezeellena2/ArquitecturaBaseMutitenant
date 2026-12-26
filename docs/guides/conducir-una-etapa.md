@@ -4,6 +4,8 @@ El conductor es un workflow que programa una etapa entera desde su plan ejecutab
 
 Cada etapa tiene dos hitos, que se avisan por separado: «Código listo», que da este conductor ([`.agents/workflows/etapa.js`](../../.agents/workflows/etapa.js)), y «Verificada», que da [la verificación](#la-verificación) sobre una copia del corte mientras la siguiente se programa en main. Así se encadenan: código de una etapa → (verificación de esa ∥ código de la siguiente) → … Con varias etapas juntas, la fase 1 corre para cada una y de la 2 a la 5, una sola vez.
 
+**Antes de usarlo, hay que adaptarlo.** Los dos workflows de esta guía y `carril.mjs entregar` commitean directo en `main`, y hoy [cada cambio entra por rama y PR](../../AGENTS.md#forma-de-trabajo). Hasta que se cambien, una etapa se programa desde una copia, con un PR por entrega.
+
 Cómo se reparte una etapa entre back y front, y qué trae su plan: [etapa en paralelo](etapa-en-paralelo.md). Las decisiones: [0067](../decisions/0067-un-conductor-por-etapa.md) y [0071](../decisions/0071-conductor-en-carriles.md).
 
 ## Antes de lanzarlo
@@ -36,6 +38,18 @@ Para retomar una corrida cortada, se lanza otra vez con el mismo plan: lo que ya
 
 ## Las cinco fases
 
+**Cómo llega un plan aprobado a «Código listo»:**
+
+```mermaid
+flowchart TD
+  A["Plan de la etapa aprobado"] --> B["Se programa, tarea por tarea"]
+  B --> C["Revisión en paralelo y tests enteros"]
+  C --> D["Arreglos de lo encontrado"]
+  D --> E["Última revisión del cambio entero"]
+  E -->|"No quedó nada pendiente"| F["«Código listo»"]
+  E -->|"Quedó algo"| G["Se anota y la etapa no se cierra"]
+```
+
 | Fase | Qué hace |
 |---|---|
 | 1. Programar | Lee el plan y la spec, y arma la lista de tareas: marca como hecha la que tiene su commit y su código, como del usuario la que es suya (secretos, Meta) y como bloqueada la que espera un tablero o una decisión. Frena si la etapa anterior no tiene el código listo (su verificación puede seguir corriendo), si hay una decisión abierta, si la app está levantada, si el cupo llegó al tope o si las esperas forman un ciclo. Corre las tareas K en orden, y después los carriles del back (cada uno en su copia, que entrega encima de main) y el front, a la vez. Cada tarea hace su código, su test dirigido y el build, se revisa con las listas de los tres cazadores de bugs y commitea. Las tareas I del plan no corren: las cubren las fases 2 a 5 |
@@ -57,11 +71,23 @@ Cada revisor lee los commits de la etapa en los dos repos (los que llevan `Tarea
 | Arquitectura, clean code y SOLID | el diseño entero: capas, una responsabilidad, nada duplicado, una sola forma de guardar, `Result` y tamaño, con los criterios de los bloques 1 a 3 de [revisar la arquitectura](revisar-arquitectura.md) |
 | Lo que no está en la spec | corre `arnes.mjs conformidad --detectar --plan <plan>` de cada plan, compara lo nuevo contra la spec, el contrato y los tableros, y mira los commits que se pisan |
 | Adversarial · <tema> | uno por cada tema que tocan los archivos de la etapa, según sus rutas: datos, permisos, efectos o aislamiento. Intenta romper esas tareas con los escenarios de su tema. Si no se supo qué archivos cambió la etapa, van los temas que el plan marca con (R) |
-| Tests enteros | en copias de `HEAD` dentro de `.local/`, que se borran al terminar: `dotnet build` sin advertencias y `dotnet test` con Docker (los dos en la fila pesada de `carril.mjs`), `npm run build`, `lint`, `test` y `contracts:check`, y los detectores de documentación (`realinear-docs`, `estado-docs` y `conformidad`). Cada fallo vuelve como un hallazgo más |
+| Tests enteros | en copias de `HEAD` dentro de `.local/`, que se borran al terminar: `dotnet build` sin advertencias y `dotnet test` con Docker (los dos en la fila pesada de `carril.mjs`, el segundo con `--entera "cierre de la etapa"`), `npm run build`, `lint`, `test` y `contracts:check`, y los detectores de documentación (`realinear-docs`, `estado-docs` y `conformidad`). Cada fallo vuelve como un hallazgo más |
 
 Las pantallas contra el tablero, el E2E real, la galería y el recorrido no corren en el conductor: van en la verificación.
 
 ## La verificación
+
+**Cómo pasa una etapa de «Código listo» a «Verificada»:**
+
+```mermaid
+flowchart TD
+  A["La etapa tiene el código listo"] --> B["Se arman copias de ese corte"]
+  B --> C["Se prueba: compilación, recorridos y pantallas"]
+  C -->|"Sin fallos"| D["«Verificada»"]
+  C -->|"Con fallos"| E["Se arreglan y se repite lo que tocan"]
+  E -->|"Queda bien"| D
+  E -->|"Falta algo"| F["«Verificación con fallos», con lo que falta"]
+```
 
 El segundo hito es otro workflow, [`.agents/workflows/verificar-etapa.js`](../../.agents/workflows/verificar-etapa.js), que se lanza apenas la etapa tiene el código listo, a la vez que el conductor de la siguiente:
 

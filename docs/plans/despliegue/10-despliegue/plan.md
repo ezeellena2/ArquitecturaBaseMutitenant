@@ -55,7 +55,7 @@ El [perfil A16.4](../../../operations/auditoria-tecnica.md#límites-aprobados) f
 ## Datos y contrato
 
 1. **H01 · hecho.** El [inventario](../../almacenamiento/10-almacenamiento-hibrido/inventario.md) dice dónde vive cada dato, qué operaciones tocan las dos bases y qué le deja a K1. Ver [tareas y dependencias de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#back).
-2. **K1.** Publicar en ambos repos el [contrato de tareas y despliegue](../10-contrato/plan.md), los [errores temporales](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) y [Turnstile](../10-borde-y-bots/plan.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
+2. **K1.** Los [errores temporales de una organización en mantenimiento](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) ya están publicados en los dos repos. Faltan el [contrato de tareas y despliegue](../10-contrato/plan.md) y [Turnstile](../10-borde-y-bots/plan.md#32-contrato-va-en-k1). Ver [cambios al contrato](#cambios-al-contrato).
 
 Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/` y las de tests de `tests/ArquitecturaBaseMultitenant.<Proyecto>/`. Las de front parten de `../ArquitecturaBaseMutitenantFront/`. Cada tarea incluye su referencia y su prueba dirigida.
 
@@ -247,11 +247,11 @@ Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../..
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
 - **Back.** Implementar B3–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
-- **Front.** Regenerar tipos tras K1. Cubrir F3, F4, F6–F8 y errores de E10-H. Usar los pares de F8. Presentar solo cambios visuales nuevos.
+- **Front.** Regenerar tipos tras K1. Cubrir F3, F4 y F6–F8. Los errores de E10-H ya están. Usar los pares de F8. Presentar solo cambios visuales nuevos.
 
 ## Relación con otras etapas
 
-- **[Módulos y suscripciones](../../modulos-y-suscripciones/plan.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. E10 y MS preceden a N0. Cobro real tras facturación de Plataforma.
+- **[Módulos y suscripciones](../../modulos-y-suscripciones/plan.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. Módulos y Notificaciones no esperan E10 ni se esperan entre sí. Cobro real tras facturación de Plataforma.
 - **319.** B13 y F8 reutilizan el [calendario J1–J3](../../trabajos-de-fondo/10-mensajeria/plan.md#escala-revisión-y-verificación). B5 documenta y F4 verifica.
 
 - **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.

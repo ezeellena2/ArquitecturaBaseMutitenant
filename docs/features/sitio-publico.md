@@ -1,10 +1,21 @@
 # Sitio público de las organizaciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Lo que ve cualquiera, sin entrar: la página de una organización en su subdominio `<slug>.<host del issuer>` (con el esquema y el puerto de `Authentication:Issuer`) y el directorio de organizaciones del dominio principal. El host resuelve solo lo público: nunca da acceso a la organización ni cambia el `tenant_id` del token. La edición y la publicación están en [organizaciones](organizaciones.md#página-pública); el manual, en [Página pública](../manual/organizacion/pagina-publica.mdx).
 
-Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/inventario-v5.md#v5d) se aprobaron en diseño el 18/12/2026. La [revisión V5E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md#h06) documenta las correcciones de diseño H06–H08 aprobadas el 18/12/2026. El menú conserva el perfil activo, los documentos comparten un origen de regreso conocido y el directorio mantiene el filtro al paginar. El retorno a resultados desde el sitio y la navegación entre documentos se describen en el [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso). Esta ficha describe el comportamiento actual.
+## El recorrido de una visita
+
+```mermaid
+flowchart TD
+  A["Alguien abre el subdominio de una organización"] --> B["Se comprueba que esté activa y con la página publicada"]
+  B -->|"Sí"| C["Ve la página, sin entrar"]
+  B -->|"No"| D["«Esta página no está disponible»"]
+  C --> E["Si quiere, ingresa como persona"]
+  E --> F["Vuelve a la misma página"]
+```
+
+**Por ejemplo:** una organización armó su página y todavía no la publicó. Quien abre el subdominio ve «Esta página no está disponible», sin el motivo. Le pasa también a alguien del equipo que puede editarla.
 
 ## Resolución del subdominio
 
@@ -29,6 +40,7 @@ Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/Arquitectura
 
 - El dominio principal, un slug reservado o desconocido, una página inexistente, en borrador o bloqueada y una organización que no está activa responden el mismo 404 `PublicSite.PublicPage.NotFound`. El cuerpo es igual salvo `traceId`: no dice por qué.
 - Vale también para un miembro de la organización: poder editar el borrador no lo publica.
+- Una organización en [mantenimiento](contrato-http.md#la-organización-no-está-disponible) (E10-H) sigue mostrando su sitio: se frena su acceso de empresa, no lo público.
 - Una sesión Business de otra organización ve en el subdominio solo lo publicado; sus rutas privadas siguen leyendo su propio tenant.
 - El front muestra «Esta página no está disponible» e «Ir a ArquitecturaBase».
 
@@ -46,6 +58,10 @@ Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/Arquitectura
 - La búsqueda alcanza solo el nombre de la página, con `ApplySearch` (sin acentos ni mayúsculas; `%` y `_` como texto). El orden es `name` o `-name` con la collation `es-AR` y desempate por Id; el tamaño, 10 por defecto, con los valores de `PagedRequestValidator`. Una página fuera de rango vuelve vacía con el total real; un pedido inválido, 400 `Validation.Failed`.
 - `logoUrl` es relativo al dominio principal: `GET /api/directory/{slug}/logo` vuelve a exigir los filtros del listado y responde 404 `PublicSite.PublicPage.NotFound` si la organización no se puede listar o no tiene logo, aun con `If-None-Match`.
 - En pantalla, `/empresas` busca por nombre, pagina de a 10 y no tiene selector de tamaño.
+
+## Diseño aprobado
+
+Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/inventario-v5.md#v5d) se aprobaron en diseño el 18/12/2026. La [revisión V5E](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md#h06) documenta las correcciones de diseño H06–H08 aprobadas el 18/12/2026. El menú conserva el perfil activo, los documentos comparten un origen de regreso conocido y el directorio mantiene el filtro al paginar. El retorno a resultados desde el sitio y la navegación entre documentos se describen en el [plan de modernización](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso). Esta ficha describe el comportamiento actual.
 
 ## Carpetas
 

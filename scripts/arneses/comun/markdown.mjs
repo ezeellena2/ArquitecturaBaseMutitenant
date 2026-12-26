@@ -20,10 +20,12 @@ export function slug(titulo) {
     .replace(/\s/g, '-');
 }
 
+/** Los títulos y las anclas escritas a mano, `<a id="…"></a>`, que conservan un enlace cuando su título cambia. */
 export function anclas(texto) {
   const set = new Set();
   const vistos = new Map();
   for (const l of lineas(texto)) {
+    if (!l.codigo) for (const a of l.contenido.replace(/`[^`]*`/g, '').matchAll(/<a id="([^"]+)">/g)) set.add(a[1]);
     const m = !l.codigo && l.contenido.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (!m) continue;
     const base = slug(m[1]);
@@ -87,6 +89,9 @@ export function estaCerrada(rangos, cerradas) {
 }
 
 /** Líneas cuya mención es de una etapa que no cerró (D3): la propia línea o el encabezado de su sección. */
+// Una línea que dice «planeado (B4)» o «(tarea B4)» nombra lo que va a crear esa tarea del plan.
+const tareaPlaneada = /\bplanead[oa]s? \([A-Z]\d+\)|\(tarea [A-Z]\d+\)/i;
+
 export function lineasPlaneadas(texto, cerradas) {
   const planeadas = new Set();
   let nivelPlaneado = null;
@@ -100,7 +105,7 @@ export function lineasPlaneadas(texto, cerradas) {
     }
     if (nivelPlaneado !== null) planeadas.add(l.n);
     const marcas = marcasEtapa(l.contenido);
-    if (marcas.length && !estaCerrada(marcas, cerradas)) planeadas.add(l.n);
+    if (tareaPlaneada.test(l.contenido) || (marcas.length && !estaCerrada(marcas, cerradas))) planeadas.add(l.n);
   }
   return planeadas;
 }

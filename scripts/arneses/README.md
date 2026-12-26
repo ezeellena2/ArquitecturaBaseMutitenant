@@ -1,6 +1,6 @@
 # Arneses ejecutables
 
-Un **arnés ejecutable** es una rutina que se corre a mano o programada: **detecta** con un script (0 tokens), **arregla solo** lo mecánico (0 tokens), le pasa a un modelo barato **solo** lo que pide criterio y **deja anotado para vos** lo que es una decisión de producto o un cambio de código. Termina con un commit en una copia de `HEAD` (`.local/arneses/copias/<arnés>-<fecha>`), sin ramas, worktrees ni push. Las decisiones están en el [ADR 0037](../../docs/decisions/0037-arneses-ejecutables.md); el plan, en [docs/plans/2026-10-02-arneses-ejecutables.md](../../docs/decisions/0037-arneses-ejecutables.md).
+Un **arnés ejecutable** es una rutina que se corre a mano o programada: **detecta** con un script (0 tokens), **arregla solo** lo mecánico (0 tokens), le pasa a un modelo barato **solo** lo que pide criterio y **deja anotado para vos** lo que es una decisión de producto o un cambio de código. Termina con un commit en una copia de `HEAD` (`.local/arneses/copias/<arnés>-<fecha>`), sin ramas, worktrees ni push. Las decisiones están en el [ADR 0037](../../docs/decisions/0037-arneses-ejecutables.md).
 
 No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fichas, punteros y `HarnessTests`), que **frena** el build cuando algo se rompe pero no arregla nada.
 
@@ -54,7 +54,7 @@ El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../.
 
 El programa no asigna tickets, no cambia permisos del producto y no hace llamadas a proveedores. La comprobación de disponibilidad técnica no implica autorización para iniciar trabajo.
 
-Desde la raíz del back, `node scripts/arneses/coordinador/programa.mjs` lista las etapas. Con `--json` devuelve el estado, los requisitos directos, los que faltan y los tickets asociados. Con `--plan docs/plans/soporte/plan.md` devuelve código 1 mientras falte N12. El lector de cada plan informa el resultado al conductor, que frena ante un bloqueo o una lectura incompleta.
+Desde la raíz del back, `node scripts/arneses/coordinador/programa.mjs` lista las etapas. Con `--json` devuelve el estado, los requisitos directos, los que faltan y los tickets asociados. Con `--plan docs/plans/soporte/plan.md` devuelve código 1 mientras falte `N0`, el período de membresía. El lector de cada plan informa el resultado al conductor, que frena ante un bloqueo o una lectura incompleta.
 
 Actualizá [el programa](coordinador/etapas.mjs) al aprobar una dependencia o verificar una entrega. Las filas representan condiciones de entrada. En planes de varias fases la clave indica la primera fase, y el contrato y las tareas internas conservan el orden del plan. `verificada` satisface una dependencia. Un diseño aprobado, una entrega externa por confirmar o el código listo por sí solos no la satisfacen. Validá el cambio con `node --test scripts/arneses/coordinador/programa.test.mjs` y `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. N11 puede avanzar desde N4, N6 y N8. N12 requiere también la rama de N10. El cobro real espera facturación de Plataforma, y el modo de prueba tiene su propio recorrido.
 
@@ -80,9 +80,9 @@ Abrí `.local/arneses/coordinador/cola.md`. Revisá primero los casos sin PR ide
 **Manual y QA.** Incluí en el alcance la guía de `back/docs/manual/<área>/`, su captura si cambia la pantalla y la prueba de conducta de cada repo afectado. Actualizá en esa misma guía los pasos o el comportamiento y «Para probar» con datos, acción y resultado esperado. El control compara el contenido con la base. Cambiar solo el formato, la captura o el índice de QA no alcanza.
 
 - Para renovar solo la pantalla modificada, desde el front ejecutá por ejemplo `node scripts/capturas-manual-funciones.mjs formularios/cargar`. El script abre la SPA con los datos de prueba de las galerías, sin usar proveedores. Para una tarea nueva agregá su caso al listado. Para el recorrido de ingreso se conserva `capturas-manual.mjs` con el entorno E2E aislado. Revisá que el archivo muestre el resultado y no tenga datos reales.
-- En el back, incluí la guía en el commit del cambio. Si solo cambia el front, prepará primero el commit del manual en el back. En el mensaje del front agregá una línea `Manual-QA: <SHA completo del back>`. El commit del back tiene que estar disponible en el remoto antes del CI del front. Usá un vínculo nuevo por cambio. El proyecto sigue usando su flujo habitual de PR para tickets.
+- En el back, incluí la guía en el commit del cambio. Si solo cambia el front, prepará primero el commit del manual en el back. En el mensaje del front agregá una línea `Manual-QA: <SHA completo del back>`. El commit del back tiene que estar disponible en el remoto antes del CI del front. Usá un vínculo nuevo por cambio.
 - Para un cambio exclusivamente interno sin efecto observable, verificá con `ticket.mjs verificar KAN-123 --interno="motivo concreto de por qué se conserva la conducta"`. Repetí el mismo motivo en una línea `QA-interno: <motivo>` del commit. Se revisa la justificación en el PR. Esta declaración no elimina la prueba dirigida ni los requisitos de regresión del coordinador.
-- El coordinador verifica antes de entregar. Para validar el índice también en commits directos, cada clon usa `git config --local core.hooksPath scripts/hooks` (en el back incluye la sincronización automática de main). El trabajo de CI «Manual y QA» vuelve a comprobar los commits. El alcance se estima por rutas y la revisión confirma que la prueba, la captura y la explicación correspondan al cambio.
+- El coordinador verifica antes de entregar. El trabajo de CI «Manual y QA» vuelve a comprobar cada commit. Una copia de trabajo no tiene los hooks: corré el mismo control antes de subir con `node scripts/docs-site/impacto.mjs back --ci <sha de la base> <sha final>`. El alcance se estima por rutas y la revisión confirma que la prueba, la captura y la explicación correspondan al cambio.
 
 La [guía versionada](../../.agents/skills/ticket/SKILL.md) define el proceso y los estados. Este apartado solo describe la herramienta. Desde el back, ante una divergencia revisá los cambios locales de `.claude/skills/ticket` y `.claude/skills/pr` contra `.agents/skills/`. `node scripts/arneses/coordinador/ticket.mjs sincronizar` actualiza esas dos guías y el estándar de tickets. Volvé a leer la fuente si la sesión empezó con una copia vieja.
 
@@ -138,6 +138,7 @@ Ejecutá desde el back principal con Node 24 del proyecto. Pasá un paso por lla
 
 ```powershell
 node scripts/arneses/carril.mjs estado-fila
+node scripts/arneses/carril.mjs fila --dir <copia> "node scripts/tocado.mjs"
 node scripts/arneses/carril.mjs fila --dir <copia> "dotnet build ArquitecturaBaseMultitenant.slnx"
 node scripts/arneses/carril.mjs fila --dir <copia-front> "node scripts/recorrido-usuario.mjs --no-build --width=390"
 node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- PhotoViewer.test.tsx"
@@ -145,13 +146,13 @@ node scripts/arneses/carril.mjs fila --dir <otra-copia-front> "npm test -- Photo
 
 | Turno | Simultáneos | Uso |
 |---|---:|---|
-| Pesada | 1 | Build, integración, suite entera, pruebas de tickets con .NET y `node scripts/tocado.mjs`. |
+| Pesada | 1 | Build, integración con `--filter-class`, pruebas de tickets con .NET y `node scripts/tocado.mjs`. **La suite entera del back no entra:** toma la PC una hora y frena a los demás. Corre en GitHub, de noche o con `gh workflow run ci.yml --ref <rama>`. Si la pidió el usuario o es el cierre de una etapa, sumá `--entera "<quién la pidió>"`. |
 | Recorrido | 1 | `recorrido-usuario.mjs --no-build` con su propio entorno. Pedí un turno por ancho para conservar la sesión y liberar el entorno entre pasadas. |
 | Visual | 2 | Galerías aisladas (`capturar-etapa.mjs`, `visor.mjs` y `capturas-manual-funciones.mjs`, que abre un puerto fijo y no coincide con otra igual). Usá un puerto distinto de Aspire. |
 | Rápida | 4 | Archivos de prueba explícitos de Node o Vitest, la carpeta de un módulo o de una página con `npx vitest run src/modules/forms`, `npx tsc -b`, `npx oxlint`, `npm run lint`, unitarias .NET filtradas sin build y controles de tickets de front en copias aisladas. |
 | Exclusiva | 1 | E2E real y comandos sin clasificar, con redirección o tubería. Ocupan pesada y recorrido juntos. Una cadena con `&&` toma el turno de su paso más pesado, así que un script propio dentro de la cadena la vuelve exclusiva. |
 
-Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas, salvo los pasos rápidos entre sí o junto a una captura. Los rápidos se reparten los núcleos con `VITEST_MAX_WORKERS`. Un script propio que solo saca capturas con datos simulados y un puerto libre se pide con `--tipo visual`. El back y el front hermanos de una copia solo se excluyen con un recorrido o una corrida exclusiva, que pueden usar los dos. Quien espera a su propia copia no les quita el lugar a las demás. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar, y `scripts/tocado.mjs` del back también: corrélo directo desde tu copia.
+Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas, salvo los pasos rápidos entre sí o junto a una captura. Los rápidos se reparten los núcleos con `VITEST_MAX_WORKERS`. Un script propio que solo saca capturas con datos simulados y un puerto libre se pide con `--tipo visual`. El back y el front hermanos de una copia solo se excluyen con un recorrido o una corrida exclusiva, que pueden usar los dos. Quien espera a su propia copia no les quita el lugar a las demás. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar. **`scripts/tocado.mjs` va siempre por la fila, con `--dir <tu copia>`:** corrido directo desde una copia clonada de GitHub arma una fila propia y se junta con las compilaciones de los otros chats.
 
 El orden es el de llegada para cada recurso. Usá `fila --prioridad alta` para un bloqueo puntual. A los dos minutos, un turno normal obtiene la misma prioridad y conserva su orden original. `--espera-ms 600000` permite limitar la espera a diez minutos. Por defecto son tres horas para la consola y diez minutos para un ticket. El vencimiento solo retira al que espera. Si un proceso termina, el próximo solicitante recupera su lugar una vez que también terminó el hijo registrado.
 
@@ -189,7 +190,7 @@ node scripts/arneses/arnes.mjs --instalar                       # copia las skil
 | `--motor claude\|codex` · `--modelo <nombre>` · `--presupuesto <USD>` | pisan lo que dice `arnes.json` |
 | `--repo back\|front` | un solo repo |
 | `--plan <ruta>` | el plan de la etapa, para `conformidad`: su clave sale del nombre, sin la fecha ni `etapa-` |
-| `--fusionar` | si todo verificó, trae el commit de la copia a la rama actual con `git fetch` y `git merge --ff-only FETCH_HEAD`, sin crear una rama; si la rama avanzó desde el corte, no fusiona y lo dice |
+| `--fusionar` | si todo verificó, trae el commit de la copia a la rama actual con `git fetch` y `git merge --ff-only FETCH_HEAD`, sin crear una rama; si la rama avanzó desde el corte, no fusiona y lo dice. Nunca desde una carpeta principal: el commit quedaría en `main` |
 | `--sin-aislar` | no evita la config del usuario (para medir cuántos tokens cuesta cargarla) |
 
 Los tests (`node --test "scripts/arneses/**/*.test.mjs"`) usan solo `realinear-docs/fixtures/`, repos de git temporales y ejecutables falsos de `claude` y `codex`: no leen el repo real ni llaman a un modelo. Ahí corre también `conductor.test.mjs`, que prueba el [conductor de etapas](../../docs/guides/conducir-una-etapa.md) con agentes falsos. Al lado del conductor viven dos herramientas suyas ([ADR 0071](../../docs/decisions/0071-conductor-en-carriles.md)): `carril.mjs` crea las copias de los carriles del back, entrega sus commits encima de main y asigna turnos a los procesos, y `verificar.mjs` corre el build y los tests del back mostrando solo lo que falla.

@@ -2,6 +2,18 @@
 
 La Api expone dos rutas de salud para el orquestador, manda trazas y métricas por OpenTelemetry si le das un destino, escribe logs estructurados y trae un tablero de solo lectura de los trabajos programados. Todo esto existe hoy y funciona igual en todos los ambientes.
 
+## Cómo se sabe si una copia está bien
+
+```mermaid
+flowchart TD
+  A["El orquestador le pregunta a cada copia"] --> B["/alive: ¿sigue en pie?"]
+  A --> C["/health: ¿puede atender?"]
+  B -->|"No"| D["La reinicia"]
+  C -->|"No"| E["Deja de mandarle pedidos hasta que se recupere"]
+```
+
+**Por ejemplo:** si se cae Redis, `/health` responde `Degraded` con 200 y la copia sigue atendiendo con PostgreSQL. Si no llega a la base, responde 503 y esa copia deja de recibir pedidos.
+
 ## `/alive` y `/health`
 
 | Ruta | Para qué | Qué mira | Responde |
