@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-20_
 
 **Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-**Decisión aprobada, pendiente de implementación.** Mantener `assistant.snapshot-retention` en Hangfire para limpiar por lotes. Pasar de los minutos 07, 22, 37 y 52 a una ejecución por hora, [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Sin mensajes por copia ni consultas adicionales de recuperación. Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
+**Decisión aprobada.** `assistant.snapshot-retention` corre en Hangfire **una vez por hora**, al minuto 07, desde el 26/12/2026. Queda que sea [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Sin mensajes por copia ni consultas adicionales de recuperación. Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
 
 ## Orden de implementación
 

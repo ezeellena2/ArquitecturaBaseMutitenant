@@ -17,7 +17,7 @@ internal sealed partial class AssistantSnapshotRetentionJob(
 {
     public static string Id => "assistant.snapshot-retention";
 
-    public static string Cron => "7,22,37,52 * * * *";
+    public static string Cron => "7 * * * *";
 
     public async Task RunAsync(CancellationToken ct) => await RunOnceAsync(ct);
 

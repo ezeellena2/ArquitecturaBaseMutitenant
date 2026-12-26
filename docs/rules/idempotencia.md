@@ -32,7 +32,7 @@
 - Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`.
 
 ### Vencimiento
-- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por hora entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
+- La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por día entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
 
 ## Prohibido
 | Qué | Por qué | Lo frena |

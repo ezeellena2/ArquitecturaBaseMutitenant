@@ -19,7 +19,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
 {
     public static string Id => "whatsapp.flow-session-cleanup";
 
-    public static string Cron => "50 * * * *";
+    public static string Cron => "50 3 * * *";
 
     public Task RunAsync(CancellationToken ct) => RunOnceAsync(ct);
 

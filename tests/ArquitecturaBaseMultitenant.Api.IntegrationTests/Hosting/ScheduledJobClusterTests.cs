@@ -275,6 +275,87 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         await v1Sync.StopAsync(Ct);
     }
 
+    /// <summary>
+    /// Un horario que cambia de versión: mientras conviven, la copia anterior puede reponer el suyo al arrancar, y un trabajo que
+    /// limpia corre de más, nunca de menos. En cuanto se va, o en cuanto arranca otra nueva si se cayó sin avisar, queda el nuevo.
+    /// </summary>
+    [Fact]
+    public async Task A_new_schedule_stays_once_the_copies_of_the_previous_version_are_gone()
+    {
+        var state = new ClusterProbeState();
+        await using var oldNode = BuildClusterNode(state, includeObsolete: false, previousSchedule: true);
+        await using var newNode = BuildClusterNode(state, includeObsolete: false);
+        await using var otherNewNode = BuildClusterNode(state, includeObsolete: false);
+        var oldSync = oldNode.Services.GetRequiredService<ScheduledJobCatalogSync>();
+        var newSync = newNode.Services.GetRequiredService<ScheduledJobCatalogSync>();
+        var otherNewSync = otherNewNode.Services.GetRequiredService<ScheduledJobCatalogSync>();
+
+        await oldSync.StartAsync(Ct);
+        Assert.Equal(PreviousOnceProbeJob.Cron, OnceCron(newNode.Storage));
+        await newSync.StartAsync(Ct);
+        Assert.Equal(OnceProbeJob.Cron, OnceCron(newNode.Storage));
+        using var server = StartServer(newNode.Services, newSync.ServerName, exactServerName: false);
+
+        // Una copia anterior que reinicia en medio del despliegue repone el suyo, y al apagarse deja el nuevo.
+        await oldSync.StartAsync(Ct);
+        Assert.Equal(PreviousOnceProbeJob.Cron, OnceCron(newNode.Storage));
+        await oldSync.StopAsync(Ct);
+        Assert.Equal(OnceProbeJob.Cron, OnceCron(newNode.Storage));
+
+        // Si en cambio se cayó sin apagarse, lo corrige la próxima copia nueva que arranca.
+        await oldSync.StartAsync(Ct);
+        await otherNewSync.StartAsync(Ct);
+        Assert.Equal(OnceProbeJob.Cron, OnceCron(newNode.Storage));
+        await otherNewSync.StopAsync(Ct);
+        await oldSync.StopAsync(Ct);
+        await newSync.StopAsync(Ct);
+
+        static string OnceCron(JobStorage storage)
+        {
+            using var connection = storage.GetConnection();
+            return Assert.Single(connection.GetRecurringJobs(), job => job.Id == OnceProbeJob.Id).Cron;
+        }
+    }
+
+    /// <summary>
+    /// Con una pasada por día, perder una importa: si a esa hora no había ninguna copia encendida, corre al arrancar la primera, una
+    /// sola vez aunque hayan faltado varias, y sigue con su horario.
+    /// </summary>
+    [Fact]
+    public async Task A_daily_run_missed_with_every_copy_off_runs_once_when_one_starts()
+    {
+        var state = new ClusterProbeState();
+        await using var node = BuildClusterNode(state, includeObsolete: false);
+        await using var other = BuildClusterNode(state, includeObsolete: false);
+        await node.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        // Corrió hace cuatro días y desde entonces no hubo nadie: Hangfire cuenta lo perdido desde la última corrida.
+        var missedUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(-3);
+        using (var connection = node.Storage.GetConnection())
+        using (var transaction = connection.CreateWriteTransaction())
+        {
+            transaction.SetRangeInHash($"recurring-job:{OnceProbeJob.Id}",
+            [
+                new KeyValuePair<string, string>("LastExecution", JobHelper.SerializeDateTime(missedUtc.AddDays(-1))),
+                new KeyValuePair<string, string>("NextExecution", JobHelper.SerializeDateTime(missedUtc)),
+            ]);
+            transaction.AddToSet("recurring-jobs", OnceProbeJob.Id, JobHelper.ToTimestamp(missedUtc));
+            transaction.Commit();
+        }
+
+        // Volver a registrar el catálogo al arrancar no corre la fecha que quedó atrás.
+        await node.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        await other.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        using var server = StartServer(node.Services, "node-late");
+        using var otherServer = StartServer(other.Services, "node-late-too");
+
+        var watch = Stopwatch.StartNew();
+        while (state.OnceExecutions == 0 && watch.Elapsed < WaitTimeout) await Task.Delay(75, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        Assert.Equal(1, state.OnceExecutions);
+        using var read = node.Storage.GetConnection();
+        Assert.True(Assert.Single(read.GetRecurringJobs(), job => job.Id == OnceProbeJob.Id).NextExecution > TimeProvider.System.GetUtcNow().UtcDateTime);
+    }
+
     [Fact]
     public async Task Dropping_lock_connection_mid_run_cancels_active_job_and_lock_open_failure_is_sanitized()
     {
@@ -355,6 +436,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         TimeSpan? hangfireLockTimeout = null,
         int poolTimeoutSeconds = 15,
         bool includeNewRelease = false,
+        bool previousSchedule = false,
         TimeSpan? lockWatchInterval = null,
         string? locksApplicationName = null,
         string? customLocksConnectionString = null)
@@ -400,7 +482,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         services.AddSingleton<IBackgroundJobClient>(provider => new BackgroundJobClient(provider.GetRequiredService<JobStorage>()));
         services.AddScheduledJobInfrastructure();
         services.AddSingleton<ScheduledJobCatalogSync>();
-        services.AddScheduledJob<OnceProbeJob>();
+        if (previousSchedule) services.AddScheduledJob<PreviousOnceProbeJob>();
+        else services.AddScheduledJob<OnceProbeJob>();
         services.AddScheduledJob<BlockingProbeJob>();
         services.AddScheduledJob<SecondBlockingProbeJob>();
         services.AddScheduledJob<FailingProbeJob>();
@@ -538,6 +621,16 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
             state.RecordOnce();
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>El mismo trabajo como lo declaraba la versión anterior: una vez por hora.</summary>
+    private sealed class PreviousOnceProbeJob : IScheduledJob
+    {
+        public static string Id => OnceProbeJob.Id;
+
+        public static string Cron => "35 * * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class BlockingProbeJob(ClusterProbeState state) : IScheduledJob

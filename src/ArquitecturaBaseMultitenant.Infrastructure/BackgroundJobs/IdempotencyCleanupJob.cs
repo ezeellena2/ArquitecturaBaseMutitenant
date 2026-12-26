@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Retira una vez por hora las reservas idempotentes vencidas de <c>platform."IdempotencyKeys"</c> y los vínculos durables
+/// Retira una vez por día las reservas idempotentes vencidas de <c>platform."IdempotencyKeys"</c> y los vínculos durables
 /// vencidos de <c>tenant."DurableIdempotencyBindings"</c> (previo descubrimiento <c>SECURITY DEFINER</c>) y
 /// <c>platform."PlatformDurableIdempotencyBindings"</c>, por lotes con <c>FOR UPDATE SKIP LOCKED</c> (ADR 0077 §3, KAN-457):
 /// un carril de <see cref="CleanupDrain"/> para las claves, uno para Plataforma y uno por organización.
@@ -23,7 +23,7 @@ public sealed class IdempotencyCleanupJob(
 {
     public static string Id => "idempotency.cleanup";
 
-    public static string Cron => "40 * * * *";
+    public static string Cron => "10 3 * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) => CleanupOnceAsync(cancellationToken);
 

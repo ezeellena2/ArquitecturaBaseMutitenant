@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Borra cada hora qué avisos de la campana se abrieron hace más de 90 días (base de la 12), en tandas y con un scope por
+/// Borra una vez por día qué avisos de la campana se abrieron hace más de 90 días (base de la 12), en tandas y con un scope por
 /// tanda, hasta que no queda ninguno o se termina el presupuesto de <see cref="CleanupDrain"/>.
 /// </summary>
 internal sealed partial class NotificationReadCleanupJob(
@@ -16,7 +16,7 @@ internal sealed partial class NotificationReadCleanupJob(
 {
     public static string Id => "notifications.read-cleanup";
 
-    public static string Cron => "25 * * * *";
+    public static string Cron => "25 3 * * *";
 
     public async Task RunAsync(CancellationToken ct)
     {
