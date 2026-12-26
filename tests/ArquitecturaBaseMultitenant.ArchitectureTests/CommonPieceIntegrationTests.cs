@@ -47,15 +47,29 @@ public sealed partial class CommonPieceIntegrationTests
     // De qué área es cada carpeta de Application/Services y de Api/Controllers. Las de los módulos salen solas.
     private static readonly Dictionary<string, string> Folders = new(StringComparer.Ordinal)
     {
-        ["Account"] = "cuenta", ["Auth"] = "cuenta", ["Identity"] = "cuenta", ["Legal"] = "cuenta", ["Profile"] = "cuenta",
+        ["Account"] = "cuenta",
+        ["Auth"] = "cuenta",
+        ["Identity"] = "cuenta",
+        ["Legal"] = "cuenta",
+        ["Profile"] = "cuenta",
         ["OrganizationSettings"] = "organizacion",
-        ["Invitations"] = "usuarios", ["OrganizationUsers"] = "usuarios", ["Roles"] = "usuarios",
+        ["Invitations"] = "usuarios",
+        ["OrganizationUsers"] = "usuarios",
+        ["Roles"] = "usuarios",
         ["Companies"] = "empresas",
         ["PublicSite"] = "pagina-publica",
         ["Personal"] = "personal",
-        ["Auditing"] = "plataforma", ["Platform"] = "plataforma",
-        ["Capabilities"] = Common, ["ConversationTopics"] = Common, ["Features"] = Common, ["Files"] = Common, ["Home"] = Common,
-        ["Idempotency"] = Common, ["Messaging"] = Common, ["Notifications"] = Common, ["ReferenceData"] = Common,
+        ["Auditing"] = "plataforma",
+        ["Platform"] = "plataforma",
+        ["Capabilities"] = Common,
+        ["ConversationTopics"] = Common,
+        ["Features"] = Common,
+        ["Files"] = Common,
+        ["Home"] = Common,
+        ["Idempotency"] = Common,
+        ["Messaging"] = Common,
+        ["Notifications"] = Common,
+        ["ReferenceData"] = Common,
     };
 
     // Las piezas comunes y cómo se reconoce, en el código, a quien se integra. Una nueva se suma acá, en la lista y en la ficha.

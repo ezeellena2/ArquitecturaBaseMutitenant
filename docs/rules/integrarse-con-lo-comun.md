@@ -54,7 +54,7 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 
 ## Lo verifica
 - `CommonPieceIntegrationTests` (E10): falta una respuesta, un «sí» sin clase, un «no» que el código desmiente, un motivo vacío, un `pendiente` sin tarea, o un módulo o una carpeta nueva sin contestar.
-- `ModuleIsolationTests` (E8): nadie nombra a otro módulo. A mano, en la revisión: que el motivo sea cierto y que una pieza nueva esté declarada.
+- `ModuleIsolationTests` (E8): nadie nombra a otro módulo. El control que corre antes de cada commit avisa si entra un puerto del núcleo que otros podrían usar y nadie tocó la lista. A mano, en la revisión: que el motivo sea cierto.
 
 ## Detalle
 [Condición de cierre](../guides/condicion-de-cierre.md) · [empezar un desarrollo](../guides/nuevo-desarrollo.md) · [módulos](modulos.md)

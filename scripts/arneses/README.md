@@ -38,7 +38,7 @@ Si una línea agregada en C# contiene un posible código de país, moneda, zona 
 
 Para detectar posibles copias de 100 tokens, el arnés compara los archivos C# de producción del cambio en memoria, sin lecturas adicionales de Git. Solo avisa si hay un token en una línea modificada de alguno de los dos tramos. El índice de coincidencias se descarta después de cada corrida. `DuplicateCodeTests` usa Roslyn y compara también con los archivos intactos.
 
-Consultá la [guía visual de los 32 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
+Consultá la [guía visual de los 34 temas](../../docs/guides/reglas-del-cambio.md) para distinguir los errores que frenan el commit de los avisos que requieren revisión. En Mintlify está en **Desarrollo → Cómo trabajamos → Arneses del cambio**.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 

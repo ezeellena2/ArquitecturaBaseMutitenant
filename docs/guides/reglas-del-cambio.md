@@ -8,7 +8,7 @@ Al hacer commit, Git revisa **lo que preparaste en ese repositorio**. Primero bu
 
 | Repositorio | Fichas con algún control | Fuentes con prueba asociada | Selección máxima del catálogo |
 |---|---|---|---|
-| Back | [32 de 32](#los-32-temas-del-back) | 101 rutas | 46 métodos de xUnit |
+| Back | [34 de 34](#los-34-temas-del-back) | 101 rutas | 46 métodos de xUnit |
 | Front | [15 de 15](#los-15-temas-del-front) | 22 rutas | 20 archivos de Vitest |
 
 | Para consultar | Back | Front |
@@ -460,7 +460,7 @@ flowchart TD
 
 Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
 
-## Los 32 temas del back
+## Los 34 temas del back
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -495,6 +495,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | [Caché](../rules/cache.md) | Usar una caché local o acceder directamente a Redis desde las capas de la aplicación fuera de los adaptadores | Armar una clave con prefijo de alcance o invalidar una etiqueta a mano |
 | [Cuotas](../rules/cuotas.md) | Registrar un limitador HTTP local con `AddRateLimiter`, `UseRateLimiter` o `[EnableRateLimiting]` | Retirar un perfil, repetir uno general o crear un contador local de ventana |
 | [Trabajos de fondo](../rules/trabajos-de-fondo.md) | Crear un sondeo con `PeriodicTimer`, usar las API estáticas de Hangfire, delegar la transacción a Wolverine o programar intervalos simples menores a cinco minutos | Incorporar un `IHostedService` o crear un `Timer` de tipo incierto |
+| [RabbitMQ](../rules/rabbitmq.md) | Las pruebas de arquitectura rechazan un mensaje sin ruta en la base, sin recuperación o sin su fila en la tabla de trabajos | Dar de alta un mensaje, para completar todos sus lugares en el mismo cambio, o ponerle a uno un interruptor de copia |
 
 ### Logs, fechas y dinero
 
@@ -542,6 +543,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 |---|---|---|
 | [Módulos](../rules/modulos.md) | El núcleo o un módulo importa tipos de otro módulo con el namespace completo. La composición en `Api/Program.cs` está permitida | Las referencias indirectas y la posibilidad de retirar cada módulo se comprueban con las pruebas de arquitectura. Revisá los cambios del catálogo de plantillas de WhatsApp. |
 | [Módulos habilitados](../rules/modulos-habilitados.md) | Omitir la protección en un controller de módulo, mezclar `FeatureGate` con `InstalledModuleRoute` o aplicar esas restricciones al núcleo | Comparar el plan de la organización con un literal o quitar la protección en una clase parcial. Otra parte de la clase puede conservarla |
+| [Integrarse con lo común](../rules/integrarse-con-lo-comun.md) | Las pruebas de arquitectura rechazan un área sin respuesta, un «sí» o un «no» que el código desmiente y un pendiente sin tarea | Sumar un puerto del núcleo que otras áreas podrían usar sin tocar `CommonPieces.txt` |
 | [Duplicación](../rules/duplicacion.md) | La prueba completa de arquitectura rechaza copias exactas de 100 tokens en el código de producción | El arnés estima el mismo umbral solo en los archivos del cambio. Muestra dónde están los dos tramos |
 
 ### Tests y documentación
