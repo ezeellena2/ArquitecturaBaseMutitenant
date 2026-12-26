@@ -12,7 +12,6 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// </summary>
 internal static class DueDeletions
 {
-    /// <summary>La que falla no frena a las demás: cada aviso es de una cuenta, y la cola lo vuelve a entregar por su lado.</summary>
     internal static async Task RunAsync(IServiceProvider services, CancellationToken ct)
     {
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
@@ -30,16 +29,7 @@ internal static class DueDeletions
             ];
         }
 
-        foreach (var message in due)
-        {
-            try
-            {
-                await ConsumeAsync(services, message, ct);
-            }
-            catch (InvalidOperationException)
-            {
-            }
-        }
+        foreach (var message in due) Assert.True((await ConsumeAsync(services, message, ct)).IsSuccess);
     }
 
     internal static async Task<Result> ConsumeAsync(IServiceProvider services, ProcessAccountDeletion message, CancellationToken ct)

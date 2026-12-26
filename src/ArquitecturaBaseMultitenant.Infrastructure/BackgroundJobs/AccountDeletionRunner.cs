@@ -21,51 +21,62 @@ internal sealed partial class AccountDeletionRunner(
     /// <summary>Lo menos que se espera para volver a mirar lo que otra transacción tenía tomado.</summary>
     internal static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
 
-    /// <summary>Lo que se espera para volver a intentar una copia que falló: no se abandona, y tampoco se insiste cada medio minuto.</summary>
+    /// <summary>Lo que se espera para volver a intentar lo que falló: no se abandona, y tampoco se insiste cada medio minuto.</summary>
     internal static readonly TimeSpan FailureWait = TimeSpan.FromHours(1);
 
-    public async Task<Result<DateTime?>> DeleteAccountAsync(Guid userId, CancellationToken ct)
+    public async Task<DateTime?> DeleteAccountAsync(Guid userId, CancellationToken ct)
     {
-        var reserved = await InScopeAsync(service => service.ClaimAsync(userId, ct));
-        if (reserved.IsFailure) return reserved.Error;
-        if (reserved.Value.Claim is not { } claim)
-            return Result.Success(reserved.Value.RetryAtUtc is { } sinceUtc ? NotBefore(sinceUtc) : (DateTime?)null);
+        DateTime? retryAtUtc = null;
+        var deleted = await TryAsync(async () =>
+        {
+            var reserved = await InScopeAsync(service => service.ClaimAsync(userId, ct));
+            if (reserved.IsFailure) return reserved.Error;
+            if (reserved.Value.Claim is { } claim) return await DeleteClaimedAsync(claim, ct);
+            if (reserved.Value.RetryAtUtc is { } sinceUtc) retryAtUtc = NotBefore(sinceUtc);
+            return Result.Success();
+        }, ct);
+        return deleted ? retryAtUtc : clock.GetUtcNow().UtcDateTime + FailureWait;
+    }
+
+    public async Task<DateTime?> ReplaceRetainedCopiesAsync(Guid consumerTenantId, CancellationToken ct)
+    {
+        var replaced = true;
+        for (RetentionCursor? after = null; ;)
+        {
+            // El cursor pasa también por la que falla: se intenta una vez por aviso.
+            var page = await ListExpiredAsync(consumerTenantId, after, ct);
+            foreach (var expired in page.Items)
+                replaced &= await TryAsync(() => InScopeAsync(service => service.ProcessRetentionAsync(expired, ct)), ct);
+            if (page.Next is not { } next) break;
+            after = next;
+        }
+
+        var left = await ListExpiredAsync(consumerTenantId, after: null, ct);
+        return left.Items.Count == 0 ? null : clock.GetUtcNow().UtcDateTime + (replaced ? BusyWait : FailureWait);
+    }
+
+    private async Task<Result> DeleteClaimedAsync(AccountDeletionClaim claim, CancellationToken ct)
+    {
         var planned = await InScopeAsync(service => service.PlanAsync(claim, ct));
         if (planned.IsFailure) return planned.Error;
         foreach (var tenant in planned.Value.Tenants)
         {
             var processed = await InScopeAsync(service => service.ProcessTenantAsync(planned.Value, tenant, ct));
-            if (processed.IsFailure) return processed.Error;
+            if (processed.IsFailure) return processed;
         }
 
-        var completed = await InScopeAsync(service => service.CompleteAsync(planned.Value, ct));
-        return completed.IsFailure ? completed.Error : Result.Success<DateTime?>(null);
+        return await InScopeAsync(service => service.CompleteAsync(planned.Value, ct));
     }
 
-    public async Task<Result<DateTime?>> ReplaceRetainedCopiesAsync(Guid consumerTenantId, CancellationToken ct)
-    {
-        var failed = false;
-        for (RetentionCursor? after = null; ;)
-        {
-            // El cursor pasa también por la que falla: se intenta una vez por aviso.
-            var page = await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after, ct));
-            if (page.IsFailure) return page.Error;
-            foreach (var expired in page.Value.Items) failed |= !await TryReplaceAsync(expired, ct);
-            if (page.Value.Next is not { } next) break;
-            after = next;
-        }
+    private async Task<ConsumerDataRetentionPage> ListExpiredAsync(Guid consumerTenantId, RetentionCursor? after, CancellationToken ct) =>
+        (await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after, ct))).Value;
 
-        var left = await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after: null, ct));
-        if (left.IsFailure) return left.Error;
-        return Result.Success(left.Value.Items.Count == 0 ? (DateTime?)null
-            : clock.GetUtcNow().UtcDateTime + (failed ? FailureWait : BusyWait));
-    }
-
-    private async Task<bool> TryReplaceAsync(ConsumerDataRetentionRow expired, CancellationToken ct)
+    /// <summary>Falso si falló: queda en el registro y quien llama vuelve más tarde. La cancelación sí sale.</summary>
+    private async Task<bool> TryAsync(Func<Task<Result>> step, CancellationToken ct)
     {
         try
         {
-            var result = await InScopeAsync(service => service.ProcessRetentionAsync(expired, ct));
+            var result = await step();
             if (result.IsFailure) LogFailed(logger, result.Error.Code);
             return result.IsSuccess;
         }

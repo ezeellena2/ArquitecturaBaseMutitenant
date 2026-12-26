@@ -12,11 +12,11 @@ JP0–JP7 desglosan la misma entrega de E10. Con el diseño de JP1 aprobado, el 
 
 | Paso | Espera | Salida comprobable | Esfuerzo estimado |
 |---|---|---|---|
-| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). El 13 y el 18 ya salieron del calendario. Cotejar altas y bajas al comenzar. | Revisión estática |
+| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). El 2, el 4, el 13 y el 18 ya salieron del calendario. Cotejar altas y bajas al comenzar. | Revisión estática |
 | JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Aprobadas las 13 parejas de escritorio y teléfono en Genérico el 23/12/2026. | ½–1 día |
 | JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
 | JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Hacer configurable la retención del Outbox, migrar bajas y retenciones a RabbitMQ, evaluar la auditoría diferida de invitaciones y depurar el historial del transporte. | 2–4 días para el primer caso configurable |
+| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Hacer configurable la retención del Outbox y depurar el historial del transporte. Las bajas, las retenciones y la auditoría de invitaciones ya van por RabbitMQ desde el 26/12/2026. | 2–4 días para el primer caso configurable |
 | JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
 | JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
 | JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
@@ -27,9 +27,9 @@ Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles
 
 Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
 
-**Decisión JP1.** La [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) fija los controles aprobados por ID. Listar las tareas protegidas instaladas en solo lectura con su motivo. Separar el horario del plazo de conservación y de los eventos que siguen funcionando aunque se apague el lote. El Centro de avisos programará los avisos de credenciales del job 10 por separado de la limpieza de comentarios.
+**Decisión JP1.** La [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) fija los controles aprobados por ID. Listar las tareas protegidas instaladas en solo lectura con su motivo. Separar el horario del plazo de conservación y de los eventos que siguen funcionando aunque se apague el lote. El aviso de credenciales del job 10 ya va aparte de la limpieza de comentarios.
 
-**Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable, el aviso y la purga comparten trabajo y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
+**Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
 
 ### Horarios desde Plataforma
 
@@ -52,7 +52,7 @@ Si un job mezcla responsabilidades, separar las que pueden dispararse por evento
 | Grupo | Condiciones de operación |
 |---|---|
 | Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
-| Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Tras separar las responsabilidades, permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
+| Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
 | Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Fuera de los 20 jobs actuales. Medir y aprobar su política antes de purgar. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
 | Sincronización de plantillas de WhatsApp (job 15) | Permitir configurar la conciliación diaria solo tras independizar los reintentos de altas y bajas. |
 | Retenciones con horario editable (16, 17, 19 y 20) | El 16 admite pausa de hasta siete días con reactivación automática. El 17, 19 y 20 admiten desactivación con advertencia, reactivación y ejecución manual confirmada. El intervalo del 20 es de 1 a 24 horas. La vigencia al leer se controla aun con la limpieza detenida. |
@@ -93,7 +93,7 @@ Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la pol
 JP4 consolida una sola modificación de la función de enrutamiento por versión. Para cada contrato con fecha conocida comprobar recuperación desde el dato de origen tras pérdida de cola, incluso para fechas largas, dos versiones y reentrega. Conservar los efectos aceptados y conciliar los inciertos. No habilitar plazos fuera del horizonte probado. Antes de retirar un barrido, verificar recuperación, aislamiento y reversión. Los arreglos de las fichas que mantienen el horario actual pueden entrar antes de JP4.
 
 - **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../../../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
-- **JP3 · Catálogo entre versiones (defecto actual).** Hoy `ScheduledJobCatalogSync` repite `AddOrUpdate` con el cron del código al arrancar y al apagar cada copia, y el catálogo propio pisa al de las demás. Durante un despliegue, una copia vieja vuelve a imponer su horario. Para un horario que cambia en el código alcanza: mientras conviven, el trabajo corre de más, y al salir la última copia vieja queda el nuevo (`ScheduledJobClusterTests`). Hangfire cuenta la próxima pasada desde el cambio, así que la primera del horario nuevo puede tardar hasta un día. Así pasaron el 26/12/2026 a una vez por día los jobs 6, 7, 8, 14 y 17, y a una vez por hora el 20. Para un horario que eligió un operador no alcanza, porque la copia vieja se lo pisaría. Publicar un despliegue antes la lectura de la política persistida: si existe, la copia la aplica y nunca escribe su cron ni reactiva una tarea apagada. El horario del código solo vale para tareas sin política. Prueba en `ScheduledJobClusterTests`: dos catálogos con crons distintos y una política apagada. El resultado no depende del orden de arranque o apagado de las copias.
+- **JP3 · Catálogo entre versiones (defecto actual).** Hoy `ScheduledJobCatalogSync` repite `AddOrUpdate` con el cron del código al arrancar y al apagar cada copia, y el catálogo propio pisa al de las demás. Durante un despliegue, una copia vieja vuelve a imponer su horario. Para un horario que cambia en el código alcanza: mientras conviven, el trabajo corre de más, y al salir la última copia vieja queda el nuevo (`ScheduledJobClusterTests`). Hangfire cuenta la próxima pasada desde el cambio, así que la primera del horario nuevo puede tardar hasta un día. Así pasaron el 26/12/2026 a una vez por día los jobs 6, 7, 8, 9, 14, 17 y 19, y a una vez por hora el 20. Para un horario que eligió un operador no alcanza, porque la copia vieja se lo pisaría. Publicar un despliegue antes la lectura de la política persistida: si existe, la copia la aplica y nunca escribe su cron ni reactiva una tarea apagada. El horario del código solo vale para tareas sin política. Prueba en `ScheduledJobClusterTests`: dos catálogos con crons distintos y una política apagada. El resultado no depende del orden de arranque o apagado de las copias.
 - **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
 
 ### Jobs
@@ -125,13 +125,11 @@ El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza dep
 | — | Retención del transporte | [retencion-del-transporte.md](retencion-del-transporte.md) |
 
 **Orden de los jobs 13 a 20.**
-1. **Arreglos con las frecuencias actuales.** No esperan JP3 ni JP4, y cada uno lleva su prueba de regresión:
-   - búsqueda del huérfano del diario del job 19.
-2. **Capacidad y recuperación.** La capacidad de los jobs 14, 17 y 20 se mide a mano con `CleanupCapacityTests`, contra lo que junta un día de mil organizaciones. Queda probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
-3. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
-4. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 se retiró el mismo día, con sus pruebas sin el barrido, y le queda [borrar una función y comprobarlo en destino](job-13-retiro-de-formularios-en-whatsapp.md#pendiente).
+1. **Capacidad y recuperación.** La capacidad de los jobs 14, 17 y 20 se mide a mano con `CleanupCapacityTests`, contra lo que junta un día de mil organizaciones. Queda probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
+2. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
+3. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 se retiró el mismo día, con sus pruebas sin el barrido, y le queda [borrar una función y comprobarlo en destino](job-13-retiro-de-formularios-en-whatsapp.md#pendiente).
 
-Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajan de 554 a 29 por día. El 26/12/2026 van 124: falta el job 19, que todavía corre cada 15 minutos. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
+Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajan de 554 a 29 por día, ya en el código desde el 26/12/2026. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
 
 **Texto para el chat de contrato y back**
 

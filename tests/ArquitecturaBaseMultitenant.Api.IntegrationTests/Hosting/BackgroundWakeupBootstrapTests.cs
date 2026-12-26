@@ -76,19 +76,19 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
     {
         using var recorded = new RecordingParticipant();
         await using var host = HostWith(recorded);
-        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        using var clock = new ObservedClock(TimeProvider.System.GetUtcNow());
         using var bootstrap = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services, (TimeProvider)clock);
         try
         {
             for (var queue = 0; queue < 10; queue++) bootstrap.RecoverAfterReconnection();
-            await WaitForTimerAsync();
+            await clock.WaitForTimerAsync(Ct);
             clock.Advance(BackgroundWakeupBootstrap.ReconnectionDelay - TimeSpan.FromSeconds(1));
             Assert.Equal(0, recorded.LaterRuns);
             clock.Advance(TimeSpan.FromSeconds(1));
             await recorded.WaitAsync(1, Ct);
 
             bootstrap.RecoverAfterReconnection();
-            await WaitForTimerAsync();
+            await clock.WaitForTimerAsync(Ct);
             clock.Advance(BackgroundWakeupBootstrap.ReconnectionDelay);
             await recorded.WaitAsync(2, Ct);
         }
@@ -109,20 +109,19 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
     {
         using var recorded = new RecordingParticipant();
         await using var host = HostWith(recorded);
-        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        using var clock = new ObservedClock(TimeProvider.System.GetUtcNow());
         using var bootstrap = ActivatorUtilities.CreateInstance<BackgroundWakeupBootstrap>(host.Services, (TimeProvider)clock);
         try
         {
             await bootstrap.StartAsync(Ct);
             await recorded.Started.WaitAsync(TimeSpan.FromSeconds(20), Ct);
-            await WaitForTimerAsync();
+            await clock.WaitForTimerAsync(Ct);
             clock.Advance(BackgroundWakeupBootstrap.PreviousVersionMargin - TimeSpan.FromSeconds(1));
             Assert.Equal(0, recorded.LaterRuns);
             clock.Advance(TimeSpan.FromSeconds(1));
             await recorded.WaitAsync(1, Ct);
-            await WaitForTimerAsync();
             clock.Advance(TimeSpan.FromDays(1));
-            await WaitForTimerAsync();
+            await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
         }
         finally
         {
@@ -132,9 +131,6 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
 
         Assert.Equal(1, recorded.LaterRuns);
     }
-
-    // El reloj de prueba solo dispara las esperas que ya empezaron.
-    private static Task WaitForTimerAsync() => Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
 
     // Si una aserción falla, el rescate se suelta y cada copia se detiene con tope y suelta el lock para el test siguiente.
     private static async Task StopAndDisposeAsync(SlowParticipant slow, params BackgroundWakeupBootstrap[] bootstraps)
@@ -170,6 +166,23 @@ public sealed class BackgroundWakeupBootstrapTests(ApiFactory factory)
         {
             if (eventId.Name == "LogSkipped") skipped.TrySetResult();
         }
+    }
+
+    // El reloj de prueba solo dispara las esperas que ya empezaron: avisa cuando empieza cada una.
+    private sealed class ObservedClock(DateTimeOffset now) : FakeTimeProvider(now), IDisposable
+    {
+        private readonly SemaphoreSlim timers = new(0);
+
+        internal async Task WaitForTimerAsync(CancellationToken ct) => Assert.True(await timers.WaitAsync(TimeSpan.FromSeconds(20), ct));
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            timers.Release();
+            return timer;
+        }
+
+        public void Dispose() => timers.Dispose();
     }
 
     // La pasada del arranque lleva su hora; las que se piden después, no.

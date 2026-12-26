@@ -12,7 +12,7 @@ internal sealed class InvitationQueuedMessageContributor : IQueuedMessageContrib
             "invitations.check-expiries",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: false,
-            fairness: QueuedMessageFairness.Bounded("Una por invitación, para la hora en que vence. Cada una anota todo lo vencido de su organización: las que llegan juntas no repiten nada."))
+            fairness: QueuedMessageFairness.Bounded("Una por minuto y organización en que vence alguna invitación. Cada una anota todo lo vencido de su organización: las que llegan juntas no repiten nada."))
             // Repetirla no anota dos veces: cada invitación se reclama con su bloqueo y su marca se confirma con la entrada.
             with { OnInterruption = QueuedMessageInterruption.Retry },
     ];

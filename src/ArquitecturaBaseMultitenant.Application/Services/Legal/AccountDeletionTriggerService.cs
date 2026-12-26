@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
 /// <summary>
 /// Consume el aviso de cada baja (<see cref="ProcessAccountDeletion"/>). Una baja nunca queda sin cumplirse: mientras siga pedida, el aviso
-/// vuelve cuando otra copia la suelta.
+/// vuelve, sea porque la tiene otra copia o porque algo falló.
 /// </summary>
 internal sealed class AccountDeletionTriggerService(
     IAccountDeletionRunner runner,
@@ -29,12 +29,11 @@ internal sealed class AccountDeletionTriggerService(
         OperationLog.RunAsync(logger, clock, "ProcessAccountDeletion", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            var processed = message.Stage == AccountDeletionStage.RetainedCopies
+            var retryAtUtc = message.Stage == AccountDeletionStage.RetainedCopies
                 ? await runner.ReplaceRetainedCopiesAsync(message.SubjectId, cancellationToken)
                 : await runner.DeleteAccountAsync(message.SubjectId, cancellationToken);
-            if (processed.IsFailure) return processed.Error;
-            return processed.Value is { } retryAtUtc
-                ? await SendAsync([message with { DueUtc = retryAtUtc }], cancellationToken)
+            return retryAtUtc is { } dueUtc
+                ? await SendAsync([ProcessAccountDeletion.At(message.Stage, message.SubjectId, dueUtc)], cancellationToken)
                 : Result.Success();
         });
 
@@ -44,9 +43,9 @@ internal sealed class AccountDeletionTriggerService(
             ProcessAccountDeletion[] pending =
             [
                 .. (await deletions.ListScheduledAsync(cancellationToken))
-                    .Select(row => new ProcessAccountDeletion(AccountDeletionStage.Account, row.UserId, row.ScheduledForUtc)),
+                    .Select(row => ProcessAccountDeletion.At(AccountDeletionStage.Account, row.UserId, row.ScheduledForUtc)),
                 .. (await retentions.ListPendingAsync(cancellationToken))
-                    .Select(row => new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId, row.RetainUntilUtc)),
+                    .Select(row => ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, row.ConsumerTenantId, row.RetainUntilUtc)),
             ];
             foreach (var notices in pending.Chunk(NoticesPerTransaction))
             {

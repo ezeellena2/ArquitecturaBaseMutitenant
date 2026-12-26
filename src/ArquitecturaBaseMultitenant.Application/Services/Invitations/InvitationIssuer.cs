@@ -89,7 +89,8 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
             request.Consent, request.InviterIntegrationCredentialId);
         invitations.Add(invitation);
         // Vence por fecha, sin que nadie haga nada: si llega a esa hora sin aceptarse, este aviso la deja en la auditoría.
-        await queue.SendAtAsync(new CheckInvitationExpiries(tenantId, invitation.ExpiresAtUtc), invitation.ExpiresAtUtc, nowUtc, cancellationToken);
+        var expiry = CheckInvitationExpiries.For(tenantId, invitation.ExpiresAtUtc);
+        await queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, cancellationToken);
         var token = tokens.Protect(new InvitationTokenData(tenantId, invitation.Id, secret));
         // B6: la invitación guarda el mensaje de la cola que la lleva; su estado de entrega sale de ahí al leer.
         if (await delivery.EnqueueAsync(invitation, organization, token, userId, destination.Value, cancellationToken,

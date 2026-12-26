@@ -7,7 +7,9 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -584,6 +586,56 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
                 $"/api/users/{invited.GetProperty("memberId").GetGuid():D}?version={invited.GetProperty("version").GetUInt32()}", Ct),
         };
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>
+    /// Cada invitación deja un aviso para su hora, sin otro igual si arranca otra copia. La que emitió la versión anterior, o la que perdió
+    /// su aviso con la cola, lo recupera al arrancar, y RabbitMQ la deja en la auditoría sin que nadie recorra las organizaciones.
+    /// </summary>
+    [Fact]
+    public async Task The_queue_records_the_expiry_with_the_notice_each_invitation_leaves()
+    {
+        using var client = Client();
+        var company = await StageCompanyMemberAsync(client, "Auditoría por aviso");
+        await InviteToCompanyAsync(client, company, "carla.bianchi@example.test");
+        var invitationId = (await InvitedAsync(client, "carla")).GetProperty("invitationId").GetGuid();
+        var expiresAtUtc = await InTenantAsync(company.TenantId, services => services.GetRequiredService<ApplicationDbContext>().Invitations
+            .Where(invitation => invitation.Id == invitationId).Select(invitation => invitation.ExpiresAtUtc).SingleAsync(Ct));
+
+        var (notice, deliverAtUtc) = Assert.Single(await NoticesAsync());
+        Assert.InRange(notice.DueUtc, expiresAtUtc, expiresAtUtc.AddMinutes(1));
+        Assert.InRange(deliverAtUtc, notice.DueUtc, notice.DueUtc.AddMinutes(1));
+        await RecoverAsync();
+        Assert.Single(await NoticesAsync());
+
+        var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invitationId);
+        var before = await EntryIdsAsync(client);
+        await RecoverAsync();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        JsonElement[] entries;
+        while ((entries = await NewEntriesAsync(client, before)).Length == 0) await Task.Delay(100, limit.Token);
+        var entry = Assert.Single(entries);
+        Assert.True(IsExpiry(entry));
+        Assert.Equal(expiredAtUtc, entry.GetProperty("occurredAtUtc").GetDateTime().ToUniversalTime());
+
+        Task<IReadOnlyList<(CheckInvitationExpiries Message, DateTime DeliverAtUtc)>> NoticesAsync() =>
+            ScheduledNotices.ListAsync<CheckInvitationExpiries>(factory, "invitations.check-expiries", row => row.TenantId == company.TenantId, Ct);
+
+        // Lo que hace en esta organización cada copia al arrancar, y cuando vuelve RabbitMQ.
+        Task RecoverAsync() => InTenantAsync(company.TenantId, async services =>
+        {
+            var requested = await services.GetRequiredService<IInvitationExpiryService>().RequestPendingAsync(Ct);
+            Assert.True(requested.IsSuccess);
+            return requested;
+        });
+    }
+
+    private async Task<TResult> InTenantAsync<TResult>(Guid tenantId, Func<IServiceProvider, Task<TResult>> work)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await work(scope.ServiceProvider);
     }
 
     /// <summary>Deja la invitación vencida hace esos días, en segundos enteros, como si hubiera pasado el tiempo.</summary>

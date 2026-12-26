@@ -50,7 +50,8 @@ internal sealed class AccountDeletionScheduler(IUserRepository users, IEnumerabl
         foreach (var participant in participants) await participant.OnRequestedAsync(context, ct);
         var scheduledForUtc = nowUtc.AddDays(grace);
         // Si cancela, el aviso llega igual y no encuentra nada que hacer. Una baja nueva deja el suyo.
-        await queue.SendAtAsync(new ProcessAccountDeletion(AccountDeletionStage.Account, account.Id, scheduledForUtc), scheduledForUtc, nowUtc, ct);
+        var notice = ProcessAccountDeletion.At(AccountDeletionStage.Account, account.Id, scheduledForUtc);
+        await queue.SendAtAsync(notice, notice.DueUtc, nowUtc, ct);
         var loginMethods = await methods.ListByUserIdAsync(account.Id, ct);
         if (operatorId is null) await notifier.RequestedAsync(account, loginMethods, nowUtc, scheduledForUtc, ct);
         else await notifier.PlatformRequestedAsync(account, loginMethods, nowUtc, scheduledForUtc,

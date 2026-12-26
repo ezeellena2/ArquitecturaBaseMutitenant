@@ -28,10 +28,8 @@ El [inventario de trabajos](../../../architecture/trabajos-de-fondo.md#3-trabajo
 |---|---|
 | `whatsapp.broadcast` · cada 5 min | [Retirar el barrido del job 12](#job-12--difusiones-de-whatsapp) cuando cada espera tenga una continuación recuperable y se pueda reconstruir el resultado por destinatario. |
 | `whatsapp.waiting-notice` · cada 15 min | [Retirar el barrido del job 11](../10-tareas-de-plataforma/job-11-chats-esperando.md). Probar recuperación por RabbitMQ, cancelación al atender y un solo aviso por integrante y período de espera, incluso tras una caída. |
-| `identity.account-deletion` · cada hora | Procesa bajas por organización y consulta aparte las retenciones vencidas. La [migración aprobada a RabbitMQ](../10-tareas-de-plataforma/job-02-bajas-y-retenciones-por-rabbitmq.md) exige demostrar equivalencia y reversión para ambos recorridos antes de retirar el job. |
-| `invitations.expiry` · cada hora | Registra el vencimiento en auditoría. Probar la [entrega diferida y su relación con el job 5](../10-tareas-de-plataforma/job-04-auditoria-de-invitaciones-vencidas.md) antes de retirar el barrido. Conservar la validación inmediata del enlace y la limpieza diaria independiente. |
 | `files.safety-net` · diario | Los borrados se recuperan por RabbitMQ, al arrancar y en la pasada diaria ([job 9](../10-tareas-de-plataforma/job-09-archivos.md)). Esa pasada también concilia el diario de cargas y se hará configurable. |
-| `integrations.expiry` · diario | Separar la [limpieza configurable de comentarios](../10-tareas-de-plataforma/job-10-integraciones.md). El Centro de avisos migrará el aviso de credencial a RabbitMQ y retirará su consulta diaria tras verificar la transición. |
+| `integrations.feedback-retention` · diario | Limpieza de comentarios, que [se hará configurable](../10-tareas-de-plataforma/job-10-integraciones.md). El aviso de credencial ya sale aparte, a su hora. |
 | `whatsapp.template-sync` · diario | [Job 15](../10-tareas-de-plataforma/job-15-sincronizacion-de-plantillas-de-whatsapp.md). Independizar altas y bajas por RabbitMQ antes de habilitar el control de la conciliación con Meta. |
 
 ### Job 12 · Difusiones de WhatsApp
@@ -59,7 +57,7 @@ En el esquema privado `dispatch` de cada base operativa, el titular se identific
 
 ### Contrato técnico v1
 
-El [contrato de mensajería](contrato-tecnico.md) define el despacho, las reservas y la recuperación. Probar la reposición de entregas lejanas por origen antes de habilitar esas demoras en JP4, N2 o MS-BAJA.
+El [contrato de mensajería](contrato-tecnico.md) define el despacho, las reservas y la recuperación. Las entregas lejanas ya se guardan en PostgreSQL hasta un día antes y se reponen por origen ([avisos con fecha](../../../architecture/trabajos-de-fondo.md#avisos-con-fecha)). N2 y MS-BAJA usan el mismo camino y suman su recuperación al arrancar.
 
 ## Escala, revisión y verificación
 

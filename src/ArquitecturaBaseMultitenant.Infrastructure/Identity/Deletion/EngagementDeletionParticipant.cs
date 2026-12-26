@@ -53,7 +53,9 @@ internal sealed class EngagementDeletionParticipant(ApplicationDbContext databas
         }
 
         foreach (var retainUntilUtc in retained)
-            await queue.SendAtAsync(new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, consumerTenantId, retainUntilUtc),
-                retainUntilUtc, context.NowUtc, ct);
+        {
+            var notice = ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, consumerTenantId, retainUntilUtc);
+            await queue.SendAtAsync(notice, notice.DueUtc, context.NowUtc, ct);
+        }
     }
 }

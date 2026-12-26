@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Legal;
@@ -20,4 +21,9 @@ public enum AccountDeletionStage
 /// <param name="SubjectId">La cuenta o, para las copias retenidas, su espacio personal.</param>
 /// <param name="DueUtc">La hora en que toca.</param>
 /// <param name="TenantId">Siempre null: es de Plataforma.</param>
-public sealed record ProcessAccountDeletion(AccountDeletionStage Stage, Guid SubjectId, DateTime DueUtc, Guid? TenantId = null) : IQueuedMessage;
+public sealed record ProcessAccountDeletion(AccountDeletionStage Stage, Guid SubjectId, DateTime DueUtc, Guid? TenantId = null) : IQueuedMessage
+{
+    /// <summary>El de esa parte para esa hora, redondeada al segundo que sigue.</summary>
+    public static ProcessAccountDeletion At(AccountDeletionStage stage, Guid subjectId, DateTime dueUtc) =>
+        new(stage, subjectId, MessageQueueExtensions.NoticeTime(dueUtc, TimeSpan.FromSeconds(1)));
+}

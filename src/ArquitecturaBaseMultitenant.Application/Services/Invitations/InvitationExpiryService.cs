@@ -54,8 +54,8 @@ internal sealed class InvitationExpiryService(
             var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
             var dates = await invitations.ListUnrecordedExpiryDatesAsync(ct);
             // Todo lo que ya venció se registra con un solo aviso.
-            foreach (var dueUtc in dates.Select(date => date > nowUtc ? date : nowUtc).Distinct())
-                await queue.SendAtAsync(new CheckInvitationExpiries(tenant.RequiredTenantId, dueUtc), dueUtc, nowUtc, ct);
+            foreach (var expiry in dates.Select(date => CheckInvitationExpiries.For(tenant.RequiredTenantId, date > nowUtc ? date : nowUtc)).Distinct())
+                await queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, ct);
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken));
 

@@ -22,15 +22,15 @@ En la tabla, «protegida» implica consulta con motivo, sin cambios ni ejecució
 | N.º e ID actual | Adaptación de la pareja de tableros |
 |---|---|
 | 1 · `messaging.outbox-retention` | Protegida, diaria 03:30 UTC. D21 para el plazo y su simulación, sin disparo ni pausa. Si falta la fila, la entrega queda desconocida. |
-| 2 · `identity.account-deletion` | Protegida hasta migrar ambos barridos. En D21 cambiar solo bajas nuevas. Reflejar plazo y fecha confirmada en E30 y C24. |
+| 2 · `identity.account-deletion` | Fuera del calendario desde el 26/12/2026: cada baja y cada retención salen en su fecha. Falta mostrar las que fallan y se vuelven a intentar. En D21 cambiar solo bajas nuevas. Reflejar plazo y fecha confirmada en E30 y C24. |
 | 3 · `identity.retention` | Protegida diaria. Los plazos de identidad siguen separados en D21. |
-| 4 · `invitations.expiry` | Auditoría protegida incluso en organizaciones cerradas. Retiro condicionado a equivalencia. Mantener la validez del enlace independiente. |
+| 4 · `invitations.expiry` | Fuera del calendario desde el 26/12/2026: cada vencimiento queda en la auditoría en su fecha, también en organizaciones cerradas. La validez del enlace es independiente. |
 | 5 · `invitations.retention` | Limpieza diaria protegida independiente del 4. Señalar la protección por auditoría pendiente y respetar el plazo desde el vencimiento cuando corresponda. |
 | 6 · `notifications.read-cleanup` | Protegida. Distinguir el cambio previsto de horaria a diaria. Solo marcas leídas hace más de 90 días. El aviso puede volver a figurar pendiente. |
 | 7 · `rate-limit.counter-cleanup` | Flexible. Advertir acumulación de contadores vencidos al apagar. Se mantienen las cuotas. |
 | 8 · `idempotency.cleanup` | Flexible. Apagar mantiene la protección contra duplicados. Advertir que los vínculos durables pueden reconocer pedidos antiguos. Mostrar cuántas respuestas y vínculos vencidos se acumulan y desde cuándo. |
-| 9 · `files.safety-net` | Mixta protegida hasta separar recuperación en todas las copias. Luego flexible solo para cargas sin confirmar. Advertir espacio ocupado por huérfanos. Continúa el borrado de liberados. |
-| 10 · `integrations.expiry` | Mixta protegida. Tras separar, limpieza flexible de comentarios con ID propio y 03:30 UTC inicial. Advertir acumulación de comentarios antiguos. Plazo en D21, aviso de credenciales en el Centro. |
+| 9 · `files.safety-net` | Flexible, diaria desde el 26/12/2026: revisa las cargas sin confirmar y vuelve a pedir los borrados que quedaron. Advertir espacio ocupado por huérfanos. Continúa el borrado de liberados. |
+| 10 · `integrations.feedback-retention` | Limpieza flexible de comentarios, con ID propio y 03:30 UTC inicial desde el 26/12/2026. Advertir acumulación de comentarios antiguos. Plazo en D21, aviso de credenciales en el Centro. |
 | 11 · `whatsapp.waiting-notice` | Protegida hasta el corte. Plazo por equipo. Solo espera humana, desde la derivación si atendía el Asistente. |
 | 12 · `whatsapp.broadcast` | Protegida hasta el corte. La agenda de campaña permanece en Difusiones. |
 | 13 · `whatsapp.flow-deprecation` | Fuera del calendario desde el 25/12/2026. Falta mostrar el retiro de la versión y su resultado por evento. |
@@ -39,7 +39,7 @@ En la tabla, «protegida» implica consulta con motivo, sin cambios ni ejecució
 | 16 · `whatsapp.message-retention` | Solo automático diario, 03:45 UTC inicial, hora y zona editables. Pausa acotada y ejecución confirmada durante la pausa. Mostrar eliminados y pendientes protegidos. Antes, proteger pendientes y garantizar lectura de la pausa entre versiones. |
 | 17 · `forms.document-retention` | Diaria con hora y zona tras reparto por organización. También manual y desactivado con confirmación. Advertir acumulación de documentos e informar atrasos por organización sin contenido privado. Al terminar la conservación impedir descarga y reapertura aun si el lote se detuvo. |
 | 18 · `assistant.budget-alerts` | Fuera del calendario desde el 25/12/2026. Falta mostrar el evento de consumo y resultado del aviso del 80 % o 100 %. Dar visibilidad a inciertos y agotados sin repetir la tanda. |
-| 19 · `assistant.retention` | Diaria con hora y zona tras migrar liberados en todas las copias. También manual y desactivado con confirmación. Se acumulan conversaciones y adjuntos. Siguen las bajas, el borrado de liberados y el umbral de 24 h para sueltos. |
+| 19 · `assistant.retention` | Diaria con hora y zona, desde el 26/12/2026. También manual y desactivado con confirmación. Se acumulan conversaciones y adjuntos. Siguen las bajas, el borrado de liberados y el umbral de 24 h para sueltos. |
 | 20 · `assistant.snapshot-retention` | Intervalo entero 1–24 h, inicial 1, minuto 0–59 y zona. Mantener referencia UTC al cruzar medianoche. También manual y desactivado con confirmación de acumulación. Lectura caduca a las 24 h. Mantener 19 y 20 con módulo instalado aunque esté deshabilitado. Requiere permisos, vigencia y lotes comprobados. |
 
 ## Casos que faltan dibujar o ajustar

@@ -244,7 +244,10 @@ public sealed partial class AccountDeletionTests
         }
     }
 
-    /// <summary>Las retenciones se recorren en páginas de cien hasta terminarlas.</summary>
+    /// <summary>
+    /// La baja deja un solo aviso para la fecha en que termina la retención, sean cuantas sean las copias, y ese aviso las recorre en páginas
+    /// de cien hasta terminarlas.
+    /// </summary>
     [Theory]
     [InlineData(100)]
     [InlineData(101)]
@@ -253,6 +256,11 @@ public sealed partial class AccountDeletionTests
         await using var setup = await SharedDeletionSetup.CreateAsync(factory, new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
         await setup.AddDealsAsync(copies);
         await setup.DeleteAsync();
+        var untilUtc = setup.Clock.GetUtcNow().UtcDateTime.AddDays(1);
+        var notice = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+            row => row.SubjectId == setup.Journey.PersonalId, Ct)).Message;
+        Assert.Equal(AccountDeletionStage.RetainedCopies, notice.Stage);
+        Assert.InRange(notice.DueUtc, untilUtc, untilUtc.AddSeconds(1));
         setup.Clock.Advance(TimeSpan.FromDays(1));
 
         await setup.RunWorkerAsync();
@@ -292,11 +300,11 @@ public sealed partial class AccountDeletionTests
     }
 
     /// <summary>
-    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla se lanza, así
-    /// la cola lo reintenta.
+    /// El reclamo de cuentas y las retenciones tienen avisos distintos: que uno falle no deja al otro sin correr. El que falla vuelve a la
+    /// hora, todas las veces que haga falta: una baja no se abandona.
     /// </summary>
     [Fact]
-    public async Task A_claim_that_fails_does_not_stop_the_expired_retentions()
+    public async Task A_claim_that_fails_comes_back_later_and_does_not_stop_the_expired_retentions()
     {
         await using var setup = await SharedDeletionSetup.CreateAsync(factory,
             new SharedRetentionPolicy(typeof(Deal), TimeSpan.FromDays(1)));
@@ -310,12 +318,16 @@ public sealed partial class AccountDeletionTests
         }));
 
         var nowUtc = setup.Clock.GetUtcNow().UtcDateTime;
+        var userId = setup.Journey.Account.UserId;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => DueDeletions.ConsumeAsync(broken.Services,
-            new ProcessAccountDeletion(AccountDeletionStage.Account, setup.Journey.Account.UserId, nowUtc), Ct));
+        Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
+            new ProcessAccountDeletion(AccountDeletionStage.Account, userId, nowUtc), Ct)).IsSuccess);
         Assert.True((await DueDeletions.ConsumeAsync(broken.Services,
             new ProcessAccountDeletion(AccountDeletionStage.RetainedCopies, setup.Journey.PersonalId, nowUtc), Ct)).IsSuccess);
 
+        var again = Assert.Single(await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+            notice => notice.SubjectId == userId && notice.DueUtc > nowUtc, Ct));
+        Assert.InRange(again.Message.DueUtc, nowUtc.AddHours(1), nowUtc.AddHours(1).AddSeconds(1));
         Assert.True((await setup.StoredDealAsync(id)).ConsumerCopyDeleted);
         Assert.Equal(setup.Clock.GetUtcNow().UtcDateTime, Assert.Single(await setup.RetentionsAsync()).CopyReplacedAtUtc);
     }

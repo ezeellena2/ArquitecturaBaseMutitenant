@@ -2,11 +2,19 @@
 
 _Fecha de origen · 2026-12-18_
 
-**Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
+**Estado:** pendiente · El trabajo está partido desde el 26/12/2026: el aviso sale por RabbitMQ y la limpieza queda una vez por día. Falta lo que se elige desde Plataforma, parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-Separar las responsabilidades de `IntegrationCredentialExpiryJob`. Hasta que todas las copias distingan ambos trabajos, mantener protegido el job mixto. Evitar que dos versiones programen la misma limpieza o dupliquen el aviso.
+## Cómo funciona
 
-1. **E10 · Comentarios.** Mantener `IntegrationFeedbackRetentionService` en Hangfire **una vez al día**. Conservar el horario inicial de las 03:30 UTC y el plazo independiente `IntegrationFeedbackRetentionDays` de Plataforma (90 días iniciales). Permitir cambiar el horario, apagar sin plazo y reactivar desde el [panel de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Advertir que se conservarán comentarios antiguos. La pausa solo afecta la limpieza.
-2. **Centro de avisos · Credenciales.** Conservar el aviso actual hasta el relevo por el [Centro de avisos y comunicaciones](../../notificaciones/plan-maestro.md#preparación-y-dependencias-reales). Al crear o rotar una credencial, registrar en la misma transacción el aviso diferido por RabbitMQ. Calcular la fecha según la anticipación editable en Plataforma (7 días iniciales). Incluir las credenciales existentes al migrar y reprogramar por evento al cambiar el plazo o prender el módulo. La campana se calcula al leer: lo único que puede atrasarse es el aviso en vivo. Si ya entró en la ventana y sigue vigente, evaluar el aviso de inmediato. Encolar solo referencias, sin secretos.
-3. **Entrega y corte.** Revalidar organización, módulo, vigencia, revocación, fecha actual de vencimiento, política y permisos de los destinatarios. Descartar entregas obsoletas y deduplicar por organización, credencial y vencimiento, incluida la marca de aviso previa. Preservar el control de acceso al usar la credencial y una única entrada en la campana. Retirar el barrido de avisos al comprobar el relevo, sin otro calendario intermedio.
-4. **JP6 y Centro.** Ampliar `IntegrationFeedbackTests` e `IntegrationCredentialExpiryJobTests`. Probar pausa y reactivación de la limpieza, conservación por organización, rotación, revocación, cambio de anticipación, reentrega, dos réplicas y reversión. Verificar que apagar la limpieza no impide avisar ni prolonga la validez de una credencial.
+- **Credenciales.** Crear o rotar una deja, en la misma transacción, un [aviso con fecha](../../../architecture/trabajos-de-fondo.md#avisos-con-fecha) para una semana antes de su vencimiento. Si ya entró en esa semana, sale enseguida. Al llegar se relee la organización, el módulo, la vigencia y la fecha, y se avisa una sola vez por vencimiento. El de una credencial rotada o revocada no encuentra nada.
+- **Con el módulo apagado** no se avisa ni se marca. Prenderlo vuelve a dejar los avisos de las credenciales vigentes.
+- **La campana se calcula al leer,** con los permisos de quien mira. Lo único que puede atrasarse es el aviso en vivo.
+- **Comentarios.** `integrations.feedback-retention` los borra una vez por día, a las 03:30 UTC, con el plazo `IntegrationFeedbackRetentionDays` de Plataforma (90 días iniciales), también donde el módulo está apagado. Apagar esa limpieza no impide avisar ni prolonga la validez de una credencial.
+- **Lo que creó la versión anterior y lo que se pierda con la cola** se vuelve a dejar al arrancar, una hora después y al volver RabbitMQ.
+
+Lo prueban `IntegrationCredentialExpiryNoticeTests`, `IntegrationCredentialManagementTests` e `IntegrationFeedbackTests`.
+
+## Pendiente
+
+1. **Panel.** Permitir cambiar el horario de la limpieza, apagarla sin plazo y reactivarla desde el [panel de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Advertir que se conservarán comentarios antiguos.
+2. **Centro de avisos.** El aviso actual sigue hasta el relevo por el [Centro de avisos y comunicaciones](../../notificaciones/plan-maestro.md#preparación-y-dependencias-reales). Cuando la anticipación se pueda editar en Plataforma (7 días iniciales), cambiarla tiene que volver a dejar los avisos de las credenciales vigentes.

@@ -16,7 +16,7 @@ internal sealed class IntegrationCredentialExpiryIssuer(IIntegrationCredentialEx
 {
     internal Task ScheduleAsync(DateTime expiresAtUtc, CancellationToken ct)
     {
-        var dueUtc = expiresAtUtc.AddDays(-IntegrationCredential.ExpiryNoticeDays);
+        var dueUtc = MessageQueueExtensions.NoticeTime(expiresAtUtc.AddDays(-IntegrationCredential.ExpiryNoticeDays), TimeSpan.FromSeconds(1));
         return queue.SendAtAsync(new CheckIntegrationCredentialExpiries(tenant.RequiredTenantId, dueUtc), dueUtc,
             clock.GetUtcNow().UtcDateTime, ct);
     }
