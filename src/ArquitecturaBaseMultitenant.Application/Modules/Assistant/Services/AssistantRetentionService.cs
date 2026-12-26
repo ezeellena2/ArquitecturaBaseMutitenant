@@ -45,7 +45,11 @@ internal sealed class AssistantRetentionService(AssistantRetentionWriter writer,
                     if (more) await releases.RequestAsync(token);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, ct);
-                if (saved.IsFailure || more) return saved;
+                if (saved.IsFailure || more)
+                {
+                    if (attempt.Failure is { } left) ExceptionLog.Write(logger, nameof(AssistantRetentionService), left.SourceException);
+                    return saved;
+                }
             }
 
             attempt.Failure?.Throw();

@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -43,7 +44,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
         var candidate = Assert.Single(await services.GetRequiredService<IAssistantRetentionRepository>().ListExpiredAsync(cutoff, null, Ct),
             row => row.Id == expired.Id);
-        Assert.Equal(1, (await services.GetRequiredService<IAssistantRetentionService>().PurgeAsync(candidate, cutoff, Ct)).Value);
+        await PurgeAsync(services, candidate, cutoff);
         var db = services.GetRequiredService<ApplicationDbContext>();
         var conversations = new[] { deleted.Id, expired.Id };
         Assert.False(await db.Set<AssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
@@ -71,13 +72,21 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         var candidate = Assert.Single(await services.GetRequiredService<IAssistantRetentionRepository>().ListExpiredAsync(cutoff, null, Ct),
             row => row.Id == expired.Id);
-        Assert.Equal(1, (await services.GetRequiredService<IAssistantRetentionService>().PurgeAsync(candidate, cutoff, Ct)).Value);
+        await PurgeAsync(services, candidate, cutoff);
         var db = services.GetRequiredService<ApplicationDbContext>();
         var conversations = new[] { deleted.Id, expired.Id };
         Assert.False(await db.Set<PlatformAssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<PlatformAssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<PlatformAssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         await AssistantReleasedFiles.AssertGoneAsync(factory.Services, deletedFile, expiredFile);
+    }
+
+    /// <summary>Lo que hace la limpieza del día en un alcance: borra lo vencido y al final pide sacar los archivos.</summary>
+    private static async Task PurgeAsync(IServiceProvider services, AssistantConversationRetentionRow candidate, DateTime cutoffUtc)
+    {
+        var retention = services.GetRequiredService<IAssistantRetentionService>();
+        Assert.Equal(1, (await retention.PurgeAsync(candidate, cutoffUtc, Ct)).Value);
+        Assert.True((await retention.RequestReleasedFilesAsync(Ct)).IsSuccess);
     }
 
     private DateTime Now() => factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;

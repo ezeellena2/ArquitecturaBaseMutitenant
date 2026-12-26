@@ -140,18 +140,16 @@ internal sealed class AssistantRetentionJob(
         });
         CleanupLane[] purges = tenantId is null ? [conversations, attachments] : [conversations, attachments, audios];
         var running = purges.Length;
-        // Una sola vez por alcance, cuando los demás terminaron: lo que soltó esta pasada, lo que dejó la versión anterior, lo que se perdió
-        // con la cola y lo que agotó sus intentos.
-        CleanupLane files = async ct =>
+        // Va último en cada vuelta de su alcance, así un aviso alcanza para todo lo que soltaron los demás. También pide lo que dejó la
+        // versión anterior, lo que se perdió con la cola y lo que agotó sus intentos. Si la pasada se corta por tiempo, lo toma la siguiente.
+        var files = Scoped(tenantId, async (services, token) =>
         {
-            if (running > 0) return true;
-            await jobs.RunInScopeAsync(tenantId, (services, token) => progress.TryAsync(
-                () => services.GetRequiredService<IAssistantRetentionService>().RequestReleasedFilesAsync(token), token), ct);
-            return false;
-        };
+            await progress.TryAsync(() => services.GetRequiredService<IAssistantRetentionService>().RequestReleasedFilesAsync(token), token);
+            return running > 0;
+        });
         return [.. purges.Select(Counted), files];
 
-        // También cuando falla: el carril se cierra igual.
+        // Un carril que falla también se cierra.
         CleanupLane Counted(CleanupLane purge) => async ct =>
         {
             var more = false;

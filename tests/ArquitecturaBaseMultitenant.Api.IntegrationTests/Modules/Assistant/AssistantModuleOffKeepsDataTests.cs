@@ -69,7 +69,9 @@ public sealed class AssistantModuleOffKeepsDataTests
         var expired = await ConversationAsync(host, tenant, owner.UserId, null, await RetentionDaysAsync(host) + 1);
         await CostAsync(host, owner.UserId, await MonthAsync(host, tenant), 8m);
         var before = await ViewAsync(client, kept.Id);
-        Assert.NotNull(Item(before.Conversations, expired.Id));
+        // Vencida, sale de la lista aunque la limpieza del día no haya pasado. Por su enlace se sigue abriendo.
+        Assert.Null(Item(before.Conversations, expired.Id));
+        await ReadAsync(client, $"{BusinessPath}/conversations/{expired.Id:D}");
         var rows = await CountAsync(host, tenant);
         Assert.Equal(new Rows(2, 1, 1, 1, 1), rows);
 

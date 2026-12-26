@@ -4,8 +4,6 @@ public static class StoredFileCleanupPolicy
 {
     public const int BatchSize = 100;
 
-    /// <summary>Cuántas páginas vuelve a encolar el rescate por dueño en una vuelta; el resto queda para la siguiente.</summary>
-
     /// <summary>
     /// Cuántas veces vuelve el rescate sobre un archivo antes de dejarlo para revisar. Cada pedido reintenta un día por su cuenta y el
     /// rescate pasa una vez por día: son unas tres semanas. Las consultas del reclamo y del descubrimiento repiten el número como literal.

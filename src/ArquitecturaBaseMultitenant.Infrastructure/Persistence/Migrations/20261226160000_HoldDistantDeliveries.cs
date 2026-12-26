@@ -17,22 +17,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
             // La fecha de dos pedidos iguales difiere solo en lo que difieren los relojes. El rastro del pedido HTTP no cuenta como contenido.
-            migrationBuilder.Sql("""
-                CREATE FUNCTION dispatch.hold_distant_delivery() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-                BEGIN
-                    NEW.retry_at := NEW.delivery_at - interval '1 day';
-                    IF NEW.effect_key = NEW.event_id AND EXISTS (
-                        SELECT 1 FROM dispatch.dispatch_events held
-                        WHERE held.origin = NEW.origin AND held.published_at IS NULL AND NOT held.quarantined
-                          AND held.retry_at BETWEEN NEW.retry_at - interval '5 seconds' AND NEW.retry_at + interval '5 seconds'
-                          AND held.effect_key = held.event_id AND held.queue = NEW.queue
-                          AND held.contract = NEW.contract AND held.contract_version = NEW.contract_version
-                          AND held.tenant_id IS NOT DISTINCT FROM NEW.tenant_id AND held.route_generation IS NOT DISTINCT FROM NEW.route_generation
-                          AND convert_from(held.payload, 'UTF8')::jsonb - '$traceparent' = convert_from(NEW.payload, 'UTF8')::jsonb - '$traceparent')
-                    THEN RETURN NULL; END IF;
-                    RETURN NEW;
-                END $$;
-                """);
+            migrationBuilder.Sql("CREATE FUNCTION dispatch.hold_distant_delivery() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$ " +
+                "BEGIN " +
+                "  NEW.retry_at := NEW.delivery_at - interval '1 day'; " +
+                "  IF NEW.effect_key = NEW.event_id AND EXISTS ( " +
+                "    SELECT 1 FROM dispatch.dispatch_events held " +
+                "    WHERE held.origin = NEW.origin AND held.published_at IS NULL AND NOT held.quarantined " +
+                "      AND held.retry_at BETWEEN NEW.retry_at - interval '5 seconds' AND NEW.retry_at + interval '5 seconds' " +
+                "      AND held.effect_key = held.event_id AND held.queue = NEW.queue " +
+                "      AND held.contract = NEW.contract AND held.contract_version = NEW.contract_version " +
+                "      AND held.tenant_id IS NOT DISTINCT FROM NEW.tenant_id AND held.route_generation IS NOT DISTINCT FROM NEW.route_generation " +
+                "      AND convert_from(held.payload, 'UTF8')::jsonb - '$traceparent' = convert_from(NEW.payload, 'UTF8')::jsonb - '$traceparent') " +
+                "  THEN RETURN NULL; END IF; " +
+                "  RETURN NEW; " +
+                "END $$;");
             migrationBuilder.Sql("REVOKE ALL ON FUNCTION dispatch.hold_distant_delivery() FROM PUBLIC, mt_app;");
             migrationBuilder.Sql("CREATE TRIGGER dispatch_held BEFORE INSERT ON dispatch.dispatch_events FOR EACH ROW " +
                 "WHEN (NEW.published_at IS NULL AND NOT NEW.quarantined AND NEW.retry_at IS NULL AND NEW.delivery_at>NEW.inserted_at+interval '1 day') " +
