@@ -42,7 +42,7 @@ El contrato, los datos y los casos VP-01 a VP-13 están en la [spec](spec.md#con
 | B1 · El nombre lo trae el módulo | `IFeatureDefinitionContributor` suma `Texts`. Los cuatro módulos dan `Module.<clave>.Name` y `.Description` en es y en desde sus recursos. `ModuleTexts.cs` los lee en la cultura que se le pida | `ReportTexts.cs` y `ReportDatasetDefinition.Texts` | Una prueba nueva falla si un módulo instalado no tiene los dos textos en los dos idiomas (VP-10). `CoreTextsNeutralTests` | K1 |
 | B2 · R · Un solo escritor del derecho | `Services/Features/TenantFeatureWriter.cs`: bloquea, lee todas las filas, escribe la de su vía y avisa. `PlatformFeatureWriter` pasa a usarlo. Formularios deja de escribir en el guardado de Plataforma: `FormsModuleActivationObserver` manda `ResumeFormActivation` y `FormActivationService` arma la primera página, mirando la base y no la caché. Baja una línea de `StorageCrossings.txt` | `PlatformFeatureWriter.cs` y `WhatsAppModulePolicy.IsStoredEnabledAsync` | `TenantFeatureMultipleSourcesTests`, `FormActionFairnessTests`, `FormPublicationExecutionTests` y `StorageLocationTests` (VP-03, VP-09) | K1 |
 | B3 · Qué se ofrece | `Domain/Features/ModuleOffer.cs`, su configuración, repositorio, reader y validador, `PlatformModuleService.cs` y `PlatformModulesController.cs`. La migración crea las dos tablas de una vez. Las suma al inventario como centrales, a `DataClassificationTests` y a `TableRetention.txt` | `PlatformFeatureService.cs`, `TenantFeatureConfiguration.cs` | 409 con versión vieja, motivo y segundo factor obligatorios, su evento, y el módulo sin fila como «No se ofrece». Up y Down de la migración | B1 |
-| B4 · R · Consultar, pedir y cancelar | `Domain/Features/ModuleRequest.cs`, repositorio y reader por `ITenantContext`, `OrganizationModuleListBuilder.cs` (estado, fechas y `can`), `OrganizationModuleService.cs` y su controller. `TenantFeatureRow` suma cuándo cambió cada fila, opcional porque también vive en la caché. El puerto `IFeatureEmergencySwitch`, que saca de `FeatureService` si un módulo está cortado. Alta y cancelación quedan en la auditoría de la organización | `AccountRecoveryRequest.cs`, `TenantDomainReader.cs` y `OrganizationDomainsController.cs` | VP-01, VP-02, VP-05, VP-06 y VP-13 con dos hosts. `RouteIsolationMatrixTests`. Tres consultas con cuatro módulos y con cuarenta | B3 |
+| B4 · R · Consultar, pedir y cancelar | `Domain/Features/ModuleRequest.cs`, repositorio y reader por `ITenantContext`, `OrganizationModuleListBuilder.cs` (estado, fechas y `can`), `OrganizationModuleService.cs` y su controller. `TenantFeatureRow` suma cuándo cambió cada fila, opcional porque también vive en la caché. El puerto `IFeatureEmergencySwitch`, que saca de `FeatureService` si un módulo está cortado. Alta y cancelación quedan en la auditoría de la organización con `IAuditLog`, porque la tabla es global | `AccountRecoveryRequest.cs`, `TenantDomainReader.cs` y `OrganizationDomainsController.cs` | VP-01, VP-02, VP-05, VP-06 y VP-13 con dos hosts. `RouteIsolationMatrixTests`. Tres consultas con cuatro módulos y con cuarenta | B3 |
 | B5 · R · Bandeja y decisión | `PlatformModuleRequestService.cs`, `PlatformModuleRequestDecisionService.cs` con `ModuleRequestDecisionWriter.cs`, y su controller. Aprobar entra con `PlatformActionGuard` y `platform.modules.manage`, y escribe por B2. `PlatformTenantStateWriter` cancela los pendientes al cerrar. Eventos `ModuleOfferChanged` y `ModuleRequestDecided`, que la organización ve sin motivo interno ni operador | `PlatformRecoveryService.cs`, `PlatformRecoveryDecisionService.cs` y `AccountRecoveryReader.cs` | VP-02, VP-05, VP-07 y VP-08. Los conteos coinciden con la lista bajo los mismos filtros. `GrowingTablePagingTests` y `SortMapTests` | B2, B4 |
 | B6 · R · La ficha con todas las vías | `PlatformFeatureListBuilder.cs`, `PlatformFeatureResponse.cs`, `UpdatePlatformFeatureRequest.cs` y la rama de «Apagar» en `PlatformFeatureWriter.cs`: termina la aprobada y, si por datos viejos hubiera más de una de Plataforma, todas. Corrige `modulos-habilitados.md` y `plataforma-organizaciones.md`, que dicen que el PUT toca una sola fila | `PlatformFeatureAdministrationTests.cs` | VP-03 y VP-04. Con el cliente anterior, los campos de siempre valen lo mismo | B2 |
 | B7 · R · Correo, campana y pendientes | `AccountNotice.ModuleRequestDecided` con sus plantillas es y en, `ModuleRequestNotifier.cs`, una lista por permiso en `IMemberNoticeReader`, `ModuleRequestNotificationSource.cs` y un tema nuevo al final de `LiveNoticeKind` | `PlatformTenantNotifier.cs`, `MemberDirectoryReader.Notices.cs` y `OrganizationPendingNotificationSource.cs` | VP-12 y `EmailTemplateTests`. Suena solo para quien puede resolver. Con 500 administradores, una consulta y un alta | B5 |
@@ -106,10 +106,10 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
-| B9 · R · Precios | `ModulePrices`, que nunca se edita, P02 y P04, con los topes incluidos | Fecha y moneda, dos precios futuros, uno repetido y uno que se intenta cambiar |
+| B9 · R · Precios y plazos | `ModulePrices`, que nunca se edita, P02 y P04, con los topes incluidos. Los dos plazos en P16 y P17 | Fecha y moneda, dos precios futuros, uno repetido y uno que se intenta cambiar. Un plazo se lee sin poder guardarlo, y lo prometido no cambia |
 | B10 · R · Prueba gratis | El registro único de `ModuleTrials`, la vía `SelfTrial` y O05. Al vencer, un mensaje con entrega diferida avisa. El corte lo hace el reloj, no el mensaje | Dos personas a la vez: una prueba. Una cortesía de Plataforma no la gasta. Con RabbitMQ caído se corta igual |
 | B11 · R · Topes | `ModuleLimitResolver` mira la excepción, el plan y el máximo. P13 a P15. Cada módulo dice qué topes se muestran, con nombre y unidad | Excepción vencida, máximo que baja, dos últimas reservas a la vez y Redis cortado en una copia |
-| B12 · Avisos y canales | `ModuleTrialEnded` y `ModulePriceChanging`, `org_modules@2` con precio y topes, y las acciones de la ficha | Las preguntas 1 y 9 con precio. Sin importes de cobros |
+| B12 · Avisos y canales | `ModuleTrialEnded` y `ModulePriceChanging`, `org_modules@2` con precio y topes, y las acciones de la ficha | Las preguntas 1 y 9 con precio. Sin importes de cobros. El aviso de precio con cientos de organizaciones |
 | F8 · Módulos con precio y prueba | Precio, topes y «Probar gratis» en la página | Prueba ya usada, precio que viene y módulo sin precio |
 | F9 · Ficha y precio nuevo | `MS-Ficha` y `MS-Precio` | No se edita, y la ayuda se lee con teclado y con el dedo |
 | F10 · Topes de una organización | La vista «Topes» de la ficha | Motivo, vencimiento, 409 y valor que rige |
@@ -124,7 +124,7 @@ Toca `PlatformSettings`: un solo dueño de esa tabla por vez, con el panel de tr
 | B13 · R · Apagado de emergencia | `WhatsAppModulePolicy` consulta `IFeatureEmergencySwitch`, también al leer sin caché (KAN-497). Lo que entra mientras dura se guarda y espera sin gastar intentos: nadie apagó el módulo. Si la entrega 1 todavía no entró, crea ese puerto | Con `FeatureManagement:whatsapp=false`: la cola de entrada, el webhook, el aviso de espera, las difusiones y la cola de salida no hacen nada. Al sacarlo sigue todo, una vez |
 | B14 · R · Desde cuándo estuvo apagado | El escritor de B2 calcula el instante en que terminó el último derecho, también si venció solo, y lo manda al prender | Dos vías, un vencimiento sin nadie mirando y dos apagados seguidos |
 | B15 · R · Lo que quedó esperando | Clasifica lo aceptado antes del corte y lo deja para una persona (KAN-825), con el [contrato aprobado](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Ninguna respuesta automática. Un formulario válido se registra una vez. Dos operadores, una resolución |
-| F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | Los dos tamaños y las cuatro marcas |
+| F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo», además de la revisión humana |
 
 B13 toca la entrada de WhatsApp, igual que K1 y el trabajo 12: va después de K1 y avisa antes de empezar.
 
@@ -133,23 +133,23 @@ B13 toca la entrada de WhatsApp, igual que K1 y el trabajo 12: va después de K1
 | Tarea | Qué hace | Prueba |
 |---|---|---|
 | K2 · Calificar el proveedor | La [tabla A a F](spec-parte-pasos-y-verificar.md#qué-comprobar-con-mercado-pago) con la cuenta de prueba (KAN-789). Las claves las carga Ezequiel | Lo que no se pudo comprobar queda bloqueado |
-| B16 · R · Conexión | `IPaymentProvider`, su adaptador y uno simulado, claves cifradas, CSP, P18 y P19 | Rotación con cobros pendientes, y Real cerrado también por llamada directa |
+| B16 · R · Conexión | `IPaymentProvider`, su adaptador y uno simulado, claves cifradas, CSP, P18 y P19 | `SecurityHeadersTests` con los orígenes. Rotación con cobros pendientes, y Real cerrado también por llamada directa |
 | B17 · R · Alta, tarjeta y baja | O02, O06 a O08: reservar, llamar afuera y confirmar en otro guardado | Respuesta perdida, doble alta, precio que cambió y baja que respeta lo pagado |
 | B18 · R · Aviso firmado | `POST /webhooks/mercadopago`: comprueba la firma, guarda y contesta. Un consumidor `IQueuedMessageConsumer<T>` consulta el recurso | Repetido, desordenado, firma inválida y base caída |
 | B19 · R · Conciliar | Cobros, gracia, precio por cuota y bajas, por evento o por el vencimiento de cada contrato. Sin recorrido periódico | Dos copias, contracargo, pago repetido y RabbitMQ vacío |
 | B20 · Avisos | Cobro rechazado, suspensión y baja, y «Para resolver» de la organización | Un aviso por hecho y persona |
 | F13 · R · Suscribirme, tarjeta y baja | `MS-Suscribir` y `MS-Confirmar` | Casilla vacía, regreso manipulado y recarga con el cobro sin confirmar |
-| F14 · Suscripciones y cobros | `MS-Suscripciones` | Cobro repetido y «Factura pendiente» |
+| F14 · Suscripciones y cobros | `MS-Suscripciones`, en `/plataforma/modulos/suscripciones` | Cobro repetido y «Factura pendiente» |
 | F15 · Conexión y plazos | La zona «Mercado Pago» y los días de gracia | Solo los últimos cuatro, y Real con su motivo |
 
 ## Entrega 5 · Exportar y borrar
 
-Hasta que se decida KAN-573 no se programa. Mientras tanto, un módulo apagado conserva todo y se recupera al prenderlo.
+Hasta que se decida KAN-573 no se programa. Mientras tanto, un módulo apagado conserva todo y se recupera al prenderlo. Esa decisión dice qué respuestas de Formularios se exportan, se borran o se conservan, con la referencia de cliente de KAN-783 y lo que hay obligación de guardar. No es el plazo comercial ni la baja de una cuenta.
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
-| B21 · R · Exportar | Un exportador por módulo y el archivo en `StoredFiles`, solo para quien lo pidió (D6) | Archivo ajeno, reemplazado o con el permiso perdido: 404 |
-| B22 · R · Guardar y borrar | Plazo por módulo, aviso previo y borrado por lotes | Volver a prenderlo antes del primer lote lo cancela. Sin aviso posible no se borra |
+| B21 · R · Exportar | Un `IModuleDataExporter` por módulo y el archivo en `StoredFiles`, solo para quien lo pidió (D6) | Archivo ajeno, reemplazado o con el permiso perdido: 404 |
+| B22 · R · Guardar y borrar | Plazo, aviso previo y un `IModuleDataPurger` por módulo que borra por lotes | Volver a prenderlo antes del primer lote lo cancela. Sin aviso posible no se borra |
 | F16 · Exportar | `MS-Exportar` y los dos plazos que faltan | Preparando, lista, falló y borrado en curso |
 
 ## Revisión y cierre

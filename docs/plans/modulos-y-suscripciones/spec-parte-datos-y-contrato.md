@@ -4,7 +4,7 @@
 
 ## Qué suma cada entrega
 
-**El cobro es del núcleo,** no un módulo que se pueda quitar. Ningún módulo pregunta por precios ni suscripciones.
+**El cobro es del núcleo,** no un módulo que se pueda quitar. Va en `Billing`, en Domain y Application, y el proveedor en `Infrastructure/Payments/MercadoPago`. Ningún módulo pregunta por precios ni suscripciones.
 
 ### Entrega 2 · Prueba, precios y topes
 

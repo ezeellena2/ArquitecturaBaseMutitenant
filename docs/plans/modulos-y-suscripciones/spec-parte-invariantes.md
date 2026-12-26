@@ -109,20 +109,20 @@ Ocho hechos. Cada uno se identifica una sola vez y se entrega por persona, canal
 
 | Hecho | Entrega | Qué lo identifica | Canales | Qué se comprueba antes de mandar |
 | --- | --- | --- | --- | --- |
-| `ModuleRequestDecided` | 1 | Pedido y decisión | Correo. WhatsApp con su plantilla | Una sola decisión. Nunca la nota interna |
-| `ModuleTrialEnded` | 2 | Prueba y vencimiento | Correo y WhatsApp | Que no haya suscripción ni otra vía |
-| `ModulePriceChanging` | 2 | Precio y contrato, importe y vigencia | Correo y WhatsApp | Cubrir a cada contrato, no solo a cada persona |
-| `ModuleChargeRejected` | 4 | Cuota y apertura de la gracia | Correo y WhatsApp | Un aviso al abrir. Un pago posterior lo resuelve |
-| `ModuleSuspended` | 4 | Vía y suspensión | Correo y WhatsApp | No anunciar apagado ni borrado si sigue otra vía |
+| `ModuleRequestDecided` | 1 | Pedido y decisión | Correo, y WhatsApp con `modulo_pedido_resuelto` | Una sola decisión. Nunca la nota interna |
+| `ModuleTrialEnded` | 2 | Prueba y vencimiento | Correo, y WhatsApp con `modulo_prueba_terminada` | Que no haya suscripción ni otra vía |
+| `ModulePriceChanging` | 2 | Precio y contrato, importe y vigencia | Correo, y WhatsApp con `modulo_precio_nuevo` | Cubrir a cada contrato, no solo a cada persona |
+| `ModuleChargeRejected` | 4 | Cuota y apertura de la gracia | Correo, y WhatsApp con `modulo_cobro_rechazado` | Un aviso al abrir. Un pago posterior lo resuelve |
+| `ModuleSuspended` | 4 | Vía y suspensión | Correo, y WhatsApp con `modulo_suspendido` | No anunciar apagado ni borrado si sigue otra vía |
 | `ModuleSubscriptionCanceled` | 4 | Baja y fin pagado | Solo correo | Uno por baja, aunque la confirmación llegue después |
-| `ModuleDataPurgeScheduled` | 5 | Ciclo y fecha de borrado | Correo y WhatsApp | Volver a prenderlo lo cancela |
+| `ModuleDataPurgeScheduled` | 5 | Ciclo y fecha de borrado | Correo, y WhatsApp con `modulo_datos_por_borrar` | Volver a prenderlo lo cancela |
 | `ModuleExportReady` | 5 | Exportación y solicitante | Solo correo | Solo la vigente y a quien la pidió. Lleva a la pantalla, sin adjunto |
 
 - **De quién:** de Plataforma, nunca con el correo ni el número de la organización.
 - **A quién:** personas activas con `modules.manage` y correo confirmado, salvo la exportación. Una dirección repetida recibe uno. En su idioma, con montos y fechas por `DisplayFormatter` y en la zona de la organización.
-- **Con la organización suspendida** solo son candidatos el rechazo con vencimiento, la baja confirmada, la suspensión y el riesgo de borrado.
+- **Con la organización suspendida** (NOT-052) solo son candidatos el rechazo con vencimiento, la baja confirmada, la suspensión y el riesgo de borrado.
 - **Las seis plantillas de WhatsApp** son Utility, en es y en. Pedirlas a Meta necesita el permiso de Ezequiel y no frena ninguna entrega.
-- **«Para resolver»:** un cobro rechazado y una suspensión le aparecen a quien tiene `modules.manage`. Leer un aviso no resuelve la deuda.
+- **«Para resolver»:** un cobro rechazado y una suspensión le aparecen a quien tiene `modules.manage`, con `IPendingItemSource`. Leer un aviso no resuelve la deuda.
 - **Un cambio de destino** invalida el envío viejo y no repite uno aceptado. El correo propio de Mercado Pago queda fuera.
 
 ## MS-14 y MS-15 · Capacidades y convivencia
