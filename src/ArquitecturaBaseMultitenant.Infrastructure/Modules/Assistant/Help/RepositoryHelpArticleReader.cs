@@ -13,8 +13,7 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
     private static readonly Assembly Assembly = typeof(RepositoryHelpArticleReader).Assembly;
     private static readonly JsonSerializerOptions ManifestOptions = CreateOptions();
     private readonly IReadOnlyList<ManifestArticle> _articles = LoadManifest();
-    public IReadOnlyList<HelpArticleMetadata> Catalog => _articles.Select(article =>
-        new HelpArticleMetadata(article.TopicKey, article.RouteKey, article.Accesses, article.Permission, article.Module)).ToArray();
+    public IReadOnlyList<HelpArticleMetadata> Catalog => _articles.Select(article => article.Metadata).ToArray();
 
     public async Task<IReadOnlyList<HelpArticleDocument>> SearchAsync(HelpArticleRequest request, HelpArticleContext context, CancellationToken ct)
     {
@@ -24,10 +23,8 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
         if (!languages.Contains(context.Language, StringComparer.Ordinal) || request.Search?.Length > 100 || request.TopicKey?.Length > 100) return [];
         if (_articles.Any(article => languages.Any(language => !article.Files.ContainsKey(language) || !article.Titles.ContainsKey(language))))
             throw new InvalidOperationException("Each enabled catalog language requires a help translation.");
-        var matches = _articles.Where(article => article.Accesses.Contains(context.Access)
+        var matches = _articles.Where(article => article.Metadata.IsVisibleTo(context.Access, context.Permissions, context.Modules)
             && context.AllowedRoutes.Contains(article.RouteKey, StringComparer.Ordinal)
-            && (article.Permission is null || context.Permissions.Contains(article.Permission, StringComparer.Ordinal))
-            && (article.Module is null || context.Modules.Contains(article.Module, StringComparer.Ordinal))
             && (request.TopicKey is null || article.TopicKey == request.TopicKey)
             && (string.IsNullOrWhiteSpace(request.Search)
                 || (article.TopicKey + " " + article.Titles[context.Language]).Contains(request.Search.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -77,6 +74,13 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
         return options;
     }
 
-    private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses,
-        string? Permission, string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files);
+    private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses, string? Permission,
+        string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, IReadOnlyList<string>? AnyOfPermissions = null)
+    {
+        internal HelpArticleMetadata Metadata { get; } = new(TopicKey, RouteKey, Accesses, Permission, Module)
+        {
+            AnyOfPermissions = AnyOfPermissions ?? [],
+            Titles = Titles,
+        };
+    }
 }

@@ -27,6 +27,7 @@ internal sealed partial class ContractExampleRecorder(string fileName)
     private readonly JsonArray _examples = [];
     private readonly Dictionary<Guid, Guid> _ids = [];
     private readonly Dictionary<long, long> _versions = [];
+    private readonly Dictionary<string, string> _revisions = new(StringComparer.Ordinal);
     private readonly List<(string From, string To)> _texts = [];
 
     /// <summary>Un texto de la corrida que cambia cada vez (el nombre de una cuenta nueva) y se graba con uno fijo.</summary>
@@ -78,7 +79,7 @@ internal sealed partial class ContractExampleRecorder(string fileName)
         Assert.Fail($"docs/contracts/examples/{fileName} cambió con esta corrida: quedó grabado, revisalo y commitealo.");
     }
 
-    private JsonNode? Normalize(JsonNode? node, string? property)
+    private JsonNode? Normalize(JsonNode? node, string? property, bool fromArray = false)
     {
         switch (node)
         {
@@ -91,10 +92,16 @@ internal sealed partial class ContractExampleRecorder(string fileName)
                 return value;
             case JsonArray value:
                 for (var index = 0; index < value.Count; index++)
-                    value[index] = Normalize(value[index]?.DeepClone(), property);
+                    value[index] = Normalize(value[index]?.DeepClone(), property, fromArray: true);
                 return value;
             case JsonValue value when value.TryGetValue<string>(out var text):
                 if (property == "traceId") return FixedTraceId;
+                if (property == "revision" && !fromArray)
+                {
+                    if (!_revisions.TryGetValue(text, out var stableRevision))
+                        _revisions[text] = stableRevision = $"rev-{_revisions.Count + 1:D4}";
+                    return stableRevision;
+                }
                 if (property == "nextCursor" && CursorCodec.TryDecode(text, out var position))
                     return CursorCodec.Encode(DateTime.Parse(FixedDate, CultureInfo.InvariantCulture,
                         DateTimeStyles.AdjustToUniversal), Stable(position.Id));
@@ -118,7 +125,7 @@ internal sealed partial class ContractExampleRecorder(string fileName)
         return stable;
     }
 
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ArquitecturaBaseMultitenant.slnx"))) directory = directory.Parent;

@@ -216,6 +216,7 @@ public sealed class FormsContractExamplesCoverageTests
             "forms-document-decisions.json", "forms-document-multipart-errors.json", "forms-document-record-selections.json",
             "forms-home-form-authoring-errors.json", "forms-document-authoring-errors.json",
             "forms-catalog-authoring-errors.json", "forms-catalog-discard-errors.json", "forms-catalog-approval-errors.json",
+            "forms-folders.json",
         ];
         using var stream = new MemoryStream();
         using (var output = new Utf8JsonWriter(stream))

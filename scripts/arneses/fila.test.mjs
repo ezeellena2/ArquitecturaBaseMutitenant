@@ -56,6 +56,19 @@ test('reconoce los comandos reales y conserva exclusión para comandos compuesto
   ]) assert.equal(fila.tipoDeComando(cmd), tipo, cmd);
 });
 
+test('distingue la suite entera del back de una corrida dirigida', () => {
+  const integracion = 'tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj';
+  for (const comando of ['dotnet test', 'dotnet test --no-build', 'dotnet test --no-build --solution ArquitecturaBaseMultitenant.slnx',
+    'dotnet build ArquitecturaBaseMultitenant.slnx -v:q && dotnet test --no-build --solution ArquitecturaBaseMultitenant.slnx',
+    `dotnet test --project ${integracion} --no-build`, `dotnet test --project ${integracion.replaceAll('/', '\\\\')}`])
+    assert.equal(fila.esSuiteEntera(comando), true, comando);
+  for (const comando of [`dotnet test --project ${integracion} --no-build -- --filter-class "*.RolesTests"`,
+    `dotnet test --project ${integracion} -- --filter-method "*.Un_caso"`, 'dotnet test --project tests/X.Application.UnitTests/X.Application.UnitTests.csproj',
+    'dotnet test --project tests/X.ArchitectureTests/X.ArchitectureTests.csproj --no-build', 'dotnet build ArquitecturaBaseMultitenant.slnx',
+    'node scripts/tocado.mjs', 'npm test -- a.test.tsx'])
+    assert.equal(fila.esSuiteEntera(comando), false, comando);
+});
+
 test('coexisten una pesada, un recorrido, dos visuales y cuatro dirigidas en copias distintas', async t => {
   const main = entorno(t);
   let abrir;

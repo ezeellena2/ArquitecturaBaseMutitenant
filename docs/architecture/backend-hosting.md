@@ -16,16 +16,16 @@ Parte de la [arquitectura del backend](backend.md). Cómo es un módulo que se p
 
 ## 22. Qué corre el CI
 
-`.github/workflows/ci.yml` prueba lo que toca el cambio, no todo el código. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). El trabajo «Elegir qué se prueba» decide con [`alcance-ci.mjs`](../../scripts/arneses/reglas/alcance-ci.mjs) y lo deja escrito en el resumen de la corrida:
+`.github/workflows/ci.yml` prueba en cada subida lo más cercano al cambio, en unos diez minutos. Todo junto corre una vez por noche y una al cerrar un grupo de PR. Usa solo el checkout del back ([arnés](arnes.md#5-el-arnés-se-verifica-a-sí-mismo)). El trabajo «Elegir qué se prueba» decide con [`alcance-ci.mjs`](../../scripts/arneses/reglas/alcance-ci.mjs) y lo deja escrito en el resumen de la corrida:
 
 | Cuándo | Qué corre |
 |---|---|
-| Un PR | formato de los `.cs` tocados, compilación, tests rápidos, contrato, reglas y las clases de integración elegidas. Un push nuevo corta la corrida vieja del PR |
+| Un PR | formato de los `.cs` tocados, compilación, tests rápidos, contrato, reglas y las clases de integración más cercanas. Un push nuevo corta la corrida vieja del PR |
 | Un PR solo del manual, sobre un `main` en verde | reglas, dependencias y el sitio |
-| Una subida a `main` | nada más si ese contenido ya pasó en su PR contra `main` (compara el árbol de git, y el resumen enlaza esa corrida); un PR que sale de otro PR no cuenta. Si no, la misma selección contra el commit anterior o, con `main` en rojo, contra el último verde |
+| Una subida a `main` | nada más si ese contenido ya pasó en su PR contra `main` (compara el árbol de git, y el resumen enlaza esa corrida); un PR que sale de otro PR no cuenta. Si no, la misma selección contra el commit anterior. Con `main` en rojo no se recorta: corre todo lo que toca el cambio desde el último verde |
 | De noche, si `main` cambió, y a mano con `gh workflow run ci.yml` | todo, con la cobertura |
 
-**Cómo se eligen las clases de integración** ([`scripts/tocado/`](../../scripts/tocado/destinos.mjs)): la carpeta de cada archivo dice su área o módulo, y se suman las clases que nombran los tipos cambiados y las que corren siempre (aislamiento, permisos, rutas, arranque y modelo). Si un archivo de un módulo cumple un contrato del núcleo que usa otro módulo, corren también las de ese otro. Una migración suma todas las de migraciones. Lo que usan todas las áreas (guardado, tenant, permisos, puertos entre módulos) corre un conjunto representativo. Los paquetes, los proyectos y la base de las pruebas corren todo. Las clases se reparten en trabajos de unos 3 minutos según `Support/api-test-durations.json`.
+**Cómo se eligen las clases de integración** ([`scripts/tocado/`](../../scripts/tocado/destinos.mjs)): la carpeta de cada archivo dice su área o módulo, y se suman las clases que nombran los tipos cambiados y las que corren siempre (aislamiento, permisos, rutas, arranque y modelo). Si un archivo de un módulo cumple un contrato del núcleo que usa otro módulo, corren también las de ese otro. Una migración suma todas las de migraciones. Lo que usan todas las áreas (guardado, tenant, permisos, puertos entre módulos) corre un conjunto representativo. **Al subir corren las más cercanas al cambio** hasta juntar 30 minutos sumados: las que se tocaron, las que nombran los tipos cambiados, las del mismo tema y las del área. Las que corren siempre entran aunque no quede lugar. El resumen de la corrida nombra las que esperan la pasada completa. Si una de esas falla de noche, se abre «main en rojo». Los paquetes y los proyectos corren todo. Las clases se reparten en trabajos de unos 3 minutos según `Support/api-test-durations.json`.
 
 | Trabajo | Qué hace |
 |---|---|

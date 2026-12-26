@@ -28,7 +28,7 @@ public interface IWhatsAppTemplateReader
     /// <summary>Lo que Meta dice de esos nombres en la cuenta del número vigente de Plataforma (las plantillas del sistema).</summary>
     Task<WhatsAppPlatformTemplateStates> ListPlatformStatesAsync(IReadOnlyCollection<string> metaNames, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(bool platform, string wabaId, CancellationToken ct);
-    Task<IReadOnlyList<Guid>> ListOperationsAsync(string wabaId, Guid channelId, Guid? organizationId, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListOperationsAsync(string wabaId, Guid? organizationId, CancellationToken ct);
 }
 
 /// <summary>Los estados de Meta en la cuenta de Plataforma y desde cuándo está conectado su número (null sin número).</summary>

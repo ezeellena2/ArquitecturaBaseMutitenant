@@ -25,6 +25,7 @@
 - **Mapa de valores por campo** (`IReadOnlyDictionary<Guid, JsonElement?>`): `NormalizedJsonValuesJsonConverter` limpia cada texto; el vacío pasa a `""`, y un sí/no o un `null` quedan como vinieron.
 - **Celdas de un archivo que se importa:** `TextNormalizer.Clean`, igual que un pedido.
 - **Propuesta del asistente** (`propose_action`, `read_action`): `AssistantActionTools` limpia el destino con `Clean` y cada valor, a cualquier profundidad, con `TextNormalizer.CleanJson`.
+- **Acción por MCP:** `McpActionArguments.Parse` limpia cada argumento con `CleanJson` antes de validar, así el largo se mide ya normalizado.
 - **Excepción:** una propiedad `[RawText]` (tokens, códigos, contenido que se firma) llega literal.
 ### Cuándo cambia algo
 - **Nombre y apellido:** cada parte es opcional, de `TextLimits.FirstName` y `TextLimits.LastName`; el nombre completo se guarda derivado, de hasta `TextLimits.PersonDisplayName` ([ADR 0046](../decisions/0046-nombre-y-apellido.md)).

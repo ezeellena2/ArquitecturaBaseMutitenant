@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormCatalogDeletionService(IFormCatalogDeletionReader reader, IFormCatalogRepository repository,
-    FormCatalogDeletionAccessGuard access, IUnitOfWork unitOfWork, TimeProvider clock,
+    IFormFolderRepository folders, FormCatalogDeletionAccessGuard access, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogDeletionService> logger) : IFormCatalogDeletionService
 {
     public Task<Result<FormCatalogDeletionResponse>> GetAsync(Guid catalogId, CancellationToken ct) =>
@@ -39,6 +39,16 @@ internal sealed class FormCatalogDeletionService(IFormCatalogDeletionReader read
                 if (current.Value.Version != version || catalog.Version != version) return RequestErrors.ConcurrencyConflict;
                 if (!current.Value.CanDelete)
                     return FormCatalogErrors.DeletionBlocked((current.Value.Reason ?? FormCatalogDeletionReason.HistoryIncomplete).ToString());
+
+                // Nivel 5 (tras nivel 1+3 de LockForDeletionAsync): desvincula carpetas sin tocar evidencia histórica 320. Antes de
+                // bloquearlas se leen solo sus identificadores: un vínculo que se llevó el borrado de su carpeta daría un 409 falso.
+                var folderIds = await folders.ListFolderIdsForCatalogAsync(catalogId, inner);
+                if (folderIds.Count > 0)
+                {
+                    var affected = await folders.LockFoldersAsync(folderIds, inner);
+                    folders.RemoveCatalogLinks(await folders.ListCatalogLinksForCatalogAsync(catalogId, inner));
+                    foreach (var folder in affected.Values) folders.MarkUpdated(folder);
+                }
 
                 // FormCatalog es IAuditable. La baja y su auditoría se confirman con la misma unidad de trabajo.
                 repository.Remove(catalog);

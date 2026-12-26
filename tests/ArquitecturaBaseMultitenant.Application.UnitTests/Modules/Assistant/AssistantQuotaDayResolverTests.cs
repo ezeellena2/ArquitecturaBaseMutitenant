@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Time;
@@ -12,6 +13,7 @@ public sealed class AssistantQuotaDayResolverTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private const string BuenosAires = "America/Argentina/Buenos_Aires";
     private const string Madrid = "Europe/Madrid";
+    private const string Kiritimati = "Pacific/Kiritimati";
 
     [Fact]
     public void The_same_instant_is_another_day_and_another_midnight_in_each_zone()
@@ -49,6 +51,65 @@ public sealed class AssistantQuotaDayResolverTests
         Assert.Equal(BuenosAires, await resolver.ZoneAsync(Access.Platform, BuenosAires, Ct));
         // Sin configuración de la organización, el día es el mismo para todos sus miembros: UTC, nunca el perfil de quien pide.
         Assert.Equal(TimeZoneInfo.Utc.Id, await Resolver(null).ZoneAsync(Access.Business, BuenosAires, Ct));
+    }
+
+    [Fact]
+    public void A_full_day_reopens_at_its_midnight_and_one_with_room_only_says_when_it_renews()
+    {
+        var resolver = Resolver(null);
+        var nowUtc = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+        var today = resolver.Of(null, nowUtc, BuenosAires);
+        AssistantDailyQuotaUsageRow[] rows = [new(today.Day, 2, 1, today.ResetAtUtc)];
+
+        Assert.Equal(new AssistantQuotaTally(2, 1, today.ResetAtUtc), resolver.Tally(today, rows, 3, nowUtc));
+        Assert.Equal(new AssistantQuotaTally(2, 1, today.ResetAtUtc), resolver.Tally(today, rows, 4, nowUtc));
+        Assert.Equal(new AssistantQuotaTally(0, 0, today.ResetAtUtc), resolver.Tally(today, [], 3, nowUtc));
+        // Sin un tope válido no hay hora que buscar.
+        Assert.Equal(new AssistantQuotaTally(2, 1, today.ResetAtUtc), resolver.Tally(today, rows, 0, nowUtc));
+    }
+
+    [Fact]
+    public void Moving_to_a_zone_ahead_keeps_counting_the_day_that_has_not_ended_and_reopens_when_it_does()
+    {
+        var resolver = Resolver(null);
+        var nowUtc = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+        var before = resolver.Of(null, nowUtc, BuenosAires);
+        var after = resolver.Of(null, nowUtc, Kiritimati);
+        Assert.Equal(before.Day.AddDays(1), after.Day);
+        AssistantDailyQuotaUsageRow[] rows = [new(before.Day, 2, 0, before.ResetAtUtc), new(after.Day, 1, 0, after.ResetAtUtc)];
+
+        // Vuelve a haber lugar cuando termina el día de Buenos Aires, no recién a la medianoche de Kiritimati.
+        Assert.Equal(new AssistantQuotaTally(3, 0, before.ResetAtUtc), resolver.Tally(after, rows, 3, nowUtc));
+        Assert.True(before.ResetAtUtc < after.ResetAtUtc);
+        Assert.Equal(new AssistantQuotaTally(1, 0, after.ResetAtUtc), resolver.Tally(after, rows, 3, before.ResetAtUtc));
+    }
+
+    [Fact]
+    public void Moving_to_a_zone_behind_never_promises_a_midnight_where_the_quota_is_still_full()
+    {
+        var resolver = Resolver(null);
+        var nowUtc = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+        var before = resolver.Of(null, nowUtc, Kiritimati);
+        var today = resolver.Of(null, nowUtc, BuenosAires);
+        AssistantDailyQuotaUsageRow[] rows = [new(before.Day, 3, 0, before.ResetAtUtc)];
+
+        // A la medianoche de Buenos Aires empieza la misma fecha que ya se gastó en Kiritimati: el lugar vuelve un día después.
+        var reopens = resolver.Of(null, today.ResetAtUtc, BuenosAires).ResetAtUtc;
+        Assert.Equal(new AssistantQuotaTally(3, 0, reopens), resolver.Tally(today, rows, 3, nowUtc));
+        // Tampoco si se pregunta entre el fin de esa fecha allá y su comienzo acá.
+        var far = resolver.Of(null, before.ResetAtUtc, "Etc/GMT+12");
+        Assert.Equal(before.Day.AddDays(-1), far.Day);
+        Assert.Equal(new AssistantQuotaTally(0, 0, far.ResetAtUtc), resolver.Tally(far, rows, 3, before.ResetAtUtc));
+    }
+
+    [Fact]
+    public void A_row_that_only_the_previous_version_wrote_counts_on_its_own_date_and_on_no_other()
+    {
+        var resolver = Resolver(null);
+        var nowUtc = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+        var today = resolver.Of(null, nowUtc, BuenosAires);
+        Assert.Equal(new AssistantQuotaTally(3, 0, today.ResetAtUtc), resolver.Tally(today, [new(today.Day, 3, 0, null)], 3, nowUtc));
+        Assert.Equal(new AssistantQuotaTally(0, 0, today.ResetAtUtc), resolver.Tally(today, [new(today.Day.AddDays(-1), 3, 0, null)], 3, nowUtc));
     }
 
     private static AssistantQuotaDayResolver Resolver(TenantSettingsRow? settings) =>

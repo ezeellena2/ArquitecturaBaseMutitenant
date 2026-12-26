@@ -1,5 +1,8 @@
+using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -10,6 +13,40 @@ public sealed partial class PlatformFormTemplatesTests
     private const string MissingReason = "Forms.Template.ReasonRequired";
     private const string Validation = "Validation.Failed";
     private const string Conflict = "General.ConcurrencyConflict";
+
+    /// <summary>Se frena al guardar: publicada, una clave que no sirve daría un error a cada organización que usa la plantilla.</summary>
+    [Fact]
+    public async Task A_system_folder_key_outside_its_format_is_refused_on_save()
+    {
+        using var client = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Forms.ManageTemplates], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        // El paquete se comprueba antes de buscar la plantilla: alcanza con una que no existe, y la biblioteca de las otras pruebas no cambia.
+        var path = $"{Templates}/{Guid.NewGuid()}/draft";
+
+        foreach (var key in new[] { new string('a', 65), "ARCA", "arca 2", "arca/2", "" })
+        {
+            using var refused = await SaveWithKeyAsync(key);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal("Forms.Template.Invalid", problem.GetProperty("code").GetString());
+            Assert.Equal("systemFolderKey", Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
+        }
+
+        foreach (var key in new[] { new string('a', 64), "arca", "arca.v1-2026", null })
+        {
+            using var accepted = await SaveWithKeyAsync(key);
+            Assert.Equal(MissingTemplate, (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        }
+
+        Task<HttpResponseMessage> SaveWithKeyAsync(string? key)
+        {
+            var draft = JsonSerializer.SerializeToNode(Draft([new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Observación", required = true }]))!;
+            draft["systemFolderKey"] = key;
+            return client.PutAsJsonAsync(path, new { categoryId = Guid.NewGuid(), version = 1, draft }, Ct);
+        }
+    }
 
     private static async Task RecordTemplateErrorsAsync(HttpClient client, ContractExampleRecorder examples, string path,
         Guid categoryId, uint initialVersion, Guid draftId, uint draftVersion)

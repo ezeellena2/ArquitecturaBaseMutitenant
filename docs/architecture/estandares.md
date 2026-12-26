@@ -1,4 +1,4 @@
-# Estándares transversales: qué está definido y qué falta
+# Lo que se hace de una sola forma
 
 > Inventario de todo lo que tiene **una sola forma de hacerse en todo el sistema**, back y front. Cada estándar definido tiene su ficha en `docs/rules/` y su verificación. Los propuestos esperan la decisión del usuario.
 

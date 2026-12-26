@@ -1,6 +1,6 @@
 # Notificaciones
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-26
 
 **Diseño de las listas del Centro de avisos.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con N0–N12. Abrir un aviso conserva el destino y los permisos vigentes, y separa la lectura, la resolución y la acción sobre el recurso.
 
@@ -71,7 +71,7 @@ Las 61 pantallas de escritorio y sus pares móviles tienen aprobación de diseñ
 - **La lista:** hasta `NotificationListResponse.Limit` avisos, del más nuevo al más viejo, cada uno con `id`, `kind`, `params`, `occurredAtUtc`, `link` y `read`, más `unread`. El front arma el texto con `kind` y `params`, en el idioma de quien mira.
 - **Una fuente rota no tumba a las demás:** las fuentes se leen de a una; si una falla o entrega un aviso fuera del contrato (un `id` vacío, de más de `TextLimits.NotificationId`, con barras; un instante no UTC; un `link` que no empieza con `/`), queda afuera y se registra en el log.
 - **Marcar leído** no lleva cuerpo y responde 204. Vuelve a armar la lista: un `id` que no está entre los visibles se ignora sin distinguirlo. Dos «leído» a la vez dejan una sola fila: el choque con el índice único (`UniqueKeys.NotificationRead`) se toma como éxito. Marcar leído manda además un aviso en vivo a la misma cuenta, para que sus otras pestañas se actualicen.
-- **Limpieza:** `NotificationReadCleanupJob` (`notifications.read-cleanup`, a los 25 minutos de cada hora) borra en tandas lo abierto hace más de `NotificationRead.RetentionDays` (90 días), hasta que no queda nada o se termina el presupuesto de `CleanupDrain`. La baja de la cuenta lo borra con `NotificationReadDeletionParticipant`.
+- **Limpieza:** `NotificationReadCleanupJob` (`notifications.read-cleanup`, todos los días a las 03:25 UTC) borra en tandas lo abierto hace más de `NotificationRead.RetentionDays` (90 días), hasta que no queda nada o se termina el presupuesto de `CleanupDrain`. La baja de la cuenta lo borra con `NotificationReadDeletionParticipant`.
 - **Un aviso puede volver a figurar sin leer:** pasados 90 días desde que se abrió, si su hecho sigue visible y no cambió, conserva el mismo `id` y ya no tiene marca. Le pasa a todas las fuentes menos `integrationCredentialExpiring`, que solo se muestra los 7 días previos al vencimiento. A `documentsToReview` y `documentsSuggestion` solo les pasa si la organización configuró plazos de más de 90 días para los documentos.
 
 ### Fuentes
@@ -98,7 +98,7 @@ Los módulos suman las suyas en su registro, sin que el núcleo los conozca: For
 | `: heartbeat` | cada 30 segundos con Redis sano; antes de cada uno se revalida la sesión (`LiveNoticeStreamAuthorizer`) |
 | `event: resync` con `{}` | cada 30 segundos mientras Redis no responde |
 
-- El servidor cierra el stream si la sesión, la membresía o la organización dejan de valer, y cuando Redis vuelve después de un corte: el cliente reconecta y relee lo activo. Cambiar de acceso u organización cierra la conexión anterior.
+- El servidor cierra el stream si la sesión, la membresía o la organización dejan de valer, y cuando Redis vuelve después de un corte: el cliente reconecta y relee lo activo. También lo cierra si la organización queda en mantenimiento o sin sus datos, o si la sesión es de antes de una mudanza (E10-H): la reconexión recibe el [503 con el motivo](contrato-http.md#la-organización-no-está-disponible). Cambiar de acceso u organización cierra la conexión anterior.
 
 ## Front
 

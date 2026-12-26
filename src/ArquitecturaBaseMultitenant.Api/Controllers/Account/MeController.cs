@@ -19,6 +19,7 @@ public sealed class MeController(IProfileService service) : ControllerBase
 {
     [HttpGet]
     [Access(Access.Consumer, Access.Business, Access.Platform)]
+    [IgnoresTenantAvailability("De acá sale el menú de perfiles: sin él no se puede pasar a otra organización ni a Personal.")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]

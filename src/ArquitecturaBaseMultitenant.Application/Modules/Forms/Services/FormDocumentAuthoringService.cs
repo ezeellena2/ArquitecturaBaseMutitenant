@@ -34,7 +34,8 @@ internal sealed class FormDocumentAuthoringService(IFormDocumentRepository docum
         OperationLog.RunAsync<IdempotentReplayResponse<FormDetailResponse>>(logger, clock, "CreateFormFromDocument", async () =>
         {
             if (request.ProposalId is not { } proposal || proposal == Guid.Empty) return FormProposalErrors.Invalid("proposalId");
-            if (request.TemplateId == Guid.Empty || request.TemplateId is null && (request.Name is not null || request.Prefix is not null))
+            if (request.TemplateId == Guid.Empty || request.TemplateId is null
+                && (request.Name is not null || request.Prefix is not null || request.FolderId is not null))
                 return FormProposalErrors.Invalid("templateId");
             try
             {

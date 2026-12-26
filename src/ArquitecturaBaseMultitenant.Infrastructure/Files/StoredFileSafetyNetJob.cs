@@ -11,12 +11,16 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
+/// <summary>
+/// Una vez por día revisa el diario del almacén y vuelve a pedir los borrados que nadie está haciendo. Los demás se reintentan solos
+/// por RabbitMQ durante un día. Corre después de las limpiezas que liberan archivos.
+/// </summary>
 internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreMaintenance journal, IFileStore files,
     TimeProvider clock, ILogger<StoredFileSafetyNetJob> logger) : IScheduledJob
 {
     public static string Id => "files.safety-net";
 
-    public static string Cron => "8 * * * *";
+    public static string Cron => "15 4 * * *";
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -26,7 +30,7 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         {
             ExceptionLog.Write(logger, "StoredFileJournalEnumerate", error);
         }
-        await RequeueReleasedAsync(nowUtc - StoredFileCleanupPolicy.ReleasedGrace, ct);
+        await RequeueReleasedAsync(ct);
     }
 
     private async Task ReconcileJournalAsync(DateTime cutoffUtc, CancellationToken ct)
@@ -67,24 +71,25 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         }
     }
 
-    private async Task RequeueReleasedAsync(DateTime cutoffUtc, CancellationToken ct)
+    /// <summary>Lo que falló, quedó en revisión, reservó una copia que no volvió o se perdió con la cola de RabbitMQ.</summary>
+    internal async Task RequeueReleasedAsync(CancellationToken ct, TimeSpan? budget = null)
     {
+        var cutoffUtc = clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.ReleasedGrace;
         var owners = await scopes.RunInScopeAsync(null, (services, token) => services
             .GetRequiredService<IStoredFileCleanupReader>()
             .FindReleasedFileOwnersAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);
 
-        if (owners.PlatformDue) await RunPlatformAsync(EnqueueScopeAsync, ct);
-        await scopes.RunAsync(owners.OrganizationIds, EnqueueScopeAsync, ct);
+        // Una página por turno y por dueño: después de una caída larga del almacén, uno con miles de archivos no deja sin turno a los demás.
+        List<CleanupLane> lanes = [.. owners.OrganizationIds.Select(id => scopes.Lane(id, RequeuePageAsync))];
+        if (owners.PlatformDue) lanes.Insert(0, token => scopes.RunInScopeAsync(null, RequeuePageAsync, token));
+        if (!await CleanupDrain.RunAsync(clock, lanes, ct, error => ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error), budget))
+            CleanupDrain.LogUnfinished(logger, Id);
 
-        async Task EnqueueScopeAsync(IServiceProvider services, CancellationToken token)
+        async Task<bool> RequeuePageAsync(IServiceProvider services, CancellationToken token)
         {
-            var cleanup = services.GetRequiredService<IStoredFileCleanupService>();
-            for (var page = 0; page < StoredFileCleanupPolicy.MaxPagesPerRun; page++)
-            {
-                var result = await cleanup.RequeueReleasedPageAsync(cutoffUtc, token);
-                if (result.IsFailure) throw new InvalidOperationException(result.Error.Code);
-                if (result.Value < StoredFileCleanupPolicy.BatchSize) return;
-            }
+            var requeued = await services.GetRequiredService<IStoredFileCleanupService>().RequeueReleasedPageAsync(cutoffUtc, token);
+            if (requeued.IsFailure) throw new InvalidOperationException(requeued.Error.Code);
+            return requeued.Value >= StoredFileCleanupPolicy.BatchSize;
         }
     }
 

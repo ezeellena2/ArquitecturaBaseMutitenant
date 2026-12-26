@@ -6,7 +6,7 @@
  *   node scripts/arneses/carril.mjs preparar <copia>     clona main en la copia, o la pone al día si ya existe
  *   node scripts/arneses/carril.mjs actualizar <copia>   trae a la copia lo último de main (solo avanza)
  *   node scripts/arneses/carril.mjs entregar <copia>     pone los commits de la copia encima de main, de a un carril por vez
- *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] "<comando>"
+ *   node scripts/arneses/carril.mjs fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] [--entera "<quién la pidió>"] "<comando>"
  *   node scripts/arneses/carril.mjs estado-fila         muestra turnos activos y pendientes
  *   node scripts/arneses/carril.mjs limpiar <prefijo>    borra las copias que empiezan así y ya entregaron todo
  *
@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, w
 import { availableParallelism } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { capacidad, conTurno, copiaDe, estadoFila, tipoDeComando, vivo } from './fila.mjs';
+import { capacidad, conTurno, copiaDe, estadoFila, tipoDeComando, vivo, esSuiteEntera } from './fila.mjs';
 
 const DISCO_MINIMO = 15 * 1024 ** 3;
 const CONFIG_QUE_SE_COPIA = /^(user\.name|user\.email|core\.autocrlf|core\.eol|core\.safecrlf|core\.longpaths|core\.hookspath)=/i;
@@ -248,6 +248,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
       // verificación de una etapa, que son de otro repo. Un -- adelante se ignora.
       const partes = [...resto];
       const opciones = { cwd, avisar: escribir };
+      let entera = false;
       while (partes[0]?.startsWith('--')) {
         const opcion = partes.shift();
         if (opcion === '--') break;
@@ -257,17 +258,21 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
           opciones.cwd = resolve(cwd, valor);
         } else if (opcion === '--prioridad' && ['alta', 'normal'].includes(valor)) opciones.alta = valor === 'alta';
         else if (opcion === '--tipo' && valor === 'visual') opciones.tipo = valor;
+        else if (opcion === '--entera' && valor?.trim()) entera = true;
         else if (opcion === '--espera-ms' && /^[1-9]\d*$/.test(valor) && Number.isSafeInteger(Number(valor))) opciones.esperaMaxima = Number(valor);
         else throw new ErrorDeCarril(1, 'Opción de fila inválida: '+opcion);
       }
       if (!partes.length) throw new ErrorDeCarril(1, 'Falta el comando de la fila.');
+      if (!entera && esSuiteEntera(partes.join(' '))) {
+        throw new ErrorDeCarril(1, 'La suite entera no corre en la PC: la toma una hora y frena a los demás. Probá lo tocado con node scripts/tocado.mjs o con --filter-class. Todo entero corre en GitHub, de noche o con gh workflow run ci.yml --ref <tu rama>. Si el usuario la pidió acá, sumá --entera "<quién la pidió>".');
+      }
       return await enFila(main, partes.join(' '), opciones);
     } else if (orden === 'limpiar' && resto[0]) {
       const r = limpiar(main, resto[0], { forzar: resto.includes('--forzar') });
       escribir(`Borradas: ${r.borradas.join(', ') || 'ninguna'}.${r.quedan.length ? `\nQuedan:\n${r.quedan.join('\n')}` : ''}`);
       return r.quedan.length ? 2 : 0;
     } else {
-      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] "<comando>" · estado-fila · limpiar <prefijo> [--forzar]');
+      escribir('Uso: carril.mjs preparar|actualizar|entregar <copia> · fila [--dir <carpeta>] [--prioridad alta] [--espera-ms N] [--tipo visual] [--entera "<quién la pidió>"] "<comando>" · estado-fila · limpiar <prefijo> [--forzar]');
       return 1;
     }
     return 0;

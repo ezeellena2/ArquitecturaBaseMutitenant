@@ -59,7 +59,11 @@ public sealed record FormPdfDesignResponse(FormPdfDesign Design, int Revision, F
 
 public enum FormApprovalDecision { Approve, Reject }
 
-public sealed record PendingFormApprovalsResponse(Guid Id, string Name, int Pending);
+public sealed record PendingFormApprovalsResponse(Guid Id, string Name, int Pending)
+{
+    public IReadOnlyList<FormFolderBadge> Folders { get; init; } = [];
+    public int FolderCount { get; init; }
+}
 
 public sealed record FormApprovalItemResponse(Guid TaskId, Guid RecordId, string DisplayNumber, DateTime SubmittedAtUtc,
     string RoleName, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] FormApprovalRespondentResponse? Respondent);

@@ -143,7 +143,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         if (data.IsFailure)
             return data.Error.Type is ErrorType.Validation or ErrorType.NotFound
                 && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
-                ? Execution(new AssistantToolRejectionData(data.Error.Code))
+                ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
         return Execution(data.Value);
     }

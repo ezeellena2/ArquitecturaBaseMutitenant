@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
@@ -15,7 +16,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// (<c>Permissions.&lt;M&gt;</c> o <c>PlatformPermissions.&lt;M&gt;</c>, que la receta saca del catálogo), o un tipo que declara un
 /// archivo de <c>tests</c> o de <c>tools</c> de esos (que la guía suele borrar), rompe el build: la guía lo tiene que nombrar. También
 /// nombra cada miembro del catálogo que lista el grupo, cada ítem de un <c>.csproj</c> con la ruta literal de un archivo de esas
-/// carpetas y cada ficha que nombra uno de sus tests o archivos, que controla <c>HarnessTests</c>. Los módulos salen de
+/// carpetas, cada ficha que nombra uno de sus tests o archivos, que controla <c>HarnessTests</c>, y cada artículo de ayuda del módulo,
+/// que vive en las carpetas del Asistente. Los módulos salen de
 /// <see cref="InstalledModules"/>, y los usos, de los tokens de Roslyn: un comentario o un texto no cuentan.
 /// </summary>
 public sealed class ModuleRemovalGuideTests
@@ -122,6 +124,20 @@ public sealed class ModuleRemovalGuideTests
             .ToList();
 
         Assert.True(issues.Count == 0, "Una ficha nombra un test o un archivo del módulo y su guía de retiro no la nombra:"
+            + Environment.NewLine + string.Join(Environment.NewLine, issues));
+    }
+
+    // El Asistente queda afuera: se lleva el árbol de artículos entero, y sin él no hay manifiesto.
+    [Fact]
+    public void Help_articles_of_a_module_are_named_in_its_removal_guide()
+    {
+        var manifest = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Infrastructure", "Modules", "Assistant", "Help",
+            "Articles", "index.json");
+        var issues = !File.Exists(manifest) ? [] : GuidedModules(InstalledModules.Names.Where(module => module != "Assistant"))
+            .SelectMany(entry => UnnamedHelpTopics(File.ReadAllText(manifest), entry.Module, entry.Text).Select(topic => $"{entry.Guide}: {topic}"))
+            .ToList();
+
+        Assert.True(issues.Count == 0, "Un artículo de ayuda es del módulo y su guía de retiro no lo nombra:"
             + Environment.NewLine + string.Join(Environment.NewLine, issues));
     }
 
@@ -310,6 +326,23 @@ public sealed class ModuleRemovalGuideTests
                 "Ajustá `docs/rules/concurrencia.md` y `docs/operations/configuracion.md`."));
     }
 
+    [Fact]
+    public void Detector_flags_each_help_topic_of_the_module_unless_its_guide_names_it_or_its_prefix()
+    {
+        const string manifest = """
+            [
+              { "topicKey": "billing.invoices", "module": "billing" },
+              { "topicKey": "platform.rates", "module": "billing" },
+              { "topicKey": "platform.modules", "module": null },
+              { "topicKey": "other.home", "module": "other" }
+            ]
+            """;
+
+        Assert.Equal(["billing.invoices", "platform.rates"], UnnamedHelpTopics(manifest, "Billing", "Borrá los artículos del módulo."));
+        Assert.Equal(["platform.rates"], UnnamedHelpTopics(manifest, "Billing", "Sacá las entradas `billing.*`."));
+        Assert.Empty(UnnamedHelpTopics(manifest, "Billing", "Sacá las entradas `billing.*` y `platform.rates`."));
+    }
+
     private static List<string> GuideIssues(IEnumerable<string> modules, Dictionary<string, string> guides,
         HashSet<string> pending, Func<string, bool> exists)
     {
@@ -402,6 +435,18 @@ public sealed class ModuleRemovalGuideTests
         BaseTypeDeclarationSyntax type => type.Identifier.ValueText,
         _ => member.Kind().ToString(),
     };
+
+    // La guía nombra cada tema del manifiesto o todos los de un prefijo (`forms.*`).
+    private static List<string> UnnamedHelpTopics(string manifest, string module, string guide)
+    {
+        using var articles = JsonDocument.Parse(manifest);
+        return articles.RootElement.EnumerateArray()
+            .Where(article => string.Equals(article.GetProperty("module").GetString(), module, StringComparison.OrdinalIgnoreCase))
+            .Select(article => article.GetProperty("topicKey").GetString()!)
+            .Where(topic => !guide.Contains($"`{topic}`", StringComparison.Ordinal) && !guide.Contains($"`{topic.Split('.')[0]}.*`", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
 
     // Las fichas nombran tests y archivos que se van con el módulo (los suyos, los del front en src/modules/<m> y los enlaces a sus
     // carpetas) donde HarnessTests los busca: la guía nombra cada ficha, por su ruta, para ajustarla en la copia.

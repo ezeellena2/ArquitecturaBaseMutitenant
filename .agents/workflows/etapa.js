@@ -712,7 +712,7 @@ function pTests(C) {
 
 1. Armá dos copias hermanas de HEAD en ${copias}/, con el nombre exacto de cada repo, porque contracts:check y los detectores buscan el otro repo al lado: git clone --local . ${copias}/ArquitecturaBaseMutitenant y git clone --local ${FRONT} ${copias}/ArquitecturaBaseMutitenantFront, cada una con git -C <copia> checkout --detach <el HEAD de su repo>. Sin worktrees ni ramas. En el front de la copia, npm ci.
 2. Corré cada paso entero, de a uno y en segundo plano, con la salida en un archivo de .local/:
-   - en el back de la copia, node scripts/arneses/carril.mjs fila "dotnet build ArquitecturaBaseMultitenant.slnx" (0 errores y 0 advertencias) y después node scripts/arneses/carril.mjs fila "dotnet test --no-build" (con Docker): fila espera su turno en la fila pesada de main;
+   - en el back de la copia, node scripts/arneses/carril.mjs fila "dotnet build ArquitecturaBaseMultitenant.slnx" (0 errores y 0 advertencias) y después node scripts/arneses/carril.mjs fila --entera "cierre de la etapa" "dotnet test --no-build" (con Docker): fila espera su turno en la fila pesada de main;
    - en el front de la copia, npm run build, npm run lint, npm test (solo, sin la suite del back a la vez: con las dos, los tests con axe pasan los 5 s) y npm run contracts:check;
    - en el back de la copia, node scripts/arneses/arnes.mjs realinear-docs --detectar, estado-docs --detectar y ${C.PLANES.map((p) => `conformidad --detectar --plan ${p}`).join(' y ')}.
 3. Leé solo los resúmenes y, de lo que falla, sus líneas. Un test que se pasó de tiempo se corre una vez más, solo: si así pasa, era la carga de la PC y no cuenta.

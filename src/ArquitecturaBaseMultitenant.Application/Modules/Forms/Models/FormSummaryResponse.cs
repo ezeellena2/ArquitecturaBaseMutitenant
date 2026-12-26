@@ -21,6 +21,9 @@ public sealed record FormSummaryResponse(Guid Id, string Name, string Prefix, Fo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Pending { get; init; }
 
+    public IReadOnlyList<FormFolderBadge> Folders { get; init; } = [];
+    public int FolderCount { get; init; }
+
     public override string ToString() => nameof(FormSummaryResponse);
 }
 
@@ -43,6 +46,9 @@ public sealed record FormOverviewResponse(Guid Id, string Name, string Prefix, i
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Pending { get; init; }
+
+    public IReadOnlyList<FormFolderBadge> Folders { get; init; } = [];
+    public int FolderCount { get; init; }
 
     public override string ToString() => nameof(FormOverviewResponse);
 }
