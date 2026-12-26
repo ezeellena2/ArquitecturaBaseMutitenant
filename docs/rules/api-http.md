@@ -13,7 +13,7 @@
    - se devuelve un modelo de Application (`*Response`) o, si lleva value objects o es de protocolo, un `*HttpResponse` de `Api/Contracts`; nunca una entidad ni un tipo de Infrastructure.
 6. **Atributos:** el acceso y el permiso ([multitenancy](multitenancy.md), [permisos](permisos.md)), `[Idempotent]` en un `POST` que crea o envía ([idempotencia](idempotencia.md)), `[FeatureGate]` en un módulo ([modulos-habilitados](modulos-habilitados.md)), `[ProducesResponseType<T>(status)]` y `[ProducesProblem(status)]` para cada error extra.
 7. **Rutas.** Nombrá el recurso en inglés, en plural y en kebab-case, sin versión. Conservá las rutas publicadas, como `api/roles`. Para recursos de organización usá `api/organization/<recurso>` y para Plataforma `api/platform/...`. El acceso lo declara `[Access]`.
-8. **Después de cambiar un contrato:** el build regenera `docs/contracts/openapi.json`; se avisa al front (`npm run contracts`). Si solo cambia el nombre de una clase ya publicada, `[HttpContractSchemaName]` conserva su nombre en OpenAPI.
+8. **Después de cambiar un contrato:** el build regenera `docs/contracts/openapi.json`; se avisa al front (`npm run contracts`). Si solo cambia el nombre de una clase ya publicada, `[HttpContractSchemaName]` conserva su nombre en OpenAPI. Cada error documentado muestra su texto en español y en inglés, nunca su código.
 
 ### Protocolo, antiforgery y encabezados
 - **Protocolo OpenIddict:** `ConnectController` expone `/connect/*` con `[AllowAnonymous]`, `[OwnProtocol]` y `[ApiExplorerSettings(IgnoreApi = true)]`; sus rutas están en `ExplicitRouteInventoryTests`.
@@ -50,7 +50,7 @@
 - `SensitiveToStringLoggingTests` (E1): ningún contrato con datos sensibles los muestra al loguearse.
 - `RequestBodyLimitTests` (E0, KAN-685): el tope por defecto puesto en Kestrel, el 413 al pasarlo y un tope propio en toda ruta que recibe archivos.
 - `SecurityHeadersTests` (E9) y `BrowserSecurityTests` (E9): los encabezados en toda respuesta y las cookies seguras.
-- `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo.
+- `FormsContractExamplesCoverageTests` (E12): un ejemplo real por cada respuesta y cada error de negocio del módulo. `OpenApiErrorTextsTests` (E18): ningún error publicado muestra su código en lugar del texto.
 
 ## Detalle
 [backend.md §5](../architecture/backend-capas.md#controller) · [backend.md §19](../architecture/backend-hosting.md#19-front-y-hosting) · [errores técnicos del contrato](../features/contrato-http.md)

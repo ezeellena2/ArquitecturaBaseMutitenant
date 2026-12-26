@@ -181,7 +181,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppUnansweredTopicMcpW
 src/ArquitecturaBaseMultitenant.Api/Notifications/LiveNoticeStreamAuthorizer.cs
 src/ArquitecturaBaseMultitenant.Api/Notifications/LiveNoticeViewer.cs
 src/ArquitecturaBaseMultitenant.Api/OpenApi/HttpContractDocumentation.cs
-src/ArquitecturaBaseMultitenant.AppHost/LocalResources.cs
 src/ArquitecturaBaseMultitenant.Application/Common/Conversations/ConversationAgentFormAudiencePolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Common/Quotas/WindowQuotaCounter.cs
 src/ArquitecturaBaseMultitenant.Application/Configuration/Invitations/InvitationOptions.cs
