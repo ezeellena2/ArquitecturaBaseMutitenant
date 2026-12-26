@@ -13,10 +13,10 @@ E1 a E4 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
 |---|---|---|---|---|---|---|---|---|
 | Preguntar parado en una pantalla (`POST …/messages` con `context`) | quien usa el Asistente, con el permiso de esa pantalla | ícono, E1 | E1 | no hay pantalla: se nombra el registro, E2 | no (c) | E1 | manda el identificador, hoy | `AssistantContextTests` |
-| Saber cómo se hace algo | quien puede ver esa pantalla | manual, hoy | hoy; por palabras, E1 | E2 | no (c) | hoy | con Carpetas | `HelpArticleCatalogTests` |
+| Saber cómo se hace algo | quien puede ver esa pantalla | manual, hoy | hoy; por palabras, E1 | E2 | no (c) | hoy | con Carpetas | `HelpArticleCatalogTests`, nueva |
 | «Qué podés pedirme» (`GET …/capabilities`) | cada persona, lo suyo; todo, `assistant.configure` o `platform.assistant.read` | E1 | E1 | cuenta ejemplos y manda el enlace, E2 | no (c) | E1 | `tools/list`, hoy | `AssistantCapabilitiesEndpointTests` |
 | «Conectar por MCP» (`GET …/integrations/tools`) | `integrations.manage` | E1 | explica los pasos, E1 | explica los pasos, E2 | no (c) | no (d) | no (f) | `IntegrationToolsEndpointTests` |
-| Aceptar el aviso del Asistente | la propia persona | hoy | hoy | con botón, E2 | no aplica | hoy | no (a) | `AssistantNoticeEndpointTests` |
+| Aceptar el aviso del Asistente | la propia persona | hoy | hoy | con botón, E2 | no aplica | hoy | no (a) | `AssistantNoticeTests` |
 | Confirmar un cambio simple con un botón | el permiso de la acción | la de siempre | E3 | E3 | no (c) | no (g) | guarda directo, hoy | `AssistantProposalSaveTests` |
 | Preparar un cambio delicado | el permiso de la acción | la de siempre | abre la pantalla completa, E3 | manda el enlace, E3 | no (c) | E4 | guarda directo, hoy | `AssistantActionDeclarationTests` |
 | Reporte `organizations@1` | `platform.tenants.read` | E4, en el chat | E4 | no (e) | no (c) | E4 | no (e) | `PlatformReportEndpointTests` |
@@ -37,9 +37,11 @@ E1 a E4 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | Lo personal: `my_account`, `my_organizations`, `my_interactions` | la propia persona, en Personal | hoy | hoy | no (b) | no (c) | no (d) | no (a) | `CapabilityDeclarationTests` |
 | Plataforma: las seis `platform_…` | el permiso individual de cada una | hoy | — | no (e) | no (c) | hoy | no (e) | ídem |
 | Crear un formulario o un catálogo conversando | `forms.manage` o `formcatalogs.manage` | hoy | hoy | hoy | no (c) | no (d) | no (i) | las de hoy |
-| 5 acciones con botón: `users.invite`, `catalogoptions.edit`, `forms.settings.edit` (1 y 2), `assistants.create` | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | guarda directo, hoy | `ActionSaveInvokerTests` |
+| 2 acciones con botón que MCP completa solo: `users.invite`, `assistants.create` | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | guarda directo, hoy | `ActionSaveInvokerTests` |
+| 3 acciones con botón que a MCP le falta el dato: `catalogoptions.edit`, `forms.settings.edit` (1 y 2) | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | guarda directo; [solo, desde E1](spec.md#lo-que-le-falta-a-mcp-para-guardar) | ídem |
 | 4 acciones con botón: `formpersondata.create`, `.edit`, `.values.edit` y `formdocuments.reopen` | el de su ruta | hoy | E3 | E3 | no (c) | no (d) | no (i) | ídem |
-| 12 acciones con pantalla que MCP guarda | el de su ruta | hoy | E3 | enlace, E3 | no (c) | no (d) | guarda directo, hoy | ídem |
+| 5 acciones con pantalla que MCP completa solo: `users.edit`, `users.remove`, `roles.create`, `.edit`, `.remove` | el de su ruta | hoy | E3 | enlace, E3 | no (c) | no (d) | guarda directo, hoy | ídem |
+| 7 acciones con pantalla que a MCP le falta el dato: `formcatalogs.discard`, `missingforms.dismiss`, `unansweredtopics.dismiss`, `assistant.agent.edit`, `assistants.remove`, `whatsappteams.assistant.edit`, `whatsappattention.edit` | el de su ruta | hoy | E3 | enlace, E3 | no (c) | no (d) | guarda directo; [solo, desde E1](spec.md#lo-que-le-falta-a-mcp-para-guardar) | ídem |
 | 5 acciones con pantalla que MCP no guarda: `forms.deactivate`, `forms.remove`, `formrecords.void`, `formdocuments.record`, `.discard` | el de su ruta | hoy | E3 | enlace, E3 | no (c) | no (d) | no (i) | ídem |
 
 Las rutas que todavía no tienen lectura ni acción están en la lista de partida del [control automático](spec.md#el-control-automático), con su motivo. Cada desarrollo cierra las suyas.

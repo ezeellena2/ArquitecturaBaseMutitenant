@@ -58,7 +58,7 @@ Se agregan a `ReadCapability` tres datos **obligatorios**: sin ellos no compila.
   | `….Without(canal, "motivo")` | saca un canal y dice por qué | | |
 
   Es de la persona todo lo que cambia según quién mira: mis avisos, mis pedidos, mis pendientes por aprobar. Una credencial no es una persona, así que esas nunca se publican por MCP. Una clave `my_…` con otro valor rompe el build.
-- **`Routes`: las rutas `GET` que muestran lo mismo.** Con esto una prueba sabe qué pantallas ya contesta la IA y cuáles no.
+- **`Routes`: las rutas `GET` que muestran lo mismo.** Con esto una prueba sabe qué pantallas ya contesta la IA, cuáles no y si una acción tiene de dónde sacar lo que cambia.
 - **`Screen`: la pantalla donde se ve.** Arma el enlace «Ver…» de la respuesta y el grupo en «Qué podés pedirme». El modelo no escribe direcciones. Si no hay pantalla, va `null` escrito.
 
 La lectura llama al mismo `I<X>Service` que el controller. No autoriza, no lee EF y no recibe organización ni usuario como parámetro: eso lo hace `CapabilityInvoker`, antes y después. Si pide una empresa, el parámetro se llama `companyId`.
@@ -115,6 +115,8 @@ Sigue la [receta de siempre](../../../../features/reportes.md#cómo-sumar-un-dat
 
 La fuente puede **subir** una propuesta a pantalla al resolverla (`NeedsScreen = true` en `AssistantActionResolution`). Ejemplo: invitar a Ana como Vendedora se confirma con un botón; invitarla con un rol que administra usuarios abre la pantalla. Nunca al revés.
 
+**Si edita o quita, tiene que haber una lectura que dé el `id` y la `version`** del registro: la de la ruta que la acción ya nombra en `Target`. Sin eso, un sistema externo por MCP no puede completarla. Hoy les pasa a diez de las 17. La prueba cruza `Target` con las `Routes` de las lecturas.
+
 **Textos de una acción con botón,** además de los de hoy (`Name`, `Description` y `Field.<campo>`):
 
 | Clave | Ejemplo | Regla |
@@ -163,7 +165,7 @@ internal sealed class RoleScreenSource : IAssistantScreenSource
 - `HelpTopics` son los artículos que explican esa pantalla.
 - Textos: `Screen.<clave>.Name` y hasta tres preguntas sugeridas, `Screen.<clave>.Ask.1` a `.3` («¿Quiénes tienen este rol?»). Son fijas y no gastan.
 
-**En el front no se escribe nada.** El marco compara la dirección con el contrato generado `assistant-screens.json`: `/org/roles/{id}` da la pantalla y el registro, y el nombre que se ve («Roles · Vendedores») sale de la miga. Con dos identificadores, `{id}` es el registro y `{parentId}`, de quién es. El nombre **no se manda**.
+**En el front no se escribe nada.** El marco compara la dirección con el contrato generado `assistant-screens.json`: `/org/roles/{id}` da la pantalla y el registro, y el nombre que se ve («Roles · Vendedores») sale de la miga. Con dos identificadores, `{id}` es el registro y `{parentId}`, de quién es. También puede ir en un parámetro: `/org/formularios/documentos?documento={id}`. El nombre **no se manda**.
 
 Solo si el registro no está en la dirección, porque se eligió en un panel o en una pestaña, la página lo dice:
 

@@ -74,7 +74,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 En las pantallas con claves (credenciales, métodos de ingreso, configuración de la IA) va sin registro: explica, y ninguna lectura devuelve un secreto. Con un diálogo abierto, el ícono queda atrás.
 
-**Fichas que ya se pueden releer:** rol, formulario y respuesta. Para que ande en las demás se suman lecturas por identificador: `org_user@1`, `org_company@1`, `platform_organization@1` y `platform_account@1`. Donde falte la lectura, el ícono sabe la pantalla y no el registro. Difusiones, números, equipos y plantillas de WhatsApp no tienen ninguna lectura: van en una tarea propia, después del trabajo 12.
+**Fichas que ya se pueden releer:** rol, formulario y respuesta. Para que ande en las demás se suman lecturas por identificador: `org_user@1`, `org_company@1`, `platform_organization@1` y `platform_account@1`. Con las que le [faltan a MCP para guardar](#lo-que-le-falta-a-mcp-para-guardar) entran también catálogos, asistentes y equipos de WhatsApp. Donde falte la lectura, el ícono sabe la pantalla y no el registro. Difusiones, números y plantillas no tienen ninguna: van en una tarea propia, después del trabajo 12.
 
 ## «Qué podés pedirme»
 
@@ -96,6 +96,22 @@ En Configuración › Integraciones, con `integrations.manage`:
 
 El secreto no aparece nunca ahí: se muestra una vez al crear o rotar, como ahora.
 
+### Lo que le falta a MCP para guardar
+
+De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman siete lecturas, con el permiso de su pantalla y para todos los canales:
+
+| Lectura | Le sirve a |
+|---|---|
+| `org_form_settings@1` | `forms.settings.edit` 1 y 2. El identificador es el de la organización: lo da ella |
+| `org_form_catalog@1`, con sus opciones | `catalogoptions.edit` y `formcatalogs.discard` |
+| `org_form_missing_topics@1` | `missingforms.dismiss` |
+| `org_whatsapp_assistants@1` | `assistant.agent.edit` y `assistants.remove` |
+| `org_whatsapp_teams@1` | `whatsappteams.assistant.edit` |
+| `org_whatsapp_attention@1` | `whatsappattention.edit` |
+| `org_whatsapp_unanswered_topics@1` | `unansweredtopics.dismiss` |
+
+De paso, el Asistente contesta «¿qué preguntas quedaron sin respuesta?» o «¿cuánto puede pesar un archivo?».
+
 ## Plataforma
 
 - **Consultas:** las seis de hoy, la ayuda y las que traiga cada panel. Mismo catálogo, con el permiso individual del operador.
@@ -111,9 +127,10 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 1. **No compila** una lectura, un reporte o una acción sin sus canales. Una acción, tampoco sin cómo se confirma.
 2. **`CapabilityDeclarationTests`:** lo personal no declara MCP; una lectura pide al menos los permisos de las rutas que copia; los nombres llevan su prefijo; cada pantalla declarada tiene ayuda, y cada texto está en es y en.
 3. **`CapabilityCoverageTests`, también lecturas y Plataforma:** cada ruta nueva está en el catálogo o en el archivo de exclusiones del área con su motivo. Lo que falta hoy queda en una lista de partida que solo baja.
-4. **Una función inventada** en el proyecto de pruebas aparece en los canales que declara, desaparece al apagar su módulo y nunca exige tocar el motor. Con una personal, `tools/list` no la muestra y `tools/call` la rechaza.
-5. **La batería de preguntas:** cada área carga las suyas y se hacen por los tres canales con el modelo simulado, y otra vez sin el permiso.
-6. **En el front,** una ruta privada que no es de ninguna pantalla declarada falla, salvo la lista de arriba. Las páginas no se editan: la pantalla y el registro salen de la dirección.
+4. **Una acción que edita o quita** tiene una lectura, por sus mismos canales, que devuelve el `id` y la `version` de lo que cambia.
+5. **Una función inventada** en el proyecto de pruebas aparece en los canales que declara, desaparece al apagar su módulo y nunca exige tocar el motor. Con una personal, `tools/list` no la muestra y `tools/call` la rechaza.
+6. **La batería de preguntas:** cada área carga las suyas y se hacen por los tres canales con el modelo simulado, y otra vez sin el permiso.
+7. **En el front,** una ruta privada que no es de ninguna pantalla declarada falla, salvo la lista de arriba. Las páginas no se editan: la pantalla y el registro salen de la dirección.
 
 ## Pantallas ✓
 
@@ -230,7 +247,7 @@ Cada fila de esta tabla termina en verde o con su exclusión escrita.
 | Ícono en cada pantalla | E1 | E3 |
 | WhatsApp de empleados | E2 | E3 |
 | WhatsApp de clientes | sin cambios: contesta lo público | sin cambios: el número no prueba quién es (P4) |
-| MCP externo | sin cambios; lo personal queda afuera | sin cambios: guarda directo |
+| MCP externo | sin cambios; lo personal queda afuera | E1: las diez que hoy piden un dato que no se ve. Guarda directo, como ahora |
 | Operador de Plataforma | E1 consultas, E4 reportes | E4, con pantalla y segundo factor |
 
 Pruebas propias: las [diez preguntas](spec-parte-canales.md#diez-preguntas) en los tres canales y sin el permiso; dos organizaciones y dos empresas; permiso quitado entre preguntar y contestar; módulo apagado; Asistente retirado, sin ícono ni errores; dos copias con versiones distintas; y cero consultas periódicas nuevas. Al cerrar cada entrega se actualizan las fichas de Asistente, MCP y WhatsApp, la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md) y la de acciones, el manual con su «Para probar» y las guías para quitar el Asistente y WhatsApp.
