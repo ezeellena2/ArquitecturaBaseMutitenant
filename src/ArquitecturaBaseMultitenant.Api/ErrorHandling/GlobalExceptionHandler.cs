@@ -63,7 +63,7 @@ internal sealed partial class GlobalExceptionHandler(
                 ExceptionLog.Write(logger, nameof(GlobalExceptionHandler), exception);
             }
             // Una conexión cortada o una falla pasajera de la base: no es un bug y reintentar en un rato sirve (KAN-729).
-            problem = IsTransientDatabaseFailure(exception)
+            problem = DatabaseFailure.IsTransient(exception)
                 ? ProblemDetailsMapper.Create(ErrorType.ServiceUnavailable, ApiErrorCodes.ServiceUnavailable,
                     ErrorTexts.Get(ApiErrorCodes.ServiceUnavailable))
                 : ProblemDetailsMapper.Create(ErrorType.Failure, ApiErrorCodes.Unexpected, ErrorTexts.Get(ApiErrorCodes.Unexpected));
@@ -92,17 +92,6 @@ internal sealed partial class GlobalExceptionHandler(
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current is DbException { SqlState: QueryCanceledSqlState }) return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>El proveedor de la base marca como pasajeras las fallas de red y de conexión, que EF envuelve.</summary>
-    private static bool IsTransientDatabaseFailure(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (current is DbException { IsTransient: true }) return true;
         }
 
         return false;

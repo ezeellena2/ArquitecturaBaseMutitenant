@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
+using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -20,7 +21,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using OpenIddict.EntityFrameworkCore.Models;
 
@@ -62,7 +62,7 @@ public sealed class AccountDeletionProcessingTests
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
 
         await using var check = factory.Services.CreateAsyncScope();
         var checkedServices = check.ServiceProvider;
@@ -112,8 +112,7 @@ public sealed class AccountDeletionProcessingTests
         var failure = new FailOnceAfterTenant();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
+            DueDeletions.UseClock(services, clock);
             services.AddSingleton<IAccountDeletionParticipant>(failure);
         }));
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions
@@ -137,14 +136,18 @@ public sealed class AccountDeletionProcessingTests
         clock.Advance(TimeSpan.FromDays(31));
         await using (var scope = host.Services.CreateAsyncScope())
         {
-            var first = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(Ct);
-            Assert.Equal(account.UserId, first.Value!.UserId);
+            var first = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimAsync(account.UserId, Ct);
+            Assert.Equal(account.UserId, first.Value?.UserId);
         }
         await using (var scope = host.Services.CreateAsyncScope())
-            Assert.Null((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(Ct)).Value);
+        {
+            // La tiene otra copia.
+            var taken = await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimAsync(account.UserId, Ct);
+            Assert.Null(taken.Value);
+        }
+
         clock.Advance(TimeSpan.FromMinutes(16));
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services);
-        await worker.RunAsync(Ct);
+        await DueDeletions.RunAsync(host.Services, Ct);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -153,9 +156,9 @@ public sealed class AccountDeletionProcessingTests
             Assert.Equal(TenantStatus.Closed, (await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == personalId, Ct)).Status);
             Assert.True(await db.LoginMethods.AnyAsync(row => row.UserId == account.UserId, Ct));
         }
-        clock.Advance(TimeSpan.FromMinutes(16));
-        await worker.RunAsync(Ct);
-        await worker.RunAsync(Ct);
+        clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
+        await DueDeletions.RunAsync(host.Services, Ct);
+        await DueDeletions.RunAsync(host.Services, Ct);
         await using var checkedScope = host.Services.CreateAsyncScope();
         var checkedDb = checkedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var deleted = await checkedDb.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == account.UserId, Ct);
@@ -201,7 +204,7 @@ public sealed class AccountDeletionProcessingTests
         var personal = await PersonalSpaceAsync(host.Services, account.UserId);
         await RequestExpiredDeletionAsync(host.Services, account.UserId, clock.GetUtcNow().UtcDateTime);
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(host.Services, Ct);
 
         Assert.Equal([membership, personal, null], steps.Entered);
         await using var check = host.Services.CreateAsyncScope();
@@ -227,17 +230,17 @@ public sealed class AccountDeletionProcessingTests
         var membership = await OrganizationJourney.StageAsync(factory, account, "Baja que avanza", Ct);
         await RequestExpiredDeletionAsync(host.Services, account.UserId, clock.GetUtcNow().UtcDateTime);
 
-        var first = await ClaimAsync(host.Services);
+        var first = await ClaimAsync(host.Services, account.UserId);
         clock.Advance(TimeSpan.FromMinutes(10));
         Assert.True((await ProcessAsync(first!)).IsSuccess);
         clock.Advance(TimeSpan.FromMinutes(6));
         // Ya pasó el plazo del reclamo, no el de la reserva renovada.
-        Assert.Null(await ClaimAsync(host.Services));
+        Assert.Null(await ClaimAsync(host.Services, account.UserId));
 
         clock.Advance(TimeSpan.FromMinutes(10));
         Assert.Equal(AccountDeletionErrors.LeaseInvalid, (await PlanAsync(first!)).Error);
         Assert.Equal(AccountDeletionErrors.LeaseInvalid, (await ProcessAsync(first!)).Error);
-        var second = await ClaimAsync(host.Services);
+        var second = await ClaimAsync(host.Services, account.UserId);
         Assert.Equal(account.UserId, second!.UserId);
         Assert.Equal(AccountDeletionErrors.LeaseInvalid, (await PlanAsync(first!)).Error);
         Assert.Equal(AccountDeletionErrors.LeaseInvalid, (await ProcessAsync(first!)).Error);
@@ -277,7 +280,7 @@ public sealed class AccountDeletionProcessingTests
         steps.Declared = [declared, await PersonalSpaceAsync(host.Services, owner.UserId)];
         await RequestExpiredDeletionAsync(host.Services, account.UserId, clock.GetUtcNow().UtcDateTime);
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(host.Services, Ct);
 
         Guid?[] expected = [.. new[] { left, inviting, declared }.Order().Select(id => (Guid?)id), personal, null];
         Assert.Equal(expected, steps.Entered);
@@ -331,7 +334,7 @@ public sealed class AccountDeletionProcessingTests
                 var result = await scope.ServiceProvider.GetRequiredService<InvitationIssuer>().IssueAsync(
                     new IssueInvitationRequest(account.Email, owner.UserId, InvitationChannel.Email), ct);
                 // Ya vio que la baja no empezó y todavía no escribió nada en la base.
-                claim = (await InScopeAsync(host.Services, service => service.ClaimNextAsync(ct))).Value;
+                claim = (await InScopeAsync(host.Services, service => service.ClaimAsync(account.UserId, ct))).Value;
                 return result;
             }, CommitPolicy.OnSuccess, Ct);
             Assert.Equal(account.UserId, claim?.UserId);
@@ -343,7 +346,7 @@ public sealed class AccountDeletionProcessingTests
             (await InScopeAsync(host.Services, service => service.PlanAsync(claim!, Ct))).Value;
     }
 
-    /// <summary>Una cuenta que falla queda tomada hasta que vence su reserva, y la que sigue se borra en la misma corrida.</summary>
+    /// <summary>Una cuenta que falla queda tomada hasta su próximo intento, y la que sigue se borra igual.</summary>
     [Fact]
     public async Task An_account_that_cannot_be_planned_does_not_stop_the_next_one()
     {
@@ -361,13 +364,13 @@ public sealed class AccountDeletionProcessingTests
         await RequestExpiredDeletionAsync(host.Services, broken.UserId, clock.GetUtcNow().UtcDateTime.AddDays(-1));
         await RequestExpiredDeletionAsync(host.Services, next.UserId, clock.GetUtcNow().UtcDateTime);
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(host.Services, Ct);
 
         Assert.Equal(1, steps.BrokenPlans);
         Assert.Equal((UserStatus.PendingDeletion, UserStatus.Deleted), (await StatusAsync(broken.UserId), await StatusAsync(next.UserId)));
         steps.BrokenUserId = null;
-        clock.Advance(TimeSpan.FromMinutes(16));
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services).RunAsync(Ct);
+        clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
+        await DueDeletions.RunAsync(host.Services, Ct);
         Assert.Equal(UserStatus.Deleted, await StatusAsync(broken.UserId));
 
         async Task<UserStatus> StatusAsync(Guid userId)
@@ -376,6 +379,49 @@ public sealed class AccountDeletionProcessingTests
             return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
                 .AsNoTracking().SingleAsync(row => row.Id == userId, Ct)).Status;
         }
+    }
+
+    /// <summary>
+    /// Una baja que falla siempre. Su aviso puede llegar repetido, y cada arranque y cada corte de RabbitMQ dejan otro: igual hay un solo
+    /// intento por hora, y los que sobran terminan sin dejar nada.
+    /// </summary>
+    [Fact]
+    public async Task A_deletion_that_keeps_failing_is_tried_once_an_hour_however_many_notices_arrive()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var steps = new SlowSteps(clock, TimeSpan.Zero);
+        await using var host = Host(factory, clock, steps);
+        using var client = Client(host);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        steps.BrokenUserId = account.UserId;
+        await RequestExpiredDeletionAsync(host.Services, account.UserId, clock.GetUtcNow().UtcDateTime);
+        var first = new ProcessAccountDeletion(AccountDeletionStage.Account, account.UserId, clock.GetUtcNow().UtcDateTime);
+
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => DeliverAsync(first)));
+        Assert.Equal(1, steps.BrokenPlans);
+        for (var hour = 1; hour <= 2; hour++)
+        {
+            // Dos arranques más, y vuelve a llegar todo lo que quedó guardado para esta hora.
+            for (var start = 0; start < 2; start++)
+                await ActivatorUtilities.CreateInstance<AccountDeletionSafetyNetParticipant>(host.Services).RunAsync(startedAtUtc: null, Ct);
+            var before = clock.GetUtcNow().UtcDateTime;
+            clock.Advance(AccountDeletionProcessor.FailureWait + TimeSpan.FromSeconds(1));
+            foreach (var notice in await NoticesAsync(before)) await DeliverAsync(notice);
+
+            Assert.Equal(1 + hour, steps.BrokenPlans);
+            // El aviso que cuida la reserva mientras corre y el del próximo intento.
+            Assert.Equal(2, (await NoticesAsync(clock.GetUtcNow().UtcDateTime)).Count);
+        }
+
+        async Task DeliverAsync(ProcessAccountDeletion notice) =>
+            Assert.True((await DueDeletions.ConsumeAsync(host.Services, notice, Ct)).IsSuccess);
+
+        async Task<IReadOnlyList<ProcessAccountDeletion>> NoticesAsync(DateTime afterUtc) =>
+            [.. (await ScheduledNotices.ListAsync<ProcessAccountDeletion>(factory, "identity.process-account-deletion",
+                notice => notice.SubjectId == account.UserId && notice.DueUtc > afterUtc, Ct)).Select(row => row.Message)];
     }
 
     private static async Task RemoveMemberAsync(IServiceProvider services, Guid tenantId, Guid memberId)
@@ -390,9 +436,9 @@ public sealed class AccountDeletionProcessingTests
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private static async Task<AccountDeletionWork?> ClaimAsync(IServiceProvider services)
+    private static async Task<AccountDeletionWork?> ClaimAsync(IServiceProvider services, Guid userId)
     {
-        var claimed = await InScopeAsync(services, service => service.ClaimNextAsync(Ct));
+        var claimed = await InScopeAsync(services, service => service.ClaimAsync(userId, Ct));
         Assert.True(claimed.IsSuccess);
         if (claimed.Value is not { } claim) return null;
         var planned = await InScopeAsync(services, service => service.PlanAsync(claim, Ct));
@@ -409,8 +455,7 @@ public sealed class AccountDeletionProcessingTests
     private static WebApplicationFactory<Program> Host(ApiFactory factory, FakeTimeProvider clock, IAccountDeletionParticipant participant) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
+            DueDeletions.UseClock(services, clock);
             services.AddSingleton(participant);
         }));
 

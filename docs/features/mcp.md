@@ -449,7 +449,7 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 ## Lo verifica
 
 - `IntegrationCredentialManagementTests`, `IntegrationCredentialIsolationTests` e `IntegrationRolePermissionTests` comprueban administración, rotación, aislamiento, permisos y escrituras.
-- `IntegrationCredentialExpiryJobTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
+- `IntegrationCredentialExpiryNoticeTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
 - `McpPausedOrganizationTests` comprueba que una organización en mantenimiento o sin sus datos no ejecuta ninguna herramienta, no entrega guías ni gasta la clave, y que lo demás responde igual.
 - `CapabilityCoverageTests` cruza las escrituras HTTP de Empresa con las del MCP. `McpDocumentationTests` cruza el catálogo público con los nombres documentados acá.
 - `McpFormFolderTests` organiza carpetas solo con lo que devuelven las herramientas, prueba qué queda sin cada permiso y qué ayuda recibe cada credencial. `McpHelpTests` comprueba que el servidor siga en pie sin los artículos.

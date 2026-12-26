@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Files;
 
+/// <summary>Declara cómo corre el borrado de archivos: su cola, su plazo, sus reintentos durante un día y qué pasa si se corta.</summary>
 internal sealed class StoredFileQueuedMessageContributor : IQueuedMessageContributor
 {
     public IEnumerable<QueuedMessageDefinition> Messages =>

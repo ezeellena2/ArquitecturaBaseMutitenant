@@ -16,8 +16,12 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>
+/// Las credenciales de una organización, desde su pantalla o desde Plataforma: verlas, crearlas, rotarlas, cambiarles el nombre o los roles y
+/// revocarlas. El secreto se muestra una sola vez.
+/// </summary>
 internal sealed class IntegrationCredentialService(IIntegrationCredentialReader reader, IntegrationCredentialScopeGuard scope,
-    IntegrationCredentialGuard roles, IntegrationCredentialWriter writer, IUserDisplayNameReader people,
+    IntegrationCredentialGuard roles, IntegrationCredentialWriter writer, IntegrationCredentialExpiryIssuer expiries, IUserDisplayNameReader people,
     ITenantContext tenantContext, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<IntegrationCredentialService> logger)
     : IIntegrationCredentialService
@@ -113,7 +117,13 @@ internal sealed class IntegrationCredentialService(IIntegrationCredentialReader 
             Result<SavedIntegrationCredential> saved;
             try
             {
-                saved = await unitOfWork.ExecuteInTransactionAsync(write, CommitPolicy.OnSuccess, ct);
+                saved = await unitOfWork.ExecuteInTransactionAsync(async token =>
+                {
+                    var written = await write(token);
+                    // Crearla o rotarla fija su vencimiento: el aviso para su última semana queda con el mismo guardado.
+                    if (written.IsSuccess) await expiries.ScheduleAsync(written.Value.Credential.ExpiresAtUtc, token);
+                    return written;
+                }, CommitPolicy.OnSuccess, ct);
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == UniqueKeys.IntegrationCredentialPrefix)
             {

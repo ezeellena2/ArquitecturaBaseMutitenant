@@ -48,3 +48,5 @@ Una persona tiene una sola cuenta con dos accesos y puede ser Dueña de organiza
 - **La reserva** de 15 minutos se renueva con lo que confirma cada paso.
 - **Las retenciones vencidas** se recorren en páginas de 100 hasta terminarlas o agotar los cinco minutos de la corrida, sin el tope de cuentas.
 - **Cancelar** revoca las demás pruebas de cancelación de la cuenta. Una prueba anterior al pedido vigente no sirve.
+
+**2026-12-26.** Ya no hay una corrida por hora. Cada baja deja su aviso para la fecha en que se cumple, y cada espacio personal, uno por cada fecha en que se cumplen sus copias retenidas ([avisos con fecha](../architecture/trabajos-de-fondo.md#avisos-con-fecha)). Al llegar se relee la cuenta: una baja cancelada no encuentra nada que hacer. Si algo falla, hay un intento por hora hasta que se cumpla. Donde los puntos de arriba dicen «corrida» o «worker», es ese aviso.

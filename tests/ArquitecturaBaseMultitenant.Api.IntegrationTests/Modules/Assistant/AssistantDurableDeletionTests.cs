@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +34,7 @@ public sealed class AssistantDurableDeletionTests(ApiFactory factory)
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, organization, account.UserId, Ct);
         var exmemberConversation = await AssistantTestData.ConversationAsync(factory, organization, account.UserId, Access.Business);
         var survivingConversation = await AssistantTestData.ConversationAsync(factory, organization, other.UserId, Access.Business);
+        var exmemberFile = await AssistantReleasedFiles.StoreAsync(factory.Services);
         using (var setup = factory.Services.CreateScope())
         {
             var services = setup.ServiceProvider;
@@ -44,7 +44,7 @@ public sealed class AssistantDurableDeletionTests(ApiFactory factory)
                 var db = services.GetRequiredService<ApplicationDbContext>();
                 Assert.True((await db.Members.SingleAsync(row => row.Id == memberId, ct)).Remove().IsSuccess);
                 db.Add(AssistantMessage.Create(exmemberConversation.Id, "Assistant", "Complete", "Private exmember message", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
-                db.Add(AssistantAttachment.Create(exmemberConversation.Id, "metadata-only-fixture.txt", "text/plain", "fixture-ledger-exmember", 1, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+                db.Add(AssistantAttachment.Create(exmemberConversation.Id, "metadata-only-fixture.txt", "text/plain", exmemberFile, 3, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -61,9 +61,8 @@ public sealed class AssistantDurableDeletionTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services);
-        await worker.RunAsync(Ct);
-        await worker.RunAsync(Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
         using var read = factory.Services.CreateScope();
         var provider = read.ServiceProvider;
         var database = provider.GetRequiredService<ApplicationDbContext>();
@@ -79,8 +78,8 @@ public sealed class AssistantDurableDeletionTests(ApiFactory factory)
             Assert.False(await database.Set<AssistantConversation>().AnyAsync(row => row.Id == exmemberConversation.Id, Ct));
             Assert.True(await database.Set<AssistantConversation>().AnyAsync(row => row.Id == survivingConversation.Id, Ct));
             Assert.False(await database.Set<AssistantMessage>().AnyAsync(row => row.ConversationId == exmemberConversation.Id, Ct));
-            var ledger = Assert.Single(await database.Set<AssistantFileCleanup>().Where(row => row.OwnerUserId == account.UserId).ToArrayAsync(Ct));
-            Assert.Equal("fixture-ledger-exmember", ledger.StorageKey);
         }
+
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, exmemberFile);
     }
 }

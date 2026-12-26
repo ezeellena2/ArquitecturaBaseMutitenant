@@ -86,8 +86,6 @@ public static class DependencyInjection
             .ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<IdempotencyOptions>().BindConfiguration(IdempotencyOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
-        services.AddOptions<AccountDeletionOptions>().BindConfiguration(AccountDeletionOptions.SectionName)
-            .ValidateDataAnnotations().ValidateOnStart();
     }
 
     /// <summary>El presupuesto de conexiones, el tope de las consultas de un pedido y los intervalos de colas y trabajos programados (ADR 0076 §6).</summary>

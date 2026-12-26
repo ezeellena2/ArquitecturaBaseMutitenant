@@ -18,7 +18,6 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -163,7 +162,7 @@ public sealed class WhatsAppPhoneInvitationTests(ApiFactory factory) : IClassFix
         }
 
         await ImportAsync(currentCompany);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(host.Services).RunAsync(Ct);
+        await DueInvitations.RecordAsync(host.Services, Ct);
 
         var audit = await WhatsAppAttentionJourney.JsonAsync(await client.GetAsync("/api/organization/audit?period=all&limit=50", Ct), Ct);
         var expiry = Assert.Single(audit.GetProperty("items").EnumerateArray(),

@@ -218,7 +218,7 @@ flowchart TD
 - Lo arma `AccessChangeTrail`: el miembro, las membresías y los roles de esa persona en el mismo guardado no dejan entrada propia. `OrganizationAuditEntryBuilder` fija el orden de los cambios y nunca muestra un identificador interno.
 - Un campo se muestra solo si tiene su nombre en `Field.*` de `Audit.resx` y un valor que se puede mostrar, en el idioma de quien mira ([auditoría](../rules/auditoria.md)).
 - Quien no tiene nombre se nombra por el correo o el teléfono de su última invitación, enmascarado. Si ya se purgó, por el que guardó su miembro (`InvitedContact`), y si no, por su correo verificado.
-- El vencimiento lo registra una sola vez `InvitationExpiryWriter`. Lo llama cada hora `InvitationExpiryJob`, en cualquier estado de la organización, y quien cierra una invitación ya vencida (revocar, reenviar, reemplazarla desde «Cargar teléfonos», quitar a la persona o borrar su cuenta), antes de sacarle las empresas.
+- El vencimiento lo registra una sola vez `InvitationExpiryWriter`. Lo llama `InvitationExpiryService` con el [aviso que deja cada invitación](../architecture/trabajos-de-fondo.md#avisos-con-fecha) para el minuto en que vence, en cualquier estado de la organización, y quien cierra una invitación ya vencida (revocar, reenviar, reemplazarla desde «Cargar teléfonos», quitar a la persona o borrar su cuenta), antes de sacarle las empresas.
 
 ## Lo que propone y lee el asistente
 

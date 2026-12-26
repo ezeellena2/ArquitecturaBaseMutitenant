@@ -24,12 +24,10 @@ public sealed class SecurityOptionsTests(ApiFactory factory)
     {
         var lifetimes = new SessionLifetimeOptions();
         var idempotency = new IdempotencyOptions();
-        var deletion = new AccountDeletionOptions();
 
         Assert.Equal((5, 15, 30, 30), (lifetimes.AuthorizationCodeMinutes, lifetimes.AccessTokenMinutes,
             lifetimes.RefreshTokenDays, lifetimes.BrowserCookieDays));
         Assert.Equal(24, idempotency.ValidityHours);
-        Assert.Equal(100, deletion.BatchSize);
         Assert.Equal(PlatformRateLimits.Initial, new RateLimitOptions().ToLimits());
         Assert.Equal(new RateLimitQuota(3_000, 60), new RateLimitOptions().ToLimits().WhatsAppWebhook);
     }
@@ -53,7 +51,6 @@ public sealed class SecurityOptionsTests(ApiFactory factory)
     [InlineData("Authentication:Lifetimes:RefreshTokenDays", "91", "RefreshTokenDays")]
     [InlineData("Authentication:Lifetimes:BrowserCookieDays", "0", "BrowserCookieDays")]
     [InlineData("Idempotency:ValidityHours", "0", "ValidityHours")]
-    [InlineData("AccountDeletion:BatchSize", "0", "BatchSize")]
     [InlineData("RateLimiting:Ip:PermitLimit", "0", "RateLimiting:Ip")]
     [InlineData("RateLimiting:WhatsAppWebhook:WindowSeconds", "86401", "RateLimiting:WhatsAppWebhook")]
     public void An_invalid_value_stops_the_start(string key, string value, string member)

@@ -15,6 +15,9 @@ public sealed class ConsumerDataRetention : Entity
     public DateTime RetainUntilUtc { get; private set; }
     public DateTime? CopyReplacedAtUtc { get; private set; }
 
+    /// <summary>Cuándo se vuelve a intentar el reemplazo que falló. Null si no falló ninguno.</summary>
+    public DateTime? RetryAtUtc { get; private set; }
+
     public static ConsumerDataRetention Schedule(string entityTypeKey, Guid entityId,
         Guid consumerTenantId, Guid businessTenantId, string reason, DateTime retainUntilUtc)
     {
@@ -39,6 +42,13 @@ public sealed class ConsumerDataRetention : Entity
         RequireUtc(nowUtc);
         if (nowUtc < RetainUntilUtc) throw new InvalidOperationException("The retention period has not ended.");
         CopyReplacedAtUtc ??= nowUtc;
+    }
+
+    public void Postpone(DateTime retryAtUtc)
+    {
+        RequireUtc(retryAtUtc);
+        if (CopyReplacedAtUtc is not null) throw new InvalidOperationException("The copy was already replaced.");
+        RetryAtUtc = retryAtUtc;
     }
 
     private static void RequireUtc(DateTime instantUtc)

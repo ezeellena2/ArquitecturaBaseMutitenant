@@ -1,5 +1,8 @@
 namespace ArquitecturaBaseMultitenant.Application.Models.Files;
 
+/// <summary>
+/// Cuánto se espera y cuánto se insiste para borrar un archivo que nadie usa. Son valores técnicos: nadie los elige desde una pantalla.
+/// </summary>
 public static class StoredFileCleanupPolicy
 {
     public const int BatchSize = 100;

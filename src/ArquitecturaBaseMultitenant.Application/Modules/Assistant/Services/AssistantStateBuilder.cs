@@ -9,6 +9,9 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Arma lo que ve una persona al abrir el Asistente: si aceptó el aviso, qué puede consultar, cuánto le queda hoy y cuándo se repone.
+/// </summary>
 internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurrentUser user,
     AssistantStateConfigurationBuilder configuration, AssistantToolResolver tools, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, AssistantSpeechModelPolicy audio, TimeProvider clock)
 {

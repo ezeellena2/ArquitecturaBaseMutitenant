@@ -71,7 +71,10 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         }
     }
 
-    /// <summary>Lo que falló, quedó en revisión, reservó una copia que no volvió o se perdió con la cola de RabbitMQ.</summary>
+    /// <summary>
+    /// Lo que falló, quedó en revisión, reservó una copia que no volvió o se perdió con la cola de RabbitMQ. Una falla no frena a los demás
+    /// dueños, y al final se propaga: la pasada figura fallida y, si fue la base, el rescate del arranque se repite.
+    /// </summary>
     internal async Task RequeueReleasedAsync(CancellationToken ct, TimeSpan? budget = null)
     {
         var cutoffUtc = clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.ReleasedGrace;
@@ -80,9 +83,9 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
             .FindReleasedFileOwnersAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);
 
         // Una página por turno y por dueño: después de una caída larga del almacén, uno con miles de archivos no deja sin turno a los demás.
-        List<CleanupLane> lanes = [.. owners.OrganizationIds.Select(id => scopes.Lane(id, RequeuePageAsync))];
+        List<CleanupLane> lanes = [.. owners.OrganizationIds.Select(id => scopes.Lane(id, RequeuePageAsync, rethrow: true))];
         if (owners.PlatformDue) lanes.Insert(0, token => scopes.RunInScopeAsync(null, RequeuePageAsync, token));
-        if (!await CleanupDrain.RunAsync(clock, lanes, ct, error => ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error), budget))
+        if (!await CleanupDrain.RunAllAsync(clock, lanes, error => ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error), ct, budget))
             CleanupDrain.LogUnfinished(logger, Id);
 
         async Task<bool> RequeuePageAsync(IServiceProvider services, CancellationToken token)

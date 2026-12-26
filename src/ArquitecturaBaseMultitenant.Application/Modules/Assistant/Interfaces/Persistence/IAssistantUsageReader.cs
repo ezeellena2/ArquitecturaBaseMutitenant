@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 
+/// <summary>Lo que se usó del Asistente en un mes, por organización o por persona, y lo que cada una lleva usado hoy.</summary>
 public interface IAssistantUsageReader
 {
     Task<AssistantUsageReadPage> ListOrganizationAsync(DateOnly month, AssistantUsageGrouping grouping,
