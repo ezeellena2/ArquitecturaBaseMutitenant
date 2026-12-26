@@ -310,8 +310,8 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
         var team = await desk.TeamAsync(10, Ct);
-        var attended = await desk.WaitAsync(team, minutesAgo: 25, Ct);
-        var derived = await desk.WaitAsync(team, minutesAgo: 20, Ct);
+        var attended = await desk.RouteToTeamAsync(team, minutesAgo: 25, Ct);
+        var derived = await desk.RouteToTeamAsync(team, minutesAgo: 20, Ct);
         Assert.Equal(WhatsAppAttentionMode.Assistant, (await ChatAsync(desk, derived)).AttentionMode);
 
         // Los contesta el asistente: ni dejan señal ni cuentan cuando llega otra.
@@ -349,7 +349,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         var desk = await world.OrganizationAsync(Ct);
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
-        var chat = await desk.WaitAsync(await desk.TeamAsync(10, Ct), minutesAgo: 5, Ct);
+        var chat = await desk.RouteToTeamAsync(await desk.TeamAsync(10, Ct), minutesAgo: 5, Ct);
         await HandOverAsync(world, desk, await ChatAsync(desk, chat));
         // El último mensaje es la despedida del asistente, no una respuesta de alguien.
         Assert.False((await ChatAsync(desk, chat)).AwaitingReply);
@@ -432,7 +432,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
         var team = await desk.TeamAsync(10, Ct);
-        await desk.WaitAsync(team, 15, Ct);
+        await desk.RouteToTeamAsync(team, 15, Ct);
         var today = DateOnly.FromDateTime(world.Now.UtcDateTime);
         await ChangeAssistantAsync(world, desk, true, today.AddDays(2));
         await world.DeliverAsync(Ct);

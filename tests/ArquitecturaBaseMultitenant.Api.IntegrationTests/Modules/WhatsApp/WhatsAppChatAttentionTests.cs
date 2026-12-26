@@ -187,7 +187,7 @@ public sealed class WhatsAppChatAttentionTests(ApiFactory factory)
         Assert.Equal(proposalsBefore, model.Proposals);
 
         // Devolverlo al Asistente sigue andando como antes.
-        using var backToAssistant = await WhatsAppAttentionJourney.PostAsync(owner, basePath + "/attention/assistant-mode",
+        using var backToAssistant = await WhatsAppAttentionJourney.PostAsync(owner, basePath + "/assistant-mode",
             new { pinned = false, version = afterReply.Version }, Ct);
         Assert.Equal(HttpStatusCode.OK, backToAssistant.StatusCode);
         var returned = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
