@@ -30,12 +30,12 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 | Propongo | Para confirmar |
 |---|---|
-| **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono más oscuro o más claro donde hace falta y lo dice | aprobado el 26/12 con la lámina 2 |
-| **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, para demostraciones, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | aprobado el 26/12 |
+| **Corregir y avisar en vez de rechazar.** Si un color no se lee, la app usa el mismo tono, más oscuro o más claro, y lo dice. Con uno casi negro, subraya los enlaces | aprobado el 26/12 con la lámina 2 |
+| **Las cuatro muestras salen de adentro de la aplicación.** Quedan en el ingreso, y sus colores pasan a ser ejemplos del editor, sin nombres de empresas reales | aprobado el 26/12 |
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
-| Viene incluida para todas las organizaciones. No es un módulo ni se cobra | no hace falta |
+| Viene incluida para todas: no es un módulo ni se cobra | no hace falta |
 
 ## Qué se puede cambiar y qué no
 
@@ -127,7 +127,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 
 ## Pantallas ✓
 
-**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. En MO2 falta confirmar los enlaces subrayados. MO5 y MO6 se aprueban antes de la suya. Siete pares, con una lámina por tema en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía de los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. MO5 y MO6 se aprueban antes de la suya. Siete pares, con sus láminas en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 | Tablero | Qué muestra | Entrega |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Todo bajo `[Access(Business)]`. La organización sale de la sesión, nunca del p
 | `GET /api/me` | sesión | suma `organizationBrand`: `{ version, colors, font }`. Es `null` con la de fábrica, en Personal, en Plataforma y si la persona o la organización no están activas | 1 |
 
 - **`colors`** son seis claves: `primary`, `menu`, `menuAccent`, `topBar`, `header` y `alternateRow`. Cada una es `#RRGGBB` o `null`, que quiere decir «Automático». Las seis en `null` con `inter` es la de fábrica.
-- **`adjustments`** dice qué se corrigió: `{ piece, reason, chosen, used }`. Lo calcula el servidor con la misma regla que la pantalla. Es lo que cuenta el Asistente y lo que recibe un programa por MCP.
+- **`adjustments`** dice qué se corrigió: `{ piece, reason, chosen, used }`. Con `linksUnderlined` los dos colores son iguales: cambia solo el subrayado. Lo calcula el servidor con la misma regla que la pantalla. Es lo que cuenta el Asistente y lo que recibe un programa por MCP.
 - **`revisions`** trae hasta diez, la primera es la que está en uso. Volver a una es un `PUT` con sus valores: no hay otra ruta para escribir.
 - **`savedBy`** es una persona, una integración o el sistema: «Lucía Fernández» o «Integración · Diseño». Nunca un correo. `id` es el de la organización.
 - **Errores:** `Branding.Brand.ColorInvalid` y `Branding.Brand.FontUnknown` (400, en su campo), y el 409 de siempre.
