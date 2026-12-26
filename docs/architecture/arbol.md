@@ -75,7 +75,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── sources/  snapshots versionados; solo --refresh los actualiza
 │   ├── despliegue/
 │   ├── docs-site/  convierte docs/ en la web de Mintlify; lo corre el CI y escribe la rama docs-site
-│   ├── hooks/  hooks de git y la tarea que mantiene el main de la PC igual al de GitHub
+│   ├── hooks/  hooks de git que mantienen juntos main local y GitHub
 │   └── secretos/
 ├── src/
 │   ├── ArquitecturaBaseMultitenant.Api/
