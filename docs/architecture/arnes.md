@@ -11,7 +11,7 @@ Si varios chats trabajan a la vez, consultá [cómo comprobar dependencias y res
 | Nivel | Qué es | Dónde | Tamaño |
 |---|---|---|---|
 | 0. Índice | Reglas que no se negocian, "dónde va cada cosa" y la tabla "si vas a tocar X, leé Y" | `AGENTS.md` de la raíz (`CLAUDE.md` = `@AGENTS.md`) | ≤ 140 líneas |
-| 1. Fichas | Una por tema, con formato fijo (§2) | `docs/rules/<tema>.md` | 20 a 60 líneas cada una |
+| 1. Fichas | Una por tema, con formato fijo (§2) | `docs/rules/<tema>.md` | 20 a 60 líneas cada una, sin contar el dibujo |
 | 2. Punteros por carpeta | Responsabilidad y enlace a su ficha o feature | `AGENTS.md` + `CLAUDE.md` (`@AGENTS.md`) en cada carpeta del mapa (§3) | 1 a 3 líneas en las carpetas de capa; una línea, a `docs/features/<área>.md`, en las carpetas de un área |
 | 3. Verificación | [Controles del cambio](../guides/reglas-del-cambio.md#cobertura-y-alcance), pruebas de comportamiento, tests de arquitectura y analizadores | `scripts/hooks/pre-commit`, `tests/*.ArchitectureTests`, `.editorconfig`, `BannedSymbols.txt`, `CodeMetricsConfig.txt` | Cada ficha tiene algún control. Las decisiones que requieren criterio se revisan a mano. |
 

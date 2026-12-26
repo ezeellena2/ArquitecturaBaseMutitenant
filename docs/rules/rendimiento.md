@@ -2,6 +2,18 @@
 
 **Regla:** cada página o lote limita las filas que trae a memoria y evita consultas por fila. El trabajo total de una exportación crece con las filas exportadas. Cada tanda debe dejar recursos disponibles para las demás organizaciones.
 
+**Cómo un trabajo por reloj vacía algo grande de a tandas:**
+
+```mermaid
+flowchart TD
+  A["Llega la hora del trabajo"] --> B["Busca qué organizaciones tienen algo pendiente"]
+  B --> C["Hace una tanda corta en cada una, por turnos"]
+  C --> D["¿Queda algo pendiente?"]
+  D -->|"Sí, y hay tiempo"| C
+  D -->|"Sí, pero no hay más tiempo"| E["Queda para la próxima corrida"]
+  D -->|"No"| F["Termina"]
+```
+
 ## Cómo se hace
 1. **Un índice para filtrar y ordenar:** cada condición `WHERE` frecuente y cada campo de un `SortMap` tienen su índice compuesto, con `TenantId` adelante en las tablas privadas; la búsqueda usa `ApplySearch` con su índice trigram ([paginado-y-busqueda](paginado-y-busqueda.md)).
 2. **Una cantidad fija de consultas por pedido,** que no crece con `pageSize`: sin `N+1` ni subconsultas que abran `jsonb_array_elements` o `jsonb_each_text` sobre tablas vivas.

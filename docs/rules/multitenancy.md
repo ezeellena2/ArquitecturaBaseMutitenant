@@ -2,6 +2,17 @@
 
 **Regla:** una persona tiene **una** cuenta con **dos accesos que no se mezclan**: como persona (`access=consumer`) y como empresa (`access=business`). La organización sale **solo** del claim `tenant_id` del acceso activo, y todo dato es **privado**, **público** o **compartido**, cada clase con su esquema, su filtro y su política RLS (la seguridad por fila de PostgreSQL).
 
+**Cómo se clasifica un dato antes de crear su tabla:**
+
+```mermaid
+flowchart TD
+  A["Dato nuevo de una persona o una organización"] --> B["¿Lo usan la persona y la organización?"]
+  B -->|"Sí"| C["Compartido: lo ven esas dos partes"]
+  B -->|"No"| D["¿La organización lo publica en su sitio?"]
+  D -->|"Sí"| E["Público: el sitio muestra solo lo publicado"]
+  D -->|"No"| F["Privado: queda dentro de su dueño"]
+```
+
 ## Cómo se hace
 1. **Declarar el acceso de la ruta:** `[Access(Consumer)]` para lo de las personas, `[Access(Business)]` más un permiso para administrar una organización y `[Access(Platform)]` para el backoffice ([permisos](permisos.md)). A todo lo de empresa lo frena además `TenantAvailabilityFilter` si la organización está en mantenimiento, sin su base o con una sesión de antes (E10-H).
 2. **Lo público:** `[PublicSite][AllowAnonymous]`, solo si responde en el subdominio de una organización publicada (`PublicSiteController`). Lo anónimo del dominio principal lleva solo `[AllowAnonymous]`, y su controller va en la lista de `AccessDeclarationTests`.

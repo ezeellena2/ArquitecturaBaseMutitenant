@@ -2,6 +2,17 @@
 
 **Regla:** todo listado que puede crecer se acota en el backend. Usá páginas cuando la pantalla necesita el total y cursor para recorridos cronológicos como auditoría, eventos y mensajes. Ambos parten de 10 filas por defecto. Un catálogo cerrado puede devolverse completo.
 
+**Qué pasa con un pedido de un listado por páginas:**
+
+```mermaid
+flowchart TD
+  A["Se pide una página de un listado"] --> B["Se revisan página, tamaño, orden y búsqueda"]
+  B -->|"Algo no vale"| C["400 con el dato que está mal"]
+  B -->|"Vale"| D["Se aplican los filtros y la búsqueda"]
+  D --> E["Se ordena y se cuenta el total"]
+  E --> F["Se traen solo las filas de esa página"]
+```
+
 ## Cómo se hace
 1. **El pedido:** `record ListXRequest : PagedRequest` con sus `SortableFields`. Los tamaños son los de `PagedRequest.AllowedPageSizes`, y `PagedRequestValidator<ListXRequest>` valida contra ellos; una lectura que trae menos filas le pasa su tope, un subconjunto de esos tamaños.
 2. **El lector** comparte `ApplyXFilters` con los conteos, busca con `ApplySearch`, ordena con `ApplySort` y pagina con `ToPagedResultAsync`. La última clave de orden debe ser única, por ejemplo `Id` o `MemberId`.

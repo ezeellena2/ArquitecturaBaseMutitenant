@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { convert, rewriteLink } from './build.mjs';
+import { badDrawings, problems } from './dibujos.mjs';
 
 test('el menú muestra el tema y el artículo conserva el identificador de la decisión', () => {
   const page = convert('# ADR 0076 · Mensajes y trabajos\n', 'decisions/0076-t.md');
@@ -232,6 +234,23 @@ test('cada pestaña abre con una tarjeta por grupo, y cada página se presenta c
 
 test('un enlace que dice el nombre del archivo muestra el nombre que la página tiene en el menú', () => {
   assert.match(convert('# T\n\nVer [guardado](guardado.md) y [cómo guardar](guardado.md).\n', 'rules/t.md'), /Ver \[Guardar\]\(\/rules\/guardado\) y \[cómo guardar\]\(\/rules\/guardado\)\./);
+});
+
+test('cada dibujo de la documentación es corto y se lee en el celular', () => {
+  assert.deepEqual(badDrawings(fileURLToPath(new URL('../../docs/', import.meta.url))), []);
+  assert.deepEqual(problems('flowchart TD\n  A["Uno"] --> B["Dos"]\n  B -->|"Si falla"| A\n'), []);
+  assert.deepEqual(problems('flowchart LR\n  A["Uno"] --> B\n'), ['empieza con «flowchart TD»', 'la caja B no tiene texto']);
+  const wide = 'flowchart TD\n' + ['B', 'C', 'D', 'E'].map(id => `  A["Uno"] --> ${id}["Otra"]`).join('\n');
+  assert.deepEqual(problems(wide), ['4 cajas una al lado de la otra; máximo 3']);
+});
+
+test('un dibujo sale con el color de su pestaña sin que la página lo escriba', () => {
+  const drawing = file => convert('# T\n\n```mermaid\nflowchart TD\n  A --> B\n```\n', file).match(/```mermaid\n(.*)\nflowchart TD/)?.[1];
+  assert.match(drawing('features/asistente.md'), /'primaryBorderColor':'#4F46E5'/);
+  assert.match(drawing('despliegue/correo.md'), /'primaryBorderColor':'#EA580C'/);
+  assert.match(drawing('rules/guardado.md'), /'primaryBorderColor':'#059669'/);
+  const own = '# T\n\n```mermaid\n%%{init: {}}%%\nflowchart TD\n```\n';
+  assert.equal(convert(own, 'features/asistente.md').match(/%%\{init/g).length, 1);
 });
 
 test('la fecha de revisión va al pie y el renglón «Parte de…» pasa abajo del título', () => {

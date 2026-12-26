@@ -89,7 +89,7 @@ test('solo el índice y el commit, sin imprimir la configuración ni leer el con
   await commit();
   await poner(config,viejo+'\n// "Include Error Detail=true"\n"Host=x;Include Error Detail=false"');
   await poner('docs/manual/demo/img/vista.png','imagen');
-  await poner('src/App.Api/Logs/LogController.cs','class LogController {}');
+  await poner('src/App.Api/Logs/LogController.cs','/// <summary>Muestra los registros a quien opera la app.</summary>\nclass LogController {}');
   assert.deepEqual(await controlar(dir),[]);
   await poner(config,viejo+'\n"Host=x;Password=privado;Include Error Detail = true;"');
   await poner(config,'{}',false);

@@ -8,6 +8,18 @@ El ingreso del operador con dos factores (desafío, alta, TOTP, códigos de recu
 
 El operador entra con dos factores: el código o Google, y después una app de autenticación (TOTP). La sesión de Plataforma es aparte de la pública ([ADR 0044](../decisions/0044-sesion-de-plataforma-aparte.md)); la puerta común está en [Identidad](identidad.md).
 
+**Cómo entra un operador:**
+
+```mermaid
+flowchart TD
+  A["El operador prueba su código o Google"] --> B["Todavía no hay sesión: falta el segundo factor"]
+  B -->|"La primera vez"| C["Suma la app de autenticación y prueba un código"]
+  B -->|"Las siguientes"| D["Usa la app o un código de recuperación"]
+  C --> E["Guarda los ocho códigos de recuperación"]
+  E --> F["Entra a Plataforma"]
+  D --> F
+```
+
 - **Desafío:** probar el código o Google con `access=platform` no crea sesión ni tokens. Nace un `PlatformFactorChallenge` de 10 minutos sin renovación (`PlatformFactorChallenge.Lifetime`), ligado al navegador por la cookie `__Host-MtPlatformFactor` (HttpOnly, Secure, SameSite=Strict, solo el host principal), al sello de la cuenta y al authorize validado. `login-code/verify` responde `next=platformFactor`; Google vuelve a `/login?factor=pending`.
 - **Pasos** (`PlatformFactorStep`): `Verify` si ya tiene autenticador; `Setup` y `RecoveryCodes` en el alta. `GET /api/auth/platform-factor` dice el paso sin escribir; `POST …/verify` prueba el código; `POST …/complete` cierra el alta después de mostrar los códigos.
 - **Alta:** QR o clave manual, el primer código de la app y los ocho códigos de recuperación (`PlatformFactorChallengeResponse.RecoveryCodeCount`), que se muestran una vez.
@@ -21,6 +33,16 @@ El operador entra con dos factores: el código o Google, y después una app de a
 - **Errores:** `Auth.TwoFactor.Invalid`, `Auth.TwoFactor.RecoveryInvalid`, `Auth.TwoFactor.ChallengeExpired` (401: volver a ingresar) y `Auth.TwoFactor.InvalidState` (409: volver al paso actual).
 
 ### Prueba reciente
+
+**Cuándo se vuelve a pedir el segundo factor:**
+
+```mermaid
+flowchart TD
+  A["El operador hace un cambio de gestión"] -->|"Probó hace menos de 10 min"| B["Se hace el cambio"]
+  A -->|"Pasó más tiempo"| C["La API responde 403"]
+  C --> D["Confirma con la app o un código de recuperación"]
+  D --> A
+```
 
 - **Cuándo se pide:** toda escritura de Plataforma que exige un permiso de `PlatformPermissions.RequiringRecentProof` (los de gestión) pide una prueba de los últimos 10 minutos (`PlatformReauthenticationModels.Window`) en esa sesión. Atender chats, usar el Asistente y consultar no la piden.
 - **Filtro:** `RecentPlatformProofFilter` la lee sin caché, después del acceso y los permisos y antes de la idempotencia. Así, un 403 `Auth.Platform.ReauthenticationRequired` no consume la clave. La `UnitOfWork` la vuelve a exigir con la sesión bloqueada.

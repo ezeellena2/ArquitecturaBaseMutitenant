@@ -44,8 +44,8 @@ El teléfono del dueño de Plataforma está cargado en `Seed:PlatformOwner:Phone
 
 | Bot | Dónde se guarda | Dónde se configura |
 |---|---|---|
-| El de Plataforma | `platform.PlatformWhatsAppBots` | Plataforma › WhatsApp › Bot ([manual](/manual/whatsapp/whatsapp-de-la-plataforma)) |
-| Uno por número de organización | `tenant.WhatsAppBots` | WhatsApp › Bot de la organización ([manual](/manual/whatsapp/bot-y-equipos)) |
+| El de Plataforma | `platform.PlatformWhatsAppBots` | Plataforma › WhatsApp › Bot ([manual](../manual/whatsapp/whatsapp-de-la-plataforma.mdx)) |
+| Uno por número de organización | `tenant.WhatsAppBots` | WhatsApp › Bot de la organización ([manual](../manual/whatsapp/bot-y-equipos.mdx)) |
 
 El bot no se apaga. Si nunca se configuró, responde con los valores iniciales: de lunes a viernes, de 9 a 18, sin menú.
 

@@ -2,6 +2,18 @@
 
 Usá esta receta para agregar un permiso a un área o crear el catálogo de otra. Las rutas piden permisos, no roles. La referencia es [Roles](../features/roles.md); la regla está en [permisos](../rules/permisos.md).
 
+**Cómo se suma un permiso:**
+
+```mermaid
+flowchart TD
+  A["Declarás el permiso y su alcance"] --> B["Decidís si incluye el «Ver» de su área"]
+  B --> C["Lo traducís en español e inglés"]
+  C --> D["Lo pedís en la ruta"]
+  D -->|"Organización o empresa"| E["Migración: lo suma a los roles de sistema ya guardados"]
+  D -->|"Plataforma"| F["Actualizás y corrés las pruebas"]
+  E --> F
+```
+
 1. **Declaralo en Domain.** Agregá `Permissions.<Area>.<Action>` con nombre en minúsculas y un punto, por ejemplo `catalog.read`. Sumalo a `Permissions.OrganizationScoped` o a `Permissions.CompanyScoped`, según su alcance, en el orden en que debe aparecer en el selector de roles. `Permissions.All` se arma solo con las dos listas.
 2. **Decidí qué incluye.** Si el permiso no sirve sin el «Ver» de su misma área, declaralo en `Permissions.Includes` o `PlatformPermissions.Includes`: `[Users.Manage] = [Users.Read]` ([permisos, «Un permiso incluye a otro»](../rules/permisos.md#un-permiso-incluye-a-otro)). `PermissionInclusions.Compose` lo valida al arrancar y `PermissionInclusionsTests` fija los pares. Uno que sirve solo o que depende de otra área no incluye nada, y su (i) dice qué más necesita.
    - Si el permiso ya existía y empieza a incluir otro, agregá una migración de datos que complete los roles de cada organización (con su RLS, su historia sin autor y la generación `t:<organización>:roles`) y los operadores, como `CompleteIncludedPermissions`. Guardá el arreglo entero en el orden en que lo guarda la app (el ordinal en un rol, el del catálogo en un operador): si no, la primera vez que alguien guarda el rol sin cambios queda un cambio de permisos a su nombre.

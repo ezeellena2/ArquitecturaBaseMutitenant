@@ -6,6 +6,32 @@ Cubre los números conectados y su salud, el número de Plataforma, los países 
 
 ## Números y su salud
 
+**Cómo se conecta y se desconecta un número de una organización:**
+
+```mermaid
+flowchart TD
+  A["Se toca «Conectar número» y «Seguir en Meta»"] --> B["Se canjea el permiso que devuelve Meta"]
+  B -->|"La cuenta trae varios"| C["Se elige el número antes de 10 minutos"]
+  B -->|"Trae uno"| D{"¿El número o la cuenta son de otra dueña?"}
+  C --> D
+  D -->|"Sí"| E["409: no se conecta"]
+  D -->|"No"| F["Queda «Conectado» o «Falta medio de pago»"]
+  F -->|"«Desconectar»"| G["«Desconectado»: los chats quedan para leer"]
+```
+
+**Qué pasa cuando un número deja de estar sano:**
+
+```mermaid
+flowchart TD
+  A["Meta avisa un problema o rechaza un pedido"] --> B{"¿Qué pasó?"}
+  B -->|"Rechazó el permiso"| C["«Para reconectar»: no responde ni manda"]
+  B -->|"Restringió la cuenta"| E["«Restringido por Meta»: responde, sin plantillas"]
+  B -->|"Falta el pago"| F["«Falta medio de pago»: responde hasta el cupo gratis"]
+  C -->|"«Reconectar»"| G["«Conectado»"]
+  E -->|"Vence o Meta la levanta"| G
+  F -->|"«Comprobar» halla el pago"| G
+```
+
 - `identity.WhatsAppChannels` guarda cada número conectado, de una organización o de Plataforma (organización nula), con su token y su PIN cifrados y su estado. Es global e `IGlobalSecurityAudited`: cada cambio deja `TenantFeaturesChanged` o `PlatformSettingsChanged` en la misma transacción.
 
 | Estado | Qué lo causa | Qué deja de hacer |

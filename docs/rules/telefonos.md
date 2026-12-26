@@ -2,6 +2,17 @@
 
 **Regla:** Para interpretar el texto de entrada usá `IPhoneNumberParser` con país y uso. El resultado se guarda como `PhoneNumber` y se devuelve en E.164 (`+5491123456789`).
 
+**Qué se hace con un teléfono hasta guardarlo:**
+
+```mermaid
+flowchart TD
+  A["La persona elige el país y escribe el número"] --> B["Se comprueba el país contra el catálogo"]
+  B -->|"No sirve"| D["Error en el campo"]
+  B -->|"Sirve"| C["Se interpreta según para qué se pide"]
+  C -->|"No vale o falta celular"| D
+  C -->|"Vale"| E["Se guarda en formato internacional (+54…)"]
+```
+
 ## Cómo se hace
 1. **Entrada.** `{ "phone": { "country": "AR", "number": "11 2345-6789" } }` es un ejemplo con país ISO 3166-1 alfa-2. Con `+` el parser determina la región por el prefijo. El contrato puede exigir igualmente un país válido.
 2. **País:** `ValidCountry()` lo controla contra `ICountryCatalog`; el selector se llena con `GET /api/reference-data`.
