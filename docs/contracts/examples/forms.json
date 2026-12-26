@@ -871,7 +871,9 @@
             "isActive": true,
             "usable": false,
             "unusableReason": "ChannelUnavailable",
-            "usedByCount": 0
+            "usedByCount": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000012",
@@ -883,7 +885,9 @@
             "isActive": true,
             "usable": true,
             "unusableReason": null,
-            "usedByCount": 0
+            "usedByCount": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000009",
@@ -895,7 +899,9 @@
             "isActive": true,
             "usable": true,
             "unusableReason": null,
-            "usedByCount": 0
+            "usedByCount": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000005",
@@ -907,7 +913,9 @@
             "isActive": true,
             "usable": true,
             "unusableReason": null,
-            "usedByCount": 0
+            "usedByCount": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000010",
@@ -919,7 +927,9 @@
             "isActive": true,
             "usable": true,
             "unusableReason": null,
-            "usedByCount": 0
+            "usedByCount": 0,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -2996,7 +3006,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000021",
@@ -3018,7 +3030,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -4328,7 +4342,9 @@
             "canLoad": true,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -6774,7 +6790,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000052",
@@ -6802,7 +6820,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000053",
@@ -6830,7 +6850,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000054",
@@ -6858,7 +6880,9 @@
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
-            "pending": 0
+            "pending": 0,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -9897,7 +9921,9 @@
             "deactivatedAtUtc": null,
             "canLoad": false,
             "ownCount": 0,
-            "lastOwn": null
+            "lastOwn": null,
+            "folders": [],
+            "folderCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000135",
@@ -9905,7 +9931,9 @@
             "deactivatedAtUtc": null,
             "canLoad": true,
             "ownCount": 0,
-            "lastOwn": null
+            "lastOwn": null,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -14045,7 +14073,9 @@
               "id": "00000000-0000-4000-8000-000000000166",
               "displayNumber": "APW-000007",
               "submittedAtUtc": "2026-11-27T12:00:00Z"
-            }
+            },
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,
@@ -14150,7 +14180,9 @@
           {
             "id": "00000000-0000-4000-8000-000000000167",
             "name": "Visita a cliente",
-            "pending": 2
+            "pending": 2,
+            "folders": [],
+            "folderCount": 0
           }
         ],
         "page": 1,

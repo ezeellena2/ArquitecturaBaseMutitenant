@@ -13,4 +13,6 @@ public sealed record ListFormEntriesRequest : PagedRequest
     public static readonly IReadOnlyCollection<string> SortableFields = ["name", OwnCount, LastOwnNumber, LastOwnAtUtc];
 
     public string? Status { get; init; }
+    public Guid? FolderId { get; init; }
+    public bool WithoutFolder { get; init; }
 }

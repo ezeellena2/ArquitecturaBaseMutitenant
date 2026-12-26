@@ -113,6 +113,9 @@ tenant.FormDefinitionStates | pendiente
 tenant.FormDefinitions | pendiente
 tenant.FormDocumentCorrections | pendiente
 tenant.FormDocuments | pendiente
+tenant.FormFolderCatalogs | se conserva | organización de catálogos de la organización; se borra con la organización o la carpeta
+tenant.FormFolderForms | se conserva | organización de formularios de la organización; se borra con la organización o la carpeta
+tenant.FormFolders | se conserva | carpetas de formularios y catálogos de la organización; se borra con la organización o la carpeta
 tenant.FormMissingTopicReporters | pendiente
 tenant.FormMissingTopics | pendiente
 tenant.FormOrganizationSettings | pendiente

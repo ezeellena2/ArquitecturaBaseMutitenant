@@ -250,6 +250,7 @@ public static class FormsModule
 
     private static void AddCatalogs(IServiceCollection services)
     {
+        AddFolders(services);
         services.AddScoped<IFormCatalogService, FormCatalogService>();
         services.AddScoped<FormCatalogDeletionAccessGuard>();
         services.AddScoped<IFormCatalogDeletionService, FormCatalogDeletionService>();
@@ -267,5 +268,14 @@ public static class FormsModule
         services.AddScoped<FormCatalogPresentationBuilder>();
         services.AddScoped<FormCatalogResponseBuilder>();
         services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
+    }
+
+    private static void AddFolders(IServiceCollection services)
+    {
+        services.AddScoped<IFormFolderService, FormFolderService>();
+        services.AddScoped<IFormFolderQueryService, FormFolderQueryService>();
+        services.AddScoped<IFormFolderAssignmentService, FormFolderAssignmentService>();
+        services.AddScoped<IDurableIdempotencyContributor, FormFolderCreateIdempotencyContributor>();
+        services.AddScoped<FormTemplateFolderWriter>();
     }
 }

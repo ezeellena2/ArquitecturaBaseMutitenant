@@ -15,12 +15,18 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormTemplateUseService(FormTemplateCopyCreator creator, IRequestValidator validator, ICurrentUser actor,
-    IPermissionService permissions, FormDetailBuilder details, IDurableIdempotencyWriter idempotency, IUnitOfWork unitOfWork, TimeProvider clock,
+internal sealed class FormTemplateUseService(FormTemplateCopyCreator creator, FormTemplateFolderWriter folderBinder,
+    IRequestValidator validator, ICurrentUser actor, IPermissionService permissions, FormDetailBuilder details,
+    IDurableIdempotencyWriter idempotency, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormTemplateUseService> logger) : IFormTemplateUseService
 {
     public Task<Result<FormTemplateUseProposalResponse>> GetProposalAsync(Guid templateId, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "GetFormTemplateUseProposal", () => creator.GetProposalAsync(templateId, ct));
+        OperationLog.RunAsync<FormTemplateUseProposalResponse>(logger, clock, "GetFormTemplateUseProposal", async () =>
+        {
+            var proposal = await creator.GetProposalAsync(templateId, ct);
+            if (proposal.IsFailure) return proposal.Error;
+            return await folderBinder.EnrichProposalAsync(proposal.Value.Proposal, proposal.Value.SystemFolderKey, ct);
+        });
 
     public Task<Result<IdempotentReplayResponse<FormDetailResponse>>> UseAsync(UseFormTemplateRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<IdempotentReplayResponse<FormDetailResponse>>(logger, clock, "UseFormTemplate", async () =>
@@ -32,6 +38,9 @@ internal sealed class FormTemplateUseService(FormTemplateCopyCreator creator, IR
             {
                 var copy = await creator.CopyAsync(request, actorId, canCopyCatalogs, transactionCt);
                 if (copy.IsFailure) return copy.Error;
+                var attached = await folderBinder.AttachCopiedFormAsync(
+                    copy.Value.Definition.Id, copy.Value.SystemFolderKey, request.FolderId, actorId, transactionCt);
+                if (attached.IsFailure) return attached.Error;
                 var context = await details.PrepareCreatedContextAsync(copy.Value.Definition, transactionCt, copy.Value.Catalogs);
                 idempotency.Bind(FormTemplateUseIdempotencyContributor.ReferenceKind, copy.Value.Definition.Id);
                 return (copy.Value.Definition, context);

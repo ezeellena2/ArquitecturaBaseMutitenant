@@ -398,4 +398,22 @@
   <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Abre la confirmación de descarte del documento en «Documentos recibidos».</value></data>
   <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Pasar al formulario</value></data>
   <data name="Action.formdocuments.record@1.Description" xml:space="preserve"><value>Abre el documento para revisarlo y confirmar la carga. Al confirmar se ejecutan las reglas del formulario, que pueden enviar correo o WhatsApp.</value></data>
+  <data name="Forms.Folder.NotFound" xml:space="preserve"><value>No encontramos esa carpeta.</value></data>
+  <data name="Forms.Folder.NameTaken" xml:space="preserve"><value>Ya existe una carpeta con ese nombre en este nivel.</value></data>
+  <data name="Forms.Folder.LimitReached" xml:space="preserve"><value>La organización alcanzó el límite de 500 carpetas.</value></data>
+  <data name="Forms.Folder.MaxDepthExceeded" xml:space="preserve"><value>Las carpetas admiten hasta dos niveles.</value></data>
+  <data name="Forms.Folder.HasSubfolders" xml:space="preserve"><value>Una carpeta con subcarpetas no se puede mover adentro de otra.</value></data>
+  <data name="Forms.Folder.CannotMoveIntoSelf" xml:space="preserve"><value>Una carpeta no se puede mover adentro de sí misma.</value></data>
+  <data name="Forms.Folder.SystemProtected" xml:space="preserve"><value>Esta carpeta es del sistema y no se puede mover ni borrar.</value></data>
+  <data name="Forms.Folder.SystemDestinationRequired" xml:space="preserve"><value>La copia de una plantilla estándar debe guardarse en su carpeta del sistema.</value></data>
+  <data name="Forms.Folder.IconInvalid" xml:space="preserve"><value>Elegí un único emoji válido para la carpeta.</value></data>
+  <data name="Forms.Folder.InvalidFilter" xml:space="preserve"><value>Elegí una carpeta o «Sin carpeta», no ambos a la vez.</value></data>
+  <data name="Forms.Folder.Ambiguous" xml:space="preserve"><value>Hay más de una carpeta con ese nombre.</value></data>
+  <data name="Entity.FormFolder" xml:space="preserve"><value>una carpeta</value></data>
+  <data name="AuditSummary.FormFolder.Created" xml:space="preserve"><value>Creó una carpeta</value></data>
+  <data name="AuditSummary.FormFolder.Updated" xml:space="preserve"><value>Editó una carpeta</value></data>
+  <data name="AuditSummary.FormFolder.Deleted" xml:space="preserve"><value>Borró una carpeta</value></data>
+  <data name="AuditSummary.FormFolder.FormsAssigned" xml:space="preserve"><value>Cambió los formularios de una carpeta</value></data>
+  <data name="AuditSummary.FormDefinition.FoldersAssigned" xml:space="preserve"><value>Cambió las carpetas de un formulario</value></data>
+  <data name="AuditSummary.FormCatalog.FoldersAssigned" xml:space="preserve"><value>Cambió las carpetas de un catálogo</value></data>
 </root>

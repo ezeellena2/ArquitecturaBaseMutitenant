@@ -5,7 +5,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 
 public sealed record FormWorkflowPageHttpQuery(int? Page, int? PageSize);
 
-public sealed record FormWorkflowSearchHttpQuery(int? Page, int? PageSize, string? Search);
+public sealed record FormWorkflowSearchHttpQuery(int? Page, int? PageSize, string? Search,
+    [param: Microsoft.AspNetCore.Mvc.FromQuery(Name = "folderId")] Guid? FolderId = null,
+    [param: Microsoft.AspNetCore.Mvc.FromQuery(Name = "withoutFolder")] bool? WithoutFolder = null);
 
 public sealed record FormApprovalContinuationHttpQuery(string? Direction, int? Limit);
 

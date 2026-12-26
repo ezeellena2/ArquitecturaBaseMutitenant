@@ -196,6 +196,6 @@ public sealed class BusinessFormDocumentsController(IFormDocumentQueryService do
     [ProducesProblem(500)]
     public async Task<IActionResult> CreateDraft([FromRoute] Guid id, [FromBody] CreateFormDocumentDraftHttpRequest request,
         CancellationToken ct) =>
-        (await authoring.CreateAsync(id, new(request.ProposalId, request.TemplateId, request.Name, request.Prefix), ct))
+        (await authoring.CreateAsync(id, new(request.ProposalId, request.TemplateId, request.Name, request.Prefix, request.FolderId), ct))
             .ToReferencedResult(this);
 }

@@ -20,4 +20,4 @@ public sealed record DeleteFormTemplateCategoryHttpRequest(uint Version, string?
 public sealed record CreateFormTemplateCategoryHttpRequest(string? Name, string? Reason);
 public sealed record UpdateFormTemplateCategoryHttpRequest(string? Name, uint Version, string? Reason);
 public sealed record MoveFormTemplateCategoryHttpRequest(FormCatalogMoveDirection Direction, uint Version, string? Reason);
-public sealed record UseFormTemplateHttpRequest(string? Name, string? Prefix);
+public sealed record UseFormTemplateHttpRequest(string? Name, string? Prefix, Guid? FolderId = null);

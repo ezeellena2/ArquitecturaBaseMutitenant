@@ -14,10 +14,7 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
     {
         if (draft is null || draft.Format != FormTemplateLimits.Format || !Enum.IsDefined(draft.Audience))
             return Invalid("draft");
-        if (draft.Name?.Trim().Length > FormsTextLimits.FormName) return Invalid("name");
-        if (draft.Description?.Trim().Length > FormTemplateLimits.Description) return Invalid("description");
-        if (draft.SubmitLabel?.Trim().Length > FormsTextLimits.SubmitLabel) return Invalid("submitLabel");
-        if (draft.SuggestedPrefix is { Length: > 0 } prefix && !FormDefinition.IsValidPrefix(prefix)) return Invalid("suggestedPrefix");
+        if (FindInvalidText(draft) is { } field) return Invalid(field);
         if (draft.Questions is null) return Invalid("questions");
         if (draft.Titles is null || draft.Titles.Any(title => title?.Text is null)) return Invalid("titles");
         if (draft.Catalogs is null || draft.Catalogs.Count > FormTemplateLimits.Catalogs) return Invalid("catalogs");
@@ -116,6 +113,16 @@ internal sealed class FormTemplatePublicationPolicy(FormTemplateDraftBuilder bui
                     FormDraftErrors.CatalogTooLargeCode, limit, count, WhatsApp: true));
             }
         }
+    }
+
+    /// <summary>El campo del primer texto propio de la plantilla que no sirve; <c>null</c> si están todos bien.</summary>
+    private static string? FindInvalidText(FormTemplateDraft draft)
+    {
+        if (draft.Name?.Trim().Length > FormsTextLimits.FormName) return "name";
+        if (draft.Description?.Trim().Length > FormTemplateLimits.Description) return "description";
+        if (draft.SubmitLabel?.Trim().Length > FormsTextLimits.SubmitLabel) return "submitLabel";
+        if (draft.SuggestedPrefix is { Length: > 0 } prefix && !FormDefinition.IsValidPrefix(prefix)) return "suggestedPrefix";
+        return draft.SystemFolderKey is { } key && !FormFolder.IsValidSystemKey(key) ? "systemFolderKey" : null;
     }
 
     private static bool HasRuleShape(IReadOnlyList<FormTemplateRule> rules) =>

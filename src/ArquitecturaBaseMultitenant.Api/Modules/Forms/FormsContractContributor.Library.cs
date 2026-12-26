@@ -51,6 +51,8 @@ internal sealed partial class FormsContractContributor
                 FormLibraryContractExamples.Response(relative, method, platform, operation);
             }
         }
+
+        DescribeFolderOperations(document);
     }
 
     private static string LibraryDescription(string relative, HttpMethod method, bool platform) => relative switch
@@ -115,12 +117,21 @@ internal sealed partial class FormsContractContributor
         if (relative == TemplatePath + "/use")
         {
             Add(400, FormDefinitionErrors.PrefixInvalid, "prefix");
-            Add(403, FormTemplateErrors.CatalogPermissionRequired);
             Add(404, FormDefinitionErrors.NotFound);
             Add(409, FormDefinitionErrors.PrefixTaken, "prefix");
+            AddTemplateCopyErrors(errors);
         }
         return errors;
     }
+
+    /// <summary>Lo que frena una copia, se pida desde la biblioteca o desde un documento: los catálogos que trae y la carpeta donde queda.</summary>
+    private static void AddTemplateCopyErrors(List<HttpContractError> errors) => errors.AddRange([
+        FormTextError(403, FormTemplateErrors.CatalogPermissionRequired.Code),
+        FormTextError(404, FormFolderErrors.NotFoundCode),
+        FormTextError(409, FormFolderErrors.LimitReachedCode),
+        FormTextError(409, FormFolderErrors.NameTakenCode, "folderId"),
+        FormTextError(409, FormFolderErrors.SystemDestinationRequiredCode, "folderId"),
+    ]);
 
     private static void DescribeLibraryQuery(OpenApiOperation operation)
     {

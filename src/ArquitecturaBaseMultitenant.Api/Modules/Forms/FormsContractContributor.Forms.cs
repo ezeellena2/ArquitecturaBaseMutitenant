@@ -63,6 +63,7 @@ internal sealed partial class FormsContractContributor
         DescribeFileSettingsSchema(schemas);
         DescribeLogicSchemas(document, schemas);
         DescribeEntrySchemas(document, schemas);
+        DescribeFolderSchemas(schemas);
     }
 
     private static void DescribeFileSettingsSchema(IDictionary<string, IOpenApiSchema> schemas)
@@ -109,6 +110,12 @@ internal sealed partial class FormsContractContributor
         {
             Type = JsonSchemaType.String | JsonSchemaType.Null,
             Format = "uuid",
+        };
+        properties[FormDefinitionErrors.MissingFormIdsKey] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array | JsonSchemaType.Null,
+            MaxItems = FormFolderLimits.MaxBatchFormIds,
+            Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" },
         };
         properties["forms"] = new OpenApiSchema
         {
@@ -225,7 +232,7 @@ internal sealed partial class FormsContractContributor
     private static bool IsFormDefinitionPath(string path) =>
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
             && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path)
-            && !IsLibraryPath(path[FormsPrefix.Length..]);
+            && !IsLibraryPath(path[FormsPrefix.Length..]) && !IsFolderPath(path);
 
     private static bool IsRecordFilePath(string path) => path.Contains("/records/{recordId}/files/{fileId}/", StringComparison.Ordinal);
 

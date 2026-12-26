@@ -4,7 +4,11 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 public sealed record FormEntryListItemResponse(Guid Id, string Name, DateTime? DeactivatedAtUtc, bool CanLoad,
-    int OwnCount, FormEntryLastOwnResponse? LastOwn);
+    int OwnCount, FormEntryLastOwnResponse? LastOwn)
+{
+    public IReadOnlyList<FormFolderBadge> Folders { get; init; } = [];
+    public int FolderCount { get; init; }
+}
 
 public sealed record FormEntryLastOwnResponse(Guid Id, string DisplayNumber, DateTime SubmittedAtUtc);
 
