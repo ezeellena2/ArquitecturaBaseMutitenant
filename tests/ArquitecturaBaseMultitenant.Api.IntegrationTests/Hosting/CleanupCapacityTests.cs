@@ -32,8 +32,6 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// </summary>
 public sealed class CleanupCapacityTests(ITestOutputHelper output)
 {
-    private const int Organizations = 200;
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Diez mil personas que abren veinte avisos por día.</summary>
@@ -121,7 +119,7 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
             var link = StoredFileLink.Create(file.Id, FormDocument.FileUse, document.Id);
             await world.SaveAsync(file, document, link);
             await world.CopyAsync("tenant", "StoredFiles", file.Id, 5_000, ("StorageKey", "md5('objeto' || n)"));
-            await world.CopyAsync("tenant", "FormDocuments", document.Id, 5_000, ("FileId", World.CopyId("StoredFiles")),
+            await world.CopyAsync("tenant", "FormDocuments", document.Id, 5_000, ("FileId", World.CopyId("StoredFiles")), ("SourceMessageId", "gen_random_uuid()"),
                 ("State", "CASE WHEN n % 2 = 0 THEN 'Proposed' ELSE 'Discarded' END"), ("DiscardReason", "CASE WHEN n % 2 = 0 THEN NULL ELSE 'Manual' END"),
                 ("ExpiresAtUtc", "CASE WHEN n % 2 = 0 THEN now() - interval '1 day' END"),
                 ("DeleteAtUtc", "CASE WHEN n % 2 = 1 THEN now() - interval '1 day' END"));
@@ -129,7 +127,10 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
                 ("ResourceId", World.CopyId("FormDocuments")));
         });
 
-    /// <summary>Diez mil personas con cuarenta consultas repartidas en ocho horas, con diez kilobytes de respuesta, y una pasada por hora.</summary>
+    /// <summary>
+    /// Diez mil personas con cuarenta consultas repartidas en ocho horas, con diez kilobytes de respuesta, y una pasada por hora. Cada
+    /// persona consulta en su propio espacio: son cinco copias por organización, el reparto que menos junta en cada transacción.
+    /// </summary>
     [Fact(Explicit = true)]
     public Task Assistant_copies_of_an_hour_fit_in_one_run() => MeasureAsync<AssistantSnapshotRetentionJob>(50_000, 5_000,
         """SELECT count(*) FROM platform."AssistantSnapshotRetentionIndices" """, async world =>
@@ -140,14 +141,17 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
             var index = AssistantSnapshotRetentionIndex.Create(operation.Id, world.OrganizationIds[0], createdAtUtc);
             await world.SaveAsync(operation, index);
             await world.CopyAsync("tenant", "AssistantDurableOperations", operation.Id, 5_000, ("OwnerUserId", "gen_random_uuid()"),
-                ("Key", "gen_random_uuid()"), ("SnapshotJson", "'{\"texto\":\"' || repeat(md5(n::text), 312) || '\"}'"));
+                ("Key", "gen_random_uuid()"),
+                // Un texto que no se comprime: ocupa lo mismo en el disco.
+                ("SnapshotJson", "'{\"texto\":\"' || (SELECT string_agg(md5(n || '-' || part), '') FROM generate_series(1, 312) AS part) || '\"}'"));
             await world.CopyAsync("platform", "AssistantSnapshotRetentionIndices", index.Id, 5_000,
                 ("OperationId", World.CopyId("AssistantDurableOperations")), ("ScopeTenantId", World.OrganizationOfCopy));
-        });
+        }, organizations: 1_000);
 
-    private async Task MeasureAsync<TJob>(int day, int sample, string pending, Func<World, Task> seed) where TJob : IScheduledJob
+    private async Task MeasureAsync<TJob>(int day, int sample, string pending, Func<World, Task> seed, int organizations = 200)
+        where TJob : IScheduledJob
     {
-        await using var world = await World.StartAsync();
+        await using var world = await World.StartAsync(organizations);
         await seed(world);
         await world.AnalyzeAsync();
         var before = await world.ScalarAsync(pending);
@@ -168,7 +172,7 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Doscientas organizaciones y un superusuario que copia una fila hecha con el dominio, sin claves foráneas: lo que se mide es la
+    /// Las organizaciones y un superusuario que copia una fila hecha con el dominio, sin claves foráneas: lo que se mide es la
     /// limpieza, no el alta. Cada copia recibe un id que sale de su tabla y su número, así una tabla puede apuntar a otra.
     /// </summary>
     private sealed class World : IAsyncDisposable
@@ -190,13 +194,13 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
 
         internal Guid ChannelId { get; } = Guid.CreateVersion7();
 
-        internal static async Task<World> StartAsync()
+        internal static async Task<World> StartAsync(int organizations)
         {
             var factory = new ApiFactory { BackgroundJobs = false };
             await factory.InitializeAsync();
-            var tenants = Enumerable.Range(0, Organizations).Select(index =>
+            var tenants = Enumerable.Range(0, organizations).Select(index =>
             {
-                var tenant = Tenant.CreateBusiness($"Medición {index:D3}", requiresApproval: false);
+                var tenant = Tenant.CreateBusiness($"Medición {index:D4}", requiresApproval: false);
                 Assert.True(tenant.Activate().IsSuccess);
                 return tenant;
             }).ToArray();
