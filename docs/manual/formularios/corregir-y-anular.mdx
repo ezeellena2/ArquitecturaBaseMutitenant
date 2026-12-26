@@ -64,6 +64,13 @@ Para anular: **Más acciones › Anular**, revisá «Queda en la planilla como a
       <img src="/manual/formularios/img/corregir-sin-permiso-ver.jpg" alt="Pantalla No tenés permiso con el aviso Ya no tenés permiso para ver esta respuesta. La corrección no se guardó." />
     </Frame>
   </Accordion>
+  <Accordion title="Si tocás Corregir sobre una respuesta recién cambiada">
+    Si otra persona corrigió la respuesta hace segundos (también cuando la mirabas desde **Por aprobar**), al tocar **Corregir** la app abre la versión actual con los datos de ahora y te avisa «Otra persona corrigió esta respuesta hace instantes. Estás viendo los datos actuales.». Si en cambio ya no se puede corregir, actualiza el estado y muestra «Esta respuesta ya no se puede corregir.».
+
+    <Frame caption="Al tocar Corregir sobre una versión recién reemplazada, se abre la actual con sus datos nuevos.">
+      <img src="/manual/formularios/img/corregir-version-actual.jpg" alt="Panel de la respuesta VIS-000130 con los datos actuales y el aviso Otra persona corrigió esta respuesta hace instantes. Estás viendo los datos actuales." />
+    </Frame>
+  </Accordion>
   <Accordion title="Si se corta la conexión al guardar">
     Lo que escribiste sigue ahí. Tocá otra vez **Guardar corrección**: si la primera vez se había guardado, no se repite y ves «Se corrigió N».
   </Accordion>
@@ -96,6 +103,8 @@ Corregí una respuesta por aprobar y, antes de guardar, aprobala desde otra sesi
 Empezá una corrección y, desde otra sesión, sacale a esa persona **Corregir y anular respuestas**. Al guardar tiene que leer que ya no tiene permiso y que la corrección no se guardó, con lo escrito todavía a la vista.
 
 Repetilo sacándole **Ver respuestas** mientras está corrigiendo: al recargar o actualizar los permisos en segundo plano, además de **No tenés permiso**, tiene que ver el aviso de que la corrección no se guardó.
+
+Abrí la misma respuesta en **Por aprobar** en una sesión y corregila desde otra. En la primera sesión, tocá **Corregir** sin recargar: debe abrir la respuesta actualizada con los datos nuevos y el aviso de que otra persona la corrigió hace instantes, sin mostrar los datos viejos.
 
 ## Seguí con
 
