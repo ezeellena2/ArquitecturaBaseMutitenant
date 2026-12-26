@@ -8,27 +8,32 @@ Ezequiel aprobó el 20/12 el alcance: ver Difusiones, Presupuesto de IA y Archiv
 
 El operador ve «Difusiones · Demorada» en la vista general, elige una organización y un motivo, y llega al caso.
 
-1. **Elige la organización y el motivo.** El motivo es de una lista: seguimiento de una incidencia, pedido de la organización o control. El servidor autoriza `platform.jobs.inspect`, guarda el `SecurityEvent` y recién ahí entra con `PlatformActionGuard.EnterBusinessAsync`. Nunca con una transacción abierta. Un espacio personal no se puede elegir.
-2. **Ve la lista de casos de esa organización,** de los últimos 30 días, agrupada por función, con las mismas palabras de la vista general.
-3. **Abre un caso** y ve qué pasó en orden, qué se sabe, qué falta saber y qué conviene hacer.
-4. **Vuelve** sin perder el filtro ni la posición. Cambiar de organización pide otro motivo.
+1. **Elige la organización y el motivo.** La lista es la de siempre, `GET /api/platform/tenants/paged`, con su permiso: sin «Ver organizaciones», la pantalla dice que hace falta. El motivo es de una lista: seguimiento de una incidencia, pedido de la organización o control. Un espacio personal no se puede elegir.
+2. **El servidor autoriza, deja el evento y recién ahí entra,** todo con `PlatformActionGuard.EnterBusinessAsync` y el permiso `platform.jobs.inspect`. Nunca con una transacción abierta.
+3. **Ve la lista de casos de esa organización,** de los últimos 30 días, agrupada por función, con las mismas palabras de la vista general.
+4. **Abre un caso** y ve qué pasó en orden, qué se sabe, qué falta saber y qué conviene hacer.
+5. **Vuelve** sin perder el filtro ni la posición. Cambiar de organización pide otro motivo.
 
-**«Plataforma»** es un ámbito aparte para lo que no es de ninguna organización. No es un comodín para ver todo.
+**«Plataforma»** es un ámbito aparte, con su propio tipo de evento, para lo que no es de ninguna organización: solo los mensajes que lo declaran (`drain-outbox`, `drain-inbound` y `notify-account-recovery`). No es un comodín para ver todo.
+
+**Un pedido sin organización puede tener dueño.** Los turnos del Asistente, las publicaciones y los avisos del tope viajan siempre sin organización, sean de quien sean. Su dueño se lee de su propia fila. Nunca aparecen en «Plataforma», y los de un espacio personal se cuentan pero no se abren.
 
 ### Los tres casos
 
 | Caso | Qué muestra | De dónde sale | Qué no se puede afirmar |
 |---|---|---|---|
-| **Difusión** | Destinatarios aceptados por Meta, sin confirmar y pendientes, y por qué se frenó | La difusión, sus destinatarios y `OutboxMessages` | Que llegó al teléfono, si Meta solo aceptó |
-| **Aviso del tope de IA** | El tope, el mes y si hay alguien que pueda recibirlo | `AssistantBudgetAlerts` y `AssistantBudgetDeliveries` | Que lo leyeron |
-| **Lote de archivos** | Cuántos se borraron, cuántos faltan y el último intento | `StoredFiles` liberados y la vista `dispatch.file_history` | Qué operación borró cada uno, si ya no está |
+| **Difusión** | Cuándo se programó, cuántos destinatarios, cuántos aceptó Meta, cuántos llegaron según Meta, cuántos faltan y por qué se frenó | La difusión, sus destinatarios y `OutboxMessages` | Que alguien la leyó, si Meta no lo informó |
+| **Aviso del tope de IA** | Si es el 80 % o el 100 %, el mes y si hay alguien que pueda recibirlo | `AssistantBudgetAlerts`, y `AssistantBudgetDeliveries` siempre por su aviso | Que lo leyeron |
+| **Lote de archivos** | Cuántos se borraron, cuántos faltan y el último intento | `StoredFiles` liberados y la vista `dispatch.file_history` | Cuál falló y por qué: el lote falla entero |
 
-- **Una referencia, no un dato.** Un envío se ve como «Envío 07», nunca con el teléfono, el nombre ni el texto. Un archivo, como «Archivo 099».
+- **Una referencia, no un dato.** Un envío se ve como «Envío 07» y una difusión como «D42 · programada 06:15 · 10 destinatarios»: nunca el teléfono, el nombre, la plantilla ni la etiqueta que escribió la organización. De un aviso no se muestran montos ni quién lo recibiría.
 - **«Aceptado» no es «entregado».** Y un pedido que salió de la cola no prueba que se hizo.
 - **Un envío usa las palabras de Difusiones:** Aceptado, Sin confirmar y Pendiente. Es la única excepción a la lista de palabras: nombra lo que contestó Meta, no cómo está el trabajo.
 - **Se cuenta por destinatario,** una vez, aunque haya tenido varios intentos.
 - **Con dos evidencias que no coinciden** se muestran las dos y el caso queda A revisar.
+- **En qué organización falló una limpieza no está acá.** No se guarda: se busca en los registros con el número de la corrida.
 - **Al empezar, confirmar el código del trabajo 12:** cambia cómo una difusión se frena y se retoma.
+- **Para decidir al llegar:** si la lista de organizaciones puede poner primero las que tienen algo frenado. Con cien, abrirlas de a una deja cien eventos y no ayuda. Recomendado: sí, con su propio evento.
 
 ### Contrato
 
@@ -38,22 +43,24 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 | `GET /api/platform/stuck-work/cases` | Los casos de esa consulta, por cursor. Filtros por función y estado |
 | `GET /api/platform/stuck-work/cases/{caseRef}` | El caso: estado, historia, qué hacer y sus partes por cursor |
 
-- La referencia va en `X-Case-Scope`, nunca en la dirección ni en los logs. Vale solo para ese operador y esa organización. Al vencer se pide el motivo otra vez.
+- **La referencia va firmada,** con el operador, la organización y el evento adentro, en `X-Case-Scope`. Nunca en la dirección ni en los logs, y no se guarda. Al vencer se pide el motivo otra vez.
+- **Cada lectura vuelve a entrar** por un método propio de la misma guarda: mira que el operador siga activo y con permiso, que no haya vencido y que siga siendo una organización. No deja otro evento.
 - Un caso ajeno, vencido o de un módulo quitado da 404. Quitar el permiso corta también la consulta abierta.
 - Cada módulo aporta su lector (`IStuckWorkCaseReader`), registrado por él. El núcleo no nombra módulos. Una función sin lector muestra solo lo de la cola y lo dice.
+- **Todo lector parte de una fila filtrada por la organización.** Entrar no alcanza: `AssistantBudgetAlerts` y `OutboxMessages` están en `platform`, sin RLS, y buscar por identificador traería lo de otra.
 - Leer `dispatch` por organización pasa por una función que exige `app.tenant_id` igual a la organización pedida, como `messaging.can_rescue_file`.
 
 **Pantallas:** `ARQ-Colas`, `ARQ-Operacion` y `ARQ-Salidas`, con sus pares de teléfono.
 
 ## Intervenir (entrega 4)
 
-Solo con evidencia y sobre partes elegidas una por una, nunca «todos los resultados». La IA no interviene: explica y da el enlace.
+Solo con evidencia y con vista previa. La IA no interviene: explica y da el enlace.
 
 | Acción | Qué hace | Qué no hace |
 |---|---|---|
 | **Tomar** un caso | Deja anotado quién lo mira y por qué. Se puede pasar o cerrar | No cambia turnos, prioridad ni entregas |
 | **Conciliar** un resultado dudoso | Registra la prueba de que se aceptó o de que no salió | No envía. No encontrar nada no prueba que no salió |
-| **Recuperar** un archivo | Vuelve a pedir el borrado de un archivo liberado que falló | No toca uno en uso, con el turno tomado ni dudoso |
+| **Recuperar** archivos | Vuelve a pedir el borrado de lo que falta de un lote. Repetirlo no hace daño | No toca uno en uso ni con el turno tomado |
 
 - **Primero se ve qué va a pasar.** Una vista previa sin efectos dice qué entra, qué queda afuera y por qué. Vence y se invalida si algo cambió.
 - **Permisos** `platform.jobs.review`, para tomar y conciliar, y `platform.jobs.recover`, para archivos. Los dos piden segundo factor y motivo.
@@ -61,7 +68,7 @@ Solo con evidencia y sobre partes elegidas una por una, nunca «todos los result
 - **Al ejecutar se vuelve a mirar todo:** permiso, organización, versión y que la parte siga en el mismo estado.
 - **Antes de empezar, ver si hace falta recuperar a mano.** Con el punto 7 los borrados se reintentan solos por más tiempo. Si nadie llega a un caso así, no se programa.
 
-**Pantallas:** `ARQ-Revisar` y `ARQ-Confirmar`. Se ponen al día y se aprueban cuando llegue su turno.
+**Pantallas:** `ARQ-Revisar` y `ARQ-Confirmar` eligen archivo por archivo, y hoy el sistema no sabe cuál falló. Se rehacen y se aprueban cuando llegue su turno.
 
 ## Lo que queda afuera
 
@@ -76,14 +83,14 @@ Solo con evidencia y sobre partes elegidas una por una, nunca «todos los result
 
 **Cambio.** Agregado
 
-**Prueba.** Abrir la consulta de Norte y cambiar a mano la referencia, el cursor o el caso por uno de Sur. Quitar el permiso con el caso abierto. Dejarla vencer. Elegir un espacio personal.
+**Prueba.** Abrir la consulta de Norte y cambiar a mano la referencia, el cursor o el caso por uno de Sur, con los tres tipos de caso. Dejar un turno del Asistente y una publicación fallidos de Sur y abrir «Plataforma». Quitar el permiso con el caso abierto. Dejarla vencer. Elegir un espacio personal.
 
-**Resultado exigido.** 404 en todo lo ajeno y ninguna pista en totales, enlaces o errores. Hay un evento por cada consulta abierta, con operador, organización y motivo, guardado antes de leer.
+**Resultado exigido.** 404 en todo lo ajeno y ninguna pista en totales, enlaces o errores. Lo de Sur no aparece en «Plataforma» ni en Norte. Hay un solo evento por consulta abierta, también en «Plataforma», con operador, organización y motivo, guardado antes de leer.
 
 ### TR-10 · Recuperar sin repetir
 
 **Cambio.** Agregado
 
-**Prueba.** En un lote de 100 archivos, dejar uno rechazado y otro sin respuesta. Dos operadores confirman a la vez, con doble clic y la respuesta cortada.
+**Prueba.** En un lote de 100 archivos, dejar dos sin borrar y que uno vuelva a usarse. Dos operadores confirman a la vez, con doble clic y la respuesta cortada.
 
-**Resultado exigido.** Un solo pedido, para el rechazado. El otro sigue A revisar. Ningún archivo en uso se borra.
+**Resultado exigido.** Un solo pedido, por el que sigue liberado. Ningún archivo en uso se borra.

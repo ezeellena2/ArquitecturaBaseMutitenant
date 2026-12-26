@@ -1,0 +1,72 @@
+# Trabajos de Plataforma · Contrato y datos
+
+**Estado:** pendiente · Parte de la [spec](spec.md#contrato), que tiene la tabla de rutas. Vale para las entregas 1 y 2. Las rutas de la 3 están en [casos](spec-parte-casos.md#contrato).
+
+## Ejemplos
+
+**`GET scheduled-jobs`**
+
+```json
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 1,
+  "jobs": [{
+    "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso",
+    "function": { "key": "limits", "name": "Límites de uso" },
+    "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
+    "state": "partial", "needsAttention": true,
+    "nextStep": "Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.",
+    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:35:00Z", "finishedAtUtc": "2026-12-26T03:35:09Z",
+      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1240, "unit": "contadores" },
+    "lastCompletedAtUtc": "2026-12-25T03:35:09Z", "failuresLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:35:00Z",
+    "editable": false, "notEditableReason": "Todavía no se puede cambiar desde acá." }] }
+```
+
+**`GET stuck-work`**
+
+```json
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "older": 0,
+  "functions": [{
+    "key": "files", "name": "Archivos", "includes": "Fotos, audios y documentos que ya no se usan",
+    "state": "failed", "needsAttention": true, "sinceUtc": "2026-12-26T09:30:00Z",
+    "items": 2, "unit": "archivos", "organizations": 1, "people": null,
+    "meanwhile": "Siguen ocupando lugar. No los ve nadie.",
+    "nextStep": "Avisale a quien mantiene el servicio: hay que ver por qué no se borran.",
+    "breakdown": [{ "state": "failed", "items": 2, "sinceUtc": "2026-12-26T09:30:00Z" }],
+    "jobs": [{ "id": "files.safety-net", "name": "Limpieza de cargas sin confirmar" }] }] }
+```
+
+## Los demás campos
+
+| Ruta | Campos |
+|---|---|
+| `scheduled-jobs/{id}` | Los del listado, `purpose`, `meanwhile` y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
+| `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
+| `stuck-work/technical` | `observedAtUtc`, `version`, `startedAtUtc` y `publisherConnected`; `queues`, con `queue`, `enabled` y `listening`; `messages`, con `contract`, `queue`, `functionName`, `state`, `items` y `sinceUtc`; y `older` |
+
+- `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
+- `reason` es un código cerrado. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
+- Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
+- Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.
+
+**El trabajo va en la consulta de la dirección,** `/plataforma/trabajos?trabajo=…`: todos los identificadores llevan un punto, y el servidor toma por archivo una dirección que termina así.
+
+**Errores.** 400 `Validation.Failed`. 401 y 403 de siempre. 404 `Platform.ScheduledJob.NotFound`, también para uno de un módulo quitado. En la 2: 409 `General.ConcurrencyConflict` si cambió la versión, 409 `Platform.ScheduledJob.TurnedOff` al correr uno frenado y 422 `Platform.ScheduledJob.NotConfigurable`.
+
+## Datos
+
+**Ubicación (H01).** Horario e historial van en la base central, esquema `platform`. `dispatch` está en las dos bases: hoy se lee la única que hay, y cuando haya más se suma por destino.
+
+| Tabla | Columnas | Entrega |
+|---|---|---|
+| `platform.ScheduledJobRuns` | `Number` (secuencia, clave), `JobId`, `Origin`, `RequestedAtUtc`, `StartedAtUtc`, `FinishedAtUtc`, `Outcome`, `Reason`, `FailedScopes`, `HasPendingWork`, `Affected` y `SecurityEventId` | 1 |
+| `platform.ScheduledJobPolicies` | `JobId` (clave), modo, frecuencia, días, hora, zona, fin de la pausa y versión | 2 |
+
+- **Nace con lo que necesita la 2:** cuándo se pidió, sin inicio todavía, y la referencia al evento de Auditoría. «Abierta» es solo la corrida que tiene inicio y no tiene final.
+- **Índices:** `(JobId, StartedAtUtc, Number)` para la última y el historial, y uno parcial de lo que necesita atención por fecha.
+- **Sin datos personales ni de organizaciones.** Quién cambió o pidió algo queda en el `SecurityEvent`. Sin RLS: es una tabla de Plataforma.
+- **Volumen.** Con los horarios del punto 7 son unas 37 corridas por día. Se guardan 90 días. Las viejas se borran al anotar cada final, de a 500, sin otro trabajo por reloj.
+- **El calendario** se lee de `hangfire.hash` y `hangfire.job` con la conexión de la lectura, no con la de Hangfire. Así respeta el solo lectura y el límite de tiempo del catálogo de IA. Una prueba lo compara con `GetRecurringJobs()` para notar un cambio al actualizar el paquete.
+- **Lo trabado** sale de tres funciones de PostgreSQL: `messaging.read_stuck_work`, para los pedidos, y una para Archivos y otra para Difusiones, cuyas tablas son de cada organización. Las tres cumplen lo mismo: devuelven solo cantidades y fechas, llevan `search_path` fijo, nadie más que la aplicación las corre y fallan si hay una organización activa. La aplicación sigue sin leer `dispatch`. Correos y Avisos del tope se leen directo.
+- **Índices en `dispatch`:** uno parcial para los efectos sin terminar, otro para lo que no se pudo leer y otro por contrato y fecha en que tocaba. Se eligen midiendo con 100.000 mensajes: la tabla no se limpia y recorrerla entera no sirve.
+- **Dos versiones.** La tabla y las funciones son aditivas. Una copia vieja corre sin anotar y se ve «Sin datos».
+- **Cero consultas periódicas nuevas:** se lee al abrir la pantalla, al entrar a Inicio o al preguntar.

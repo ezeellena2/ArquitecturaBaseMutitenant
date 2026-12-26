@@ -2,9 +2,10 @@
 
 **Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos ([decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22)) y el de colas. Contrastada con `main` `34a43b6ec` el 26/12/2026. Los pasos están en el [plan](plan.md).
 
-Sigue en tres partes:
+Sigue en cuatro partes:
 - [catálogo](spec-parte-catalogo.md): el nombre y el para qué de cada trabajo y cada función;
 - [canales](spec-parte-canales.md): qué se puede pedir por cada uno, con quién, y las preguntas con que se cierra;
+- [contrato y datos](spec-parte-contrato.md): ejemplos, campos, errores y tablas;
 - [casos de una organización](spec-parte-casos.md): las entregas 3 y 4.
 
 ## En una mirada
@@ -13,124 +14,148 @@ Un operador entra a **Administración → Trabajos** y encuentra dos vistas.
 
 | Vista | Qué contesta |
 |---|---|
-| **Horarios** | Qué corre solo, cuándo corrió, cómo terminó y cuándo vuelve a correr |
-| **Qué está trabado** | Qué se frenó, desde cuándo, y si se arregla solo o hay que hacer algo |
+| **Horarios** | Qué corre solo, cómo terminó la última vez y cuándo vuelve a correr |
+| **Qué está trabado** | Qué se frenó, desde cuándo, a cuántos les pega y qué hacer |
 
 | Entrega | Qué se puede hacer | Espera |
 |---|---|---|
-| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia nada | K1, Carpetas y el punto 7 en `main` |
-| **2 · Cambiar** | Cambiar el horario, apagar y correr ahora los trabajos 7, 8 y 14. Los demás se suman de a uno | La 1 |
+| **1 · Ver** | Las dos vistas y las mismas preguntas en el Asistente de Plataforma. No cambia qué corre ni cuándo | K1, Carpetas y el punto 7 en `main` |
+| **2 · Cambiar** | Cambiar el horario de los trabajos 7, 8 y 14, frenarlos y correrlos ahora. Los demás se suman de a uno | La 1 |
 | **3 · Casos de una organización** | Elegir una organización con un motivo y ver qué tiene trabado | La 1 y el trabajo 12 en `main` |
-| **4 · Intervenir** | Tomar un caso, conciliar un resultado dudoso y recuperar un archivo | La 3 |
+| **4 · Intervenir** | Tomar un caso, conciliar un resultado dudoso y volver a pedir un borrado | La 3 |
 
-La 2 y la 3 pueden ir a la par: tocan archivos distintos.
+**Por WhatsApp y desde su propio Claude, un operador todavía no recibe respuesta:** queda preparado y lo decide Ezequiel.
 
 ## Qué leer
 
-1. **Lo que ya existe:** [Hangfire](../../../architecture/hangfire.md), [RabbitMQ](../../../architecture/rabbitmq.md) y el [inventario de trabajos](../../../architecture/trabajos-de-fondo.md).
+1. **Lo que ya existe:** [Hangfire](../../../architecture/hangfire.md), [RabbitMQ](../../../architecture/rabbitmq.md), el [inventario de trabajos](../../../architecture/trabajos-de-fondo.md) y las [limpiezas](../../../architecture/limpiezas-y-retencion.md).
 2. **Decisiones:** [0042](../../../decisions/0042-operadores-de-plataforma.md) (operadores), [0060](../../../decisions/0060-dos-versiones-conviven.md) (dos versiones), [0061](../../../decisions/0061-nadie-da-lo-que-no-tiene.md) (nadie da lo que no tiene), [0068](../../../decisions/0068-acciones-del-asistente.md) y [0074](../../../decisions/0074-ia-integral-reportes-y-mcp.md) (IA), [0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md) y [0083](../../../decisions/0083-transporte-rabbitmq.md) (trabajos y mensajes).
-3. **Fichas:** [trabajos de fondo](../../../rules/trabajos-de-fondo.md), [permisos](../../../rules/permisos.md), [persistencia](../../../rules/persistencia-ef.md), [fechas](../../../rules/fechas-y-zonas.md), [rendimiento](../../../rules/rendimiento.md) y [textos](../../../rules/textos-y-traducciones.md). En la 2, además, [concurrencia](../../../rules/concurrencia.md) e [idempotencia](../../../rules/idempotencia.md).
+3. **Fichas:** [trabajos de fondo](../../../rules/trabajos-de-fondo.md), [permisos](../../../rules/permisos.md), [persistencia](../../../rules/persistencia-ef.md), [módulos](../../../rules/modulos.md), [fechas](../../../rules/fechas-y-zonas.md), [rendimiento](../../../rules/rendimiento.md) y [textos](../../../rules/textos-y-traducciones.md). En la 2, además, [guardado](../../../rules/guardado.md), [concurrencia](../../../rules/concurrencia.md) e [idempotencia](../../../rules/idempotencia.md).
 4. **Código para copiar:** `PlatformAuditController` y `PlatformAuditService`, `PlatformSecurityReadSource`, la migración `PlatformOperatorIntegrationPermissions` y, en el front, `SecurityAuditPage.tsx`.
-5. **Cómo declara un área lo suyo para la IA:** `ia-base-comun/spec-parte-declaracion.md`, del chat Base de IA. Acá no se define aparte.
-6. **Referencia de producto:** `ScheduledJobsSettingsService` de ArquitecturaBase guarda por revisión, avisa el cambio y ejecuta aparte. No guarda cómo terminó cada corrida.
+5. **Cómo declara un área lo suyo para la IA:** `ia-base-comun/spec-parte-declaracion.md`, de la Base de IA. Las consultas y el ícono esperan su E1. El reporte y el cambio preparado, su E4.
+6. **Referencia:** `ScheduledJobsSettingsService` de ArquitecturaBase, para guardar por revisión y ejecutar aparte.
 
 ## Qué se construye
 
 ### Un solo lugar
 
-Una entrada en el menú, **Administración → Trabajos**, y adentro el selector de dos vistas que ya usa la app en Chats («Clientes | Internos»). Las pantallas de Horarios son las 13 parejas JP1 aprobadas: cambia dónde están, no cómo son. El tablero técnico `/ops/hangfire` queda igual, de lectura.
+Una entrada en el menú, **Administración → Trabajos**, y adentro el selector de dos vistas que ya usa la app en Chats («Clientes | Internos»). Las pantallas de Horarios son las 13 parejas JP1 aprobadas, con [unos cambios](#pantallas). El tablero técnico `/ops/hangfire` sigue de solo lectura.
+
+Las dos vistas dicen lo mismo arriba: «1 trabajo y 3 funciones requieren atención». Así se sabe a la mañana si salió todo bien. El mismo renglón va en Inicio, en «Para resolver», y desaparece cuando no hay nada.
 
 ### Permisos
 
 | Permiso | Qué deja hacer | Nace en | Segundo factor |
 |---|---|---|---|
 | `platform.jobs.read` | Ver las dos vistas, el historial y el detalle técnico | 1 | No |
-| `platform.jobs.manage` | Cambiar el horario, apagar y prender. Incluye ver | 2 | Sí |
+| `platform.jobs.manage` | Cambiar el horario y frenar. Incluye ver | 2 | Sí |
 | `platform.jobs.run` | Correr ahora. Incluye ver | 2 | Sí |
 | `platform.jobs.inspect` | Entrar al caso de una organización, con motivo. Incluye ver | 3 | No, pero deja su evento |
 
-**Uno solo para ver.** Un trabajo y su cola son la misma pregunta: con dos permisos, alguien vería la mitad. Ninguna de las dos vistas muestra organizaciones, personas ni contenido.
+**Uno solo para ver.** Un trabajo y su cola son la misma pregunta: con dos permisos, alguien vería la mitad. Ninguna vista muestra organizaciones, personas ni contenido. Con una sola organización en WhatsApp se deduce cuál es: se acepta, porque quien mira es un operador.
 
 **Quién lo recibe el primer día.** Ver, quien hoy ve Auditoría, que ya abre el tablero técnico, y quien administra operadores. Los otros tres, solo quien administra operadores, que después los reparte. Cada permiso nace con su primera ruta, nunca antes.
+
+**Cambiar alcanza, en los hechos, para correr:** quien guarda un horario puede ponerlo para dentro de un minuto. Se acepta y queda en Auditoría.
 
 ### Las mismas palabras
 
 Una sola lista para las dos vistas, el Asistente y el manual. Ninguna otra palabra nombra un estado.
 
-| Palabra | Qué quiere decir | En un trabajo | En una cola | ¿Se arregla solo? |
+| Palabra | Qué quiere decir | En un trabajo | En una función | ¿Se arregla solo? |
 |---|---|---|---|---|
 | **Completada** | Terminó y no quedó nada afuera | sin fallas ni restos | — | — |
-| **Al día** | No hay nada esperando de más | — | nada pendiente fuera de plazo | — |
+| **Al día** | No encontramos nada esperando de más | — | nada fuera de plazo | — |
+| **Pedida** | Se pidió y todavía no empezó. Solo en la 2 | un «Correr ahora» que espera | — | Sí |
 | **En curso** | Está corriendo ahora | tiene su bloqueo tomado | — | — |
 | **Reintentando** | Falló y el sistema vuelve a probar | — | espera su próximo intento | Sí |
 | **Parcial** | Una parte falló o no entró en el tiempo | falló una organización o se agotó el tiempo | — | Sí, la próxima vez |
-| **Omitida** | No hacía falta o no podía | la anterior seguía, o esta instalación no lo usa | — | Sí |
-| **Demorada** | Tendría que haber pasado y no pasó | no corrió a su hora | no salió, nadie la tomó o se cortó | A veces |
-| **Falló** | Terminó con error o se acabaron los intentos | la corrida entera | sin más intentos | No |
-| **A revisar** | No se sabe si llegó a hacerse, o se rechazó | — | resultado dudoso o contrato inválido | No |
-| **Sin datos** | No hay registro. No quiere decir que esté bien | corrió antes de guardar historial | — | — |
+| **Omitida** | No corrió, y dice por qué | la anterior seguía, esta instalación no lo usa o falta configurarlo | — | Salvo que falte configurarlo |
+| **Demorada** | Tendría que haber pasado y no pasó | no corrió a su hora, o espera hace 10 minutos | no salió, nadie la tomó, se cortó o quedó en pausa | A veces |
+| **Falló** | Terminó con error o se acabaron los intentos | la corrida entera | sin más intentos, o no se pudo leer | No |
+| **A revisar** | No se sabe si llegó a hacerse. Alguien tiene que comprobarlo | — | resultado dudoso | No |
+| **Sin datos** | No hay registro. No quiere decir que esté bien | corrió antes de guardar historial, o sin anotarse | — | — |
 
-**Requieren atención** A revisar, Falló, Demorada, Parcial y lo que lleva más de una hora Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre.
+**Requieren atención** A revisar, Falló, Demorada, Parcial, lo Omitido porque falta configurar algo y lo que lleva más de una hora En curso o Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre.
+
+### Lo que dice además de la palabra
+
+Cada trabajo y cada función traen dos renglones, porque una palabra sola asusta o calla:
+
+- **Mientras tanto:** qué nota la gente. «Nadie lo nota» o «3 personas no recibieron la difusión».
+- **Qué hacer:** nada, a quién avisarle o dónde se arregla, con el lugar exacto. En una corrida Parcial: «Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio».
 
 ### Cómo se cruza un trabajo con su cola
 
-Por la **función**: lo que una persona reconoce, como «Archivos» o «Plantillas de WhatsApp». Cada trabajo y cada mensaje declaran la suya en su propio código, y una prueba exige que ninguno quede sin función ni textos. El [catálogo](spec-parte-catalogo.md#funciones) tiene las 17.
+Por la **función**: lo que una persona reconoce, como «Archivos» o «Plantillas de WhatsApp». Cada trabajo y cada mensaje declaran la suya en su propio módulo, y una prueba exige que ninguno quede sin función ni textos. El [catálogo](spec-parte-catalogo.md#funciones) tiene las 17.
 
-- En la ficha de un trabajo se ve cómo está la cola de su función, con el enlace.
-- En una función trabada se ve qué trabajo la ayuda y cuándo vuelve a correr.
-- Una función sin horario dice «Se hace apenas hace falta». Así se explica por qué el 13 y el 18 ya no están en Horarios.
+- La ficha de un trabajo dice de qué función es parte. Si esa función tiene cola, muestra su estado, con el enlace.
+- La ficha de una función dice qué trabajo tiene en Horarios. No dice que la va a arreglar.
+- Una función sin horario dice «Se hace apenas hace falta».
 
-**La lista sale de lo instalado.** El panel lee el catálogo de la copia que contesta y nunca una cantidad fija. Un trabajo que sale del calendario desaparece solo de Horarios y su función sigue en la otra vista.
+**La lista sale de lo instalado,** nunca de una cantidad fija. Un trabajo que sale del calendario desaparece solo de Horarios y su función sigue en la otra vista.
 
 ### Con qué se contesta «terminó bien»
 
-**Hoy no se puede contestar.** Hangfire dice `Succeeded` cuando el trabajo no lanzó un error, y casi todos anotan en el log la falla de una organización y siguen (`TenantJobRunner.RunEachAsync`). Ninguno informa que quedó a medias. También figura `Succeeded` lo que no hizo nada, por ejemplo con WhatsApp apagado. Y Hangfire borra las corridas exitosas al día.
+**Hoy no se puede contestar.** Hangfire dice `Succeeded` cuando el trabajo no lanzó un error, y casi todos anotan en el log la falla de una organización y siguen (`TenantJobRunner.RunEachAsync`). También figura así lo que no hizo nada, por ejemplo con WhatsApp apagado. Y borra las corridas exitosas al día.
 
-**Cada trabajo dice cómo terminó, y se guarda.** `IScheduledJob.RunAsync` pasa a devolver un resultado: cuántas organizaciones o partes fallaron, si quedó trabajo sin hacer, cuánto se procesó y, si no corrió, por qué. Sin devolverlo no compila, así que un trabajo nuevo no puede callarse. Solo es **Completada** si nada falló y nada quedó pendiente.
+**Cada trabajo dice cómo terminó, y se guarda.** `IScheduledJob.RunAsync` pasa a devolver un resultado: cuántas organizaciones o partes fallaron, si quedó trabajo sin hacer, cuánto se procesó y, si no corrió, por qué. Sin eso no compila, así que un trabajo nuevo no puede callarse. Solo es **Completada** si nada falló y nada quedó pendiente.
 
-- El despachador anota el comienzo y el final. Si no puede anotar, el trabajo corre igual: la limpieza importa más que el registro.
+- Se anota el comienzo y el final, con un tope de 3 segundos. Si no se puede, el trabajo corre igual: la limpieza importa más que el registro.
 - Si la copia se apaga a la mitad, la corrida queda abierta. Se ve «En curso» mientras PostgreSQL tenga tomado su bloqueo, y «Falló, se cortó» cuando ya no.
-- Una corrida con alguna falla también queda en rojo en `/ops/hangfire`, para que los dos tableros digan lo mismo.
-- Se guarda **cuántas** organizaciones fallaron, nunca cuáles. Cuáles se ve en la entrega 3, con motivo.
+- El calendario adelanta la próxima vez al encolar, no al correr. Por eso se mira si lo encolado empezó: a los 10 minutos es Demorada.
+- Una Omitida queda en el historial, pero no reemplaza a la última: taparía la que está en curso o la que falló.
+- Una corrida con alguna falla queda en rojo también en `/ops/hangfire`, que la guarda 14 días en vez de uno.
+- Se guarda **en cuántas** organizaciones falló, nunca en cuáles. Cuál fue queda solo en los registros del servidor, junto al número de la corrida.
 - Lo que corrió antes, o en una copia de la versión anterior, dice «Sin datos» con su fecha.
 
 ### Qué está trabado
 
-Una fila por cada función que tiene cola: qué estado tiene, cuántos pedidos, desde cuándo y qué conviene hacer. La función toma el estado más grave de lo que tiene, en este orden: A revisar, Falló, Demorada, Reintentando y Al día. Las que solo tienen horario se ven en Horarios. «Con problemas» es lo que se ve al entrar. «Todas» muestra también las que están al día.
+Una fila por cada función que tiene cola: su estado, cuántos, de cuántas organizaciones, desde cuándo y qué hacer. Toma el estado más grave de lo que tiene. Al entrar se ve «Requieren atención». «Todas» suma las que están al día.
 
-- **Se mira lo pedido en los últimos 30 días.** Lo más viejo se cuenta aparte en el detalle técnico: sin esto, una falla de hace meses taparía lo de hoy.
-- **Una señal vieja no cuenta** si otra posterior de lo mismo ya terminó bien. Una entrega reemplazada por su revisión siguiente, tampoco.
-- **Tres funciones leen además su dato propio,** porque una cola vacía puede tapar un problema. Archivos cuenta los liberados que siguen ocupando lugar. Difusiones, las que quedaron en pausa. Avisos del tope de IA, los que nadie recibió: con eso se cierra lo que dejó abierto el trabajo 18. Son las tres que aprobó Ezequiel el 20/12.
-- **Lo que no se mide se dice.** No sabemos cuántos mensajes tiene RabbitMQ en cada cola ni si otra copia está escuchando. Sí sabemos lo que no salió, lo que nadie tomó y lo que falló. El detalle técnico suma las escuchas de la copia que contesta, con ese nombre.
+- **Cuenta desde cuándo tocaba, no desde cuándo se pidió.** Una baja que vence a los 30 días se pidió hace un mes y toca hoy. Se mira lo de los últimos 30 días. Lo más viejo sin resolver se cuenta al pie: nunca desaparece en silencio.
+- **Cada mensaje declara con qué se da por resuelto:** él mismo, otro posterior de su organización, su turno, su difusión o sus archivos. Sin esto, un pedido que ya se rehízo por otro camino seguiría en rojo un mes.
+- **Cuatro funciones leen además lo suyo,** porque una cola al día puede tapar un problema: Correos y mensajes, Archivos, Difusiones y Avisos del tope de IA. Si el servidor de correo rechaza la clave, los correos esperan en su tabla y el pedido termina bien. Las otras tres las aprobó Ezequiel el 20/12.
+- **En las demás, «Al día» habla de los pedidos,** no de si cada uno llegó a buen fin. La ficha lo dice.
+- **Lo resuelto no se guarda,** y se dice.
+- **Lo que no se mide se dice:** cuántos mensajes tiene RabbitMQ en cada cola y si otra copia está escuchando.
+
+**El detalle técnico** es para quien mantiene el servicio: qué copia contestó y desde cuándo está prendida, qué colas escucha y una fila por mensaje con problemas, con su función y desde cuándo. El motivo de cada falla está en los registros, y lo dice.
 
 ### Cambiar un horario (entrega 2)
 
 Vale lo aprobado para la 319: guardar no ejecuta, y correr ahora es otra acción con otro permiso.
 
-- **Qué se puede.** Los trabajos 7, 8 y 14: todos los días o algunos, a una hora y en una zona; correr solo a pedido; o apagados sin fecha. Los controles de los demás están en la [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) y se habilitan de a uno.
-- **Manda lo guardado, no el código.** Hoy cada copia repone el horario del código al arrancar y al apagarse (`ScheduledJobCatalogSync`). Por eso primero se publica una versión que **lee** el horario guardado, y en la siguiente se permite **escribirlo**. Además, antes de correr, el despachador comprueba que le toca según lo guardado: si una copia vieja repuso el horario viejo, esa vuelta queda Omitida y el horario se corrige.
-- **Antes de guardar** se ven las tres próximas veces, calculadas con la misma función que después programa. Una hora que se repite corre una vez. Una que no existe corre en la primera hora válida que sigue.
-- **Correr ahora** pide motivo y confirmación. Si ya estaba corriendo, el pedido queda unido a esa corrida. Apagado, se rechaza.
+- **Qué se puede.** Los trabajos 7, 8 y 14: todos los días o algunos, a una hora y en una zona. El 7, además, solo a pedido o apagado sin fecha. **El 8 y el 14, una pausa de hasta siete días,** como el 16. Los controles de los demás están en la [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) y se habilitan de a uno.
+- **Por qué no se apagan.** El 8 borra al día la respuesta entera de cada pedido, y ahí van textos de chats sin cifrar. El 14 borra ubicaciones. Apagados sin fecha quedarían para siempre, también los de quien se dio de baja.
+- **Manda lo guardado, no el código.** Hoy cada copia repone el horario del código al arrancar y al apagarse (`ScheduledJobCatalogSync`). Por eso primero se publica una versión que **lee** el horario guardado, y en la siguiente se permite **escribirlo**.
+- **Cuándo le toca.** El despachador corre si hay un pedido, o si pasó una hora del horario guardado desde la última corrida que terminó. Si no, esa vuelta queda Omitida y el horario se corrige.
+- **Antes de guardar** se ven las tres próximas veces. Una hora que se repite corre una vez. Una que no existe corre en la primera hora válida que sigue.
+- **Correr ahora** pide motivo y confirmación. El pedido y su mensaje se guardan juntos: si la copia se cae, sale igual. Vence a los 10 minutos. Al empezar se vuelve a mirar que el operador siga activo y con permiso. Si ya estaba corriendo, el pedido queda unido a esa corrida.
 - **Todo queda en Auditoría:** quién, cuándo, qué había, qué quedó y por qué.
 
 ## Pantallas
 
 | Tablero | Estado | Qué muestra |
 |---|---|---|
-| `JP1-Tareas`, `JP1-Historial` y otras 11 parejas | Aprobadas el 23/12 en Genérico | Horarios. En la entrega 1 se usan el estado «Solo consulta» y el historial. El resto, en la 2 |
+| `JP1-Tareas`, `JP1-Historial` y otras 11 parejas | Aprobadas el 23/12 en Genérico | Horarios. En la 1 se usan el estado «Solo consulta» y el historial. El resto, en la 2 |
+| `ARQ-Horarios` | A aprobar | Horarios en su lugar nuevo, con los cambios de abajo (1) |
 | `ARQ-Resumen` | A aprobar | Qué está trabado, para todo el servicio (1) |
 | `ARQ-Diagnostico` | A aprobar | Detalle técnico (1) |
-| `ARQ-Horarios` | A aprobar | Horarios en su lugar nuevo, con el resultado de la última vez a la vista (1) |
 | `ARQ-Colas`, `ARQ-Operacion`, `ARQ-Salidas` | A aprobar | Una organización, un caso y los envíos de una difusión (3) |
 | `ARQ-Revisar`, `ARQ-Confirmar` | Dibujados, para después | Intervenir (4) |
 
 Cada uno tiene su par `M-` de teléfono, en `docs/design/estudio/ARQ-Trabajos` del front. Los recorridos son `arq-escritorio` y `arq-telefono`.
 
-**Dos cambios sobre JP1,** que se ven en `ARQ-Horarios`: el lugar en el menú y una columna con el resultado de la última ejecución. Sin ella hay que abrir la ficha de cada trabajo para saber cómo terminó. En la 2 vuelve además la columna del modo (automática, a pedido o apagada), que en la 1 sería igual en todas las filas.
+**Qué cambia sobre JP1:**
+- el lugar y el título: «Trabajos», antes «Tareas automáticas»;
+- los nombres, que ahora dicen qué hace cada uno: «Claves de idempotencia» pasa a «Limpieza de respuestas guardadas»;
+- el orden, con lo que requiere atención primero;
+- una columna con el resultado de la última vez;
+- «Falló» donde el historial decía «Fallida»;
+- sin candado ni menú ⋮ mientras solo se consulta. En la 2 vuelven, con la columna del modo.
 
-**Estados que se dibujan:** con problemas, todo al día, cargando, error con reintento, sin permiso, sin coincidencias, sin datos todavía y textos largos. El estado se lee sin depender del color.
-
-**El Asistente** contesta en el hilo de siempre, con el enlace a la vista. No lleva tablero propio.
+**Estados que se dibujan:** con problemas, todo al día, cargando, error con reintento, sin permiso, sin coincidencias y sin datos todavía. El estado se lee sin depender del color. El Asistente no lleva tablero propio.
 
 ## Contrato
 
@@ -139,68 +164,28 @@ Contrato propio de este desarrollo: no espera el K1 de almacenamiento, que no ag
 | Ruta | Permiso | Devuelve | Entrega |
 |---|---|---|---|
 | `GET /api/platform/scheduled-jobs` | read | Todos los trabajos instalados: es un catálogo cerrado y va entero | 1 |
-| `GET /api/platform/scheduled-jobs/{id}` | read | Uno, con su para qué, por qué no se puede tocar y su cola | 1 |
+| `GET /api/platform/scheduled-jobs/{id}` | read | Uno, con su para qué, por qué no se puede tocar y su función | 1 |
 | `GET /api/platform/scheduled-jobs/runs` | read | Historial por cursor. Filtros `jobId`, `number` y `attention` | 1 |
 | `GET /api/platform/stuck-work` | read | Una fila por función | 1 |
-| `GET /api/platform/stuck-work/technical` | read | Por cola y contrato, lo de más de 30 días y las escuchas de esta copia | 1 |
+| `GET /api/platform/stuck-work/technical` | read | La copia, sus escuchas y lo que tiene problemas, por mensaje | 1 |
 | `GET /api/platform/scheduled-jobs/{id}/next-runs` | read | Las tres próximas veces de un horario sin guardar | 2 |
 | `PUT /api/platform/scheduled-jobs/{id}` | manage | El horario guardado, su versión y la próxima vez | 2 |
 | `POST /api/platform/scheduled-jobs/{id}/runs` | run | 202 con el número de la corrida. `[Idempotent]` | 2 |
 
-```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z",
-  "jobs": [{
-    "id": "rate-limit.counter-cleanup", "name": "Contadores de cuotas",
-    "function": { "key": "limits", "name": "Cuotas y pedidos repetidos" },
-    "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
-    "state": "partial", "needsAttention": true,
-    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:35:00Z", "finishedAtUtc": "2026-12-26T03:35:09Z",
-      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1240 },
-    "nextRunAtUtc": "2026-12-27T03:35:00Z", "failuresLast30Days": 2,
-    "editable": false, "notEditableReason": "Todavía no se puede cambiar desde acá." }] }
-```
+Los ejemplos, los campos y los errores están en [contrato y datos](spec-parte-contrato.md). Lo que decide cómo se ve:
 
-```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z",
-  "functions": [{
-    "key": "files", "name": "Archivos", "state": "review", "needsAttention": true,
-    "items": 2, "unit": "archivos", "oldestSinceUtc": "2026-12-26T09:30:00Z", "selfHeals": false,
-    "nextStep": "Hay que revisar por qué el almacén no los borra.",
-    "breakdown": [{ "state": "review", "items": 1, "oldestSinceUtc": "2026-12-26T09:30:00Z" },
-                  { "state": "failed", "items": 1, "oldestSinceUtc": "2026-12-26T09:30:00Z" }],
-    "jobs": [{ "id": "files.safety-net", "name": "Cargas sin confirmar", "nextRunAtUtc": "2026-12-27T03:20:00Z" }] }] }
-```
-
-- `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
-- `reason` es un código cerrado. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
-- Las cantidades tienen tope: pasado 1.000 llegan con `hasMore` y se leen «más de 1.000».
-- Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.
-
-**Errores.** 400 `Validation.Failed`. 401 y 403 de siempre. 404 `Platform.ScheduledJob.NotFound`, también para uno de un módulo quitado. En la 2: 409 `General.ConcurrencyConflict` si cambió la versión, 409 `Platform.ScheduledJob.TurnedOff` al correr uno apagado y 422 `Platform.ScheduledJob.NotConfigurable`. Si falla una consulta, falla la vista entera: nunca se muestra «al día» porque una fuente no contestó.
-
-**Se actualiza al abrir o con «Actualizar».** Sin refresco automático.
+- **Si falla una consulta, falla la vista entera.** Nunca se muestra «al día» porque una fuente no contestó.
+- **Se actualiza al abrir o con «Actualizar».** Sin refresco automático.
 
 ## Datos
 
-**Ubicación (H01).** Horario e historial van en la base central, esquema `platform`. `dispatch` está en las dos bases: hoy se lee la única que hay, y cuando haya más se suma por destino.
+Dos tablas nuevas en la base central, esquema `platform`: el historial de corridas (`ScheduledJobRuns`), en la 1, y el horario guardado (`ScheduledJobPolicies`), en la 2. Lo trabado se lee de lo que ya existe.
 
-| Tabla | Columnas | Entrega |
-|---|---|---|
-| `platform.ScheduledJobRuns` | `Number` (secuencia, clave), `JobId`, `Origin`, `StartedAtUtc`, `FinishedAtUtc`, `Outcome`, `Reason`, `FailedScopes`, `HasPendingWork`, `Affected` | 1 |
-| `platform.ScheduledJobPolicies` | `JobId` (clave), modo, frecuencia, días, hora, zona y versión | 2 |
-
-- **Índices:** `(JobId, StartedAtUtc, Number)` para la última y el historial, y uno parcial de lo que necesita atención por fecha.
-- **Sin datos personales ni de organizaciones.** Quién cambió o pidió algo queda en el `SecurityEvent`, y la corrida guarda solo su referencia. Sin RLS: es una tabla de Plataforma.
-- **Volumen.** Con los horarios del punto 7 son unas 37 corridas por día. Se guardan 90 días. Las viejas se borran al anotar cada final, de a 500, sin otro trabajo por reloj.
-- **La próxima vez** se lee de `hangfire.hash` con la conexión de la lectura, no con la de Hangfire. Así respeta el solo lectura y el límite de tiempo del catálogo de IA. Una prueba la compara con `GetRecurringJobs()` para notar un cambio al actualizar el paquete.
-- **Qué está trabado** sale de `messaging.read_stuck_work`, una función de PostgreSQL que devuelve cantidades y fechas por contrato y estado. La aplicación no tiene acceso a `dispatch` y sigue sin tenerlo. La función no devuelve ids, organizaciones ni cuerpos.
-- **Índices en `dispatch`:** uno parcial para los efectos sin terminar y otro para lo rechazado. Lo publicado que nadie tomó se busca en las últimas 24 horas. El índice se elige midiendo con 100.000 mensajes.
-- **Dos versiones.** La tabla y la función son aditivas. Una copia vieja corre sin anotar y se ve «Sin datos».
-- **Cero consultas periódicas nuevas:** se lee al abrir la pantalla o al preguntar.
+Ninguna guarda datos personales ni de organizaciones: quién cambió o pidió algo queda en el `SecurityEvent`. Son unas 37 corridas por día y se guardan 90 días. No suma consultas periódicas. Las columnas, los índices y las tres funciones de PostgreSQL están en [contrato y datos](spec-parte-contrato.md#datos).
 
 ## Pasos
 
-Los pasos, con sus archivos, la pieza que copian y su prueba, están en el [plan](plan.md#entrega-1--ver). El orden es contrato, y después back y front a la par.
+Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a la par.
 
 ## Aceptación de contrato
 
@@ -210,39 +195,39 @@ Los pasos, con sus archivos, la pieza que copian y su prueba, están en el [plan
 
 **Prueba.** Tres organizaciones con contadores vencidos y una que falla. Correr el trabajo.
 
-**Resultado exigido.** Las otras dos quedan limpias. La corrida dice Parcial, con una falla, en la pantalla, en el Asistente y en rojo en `/ops/hangfire`. No se ve qué organización fue.
+**Resultado exigido.** Las otras dos quedan limpias. La corrida dice Parcial, en 1 organización, en la pantalla, en Inicio, en el Asistente y en rojo en `/ops/hangfire`. No se muestra cuál fue.
 
 ### TR-02 · No hizo nada
 
 **Cambio.** Agregado
 
-**Prueba.** Correr la revisión de plantillas con WhatsApp apagado. Correr otro mientras el anterior sigue.
+**Prueba.** Correr la revisión de plantillas con WhatsApp apagado y otra vez prendido y sin claves. Correr otro mientras el anterior sigue.
 
-**Resultado exigido.** Las dos quedan Omitidas, cada una con su motivo. Ninguna figura Completada.
+**Resultado exigido.** Las tres quedan Omitidas, cada una con su motivo, y ninguna figura Completada. Solo la de las claves requiere atención. La superpuesta no tapa a la que está en curso.
 
-### TR-03 · Se cortó a la mitad
+### TR-03 · Se cortó o no arrancó
 
 **Cambio.** Agregado
 
-**Prueba.** Con dos copias, matar la que está corriendo. Consultar antes y después de la corrida siguiente.
+**Prueba.** Con dos copias, matar la que está corriendo. Consultar antes y después de la corrida siguiente. Aparte, colgar todos los hilos y dejar que llegue la hora de otro trabajo.
 
-**Resultado exigido.** Pasa de «En curso» a «Falló, se cortó» sin esperar a la próxima vez. La siguiente queda aparte.
+**Resultado exigido.** La primera pasa de «En curso» a «Falló, se cortó» sin esperar a la próxima vez, y la siguiente queda aparte. El que no arrancó se ve Demorada a los 10 minutos.
 
 ### TR-04 · Nadie de afuera
 
 **Cambio.** Agregado
 
-**Prueba.** Pedir cada ruta y cada lectura como persona, como dueño de una organización, con una credencial MCP y como operador sin el permiso. Quitar el permiso con la pantalla abierta y entre que el Asistente consulta y contesta.
+**Prueba.** Pedir cada ruta y llamar por su nombre a cada lectura, reporte, acción, ayuda y pantalla como persona, como dueño de una organización, como empleado por WhatsApp, con una credencial MCP y como operador sin el permiso. Quitar el permiso con la pantalla abierta y entre que el Asistente consulta y contesta.
 
-**Resultado exigido.** 403 en las rutas. La herramienta no aparece ni se puede invocar directo. Después de quitarlo, no se entrega el resultado.
+**Resultado exigido.** 403 en las rutas. Lo demás no aparece, y llamarlo da lo mismo que una clave inventada. Después de quitarlo, no se entrega el resultado.
 
 ### TR-05 · Trabado de verdad
 
 **Cambio.** Agregado
 
-**Prueba.** Apagar el publicador, apagar una escucha, agotar los intentos, vencer una reserva, rechazar un contrato y dejar un diferido para mañana. Después, resolver una señal vieja con otra nueva.
+**Prueba.** Apagar el publicador; apagar una escucha dos días; agotar los intentos; vencer una reserva; dejar un pedido que no se puede leer; un diferido para mañana y otro pedido hace 40 días que tocaba ayer. Aparte, hacer que el servidor de correo rechace la clave. Después, resolver cada uno.
 
-**Resultado exigido.** Demorada, Demorada, Falló, Demorada, A revisar y nada por el diferido. La señal resuelta deja de contar. Con cada caso solo cambia su función.
+**Resultado exigido.** Demorada, Demorada, Falló, Demorada, Falló, nada y Demorada. Correos y mensajes requiere atención aunque su cola esté al día. Lo resuelto deja de contar, también si se rehízo por otro camino. Con cada caso solo cambia su función.
 
 ### TR-06 · Lo instalado manda
 
@@ -250,54 +235,63 @@ Los pasos, con sus archivos, la pieza que copian y su prueba, están en el [plan
 
 **Prueba.** Agregar un trabajo y un mensaje de prueba. Quitar un módulo. Convivir con una copia que no los conoce.
 
-**Resultado exigido.** Aparecen y desaparecen sin tocar la pantalla. Sin función o sin textos, no compila o falla la prueba de arquitectura. Lo que esta copia no conoce se cuenta en «Otros».
+**Resultado exigido.** Aparecen y desaparecen sin tocar la pantalla ni un texto del núcleo. Sin función o sin textos, no compila o falla la prueba de arquitectura. Lo que esta copia no conoce se cuenta en «Otros».
 
 ### TR-07 · El horario guardado sobrevive
 
 **Cambio.** Modificado
 
-**Prueba.** Guardar «domingos a las 4» y después arrancar y apagar una copia con el horario viejo, en los dos órdenes. Repetir con el trabajo apagado.
+**Prueba.** Con dos copias que ya leen lo guardado y traen horarios de código distintos: guardar «domingos a las 4» y arrancar y apagar la más vieja, en los dos órdenes. Repetir con el trabajo frenado, y con una copia que se apaga a la mitad de la corrida.
 
-**Resultado exigido.** Corre solo el domingo a las 4, o nunca si está apagado. Lo que disparó la copia vieja queda Omitido y el horario se corrige.
+**Resultado exigido.** Corre solo el domingo a las 4, o nunca si está frenado. Lo que disparó la copia vieja queda Omitido y el horario se corrige. La corrida cortada se retoma y no se pierde hasta la próxima vez.
 
 ### TR-08 · Un solo efecto
 
 **Cambio.** Agregado
 
-**Prueba.** Doble clic en «Correr ahora», respuesta perdida, pedido que coincide con la hora y dos operadores que cambian el mismo horario.
+**Prueba.** Doble clic en «Correr ahora», respuesta perdida, copia que se cae apenas guarda el pedido, pedido que coincide con la hora y permiso quitado antes de empezar. Dos operadores que cambian el mismo horario. Cada trabajo protegido, con `PUT` y con `POST`.
 
-**Resultado exigido.** Una sola corrida y un número que se puede consultar. El segundo operador recibe un 409 y no pierde lo que escribió.
+**Resultado exigido.** Una sola corrida y un número que se puede consultar. Sin permiso o pasados 10 minutos, queda Omitida. El segundo operador recibe un 409 y no pierde lo que escribió. Los protegidos dan 422 y no corre nada.
 
 ## Qué verificar al arrancar
 
-| Marca | Qué hay que confirmar | Qué asume esta spec |
+| Marca | Qué confirmar | Qué asume esta spec |
 |---|---|---|
 | Punto 7 | Qué trabajos quedaron, con qué horario y cuáles se partieron | Quedan 14 por reloj. Salieron el 2, el 4, el 11 y el 12 |
-| Archivos | Si un borrado que agota sus intentos queda en `failed` | El trabajo 9 ya no los rescata cada hora |
-| Base de IA | Que `Exposure`, `Routes`, `Screen` y `Texts` estén en `main` | Si no están, la pantalla sale igual y las lecturas se registran después |
-| Carpetas | El menú y el marco del front | Se suma una sola entrada |
+| Archivos | Si un borrado agotado queda en `failed` y si otra tarea lo vuelve a pedir | El 9 ya no los rescata cada hora |
+| Descubrimientos | Si se retiran las políticas para contar en todas las organizaciones | Las dos funciones crean la suya |
+| Base de IA | Que su E1 esté en `main` | Si no está, la pantalla sale igual |
+| Carpetas | El menú, Inicio y el marco del front | Se suma una sola entrada |
 
 ## Decisiones tomadas
 
-**De Ezequiel.** La 319: solo lo declarado configurable, guardar y ejecutar son cosas distintas y el tablero técnico queda en lectura. El 20/12: ver Difusiones, Presupuesto de IA y Archivos; un resumen global y el detalle de una organización por vez; revisar, conciliar y recuperar archivos después; pausar una cola, sin decidir. El 23/12: las 13 parejas JP1. El 26/12: no espera la etapa 10, y funciona también desde el Asistente, WhatsApp y MCP. **Eso reemplaza la prohibición de Asistente y MCP que tenían los dos planes, solo para el operador.** Para una organización sigue prohibido.
+**De Ezequiel.** La 319: solo lo declarado configurable, guardar no ejecuta y el tablero técnico queda en lectura. El 20/12: ver Difusiones, Presupuesto de IA y Archivos, con un resumen global y una organización por vez; revisar, conciliar y recuperar, después; pausar una cola, sin decidir. El 23/12: las 13 parejas JP1. El 26/12: no espera la etapa 10 y funciona también desde el Asistente, WhatsApp y MCP. **Eso reemplaza la prohibición de Asistente y MCP de los dos planes, solo para el operador.** También el 26/12: lo delicado abre la pantalla completa, y un cambio de Plataforma siempre lo es.
 
-**Nuestras, técnicas.** Un solo permiso para ver. La lista única de palabras. El cruce por función. Que cada trabajo devuelva cómo terminó y se guarde desde la primera entrega. No medir RabbitMQ por dentro.
+**Nuestras, técnicas.** Un solo permiso para ver. La lista única de palabras. El cruce por función. Que cada trabajo devuelva cómo terminó y se guarde desde la primera entrega. Que Correos y mensajes lea lo suyo.
 
-**Por confirmar con Ezequiel.** Los tableros `ARQ` de consulta y Trabajos en un solo lugar. Los operadores por WhatsApp y por MCP. Que un cambio pedido por chat abra la pantalla completa. Está escrito con lo recomendado.
+**Por confirmar con Ezequiel.** Está escrito con lo recomendado, que en las cuatro es que sí.
+
+| Qué | Ejemplo | Frena |
+|---|---|---|
+| Las pantallas y los nombres nuevos | A la mañana lee «1 trabajo y 3 funciones requieren atención», lo toca y ve que una limpieza falló en una organización y que no hay que hacer nada | Las pantallas de la 1 |
+| Un renglón en Inicio | Si no entra a Trabajos, igual se entera | Nada |
+| Operadores por WhatsApp y desde su propio Claude, solo para preguntar | Escribe «¿falló algo anoche?» y hoy recibe «Para entrar, usá la web.» | Nada. La hace la Base de IA |
+| Que el 8 y el 14 se pausen hasta siete días en vez de apagarse sin fecha | Apagado un año, quedarían un año de textos de chats sin cifrar | La 2 |
 
 ## Fuera de esta etapa
 
-- Reconocer a un operador por WhatsApp o MCP: es una pieza común a todo Plataforma.
-- Avisarle a alguien cuando algo falla: es del Centro de avisos.
-- Los plazos de conservación y sus simuladores: siguen en Configuración, con su permiso.
-- Las bandejas de los trabajos 15 y 16: son de WhatsApp. Acá se ve solo cuántos hay a revisar.
-- Pausar una cola, ver el contenido de un mensaje, reenviar en masa y administrar RabbitMQ.
-- La prueba en destino, que va con la etapa 10.
+- Reconocer a un operador por WhatsApp o MCP: es una pieza común a toda Plataforma.
+- Avisar por correo o WhatsApp cuando algo falla: es del Centro de avisos.
+- Los plazos de conservación y sus simuladores: siguen en Configuración.
+- Las bandejas de los trabajos 15 y 16: son de WhatsApp. Cuando existan, acá se suma cuántos hay.
+- Contestarle a una organización por lo suyo («¿por qué no salió mi difusión?»): son lecturas de cada módulo, que hoy faltan.
+- Pausar una cola, ver un mensaje, reenviar en masa y administrar RabbitMQ.
+- La prueba en destino: va con la etapa 10.
 
 ## Cómo se cierra
 
-Cada entrega cierra sola: sus casos TR, las diez preguntas, la [ficha](plan.md#documentos-de-cada-entrega) `docs/features/plataforma-trabajos.md` con esta matriz, el manual de Plataforma con «Para probar» y la galería contra los tableros en las cuatro marcas. La medición va con 100.000 mensajes y dos copias: hasta tres consultas por vista y cero consultas con la pantalla cerrada o quieta.
+Cada entrega cierra sola: sus casos TR, sus preguntas, la [ficha](plan.md#documentos-de-cada-entrega) con esta matriz, el manual con «Para probar» y la galería contra los tableros en las cuatro marcas. La medición va con 100.000 mensajes y dos copias: tres consultas en Horarios, cinco en Qué está trabado y ninguna con la pantalla cerrada o quieta.
 
 ## Requisitos previos
 
-K1, Carpetas y el punto 7 en `main`. Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.
+K1, Carpetas y el punto 7 en `main`. La E1 de la Base de IA, para registrar las lecturas. La aprobación de los tableros frena solo el front de su vista.
