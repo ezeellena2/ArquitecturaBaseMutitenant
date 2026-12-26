@@ -555,6 +555,66 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             "/api/organization/whatsapp/templates", new { name, category = "Utility", language = "es-AR", body = "Hola", variables = Array.Empty<object>() }, Ct);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_template_is_finished_and_deleted_through_whichever_number_of_its_account_still_works(bool sourceIsDisconnected)
+    {
+        var templates = new FakeTemplates();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var waba = "waba-three-" + WhatsAppAttentionJourney.NewNumberId();
+        var source = await ConnectAsync();
+        var oldest = await ConnectAsync();
+        await ConnectAsync();
+        templates.CreateFailures[waba] = WhatsAppErrors.NumberMetaRejected("timeout");
+        using (var pending = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates",
+            new { name = "Turno", category = "Utility", language = "es-AR", body = "Hola", variables = Array.Empty<object>() }, Ct))
+            Assert.False(pending.IsSuccessStatusCode);
+        templates.CreateFailures.Clear();
+        // El más viejo de los que quedan pide reconectarse: el alta la termina el único conectado, aunque la haya pedido otro.
+        await using (var change = host.Services.CreateAsyncScope())
+        {
+            var toReconnect = sourceIsDisconnected ? oldest.Id : source.Id;
+            Assert.Equal(1, await change.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>()
+                .Where(channel => channel.Id == toReconnect)
+                .ExecuteUpdateAsync(set => set.SetProperty(channel => channel.Status, WhatsAppNumberStatus.ReconnectRequired), Ct));
+        }
+
+        if (sourceIsDisconnected)
+        {
+            using var disconnected = await owner.DeleteAsync($"/api/organization/whatsapp/numbers/{source.Id}?version={source.Version}", Ct);
+            Assert.Equal(HttpStatusCode.NoContent, disconnected.StatusCode);
+        }
+
+        await SyncOrganizationAsync(host, tenantId);
+
+        Assert.Equal("turno", Assert.Single(templates.Created).Submission.MetaName);
+        await using var scope = host.Services.CreateAsyncScope();
+        var states = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTemplateState>().AsNoTracking()
+            .Where(row => row.WabaId == waba);
+        var state = await states.SingleAsync(Ct);
+        Assert.Equal((null, null, "1"), (state.OperationId, state.ReviewReason, state.MetaTemplateId));
+        var template = await WhatsAppAttentionJourney.JsonAsync(
+            await owner.GetAsync($"/api/organization/whatsapp/templates/{state.SourceTemplateId}", Ct), Ct);
+        using var deleted = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/templates/{state.SourceTemplateId}?version={template.GetProperty("version").GetUInt32()}", Ct);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal("turno", Assert.Single(templates.Deleted).MetaName);
+        Assert.Empty(await states.ToArrayAsync(Ct));
+
+        async Task<(Guid Id, uint Version)> ConnectAsync()
+        {
+            var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+            using var response = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+                new { code = "signup-" + phoneNumberId, phoneNumberId, wabaId = waba, coexistence = false }, Ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var json = await WhatsAppAttentionJourney.JsonAsync(response, Ct);
+            return (json.GetProperty("id").GetGuid(), json.GetProperty("version").GetUInt32());
+        }
+    }
+
     [Fact]
     public async Task Connecting_an_account_again_takes_back_only_what_its_disconnection_stopped()
     {

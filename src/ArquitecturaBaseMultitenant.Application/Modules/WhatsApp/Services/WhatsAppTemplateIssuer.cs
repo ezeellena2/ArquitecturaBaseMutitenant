@@ -37,7 +37,7 @@ internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationS
     internal async Task<Result> SubmitMissingAsync(WhatsAppTemplateAccountRow account, CancellationToken ct)
     {
         Error? first = null;
-        var pending = await templates.ListOperationsAsync(account.WabaId, account.ChannelId, tenant.TenantId, ct);
+        var pending = await templates.ListOperationsAsync(account.WabaId, tenant.TenantId, ct);
         foreach (var id in pending)
         {
             var result = await ExecuteAsync(account, id, true, ct);
