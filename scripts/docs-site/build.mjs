@@ -16,6 +16,12 @@ const explicitPages = tabs.flatMap(t => [t.home, ...(t.start ?? []), ...(t.group
 // Las carpetas de docs/ que van a la web. Lo demás (planes, revisiones, backlog, contratos) es material de trabajo: sus links
 // apuntan a GitHub.
 const publishedDirs = new Set([...explicitPages.map(p => path.posix.dirname(p.path)), ...tabs.flatMap(t => t.dir ?? [])]);
+// El color de un dibujo (mermaid) es el de su pestaña: fondo, borde y texto. En la página se escribe solo el dibujo.
+const drawingOf = new Map(tabs.flatMap(t => [t.home, ...(t.start ?? []), ...(t.groups ?? []).flatMap(g => docsOf(g.pages))].map(p => [p.path, t.drawing])));
+const drawingTheme = key => {
+  const [fill, line, text] = drawingOf.get(key) ?? tabs.find(t => key.startsWith(`${t.dir}/`))?.drawing ?? tabs[0].drawing;
+  return `%%{init: {'theme':'base','themeVariables':{'primaryColor':'${fill}','primaryBorderColor':'${line}','primaryTextColor':'${text}','lineColor':'${line}','fontSize':'15px'}}}%%`;
+};
 // Cómo se presenta cada página: nombre corto, ícono y la línea de abajo del título.
 const lookOf = new Map([
   ...tabs.filter(t => t.dir).flatMap(t => Object.entries(t.pages).map(([file, [name, icon]]) => [`${t.dir}/${file}`, { name, icon }])),
@@ -121,10 +127,13 @@ export function convert(source, fileRel) {
   const h1 = lines.findIndex(l => /^# \S/.test(l));
   if (h1 !== -1) { title = lines[h1].slice(2).trim().replace(/`/g, ''); lines.splice(h1, 1); }
   let fence = null;
-  const body = lines.map(line => {
+  const body = lines.map((line, i) => {
     const f = line.match(/^\s*(`{3,}|~{3,})/);
     if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null; return line; }
-    if (f) { fence = f[1]; return line; }
+    if (f) {
+      fence = f[1];
+      return /mermaid\s*$/.test(line) && !lines[i + 1]?.startsWith('%%{') ? `${line}\n${drawingTheme(fileRel.slice(0, -3))}` : line;
+    }
     // En una tabla, GFM corta las celdas en cada `|` aunque esté entre backticks: se escapa celda por celda.
     const escaped = /^\s*\|/.test(line)
       ? line.split(/(?<!\\)\|/).map(escapeOutsideInlineCode).join('|')

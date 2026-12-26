@@ -7,7 +7,6 @@ Un chat con IA que lee con los permisos de quien pregunta, arma reportes y prepa
 ## El recorrido de una pregunta
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#EEF2FF','primaryBorderColor':'#4F46E5','primaryTextColor':'#312E81','lineColor':'#4F46E5','fontSize':'15px'}}}%%
 flowchart TD
   A["La persona pregunta"] --> B["Se comprueban su permiso y su cupo"]
   B --> C["La IA pide los datos que necesita"]

@@ -5,7 +5,7 @@ const group = (name, icon, about, pages) => ({ group: name, icon, about, pages: 
 const sub = (name, icon, pages) => group(name, icon, undefined, pages);
 
 export const tabs = [
-  { tab: 'Desarrollo', color: 'desarrollo',
+  { tab: 'Desarrollo', color: 'desarrollo', drawing: ['#EEF2FF', '#4F46E5', '#312E81'],
     home: { path: 'architecture/README', name: 'Guía de desarrollo', title: '¿Qué necesitás entender o cambiar?',
       about: 'Cómo está hecho el sistema por dentro y cómo se trabaja en él.', omit: ['Por dónde seguir'] },
     start: [
@@ -133,7 +133,7 @@ export const tabs = [
         ]),
       ]),
     ] },
-  { tab: 'Despliegue', color: 'despliegue',
+  { tab: 'Despliegue', color: 'despliegue', drawing: ['#FFF7ED', '#EA580C', '#7C2D12'],
     home: { path: 'despliegue/README', name: 'Guía de despliegue', title: '¿Qué necesitás levantar o configurar?',
       about: 'Correr el sistema en tu máquina, configurarlo y publicarlo. Cada página separa lo que ya anda de lo que falta.', omit: ['Índice'] },
     groups: [
@@ -168,7 +168,7 @@ export const tabs = [
       ]),
     ] },
   // En estas dos, el README de la carpeta arma los grupos: acá va solo cómo se ven. Lo que no figura usa su título.
-  { tab: 'Reglas', color: 'reglas', dir: 'rules',
+  { tab: 'Reglas', color: 'reglas', drawing: ['#ECFDF5', '#059669', '#064E3B'], dir: 'rules',
     home: { path: 'rules/README', name: 'Buscar por tarea', title: '¿Qué vas a programar?',
       about: 'Cada ficha dice la regla, cómo se hace, qué está prohibido, qué archivo copiar y qué prueba te frena.' },
     themes: {
@@ -195,7 +195,7 @@ export const tabs = [
       'trabajos-de-fondo': ['Trabajos de fondo', 'timer'], rabbitmq: ['Mensajes y colas', 'send'], archivos: ['Archivos', 'folder'],
       modulos: ['Módulos que se sacan', 'package-minus'], 'modulos-habilitados': ['Módulos por organización', 'toggle-right'],
     } },
-  { tab: 'Decisiones', color: 'decisiones', dir: 'decisions',
+  { tab: 'Decisiones', color: 'decisiones', drawing: ['#F5F3FF', '#7C3AED', '#4C1D95'], dir: 'decisions',
     home: { path: 'decisions/README', name: 'Por dónde empezar', title: '¿Por qué el sistema es así?',
       about: 'Cada decisión de arquitectura, con su estado y si ya está programada.' },
     themes: {

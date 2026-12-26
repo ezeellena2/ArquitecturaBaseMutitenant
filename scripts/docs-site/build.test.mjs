@@ -234,6 +234,15 @@ test('un enlace que dice el nombre del archivo muestra el nombre que la página 
   assert.match(convert('# T\n\nVer [guardado](guardado.md) y [cómo guardar](guardado.md).\n', 'rules/t.md'), /Ver \[Guardar\]\(\/rules\/guardado\) y \[cómo guardar\]\(\/rules\/guardado\)\./);
 });
 
+test('un dibujo sale con el color de su pestaña sin que la página lo escriba', () => {
+  const drawing = file => convert('# T\n\n```mermaid\nflowchart TD\n  A --> B\n```\n', file).match(/```mermaid\n(.*)\nflowchart TD/)?.[1];
+  assert.match(drawing('features/asistente.md'), /'primaryBorderColor':'#4F46E5'/);
+  assert.match(drawing('despliegue/correo.md'), /'primaryBorderColor':'#EA580C'/);
+  assert.match(drawing('rules/guardado.md'), /'primaryBorderColor':'#059669'/);
+  const own = '# T\n\n```mermaid\n%%{init: {}}%%\nflowchart TD\n```\n';
+  assert.equal(convert(own, 'features/asistente.md').match(/%%\{init/g).length, 1);
+});
+
 test('la fecha de revisión va al pie y el renglón «Parte de…» pasa abajo del título', () => {
   const page = convert('# T\n\n**Revisado:** 2026-12-13\n\nDe qué trata.\n', 'features/t.md');
   assert.match(page, /---\n\nDe qué trata\.\n\n---\n\n\*Revisado el 13\/12\/2026\.\*\n$/);
