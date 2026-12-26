@@ -22,20 +22,11 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
         db.RequireTransaction();
         if (userId == Guid.Empty) return [];
         var tenantId = tenant.RequiredTenantId;
-        var rows = await db.Set<FormRecord>().FromSqlInterpolated($"""
+        return await LockAsync<FormRecord>($"""
             SELECT *, xmin FROM tenant."FormRecords"
             WHERE "TenantId" = {tenantId} AND ("RespondentUserId" = {userId} OR "LocationAccountId" = {userId})
             ORDER BY "Id" FOR UPDATE
-            """).ToArrayAsync(ct);
-        foreach (var row in rows)
-        {
-            if (db.Entry(row).State == EntityState.Unchanged)
-            {
-                await db.Entry(row).ReloadAsync(ct);
-            }
-        }
-
-        return rows;
+            """, ct);
     }
 
     public async Task<IReadOnlyList<FormActionRecipient>> ListWorkflowRecipientsForDeletionAsync(Guid userId, CancellationToken ct)
@@ -43,14 +34,24 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
         db.RequireTransaction();
         if (userId == Guid.Empty) return [];
         var tenantId = tenant.RequiredTenantId;
-        var rows = await db.Set<FormActionRecipient>().FromSqlInterpolated($"""
+        return await LockAsync<FormActionRecipient>($"""
             SELECT *, xmin FROM tenant."FormActionRecipients"
             WHERE "TenantId" = {tenantId} AND ("UserId" = {userId} OR "LocationAccountId" = {userId})
             ORDER BY "Id" FOR UPDATE
-            """).ToArrayAsync(ct);
-        foreach (var row in rows)
-            if (db.Entry(row).State == EntityState.Unchanged)
-                await db.Entry(row).ReloadAsync(ct);
+            """, ct);
+    }
+
+    /// <summary>
+    /// Las filas llegan como quedaron al tomar el bloqueo. Solo se vuelve a leer la que ya estaba en el contexto, que EF deja como estaba: quien
+    /// usó Formularios por años tiene miles, y leerlas otra vez de a una no entraría en el plazo de su baja.
+    /// </summary>
+    private async Task<IReadOnlyList<TRow>> LockAsync<TRow>(FormattableString query, CancellationToken ct) where TRow : class
+    {
+        db.RequireTransaction();
+        var known = db.ChangeTracker.Entries<TRow>().Select(entry => entry.Entity).ToHashSet();
+        var rows = await db.Set<TRow>().FromSqlInterpolated(query).ToArrayAsync(ct);
+        foreach (var row in rows.Where(known.Contains))
+            if (db.Entry(row).State == EntityState.Unchanged) await db.Entry(row).ReloadAsync(ct);
         return rows;
     }
 
