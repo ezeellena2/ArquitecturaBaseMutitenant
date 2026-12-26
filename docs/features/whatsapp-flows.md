@@ -8,6 +8,7 @@ Cubre cómo Formularios usa WhatsApp para mandar y recibir formularios, y lo que
 
 Formularios y WhatsApp se hablan solo por los puertos de `Application/Interfaces/Integrations/StructuredData/` (`IStructuredFormChannel`, `IStructuredFormSource`, `IStructuredRecordSink`, `IStructuredRecordSource`, `IStructuredContactSource`, `IStructuredDocumentConversation`), con su versión apagada si falta uno de los dos módulos. La conducta del formulario está en [Formularios](formularios.md).
 
+- **Para empleados no hace falta un número conectado:** el formulario se publica en la aplicación ([Publicar un formulario](../manual/formularios/publicar.mdx)). Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar.
 - **Publicar** arma un Flow por versión y por cuenta de Meta (`WhatsAppFlowBinding`, `WhatsAppFlowClient`); ver [Lo que exige Meta en un Flow](#lo-que-exige-meta-en-un-flow).
 - **Enviar formulario** desde Clientes o Internos (`GET`/`POST …/conversations/{id}/forms`): el `GET` trae con cada formulario lo que impide mandarlo (`Forms.Offer.*`). El envío crea una `WhatsAppFlowSession` con su token y la oferta cifrada, que vence según el plazo de la Configuración de WhatsApp de la organización (`flowSessionHours`, hasta el máximo de Plataforma).
 - **Pedido de ubicación:** un formulario puede pedir una ubicación antes de abrir el Flow; el chat muestra si llegó o se omitió y la ubicación se valida con la versión sellada.

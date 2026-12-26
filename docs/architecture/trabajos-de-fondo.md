@@ -1,5 +1,21 @@
 # Inventario de trabajos y colas
 
+Lo que el sistema hace sin que nadie lo espere en la pantalla: mandar un correo, bajar una foto de WhatsApp o borrar lo vencido. Arranca de dos formas: **por un mensaje**, apenas pasa algo, o **por reloj**, a una hora fija. Esta página los lista todos.
+
+## Los dos caminos
+
+```mermaid
+flowchart TD
+  A["Alguien guarda un cambio"] --> B["Con el cambio se guarda un mensaje"]
+  B --> C["RabbitMQ se lo entrega a una copia de la API"]
+  C --> D["La copia hace el trabajo"]
+  D -->|"Si hay un error técnico"| E["Se reintenta, hasta un tope"]
+  F["Llega la hora"] --> G["Hangfire lo corre en una sola copia"]
+  G -->|"Si falla"| H["Queda anotado y espera la próxima vuelta"]
+```
+
+**Por ejemplo:** al invitar a alguien se guardan juntos la invitación y su correo. La pantalla responde enseguida y el correo sale después. Si no hay conexión con el proveedor de correo, se reintenta el envío, sin volver a invitar.
+
 | Si querés entender… | Leé |
 |---|---|
 | cuánto trabajo queda en reposo y qué puede aumentar la factura | [Workers y consumo de recursos](workers-y-consumo.md) |

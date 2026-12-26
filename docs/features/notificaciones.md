@@ -2,9 +2,20 @@
 
 **Revisado:** 2026-12-26
 
-**Diseño de las listas del Centro de avisos.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con N0–N12. Abrir un aviso conserva el destino y los permisos vigentes, y separa la lectura, la resolución y la acción sobre el recurso.
+La campana lista lo que espera a quien mira, y los avisos en vivo ponen al día la pantalla sin recargar. Andan igual en los tres accesos: persona, empresa y Plataforma. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
-La campana y los avisos en vivo, en los tres accesos (persona, empresa y Plataforma). La campana lista lo que espera a quien mira; los avisos en vivo le dicen al front qué volver a leer sin recargar. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
+## El recorrido de un aviso
+
+```mermaid
+flowchart TD
+  A["Algo cambia y se guarda"] --> B["Sale un aviso en vivo"]
+  B --> C["La pantalla abierta vuelve a leer lo que cambió"]
+  D["La persona abre la campana"] --> E["Se calcula qué le espera, con sus permisos"]
+  A -.-> E
+  E --> F["Toca un aviso y va a su pantalla"]
+```
+
+**Por ejemplo:** una organización nueva espera aprobación. Quien tiene `platform.tenants.read` la ve en la campana y llega a su ficha con un toque. Cuando otro operador la aprueba, el aviso desaparece: la lista se calcula cada vez que se lee y no se guarda.
 
 ## Qué está disponible y qué se está diseñando
 
@@ -16,6 +27,8 @@ El manual describe la campana que funciona hoy. El [programa N0–N12](../plans/
 | Cómo integrar un área nueva, el Asistente, catálogos y sistemas externos | [Orígenes e integraciones](notificaciones-integracion.md) |
 | Qué se confirma, cómo se recupera un envío y cómo crece el sistema | [Entrega y operación](notificaciones-entrega.md) |
 | Qué se aprobó en las cuatro marcas y qué se recorre por acceso | [61 pantallas aprobadas](../plans/notificaciones/diseno/general.md) |
+
+**Diseño de las listas del Centro de avisos.** Rige la [decisión 327](../plans/formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) y se programa con N0–N12. Abrir un aviso conserva el destino y los permisos vigentes, y separa la lectura, la resolución y la acción sobre el recurso.
 
 ### Cómo recorrer el diseño de Automatizaciones y campañas
 

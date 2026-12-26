@@ -4,7 +4,20 @@
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
-La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5A-Ingreso/README.md), la [aprobación visual de invitación, términos y cambio de perfil](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5B-Accesos/README.md) y el [alcance de V5](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso) documentan el diseño. Las [vistas de perfil y cuenta personal de V5C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5C-Personal/README.md) se aprobaron el 18/12/2026. Los ejemplos de exportación se mantienen como diseño previsto. Consultá la [revisión de las transiciones de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md) al comparar códigos, métodos, consentimiento y baja. El 18/12/2026 se aprobaron los ajustes visuales H01–H05 y H09. La verificación incompleta queda en su paso, el consentimiento conserva el canal y el aviso se resuelve al verificar el respaldo. Se mantiene la fecha del ejemplo al retomar la baja y se recupera el foco al cerrar el alta de método. Las transiciones simuladas no sustituyen el contrato de esta ficha. Esta ficha mantiene el comportamiento vigente.
+## El recorrido de un ingreso
+
+```mermaid
+flowchart TD
+  A["Elige entrar como persona o como empresa"] --> B["Escribe su correo o su teléfono"]
+  A --> C["Elige Google"]
+  B --> D["Recibe un código y lo escribe"]
+  D --> E["Se comprueba que su cuenta esté activa"]
+  C --> E
+  E --> F["Como persona, abre su espacio"]
+  E --> G["Como empresa, abre la última organización que usó"]
+```
+
+**Por ejemplo:** alguien entra como empresa con su correo. Si ese correo no tiene cuenta ni una invitación, la pantalla se lo dice ahí mismo y no sale ningún código. Si tiene, le llega el código y entra a su organización. Si no está en ninguna, no entra como empresa. Para ver lo suyo como persona cambia de perfil, sin pedir otro código.
 
 ## Ingreso
 
@@ -142,6 +155,10 @@ Los únicos lectores de la cuenta global fuera de RLS, fijados por `IdentityAcce
 - Seguí [datos-personales](../rules/datos-personales.md), [multitenancy](../rules/multitenancy.md), [guardado](../rules/guardado.md), [result-y-errores](../rules/result-y-errores.md), [emails](../rules/emails.md), [telefonos](../rules/telefonos.md) y [api-http](../rules/api-http.md).
 - Los escritores toman primero el lock de la identidad externa (correo, subject o teléfono), después el de la cuenta y por último el del destino del código, y releen la propiedad bajo esos locks.
 - `ApplicationUser` vive en `Infrastructure/Identity`; las reglas puras, en `Domain/Users` (`AccountLifecycle`) y `Domain/Authentication`. Las piezas compartidas del alta son `AccountRegistrar`, `LoginMethodLinker`, `LegalConsentRecorder` y `LoginCodeAttemptVerifier`.
+
+## Diseño aprobado
+
+La [referencia visual aprobada de ingreso, registro y recuperación](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5A-Ingreso/README.md), la [aprobación visual de invitación, términos y cambio de perfil](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5B-Accesos/README.md) y el [alcance de V5](../plans/modernizacion-visual/plan-maestro.md#v5-por-tarea-y-acceso) documentan el diseño. Las [vistas de perfil y cuenta personal de V5C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/V5C-Personal/README.md) se aprobaron el 18/12/2026. Los ejemplos de exportación se mantienen como diseño previsto. Consultá la [revisión de las transiciones de V5](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/3582ec65e3706346c4e6f957da8726956c2d3910/docs/design/estudio/revision-v5.md) al comparar códigos, métodos, consentimiento y baja. El 18/12/2026 se aprobaron los ajustes visuales H01–H05 y H09. La verificación incompleta queda en su paso, el consentimiento conserva el canal y el aviso se resuelve al verificar el respaldo. Se mantiene la fecha del ejemplo al retomar la baja y se recupera el foco al cerrar el alta de método. Las transiciones simuladas no sustituyen el contrato de esta ficha. Esta ficha mantiene el comportamiento vigente.
 
 ## Carpetas
 

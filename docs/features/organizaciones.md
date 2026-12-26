@@ -1,8 +1,21 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-25
+**Revisado:** 2026-12-26
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
+
+## El recorrido de una invitación
+
+```mermaid
+flowchart TD
+  A["Alguien invita y elige los roles"] --> B["La invitación y su mensaje se guardan juntos"]
+  B --> C["La persona recibe un enlace"]
+  C --> D["Acepta con su cuenta, o crea una"]
+  D --> E["Queda activa, y recién ahí tiene esos roles"]
+  C -.-> F["Si no acepta a tiempo, vence"]
+```
+
+**Por ejemplo:** se invita a alguien a la empresa Norte. Hasta que acepte figura como «Invitación pendiente» y no entra a la organización. Si se vence, aparece en «Para resolver» del Inicio y se puede reenviar sin cargarla de nuevo. Pasado el plazo que fija Plataforma, se borra sola.
 
 ## Consulta y acciones en pantalla
 

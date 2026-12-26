@@ -5,7 +5,17 @@
 Administración global del servicio con `access=platform`: organizaciones, módulos, cuentas, recuperaciones, documentos legales, auditoría de seguridad, moderación y configuración. La usan solo los [operadores exclusivos](../decisions/0042-operadores-de-plataforma.md), con permisos individuales y sin roles; un operador nunca entra como persona ni a una organización.
 Manual para quien opera: [Operar Plataforma](../manual/plataforma/index.mdx).
 
-La disponibilidad de RabbitMQ y el resultado de una entrega se comprueban por separado. Consultá [Trabajos de fondo](../architecture/trabajos-de-fondo.md) para distinguir la señal de transporte de los efectos del trabajo.
+## El recorrido de una acción
+
+```mermaid
+flowchart TD
+  A["El operador entra con dos factores"] --> B["Ve las secciones para las que tiene permiso"]
+  B --> C["Elige una acción y escribe el motivo"]
+  C --> D["El cambio se guarda y queda en la auditoría"]
+  D --> E["Si corresponde, sale un aviso sin ese motivo"]
+```
+
+**Por ejemplo:** un operador rechaza el alta de una organización y escribe por qué. El Dueño recibe un aviso sin ese motivo, que queda en la auditoría. Suspender una, en cambio, no le avisa a nadie: su gente deja de entrar a ella, y cada persona conserva su cuenta y su espacio personal.
 
 ## Pantallas
 

@@ -4,6 +4,19 @@
 
 Autorización dentro de una organización: el catálogo de permisos es global y estable; los roles y sus asignaciones son privados de cada organización, con RLS. La usan quienes administran una organización o una empresa, y es el área de referencia para copiar código. Manual: [Roles y permisos](../manual/organizacion/roles.mdx).
 
+## Cómo se decide si alguien puede
+
+```mermaid
+flowchart TD
+  A["La persona hace un pedido"] --> B["Se juntan los permisos de sus roles"]
+  B --> C["Cada rol cuenta solo donde vale: toda la organización o una empresa"]
+  C --> D["La ruta pide un permiso"]
+  D -->|"Lo tiene"| E["Sigue"]
+  D -->|"No lo tiene"| F["La API responde 403"]
+```
+
+**Por ejemplo:** alguien es Administrador de la empresa Norte y no tiene otro rol. Puede sumar gente a Norte. En Sur, que es de la misma organización, recibe un 403. Y nadie puede armar un rol con un permiso que no tiene.
+
 ## Consulta y acciones en pantalla
 
 En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar y borrar siguen sujetos a gestión, delegación y protección de roles de sistema. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
