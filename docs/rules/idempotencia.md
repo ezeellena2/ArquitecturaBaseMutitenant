@@ -2,6 +2,19 @@
 
 **Regla:** todo `POST` que crea o dispara un envío lleva `[Idempotent]`, incluso si responde 200 o 204. Un `POST` de consulta sin efectos no lo necesita. El front genera `Idempotency-Key` al abrir el formulario y la repite en cada reintento de la misma operación.
 
+**Qué pasa cuando el mismo pedido llega otra vez:**
+
+```mermaid
+flowchart TD
+  A["Llega un pedido que crea o envía, con su clave"] --> B["¿La clave ya se usó?"]
+  B -->|"No"| C["Se ejecuta y se guarda la respuesta, salvo un 5xx"]
+  B -->|"Sí"| D["¿Es el mismo contenido y la misma ruta?"]
+  D -->|"No"| E["422: la clave ya se usó para otro pedido"]
+  D -->|"Sí"| F["¿El primero ya terminó?"]
+  F -->|"Todavía no"| G["409: la pantalla espera y reintenta"]
+  F -->|"Sí"| H["Devuelve lo ya respondido, sin repetir nada"]
+```
+
 ## Cómo se hace
 1. **Back:** `[Idempotent]` en la acción; `IdempotencyFilter` hace el resto, con `IIdempotencyStore` (el puerto de Application que implementa Infrastructure).
 2. **Reserva:** `(TenantId?, UserId, Key)` en `platform.IdempotencyKeys`, con índice único, **en su propia transacción**, junto con el hash del cuerpo y la ruta.

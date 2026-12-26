@@ -2,6 +2,17 @@
 
 **Regla:** EF Core vive en Infrastructure. El repositorio carga la entidad que se va a modificar y registra los cambios. El reader proyecta datos de consulta sin seguimiento. Cada entidad tiene su configuración.
 
+**Cómo se crea una tabla nueva:**
+
+```mermaid
+flowchart TD
+  A["Clasificás el dato y lo anotás en el inventario"] --> B["Escribís la entidad y su configuración"]
+  B --> C["Generás la migración"]
+  C --> D["Le sumás la seguridad por fila y los permisos"]
+  D --> E["Revisás el SQL generado"]
+  E --> F["Decís cómo se limpia o por qué se conserva"]
+```
+
 ## Cómo se hace
 - **Ubicación (E10).** Sumá cada tabla nueva al [inventario](../plans/almacenamiento/10-almacenamiento-hibrido/inventario.md#tablas) con el motivo y la base donde va a vivir: `central`, `operativa`, `quien confirma` o `referencia`. Lo que se confirma junto queda en una sola base, y ninguna clave foránea, consulta, función, trigger ni transacción une la central con la operativa. Si algo tiene que cruzar, sumalo a `StorageCrossings.txt` con el corte del inventario que lo va a separar, y definí cómo se recupera. Hoy se usa una sola base. Ver [ADR 0081](../decisions/0081-almacenamiento-hibrido.md).
 - Las configuraciones aportadas por un módulo pueden declarar una FK a `ApplicationUser` únicamente si implementan `IEntityTypeConfiguration<T>`, pertenecen al namespace declarado por su contribuidor y `T` figura explícitamente como entidad global `identity`. Esto no habilita repositorios, readers ni servicios a acceder a Identity; lo comprueba `IdentityAccessTests` (E2).

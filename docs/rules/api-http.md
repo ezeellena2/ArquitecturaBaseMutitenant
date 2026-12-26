@@ -2,6 +2,18 @@
 
 **Regla:** el controller recibe el contrato HTTP, arma el modelo de Application, llama al servicio y traduce el resultado. En la API de negocio los errores son ProblemDetails con `code` y `traceId`.
 
+**Cómo recorre un pedido el controller:**
+
+```mermaid
+flowchart TD
+  A["Llega el pedido"] -->|"No tiene sesión o permiso"| X["Se rechaza: 401, 403 o 404"]
+  A -->|"Puede pasar"| B["Se leen los datos que mandó"]
+  B -->|"No se pueden leer"| Y["Responde 400"]
+  B -->|"Se leen"| C["El controller llama al servicio"]
+  C -->|"Sale bien"| D["Responde 200, 201, 202 o 204"]
+  C -->|"El servicio devuelve error"| E["Responde el error, con su código y número de traza"]
+```
+
 ## Cómo se hace
 1. `public sealed class XController(IXService service) : ControllerBase`, con `[ApiController]`, `[Route("api/<recurso>")]` y `[Tags]`.
 2. **Entrada.** Para datos complejos del cuerpo o la consulta usá records sellados con campos que admiten `null` en `Api/Contracts/<Área>` o `Api/Modules/<Módulo>/Contracts`, como `[FromBody] UpdateRoleHttpRequest` y `[FromQuery] RoleListHttpQuery`. Se admiten valores simples como `[FromQuery] int? page`. Mapeá los campos explícitamente en el controller o con `ToModel()`. Justificá los campos fijos en `IntentionallyFixed` de `ContractMappingTests`.

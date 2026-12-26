@@ -2,6 +2,19 @@
 
 **Regla:** se guarda **solo** con `IUnitOfWork.ExecuteInTransactionAsync(trabajo, CommitPolicy, ct)`, **una vez** por cada método público de un servicio que escribe.
 
+**Qué pasa cuando algo se guarda:**
+
+```mermaid
+flowchart TD
+  A["Llega un pedido que guarda algo"] --> B["Se revisan los datos, sin abrir nada todavía"]
+  B -->|"Hay errores"| C["Se responde el error sin tocar la base"]
+  B -->|"Está bien"| D["Se abre una sola transacción"]
+  D --> E["Adentro: bloqueos, lecturas, reglas y escrituras"]
+  E -->|"Algo falla"| F["Se deshace, salvo que se pida guardar igual"]
+  E -->|"Sale bien"| G["Se confirma todo junto"]
+  G -->|"Recién después"| H["Se limpia la caché y se anota en el log"]
+```
+
 ## Cómo se hace
 1. **Validar afuera, antes de abrir nada:** `await validator.ValidateAsync(request, ct)`. Si falla, se devuelve el `ValidationError` sin tocar la base.
 2. **Abrir un solo límite:** `unitOfWork.ExecuteInTransactionAsync(ct => UpdateCoreAsync(request, ct), CommitPolicy.OnSuccess, ct)`.

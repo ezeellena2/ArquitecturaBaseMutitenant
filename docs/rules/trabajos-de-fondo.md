@@ -6,6 +6,18 @@ Antes de habilitar una familia nueva, comprobá el transporte real, la señal tr
 
 `DispatchHost` coordina `LISTEN` y la suscripción a RabbitMQ con `FileDispatch:Enabled`. El [arranque](../despliegue/base-de-datos.md#arranque-de-la-cola-de-archivos-en-aspire) local con `FileDispatch:LocalCutover` activa solo rutas iniciales sin origen, tras preparar las colas y validar los roles. Una ruta revertida o trabajo histórico pendiente bloquean ese arranque. Drená lo pendiente con la última versión compatible antes del corte. En los demás perfiles el corte es manual. Para [archivos](archivos.md), `messaging.route_files` conserva el historial individual del lote. Para las [demás familias](../despliegue/base-de-datos.md#rutas-adicionales-en-laboratorio), `messaging.route_message` fija la ruta por sobre bajo bloqueo compartido hasta el commit. Una ruta inactiva aborta la escritura. El disparo de difusión sigue la ruta de WhatsApp. Respetá la revisión y la fecha límite al recuperar el aviso. El envío individual requiere reserva vigente y conciliación ante resultados inciertos.
 
+**Cómo se agrega un trabajo nuevo:**
+
+```mermaid
+flowchart TD
+  A["Tenés un trabajo nuevo"] -->|"Lo dispara un cambio"| B["Declarás el mensaje, solo con referencias"]
+  A -->|"Es mantenimiento"| D["Escribís el trabajo programado, con su horario"]
+  B --> C["Escribís quién lo atiende y lo encolás al guardar"]
+  D --> E["Entrás solo a las organizaciones con algo vencido"]
+  C --> F["Probás que repetirlo no haga daño"]
+  E --> F
+```
+
 ## Cómo se hace
 - **Encolar en la transacción (0076 §3):** un servicio llama `IMessageQueue.SendAsync(mensaje, ct)` (o con `delay`) solo dentro de `IUnitOfWork.ExecuteInTransactionAsync`. `DispatchMessageQueue` guarda el evento en `dispatch.dispatch_events` junto con el cambio, incluso en una copia sin consumidores. El rollback descarta ambos. El commit despierta al publicador por `LISTEN/NOTIFY`. `DispatchPublisher` espera la confirmación de RabbitMQ. Al arrancar o reconectar se recupera lo pendiente sin sondeos. El `TenantId` del mensaje tiene que coincidir con el alcance activo (el de la organización actual, o `null` en Plataforma); Plataforma encola para una organización dentro de `ITenantScope.Enter`, una ingesta de sistema sin usuario ni alcance activo solo encola definiciones con `allowsSystemRouting: true`, y una definición con `runsAsPlatform: true` exige `TenantId` nulo y se encola desde cualquier alcance.
 - **Mensaje y declaración (0076 §4):** el mensaje implementa `IQueuedMessage` (`Guid? TenantId`, nulo en Plataforma) y lleva **solo** `Guid`, `Guid?`, enums, números, `bool`, `DateTime` UTC e `IReadOnlyList<Guid>`. Se declara en un `IQueuedMessageContributor` con `QueuedMessageDefinition.For<T>(identidad, esperas, requiresKeyRing, allowsSystemRouting, runsAsPlatform, queue)` e identidad estable `<área>.<qué>` en minúsculas con guiones, que nunca se reusa ([0060](../decisions/0060-dos-versiones-conviven.md)).

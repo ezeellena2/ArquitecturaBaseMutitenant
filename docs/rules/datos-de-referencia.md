@@ -2,6 +2,17 @@
 
 **Regla:** resolvé monedas, países, zonas horarias, culturas y tipos fiscales con los catálogos de `platform`. La carga idempotente combina fuentes oficiales (ISO 4217, ISO 3166, IANA y CLDR) con decisiones del producto sobre culturas, tipos fiscales, habilitación y orden.
 
+**Cómo se suma o habilita un valor (una moneda, un país):**
+
+```mermaid
+flowchart TD
+  A["Querés sumar o habilitar un valor"] --> B["Cambiás los habilitados o la decisión del producto"]
+  B --> C["Corrés el generador de datos de referencia"]
+  C --> D["Se regeneran los archivos de datos, que no se editan"]
+  D --> E["Al arrancar, la aplicación actualiza la base"]
+  E -->|"Quedó habilitado"| F["Ya se puede elegir"]
+```
+
 ## Cómo se hace
 1. **Leer:** inyectar el catálogo (`ICurrencyCatalog`, `ICountryCatalog`, `ITimeZoneCatalog`, `ICultureCatalog` o `ITaxIdTypeCatalog`). Nunca se leen las tablas directo desde un servicio.
 2. **Validar un código nuevo:** `ValidCurrency()`, `ValidCountry()`, `ValidTimeZone()`, `ValidCulture()` o `ValidTaxIdType()`. Un código deshabilitado es inválido para un dato nuevo, pero el ya guardado se sigue leyendo y mostrando.

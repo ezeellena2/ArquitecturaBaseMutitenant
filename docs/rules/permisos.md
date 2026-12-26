@@ -2,6 +2,16 @@
 
 **Regla:** cuando una ruta exige una facultad, se autoriza por **permiso, nunca por rol**. Declarar el acceso identifica a quién se dirige la ruta. Los permisos se agrupan en organización, empresa, personal y Plataforma.
 
+**En qué orden se comprueba un pedido a una ruta protegida:**
+
+```mermaid
+flowchart TD
+  A["Sesión de una cuenta activa; si no, 401"] -->|"Pasa"| B["Organización, membresía y acceso válidos; si no, 403"]
+  B -->|"Pasa"| C["Módulo prendido, si la ruta es de uno; si no, 404"]
+  C -->|"Pasa"| D["Permiso; si falta, 403 (empresa ajena, 404)"]
+  D -->|"Pasa"| E["Se ejecuta la operación"]
+```
+
 ## Cómo se hace
 1. **Organización:** `[Access(Business)] [HasPermission(Permissions.Users.Manage)]`.
 2. **Empresa** (con `{companyId}` en la ruta): `[HasCompanyPermission(Permissions.Company.Members.Manage)]`. Si un permiso de la organización también alcanza, va de segundo: `[HasCompanyPermission(Permissions.Company.Members.Read, organizationPermission: Permissions.Companies.Read)]`.

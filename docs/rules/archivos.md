@@ -2,6 +2,19 @@
 
 **Regla:** el núcleo registra los metadatos de cada archivo persistido en `StoredFiles` o `PlatformStoredFiles` y guarda su contenido con `IFileStore`. El módulo conserva el vínculo por `FileId`. La cola puede borrar el archivo cuando terminan el uso original y los vínculos que lo retienen ([ADR 0075](../decisions/0075-archivos-en-el-nucleo.md)).
 
+**La vida de un archivo, de la subida al borrado:**
+
+```mermaid
+flowchart TD
+  A["Llega el archivo: se mide y se mira qué es"]
+  A -->|"No se admite"| B["Se rechaza"]
+  A -->|"Se admite"| C["Guardado, sin confirmar"]
+  C -->|"Se guardó su vínculo"| D["En uso"]
+  C -->|"No se guardó"| F["Se borra"]
+  D -->|"Se suelta el último uso"| E["Liberado, a la espera del borrado"]
+  E -->|"Lo toma la cola"| F
+```
+
 ## Cómo se hace
 1. **Declarar el uso.** El módulo implementa `IFileUseContributor` en sus `Services` y lo registra en su composición: la clave (`forms:record`), los tipos que admite, de dónde sale su tope por archivo, si lleva miniatura, quién lo lee, su error de «no encontrado» y si se entrega en línea o adjunto.
 2. Un uso nuevo no suma tabla, categoría del diario ni limpieza: todo archivo nuevo comparte las del núcleo.

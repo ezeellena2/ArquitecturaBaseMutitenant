@@ -2,6 +2,16 @@
 
 **Regla:** cada módulo quitable vive en `Modules/<Módulo>/` en Api, Application e Infrastructure y puede tener tipos en `Domain/<Módulo>`. El núcleo y los otros módulos se comunican con él mediante puertos neutrales. `Api/Program.cs` es la excepción de composición, donde se registran los módulos instalados.
 
+**Cómo se enchufa un módulo y qué pasa si no está:**
+
+```mermaid
+flowchart TD
+  A["Se decide qué módulos lleva la aplicación"] -->|"Está instalado"| B["Se registra y se enchufa por puertos del núcleo"]
+  A -->|"Se retira con su guía"| C["El núcleo compila y anda sin él"]
+  B -->|"Le falta configuración"| D["Figura como no disponible"]
+  B -->|"Está listo"| E["Suma sus rutas, canales, mensajes y avisos"]
+```
+
 ## Cómo se hace
 1. **Registralo desde `Program.cs`.** Cada capa aporta su registro. Por ejemplo, Integraciones usa `AddIntegrations()`, `AddIntegrationsModule()` y `AddIntegrationsApiModule()`. El módulo aplica sus propias configuraciones EF y sus recursos. Evitá registrar Application desde Infrastructure o un módulo desde otro.
 2. **Usá el puerto que corresponda.** La mayoría vive en `Application/Interfaces/Integrations/`. Para el modelo EF usá `Infrastructure/Persistence` y para la CSP, `Api/Hosting`.

@@ -2,6 +2,18 @@
 
 **Regla:** quién y cuándo se completan solos. Cada cambio a una entidad `IAuditable` de una organización deja un `AuditEntry` **en la misma transacción**; un cambio a una entidad global, como `PlatformSettings`, y toda acción de Plataforma dejan un `SecurityEvent` con motivo.
 
+**Cómo un cambio deja su registro:**
+
+```mermaid
+flowchart TD
+  A["Se guarda un cambio en un dato auditado"] --> B["Se completa solo quién lo hizo y cuándo"]
+  B --> C["¿El dato es de una organización o global?"]
+  C -->|"De una organización"| D["Se agrega la entrada con lo que cambió"]
+  C -->|"Global"| E["Exige un evento de seguridad con motivo"]
+  D --> F["Se confirma junto con el cambio"]
+  E --> F
+```
+
 ## Cómo se hace
 1. La entidad implementa `IAuditable` (y `ISoftDeletable` si se borra lógicamente). Nada más: `AuditableEntityInterceptor` completa las marcas y `AuditTrailInterceptor`, el diff.
 2. Un dato sensible (un token, un hash) o un valor técnico que maneja el servidor (la `Position` de una opción de catálogo) lleva `[NotAudited]`: sale del diff, pero la fila igual recibe `ModifiedAtUtc` y `ModifiedBy`.

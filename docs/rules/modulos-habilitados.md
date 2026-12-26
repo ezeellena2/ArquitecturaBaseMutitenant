@@ -2,6 +2,20 @@
 
 **Regla:** en una ruta por organización, primero se resuelven la identidad y el acceso activo. Si el módulo está apagado, la ruta responde 404. Si está disponible y falta el permiso, responde 403. Las rutas globales de un módulo instalado tienen su propia comprobación de disponibilidad.
 
+**Cómo se decide si el módulo está prendido para una organización:**
+
+```mermaid
+flowchart TD
+  A["Llega un pedido a una ruta de un módulo"] -->|"Apagado de emergencia"| F["Responde 404"]
+  A -->|"Se mira la organización"| B["¿Tiene algún registro de ese módulo?"]
+  B -->|"No tiene"| C["Vale el valor de entrada del módulo"]
+  B -->|"Tiene"| D["Se busca alguno prendido y sin vencer"]
+  C -->|"Apagado"| F
+  C -->|"Prendido"| E["Sigue: se comprueba el permiso"]
+  D -->|"No hay"| F
+  D -->|"Hay"| E
+```
+
 ## Cómo se hace
 1. **Declararlo:** un `IFeatureDefinitionContributor` registrado en Application, como `AssistantFeatureDefinitionContributor`, con la clave, de qué lado vive (`FeatureScope`: `Consumer`, `Business` o `Both`) y si arranca prendido. El núcleo no declara módulos (`Features.All` está vacío); cada módulo instalado aporta el suyo, y `IFeatureCatalog` rechaza claves repetidas.
 2. **Configuración.** `FeaturesRegistration` genera `EnabledFor` con el filtro `Tenant` para cada clave del catálogo. No hace falta repetirlo en `appsettings`. `FeatureManagement:<clave>` en `false` es el apagado de emergencia en `FeatureService`. La disponibilidad de las rutas globales se decide por separado.

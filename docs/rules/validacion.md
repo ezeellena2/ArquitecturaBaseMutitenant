@@ -2,6 +2,17 @@
 
 **Regla:** cada `*Request` que lo necesita tiene un validador, y el servicio lo corre con el único `IRequestValidator`, **antes** de abrir el límite transaccional.
 
+**Cómo llega un error de lo escrito hasta su campo:**
+
+```mermaid
+flowchart TD
+  A["Llega al servidor lo que escribió la persona"] --> B["Se revisan los datos antes de abrir la transacción"]
+  B -->|"Hay errores"| C["400: la pantalla marca cada campo con su mensaje"]
+  B -->|"Está bien"| D["Ya en la transacción, se compara con la base"]
+  D -->|"Se repite o no existe"| E["Error de negocio, en su campo si le corresponde"]
+  D -->|"Todo bien"| F["Se guarda"]
+```
+
 ## Cómo se hace
 1. Crear `Application/Validation/<Área>/<Acción>RequestValidator.cs`: `internal sealed class X : AbstractValidator<XRequest>`.
 2. Usar las reglas comunes de `ValidationRules` (`Application/Common/Validation`), cada una con su mensaje de `ValidationTexts`.

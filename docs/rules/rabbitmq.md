@@ -2,6 +2,18 @@
 
 **Regla:** lo que pasa en la aplicación despierta a quien espera, con un mensaje guardado en la misma transacción que el cambio. Un mensaje puede perderse, repetirse o llegar tarde: quien lo lee mira cómo está todo ahora y vuelve a decidir. El recorrido general está en [trabajos-de-fondo](trabajos-de-fondo.md).
 
+**La vida de un mensaje:**
+
+```mermaid
+flowchart TD
+  A["El cambio y su mensaje se guardan juntos"] --> B["Se publica en RabbitMQ"]
+  B --> C["Una copia lo toma y mira cómo está todo ahora"]
+  C -->|"Termina o una regla dice no"| D["Queda hecho"]
+  C -->|"Error y quedan intentos"| E["Espera y se vuelve a entregar"]
+  E --> C
+  C -->|"Error en el último intento"| F["Queda en la cola de fallidos"]
+```
+
 ## Cómo se hace
 - **Un mensaje nuevo se da de alta en el mismo cambio en todos sus lugares:** su `QueuedMessageDefinition`, la lista de `messaging.route_message` con su migración, `scripts/despliegue/recuperar-colas.sql` y la tabla de [trabajos de fondo](../architecture/trabajos-de-fondo.md). Si suma una cola, también [la guía de despliegue](../despliegue/base-de-datos.md).
 - **`messaging.route_message` la cambia uno por vez.** Cada migración la reescribe entera, así que la tuya parte de la última de `main`. Si dos se cruzan, la segunda borra el mensaje de la primera y Git no marca ningún choque.

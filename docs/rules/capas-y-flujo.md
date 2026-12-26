@@ -1,5 +1,16 @@
 # Capas y flujo de un caso de uso
 **Regla:** Domain ← Application ← Infrastructure. La Api compone en `Program.cs`. El controller llama a `I<X>Service` y el servicio coordina los repositorios, readers y puertos. El límite de ocho dependencias de negocio se aplica a las clases concretas de `Services`, incluidos sus helpers. Cada método de producción admite hasta 25 de complejidad y 60 líneas de código. Los excesos existentes y el umbral de `CodeMetricsConfig.txt` solo bajan.
+**Cómo baja un pedido de la ruta a la base:**
+
+```mermaid
+flowchart TD
+  A["El controller recibe el pedido"] -->|"llama"| B["El servicio decide con las reglas"]
+  B -->|"para leer"| C["Pide los datos a un lector"]
+  B -->|"para guardar"| D["Abre una transacción y usa repositorios"]
+  C --> E["La capa de infraestructura habla con la base"]
+  D --> E
+```
+
 ## Cómo se hace
 1. **Cada capa tiene una responsabilidad.** Aplicá la [regla del asistente contextual](../guides/nuevo-desarrollo.md#matriz-por-operación) en la operación del módulo, con un mismo servicio para voz, texto y MCP autorizado. **Identidad por canal.** Toda operación en nombre de una persona exige su cuenta registrada, autenticada y autorizada. El canal solo puede restringir los permisos vigentes. Revalidá antes de descubrir, ejecutar y entregar, incluso si la operación ya estaba en curso. Domain define entidades y errores sin paquetes. Application define servicios, puertos, modelos y validadores. Infrastructure implementa EF y adaptadores. La Api traduce HTTP. En una escritura, el servicio abre la unidad de trabajo y sus helpers participan en ella. Una consulta como `RoleService.GetAsync` puede usar el reader directamente ([guardado](guardado.md)).
 2. **Registro explícito** por capa y área (`DependencyInjection.cs` o `*Registration.cs`): una inscripción por clase y opciones validadas al arrancar. Del tope de ocho no cuentan `ILogger<T>`, `TimeProvider`, `IRequestValidator` ni `IUnitOfWork`; `IOptions` y lo demás, sí. No se parte una clase en delegados vacíos para bajar la cuenta.

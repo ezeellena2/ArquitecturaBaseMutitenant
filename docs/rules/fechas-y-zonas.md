@@ -2,6 +2,18 @@
 
 **Regla:** guardá los instantes en **UTC**. La API acepta `Z` o un desplazamiento explícito, normaliza a UTC y responde con `Z`. Una fecha sin hora es `DateOnly`. Para mostrar usá `shared/format` en el front y `DisplayFormatter` en correos y WhatsApp.
 
+**El camino de una fecha, desde que llega hasta que se muestra:**
+
+```mermaid
+flowchart TD
+  A["Llega una fecha en el pedido"] -->|"Tiene hora"| B["Se pasa a UTC; sin zona indicada, 400"]
+  A -->|"Es solo una fecha"| C["Se toma tal cual, sin zona"]
+  B --> D["Se guarda en la base"]
+  C --> D
+  D --> E["La API la devuelve; con Z si tiene hora"]
+  E --> F["Se muestra en números, según la cultura y la zona"]
+```
+
 ## Cómo se hace
 1. **Reloj:** `TimeProvider` inyectado, `timeProvider.GetUtcNow().UtcDateTime`; en los tests, `FakeTimeProvider`.
 2. **Instante:** `DateTime` con sufijo **`Utc`** (`CreatedAtUtc`, `ExpiresAtUtc`) y columna `timestamptz`.
