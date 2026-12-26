@@ -34,7 +34,7 @@ export const sections = [
     { group: 'Auditoría técnica', dir: 'features', pages: ['features/auditoria-tecnica', 'guides/auditoria-tecnica'] },
     { group: 'Recetas', dir: 'guides', pages: ['guides/leer-backend', 'guides/agregar-un-area', 'guides/permiso-nuevo', 'guides/prefijo-de-backend', 'guides/migracion', 'guides/agregar-una-accion-al-asistente', 'guides/agregar-una-herramienta-al-asistente', 'guides/e2e-whatsapp', 'guides/quitar-whatsapp', 'guides/quitar-formularios', 'guides/quitar-asistente', 'guides/quitar-integraciones'] },
     { group: 'Operación', dir: 'operations', first: [] },
-    { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/nuevo-desarrollo', 'guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/reglas-del-cambio', 'guides/agregar-un-arnes'] },
+    { group: 'Cómo trabajamos', dir: 'guides', pages: ['guides/nuevo-desarrollo', 'guides/condicion-de-cierre', 'guides/conducir-una-etapa', 'guides/etapa-en-paralelo', 'guides/revisar-arquitectura', 'guides/bot-de-desarrollo', 'architecture/arnes', 'guides/reglas-del-cambio', 'guides/agregar-un-arnes'] },
   ] },
   { tab: 'Despliegue', groups: [{ group: 'Despliegue', dir: 'despliegue', first: ['README', 'levantar-en-local', 'secretos', 'referencia', 'arranque', 'en-pantalla', 'base-de-datos', 'redis-y-cache', 'identidad-y-certificados', 'correo', 'whatsapp-y-meta', 'ia', 'dominios-y-proxies', 'salud-y-ops', 'archivos', 'front', 'azure'] }] },
   { tab: 'Reglas', groups: [{ group: 'Reglas', dir: 'rules', first: ['README'], byIndex: true }] },
