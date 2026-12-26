@@ -25,23 +25,24 @@ local('AUD','Línea base local de auditoría con pendientes declarados','',verif
 local('REV-AUD','Auditoría · conciliar hallazgos y confirmar cierre local','AUD',verificada);
 local('ARNESES','Arneses · confirmar cobertura y cierre de los controles transversales','',verificada);
 local('ASIGNAR','Revisar la cola antes de habilitar nuevos tickets','REV-AUD RABBIT ARNESES');
-local('ACCIONES','Acciones del asistente','BASE12',codigo);
-local('COSTURAS','Costuras de módulos','BASE12',codigo);
-local('EXTERNA','Verificación de la revisión externa','BASE12',codigo);
-local('MENSAJERIA','Verificar la base de mensajería y agenda','',codigo);
-local('TRABAJOS','Verificar la migración de 23 trabajos','MENSAJERIA',codigo,[398]);
+local('ACCIONES','Acciones del asistente','BASE12',verificada);
+local('COSTURAS','Costuras de módulos','BASE12',verificada);
+local('EXTERNA','Verificación de la revisión externa','BASE12',verificada);
+local('MENSAJERIA','Verificar la base de mensajería y agenda','',verificada);
+local('TRABAJOS','Verificar la migración de 23 trabajos','MENSAJERIA',verificada,[398]);
 local('PRE18','Costuras previas a E18, partes 1 a 3','E17',verificada);
 const formularios = ['Catálogos','Campos de catálogo','Formularios','Respuestas y Excel','Datos y filtros',
   'Ciclo de vida y copia','Fotos y documentos','Condiciones, cálculos y líneas','Carga web',
   'Reglas, aprobación y PDF','Biblioteca','Asistente con casos','Varios asistentes','Documentos por WhatsApp'];
-// E12 lleva pendientes diferidos a la integral por decisión 313, sin invalidar E13–E25.
-local('E12',formularios[0],'BASE12',codigo);
+// La integral (KAN-274) cerró también lo que la decisión 313 le había dejado de E12. Los proveedores reales, Excel de
+// escritorio y Android físico quedan para I1.
+local('E12',formularios[0],'BASE12',verificada);
 formularios.slice(1).forEach((nombre,i)=>local('E'+(13+i),nombre,
   i===0 ? 'BASE12' : i===5 ? 'PRE18' : 'E'+(12+i),verificada));
 local('PASADA','Iniciar revisión de arquitectura y prueba integral E12–E25',
-  'E25 RABBIT REV-AUD',pendiente,[274]);
+  'E25 RABBIT REV-AUD',verificada,[274]);
 local('INTEGRAL','Completar el bloque y sus verificaciones diferidas · decisión 313',
-  'PASADA E12 ACCIONES COSTURAS EXTERNA TRABAJOS');
+  'PASADA E12 ACCIONES COSTURAS EXTERNA TRABAJOS',verificada);
 
 const mq = pasos('RabbitMQ');
 mq('M1','Transporte y contratos locales','',verificada);

@@ -122,13 +122,20 @@ for (const [id,ticket,requisitos,siguientes] of [
   });
 }
 
+// Una entrega verificada no puede apoyarse en algo que falta: al reabrirlo se reabren también las que lo usan.
+function reabrir(id) {
+  const abiertas=new Set([id]);
+  for (let antes=0; antes!==abiertas.size;) {
+    antes=abiertas.size;
+    for (const f of programa) if (f.requiere.some(previo=>abiertas.has(previo))) abiertas.add(f.id);
+  }
+  return programa.map(f=>f.id===id ? {...f,estado:'en curso'}
+    : abiertas.has(f.id) && f.estado==='verificada' ? {...f,estado:'pendiente'} : f);
+}
+
 for (const falta of ['REV-AUD','RABBIT','ARNESES']) {
   test('sin '+falta+' se frenan el inicio y la devolución antes de reservar',async ()=>{
-    const filas=evaluar(programa.map(f=>{
-      if (f.id===falta) return {...f,estado:'en curso'};
-      if (falta==='RABBIT' && ['324','ENVIO'].includes(f.id)) return {...f,estado:'pendiente'};
-      return f;
-    }));
+    const filas=evaluar(reabrir(falta));
     const pendientes=filas.find(f=>f.id==='ASIGNAR').faltan;
     assert.deepEqual(pendientes,[falta]);
     const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
@@ -172,17 +179,19 @@ test('el plan de jobs usa la spec compartida de T22 y no adelanta la implementac
   assert.throws(()=>comprobarPlan(ruta),/JP2 espera JP1$/);
 });
 
-test('la decisión 313 exige verificar E12 y la revisión externa al cerrar, no al iniciar KAN-274',()=>{
+test('la integral cerró con E12 y la revisión externa verificadas (decisión 313) y soltó lo que la esperaba',()=>{
   const filas=evaluar(programa);
   const inicio=filas.find(f=>f.tickets.includes('KAN-274'));
   const cierre=filas.find(f=>f.id==='INTEGRAL');
   assert.equal(inicio.id,'PASADA');
   assert.deepEqual(inicio.requiere,['E25','RABBIT','REV-AUD']);
-  assert.deepEqual(inicio.faltan,[]);
-  assert.deepEqual(ordenar(preparar([incidencia(274)],[])).listos.map(t=>t.key),['KAN-274']);
   assert.deepEqual(cierre.requiere,[inicio.id,'E12','ACCIONES','COSTURAS','EXTERNA','TRABAJOS']);
-  assert.deepEqual(cierre.faltan,cierre.requiere);
-  assert.deepEqual(filas.find(f=>f.id==='H01').faltan,[cierre.id]);
+  assert.equal(cierre.estado,'verificada');
+  for (const id of ['H01','MS-K0','MARCA']) {
+    assert.deepEqual(filas.find(f=>f.id===id).faltan,[],id);
+    for (const parte of ['E12','EXTERNA'])
+      assert.deepEqual(evaluar(reabrir(parte)).find(f=>f.id===id).faltan,[cierre.id],parte+' frena '+id);
+  }
   assert.deepEqual(filas.find(f=>f.id==='S1').faltan,['MEMBRESIA']);
 });
 
