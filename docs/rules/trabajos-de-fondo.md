@@ -49,8 +49,7 @@ Antes de habilitar una familia nueva, comprobá el transporte real, la señal tr
 - `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401), `OutboxRescueTests` (E17, KAN-401), `FormPublicationExecutionTests` (E17, KAN-427)
 - `ForbiddenPackagesTests` (E10) impide volver a incorporar paquetes y referencias de Wolverine.
 - `WorkQueueCopySwitchTests` (E10): la guía de despliegue nombra la cola propia de cada mensaje de `work` con interruptor. Que la cola exista en ese ambiente se comprueba al desplegar.
-- `CleanupDrainTests` y `CleanupLoopArchitectureTests` (KAN-711): el reparto del tiempo, y que un trabajo no arme su propio bucle ni calle que no terminó.
-- `ScheduledJobDiscoveryArchitectureTests` (E18), `ScheduledJobFrequencyArchitectureTests` (E18), `ExternalWaitQueueTests` (KAN-469), `QueueDurationMixTests` (KAN-699) y `BannedSymbols.txt` (E18)
+- `ScheduledJobDiscoveryArchitectureTests` (E18), `ScheduledJobFrequencyArchitectureTests` (E18), `CleanupDrainTests` (E18), `CleanupLoopArchitectureTests` (E18), `ExternalWaitQueueTests` (KAN-469), `QueueDurationMixTests` (KAN-699) y `BannedSymbols.txt` (E18)
 - `QueuedMessageFairnessArchitectureTests` (E17, KAN-669) y `WhatsAppChatMediaFairnessTests` (E17, KAN-669)
 - `AssistantBudgetSignalTests`, `AssistantBudgetRaceTests`, `AssistantBudgetRecoveryTests`, `WhatsAppFlowRetirementSignalTests`, `WhatsAppFlowRetirementRaceTests` y `WhatsAppFlowRetirementRecoveryTests` (E10): un pendiente sale con el último cambio que lo habilita o a su hora, sin reloj, con dos copias, cortes y RabbitMQ perdido.
 - `AccountDeletionNoticeTests`, `OrganizationAuditTests`, `IntegrationCredentialExpiryNoticeTests`, `DispatchOutboxMigrationTests` y `BackgroundWakeupBootstrapTests` (E10): un aviso con fecha sale a su hora, uno solo por fecha, y vuelve si lo dejó la versión anterior o se perdió la cola. Que un aviso nuevo con fecha traiga su recuperación lo mira la revisión.

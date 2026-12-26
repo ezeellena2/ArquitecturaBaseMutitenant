@@ -54,25 +54,23 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
     private async Task<bool> ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, Action subscribed,
         CancellationToken ct)
     {
-        var cut = 0;
         using var lifetime = new CancellationTokenSource();
         var inFlight = new InFlight();
         using var serial = new SemaphoreSlim(1);
         await using var conn = await factory.CreateConnectionAsync(ct);
         DispatchWire.CheckBroker(conn);
-        var options = new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency);
-        await using var intake = await conn.CreateChannelAsync(options, ct);
+        await using var intake = await conn.CreateChannelAsync(new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency), ct);
         await using var outbound = await conn.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
         await intake.BasicQosAsync(0, concurrency, false, ct);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        intake.ChannelShutdownAsync += CutAsync;
-        outbound.ChannelShutdownAsync += CutAsync;
+        var ending = new Ending();
+        intake.ChannelShutdownAsync += ending.CutAsync;
+        outbound.ChannelShutdownAsync += ending.CutAsync;
         var consumer = new AsyncEventingBasicConsumer(intake);
-        consumer.UnregisteredAsync += CutAsync;
+        consumer.UnregisteredAsync += ending.CutAsync;
         consumer.ReceivedAsync += async (_, delivery) =>
         {
             // El cierre del canal devuelve al broker las entregas que ya no se admiten.
-            if (!inFlight.TryEnter(ended.Task, ct)) return;
+            if (!inFlight.TryEnter(ending.Ended, ct)) return;
             try
             {
                 var valid = DispatchWire.TryRead(queue, delivery, out var pointer, workSubscriptions);
@@ -93,7 +91,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             {
                 // Cerrar ambos canales devuelve los mensajes sin ACK, incluido un diferido sin confirmación.
                 metrics.Failed.Add(1);
-                ended.TrySetResult();
+                ending.Close();
             }
             finally
             {
@@ -102,12 +100,11 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         };
         try
         {
-            if (queue == QueuesRegistration.WorkQueueName && workSubscriptions is not null)
-                await SubscribeWorkAsync(intake, consumer, ct);
+            if (queue == QueuesRegistration.WorkQueueName) await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
             health?.Subscribed();
             subscribed();
-            try { await ended.Task.WaitAsync(ct); }
+            try { await ending.Ended.WaitAsync(ct); }
             finally { health?.Disconnected(); }
         }
         finally
@@ -117,25 +114,38 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             catch (TimeoutException) { await lifetime.CancelAsync(); }
         }
 
-        return Volatile.Read(ref cut) != 0;
-
-        Task CutAsync(object sender, AsyncEventArgs args)
-        {
-            Volatile.Write(ref cut, 1);
-            ended.TrySetResult();
-            return Task.CompletedTask;
-        }
+        return ending.WasCut;
     }
 
     private async Task SubscribeWorkAsync(IChannel channel, AsyncEventingBasicConsumer consumer, CancellationToken ct)
     {
-        foreach (var (contract, enabled) in workSubscriptions!)
+        foreach (var (contract, enabled) in workSubscriptions ?? new Dictionary<string, bool>())
         {
             var route = DispatchWire.WorkRoute(contract);
             if (prepareLocal)
                 await DispatchDevelopment.DeclareAsync(channel, route, QueuesRegistration.WorkQueueName, ct);
             if (enabled)
                 await channel.BasicConsumeAsync(route, false, consumer, ct);
+        }
+    }
+
+    /// <summary>El final de una suscripción, y si la terminó RabbitMQ o la cerró esta copia.</summary>
+    private sealed class Ending
+    {
+        private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool _cut;
+
+        internal Task Ended => _ended.Task;
+
+        internal bool WasCut => _cut;
+
+        internal void Close() => _ended.TrySetResult();
+
+        internal Task CutAsync(object sender, AsyncEventArgs args)
+        {
+            _cut = true;
+            _ended.TrySetResult();
+            return Task.CompletedTask;
         }
     }
 
