@@ -4,7 +4,7 @@
 
 **Spec:** [Período de membresía](spec.md)
 
-**Al terminar:** quien vuelve a una organización empieza de cero, y cualquier área puede preguntarlo. Una entrega chica: un PR, una migración y solo back.
+**Al terminar:** quien vuelve a una organización empieza de cero, y cualquier área puede preguntarlo. Una entrega chica: un PR, dos migraciones y solo back.
 
 ## Contrato
 
@@ -28,7 +28,7 @@ Sin rutas, el contrato es el de la [spec](spec.md#contrato). Se pasa directo a B
 | Tarea | Espera | Archivos | Copia de | Prueba |
 |---|---|---|---|---|
 | B1 · La regla | — | `Domain/Tenancy/Member.cs` | `InvitedContact`, en la misma clase | `Domain.UnitTests/Tenancy/MemberTests.cs`: nace, sigue al suspender, se vacía al quitar y es otro al volver |
-| B2 · La columna y quién la lee | B1 | `MemberConfiguration.cs`, migración `MembershipPeriod`, `MemberRow.cs`, `MemberReader.cs`, `MembershipEndContext.cs`, `OrganizationUserAccessRemover.NotifyEndedAsync` (toma el período antes de quitar) y `MembershipDeletionParticipant` | la migración `MemberAuditAndConcurrency` | `Api.IntegrationTests/Tenancy/MembershipPeriodMigrationTests.cs`: reparto, reparto repetido y vuelta atrás |
+| B2 · La columna y quién la lee | B1 | `MemberConfiguration.cs`; migraciones `MembershipPeriod` (columna y reparto) y `MembershipPeriodIndex` (el índice, solo); `MemberRow.cs`, `MemberReader.cs`, `MembershipEndContext.cs`, `OrganizationUserAccessRemover.NotifyEndedAsync` (toma el período antes de quitar) y `MembershipDeletionParticipant` | `InvitationExpiryRetention`, que levanta y repone la RLS forzada de `Members`, y `OutboxRotationIndex`. Las [reglas](../../../../guides/migracion.md#migraciones-sin-bloqueos) | `Api.IntegrationTests/Tenancy/MembershipPeriodMigrationTests.cs`: el reparto llega a dos organizaciones, se repite sin cambiar nada, limpia a quien se fue, y vuelta atrás |
 | B3 · De punta a punta | B2 | solo pruebas | `Api.IntegrationTests/Modules/Forms/FormsMembershipEndTests.cs` | `Api.IntegrationTests/Tenancy/MembershipPeriodTests.cs`: los casos F, G y H por HTTP, con dos copias al aceptar |
 | B4 · Aislamiento e inventario | B2 | fila en el inventario de almacenamiento y `docs/rules/multitenancy.md` (la regla para las áreas que siguen) | — | `Api.IntegrationTests/Tenancy/MembershipPeriodTests.cs`: otra organización no lo encuentra. `ArchitectureTests/MembershipPeriodContractTests.cs`: no sale por la API |
 

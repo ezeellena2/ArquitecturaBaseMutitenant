@@ -51,8 +51,8 @@ Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con u
 | Qué | Detalle |
 |---|---|
 | Columna | `tenant.Members."PeriodId" uuid NULL` |
-| Índice | único `(TenantId, PeriodId)` donde no es nulo: un trabajo demorado busca por ahí |
-| Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no |
+| Índice | único `(TenantId, PeriodId)` donde no es nulo: un trabajo demorado busca por ahí. Va solo, en su propia migración y con `CONCURRENTLY` |
+| Partida | los miembros activos y suspendidos reciben uno al migrar. Los quitados y los invitados, no. **`Members` tiene RLS forzada:** sin levantarla dentro de la migración, el reparto no toca a nadie y no avisa |
 | Ubicación (H01) | central, con su tabla. Lo operativo lo guarda como un valor, sin clave foránea |
 | Aislamiento | el de la tabla: filtro y RLS de siempre |
 | Datos personales | no identifica a nadie fuera de su fila y se vacía con la baja. No va en la exportación |
@@ -63,9 +63,10 @@ Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con u
 | Lo hace la vieja | Queda | Se arregla |
 |---|---|---|
 | Activa a alguien | sin período | la migración de la primera área que lo use (N1 o Soporte S1) repite el reparto. Recién ahí alguien lo lee |
-| Quita a alguien | con el período viejo | al volver a entrar, la nueva siempre pone otro |
+| Quita a alguien | con el período viejo, aunque ya no está | el mismo reparto se lo saca. Si vuelve antes, la nueva le pone otro |
+| Quita a alguien y lo vuelve a activar, todo durante el despliegue | con el período viejo | no importa: todavía nadie guardó nada con un período |
 
-Por eso va un despliegue antes que quien lo use. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área: puesta ahora, frenaría a la copia vieja. El reparto es una sentencia que se puede repetir: no cambia a quien ya tiene. Volver atrás no pide nada: la columna se ignora.
+Por eso va un despliegue antes que quien lo use. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área, en dos pasos (`NOT VALID` y después `VALIDATE`): puesta ahora, frenaría a la copia vieja. El reparto se puede repetir: le da uno a quien está activo o suspendido y no tiene, y se lo saca a quien ya no está. No cambia el de nadie más. Sin la segunda parte, la restricción no entraría. Volver atrás no pide nada: la columna se ignora.
 
 ## Pasos
 
@@ -107,9 +108,9 @@ Están en el [plan](plan.md#back).
 
 **Cambio.** Agregado
 
-**Prueba.** Migrar una base con miembros de los cuatro estados. Activar a uno con el SQL de la versión anterior y correr otra vez el reparto. Buscar desde otra organización un período ajeno.
+**Prueba.** Migrar una base con miembros de los cuatro estados. Activar a uno y quitar a otro con el SQL de la versión anterior, correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno.
 
-**Resultado exigido.** Nadie activo queda sin período y nadie cambia el que tenía. Desde otra organización no se ve.
+**Resultado exigido.** Nadie activo queda sin período, nadie que se fue lo conserva, nadie cambia el que tenía y la restricción entra. Desde otra organización no se ve.
 
 ## Cómo se cierra
 
