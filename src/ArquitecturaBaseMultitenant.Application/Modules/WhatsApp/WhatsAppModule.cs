@@ -59,22 +59,7 @@ public static class WhatsAppModule
         services.AddSingleton<IConversationAction, IgnoreConversationAction>();
         services.AddSingleton<IConversationAction, ProposeAuthoringConversationAction>();
         services.AddTurnWork();
-        services.AddScoped<WhatsAppAssistantCounterGuard>();
-        services.AddScoped<WhatsAppAssistantTurnIssuer>();
-        services.AddScoped<WhatsAppAssistantTurnPolicy>();
-        services.AddScoped<WhatsAppAgentResolver>();
-        services.AddScoped<WhatsAppAssistantMenuGuard>();
-        services.AddScoped<WhatsAppAssistantButtonWriter>();
-        services.AddScoped<WhatsAppAuthoringButtonWriter>();
-        services.AddScoped<WhatsAppAssistantTurnWriter>().AddScoped<WhatsAppAppOnlyFormReplyBuilder>();
-        services.AddScoped<WhatsAppConversationTurnBuilder>();
-        services.AddScoped<WhatsAppAssistantActionWriter>();
-        services.AddScoped<WhatsAppAuthoringProposalWriter>();
-        services.AddScoped<IWhatsAppAssistantActionReadService, WhatsAppAssistantActionReadService>();
-        services.AddScoped<WhatsAppHandoffWriter>();
-        services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
-        services.AddScoped<WhatsAppAssistantSettlementWriter>();
-        services.TryAddScoped<IWhatsAppAssistantFormOfferIssuer, DisabledWhatsAppAssistantFormOfferIssuer>();
+        AddAssistantTurn(services);
         services.AddScoped<IQueuedMessageConsumer<Models.DrainWhatsAppInbound>>(provider =>
             provider.GetRequiredService<IWhatsAppInboundDrainService>());
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();
@@ -257,6 +242,28 @@ public static class WhatsAppModule
         services.AddScoped<PersonalWhatsAppChatLinkGuard>();
         services.AddScoped<PersonalWhatsAppLinkCodeIssuer>();
         return services;
+    }
+
+    /// <summary>El turno del asistente en un chat: qué puede hacer, qué contesta y cómo queda registrado.</summary>
+    private static void AddAssistantTurn(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppAssistantCounterGuard>();
+        services.AddScoped<WhatsAppAssistantTurnIssuer>();
+        services.AddScoped<WhatsAppAssistantTurnPolicy>();
+        services.AddScoped<WhatsAppAgentResolver>();
+        services.AddScoped<WhatsAppAssistantMenuGuard>();
+        services.AddScoped<WhatsAppAssistantButtonWriter>();
+        services.AddScoped<WhatsAppAuthoringButtonWriter>();
+        services.AddScoped<WhatsAppAssistantTurnWriter>();
+        services.AddScoped<WhatsAppAppOnlyFormReplyBuilder>();
+        services.AddScoped<WhatsAppConversationTurnBuilder>();
+        services.AddScoped<WhatsAppAssistantActionWriter>();
+        services.AddScoped<WhatsAppAuthoringProposalWriter>();
+        services.AddScoped<IWhatsAppAssistantActionReadService, WhatsAppAssistantActionReadService>();
+        services.AddScoped<WhatsAppHandoffWriter>();
+        services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
+        services.AddScoped<WhatsAppAssistantSettlementWriter>();
+        services.TryAddScoped<IWhatsAppAssistantFormOfferIssuer, DisabledWhatsAppAssistantFormOfferIssuer>();
     }
 
     private static void AddSettings(IServiceCollection services)
