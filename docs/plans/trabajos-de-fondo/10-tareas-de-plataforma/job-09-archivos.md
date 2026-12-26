@@ -4,12 +4,18 @@ _Fecha de origen · 2026-12-18_
 
 **Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-Separar la conciliación del almacenamiento de la recuperación de borrados. Hasta completar el corte, mantener el job mixto protegido. Reutilizar el transporte de [RabbitMQ](../../../architecture/rabbitmq.md) y el [contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma).
+**Hecho el 26/12/2026.** El borrado de un archivo liberado ya no depende de `files.safety-net`:
 
-Integrar los [adjuntos del Asistente del job 19](job-19-retencion-del-asistente.md) en esta misma migración. Compartir la recuperación individual de J9.1–J9.3 y la conciliación por dueño de J9.4. Antes del corte verificar también el acceso Personal, ambos diarios y las bajas con archivos pendientes. Cambiar el horario o apagar la conciliación no detiene el borrado de archivos ya liberados.
+- **Se reintenta solo durante un día** por RabbitMQ, con el mismo aviso y una hora de espera como mucho. Cada archivo del lote tiene su propio plazo.
+- **Lo que nadie está haciendo se vuelve a pedir** al arrancar una copia y en la pasada diaria: lo que falló un día entero, quedó en revisión, reservó una copia que no volvió o se perdió con la cola. Así se recupera también lo que deja la versión anterior, que se rinde a los minutos.
+- **La pasada corre una vez por día**, a las 04:15 UTC, después de las limpiezas que liberan archivos. Revisa el diario de cargas sin confirmar de más de 24 horas: confirma las referenciadas y borra las huérfanas.
 
-**Estado actual.** Un solo trabajo por hora concilia el diario y rescata los borrados que fallaron, quedaron en revisión o tienen la reserva vencida. Los reintentos del mensaje son 10 s, 1 min y 5 min. Lo que falla por más tiempo depende de ese barrido. Un pedido que RabbitMQ perdió antes de registrar su efecto no se rescata: se repone [a mano](../../../despliegue/base-de-datos.md#recuperación-manual-de-archivos-si-se-pierde-rabbitmq).
+Lo prueban `FileRescueTests` y `StoredFileLifecycleTests` con la pasada sin correr, dos organizaciones, dos copias, la reentrega tardía, el relevo, la pérdida de la cola y la reversión.
 
-1. **J9.1 · Reintentos.** Mantener la liberación y el evento en la misma transacción. Extender los reintentos de `DeleteStoredFiles` en `StoredFileQueuedMessageContributor` con esperas prolongadas. Reutilizar el mismo evento y la entrega diferida confirmada antes del acuse anterior. Comparar con las oportunidades actuales, incluidos los ciclos rápidos de cada rescate. Evitar un calendario propio y consultas periódicas para descubrir borrados. Con el almacén de la nube, dar a cada borrado su propio plazo: uno que no contesta agota el del lote y los que le siguen esperan otro intento.
-2. **J9.3 · Transición.** Inventariar y resolver una sola vez los pendientes sin evento y los pedidos publicados sin efecto. Conservar intentos, fechas e historial. Ampliar `DispatchCutoverTests` y `StoredFileLifecycleTests` con dos organizaciones, dos réplicas, dos versiones, reentrega, relevo, pérdida del broker y reversión, siempre con el barrido deshabilitado. Exigir cero archivos activos eliminados y ningún pendiente sin recuperación o revisión. Las reservas vencidas y las revisiones hoy las cierra el rescate en `messaging.route_files`: no retirarlo sin una salida equivalente.
-3. **J9.4 · Limpieza diaria.** Tras verificar equivalencia, retirar `RequeueReleasedAsync` y sus consultas. Retirar columnas y funciones exclusivas cuando ya no las usen la ruta ni las versiones compatibles. Conservar el ID `files.safety-net` para la conciliación configurable en Hangfire **una vez al día**. Revisar el diario de cargas sin confirmar de más de 24 horas. Confirmar las referenciadas y borrar solo las huérfanas. Al apagarla desde Plataforma, advertir que pueden quedar archivos ocupando espacio. Probar que los borrados de RabbitMQ siguen funcionando con la tarea apagada.
+**Por qué la pasada conserva el rescate.** El plan pedía retirarlo. Es una consulta por día y cubre lo que agotó sus intentos sin que haya un arranque en el medio. Los borrados siguen andando con la tarea apagada.
+
+## Pendiente
+
+1. **Panel.** Elegir el horario, apagar y reactivar `files.safety-net` según el [contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Al apagarla, advertir que pueden quedar archivos ocupando espacio.
+2. **Adjuntos del Asistente.** Pasan a esta pieza con la [migración del job 19](job-19-retencion-del-asistente.md): acceso Personal, su diario y las bajas con archivos pendientes.
+3. **Retiro de columnas.** `CleanupAttempts` y `CleanupDueAtUtc` siguen contando los rescates.

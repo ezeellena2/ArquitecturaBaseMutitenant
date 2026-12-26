@@ -26,15 +26,17 @@ internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader 
             if (candidates.Count == 0) return Result.Success();
 
             // El borrado es repetible. La fila queda liberada hasta que terminen ambos efectos, y un archivo que falla no
-            // retiene a los demás del lote: se borran sus filas y después sale la primera falla.
+            // retiene a los demás del lote: se borran sus filas y después sale la primera falla. El orden cambia en cada intento:
+            // si empezara siempre por los mismos, unos pocos colgados gastarían el plazo del lote y los demás no saldrían nunca.
+            var order = candidates.ToArray();
+            Random.Shared.Shuffle(order);
             var deleted = new List<Guid>(candidates.Count);
             ExceptionDispatchInfo? failure = null;
-            foreach (var candidate in candidates)
+            foreach (var candidate in order)
             {
                 try
                 {
-                    await files.DeleteAsync(candidate.StorageKey, ct);
-                    if (candidate.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, ct);
+                    await DeleteObjectsAsync(candidate, ct);
                     deleted.Add(candidate.Id);
                 }
                 catch (Exception error)
@@ -59,6 +61,21 @@ internal sealed partial class StoredFileCleanupService(IStoredFileCleanupReader 
             failure?.Throw();
             return Result.Success();
         });
+
+    private async Task DeleteObjectsAsync(ReleasedFileRow file, CancellationToken ct)
+    {
+        using var timeout = new CancellationTokenSource(StoredFileCleanupPolicy.FileTimeout, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+        try
+        {
+            await files.DeleteAsync(file.StorageKey, linked.Token);
+            if (file.ThumbnailKey is { } thumbnail) await files.DeleteAsync(thumbnail, linked.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("The file storage did not answer in time.");
+        }
+    }
 
     public async Task<Result<int>> RequeueReleasedPageAsync(DateTime cutoffUtc, CancellationToken ct)
     {

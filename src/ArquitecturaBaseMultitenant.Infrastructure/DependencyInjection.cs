@@ -107,6 +107,7 @@ public static class DependencyInjection
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, Files.StoredFileSafetyNetParticipant>();
         services.AddScoped<StartupRecoveryCoordinator>();
         AddCoreScheduledJobs(services);
         // El borrado de archivos liberados espera al almacén externo: va en su cola, fuera de work (KAN-698).

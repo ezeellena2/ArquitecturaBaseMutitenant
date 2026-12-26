@@ -26,7 +26,7 @@ Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire`
 
 Si la foto que llegó al chat sigue pendiente, revisá el [turno de descarga en RabbitMQ](rabbitmq.md). La descarga avanza por turnos y cada archivo conserva su próximo intento. El arranque de la API revisa si falta un turno. Hangfire ya no busca descargas pendientes cada cinco minutos.
 
-Si el problema es que un adjunto eliminado sigue ocupando espacio, buscá `files.safety-net` al minuto 08 de cada hora. Ese trabajo revisa el diario del almacén y puede volver a pedir la eliminación de un archivo liberado. Una ejecución exitosa puede haber encontrado cero archivos elegibles. Seguí la [limpieza física](limpiezas-y-retencion.md#4-cuándo-desaparece-un-archivo) y la cola `files` para confirmar el resultado.
+Si el problema es que un adjunto eliminado sigue ocupando espacio, mirá primero la cola `files`: el borrado se reintenta ahí durante un día. Después buscá `files.safety-net`, que corre a las 04:15 UTC. Ese trabajo revisa el diario del almacén y vuelve a pedir la eliminación de un archivo liberado que nadie está borrando. Una ejecución exitosa puede haber encontrado cero archivos elegibles. Seguí la [limpieza física](limpiezas-y-retencion.md#4-cuándo-desaparece-un-archivo) y la cola `files` para confirmar el resultado.
 
 ## 4. Referencias para desarrollo
 

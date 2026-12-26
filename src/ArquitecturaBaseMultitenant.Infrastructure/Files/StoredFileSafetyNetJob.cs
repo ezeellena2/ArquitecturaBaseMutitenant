@@ -11,12 +11,16 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
+/// <summary>
+/// Una vez por día revisa el diario del almacén y vuelve a pedir los borrados que nadie está haciendo. Los demás se reintentan solos
+/// por RabbitMQ durante un día. Corre después de las limpiezas que liberan archivos.
+/// </summary>
 internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreMaintenance journal, IFileStore files,
     TimeProvider clock, ILogger<StoredFileSafetyNetJob> logger) : IScheduledJob
 {
     public static string Id => "files.safety-net";
 
-    public static string Cron => "8 * * * *";
+    public static string Cron => "15 4 * * *";
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -26,7 +30,7 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         {
             ExceptionLog.Write(logger, "StoredFileJournalEnumerate", error);
         }
-        await RequeueReleasedAsync(nowUtc - StoredFileCleanupPolicy.ReleasedGrace, ct);
+        await RequeueReleasedAsync(ct);
     }
 
     private async Task ReconcileJournalAsync(DateTime cutoffUtc, CancellationToken ct)
@@ -67,8 +71,10 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         }
     }
 
-    private async Task RequeueReleasedAsync(DateTime cutoffUtc, CancellationToken ct)
+    /// <summary>Lo que falló, quedó en revisión, reservó una copia que no volvió o se perdió con la cola de RabbitMQ.</summary>
+    internal async Task RequeueReleasedAsync(CancellationToken ct)
     {
+        var cutoffUtc = clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.ReleasedGrace;
         var owners = await scopes.RunInScopeAsync(null, (services, token) => services
             .GetRequiredService<IStoredFileCleanupReader>()
             .FindReleasedFileOwnersAsync(cutoffUtc, clock.GetUtcNow().UtcDateTime, token), ct);

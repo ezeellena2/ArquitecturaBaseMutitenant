@@ -46,7 +46,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             queue: "outbox"),
         ExpectedQueuedMessage.For<DeleteStoredFiles>(
             "files.delete-stored-files",
-            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(10), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: false, runsAsPlatform: false, queue: "files"),
     ];
 
