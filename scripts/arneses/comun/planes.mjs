@@ -16,7 +16,6 @@ export function carpeta(clave) {
     return RAIZ+area+'/'+clave;
   }
   const especiales = {
-    '26-carpetas':'formularios/etapas/26-carpetas',
     '2026-12-07-bases-externas-por-tunel':'integraciones/bases-externas-por-tunel',
     'auditoria-tecnica':'auditoria',
     'ampliaciones-traspaso-22':'traspasos/22',

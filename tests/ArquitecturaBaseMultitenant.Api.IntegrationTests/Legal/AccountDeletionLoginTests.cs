@@ -318,11 +318,17 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
             .SingleAsync(user => user.Id == account.UserId, Ct)).DeletionReason);
     }
 
+    /// <summary>
+    /// No se cancela con una prueba vencida, con el plazo cumplido ni con la baja empezada. Lo último pasa si el reloj de esta copia atrasa:
+    /// otra ya la tomó y pudo limpiar una organización, así que devolver la cuenta la dejaría sin una parte de sus datos.
+    /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Cancellation_rejects_expired_ticket_or_expired_grace_without_changing_state(bool expiredTicket)
+    [InlineData("ticket")]
+    [InlineData("grace")]
+    [InlineData("started")]
+    public async Task Cancellation_rejects_expired_ticket_expired_grace_or_a_started_deletion_without_changing_state(string reason)
     {
+        var expiredTicket = reason == "ticket";
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
@@ -334,11 +340,19 @@ public sealed class AccountDeletionLoginTests(ApiFactory factory)
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             await services.GetRequiredService<IUserRepository>().RequestDeletionAsync(account.UserId, "Prueba",
-                expiredTicket ? nowUtc : nowUtc.AddDays(-31), 30, ct);
+                reason == "grace" ? nowUtc.AddDays(-31) : nowUtc, 30, ct);
             services.GetRequiredService<IAccountDeletionCancelTicketRepository>().Add(AccountDeletionCancelTicket.Issue(account.UserId, secrets.Hash(secret), expiredTicket ? nowUtc.AddMinutes(-6) : nowUtc,
                 "/connect/authorize?client_id=web&access=consumer"));
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+        if (reason == "started")
+        {
+            var dueUtc = nowUtc.AddDays(30);
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct => Result.Success(await services
+                .GetRequiredService<IAccountDeletionRepository>().ClaimAsync(account.UserId, Guid.CreateVersion7(), dueUtc, dueUtc.AddMinutes(15), ct)),
+                CommitPolicy.OnSuccess, Ct)).Value);
+        }
+
         client.DefaultRequestHeaders.Authorization = null;
         using var denied = await AccountJourney.PostAsync(client, "/api/auth/deletion/cancel", new { cancelTicket = secret }, Ct);
         Assert.Equal(expiredTicket ? HttpStatusCode.Forbidden : HttpStatusCode.Conflict, denied.StatusCode);

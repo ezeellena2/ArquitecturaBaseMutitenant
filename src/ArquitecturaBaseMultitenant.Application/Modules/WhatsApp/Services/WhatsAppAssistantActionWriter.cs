@@ -26,7 +26,10 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         for (var position = 0; position < plan.Count; position++)
         {
             var step = plan[position];
-            var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used, step.Buttons, step.CaseName).Write();
+            var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used, step.Buttons, step.CaseName)
+            {
+                AppOnlyFormId = step.AppOnlyFormId,
+            }.Write();
             var action = WhatsAppAssistantAction.Decide(chat.Id, turn.TurnId, position, step.Kind.ToString(), step.Proposal.CaseId,
                 step.Candidate?.DefinitionId, details, nowUtc, turn.AgentId);
             var issued = await IssueAsync(chat, action, step, window, nowUtc, suggestedActions, ct);
@@ -66,7 +69,8 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         }
         else if (step.Kind == ConversationActionKind.Handoff)
         {
-            if (await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.RequestedPerson, step.Text, nowUtc, ct) is { } receipt)
+            if (await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.RequestedPerson, step.Text, nowUtc, ct,
+                tracked: step.AppOnlyFormId is not null) is { } receipt)
                 action.SealDelivery(receipt.MessageId, receipt.OutboxMessageId);
         }
         else if (step.Text is { } text)

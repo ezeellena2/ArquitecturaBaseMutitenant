@@ -8,7 +8,9 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -37,7 +39,8 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
         var reader = new DispatchMessageReader(new QueuedMessageCatalog([probe]));
         await using var services = new ServiceCollection().AddSingleton<IQueuedMessageConsumer<Signal>>(probe).BuildServiceProvider();
         var jobs = new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
-        var runner = new QueuedMessageRunner(jobs, [probe], [], NullLogger<QueuedMessageRunner>.Instance);
+        var log = new FakeLogger<QueuedMessageRunner>();
+        var runner = new QueuedMessageRunner(jobs, [probe], [], log);
         await using var db = NpgsqlDataSource.Create(factory.AdminConnectionString);
         var receiver = new DispatchReceiver(db, reader, runner, clock, Options.Create(new QueueOptions()));
         var lineage = Guid.NewGuid();
@@ -67,8 +70,10 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
 
         var timeout = await InsertAsync(false);
         probe.Timeout = true;
+        Assert.Equal(0, TimeCuts());
         var decision = await DeliverAsync(timeout);
         Assert.Equal(DispatchAction.Defer, decision.Action);
+        Assert.Equal(1, TimeCuts());
         clock.SetUtcNow(Assert.IsType<DateTimeOffset>(decision.RetryAt).AddSeconds(1));
         probe.Timeout = false;
         Assert.Equal(DispatchAction.Ack, (await DeliverAsync(timeout)).Action);
@@ -92,6 +97,7 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
         probe.Timeout = true;
         var wrapped = await InsertAsync(false);
         Assert.Equal(DispatchAction.Defer, (await DeliverAsync(wrapped)).Action);
+        Assert.Equal(2, TimeCuts());
         if (close)
         {
             probe.Stall = true;
@@ -107,6 +113,10 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
             Assert.Equal(3, probe.Closures);
             Assert.Equal(5, probe.Calls);
         }
+
+        // Cancelar no es una excepción: si no queda anotado, un mensaje que nunca entra en su plazo se repite sin que nadie lo vea.
+        int TimeCuts() => log.Collector.GetSnapshot().Count(entry => entry.Level == LogLevel.Error
+            && entry.Message.Contains("ran out of time", StringComparison.Ordinal));
 
         Task<DispatchDecision> DeliverAsync(Guid id) => receiver.ReceiveAsync(origin, lineage, definition.Queue, id, identity, ct);
 

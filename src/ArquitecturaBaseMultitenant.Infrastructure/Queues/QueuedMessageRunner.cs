@@ -98,6 +98,15 @@ public sealed partial class QueuedMessageRunner(
         }
     }
 
+    /// <summary>
+    /// Un intento cortado por tiempo no deja ninguna excepción: sin esto, un mensaje que nunca entra en su plazo se repetiría sin que nadie lo vea.
+    /// </summary>
+    internal void ReportTimeCut(QueuedMessageDefinition definition, int attempt, Guid? tenantId, TimeSpan allowed)
+    {
+        using (tenantId is { } id ? BeginTenantScope(logger, id) : null)
+            LogTimeCut(logger, definition.Identity, attempt, tenantId, allowed.TotalSeconds);
+    }
+
     // Solo después de confirmar el cierre. La reserva comprueba el ID y el carril del dueño.
     internal async Task ReleaseTurnAsync(IOrganizationTurnMessage turn, QueuedMessageDefinition definition, CancellationToken ct)
     {
@@ -184,4 +193,15 @@ public sealed partial class QueuedMessageRunner(
         string messageIdentity,
         Guid? tenantId,
         string exceptionType);
+
+    [LoggerMessage(
+        EventId = 7105,
+        Level = LogLevel.Error,
+        Message = "Queued message '{MessageIdentity}' ran out of time on attempt {Attempt} (TenantId={TenantId}): it has {AllowedSeconds} s.")]
+    private static partial void LogTimeCut(
+        ILogger logger,
+        string messageIdentity,
+        int attempt,
+        Guid? tenantId,
+        double allowedSeconds);
 }

@@ -35,6 +35,7 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 | Qué texto queda cuando un país no tiene WhatsApp | «WhatsApp no está habilitado para ese país.»; el dibujo dice «Todavía no mandamos códigos a números de ese país.» | Tablero Cuenta-Agregar |
 | Si cinco listas del celular suman «Ordenar por» | No se pueden ordenar: Módulos y Dominio de una organización, las organizaciones de una cuenta, los catálogos de una plantilla y «Cómo viene leyendo» | — |
 | Si valen tres diferencias con el dibujo | Una respuesta vacía dice «Sin respuesta» y no «—»; el panel de la campana está en otro lugar; «Por aprobar \| Por resolver \| Todas» puede partirse en dos renglones a 1440 | Galería de la E21 |
+| Si «Administración» queda fija abajo del menú aunque haya muchas carpetas | Con unas ocho carpetas, en una pantalla de 900 de alto, hay que bajar el menú para verla. Así sale del dibujo | `F/src/layouts/components/Sidebar.tsx`, tablero CM1 |
 | Si «catálogo», dicho sin «de un», alcanza para que el Asistente no pida revisar | Pide revisar | `FormPersonDataActionSource.cs` (`TypeNamed`) |
 | Si Plataforma puede entrar a ayudar a una organización por un rato, y si hay una página con las credenciales por vencer (F141 y F142) | No existen. El vencimiento lo avisa la campana | — |
 
@@ -113,7 +114,6 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 - **Si alguien pide sus datos, hoy no hay con qué sacarlos.** El [procedimiento](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y B5 del [plan de despliegue](plans/despliegue/10-despliegue/plan.md) solo lo documenta y lo ensaya. Falta una extracción mínima, con permiso propio, segundo factor, motivo y evento de seguridad.
 - **Al cerrar una organización, sus respuestas y archivos quedan guardados.** La decisión 23 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se borran. `PlatformTenantStateWriter` solo cambia el estado. Va con KAN-573, que hoy mira la pérdida de un módulo y no el cierre.
-- **Borrar un catálogo está apagado fuera de la PC de desarrollo.** Nadie tiene la tarea de habilitarlo. `FormCatalogDeletionReader`.
 
 <a id="verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire"></a><a id="verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo"></a>
 
@@ -165,9 +165,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Cargar y revisar respuestas**
 
 - **«Enviada» no dice si quedó por aprobar o por resolver.** La respuesta del envío no trae el estado (O23). `FormEntryResponses.cs`, `EntrySent.tsx`.
-- **Si alguien corrige la respuesta mientras escribís el motivo de un rechazo, el diálogo se cierra sin explicar.** `F/src/modules/forms/components/records/Workflow.tsx`.
-- **Si te sacan el permiso mientras corregís, perdés lo escrito o ves «No tenés permiso» sin saber que no se guardó.** Pasa al perder solo el de aprobar y al perder también el de ver. `FormRecordsPage.tsx`, `RecordCorrection.tsx`.
-- **«Corregir» sobre una respuesta que otra persona cambió hace segundos te lleva a «Todas» con los datos viejos.** `QuickView.tsx`.
+- **Si te sacan solo el permiso de aprobar mientras corregís desde la planilla, la pantalla se arma de nuevo y perdés lo escrito.** `FormRecordsPage.tsx`.
 - **Si se corta la conexión al guardar una corrección y la repetís cambiada, dice que fue otra persona.** El servidor no dice quién la reemplazó. `RecordCorrection.tsx`.
 - **En el celular, al volver de «Por aprobar» aparecés en la primera página.** `ApprovalQueue.tsx`.
 - **Si un número no entra, el error no dice en qué pregunta está.** `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
@@ -201,7 +199,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 - **Al pasar de «Respuestas» a «Diseño», las migas dejan de nombrar la carpeta por la que entraste.** Las pestañas navegan sin llevar de dónde se vino. `FormRecordsPage.tsx`, `FormEditorPage.tsx`, `folderNavigation.ts`.
 - **Si alguien le cambia el nombre a una carpeta, el menú se actualiza solo pero las etiquetas de «Cargar», «Pendientes» y «Catálogos», no.** Se corrigen al volver a la ventana. El tema `forms` no refresca esas listas. `F/src/shared/api/liveNotices.ts`.
-- **Si otra persona mueve la carpeta que tenés abierta adentro de otra, dice «Esta carpeta ya no existe.».** Existe, pero ya no en el menú: conviene «Esta carpeta ya no está en tu menú.», también en el manual. `FolderPanelContent.tsx`.
 - **En «Más», la primera vez, las carpetas aparecen tarde y corren «Mi cuenta» y «Cerrar sesión».** No se guarda el lugar mientras se leen. `MorePage.tsx`, `FormsFolderMoreSection.tsx`.
 - **Si borrás un catálogo con el panel de su carpeta abierto, editar la carpeta avisa que cambió, y la cambiaste vos.** Borrar un catálogo no manda aviso ni refresca las carpetas. Hoy solo se puede en desarrollo. `CatalogDeletionDialog.tsx`, `FormCatalogDeletionService.cs`.
 - **Una plantilla estándar se queda con tu carpeta del mismo nombre, y ya no la podés mover ni borrar.** Falta avisarlo antes en el diálogo y devolver su id en la propuesta. Hoy ninguna plantilla la usa: va con ARCA. `FormTemplateFolderWriter.cs`.
@@ -213,7 +210,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 **Mandar y recibir formularios**
 
-- **Si la persona pide por su nombre un formulario «Solo en la app», no recibe el enlace.** Queda anotado en «Formularios que faltan», aunque la decisión 302 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se contesta con el enlace a su carga. `WhatsAppAssistantTurnWriter.cs`.
 - **Si la persona escribe «1.500» en un número, la respuesta no se guarda y nadie le avisa.** La pregunta queda marcada para el equipo, pero falta mandarle el mensaje o el formulario otra vez, como hace ArquitecturaBase (O30). `WhatsAppFlowReplyClaimWriter.cs`.
 - **Una pregunta que pide dos archivos o más y ya tiene uno guardado no se puede completar.** El selector se oculta y la verificación rechaza (O38). Confirmarlo con una prueba. `WhatsAppFlowReplyVerifier.Files.cs`, `WhatsAppFlowBuilder.DocumentData.cs`.
 - **Si el formulario cambió justo antes de mandarlo, «demasiadas opciones» puede no decir el máximo.** El error no lleva `maxOptions`. `WhatsAppFormSendService.OfferProblemError`, `SendFormDialog.tsx`.
@@ -278,6 +274,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Después de un código equivocado, escribir encima de una casilla puede no hacer nada** (O5). Confirmarlo con el teclado.
 - **Un correo con acentos o ñ en el dominio puede salir cambiado o rechazado.** `type="email"` lo altera y no normaliza a NFC. `EmailField`.
 - **Un número internacional de 7 dígitos no se puede cargar,** aunque es válido. `PhoneNumber`.
+- **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
 - **Los dominios de una organización solo se ordenan por dominio,** no por Estado ni TXT. `TenantDomainReader.cs`.
@@ -287,13 +284,12 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 ## Pantallas en general
 
-- **Si aparecen términos nuevos mientras alguien escribe, la aceptación tapa su pantalla y pierde lo escrito.** `LegalAcceptanceGate.tsx`.
+- **Si se cierra tu sesión mientras escribís en un cuadro, como el motivo de un rechazo, lo perdés.** Un cuadro abierto no cuenta como algo sin guardar; en un mantenimiento y con términos nuevos, sí. `F/src/auth/AuthProvider.tsx` (`keepScreen`).
 - **Si pegás un texto más largo que el permitido, se corta sin avisar** (O26). Es de toda la aplicación. `F/src/shared/ui/input.tsx`, `textarea.tsx`, `FormField`.
 - **En el celular no se puede escribir una fecha u hora:** se abre el teclado de números, sin «/» ni «:». `DateField`, `DateTimeField`, `TimeField`.
 - **Un número se ve redondeado y se guarda entero:** escribís 1,23456, se ve 1,235. `NumberField`, `PercentField`.
 - **«Ver lo nuevo» puede dejar a la vista lo que habías escrito mal.** El borrador inválido tapa el valor nuevo. Los seis campos con borrador.
 - **Quedan botones chicos para el dedo, de menos de 44 px:** íconos, casillas, quitar un filtro e (i).
-- **Con el teclado, al entrar al contenido de una pestaña no se ve dónde estás.** `tabs.tsx`.
 - **Si los datos de referencia vinieran mal, la aplicación quedaría en blanco.** `FormatProvider` falla fuera de toda `ErrorBoundary`.
 - **Si el servidor contesta algo que no es JSON, la pantalla no avisa.** Se reintenta y se pierde. `httpClient`.
 - **En la computadora, el ⋮ va a la izquierda de los botones y el dibujo lo pone a la derecha;** en el celular, «Dar de baja» va a la derecha y el dibujo lo tiene a la izquierda. Son piezas de toda la aplicación. `Page.tsx`, `ConfirmDialog.tsx`.
@@ -348,6 +344,7 @@ Nada de esto lo nota quien usa la aplicación.
 
 - **Controles que dejan pasar algo:** `NoManualFormattingTests` no ve `$"{monto}"`; `SensitiveToStringLoggingTests` no mira respuestas, nombres ni listas; `VersionedContractTests` no ve un DELETE sin cuerpo; nadie frena `: any`; el chequeo de `double` solo mira subclases de `Entity`; `ErrorCodeTests` no detecta claves huérfanas; las guardas de guardado no ven `TransactionScope` ni SQL por ADO; la de formato no ve `toLocaleTimeString`, `Date()` ni `toPrecision`; y `SearchIndexTests` no incluye WhatsApp ni el Asistente.
 - **Pruebas que faltan o que podrían frenar más:** que cada zona del catálogo exista en el servidor; los hooks compartidos; `0,082` y «8,2 %» en los dos repos; `decimalText` en `format-cases.json`; una acción `dialog` sin su diálogo (`coverage.test.ts`); en `FormRecordsTests`, el 404 con un formulario propio y el total real; en `FormRecordsVolumeTests`, las tandas siguientes del Excel.
+- **Quitar Formularios de una copia no se probó con las carpetas.** Se probó entero una vez, en la E14. La [guía](guides/quitar-formularios.md) está al día y `ModuleRemovalGuideTests` controla que no le falte ningún archivo.
 - **Pueden fallar de a ratos:** `ScheduledJobClusterTests`, por sus esperas fijas; `FormPublicationsTests`, porque un host procesa publicaciones de otras clases; las de plan de consulta, que dependen de lo que sembraron otras; y las del front con la PC cargada (`src/test/setup.ts` espera 3 s).
 - **Ejemplos del contrato:** faltan los de `recipientFilters` (`NotReachableYet`) y los avisos de datos de las personas; `identity.json` no es una respuesta grabada y obliga a `fragmentExamples`. `ProblemDetails` está escrito a mano aunque ya se genera.
 - **Herramientas:** `verificar.mjs --clase` pide el nombre completo y, si no encuentra la clase, dice «0 de 0». Los `e2e-completo-*.mjs` todavía usan selectores viejos del ⋮, y a la galería de la 8b le falta `dailyResetTimeZoneId`.
