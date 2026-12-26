@@ -18,7 +18,7 @@ WhatsApp conecta el número de tu organización con la app: los mensajes que te 
 
 <CardGroup cols={3}>
   <Card title="Como empresa" icon="building" href="/manual/whatsapp/chats">
-    En el menú **WhatsApp**: **Chats**, **Contactos** y **Difusiones**. En **Administración › WhatsApp**: **Números**, **Bot**, **Equipos**, **Plantillas** y **Configuración**.
+    En el menú **WhatsApp**: **Chats**, **Contactos** y **Difusiones** y, con el Asistente prendido, **Asistentes** y **Preguntas sin respuesta**. En **Administración › WhatsApp**: **Números**, **Bot**, **Equipos**, **Plantillas** y **Configuración**.
   </Card>
   <Card title="Como persona" icon="user" href="/manual/whatsapp/mensajes">
     En **Mensajes**, tus conversaciones vinculadas con cada organización, para leer.
@@ -49,8 +49,6 @@ flowchart TD
   </Step>
   <Step title="Atendé los chats">
     Tomá, respondé y pasá cada conversación. [Atender un chat](/manual/whatsapp/chats).
-
-    Si recibís una respuesta de formulario con fotos y tenés acceso a sus archivos, tocá una miniatura de la tarjeta. **Fecha del mensaje** corresponde al mensaje del chat. Para consultar cuándo se envió la respuesta, [abrila en Formularios](/manual/formularios/respuestas).
   </Step>
   <Step title="Cuidá tus contactos">
     Etiquetas, promociones e importación. [Contactos](/manual/whatsapp/contactos).
@@ -61,10 +59,6 @@ flowchart TD
 </Steps>
 
 Además: [cargar los teléfonos de los empleados](/manual/whatsapp/cargar-telefonos) para invitarlos por WhatsApp, y [cuánto se guardan los mensajes](/manual/whatsapp/configuracion).
-
-<Frame caption="En Chats, la fecha que acompaña a la foto es la del mensaje.">
-  <img src="/manual/whatsapp/img/visor-mensaje.jpg" alt="Foto de una respuesta de formulario abierta en el celular desde la tarjeta de Chats." />
-</Frame>
 
 ## Todas las tareas
 
@@ -83,8 +77,29 @@ Además: [cargar los teléfonos de los empleados](/manual/whatsapp/cargar-telefo
   <Card title="WhatsApp de la plataforma" icon="shield" color="#0D9488" href="/manual/whatsapp/whatsapp-de-la-plataforma">Conectá el número que manda códigos, invitaciones y avisos, atendé las consultas y elegí los países que reciben códigos.</Card>
 </Columns>
 
+## Qué se le puede pedir por WhatsApp
+
+Hay tres cosas que contestan, y se llaman parecido:
+
+| Nombre | Dónde está | Qué hace |
+|---|---|---|
+| **Bot** | en el número de tu organización | Saluda, muestra el menú y pasa el chat a un equipo. |
+| **Asistentes** de WhatsApp | en ese mismo número, si los prendés | Contestan con IA lo que les enseñaste. |
+| **Asistente** | en tu **Inicio**, dentro de la app | Te contesta a vos sobre tu organización. Ver [Asistente](/manual/asistente/index). |
+
+Con los [asistentes](/manual/whatsapp/asistentes) prendidos, esto es lo que hacen hoy:
+
+| Si alguien les escribe… | ¿Lo hacen? |
+|---|---|
+| una pregunta del negocio, como un horario o un producto, también en audio | Sí, con lo que cargaste en **Conocimiento**. Si no lo saben, pasan el chat a una persona. |
+| «quiero hacer un pedido» | Sí: mandan el formulario, si armaste ese caso. |
+| una foto, un PDF, un Word o un Excel para cargar | Sí, si el formulario tiene la **Lectura de documentos** en **Activada**. |
+| «armame un formulario para…» | Sí, a un empleado con su número vinculado y permiso para diseñar formularios. Le mandan un resumen y, si lo confirma, queda en borrador. |
+| «¿cuántos pedidos entraron hoy?» o «invitá a Ana» | Todavía no: eso se hace en la app. |
+
 ## Si algo no sale
 
+- **No ves dónde escribir:** a ese chat lo está atendiendo el asistente. [Cómo seguir vos](/manual/whatsapp/chats#si-lo-está-atendiendo-el-asistente).
 - **No podés responder un chat:** mirá el aviso debajo del chat. Puede que hayan pasado 24 horas, que el número esté desconectado, que necesite reconectarse o que falte el medio de pago. [Conectar un número](/manual/whatsapp/conectar-un-numero).
 - **Una difusión quedó pausada:** tocá **Por qué está pausada**. [Difusiones](/manual/whatsapp/difusiones).
 - **No ves la sección WhatsApp:** tu organización no tiene el módulo habilitado o tu rol no tiene los permisos de WhatsApp.
@@ -96,7 +111,7 @@ Además: [cargar los teléfonos de los empleados](/manual/whatsapp/cargar-telefo
     WhatsApp deja escribirle libremente a una persona hasta 24 horas después de su último mensaje. Pasado ese plazo solo se le puede mandar una plantilla aprobada por Meta.
   </Accordion>
   <Accordion title="Los mensajes gratis del mes">
-    En **Números**, tocá la terminación del teléfono y revisá **Este mes** en el detalle. Sin medio de pago en Meta, el número responde hasta el límite de mensajes gratuitos por mes y no manda plantillas ni difusiones.
+    En **Números**, tocá los últimos cuatro dígitos del teléfono y revisá **Este mes** en el detalle. Sin medio de pago en Meta, el número responde hasta el límite de mensajes gratuitos por mes y no manda plantillas ni difusiones.
   </Accordion>
   <Accordion title="Clientes e Internos">
     Si quien escribe tiene su número verificado en una cuenta de tu organización, su chat va a **Internos**; si no, a **Clientes**. Cada bandeja tiene su permiso: **Atender clientes** y **Atender internos**.
@@ -108,8 +123,6 @@ Además: [cargar los teléfonos de los empleados](/manual/whatsapp/cargar-telefo
 
 ## Para probar
 
-En **Números**, tocá una terminación y verificá el teléfono completo y el uso de **Este mes**. Cerrá la consulta y elegí **⋮ › Ver detalle** en la misma fila. Debe abrirse el detalle del mismo número.
+En **Números**, tocá los cuatro dígitos de uno y verificá el teléfono completo y el uso de **Este mes**. Cerrá la consulta y elegí **⋮ › Ver detalle** en la misma fila. Debe abrirse el detalle del mismo número.
 
 Con una cuenta que tiene solo **Atender clientes**, abrí **Chats**: no tiene que aparecer la bandeja **Internos**. Entrá después como persona: en **Mensajes** no hay botones para tomar ni pasar chats.
-
-En **Internos**, con acceso a la bandeja y a la respuesta, buscá una tarjeta con dos fotos. Abrí la primera y tocá la segunda miniatura. **Fecha del mensaje** debe conservar la misma hora en tu zona al cambiar de imagen.
