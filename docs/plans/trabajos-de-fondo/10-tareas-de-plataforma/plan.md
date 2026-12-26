@@ -1,164 +1,221 @@
-# E10 · Administración de tareas programadas desde Plataforma
+# Trabajos de Plataforma · Plan
 
-_Fecha de origen · 2026-12-18_
+_Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
-**Estado:** pendiente · Decisión 319. **Planificación de los 20 jobs cerrada el 2026-12-20.** Inventario y decisiones de producto aprobados. Quedan pendientes la implementación, las pruebas de aceptación y la verificación en destino. Este cierre no autoriza implementar ni desplegar. [Hoja de ruta](../../plan-de-desarrollo.md) · [Plan de E10](../../despliegue/10-despliegue/plan.md#b13--gestionar-tareas-de-plataforma-319).
+**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. **No se programa hasta que lo avise el coordinador.** [Hoja de ruta](../../plan-de-desarrollo.md).
 
-**Spec:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Contrato de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) · [Calendario verificado](../10-mensajeria/plan.md).
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+
+**Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
+
+**De dónde viene:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) · [Calendario](../10-mensajeria/plan.md).
 
 ## Forma de trabajo
 
-JP0–JP7 desglosan la misma entrega de E10. Con el diseño de JP1 aprobado, el contrato de JP2 espera H01 → K1. No necesita Azure. Tras JP2, B13 y F8 trabajan en paralelo con el mismo contrato. B6 prueba la compatibilidad de versiones. I1 comprueba el resultado en destino una sola vez con el resto de E10.
+Contrato primero y después back y front a la par, con respuestas de prueba. Cada entrega entra sola a `main` y sirve sin la que sigue. La 1 la lleva un solo dueño, de punta a punta. La 2 y la 3 pueden ir a la par, porque tocan archivos distintos.
 
-| Paso | Espera | Salida comprobable | Esfuerzo estimado |
+**En todas las tareas:**
+- cada clase nueva, y cada archivo del front con lógica, dice arriba, en una o dos líneas, para qué existe y por qué;
+- cada carpeta nueva lleva `AGENTS.md`, `CLAUDE.md` y su fila en `docs/architecture/arbol.md`;
+- cada tabla nueva lleva su `GRANT` a `mt_app` y deja en verde `RuntimeRoleTableGrantsTests` y `DataClassificationTests`; cada método público de un servicio nuevo, `OperationLog`. Ninguna línea base sube;
+- cada pantalla se prueba con axe y con teclado;
+- **la entrega se cierra contra las reglas del proyecto, fila por fila.** La recorre quien la hizo y después un agente que no la hizo. Lo que no se cumple no se cierra. Qué tarea cumple cada fila está en [cómo se cierra](spec-parte-cierre.md).
+
+| Paso | Espera | Salida comprobable | Tareas |
 |---|---|---|---|
-| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos del [catálogo](../../../architecture/trabajos-de-fondo.md#3-trabajos-por-reloj). El 2, el 4, el 13 y el 18 ya salieron del calendario. Cotejar altas y bajas al comenzar. | Revisión estática |
-| JP1 · Producto | JP0 | Decisiones aprobadas para los 20 trabajos. [Cotejo de las vistas por tarea](jp1-cotejo-de-tableros.md) completado. Aprobadas las 13 parejas de escritorio y teléfono en Genérico el 23/12/2026. | ½–1 día |
-| JP2 · Contrato | JP1 y K1 | Aceptación de datos, rutas, permisos, traducciones, ejemplos y dobles. | 1–2 días |
-| JP3 · B13 | JP2 | Política aplicada por evento y recuperada al arrancar. | 2–3 días |
-| JP4 · B13 | JP3 | Un solo efecto, resultado consultable y auditoría. Hacer configurable la retención del Outbox y depurar el historial del transporte. Las bajas, las retenciones y la auditoría de invitaciones ya van por RabbitMQ desde el 26/12/2026. | 2–4 días para el primer caso configurable |
-| JP5 · F8 | JP2 | Lista, edición, historial y confirmación en paralelo a JP3–JP4. | 2–4 días |
-| JP6 · Pruebas | JP4 y JP5 | Verificar fallos, aislamiento y costo local con dos réplicas. | 1–2 días |
-| JP7 · B5 y F4 | JP6 | Dejar manual, QA y recorrido listos para el cierre de E10. | ½–1 día |
+| JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos. Al arrancar se vuelve a contrastar con lo que dejó el punto 7 | — |
+| JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las siete `ARQ` de consulta | — |
+| JP2 · Contrato | JP1 | Rutas, permisos, textos, ejemplos y dobles. Es propio: no usa nada del contrato de almacenamiento. Toca los mismos archivos que él y que Carpetas, y los dos ya están en `main` | K1, K2, K3 |
+| JP3 · Horario guardado | JP2 | Manda lo guardado aunque arranque una copia vieja | B8, B9 |
+| JP4 · Ejecución, historial y lo trabado | JP2 | Cada corrida dice cómo terminó. Lo trabado se cuenta una vez. Correr ahora deja un solo efecto | B1–B7, B10, B11 |
+| JP5 · Pantallas | JP2 | Las dos vistas, el historial, la edición y la confirmación | F1–F3 |
+| JP6 · Pruebas | JP4 y JP5 | Dos copias, dos versiones, 100.000 mensajes y cero consultas en reposo | S1, S2 |
+| JP7 · Documentos y cierre local | JP6 | Ficha, manual, ayuda, QA y recorrido de cada entrega | S1, S2 |
 
-Estimaciones en jornadas de trabajo para un primer caso configurable, con dobles y sin rediseño. No incluyen esperas de Producto, infraestructura ni validaciones externas. JP7 deja la parte local lista. El hito 319 requiere además CONTINUIDAD por B6. No es requisito para reabrir la cola de Jira.
+### Qué espera de otros
 
-## Qué verificar al arrancar
+| Qué | De quién | Frena |
+|---|---|---|
+| El punto 7 cerrado. Al 26/12/2026 le falta el 12 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
+| Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
-Contrastar `ScheduledJobRegistration`, los registros `AddScheduledJob<T>` y la ficha técnica. El catálogo varía por instalación. No restaurar el barrido `platform.background-safety-net`. Distinguir tareas de reloj de los consumidores de RabbitMQ. Mantener Hangfire, el panel técnico de lectura y los horarios de cada organización en su módulo.
+**Como mucho una migración abierta** de este desarrollo. La 1 lleva dos, en serie: la de B1 y después la de B5.
 
-**Decisión JP1.** La [matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) fija los controles aprobados por ID. Listar las tareas protegidas instaladas en solo lectura con su motivo. Separar el horario del plazo de conservación y de los eventos que siguen funcionando aunque se apague el lote. El aviso de credenciales del job 10 ya va aparte de la limpieza de comentarios.
+## Entrega 1 · Ver
 
-**Diferencias para JP2.** Hoy ninguna tarea está marcada como configurable y falta la limpieza del historial de RabbitMQ. Omitir tareas ficticias del tablero.
+Se cierra cuando un operador contesta las preguntas en la pantalla y en el Asistente, y nadie más puede. **No cambia qué se borra ni cuándo.** Sí cambia dos cosas que se notan: una corrida con fallas pasa a verse en rojo en `/ops/hangfire`, y cada mensaje paga un índice más.
+
+### K1 · Contrato de la 1
+
+Escribir en `docs/contracts/openapi.json` las cinco rutas de la 1 ([spec](spec.md#contrato) y [ejemplos](spec-parte-contrato.md)), con sus dos controllers en `Api/Controllers/Platform/` devolviendo 501, y sumarlas a `OpenStageTemporary501Routes` y a `GrowingCollectionContractTests`. Acá nacen `platform.jobs.read` (la constante, lo que incluye y sus textos), los estados y motivos como enumeraciones, y los errores con su texto en los dos idiomas. Los ejemplos traen un trabajo de cada estado, uno sin datos, uno de otra versión y una vista sin nada trabado. En el front, `npm run contracts` y los dobles en `src/test/mocks`. **Prueba:** `RouteIsolationMatrixTests` y `contracts:check`.
+
+### Back
+
+Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
+
+| Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
+|---|---|---|---|
+| B1 · Historial y reparto (R) | `Domain/Platform/ScheduledJobRun.cs`, su configuración, repositorio y `ScheduledJobRunService`: empezar, terminar, omitir y borrar lo de más de 90 días. Una migración con la tabla y el reparto del permiso. Sus filas en el inventario de almacenamiento y en `TableRetention.txt` | La migración `PlatformOperatorIntegrationPermissions`. `NotificationReadRepository.DeleteExpiredAsync` | `ScheduledJobRunTests` nuevo: abre, cierra, omite y borra de a 500. El reparto, como `PlatformOperatorIntegrationUpgradeTests`: quien ve Auditoría, quien administra operadores, ambos y ninguno. La vuelta atrás no toca permisos ni eventos. `StorageLocationTests` |
+| B2 · Cada trabajo dice cómo terminó (R) | `IScheduledJob.RunAsync` devuelve `ScheduledJobResult`. `ScheduledJobDispatcher` anota y deja en rojo lo que tuvo fallas. `SkipWhenRunningAttribute` anota la omisión. `CleanupDrain` ya devuelve si lo cortó el tiempo: suma las fallas. `TenantJobRunner` devuelve las dos cosas en lugar de solo anotarlas, y cada `*Job.cs` los junta | `AssistantRetentionProgress`, que ya cuenta fallas, omitidos y corte por tiempo | TR-01 a TR-03 en `ScheduledJobClusterTests`. `CleanupDrainTests`. Un caso por trabajo en su propia prueba: una organización falla y las demás terminan |
+| B3 · Funciones y textos | `WorkFunction` y `IWorkFunctionContributor` en Application. `QueuedMessageDefinition` suma `Function` y `ResolvedBy`; `IScheduledJob`, `Function` y `Texts`. Un catálogo que valida al arrancar. Los textos de cada función y trabajo, en los recursos de su módulo | `QueuedMessageCatalog` y `ReportDatasetDefinition.Texts` | `WorkFunctionCatalogTests` nuevo: ninguno sin función, textos ni forma de resolverse. `CoreTextsNeutralTests`, `ModuleIsolationTests` y `ModuleRemovalGuideTests` |
+| B4 · Leer los trabajos | `PlatformScheduledJobsController`, `PlatformScheduledJobService` y dos lectores: el de corridas y `ScheduledJobCalendarReader`, que lee `hangfire.hash`, el estado de lo último encolado en `hangfire.job` y si el bloqueo está tomado, con la conexión de EF | `PlatformAuditController` y `PlatformAuditService` | `PlatformScheduledJobTests` nuevo: TR-01, TR-03, TR-04 y TR-06. La próxima vez, igual a `GetRecurringJobs()`. Tres consultas en `PlatformListQueryCountTests` |
+| B5 · Las funciones de lo trabado (R) | Una migración con `messaging.read_stuck_work` y sus índices, creados sin bloquear, y las dos que cuentan archivos y difusiones de todas las organizaciones, cada una con su política. La línea de Difusiones en `StorageCrossings.txt`: es la que cruza, por `platform.Tenants` | `messaging.has_work_signal` y su índice, en `DispatchWorkSignalIndex` | `StuckWorkFunctionTests` nuevo: TR-05, y que ninguna devuelva un identificador ni corra dentro de una organización. Que `mt_app` siga sin leer `dispatch`, como `DispatchOutboxMigrationTests`. Con 100.000 mensajes, plan por índice y menos de 500 ms. La vuelta atrás saca funciones e índices sin tocar un mensaje |
+| B6 · Leer lo trabado (R) | `PlatformStuckWorkController`, `PlatformStuckWorkService` y `IWorkBacklogReader`, el puerto para lo que lee su dato propio: Correos y Archivos en el núcleo, Difusiones en WhatsApp y Avisos del tope en el Asistente. `DispatchHost` guarda el estado de cada cola, también las apagadas | `StoredFileCleanupReader` para la forma de llamar, `WhatsAppChannelReader` y `PlatformAuditService` | `PlatformStuckWorkTests` nuevo: TR-04 a TR-06, el orden, lo de más de 30 días y el tope de 1.000. Con el correo rechazado, no dice «al día». Cinco consultas. Si falla una, falla la vista |
+| B7 · IA de la 1 | Registrar `PlatformJobReadSource` y `PlatformJobScreenSource`, con sus textos y ejemplos. Artículo `platform.jobs`, `CapabilityCoverage/jobs.tsv` y las preguntas en `TestFeatures/ChannelQuestions/jobs` | Lo que deje la Base de IA. `PlatformSecurityReadSource` | La batería de preguntas con el permiso y sin él. TR-04 por cada clave. Las dos reglas de [canales](spec-parte-canales.md#acciones-del-asistente), con una infracción de cada una |
+
+**Detalles que no se pueden perder**
+
+- **B1.** `Number` es una secuencia de la base, y es el número que ve la persona. La tabla nace con `RequestedAtUtc`, `StartedAtUtc` nulo y la referencia al evento, que recién se escriben en la 2. «Abierta» es solo la que tiene inicio.
+- **B2.** Anotar corre en su propio alcance, con 3 segundos de tope, y nunca frena el trabajo: si falla, va al log. Quien empieza una corrida cierra la que haya quedado abierta del mismo trabajo, porque tiene el bloqueo.
+- **B2.** El filtro de Hangfire es síncrono y no puede esperar al servicio. La omisión es un `INSERT` directo por la conexión del bloqueo, antes de cerrarla: una excepción a la regla de guardado que se escribe en su ficha.
+- **B2.** El número de la corrida va en el ámbito del log, para encontrar qué organización falló. Los sobres que ya existen en Hangfire no cambian: `ScheduledJobDispatcher.RunAsync(id, ct)` conserva nombre y firma.
+- **B4 y B6.** La palabra, si requiere atención y el orden se deciden en un solo lugar, `WorkStatePolicy`. Las funciones de PostgreSQL reciben los plazos y cuentan: no deciden. Las vistas, Inicio y el Asistente muestran lo que ya vino decidido.
+- **B4.** «En curso» es una corrida abierta con el bloqueo `scheduled-job:<id>` tomado en `pg_locks`, filtrando por la base. Abierta y sin bloqueo es «Falló, se cortó».
+- **B4.** Demorada: la próxima vez pasó hace más de 10 minutos, o lo último encolado lleva 10 minutos sin empezar. Hangfire adelanta la próxima vez al encolar. Lo que corrió sin dejar fila es «Sin datos».
+- **B5.** Todo se mide desde `coalesce(delivery_at, inserted_at)`: ventana, plazos e índice. Lo que nadie tomó no se corta a las 24 horas. Si con volumen no entra, la vista lo dice.
+- **B5.** La función recibe del catálogo qué mensajes se resuelven con otro y cómo ([tabla](spec-parte-catalogo.md#con-qué-se-da-por-resuelto-cada-mensaje)). La difusión sale del cuerpo sin devolverla. El plazo sin tomar suma el `EffectiveExecutionTimeout` de cada mensaje.
+- **B5.** Parte de lo pendiente, con índices parciales: la tabla no se limpia. Cada índice cuesta una entrada por mensaje: medir el alta antes y después, y si pasa del 5 % probar uno de bloques.
+- **B5 y B6.** Difusiones y Avisos del tope dejan afuera las organizaciones suspendidas o con el módulo apagado. Los dos lectores filtran con `WithModule`, que ya existe: es la misma condición con que hoy un aviso no se manda. Los de un espacio personal cuentan.
+- **B6.** No se atrapa la falla de una fuente para seguir: la vista diría «al día».
+
+### Front
+
+| Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
+|---|---|---|---|
+| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. En `PlatformToResolve.tsx`, el grupo Trabajos, primero ([orden](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas)): si su consulta falla, los otros siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, una cuenta en otra zona donde cambia el día, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
+| F2 · Qué está trabado | `/plataforma/trabajos/trabados`, el detalle de una función y `/plataforma/trabajos/tecnico` | `ARQ-Resumen` y `ARQ-Diagnostico`. `QuickDetail.tsx` y `DetailGrid.tsx` | `StuckWorkPage.test.tsx`: orden, los dos filtros, buscar «código» desde el filtro de atención y encontrarlo, todo al día, error que no dice «al día», y 20 idas y vueltas sin pedidos en reposo |
+
+Buscar mira todas las funciones y también lo que incluyen, aunque el filtro esté puesto. «Ver por organización» no va en la 1: aparece con la 3 y su permiso.
+
+### S1 · Comprobar y cerrar la 1
+
+| Prueba | Qué tiene que dar |
+|---|---|
+| Dos copias, una de la versión anterior | La vieja corre sin anotar y se ve «Sin datos». La nueva no pierde ninguna corrida |
+| 100.000 mensajes, 100 organizaciones y una con el 90 % | Tres y cinco consultas por vista, y menos de 500 ms |
+| La tabla de corridas bloqueada | El trabajo corre igual y espera como mucho 3 segundos por anotación |
+| Diez minutos con la pantalla cerrada, y quieta | Cero consultas nuevas en `pg_stat_statements` |
+| RabbitMQ apagado y, aparte, Redis apagado, como en `DispatchHealthTests` y `HealthCheckTests` | Las dos vistas contestan. Lo que espera se ve Demorada y deja de contar al volver |
+| Volver a la versión anterior con los datos puestos | Todo sigue andando y no se pierde nada |
+| Quitar un módulo en una base vacía. Aparte, apagarlo en una organización | Se van sus trabajos, funciones y textos. Lo demás sigue. Apagado, lo de esa organización no cuenta |
+| E2E real y recorrido en los dos anchos | Las preguntas en la pantalla y en el Asistente |
+| Galería en las cuatro marcas, y los textos en los dos idiomas | Igual a los tableros aprobados. El inglés dice lo mismo |
+
+### Cómo arrancar cada parte
+
+**Contrato y back.**
+
+> Leé la spec con sus partes, este plan y, antes de escribir, [lo que se reusa del código adelantado](spec-parte-cierre.md#qué-se-reusa-del-código-adelantado). Contrastá «Qué verificar al arrancar» con `main` y anotá solo lo que cambió. Cerrá K1 antes de empezar el front y avisale al coordinador. Después B1 a B6 en orden, cada una con su prueba y el build. B7, cuando la E1 de la Base de IA esté en `main`. No toques el front ni uses proveedores reales.
+
+**Front.**
+
+> Con K1 en `main`, hacé F1 y F2 con respuestas de prueba. Copiá los tableros aprobados. Mostrá solo lo que manda el servidor: los nombres, los motivos y los dos renglones no se escriben en el front, salvo las palabras de estado.
+
+## Entrega 2 · Cambiar 7, 8 y 14
+
+**Antes de programarla,** decir en un solo lugar qué publica cada contrato. El de la [etapa 10](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) describe las mismas rutas que K2. La limpieza de comentarios (el 10) es `integrations.feedback-retention`.
+
+**Dos publicaciones, en este orden.** B8 trae todo lo que hay que saber leer, y nadie lo escribe todavía. Recién cuando todas las copias tienen B8 entra lo demás ([0060](../../../decisions/0060-dos-versiones-conviven.md)). En local alcanza con dos PR seguidos.
+
+| Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
+|---|---|---|---|
+| K2 · Contrato de la 2 | `next-runs`, `PUT` y `POST runs`, con sus errores y ejemplos. Nacen `manage` y `run` | K1 | `RouteIsolationMatrixTests`. Las dos escrituras en `CoreSensitiveWrites` |
+| B8 · Leer lo guardado (R) | `ScheduledJobPolicy` con su tabla. `ScheduledJobCatalogSync` programa lo guardado y usa el horario del código solo si no hay nada. El despachador mira si le toca. En la misma migración, la ruta del mensaje que aplica un cambio y del que corre un pedido, con sus consumidores, y los tipos de evento nuevos | `ScheduledJobPolicy.AllowsExecution` de ArquitecturaBase, solo como referencia. `AssistantBudgetRecheckRoute` para la ruta | TR-07 en `ScheduledJobClusterTests` |
+| B9 · Guardar (R) | `platform.jobs.manage` en `RequiringRecentProof`. Validar, comparar la versión, guardar, dejar el `SecurityEvent` y el mensaje que aplica el cambio, todo en una transacción. Las tres próximas veces, con el paquete Cronos: Hangfire lo trae adentro y no lo expone | `PlatformSettingsService` y `PlatformSettingsAuditWriter` | TR-07 y TR-08. Las tres veces, iguales a las que después programa Hangfire. Hora repetida, hora que no existe, semana sin días, pausa de más de siete días en el 8 y el 14, dos operadores y la caída entre guardar y aplicar |
+| B10 · Correr ahora (R) | `platform.jobs.run`, también en `RequiringRecentProof`. Guarda juntos el pedido, su evento y el mensaje que lo corre. La corrida que empieza toma todos los pedidos pendientes de ese trabajo | `DurableIdempotencyService` | TR-08, con cada trabajo protegido |
+| B11 · IA de la 2 | `platform_job_preview`, la acción `jobs.reschedule@1` con `ConfirmIn = Screen` y el reporte `job_runs`, en `ScheduledJobRunDatasetSource`. Correr ahora sigue excluido, con su motivo | Lo que deje la Base de IA | Preguntas 10 y 11. `AssistantActionDeclarationTests` |
+| F3 · Editar, frenar y correr | Las pantallas aprobadas D58 a D64, con la advertencia de cada trabajo | `JP1-Horario`, `JP1-Manual`, `JP1-Desactivada`, `JP1-Ejecutar`, `JP1-Aceptada` y `JP1-Incierta`. `PlatformSettingsPage.tsx` | Borrador que sobrevive a un 409, guardar no corre, solo ver, solo cambiar, solo correr y respuesta perdida |
+| S2 · Comprobar y cerrar la 2 | Dos copias y dos versiones, medir una pasada diaria y otra después de siete días en pausa | S1 | TR-07 y TR-08 de punta a punta |
+
+**Detalles que no se pueden perder**
+
+- **B8.** Le toca si hay un pedido sin vencer, o si pasó una hora del horario guardado desde la última corrida **terminada**. Así no omite un pedido a mano ni lo que Hangfire retoma cuando una copia se apaga a la mitad.
+- **B8.** Una copia anterior a B8 comparte la cola y corre sin mirar. Por eso las dos publicaciones, y en TR-07 la copia vieja es una que ya tiene B8.
+- **B8.** Un horario que cambia en el código ya se acomoda solo: al salir la última copia vieja queda el nuevo, y su primera corrida puede tardar hasta un día (`ScheduledJobClusterTests`). El que elige un operador, no: la copia vieja se lo pisaría.
+- **B9 y B10.** Después del commit no se hace nada a mano: el mensaje guardado asegura que se aplique o se corra aunque la copia se caiga. A pedido, en pausa o apagado, el trabajo queda en el calendario con una fecha que no llega.
+- **B10.** Al empezar se vuelve a mirar que el operador siga activo y con permiso, que no hayan pasado 10 minutos y que el trabajo no esté frenado. Si no, Omitida. El evento se guarda también cuando el pedido se une a otra corrida.
+
+**La enmienda que pide la 2** ya está escrita en la [0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md#enmiendas):
+- §1: «Correr un trabajo a pedido es la excepción a “lo que sale de un hecho no se encola en Hangfire”: lo dispara un mensaje guardado con el pedido»;
+- §5: «El horario puede salir de lo guardado, en la zona elegida. El catálogo repone el del código solo si no hay nada guardado»;
+- §7: «Cambiar un horario y correr un trabajo se hacen desde Trabajos, con su permiso, segundo factor, motivo y evento. `/ops/hangfire` sigue de solo lectura».
+
+**Los demás, de a uno (B12).** Cada trabajo se habilita con su ficha cumplida: su fila de la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea), sus modos, su advertencia y su prueba. El 9 y el 10 ya están separados. El 15, con altas y bajas que se recuperan solas. El 16, con pausa de hasta siete días. El 17 y el 19 ya tienen la capacidad medida (`CleanupCapacityTests`). El 20, con intervalo de 1 a 24 horas, que no entra en un cron y pide su propio cálculo. Los plazos y sus simuladores son de Configuración y tienen un solo dueño.
 
 ### Horarios desde Plataforma
 
-En cada tarea programada mostrar la última ejecución con su resultado, el horario vigente, la zona horaria y la próxima ejecución en esa zona. Si es de solo lectura, explicar el motivo. En cada tarea configurable permitir editar por separado frecuencia, días, hora y zona según su política. Las limpiezas empiezan con frecuencia diaria salvo la de [copias temporales del Asistente](job-20-copias-temporales-del-asistente.md), que empieza cada hora. Ofrecer ejecución diaria o semanal en uno o varios días elegidos y los intervalos adicionales habilitados para la tarea. Por ejemplo, programar una limpieza los lunes y jueves a las 03:00 de Buenos Aires.
+- **Frecuencia:** todos los días o algunos, a una hora y en una zona, como lunes y jueves a las 03:00 de Buenos Aires. Los intervalos, solo donde se admiten.
+- **Modos:** automático; a pedido, sin próxima vez; en pausa, con su fin; y apagado, que tampoco acepta «Correr ahora». Cada trabajo admite los suyos.
+- **Lo que se hace por evento no tiene horario.** Se dice qué lo dispara y dónde se cambia su plazo.
 
-Antes de guardar, mostrar cuándo correría con el cambio. Al confirmar, mostrar la próxima ejecución calculada por el servidor. En modo manual o apagado indicar que no hay próxima ejecución automática. En modo apagado rechazar también la ejecución manual. Para programar solo a demanda, elegir el modo manual cuando esté habilitado. «Ejecutar ahora» requiere permiso y confirmación aparte y conserva el horario. En los avisos por evento, indicar qué los dispara y dónde se modifica el plazo cuando corresponda. Un evento de RabbitMQ no tiene una frecuencia de Hangfire.
+## Entrega 3 · Casos de una organización
 
-### Criterio para revisar los demás jobs
+| Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
+|---|---|---|---|
+| K3 · Contrato de la 3 | Las tres rutas de [casos](spec-parte-casos.md#contrato). Nace `inspect` | K1 | `RouteIsolationMatrixTests`, que manda el encabezado y no da por buena la de un caso |
+| B13 · Entrar con motivo (R) | La referencia firmada, el evento de «Plataforma» y volver a entrar en cada lectura sin dejar otro. La función de `dispatch` por organización, que toma el dueño de los pedidos que viajan sin ella | `PlatformActionGuard` y `messaging.can_rescue_file` | TR-09, con dos organizaciones |
+| B14 · Los tres lectores (R) | `IStuckWorkCaseReader` de Archivos en el núcleo, de Difusiones en WhatsApp y de Avisos del tope en el Asistente, todos desde una fila filtrada por la organización | `WhatsAppBroadcastSettlementWriter`, `AssistantBudgetNotifier` y `StoredFileCleanupService`, solo para leer los mismos datos | TR-09 con los tres tipos. Lote a medias, difusión frenada y aviso sin nadie que lo reciba. Módulo quitado y módulo apagado |
+| F4 · Organización, caso y envíos | Las tres pantallas, y «Ver por organización» en el detalle de una función | `ARQ-Colas`, `ARQ-Operacion` y `ARQ-Salidas` | Cambiar de organización pide otro motivo. Sin «Ver organizaciones». Al volver, el mismo lugar. Permiso quitado |
+| S3 · Comprobar y cerrar la 3 | Aislamiento con dos organizaciones y dos copias | S1 | TR-09 de punta a punta |
 
-Revisar cada responsabilidad por separado según [trabajos de fondo](../../../rules/trabajos-de-fondo.md). Registrar qué la origina, cuándo debe ocurrir, qué la invalida y cómo se recupera. Aplicar el criterio al analizar cada job, sin autorizar retiros en bloque.
+## Entrega 4 · Intervenir
+
+Se planifica al terminar la 3, con casos reales a la vista. Primero se comprueba si la recuperación a mano sigue haciendo falta.
+
+| Tarea | Qué hace | Prueba dirigida |
+|---|---|---|
+| B15 · Tomar y conciliar (R) | [Órdenes con vista previa](spec-parte-casos.md#intervenir-entrega-4), versión y evidencia | Dos operadores, vista previa vencida y permiso quitado |
+| B16 · Recuperar archivos (R) | Volver a pedir el borrado de lo que falta de un lote | TR-10 |
+| F5 · Revisar y confirmar | `ARQ-Revisar` y `ARQ-Confirmar`, rehechas y aprobadas | Doble clic, nada para recuperar y resultado a medias |
+
+## Verificación de la etapa
+
+| Caso | Tareas responsables |
+|---|---|
+| [TR-01](spec.md#aceptación-de-contrato) | B1, B2, B4, F1 y S1 |
+| [TR-02](spec.md#aceptación-de-contrato) | B2 y F1 |
+| [TR-03](spec.md#aceptación-de-contrato) | B2, B4 y S1 |
+| [TR-04](spec.md#aceptación-de-contrato) | K1, B4, B6, B7, B11, F1 y F2 |
+| [TR-05](spec.md#aceptación-de-contrato) | B3, B5, B6 y F2 |
+| [TR-06](spec.md#aceptación-de-contrato) | B3, B4, B6 y S1 |
+| [TR-07](spec.md#aceptación-de-contrato) | B8, B9, F3 y S2 |
+| [TR-08](spec.md#aceptación-de-contrato) | B9, B10, F3 y S2 |
+| [TR-09](spec-parte-casos.md#aceptación-de-contrato) | B13, B14, F4 y S3 |
+| [TR-10](spec-parte-casos.md#aceptación-de-contrato) | B16 y F5 |
+
+### Documentos de cada entrega
+
+- **Ficha** `docs/features/plataforma-trabajos.md`, con la matriz vigente, «Carpetas» y «Lo verifica». La de Auditoría suma los eventos nuevos en la 2.
+- **Manual** `docs/manual/plataforma/trabajos.mdx`, con «Para probar» y capturas reales, y su caso en `docs/manual/pruebas/plataforma.mdx`. «Ubicá el pedido» suma los reclamos de soporte: «no me llega el código», «mi difusión no salió» y «subí un documento y no lo leyó».
+- **Técnica:** [Hangfire](../../../architecture/hangfire.md) y [salud y operación](../../../despliegue/salud-y-ops.md) mandan primero al panel, y la regla de [trabajos de fondo](../../../rules/trabajos-de-fondo.md) suma que cada trabajo devuelve cómo terminó y declara su función. Los plazos técnicos nuevos van a [lo que se queda en archivos](../../../despliegue/en-pantalla.md#lo-que-se-queda-en-archivos-y-por-qué).
+- **En destino,** con la etapa 10: dos revisiones activas y un relevo.
+
+### Riesgos y cómo se cuidan
+
+| Riesgo | Qué lo cuida |
+|---|---|
+| Datos personales | La 1 no guarda ni muestra ninguno. En la 2, quién hizo qué queda solo en Auditoría, y lo sensible no se deja de borrar más de siete días. En la 3, referencias sin nombre ni teléfono |
+| Dos versiones | Tablas y funciones aditivas. Se lee antes de escribir. Volver atrás deja la tabla sin uso, sin borrar nada |
+| Volumen | 37 corridas por día y 90 días. Lo trabado se cuenta con índice y con tope |
+| Decir «al día» sin saberlo | Cuatro funciones leen lo suyo, «Sin datos» y error entero. Lo prueban TR-02, TR-05 y F2 |
+
+## Criterio para revisar los demás jobs
+
+Revisar cada responsabilidad por separado según [trabajos de fondo](../../../rules/trabajos-de-fondo.md): qué la origina, cuándo debe ocurrir, qué la invalida y cómo se recupera.
 
 | Cuándo hay trabajo | Mecanismo | Ejemplo |
 |---|---|---|
-| Un cambio exige actuar ahora | Encolar en la transacción y entregar por RabbitMQ al confirmar. | Despertar el envío de los mensajes del Outbox. |
-| Un evento fija un vencimiento individual o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir. | Ejecutar una baja al terminar su gracia. |
-| El calendario exige mantenimiento por lotes o una conciliación periódica indispensable | Mantener Hangfire con exclusión entre réplicas y justificar la frecuencia. | Limpiar diariamente los envíos terminados según la retención vigente. |
+| Un cambio exige actuar ahora | Encolar en la transacción y entregar por RabbitMQ al confirmar | Despertar el envío de los mensajes del Outbox |
+| Un evento fija un vencimiento o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir | Ejecutar una baja al terminar su gracia |
+| El calendario exige mantenimiento por lotes o una conciliación indispensable | Mantener Hangfire con exclusión entre copias y justificar la frecuencia | Limpiar cada día los envíos terminados |
 
-Si un job mezcla responsabilidades, separar las que pueden dispararse por evento. Una entrega diferida programa una ocurrencia. Encadenar mensajes para recrear un calendario obliga a resolver la próxima ejecución, las omisiones y la recuperación. Conservar el calendario común. Antes de sustituir un barrido, demostrar equivalencia, reentrega sin efectos duplicados, reversión y ausencia de consultas periódicas para descubrir pendientes.
-
-| Grupo | Condiciones de operación |
-|---|---|
-| Bajas, retenciones obligatorias, aplicación de cuotas, protección contra duplicados, invitaciones, marcas de lectura y borrado de archivos liberados | Mantener garantías y medir demoras. Evitar controles que anulen obligaciones. |
-| Limpiezas de contadores (job 7), claves de idempotencia (job 8), cargas sin confirmar (job 9), comentarios de integraciones (job 10) y sesiones de formularios de WhatsApp (job 14) | Permitir cambiar el horario, desactivar sin plazo, reactivar o ejecutar a mano con confirmación según el modo y los permisos de cada tarea. |
-| Historial de RabbitMQ (pendiente de implementar) | Mantenimiento protegido por destino. Fuera de los 20 jobs actuales. Medir y aprobar su política antes de purgar. Reutilizar el calendario de retención si permite los mismos límites y permisos. |
-| Sincronización de plantillas de WhatsApp (job 15) | Permitir configurar la conciliación diaria solo tras independizar los reintentos de altas y bajas. |
-| Retenciones con horario editable (16, 17, 19 y 20) | El 16 admite pausa de hasta siete días con reactivación automática. El 17, 19 y 20 admiten desactivación con advertencia, reactivación y ejecución manual confirmada. El intervalo del 20 es de 1 a 24 horas. La vigencia al leer se controla aun con la limpieza detenida. |
-| Coordinación de WhatsApp y del Asistente (jobs 13 y 18) | Fuera del calendario desde el 25/12/2026. Se siguen por su evento. |
-| Otras tareas de WhatsApp y vencimientos de integraciones | Separar el efecto opcional de las garantías técnicas. No saltear la autorización de una organización, el cupo, el horario o la deduplicación del envío. |
-| Módulo ausente, ID desconocido o tarea nueva | Omitir del listado configurable y rechazar ejecución. Incorporar solo con política explícita y prueba. |
-
-**Defectos actuales y retiros.** Los defectos que siguen en el código están en la ficha de cada job. Corregirlos no requiere retirar el barrido. Ningún barrido se retira sin equivalencia, conciliación de pendientes históricos, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras el barrido siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el job deshabilitado.
-
-### Decisiones aprobadas de los jobs 4, 5 y 11
-
-Aprobadas por el dueño el 2026-12-20. La de invitaciones ya está en el código ([ADR 0062](../../../decisions/0062-retencion-de-los-datos-del-ingreso.md)).
-
-| Tema | Decisión |
-|---|---|
-| Invitaciones pendientes vencidas y revocadas sin vencimiento registrado, también en organizaciones cerradas (jobs 4 y 5) | Registrar primero la auditoría del vencimiento, también en organizaciones cerradas sin exigir que estén activas. Después purgarlas con el plazo del job 5 contado desde el vencimiento, salvo la de quien tiene datos cargados en Formularios (decisión del 2026-12-25). |
-| Chats atendidos por el Asistente (job 11) | Avisar solo por chats que esperan a una persona. Un chat que atiende el Asistente no cuenta hasta que lo deriva. Ya está en el código. |
-
-## Contrato · JP2
-
-Cruzar cada ficha con la matriz de K1. Para administrar o ejecutar, verificar en el contrato la exigencia de prueba reciente de segundo factor y cubrir su denegación. Para los simuladores, declarar en H01 el origen, el permiso y la consulta agregada por destino sin exponer identificadores de otras organizaciones. Antes de JP5 identificar dónde se revisa cada caso agotado o incierto y contrastarlo con el diseño aprobado. Un barrido retirado deja de ser programable y ejecutable. Conservar el historial conforme a su retención.
-
-Completar los cuatro endpoints de [K1](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma) bajo `/api/platform/scheduled-jobs`. Reutilizar el patrón de `Api/Controllers/Platform/PlatformSettingsController.cs`, `Application/Services/Platform/PlatformSettingsService.cs` y `Domain/Authorization/PlatformPermissions.cs`. Proponer `PlatformScheduledJobsController`, contratos HTTP, modelos y `IPlatformScheduledJobsService`. No aceptar tipo de clase, destino libre, cron ni parámetros arbitrarios.
-
-| Operación | Permiso individual de Plataforma | Entrada y resultado previstos | Prueba |
-|---|---|---|---|
-| GET listado | Consultar | Devolver ID estable, nombre, módulo, alcance, modos y acciones admitidas, frecuencias permitidas, horario efectivo, zona, última ejecución con resultado y próxima ejecución UTC si existe. Catálogo acotado por instalación. | Sin datos de clientes, sin módulo retirado ni consultas por fila. |
-| GET detalle | Consultar | Sumar descripción, impacto, revisión, horario y página de ejecuciones con identificador, origen, solicitante autorizado, fechas, estado y resultado seguro. Cursor por fecha e ID, límite validado y filtro opcional por ejecución. | Dos resultados en el mismo instante, recuperación por ID sin barrer páginas. |
-| PUT política | Administrar | Modo, frecuencia, días de semana o intervalo según corresponda, hora civil, zona, revisión y motivo. Para el 16 incluir `pausedUntilUtc` según la [matriz](../../despliegue/10-contrato/plan.md#matriz-por-tarea) y devolverlo en listado, detalle y respuesta. Devolver política efectiva, próxima ejecución UTC si existe y nueva revisión. | Guardar no ejecuta. Rechazar una semana sin días y valores incompatibles. Ante 409 conservar borrador y releer. |
-| POST ejecución | Ejecutar | Confirmación, revisión, motivo e `Idempotency-Key`. Devolver 202 con ID y estado de la solicitud aceptada o recuperar la existente. | Reintento, vencimiento coincidente y doble clic dejan un efecto. Una tarea desactivada rechaza el pedido. |
-
-Acceso exclusivo de operador, sin heredar poderes entre permisos. Validar la política y la autorización en el servidor. Prever 400 por entrada inválida, 401/403 por acceso, 404 por ID no disponible y 409 por estado o revisión incompatibles. Usar ProblemDetails y códigos de área como `Platform.ScheduledJob.RevisionConflict`. Recursos es/en y mensajes de conflicto, ejecución pendiente, parcial e incierta. Probar con cuentas B2B, B2C, sin permiso y permiso revocado.
-
-**Almacenamiento.** Proponer en `platform` una política por ID estable con versión y una tabla de ejecuciones con índice por tarea, fecha e ID. Relacionar por ID lógico aunque falte la política o se retire el módulo. Reservar una ocurrencia única por tarea y destino, distinguiendo el intento de su efecto. Conservar el recibo del efecto en el destino de H01. Reutilizar idempotencia, auditoría, retención y outbox. No almacenar cuerpos de mensajes, secretos ni datos de otras organizaciones en el historial. Migración aditiva con dos versiones y prueba de snapshot. Aplicar el plazo del proyecto sin agregar otro reloj de purga.
-
-## Back · B13
-
-JP4 consolida una sola modificación de la función de enrutamiento por versión. Para cada contrato con fecha conocida comprobar recuperación desde el dato de origen tras pérdida de cola, incluso para fechas largas, dos versiones y reentrega. Conservar los efectos aceptados y conciliar los inciertos. No habilitar plazos fuera del horizonte probado. Antes de retirar un barrido, verificar recuperación, aislamiento y reversión. Los arreglos de las fichas que mantienen el horario actual pueden entrar antes de JP4.
-
-- **JP3.** En `Infrastructure/Scheduling` extender el catálogo, `ScheduledJobCatalogSync` y la integración con `ScheduledJobLocks`. Incorporar política de dominio, configuración EF, repositorio, servicio y consumidor de cambio de política. Guardar revisión, motivo, auditoría y evento en la unidad de trabajo. Tomar como referencia `ScheduledJobRegistration.cs` y [trabajos de fondo](../../../rules/trabajos-de-fondo.md). Sin política se conserva el cron original. Reconciliar al inicio y por señal. Ignorar revisiones viejas. Un reinicio no restaura valores descartados. Probar con cambio de zona, hora repetida e inexistente, dos ediciones y evento duplicado.
-- **JP3 · Catálogo entre versiones (defecto actual).** Hoy `ScheduledJobCatalogSync` repite `AddOrUpdate` con el cron del código al arrancar y al apagar cada copia, y el catálogo propio pisa al de las demás. Durante un despliegue, una copia vieja vuelve a imponer su horario. Para un horario que cambia en el código alcanza: mientras conviven, el trabajo corre de más, y al salir la última copia vieja queda el nuevo (`ScheduledJobClusterTests`). Hangfire cuenta la próxima pasada desde el cambio, así que la primera del horario nuevo puede tardar hasta un día. Así pasaron el 26/12/2026 a una vez por día los jobs 6, 7, 8, 9, 14, 17 y 19, y a una vez por hora el 20. Para un horario que eligió un operador no alcanza, porque la copia vieja se lo pisaría. Publicar un despliegue antes la lectura de la política persistida: si existe, la copia la aplica y nunca escribe su cron ni reactiva una tarea apagada. El horario del código solo vale para tareas sin política. Prueba en `ScheduledJobClusterTests`: dos catálogos con crons distintos y una política apagada. El resultado no depende del orden de arranque o apagado de las copias.
-- **JP4.** Extender `ScheduledJobDispatcher` con aceptación durable e historial, conservando `TenantJobRunner` y la reserva por destino. Agregar lector paginado y pruebas de integración de ejecución. Resolver la coincidencia antes del efecto bajo una reserva corta. Una pausa descarta turnos viejos y respeta los ya aceptados. Distinguir omisión, avance, éxito, parcial, fallo y resultado incierto. Conciliar antes de repetir un efecto externo. Un resultado parcial no debe aparecer exitoso porque el método retornó sin excepción. Probar fallos de un destino sin bloquear los demás.
+Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 15 por reloj: 13 una vez por día, el 20 una vez por hora y el 12 cada 5 minutos. El 2, el 4, el 11, el 13 y el 18 ya salen por RabbitMQ.
 
 ### Jobs
 
-El índice cubre los 20 jobs. El 4 y el 5 comparten ficha porque la limpieza depende de la auditoría de vencimiento. Cada ficha recoge la decisión, los defectos actuales, los pasos y las pruebas. JP3 y JP4 concentran las reglas comunes.
+Cada ficha `job-*.md` de esta carpeta tiene su decisión, sus defectos y sus pruebas. El 4 y el 5 comparten la suya. Están enlazadas en el [índice del área](../README.md), con la [retención del transporte](retencion-del-transporte.md), que no se programa. Cuando nombran B6 o B13, hablan del plan de la etapa 10, no de las tareas de este.
 
-| Job | Tema | Plan |
-|---|---|---|
-| Job 1 | Retención del Outbox | [job-01-retencion-del-outbox.md](job-01-retencion-del-outbox.md) |
-| Job 2 | Bajas y retenciones por RabbitMQ | [job-02-bajas-y-retenciones-por-rabbitmq.md](job-02-bajas-y-retenciones-por-rabbitmq.md) |
-| Job 3 | Retención de identidad | [job-03-retencion-de-identidad.md](job-03-retencion-de-identidad.md) |
-| Job 4 | Auditoría de invitaciones vencidas | [job-04-auditoria-de-invitaciones-vencidas.md](job-04-auditoria-de-invitaciones-vencidas.md) |
-| Job 5 | Retención diaria de invitaciones | [Limpieza y auditoría de vencimiento](job-04-auditoria-de-invitaciones-vencidas.md) |
-| Job 6 | Lecturas de la campana | [job-06-lecturas-de-la-campana.md](job-06-lecturas-de-la-campana.md) |
-| Job 7 | Limpieza de contadores vencidos | [job-07-limpieza-de-contadores-vencidos.md](job-07-limpieza-de-contadores-vencidos.md) |
-| Job 8 | Limpieza de claves de idempotencia | [job-08-limpieza-de-claves-de-idempotencia.md](job-08-limpieza-de-claves-de-idempotencia.md) |
-| Job 9 | Archivos | [job-09-archivos.md](job-09-archivos.md) |
-| Job 10 | Integraciones | [job-10-integraciones.md](job-10-integraciones.md) |
-| Job 11 | Chats esperando | [job-11-chats-esperando.md](job-11-chats-esperando.md) |
-| Job 12 | Difusiones de WhatsApp | [job-12-difusiones-de-whatsapp.md](job-12-difusiones-de-whatsapp.md) |
-| Job 13 | Retiro de formularios en WhatsApp | [job-13-retiro-de-formularios-en-whatsapp.md](job-13-retiro-de-formularios-en-whatsapp.md) |
-| Job 14 | Limpieza de sesiones de formularios de WhatsApp | [job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md](job-14-limpieza-de-sesiones-de-formularios-de-whatsapp.md) |
-| Job 15 | Sincronización de plantillas de WhatsApp | [job-15-sincronizacion-de-plantillas-de-whatsapp.md](job-15-sincronizacion-de-plantillas-de-whatsapp.md) |
-| Job 16 | Retención de mensajes de WhatsApp | [job-16-retencion-de-mensajes-de-whatsapp.md](job-16-retencion-de-mensajes-de-whatsapp.md) |
-| Job 17 | Documentos de Formularios | [job-17-documentos-de-formularios.md](job-17-documentos-de-formularios.md) |
-| Job 18 | Avisos de presupuesto del Asistente | [job-18-avisos-de-presupuesto-del-asistente.md](job-18-avisos-de-presupuesto-del-asistente.md) |
-| Job 19 | Retención del Asistente | [job-19-retencion-del-asistente.md](job-19-retencion-del-asistente.md) |
-| Job 20 | Copias temporales del Asistente | [job-20-copias-temporales-del-asistente.md](job-20-copias-temporales-del-asistente.md) |
-| — | Retención del transporte | [retencion-del-transporte.md](retencion-del-transporte.md) |
+## Cambios al contrato
 
-**Orden de los jobs 13 a 20.**
-1. **Capacidad y recuperación.** La capacidad de los jobs 14, 17 y 20 se mide a mano con `CleanupCapacityTests`, contra lo que junta un día de mil organizaciones. Queda probar el 15 con la pasada apagada. Sumar la revisión visible de los jobs 15, 16 y 18.
-2. **JP3 y la matriz.** Después se habilitan los horarios y los modos aprobados.
-3. **Retiro de barridos.** El 18 se retiró el 25/12/2026 y queda su revisión visible. El 13 se retiró el mismo día, con sus pruebas sin el barrido, y le queda [borrar una función y comprobarlo en destino](job-13-retiro-de-formularios-en-whatsapp.md#pendiente).
-
-Con los valores iniciales, las ejecuciones programadas de estos ocho jobs bajan de 554 a 29 por día, ya en el código desde el 26/12/2026. Es una cuenta teórica de ejecuciones de calendario. No mide operaciones SQL, conexiones ni dinero, ni incluye el trabajo por evento ni la actividad interna de Hangfire.
-
-**Texto para el chat de contrato y back**
-
-> Verificá JP1, H01 y K1. Leé la spec 319 y el contrato. Cerrá JP2 con ejemplos de respuesta y conflictos para F8. Tras la habilitación, implementá JP3 y después JP4 por B13, incluida la retención del transporte. Usá el catálogo, los bloqueos y el outbox existentes. Probá cada tarea con test dirigido y build. Señalá al revisor los cambios de permisos, datos, efectos y aislamiento. No modifiques el front ni uses proveedores reales.
-
-## Front · F8
-
-**JP5 · Retenciones.** Mostrar la reactivación del 16 en hora local y su próxima ejecución. Al desactivar 17, 19 o 20 advertir qué datos permanecerán almacenados y qué protecciones siguen activas. Probar edición, confirmación, desactivación y ejecución manual en es/en según la matriz. La bandeja auditada de agotados del 16 y la revisión manual de plantillas del 15 respetan el ámbito y los permisos del módulo. Cotejar sus recorridos y estados con los tableros antes de implementar.
-
-**JP5 · Bajas.** En Configuración editar gracia y recordatorios, mostrar avisos protegidos y simular el borrador sin efectos. En Mi cuenta y Cuentas de Plataforma mostrar plazo y fecha confirmada. Sustituir los 30 días literales de `platformAccounts.json` en es/en. Probar cambios con el diálogo abierto y bajas previas.
-
-**JP5 · Outbox.** En «Privacidad y retención» de `PlatformSettingsPage.tsx` ampliar `retentionFields` e incorporar el [simulador de impacto y la confirmación reforzada](../../despliegue/10-contrato/plan.md#retención-del-outbox-y-simulador-de-impacto) en es/en. Probar solo lectura, motivo, validación, cancelación, conflicto 409, servidor anterior y ausencia de controles de ejecución.
-
-**JP5.** En `src/areas/platform/settings` seguir `pages/PlatformSettingsPage.tsx` y `PlatformSettingsRateLimits.test.tsx`. Agregar lista, detalle, edición y confirmación, cliente, traducciones, dobles MSW y pruebas de interacción. En JP5 tras JP2, cotejar F8 con V2E 17–24 (D57–D64) y sus pares móviles. T22R-Tareas y T22R-Horario aportan los estados de referencia. Cotejar primero en JP1 las diferencias de los 20 trabajos. V7D conserva la navegación actual. Explicar impacto antes de ejecutar, bloquear la ejecución mientras se guarda y conservar borradores. Refrescar al abrir, al confirmar o por acción explícita. Sin consultas constantes. Validar lista vacía, solo lectura, solo ejecución, revisión vencida, corte de red, resultado parcial y coincidencia de horario. Si se amplía el listado con obligaciones bloqueadas o se agrega una pantalla, validar el cambio visual antes de implementarlo.
-
-**Texto para el chat de front**
-
-> Una vez publicado JP2, trabajá en JP5 con MSW en paralelo con B13. Conservá el diseño aprobado y sus estados móviles. Mostrá únicamente acciones que autorice el servidor. Guardar y ejecutar son acciones separadas. Probá la pérdida de respuesta y el retorno al mismo resultado. Corré los tests dirigidos, tsc y lint de las rutas propias. No toques el back.
-
-## IA, reportes y MCP
-
-Las cuatro operaciones son de operador de Plataforma. No exponerlas al Asistente de organización, a reportes de empresa ni a MCP. El historial es operativo y restringido. Agregar pruebas negativas de exposición en los inventarios correspondientes. Cualquier delegación futura requiere otra decisión de alcance.
-
-## Pruebas y cierre
-
-**JP6.** Ampliar `Hosting/ScheduledJobClusterTests.cs` y las pruebas de arquitectura de frecuencia y descubrimiento. Dos hosts, una misma ocurrencia, relevo, restauración con ejecución deshabilitada, revisión anterior, módulo retirado, reentrega, caída del broker y caída tras aceptar o tras generar el efecto. Exigir cero efectos duplicados y resultado recuperable. Medir a igual carga y ventana el calendario, el trabajo de negocio y la pantalla por separado. Para cada job, informar en columnas separadas la actividad propia de Hangfire, las consultas globales de descubrimiento, el trabajo por organización y las llamadas externas. Atribuir cada ahorro a un solo cambio para no contarlo dos veces. Las cifras de pérdidas, duplicados, costos o volumen de los informes son hipótesis hasta medirlas. Medir también la demora larga de RabbitMQ 4.4 en colas quorum (memoria, orden y límite de entregas) y el piso de consultas de Hangfire en reposo. Panel: probar autorización por permiso, auditoría con motivo, revisión, próxima ejecución, resultado parcial y volver a la política anterior sin repetir efectos. Comparar consultas, latencia, conexiones, filas y crecimiento con y sin opcionales. Sin búsquedas periódicas nuevas. B6 comprueba la versión anterior antes de habilitar edición. I1 agrega traslado real y recuperación entre réplicas en destino.
-
-**JP7.** Actualizar [Plataforma](../../../features/plataforma-legales-y-auditoria.md), manual con capturas reales, QA y guía operativa B5. En F4 reutilizar los pasos 319 de `ajustes-traspaso22-escritorio.json` y `ajustes-traspaso22-telefono.json` en cuatro marcas. La revisión adversarial de datos, permisos, efectos y aislamiento, suites, arreglos y revisión final van una vez con E10 para «Código listo». Contrato, E2E autorizado, galería y recorrido van en «Verificada». Retirar este desglose al integrar su contenido vigente.
-
-**Texto para el chat de comprobación**
-
-> Al terminar JP4 y JP5, ejecutá los casos de JP6 con dobles y dos réplicas locales. Medí el costo marginal sin extrapolar dinero. Prepará JP7 con manual, QA y recorrido reproducible. Coordiná con B6 la convivencia y reservá para I1 lo que exige destino real. Evitá repetir las suites de E10.
+Vacía al empezar.

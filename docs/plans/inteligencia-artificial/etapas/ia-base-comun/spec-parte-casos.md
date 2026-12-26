@@ -1,0 +1,101 @@
+# Base común de IA · Casos
+
+**Estado:** pendiente · parte de la [spec](spec.md). Es lo que tiene que pasar para dar cada entrega por cumplida. Qué tarea hace cada caso está en el [plan](plan.md#casos-y-tareas).
+
+## Aceptación de contrato
+
+### IA-01 · Preguntar por un registro que no es de uno
+
+**Cambio.** Agregado
+
+**Prueba.** Desde una organización, mandar como contexto el identificador de un rol de otra, uno que no existe y uno que la persona no puede ver.
+
+**Resultado exigido.** La respuesta es la misma en los tres y no dice cuál era. Con uno propio, contesta con lo que hay en ese momento y no con lo que mostraba la pantalla.
+
+### IA-02 · Le sacan el permiso en el medio
+
+**Cambio.** Agregado
+
+**Prueba.** Preguntar algo de Usuarios y quitarle el permiso después de la pregunta y antes de la respuesta, en la app y por WhatsApp.
+
+**Resultado exigido.** No sale ningún dato por ninguno de los dos. En la app dice que ya no tiene permiso.
+
+### IA-03 · Lo de una persona no sale por una credencial
+
+**Cambio.** Agregado
+
+**Prueba.** Con una credencial de la organización, listar las herramientas y llamar por su nombre a «mis avisos».
+
+**Resultado exigido.** No figura en la lista y la llamada se rechaza, aunque el Dueño le haya dado todos los permisos.
+
+### IA-04 · Un área nueva aparece sola
+
+**Cambio.** Agregado
+
+**Prueba.** En el proyecto de pruebas, declarar una lectura inventada, con su pantalla, sus textos y su artículo. Después, apagar su módulo.
+
+**Resultado exigido.** Aparece en los canales que declara, sin tocar el Asistente, WhatsApp ni MCP. Al apagar el módulo desaparece de todos.
+
+### IA-05 · Dos versiones a la vez
+
+**Cambio.** Agregado
+
+**Prueba.** Con una copia nueva y una vieja andando, preguntar desde una pantalla, con el interruptor apagado y con el interruptor prendido.
+
+**Resultado exigido.** Apagado, el ícono anda sin la referencia. Prendido, la copia vieja nunca contesta ignorando la pantalla y ninguna pregunta queda sin respuesta.
+
+### IA-06 · La respuesta por WhatsApp es privada
+
+**Cambio.** Agregado
+
+**Prueba.** Bruno pregunta por WhatsApp. Lucía, que atiende Internos, abre el chat, busca una palabra de la respuesta, exporta y mira los avisos en vivo.
+
+**Resultado exigido.** Lucía ve la pregunta y «El Asistente le respondió en privado». El texto no aparece en ningún lado.
+
+### IA-07 · Permitirlo y cortarlo
+
+**Cambio.** Agregado
+
+**Prueba.** Con un vínculo de antes, escribir sin haberlo permitido. Permitirlo, preguntar y cortarlo antes de que salga la respuesta. Dejar la organización y volver.
+
+**Resultado exigido.** Sin permitirlo no contesta ningún dato. Cortado, la respuesta no sale. Quien vuelve tiene que permitirlo otra vez.
+
+### IA-08 · El botón guarda una sola vez
+
+**Cambio.** Agregado
+
+**Prueba.** Tocar «Invitar» dos veces en WhatsApp, repetir el mensaje de la cola en dos copias y confirmar a la vez en la app.
+
+**Resultado exigido.** Se manda una sola invitación. Los demás intentos contestan «Eso ya está hecho», y ninguno muestra un error de conflicto.
+
+### IA-09 · Lo delicado no se guarda desde el chat
+
+**Cambio.** Agregado
+
+**Prueba.** Pedir que quiten a una persona. Proponer una invitación con un rol y, antes de confirmar, sumarle a ese rol un permiso sensible.
+
+**Resultado exigido.** La primera abre la pantalla ya completa. En la segunda, el botón deja de guardar y manda el enlace.
+
+### IA-10 · Un cambio de Plataforma
+
+**Cambio.** Agregado
+
+**Prueba.** Dos operadores preparan la misma aprobación por chat. Uno cancela el segundo factor y el otro lo pone.
+
+**Resultado exigido.** Sin el segundo factor no se guarda. El motivo llega vacío y lo escribe la persona. Queda una sola aprobación.
+
+### IA-11 · Un operador, fuera de la web
+
+**Cambio.** Agregado
+
+**Prueba.** Permitir una credencial, repetir el mismo pedido de alta y buscar el secreto en la base. Con otro operador, que administra operadores y no usa el Asistente, cortarla.
+
+**Resultado exigido.** El secreto se ve una vez y no queda guardado. El corte vale desde el uso siguiente. Quien no administra operadores no puede cortar la de otro.
+
+### IA-12 · Quitar un módulo
+
+**Cambio.** Agregado
+
+**Prueba.** Retirar el Asistente, WhatsApp e Integraciones, de a uno, siguiendo su guía.
+
+**Resultado exigido.** Todo compila y arranca. Sin el Asistente no hay ícono. Sin WhatsApp no queda ningún mensaje de cola sin quien lo reciba. Sin Integraciones no se ofrece conectar por MCP.

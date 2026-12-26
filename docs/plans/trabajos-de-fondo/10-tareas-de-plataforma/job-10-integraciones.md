@@ -17,4 +17,4 @@ Lo prueban `IntegrationCredentialExpiryNoticeTests`, `IntegrationCredentialManag
 ## Pendiente
 
 1. **Panel.** Permitir cambiar el horario de la limpieza, apagarla sin plazo y reactivarla desde el [panel de tareas](../../despliegue/10-contrato/plan.md#tareas-configurables-de-plataforma). Advertir que se conservarán comentarios antiguos.
-2. **Centro de avisos.** El aviso actual sigue hasta el relevo por el [Centro de avisos y comunicaciones](../../notificaciones/plan-maestro.md#preparación-y-dependencias-reales). Cuando la anticipación se pueda editar en Plataforma (7 días iniciales), cambiarla tiene que volver a dejar los avisos de las credenciales vigentes.
+2. **Centro de avisos.** El aviso actual sigue hasta el relevo por el [Centro de avisos y comunicaciones](../../notificaciones/plan.md#preparación-y-dependencias-reales). Cuando la anticipación se pueda editar en Plataforma (7 días iniciales), cambiarla tiene que volver a dejar los avisos de las credenciales vigentes.

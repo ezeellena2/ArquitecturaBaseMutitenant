@@ -119,6 +119,7 @@ export const tabs = [
       ]),
       group('Cómo trabajamos', 'git-pull-request', 'De un pedido a un cambio integrado: planes, revisión y lo que controla Git.', [
         ['guides/nuevo-desarrollo', 'Empezar un desarrollo', 'rocket', 'Qué se define antes de escribir la primera línea.'],
+        ['guides/condicion-de-cierre', 'Cuándo se cierra', 'list-checks', 'Qué regla se mira en cada entrega y qué la controla sola.'],
         ['guides/reglas-del-cambio', 'Qué revisa Git', 'git-commit-horizontal', 'Qué se controla en cada commit y cómo resolver lo que frena.'],
         ['architecture/arnes', 'Cómo se cuidan las reglas', 'shield-check', 'Por qué cada regla tiene un ejemplo para copiar y una prueba que la controla.'],
         ['guides/agregar-un-arnes', 'Agregar un control', 'square-plus', 'Sumar una rutina que busca problemas sola.'],

@@ -23,6 +23,8 @@ export function carpeta(clave) {
     'ms-modulos-y-suscripciones':'modulos-y-suscripciones',
     'modulos-y-suscripciones':'modulos-y-suscripciones',
     'soporte':'soporte',
+    'marca':'marca',
+    'ia-base-comun':'inteligencia-artificial/etapas/ia-base-comun',
   };
   if (Object.hasOwn(especiales, clave)) return RAIZ+especiales[clave];
 }

@@ -4,7 +4,7 @@ _Fecha de origen · 2026-12-18_
 
 **Estado:** pendiente · Falta decidir dónde ve una persona los avisos trabados. Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs).
 
-**Retirado el 25/12/2026.** El barrido de `assistant.budget-alerts` cada diez minutos salió del calendario. Siguen igual el cálculo al cerrar el consumo, los avisos del 80 % y del 100 % y el envío inmediato por Outbox. El aviso que nace sin quién lo reciba espera por RabbitMQ, en la familia `work`: [cómo funciona](../../../features/asistente-configuracion.md#cupos-topes-y-uso). El [Centro de avisos](../../notificaciones/reglas-y-avisos.md#inventario-de-orígenes-y-hechos) comparte el historial y los resultados de entrega.
+**Retirado el 25/12/2026.** El barrido de `assistant.budget-alerts` cada diez minutos salió del calendario. Siguen igual el cálculo al cerrar el consumo, los avisos del 80 % y del 100 % y el envío inmediato por Outbox. El aviso que nace sin quién lo reciba espera por RabbitMQ, en la familia `work`: [cómo funciona](../../../features/asistente-configuracion.md#cupos-topes-y-uso). El [Centro de avisos](../../notificaciones/etapas/n08-secuencias/spec-parte-armador-y-origenes.md#orígenes-y-hechos) comparte el historial y los resultados de entrega.
 
 ## Quién despierta lo que retomaba el barrido
 

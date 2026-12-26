@@ -61,6 +61,14 @@ test('una parte de la spec que contiene la matriz avisa si queda solo la plantil
   await escribir(parte,texto);
   await escribir('docs/plans/formularios/99-cerrada.md',texto.replace('pendiente','cerrado'));
   assert.deepEqual((await controlar(dir)).map(h=>h.archivo),[parte]);
+  // También vale con una columna por canal, si están todos: sin WhatsApp no dice por dónde no anda.
+  const porCanal = '# Soporte\n**Estado:** pendiente\n## Matriz por operación\n'+
+    '| Operación | Quién | Pantalla | Asistente | WhatsApp del empleado | MCP externo | Prueba y tarea |\n|---|---|---|---|---|---|---|\n'+
+    '| Ver | Leer | La lista | Consulta | Resumen | Lectura | A · B1 |';
+  await escribir(parte,porCanal);
+  assert.deepEqual(await controlar(dir),[]);
+  await escribir(parte,porCanal.replace('WhatsApp del empleado','Otro'));
+  assert.deepEqual((await controlar(dir)).map(h=>h.archivo),[parte]);
 });
 
 test('una spec o ficha nueva necesita su matriz, también si se retira la última fila', async t=>{

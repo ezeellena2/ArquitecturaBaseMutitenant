@@ -25,6 +25,14 @@ test('lee las dos variantes, ignora ejemplos y comprueba tareas intermedias', as
   assert.match(await bandeja(caso,plan.replace('B1–B3','B3–B1')), /rango/);
 });
 
+test('un plan puede separar sus tareas por entrega, y sus letras no se leen en los demás', async () => {
+  const porEntrega = plan.replace('B1–B3, F1','A1, W5, F1')+'\n| A1 · El contrato (R) | K1 |\n| W5 · Ida y vuelta | A1 |';
+  assert.match(await bandeja(caso,porEntrega), /1 caso.*0 avisos/);
+  assert.match(await bandeja(caso,porEntrega.replace('A1, W5','A1, W6')), /AV-01A.*W6\b/);
+  // En un plan sin tareas H, «H6» es un hallazgo.
+  assert.match(await bandeja(caso,plan.replace('B1–B3, F1','B1–B3, F1 (H6)')), /1 caso.*0 avisos/);
+});
+
 test('ubica resultados vacíos, casos duplicados y asociaciones ausentes en ambos sentidos', async () => {
   assert.match(await bandeja(caso.split('Muestra')[0]), /spec.md:2.*AV-01A.*resultado/);
   assert.match(await bandeja(caso+'\n'+caso), /AV-01A.*repetido/);
@@ -39,18 +47,18 @@ test('ninguna omisión convierte un área sin formato en cobertura comprobada', 
   assert.doesNotMatch(await revisar({'docs/plans/legacy/plan.md':'Solo texto'}), /sin casos/);
 });
 
-test('Jobs conserva T22, el enlace a JP4 y los criterios de JP6 sin imponer una spec propia', async () => {
+test('los paneles exigen su especificación, el enlace a JP4 y los criterios de JP6', async () => {
   const raiz = 'docs/plans/trabajos-de-fondo/';
   const ruta = raiz+'10-tareas-de-plataforma/plan.md';
-  const tareas = '**Spec:** [T22](../../traspasos/22/spec.md)\n| Paso | Espera | Salida comprobable | Esfuerzo |\n|---|---|---|---|\n| JP6 · Pruebas | JP4 | Relevo | 1 |\n### JP4 · Job 15 · Plantillas';
-  const datos = {[ruta]:tareas,'docs/plans/traspasos/22/spec.md':'# T22',
+  const tareas = '**Spec:** [principal](spec.md)\n| Paso | Espera | Salida comprobable | Esfuerzo |\n|---|---|---|---|\n| JP6 · Pruebas | JP4 | Relevo | 1 |\n### JP4 · Job 15 · Plantillas';
+  const datos = {[ruta]:tareas,[raiz+'10-tareas-de-plataforma/spec.md']:'# Paneles',
     [raiz+'10-mensajeria/plan.md']:'[Job 15](../10-tareas-de-plataforma/plan.md#jp4--job-15--plantillas)'};
   assert.match(await revisar(datos), /0 avisos/);
-  datos[ruta]=tareas.replace('Relevo',' ').replace('Job 15','Job 16').replace('22/spec','21/spec');
+  datos[ruta]=tareas.replace('Relevo',' ').replace('Job 15','Job 16').replace('(spec.md)','(otra.md)');
   const salida = await revisar(datos);
   assert.match(salida,/JP6.*salida/i);
   assert.match(salida,/jp4--job-15/);
-  assert.match(salida,/T22/);
+  assert.match(salida,/JP2.*especificación/);
 });
 
 test('controla el anexo real de Soporte y admite tareas desglosadas por letra', async () => {
