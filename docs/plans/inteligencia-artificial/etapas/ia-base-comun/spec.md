@@ -113,7 +113,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 3. **`CapabilityCoverageTests`, también lecturas y Plataforma:** cada ruta nueva está en el catálogo o en el archivo de exclusiones del área con su motivo. Lo que falta hoy queda en una lista de partida que solo baja.
 4. **Una función inventada** en el proyecto de pruebas aparece en los canales que declara, desaparece al apagar su módulo y nunca exige tocar el motor. Con una personal, `tools/list` no la muestra y `tools/call` la rechaza.
 5. **La batería de preguntas:** cada área carga las suyas y se hacen por los tres canales con el modelo simulado, y otra vez sin el permiso.
-6. **En el front,** una página privada sin `useAssistantContext` falla, salvo la lista de arriba.
+6. **En el front,** una ruta privada que no es de ninguna pantalla declarada falla, salvo la lista de arriba. Las páginas no se editan: la pantalla y el registro salen de la dirección.
 
 ## Pantallas ✓
 
@@ -176,7 +176,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
-| **E1 · Preguntar desde cualquier pantalla** | el ícono en los tres accesos, «Qué podés pedirme», «Conectar por MCP», el catálogo sin archivos compartidos y el control automático | K1 y Carpetas en `main`; tableros aprobados |
+| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) «Qué podés pedirme», «Conectar por MCP» y el control automático | K1 y Carpetas en `main`; tableros aprobados |
 | **E2 · Preguntar por WhatsApp** | un empleado vinculado consulta, pide un resumen y pregunta cómo se hace algo | E1 |
 | **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1 |

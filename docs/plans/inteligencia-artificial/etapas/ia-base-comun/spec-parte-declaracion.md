@@ -12,7 +12,7 @@ Cada área escribe lo suyo una vez, en sus carpetas, y aparece en el Asistente, 
 | contar o agrupar | un dataset en `<Entidad>DatasetSource` | Infrastructure, junto a los readers | los mismos, con tarjeta y planilla en la app |
 | crear, editar o quitar | una acción en `<Área>ActionSource` | junto a la ruta que guarda | propuesta con botón o con pantalla; MCP si tiene escritor |
 | explicar cómo se hace | un artículo en es y en | `Help/Articles/<área>/` | todos los canales |
-| saber dónde está parada la persona | una pantalla en `<Área>ScreenSource` y un renglón en la página | el área, en el back y en el front | el ícono, y el enlace «Ver…» de cada respuesta |
+| saber dónde está parada la persona | una pantalla en `<Área>ScreenSource`; en el front, nada | el área, en el back | el ícono, y el enlace «Ver…» de cada respuesta |
 
 Lo declarado también arma, sin escribir nada más, dos pantallas que pidió Ezequiel el 26/12: **«Qué podés pedirme»**, con todo lo que se puede preguntar y hacer, y **«Conectar por MCP»**, con la dirección y la lista de herramientas.
 
@@ -163,13 +163,15 @@ internal sealed class RoleScreenSource : IAssistantScreenSource
 - `HelpTopics` son los artículos que explican esa pantalla.
 - Textos: `Screen.<clave>.Name` y hasta tres preguntas sugeridas, `Screen.<clave>.Ask.1` a `.3` («¿Quiénes tienen este rol?»). Son fijas y no gastan.
 
-En el front, un renglón en cada página:
+**En el front no se escribe nada.** El marco compara la dirección con el contrato generado `assistant-screens.json`: `/org/roles/{id}` da la pantalla y el registro, y el nombre que se ve («Roles · Vendedores») sale de la miga. Con dos identificadores, `{id}` es el registro y `{parentId}`, de quién es. El nombre **no se manda**.
+
+Solo si el registro no está en la dirección, porque se eligió en un panel o en una pestaña, la página lo dice:
 
 ```tsx
-useAssistantContext({ screen: "business.roles.detail", record: { type: "role", id }, label: role.name });
+useAssistantContext({ screen: "business.companies.members", record: { type: "member", id: member.memberId } });
 ```
 
-`label` es para la etiqueta que se ve en el panel y **no se manda**. El tipo de `screen` sale del contrato generado `assistant-screens.json`: una clave que no existe no compila. Una página privada nueva que no lo use falla en una prueba, salvo que esté en la lista de pantallas sin ícono, con su motivo.
+Una ruta privada nueva que no es de ninguna pantalla declarada falla en una prueba, salvo que esté en la lista de pantallas sin ícono, con su motivo.
 
 ## La ayuda
 
@@ -206,4 +208,4 @@ La base entra cuando K1 y Carpetas estén en `main`. Mientras tanto, cada área 
 | Servicio, rutas, permisos y pantalla | `Exposure`, `Routes`, `Screen` y `Texts` de cada lectura: una línea cada uno |
 | La `ReadSource` con su proyección, igual que [FormReadSource.cs](../../../../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormReadSource.cs), sin registrarla | Registrarla y sumar su `ScreenSource` |
 | Los textos `Read.*`, `Action.*` y `Screen.*` en sus recursos, con sus ejemplos | Sus artículos en `Help/Articles/<área>/` |
-| Sus diez preguntas y la matriz, en la spec | La batería de preguntas y `useAssistantContext` |
+| Sus diez preguntas y la matriz, en la spec | La batería de preguntas |

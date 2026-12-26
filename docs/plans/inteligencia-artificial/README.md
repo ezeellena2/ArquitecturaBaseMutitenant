@@ -6,6 +6,7 @@ Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cad
 
 | Trabajo | Tareas | Especificación |
 |---|---|---|
+| **Base común de IA** · ícono en cada pantalla, WhatsApp del empleado, confirmar con un botón y catálogos | [Plan](etapas/ia-base-comun/plan.md) | [Spec](etapas/ia-base-comun/spec.md) |
 | P0 · Preparación, diseño y pruebas técnicas | [Plan](etapas/ia-p0-preparacion/plan.md) | [Spec](etapas/ia-p0-preparacion/spec.md) |
 | P1 · Conversación y catálogo común | [Plan](etapas/ia-p1-capacidades/plan.md) | [Spec](etapas/ia-p1-capacidades/spec.md) |
 | P2 · Proveedores, privacidad y consumo | [Plan](etapas/ia-p2-proveedores/plan.md) | [Spec](etapas/ia-p2-proveedores/spec.md) |
