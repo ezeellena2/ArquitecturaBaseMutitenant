@@ -12,9 +12,17 @@ Esta es la guía única para Codex, Claude, Antigravity y cualquier otro agente.
 - **Jira** en `ezequielellena0003.atlassian.net`, proyecto `KAN`. Usá el conector disponible o `twg` en Antigravity. Confirmá autorización antes de publicar comentarios, evidencia o transiciones.
 - **Cómo se escribe y se carga un ticket:** [estandar.md](estandar.md), en esta carpeta.
 - **Reglas del código:** el `AGENTS.md` de los dos repos y las fichas de `docs/rules/`.
-- **Si sos Antigravity,** además: `.local/antigravity/desarrollo.md`, que tiene la convivencia en `main` con las sesiones de Claude.
+- **Si sos Antigravity,** además: `.local/antigravity/desarrollo.md`.
 
 Empezá el chat con la clave y el título. Las acciones de abajo se ejecutan desde el back con `node scripts/arneses/coordinador/ticket.mjs`.
+
+**Dónde se trabaja.** Se programa [en tu copia y tu rama](../../../AGENTS.md#forma-de-trabajo), como cualquier cambio. El coordinador se ejecuta siempre desde la carpeta principal del back, porque ahí están las reservas de todos los chats, y mira los cambios de las dos carpetas principales. Por eso, para `rojo`, `revisar`, `verificar` y `entregar`:
+
+1. copiá a la carpeta principal solo los archivos que reservaste;
+2. ejecutá el comando;
+3. dejala como estaba enseguida: `git restore --worktree -- <rutas>`, y borrá los archivos que hayas agregado.
+
+Es la única excepción a no tocar las carpetas principales. No commitees ahí.
 
 ## 1. Tomar el ticket
 
@@ -116,7 +124,7 @@ Con autorización, publicá el análisis en Jira. Esperá la decisión del usuar
   1. Para lógica escribí la prueba permanente antes de implementar. En un error obtené el `rojo` del paso 2.3. Conservá el mismo caso al corregir y sumá el freno transversal si corresponde. No dejes el caso solo en una copia, en el piloto de Excel o en `.local/`.
   2. Ejecutá `node scripts/arneses/coordinador/ticket.mjs revisar KAN-<n>` y revisá las reglas y riesgos del diff. Después ejecutá `node scripts/arneses/coordinador/ticket.mjs verificar KAN-<n>`. Cuenta como las pruebas, build y lint que efectivamente ejecutó. Las suites completas van en la revisión y en CI. Si cambia el código, verificá de nuevo lo afectado.
   3. Si se ve en pantalla, repetí la reproducción del paso 3 sobre una copia que incluya el cambio. Guardá el después junto al antes en `despues/`. Mostrá al usuario las pruebas y sus límites. La evidencia queda fuera del repo. Con autorización dejá en Jira un resumen y las rutas.
-  4. Corré `node scripts/arneses/coordinador/ticket.mjs entregar KAN-<n>`. Si entró código ajeno después de las pruebas, revisá el cambio con coordinación. Para revisar solo el corte original usá `entregar KAN-<n> --base-verificada` y comunicá los commits probados. El PR sigue sujeto a `validar-pr` y CI. Si falla la entrega, el trabajo sigue pendiente. Pasá al usuario las rutas exactas por repo, evidencia, pieza reutilizada o motivo de una decisión local y cualquier cambio ajeno. Dejá los cambios sin commit en main para que Claude Code prepare el PR con Claude Ship.
+  4. Corré `node scripts/arneses/coordinador/ticket.mjs entregar KAN-<n>`. Si entró código ajeno después de las pruebas, revisá el cambio con coordinación. Para revisar solo el corte original usá `entregar KAN-<n> --base-verificada` y comunicá los commits probados. El PR sigue sujeto a `validar-pr` y CI. Si falla la entrega, el trabajo sigue pendiente. Commiteá en tu rama exactamente lo que entregaste, un commit por repo, y dejá la carpeta principal como estaba. Pasá al usuario la evidencia, la pieza reutilizada o el motivo de una decisión local y cualquier cambio ajeno.
 
 Al terminar o desistir, registrá el consumo disponible y ejecutá `node scripts/arneses/coordinador/ticket.mjs liberar KAN-<n>`. Liberar no equivale a entregar. No liberes reservas ajenas.
 
@@ -133,14 +141,14 @@ Sirve para limpiar el tablero de tickets que casi nunca pasan o que están mal a
    - la recomendación (arreglar, más adelante o descartar) y su motivo.
 4. **No cambies los tickets.** El usuario elige cuáles descartar, y recién ahí se comentan y se cierran con la etiqueta `descartado`.
 
-## Revisión y entrega por PR (Claude Ship)
+## Revisión y entrega por PR
 
-1. Con el aviso del usuario, Claude Code sigue [la guía de PR](../pr/SKILL.md). Usá el índice temporal del checkout compartido. Antes del push, `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <repo> <sha>` debe confirmar cada commit individual. Si cambió el contenido, renová la verificación antes de publicar.
+1. Abrí el PR desde tu copia con [la guía de PR](../pr/SKILL.md). Antes del push, `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <repo> <sha>` debe confirmar cada commit individual. Para que el coordinador lo encuentre, traelo antes al repo principal con `git fetch <tu copia> <rama>`, que no cambia la carpeta. Si cambió el contenido, renová la verificación antes de publicar.
 2. Pasá el ticket a En revisión solo con los PR necesarios abiertos. Comprobá
    - que no se duplicó lógica ya existente en otro módulo/área ni se dejó en métodos `private`/locales lo que corresponde centralizar en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`;
    - que no hay acoplamiento entre servicios hermanos (`*Service` llamando helpers estáticos de otro `*Service`) ni lógica de negocio o validaciones filtradas a controllers, `Api/Contracts`, infraestructura o componentes/hooks de UI.
    - que el arreglo respeta las premisas que el análisis nombró y que el freno decidido existe y falla sin el arreglo.
 3. La revisión cruzada la hace otro chat con el ticket, análisis y diff, sin la conclusión del autor. Con autorización, dejá los hallazgos en Jira. Registrá una vuelta con `revision KAN-<n> <vuelta> <hallazgos>`, incluido cero si aprobó. Si hay correcciones, volvé a En curso y verificá el cambio antes de actualizar el PR.
-4. Solo con revisión aprobada, CI verde y todos los PR del ticket fusionados, registrá el cierre en Jira según la guía de PR.
+4. El usuario aprueba la integración. Solo con revisión aprobada, CI verde y todos los PR del ticket integrados, registrá el cierre en Jira según la guía de PR.
 
 Las etapas se revisan juntas con `etapa.js` en modo `cerrar`. Los descartes siguen el paso 5.
