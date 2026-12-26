@@ -19,7 +19,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
 {
     public static string Id => "whatsapp.flow-session-cleanup";
 
-    public static string Cron => "50 * * * *";
+    public static string Cron => "50 3 * * *";
 
     public Task RunAsync(CancellationToken ct) => RunOnceAsync(ct);
 
@@ -61,7 +61,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
             });
         }
 
-        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct);
+        if (!await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct)) CleanupDrain.LogUnfinished(logger, Id);
         if (cleared > 0) LogCleared(logger, cleared);
         return cleared;
     }

@@ -21,6 +21,7 @@ Entrá a Plataforma con permiso de lectura de auditoría y abrí `/ops/hangfire`
 | ¿Cuándo le tocaba? | **Recurring jobs** | Buscá por identificador, compará UTC con la hora del caso y mirá la última ejecución. |
 | ¿Por qué se salteó? | **Deleted** | Para una corrida omitida por superposición, revisá la duración de la anterior. El trabajo recurrente sigue registrado. |
 | ¿Qué falló? | **Failed** | Registrá hora, identificador y tipo de error. El despachador desactiva el reintento automático. La próxima fecha inicia otra corrida. |
+| ¿Terminó la limpieza? | El log de la aplicación | Una limpieza que gasta su tiempo y deja trabajo para la vuelta siguiente avisa `ran out of time` con su identificador, aunque el tablero la muestre bien. Es normal después de varios días sin correr. Si se repite, no da abasto. |
 
 ## 3. Ejemplo de diagnóstico con un adjunto
 

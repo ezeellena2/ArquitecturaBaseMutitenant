@@ -23,17 +23,19 @@ Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos 
 
 | Actividad en 24 horas | Una copia | Tres copias |
 |---|---:|---:|
-| Horarios previstos entre todas las copias | 846 | 846 |
+| Horarios previstos entre todas las copias | 564 | 564 |
 | Pasadas de difusiones incluidas en esos horarios | 288 | 288 |
 | Pasadas de recuperación general incluidas en esos horarios | 0 | 0 |
 | Pasadas programadas para rescatar turnos de WhatsApp o descargas de chat | 0 | 0 |
 | Búsquedas SQL periódicas del transporte en colas vacías | 0 | 0 |
 
-El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, cuatro cada quince, siete por hora y seis diarios. Suman 846 horarios por día o 25.380 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
+El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, dos cada quince, tres por hora y doce diarios. Suman 564 horarios por día o 16.920 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
-El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada de WhatsApp, avisos de cuenta, Asistente y Formularios. Cada lote continúa por evento o por la fecha del trabajo pendiente.
+El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada de WhatsApp, avisos de cuenta, Asistente, Formularios y borrados de archivos liberados. Cada lote continúa por evento o por la fecha del trabajo pendiente.
 
 El retiro del recorrido de los avisos del tope del Asistente evita otras **144 por día**. El aviso que no tiene quién lo reciba espera sin consultar la base hasta el [cambio que lo despierta](../features/asistente-configuracion.md#cupos-topes-y-uso). El del retiro de formularios en WhatsApp evita **96 más**, que volvían a preguntar por cada formulario publicado aunque siguiera en uso. Ahora se mira cuando [cambia, vence un envío o se cierra una respuesta](../features/whatsapp-flows.md#formularios-por-whatsapp).
+
+Cinco limpiezas pasaron a correr **una vez por día** y la de copias temporales del Asistente, una vez por hora. Son **259 ejecuciones menos por día**. Lo vencido deja de usarse en el momento y queda guardado hasta la pasada siguiente.
 
 **Sí quedan consultas periódicas.** Por ejemplo, `whatsapp.broadcast` busca difusiones pendientes cada cinco minutos cuando el procesamiento y las claves están habilitados. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos.
 

@@ -45,8 +45,9 @@ internal sealed partial class InvitationRetentionJob(
         await using (var clockScope = scopes.CreateAsyncScope())
             clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
         Sweep[] sweeps = [.. tenantIds.Select(_ => new Sweep())];
-        await CleanupDrain.RunAsync(clock, [.. tenantIds.Select((tenantId, index) =>
-            runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token)))], ct);
+        if (!await CleanupDrain.RunAsync(clock, [.. tenantIds.Select((tenantId, index) =>
+            runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token)))], ct))
+            CleanupDrain.LogUnfinished(logger, Id);
         foreach (var sweep in sweeps) LogRemoved(sweep);
     }
 

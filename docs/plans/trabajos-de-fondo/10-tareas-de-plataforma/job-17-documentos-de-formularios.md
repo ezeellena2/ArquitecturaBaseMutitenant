@@ -4,11 +4,11 @@ _Fecha de origen · 2026-12-18_
 
 **Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-**Decisión aprobada, pendiente de implementación.** Pasar `forms.document-retention` de cada 15 minutos a una limpieza diaria en Hangfire con hora y zona configurables desde Plataforma. Aplicar el [contrato del simulador de impacto](../../despliegue/10-contrato/plan.md#documentos-de-formularios-y-simulador-de-impacto). Al guardar el horario, mostrar la próxima ejecución sin disparar la limpieza. Permitir apagar con advertencia por acumulación de documentos, reactivar y ejecutar manualmente con permiso y confirmación. Solo se detiene la purga programada.
+**Decisión aprobada.** `forms.document-retention` corre en Hangfire **una vez al día**, a las 04:00 UTC, desde el 26/12/2026. Hasta esa pasada, un documento que terminó su conservación no se ve ni cuenta como repetido. Queda poder elegir la hora y la zona desde Plataforma. Aplicar el [contrato del simulador de impacto](../../despliegue/10-contrato/plan.md#documentos-de-formularios-y-simulador-de-impacto). Al guardar el horario, mostrar la próxima ejecución sin disparar la limpieza. Permitir apagar con advertencia por acumulación de documentos, reactivar y ejecutar manualmente con permiso y confirmación. Solo se detiene la purga programada.
 
 ## Pasos
 
-1. **Capacidad.** Medir el volumen de un día y la recuperación tras una ejecución omitida antes de pasar a diario. Comparar las 96 consultas globales de descubrimiento por día con una diaria, separando el SQL por lote. Mostrar en Plataforma el atraso por organización. Sin sondeos adicionales. El bloqueo mutuo con el job 16 es un riesgo por probar, no un hecho observado.
+1. **Capacidad.** La de una pasada se mide a mano con `CleanupCapacityTests`. Queda mostrar en Plataforma el atraso por organización. Sin sondeos adicionales. El bloqueo mutuo con el job 16 es un riesgo por probar, no un hecho observado.
 2. **Pruebas.** Cubrir lo que falta, sobre `FormDocumentRetentionTests` y `ScheduledJobClusterTests`:
 
    - job desactivado: advertencia, vencimiento en lectura, ejecución manual y reactivación con atraso;

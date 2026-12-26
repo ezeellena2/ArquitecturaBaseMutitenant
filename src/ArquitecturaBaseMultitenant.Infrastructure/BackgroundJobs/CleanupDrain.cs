@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
@@ -12,7 +13,7 @@ internal delegate Task<bool> CleanupLane(CancellationToken cancellationToken);
 /// dato), de modo que un carril con mucho atraso no deja sin turno a los demás, y cada carril hace siempre su primer lote.
 /// Ningún lote se corta a la mitad: el presupuesto se mira entre lotes.
 /// </summary>
-internal static class CleanupDrain
+internal static partial class CleanupDrain
 {
     public static readonly TimeSpan Budget = TimeSpan.FromMinutes(5);
 
@@ -59,9 +60,9 @@ internal static class CleanupDrain
     /// <summary>
     /// Como <see cref="RunAsync"/>, pero ninguna falla queda tapada: los demás carriles terminan y recién ahí se propaga la primera,
     /// así la corrida figura fallida en el tablero. Las siguientes van a <paramref name="onFailure"/>, y también la primera si la
-    /// corrida se cancela, porque entonces lo que se propaga es la cancelación.
+    /// corrida se cancela, porque entonces lo que se propaga es la cancelación. Devuelve falso si cortó por tiempo.
     /// </summary>
-    public static async Task RunAllAsync(
+    public static async Task<bool> RunAllAsync(
         TimeProvider clock,
         IReadOnlyCollection<CleanupLane> lanes,
         Action<Exception> onFailure,
@@ -69,9 +70,10 @@ internal static class CleanupDrain
     {
         ArgumentNullException.ThrowIfNull(onFailure);
         ExceptionDispatchInfo? first = null;
+        var finished = false;
         try
         {
-            await RunAsync(clock, lanes, cancellationToken, exception =>
+            finished = await RunAsync(clock, lanes, cancellationToken, exception =>
             {
                 if (first is null) first = ExceptionDispatchInfo.Capture(exception);
                 else onFailure(exception);
@@ -84,5 +86,13 @@ internal static class CleanupDrain
         }
 
         first?.Throw();
+        return finished;
     }
+
+    /// <summary>
+    /// Para quien no lleva otra cuenta de lo pendiente. Con una pasada por día, lo que no entró espera hasta mañana: si se repite, el
+    /// trabajo no da abasto.
+    /// </summary>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cleanup {Job} ran out of time and left work for its next run")]
+    public static partial void LogUnfinished(ILogger logger, string job);
 }

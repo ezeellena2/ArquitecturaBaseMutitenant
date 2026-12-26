@@ -10,7 +10,7 @@ _Fecha de origen · 2026-12-18_
 - **Lo que nadie está haciendo se vuelve a pedir** al arrancar una copia y en la pasada diaria: lo que falló un día entero, quedó en revisión, reservó una copia que no volvió o se perdió con la cola. Así se recupera también lo que deja la versión anterior, que se rinde a los minutos.
 - **La pasada corre una vez por día**, a las 04:15 UTC, después de las limpiezas que liberan archivos. Revisa el diario de cargas sin confirmar de más de 24 horas: confirma las referenciadas y borra las huérfanas.
 
-Lo prueban `FileRescueTests` y `StoredFileLifecycleTests` con la pasada sin correr, dos organizaciones, dos copias, la reentrega tardía, el relevo, la pérdida de la cola y la reversión.
+Lo prueban `FileRescueTests` (caída del almacén y arranque sin la pasada diaria, dos organizaciones, dos copias, reentrega tardía, relevo y pérdida de la cola), `StoredFileLifecycleTests` y, la reversión, `StoredFileCleanupMigrationTests`.
 
 **Por qué la pasada conserva el rescate.** El plan pedía retirarlo. Es una consulta por día y cubre lo que agotó sus intentos sin que haya un arranque en el medio. Los borrados siguen andando con la tarea apagada.
 
