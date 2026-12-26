@@ -222,12 +222,21 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var (wabaB, _) = await TemplateMissingInSecondAccountAsync(owner, templates);
+        Assert.True(await IsVisitedAsync());
 
         await WhatsAppAttentionJourney.DisableAsync(host, tenantId, Ct);
         await SyncOnceAsync(host);
 
-        // modulos-habilitados.md: con el módulo apagado, sus trabajos de fondo no atienden a la organización.
+        // modulos-habilitados.md: con el módulo apagado, sus trabajos de fondo no atienden a la organización, ni entran a ella.
         Assert.DoesNotContain(templates.Created, item => item.WabaId == wabaB);
+        Assert.False(await IsVisitedAsync());
+
+        async Task<bool> IsVisitedAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            return (await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListPendingTemplateAccountsAsync([tenantId], Ct))
+                .Any(account => account.OrganizationId == tenantId);
+        }
     }
 
     [Fact]

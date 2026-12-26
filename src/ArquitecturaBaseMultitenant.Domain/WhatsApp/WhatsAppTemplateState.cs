@@ -47,16 +47,13 @@ public sealed class WhatsAppTemplateState : Entity
     public DateTime? CategoryEventAtUtc { get; private set; }
 
     public static WhatsAppTemplateState Create(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
-        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: false);
+        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true);
 
     public static WhatsAppTemplateState CreateIssued(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
-        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: false, pendingDeletion: false);
-
-    public static WhatsAppTemplateState CreatePendingDeletion(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
-        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: true);
+        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: false);
 
     private static WhatsAppTemplateState NewState(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category,
-        DateTime nowUtc, bool isUnowned, bool pendingDeletion)
+        DateTime nowUtc, bool isUnowned)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
         ArgumentException.ThrowIfNullOrWhiteSpace(metaName);
@@ -69,7 +66,6 @@ public sealed class WhatsAppTemplateState : Entity
             Category = category,
             Status = WhatsAppTemplateStatus.Pending,
             IsUnowned = isUnowned,
-            PendingDeletion = pendingDeletion,
             UpdatedAtUtc = nowUtc,
         };
     }
@@ -142,14 +138,6 @@ public sealed class WhatsAppTemplateState : Entity
         PendingDeletion = false;
         Apply(metaTemplateId, status, category, rejectionReason, nowUtc);
         ReadHeader(headerFormat);
-    }
-
-    /// <summary>Marca que la plantilla local se borró pero Meta todavía no confirmó su baja en esta cuenta.</summary>
-    public void MarkPendingDeletion(DateTime nowUtc)
-    {
-        IsUnowned = true;
-        PendingDeletion = true;
-        UpdatedAtUtc = nowUtc;
     }
 
     /// <summary>

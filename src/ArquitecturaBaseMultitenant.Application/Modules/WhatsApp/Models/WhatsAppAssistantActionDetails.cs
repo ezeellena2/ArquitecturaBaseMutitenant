@@ -14,6 +14,10 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Guid? AuthoringQuestionFor { get; init; }
 
+    /// <summary>El formulario «Solo en la app» cuyo enlace lleva el texto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AppOnlyFormId { get; init; }
+
     internal string Write() => JsonSerializer.Serialize(WithBoundedUsedFields());
 
     public static WhatsAppAssistantActionDetails? Read(string? json)

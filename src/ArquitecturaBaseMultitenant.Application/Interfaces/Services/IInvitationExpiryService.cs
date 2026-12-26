@@ -1,16 +1,20 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 
 /// <summary>
-/// El vencimiento de las invitaciones en la auditoría de la organización del alcance, en cualquier estado que esté. Lo llama un
-/// trabajo en segundo plano: una invitación vence por fecha, sin que nadie haga nada, y su vencimiento queda registrado una sola vez.
+/// El vencimiento de las invitaciones en la auditoría de su organización, en cualquier estado que esté. Una invitación vence por fecha,
+/// sin que nadie haga nada: al emitirla queda un aviso para esa hora, y su vencimiento se registra una sola vez, con la fecha en que
+/// venció y el sistema como actor.
 /// </summary>
-public interface IInvitationExpiryService
+public interface IInvitationExpiryService : IQueuedMessageConsumer<CheckInvitationExpiries>
 {
     /// <summary>
-    /// Registra una tanda de invitaciones vencidas, con la fecha en que vencieron y el sistema como actor, y dice si puede quedar
-    /// otra: la tanda vino llena y registró algo.
+    /// Vuelve a dejar, en la organización del alcance, el aviso de cada vencimiento sin registrar, también de los que todavía no llegaron:
+    /// los de las invitaciones que emitió la versión anterior, que no dejaba aviso, y los que se perdieron con la cola. Va por páginas, después
+    /// de <paramref name="after"/>, y devuelve desde dónde sigue la próxima, o null si no queda.
     /// </summary>
-    Task<Result<bool>> RecordExpiredAsync(CancellationToken cancellationToken);
+    Task<Result<DateTime?>> RequestPendingAsync(DateTime? after, CancellationToken cancellationToken);
 }

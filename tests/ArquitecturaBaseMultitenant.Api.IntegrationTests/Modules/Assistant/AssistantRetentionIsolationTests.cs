@@ -127,10 +127,12 @@ public sealed class AssistantRetentionIsolationTests
         Assert.True(result.IsSuccess, result.Error.Code);
     }
 
+    // La pasada limpia varios alcances a la vez.
     private sealed class WriteFault(HashSet<Guid> blocked) : SaveChangesInterceptor
     {
+        private int attempts;
         public HashSet<Guid> Blocked => blocked;
-        public int Attempts { get; private set; }
+        public int Attempts => Volatile.Read(ref attempts);
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -138,7 +140,7 @@ public sealed class AssistantRetentionIsolationTests
             if (eventData.Context!.ChangeTracker.Entries().Any(entry => entry.State == EntityState.Deleted
                 && entry.Entity is ArquitecturaBaseMultitenant.Domain.Common.Entity row && blocked.Contains(row.Id)))
             {
-                Attempts++;
+                Interlocked.Increment(ref attempts);
                 throw new InvalidOperationException("Simulated write failure");
             }
             return ValueTask.FromResult(result);

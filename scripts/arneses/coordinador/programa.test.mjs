@@ -75,9 +75,15 @@ test('Módulos, Avisos, Soporte, Carpetas, Marca y la consulta de trabajos no es
   for (const cierre of ['MS','N12','S7']) assert.ok([...modulos, ...demas].includes(cierre), cierre);
   for (const id of [...modulos, ...demas]) assert.deepEqual(espera(id, 'E10 · operación'), [], id);
   for (const id of demas) assert.deepEqual(espera(id, 'Módulos y suscripciones'), [], id);
-  // Conservan su espera guardar un horario, las bases externas y el pase de clientes.
-  for (const [id, previo] of [['JP3','K1'],['322','H07'],['PASE','E10']])
+  // Conservan su espera guardar un horario y el pase de clientes.
+  for (const [id, previo] of [['JP3','K1'],['PASE','E10']])
     assert.ok(previos(id).includes(previo), id);
+});
+
+test('nadie espera la herramienta que muda organizaciones de base, frenada hasta que un cliente la necesite', () => {
+  const frenadas = programa.map(f => f.id).filter(id => /^H(0[2-9]|10)$/.test(id));
+  assert.equal(frenadas.length, 9);
+  assert.deepEqual(programa.filter(f => !frenadas.includes(f.id) && f.requiere.some(id => frenadas.includes(id))).map(f => f.id), []);
 });
 
 test('Soporte se abre en ramas, ARCA las espera a todas y nadie espera a la Base de IA', () => {

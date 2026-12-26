@@ -4009,7 +4009,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_FormFolders_NoSelfParent", "\"ParentFolderId\" IS DISTINCT FROM \"Id\"");
 
-                            t.HasCheckConstraint("CK_FormFolders_ParentIsRoot", "(\"ParentFolderId\" IS NULL AND \"ParentIsRoot\" IS NULL) OR (\"ParentFolderId\" IS NOT NULL AND \"ParentIsRoot\" = true)");
+                            t.HasCheckConstraint("CK_FormFolders_ParentIsRoot", "(\"ParentFolderId\" IS NULL AND \"ParentIsRoot\" IS NULL) OR (\"ParentFolderId\" IS NOT NULL AND \"ParentIsRoot\" IS TRUE)");
                         });
                 });
 
@@ -5935,6 +5935,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime>("RetainUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RetryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");

@@ -42,6 +42,8 @@ public sealed class AssistantConversationRuntimeVersionTests
         Assert.NotNull(opened);
         Assert.Equal(AssistantMessageStatus.Generating, opened.Messages.Items[^1].Status);
         Assert.False(session.Provider.IsReleased);
+        var storageKey = await StorageKeyAsync(session, access, attachment.Id);
+        Assert.True(AssistantReleasedFiles.IsStored(session.Host.Services, storageKey));
         using var deleted = await session.Client.DeleteAsync(session.Path + $"/conversations/{conversation.Id:D}?version={opened.Conversation.Version}", Ct);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         using var missingFile = await session.Client.GetAsync(session.Path + $"/conversations/{conversation.Id:D}/attachments/{attachment.Id:D}", Ct);
@@ -53,10 +55,7 @@ public sealed class AssistantConversationRuntimeVersionTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var work = await db.Set<AssistantTurnWork>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == turnId, Ct);
         Assert.True(work is null || work.IsTerminal || work.StopRequested);
-        if (access == "platform")
-            Assert.True(await db.Set<PlatformAssistantFileCleanup>().AnyAsync(row => row.OwnerUserId == session.Account.UserId, Ct));
-        else
-            Assert.True(await db.Set<AssistantFileCleanup>().AnyAsync(row => row.OwnerUserId == session.Account.UserId, Ct));
+        await AssistantReleasedFiles.AssertGoneAsync(session.Host.Services, storageKey);
         session.Provider.Release();
     }
 
@@ -145,6 +144,16 @@ public sealed class AssistantConversationRuntimeVersionTests
         Assert.True(response.StatusCode == HttpStatusCode.Created,
             $"Creating the conversation must respond 201, received {(int)response.StatusCode}: {string.Join(" | ", failures)}");
         return (await response.Content.ReadFromJsonAsync<AssistantConversationSummaryResponse>(AssistantTurnTestSession.Json, Ct))!;
+    }
+
+    private static async Task<string> StorageKeyAsync(AssistantTurnTestSession session, string access, Guid attachmentId)
+    {
+        using var scope = session.Host.Services.CreateScope();
+        using var tenant = access == "platform" ? null : scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(session.TenantId!.Value);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return access == "platform"
+            ? await db.Set<PlatformAssistantAttachment>().Where(row => row.Id == attachmentId).Select(row => row.StorageKey).SingleAsync(Ct)
+            : await db.Set<AssistantAttachment>().Where(row => row.Id == attachmentId).Select(row => row.StorageKey).SingleAsync(Ct);
     }
 
     private static async Task<AssistantAttachmentSummaryResponse> UploadAsync(AssistantTurnTestSession session, Guid conversationId, uint version)

@@ -12,7 +12,7 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 
 | # | Entrega | Qué queda andando | Espera | Migración |
 |---|---|---|---|---|
-| 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero, también en su chat del Asistente. Lo usan Soporte y la separación de bases | nada | sí, chica |
+| 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero, también en su chat del Asistente. Lo usa Soporte | nada | sí, chica |
 | 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?», «¿qué quedó sin aprobar?» y «¿me aprobaron la 82?» | 1 y, para B2, la primera entrega de la base común de IA | no |
 | 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1 | sí |
 | 4 | [N2 A · Recordatorios](etapas/n02-escalamientos/plan.md) | «recordame mañana a las 9» | 3 | sí |
@@ -27,13 +27,13 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 | Etapa | Estaba escrito | Espera de verdad | Por qué |
 |---|---|---|---|
 | **N0** Período | etapa 10 y Módulos | **nada** | es una columna en una tabla que existe. No manda nada ni usa la nube |
-| **N1** Historial | N0 entera y H01 a H07 | N0 | cada novedad se guarda con su período. Mientras no haya producción alcanza con N0 en `main`. H01 ya está hecho; H02 a H09 son para tener dos bases y hoy hay una |
+| **N1** Historial | N0 entera y H01 a H07 | N0 | cada novedad se guarda con su período. Mientras no haya producción alcanza con N0 en `main`. H01 ya está hecho, y mudar organizaciones de base (H02 a H10) está frenado hasta que un cliente lo necesite |
 | **N2 A** Recordatorios | N1 y el catálogo de Módulos | N1 | un recordatorio vencido es una novedad. Lo que [Mensajería](../trabajos-de-fondo/10-mensajeria/plan.md) pide para demoras largas, reponerlas si se pierde la cola, lo resuelve la etapa: un turno por organización, nunca a más de un día, con lo pendiente en su tabla y una reposición al arrancar |
 | **N2 B** Demoras | ídem | N1 | prender un módulo por organización ya existe. El precio y el cobro no hacen falta para usarlo |
-| **N3** Correo | N2 y H07 | N2 B, por el módulo | H07 es el comprobante entre dos bases. Con una, el correo y su registro se guardan juntos. **Prender los resúmenes con gente de verdad espera la cuenta de correo propia:** la de hoy es compartida y tiene 80 por día para los códigos |
+| **N3** Correo | N2 y H07 | N2 B, por el módulo | Con una sola base, el correo y su registro se guardan juntos. **Prender los resúmenes con gente de verdad espera la cuenta de correo propia:** la de hoy es compartida y tiene 80 por día para los códigos |
 | **N4** Plantillas, aprobación y aviso al equipo | N3 | N2 B. Solo la parte de correo, N3 | el aviso puntual sale por la campana. Escribir y aprobar no usa correo |
 | **N5** Comunicados de Plataforma | N4 y mantenimiento de la etapa 10 | N4, y N3 para el correo | usa sus plantillas y su aprobación. Un comunicado lo escribe una persona: no espera el despliegue |
-| **N6** Clientes y campañas | N5 y H09 | N4 y N3 | no usa nada de N5. H09 es compatibilidad entre dos bases |
+| **N6** Clientes y campañas | N5 y H09 | N4 y N3 | no usa nada de N5, y nada se prueba con varias bases |
 | **N7** WhatsApp de la organización | N6, medir consumo en la etapa 10 y los trabajos 11 y 12 | los trabajos 11 y 12, y N2 B. Las campañas, N6. Mandar de verdad, la aprobación de Meta | tocan los mismos envíos. Medir hace falta para habilitar, no para programar |
 | **N8** Varios pasos y empresas | N7 | N4 | amplía las reglas de N2 y usa la aprobación de N4. WhatsApp es un canal más de un paso |
 | **N9** Que un sistema dispare una regla | N8 | N4 | necesita una regla aprobada. Sus lecturas y borradores ya se repartieron |
@@ -100,7 +100,7 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 | Módulos | cómo se declara un módulo para poder venderlo. No frena | entrega 5 |
 | Coordinador | `etapas.mjs`: **N0 es el período de membresía,** así que la fila `MEMBRESIA` sobra; N1 y Soporte S1 esperan N0, y lo demás, lo de la tabla de arriba. `plan-de-desarrollo.md` y los enlaces a lo que se retiró | que el conductor acepte los planes |
 
-**Lo que dejo:** el período a Soporte S1 y a H07; dónde guardar una novedad a Módulos y Soporte. `my_notices`, que la base usa de ejemplo, la escribo yo en B1.
+**Lo que dejo:** el período a Soporte S1; dónde guardar una novedad a Módulos y Soporte. `my_notices`, que la base usa de ejemplo, la escribo yo en B1.
 
 ## Dónde se puede chocar
 
@@ -147,7 +147,7 @@ Eran 118.054 palabras. Una de cada cuatro, en las etapas, estaba repetida palabr
 | `creacion-asistida.md` | [canales](spec-parte-canales.md) y la base común de IA |
 | `entrega-programada.md` | [spec](spec.md#datos) y la regla de [trabajos de fondo](../../rules/trabajos-de-fondo.md) |
 | `revision-integral.md` y `revision-transversal.md` | retiradas: eran fotos del 16 y el 17/12. Sus casos están en cada etapa y sus circuitos, en el Estudio |
-| `verificacion.md` | los casos ya estaban en cada etapa. Los diez del cierre y la prueba de carga, en [N12](etapas/n12-operacion/spec-parte-guardia-e-incidencias.md#los-diez-casos-del-cierre) |
+| `verificacion.md` | los casos ya estaban en cada etapa. Los nueve del cierre y la prueba de carga, en [N12](etapas/n12-operacion/spec-parte-guardia-e-incidencias.md#los-nueve-casos-del-cierre) |
 | `diseno/`, cinco archivos | [diseño](diseno.md) |
 | N0 a N3 | rehechas |
 | N4 a N12 | igual en lo decidido, sin lo repetido y con lo que esperan de verdad |

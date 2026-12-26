@@ -113,7 +113,8 @@ Sigue la [receta de siempre](../../../../features/reportes.md#cómo-sumar-un-dat
 3. mueve plata, cambia un plan o sube un tope que gasta;
 4. cambia lo que ven o reciben los clientes, también a través de algo publicado que lo usa, o sale a muchas personas a la vez;
 5. la tarjeta no puede mostrar todo lo que se guarda, con su nombre: más de ocho datos, más de cinco filas o un documento para revisar;
-6. es de Plataforma, porque pide el segundo factor en la pantalla.
+6. es de Plataforma, porque pide el segundo factor en la pantalla;
+7. en ese turno se leyó texto de alguien de afuera: corrió una lectura con `ExternalText` o el mensaje traía un archivo. No lo mira cada fuente: lo decide el motor al preparar la propuesta, y queda sellado.
 
 **`Chat`, un botón en la misma conversación,** solo si no pasa ninguna.
 

@@ -8,13 +8,13 @@
 2. Definir permisos y contribuciones de límites. Incluir tipo, unidades, máximo, mínimo y valor inicial. La configuración de una organización siempre queda dentro del techo efectivo. Una reserva de consumo usa una operación durable que soporta dos réplicas.
 3. Inventariar qué se exporta, qué se borra, qué se anonimiza y qué se conserva como evidencia. Declarar dependencias con otros módulos, vínculos de archivos, referencias compartidas y orden de retiro. Separar datos exclusivos de Personal.
 4. Declarar acciones humanas, propuesta del Asistente, lecturas y exclusiones del dataset y de MCP. Registrar hechos con propietario, identidad, revisión, finalidad, vigencia, destinatario y señal de cancelación. Conservar el servicio esencial al retirar complementos.
-5. Probar acceso por origen y por permiso, apagado por emergencia, reactivación, migración de base, restitución de una copia y retirada física. Habilitar la oferta solo cuando se conozcan las consecuencias sobre contratos vivos, pendientes y archivos.
+5. Probar acceso por origen y por permiso, apagado por emergencia, reactivación, restitución de una copia y retirada física. Habilitar la oferta solo cuando se conozcan las consecuencias sobre contratos vivos, pendientes y archivos.
 
 ## Qué se conserva y dónde
 
 La base central conserva catálogo, pedidos, pruebas, vínculos con el proveedor, cuotas, límites y derechos. La operativa de la organización conserva archivos vinculados, datos del módulo y avance por lote. Cada operación resuelve su destino y versión tras autorizar. Se confirma en una única base. El trabajo entre bases se acepta por identificador y el resultado vuelve por acuse. Es el criterio de [almacenamiento híbrido](../decisions/0081-almacenamiento-hibrido.md).
 
-Ejemplo de traslado durante una exportación. La solicitud queda admitida una vez. Antes de construir el archivo se vuelve a resolver la ubicación de la organización. Una réplica que quedó con la asignación anterior pierde la autorización de escribir. La nueva continúa con el mismo identificador y verifica otra vez el permiso al descargar. Si la organización vecina está en otra base puede seguir trabajando.
+Mudar una organización de una base a otra está frenado hasta que un cliente lo necesite. Cada tabla nueva lleva su fila en el [inventario](../plans/almacenamiento/10-almacenamiento-hibrido/inventario.md), y nada se prueba con varias bases.
 
 ## Garantías de entrega y recuperación
 
@@ -57,7 +57,7 @@ El relevo de `AccountNotice` identifica la versión propietaria por efecto. Prob
 | MS-07 | B2, B5, B6, B10, F6 | Cortesía, prueba, pedido y pago conservan sus dueños ante escrituras simultáneas. |
 | MS-08 | B3, B4, B5, F2, F4 | Retirar la oferta no impide gestionar obligaciones existentes. |
 | MS-09 | K1, B11, F10 | Caducidad de topes sin escritura y conservación de permisos ocultos sin ampliar delegación. |
-| MS-10 | B2, B3, B4, B21, B22 | Traslado y reversión sin mezcla de bases ni escritura con versión vencida. |
+| MS-10 | — | No se prueba: mudar una organización de base está frenado. |
 | MS-11 | B21, B22, F16 | ZIP protegido por solicitante y primer lote de purga excluyente frente a reactivación. |
 | MS-12 | B10, B19, B22 | Cero sondeo en reposo, pérdida de broker y recuperación por efecto con dos réplicas. |
 | MS-13 | B7, B12, B20 | Ocho hechos con propietario único y todos los destinos autorizados. |

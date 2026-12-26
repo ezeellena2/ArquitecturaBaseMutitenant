@@ -47,7 +47,7 @@ El build, las cinco pruebas nuevas y las de invitaciones, usuarios, baja de cuen
 ## Relación con otras etapas
 
 - **Usa:** nada pendiente. No espera la etapa 10, Módulos ni la base común de IA.
-- **Deja:** el período a [N1](../n01-bandeja/plan.md), a Soporte S1 y a H07.
+- **Deja:** el período a [N1](../n01-bandeja/plan.md) y a Soporte S1.
 
 ## Cambios al contrato
 

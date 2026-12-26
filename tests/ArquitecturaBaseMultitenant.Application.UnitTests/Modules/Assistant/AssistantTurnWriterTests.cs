@@ -366,7 +366,7 @@ public sealed class AssistantTurnWriterTests
         public Task<AssistantDurableOperationRow?> GetByIdAsync(Guid owner, Access access, Guid id, CancellationToken ct) => Task.FromResult<AssistantDurableOperationRow?>(id == bindingId ? _row : null);
         public Entity Add(Guid owner, Access access, IdempotentRequest request, Guid conversation, IdempotentReference reference, string snapshot, string? quickKey, DateTime now, Guid[]? subjectUserIds = null) => throw new NotSupportedException();
         public Task RemoveContentAsync(Guid owner, Access access, Guid conversation, CancellationToken ct) => Task.CompletedTask;
-        public Task StageFileCleanupAsync(Guid owner, Access access, Guid conversation, DateTime now, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> StageFileCleanupAsync(Guid owner, Access access, Guid conversation, DateTime now, CancellationToken ct) => Task.FromResult(false);
     }
 
     private sealed class StubActor(Guid owner, Access access, Guid tenantId, TenantKind kind) : ICurrentUser, ITenantContext

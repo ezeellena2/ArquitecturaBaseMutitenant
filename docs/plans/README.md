@@ -61,14 +61,14 @@ Esta carpeta está fuera de `realinear-docs` (`docs/plans/**`); la controla `ali
 
 ## Las etapas
 
-Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las etapas E12–E25 están programadas y sus specs se retiraron. La prueba integral conserva los pendientes de E12 y de los arreglos de la revisión externa (313). Lo vigente está en:
+Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las etapas E12–E26 están programadas y sus specs se retiraron. La prueba integral conserva los pendientes de E12 y de los arreglos de la revisión externa (313). Lo vigente está en:
 - [Formularios](../features/formularios.md), por etapa;
 - [WhatsApp](../features/whatsapp.md), con [lo que exige Meta en un Flow](../features/whatsapp.md#lo-que-exige-meta-en-un-flow);
 - [Asistente](../features/asistente.md), con [cómo responde](../features/asistente.md#cómo-responde);
 - la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md), con las decisiones técnicas `C1`–`C14` y `T1`–`T27` que cita el código;
 - el [backlog](../backlog.md), con lo que espera a la prueba integral y a Meta real.
 
-[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y revisada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta la verificación de la etapa. La 191 queda en listas dependientes para los casos de ARCA de la 253. [Módulos y suscripciones](modulos-y-suscripciones/spec.md) no espera la E10: va en cinco entregas y la primera es ver y pedir, sin cobrar.
+[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) se verificó el 26/12 y lo que hace hoy está en [Carpetas](../features/formularios-carpetas.md). La 191 queda en listas dependientes para los casos de ARCA de la 253. [Módulos y suscripciones](modulos-y-suscripciones/spec.md) no espera la E10: va en cinco entregas y la primera es ver y pedir, sin cobrar.
 
 **En la columna «Tableros»** de una spec abierta, cada estado va con su etiqueta, y `alinear-etapas` la compara con el lienzo:
 - **Aprobados:** listos y al día.

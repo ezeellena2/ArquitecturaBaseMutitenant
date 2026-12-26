@@ -19,7 +19,7 @@ internal sealed class FormFolderConfiguration : IEntityTypeConfiguration<FormFol
         {
             table.HasCheckConstraint("CK_FormFolders_IsRoot", "\"IsRoot\" = (\"ParentFolderId\" IS NULL)");
             table.HasCheckConstraint("CK_FormFolders_ParentIsRoot",
-                "(\"ParentFolderId\" IS NULL AND \"ParentIsRoot\" IS NULL) OR (\"ParentFolderId\" IS NOT NULL AND \"ParentIsRoot\" = true)");
+                "(\"ParentFolderId\" IS NULL AND \"ParentIsRoot\" IS NULL) OR (\"ParentFolderId\" IS NOT NULL AND \"ParentIsRoot\" IS TRUE)");
             table.HasCheckConstraint("CK_FormFolders_NoSelfParent", "\"ParentFolderId\" IS DISTINCT FROM \"Id\"");
         });
         builder.HasKey(folder => new { folder.TenantId, folder.Id });

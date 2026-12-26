@@ -50,7 +50,7 @@ Solo ves tus conversaciones, las de ese perfil: las que tuviste como persona no 
 
 ## Qué cambia
 
-Una conversación guardada se conserva hasta que la borres. Una que no guardaste se borra sola: el panel lo avisa con «Se borran solas a los N días sin actividad. Las guardadas no vencen.» Leerla no cuenta como actividad; escribirle, sí.
+Una conversación guardada se conserva hasta que la borres. Una que no guardaste se borra sola: el panel lo avisa con «Se borran solas a los N días sin actividad. Las guardadas no vencen.» Leerla no cuenta como actividad; escribirle, sí. Dejar de guardarla tampoco: si hace más de N días que no le escribís, sale de la lista al dejar de guardarla y se borra dentro de las 24 horas.
 
 ## Comportamientos no obvios
 
@@ -77,6 +77,8 @@ Una conversación guardada se conserva hasta que la borres. Una que no guardaste
 ## Para probar
 
 Con una cuenta sin conversaciones guardadas, abrí **Conversaciones**. Solo tiene que figurar **Recientes**. Guardá una y comprobá que aparezca **Guardadas** arriba. Dejá de guardarla: el título **Guardadas** tiene que desaparecer.
+
+En un entorno de prueba, con una conversación sin guardar en la que nadie escribe desde hace más días que el plazo del panel, abrí **Conversaciones**: no tiene que figurar. Repetilo con una guardada igual de vieja: tiene que seguir en **Guardadas** y, al dejar de guardarla, sale de la lista.
 
 Abrí **Conversaciones** en la computadora y en el celular. Compará la fecha y la hora de una charla guardada con las de una reciente. Abrí el menú de la segunda y cerralo sin elegir una acción. Comprobá que siga seleccionada la conversación que estabas leyendo.
 

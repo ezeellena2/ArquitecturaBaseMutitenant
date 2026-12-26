@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -10,10 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
+/// <summary>Busca lo que venció y lo que se soltó en la organización del alcance o, sin organización, en Plataforma.</summary>
 internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITenantContext tenant) : IAssistantRetentionRepository
 {
-    public async Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct) => await db.Tenants.AsNoTracking().OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(ct);
-
     public async Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct) =>
         await db.Database.SqlQuery<Guid>(
             $"""SELECT id AS "Value" FROM tenant.list_assistant_tenants_with_due_retention({cutoffUtc}, {unboundBeforeUtc}) AS id""")
@@ -32,27 +30,14 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
             .Select(row => new AssistantConversationRetentionRow(row.Id, row.OwnerUserId, Access.Platform)).ToArrayAsync(ct);
     }
 
-    public async Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(RetentionCursor? after, CancellationToken ct)
-    {
-        if (tenant.TenantId is { } tenantId)
-        {
-            var files = after is null ? db.Set<AssistantFileCleanup>().AsNoTracking()
-                : db.Set<AssistantFileCleanup>().FromSqlInterpolated($"""
-                    SELECT * FROM tenant."AssistantFileCleanups"
-                    WHERE "TenantId" = {tenantId} AND ("CreatedAtUtc", "Id") > ({after.AtUtc}, {after.Id})
-                    """).AsNoTracking();
-            return await files.Where(row => row.TenantId == tenantId).OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id)
-                .Take(100).Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey, row.CreatedAtUtc)).ToArrayAsync(ct);
-        }
+    public async Task<IReadOnlyList<AssistantFileCleanupRow>> SampleCleanupAsync(int limit, CancellationToken ct) => tenant.TenantId is { } tenantId
+        ? await db.Set<AssistantFileCleanup>().AsNoTracking().Where(row => row.TenantId == tenantId).OrderBy(_ => EF.Functions.Random()).Take(limit)
+            .Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey)).ToArrayAsync(ct)
+        : await db.Set<PlatformAssistantFileCleanup>().AsNoTracking().OrderBy(_ => EF.Functions.Random()).Take(limit)
+            .Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey)).ToArrayAsync(ct);
 
-        var platform = after is null ? db.Set<PlatformAssistantFileCleanup>().AsNoTracking()
-            : db.Set<PlatformAssistantFileCleanup>().FromSqlInterpolated($"""
-                SELECT * FROM platform."PlatformAssistantFileCleanups"
-                WHERE ("CreatedAtUtc", "Id") > ({after.AtUtc}, {after.Id})
-                """).AsNoTracking();
-        return await platform.OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id)
-            .Take(100).Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey, row.CreatedAtUtc)).ToArrayAsync(ct);
-    }
+    public Task<bool> HasCleanupAsync(CancellationToken ct) => tenant.TenantId is { } tenantId
+        ? db.Set<AssistantFileCleanup>().AnyAsync(row => row.TenantId == tenantId, ct) : db.Set<PlatformAssistantFileCleanup>().AnyAsync(ct);
 
     public async Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
         CancellationToken ct)
@@ -75,32 +60,29 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
             .Select(row => new AssistantUnboundAttachmentRetentionRow(row.Id, row.ConversationId, row.OwnerUserId, Access.Platform)).ToArrayAsync(ct);
     }
 
-    public async Task RemoveCleanupAsync(Guid id, CancellationToken ct)
+    public async Task RemoveCleanupAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         db.RequireTransaction();
+        Guid[] deleted = [.. ids];
+        // Dos avisos del mismo alcance pueden coincidir: el segundo espera al primero, no encuentra las filas y sigue.
         if (tenant.TenantId is { } tenantId)
         {
-            var row = await db.Set<AssistantFileCleanup>().SingleOrDefaultAsync(value => value.Id == id && value.TenantId == tenantId, ct);
-            if (row is not null) db.Remove(row);
+            db.RemoveRange(await db.Set<AssistantFileCleanup>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."AssistantFileCleanups" WHERE "TenantId" = {tenantId} AND "Id" = ANY({deleted}) ORDER BY "Id" FOR UPDATE
+                """).ToArrayAsync(ct));
         }
         else
         {
-            var row = await db.Set<PlatformAssistantFileCleanup>().SingleOrDefaultAsync(value => value.Id == id, ct);
-            if (row is not null) db.Remove(row);
+            db.RemoveRange(await db.Set<PlatformAssistantFileCleanup>().FromSqlInterpolated($"""
+                SELECT * FROM platform."PlatformAssistantFileCleanups" WHERE "Id" = ANY({deleted}) ORDER BY "Id" FOR UPDATE
+                """).ToArrayAsync(ct));
         }
     }
 
     public async Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(storageKeys);
-        if (storageKeys.Count == 0) return [];
-        string[] keys = storageKeys as string[] ?? [.. storageKeys];
-        return tenant.TenantId is { } tenantId
-            ? await db.Set<AssistantAttachment>().AsNoTracking()
-                .Where(row => row.TenantId == tenantId && keys.Contains(row.StorageKey))
-                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct)
-            : await db.Set<PlatformAssistantAttachment>().AsNoTracking()
-                .Where(row => keys.Contains(row.StorageKey))
-                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct);
+        string[] keys = [.. storageKeys];
+        return keys.Length == 0 ? [] : await db.Database.SqlQuery<string>(
+            $"""SELECT key AS "Value" FROM tenant.list_referenced_assistant_files({keys}) AS key""").ToArrayAsync(ct);
     }
 }

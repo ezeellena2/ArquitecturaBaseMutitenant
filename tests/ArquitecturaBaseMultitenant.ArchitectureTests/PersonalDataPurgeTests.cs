@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed class PersonalDataPurgeTests
 {
     private const string IdentityRetention = "IdentityRetentionJob";
-    private const string AccountDeletion = "AccountDeletionJob";
+    private const string AccountDeletion = "AccountDeletionRunner";
 
     private static readonly string[] PersonalColumns =
     [

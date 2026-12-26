@@ -147,7 +147,7 @@ El editor ofrece variables del origen como nombre visible del recurso, fecha y e
 |---|---|---|
 | Activa | Responsables habilitados y canal institucional verificado según el tema | Servicio según destinatarios configurados. Comercial solo con autorización específica. |
 | Suspendida | Solo temas clasificados como esenciales y destinos expresamente habilitados para esa situación. Sin reactivar sesiones. | Se omite y se conserva el motivo de cobertura. |
-| En traslado técnico | Mantener la intención dentro de su vigencia y esperar al destino habilitado. | No ejecutar durante el cierre del destino. Revalidar al volver. |
+| En mantenimiento | Mantener la intención dentro de su vigencia y esperar. | No ejecutar mientras dure. Revalidar al volver. |
 | Cerrada | No realizar nuevas entregas de este circuito. | Sin envío. |
 
 No hay un botón de operador para saltar una suspensión ni una derivación automática a todas las personas dueñas. Si falta un destino habilitado se informa la falta de cobertura. Un incidente que cambia de severidad se actualiza con una revisión vinculada. La acción «Acusar recibo» registra una aceptación institucional y no modifica permisos ni resuelve una tarea de negocio.

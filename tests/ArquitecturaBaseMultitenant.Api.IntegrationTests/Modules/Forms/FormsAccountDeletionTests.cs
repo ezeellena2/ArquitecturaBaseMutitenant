@@ -17,7 +17,6 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.TestHost;
@@ -341,7 +340,7 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         }
 
         // La baja entera: la cuenta nunca fue miembro de esta organización, que aparece por la ubicación que dejó al responder.
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
 
         await using var verify = factory.Services.CreateAsyncScope();
         var verification = verify.ServiceProvider;
@@ -436,10 +435,9 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
         await using (var claim = factory.Services.CreateAsyncScope())
         {
             var deletions = claim.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>();
-            var claimed = await deletions.ClaimNextAsync(Ct);
+            var claimed = await deletions.ClaimAsync(leaving.UserId, Ct);
             Assert.True(claimed.IsSuccess);
             Assert.NotNull(claimed.Value);
-            Assert.Equal(leaving.UserId, claimed.Value.UserId);
             var planned = await deletions.PlanAsync(claimed.Value, Ct);
             Assert.True(planned.IsSuccess);
             work = planned.Value;
@@ -523,6 +521,54 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
             Assert.Equal(expectedMemberId, choice.GetProperty("id").GetGuid());
             Assert.Equal(expectedLabel, choice.GetProperty("label").GetString());
             Assert.Equal(expectedDescription, choice.GetProperty("detail").GetString());
+        }
+    }
+
+    /// <summary>
+    /// Quien respondió formularios durante años tiene miles de respuestas: su baja las desvincula con las mismas consultas que si tuviera una.
+    /// Volver a leerlas de a una no entraría en el plazo del aviso, y la cuenta no se borraría nunca.
+    /// </summary>
+    [Fact]
+    public async Task The_responses_of_a_member_never_multiply_the_queries_of_their_deletion()
+    {
+        await using var stage = await FormQueryCountStage.OpenAsync(factory, "Baja con muchas respuestas");
+        var sql = new QueryCounter();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sql))));
+        var members = await stage.MembersAsync(2, "Responde", Ct);
+        FormQueryForm? form = null;
+        await stage.SaveAsync((db, _, _) =>
+        {
+            form = FormQueryCountStage.Publish(db, "Parte diario", "PDQ", stage.OwnerId, FormQueryCountStage.TextQuestion());
+            FormQueryCountStage.AddRecord(db, form, members[0].UserId, minute: 0);
+            for (var minute = 1; minute <= 20; minute++) FormQueryCountStage.AddRecord(db, form, members[1].UserId, minute);
+            return Task.CompletedTask;
+        }, Ct);
+
+        Assert.Equal(await DeleteAsync(members[0].UserId), await DeleteAsync(members[1].UserId));
+
+        await stage.SaveAsync(async (db, _, ct) =>
+        {
+            var respondents = await db.Set<FormRecord>().Where(row => row.DefinitionId == form!.Id).Select(row => row.RespondentUserId).ToArrayAsync(ct);
+            Assert.Equal(Enumerable.Repeat<Guid?>(null, 21), respondents);
+        }, Ct);
+
+        async Task<int> DeleteAsync(Guid userId)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(stage.TenantId, TenantKind.Business);
+            var commands = 0;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                sql.Target = services.GetRequiredService<ApplicationDbContext>();
+                sql.Reset();
+                await GetFormsParticipant(services).ExecuteAsync(new AccountDeletionContext(userId, FormQueryCountStage.StartUtc, stage.TenantId,
+                    TenantKind.Business), ct);
+                commands = sql.Commands;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+            return commands;
         }
     }
 

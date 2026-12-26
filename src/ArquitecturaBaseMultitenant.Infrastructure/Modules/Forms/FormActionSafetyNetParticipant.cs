@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 /// estado desde hace más de <see cref="MinimumReadyAge"/> (también las que no esperan turno: las de antes de la migración y las
 /// que la versión anterior despertó solo con su sobre) y las que tienen una acción vencida hace más de ese plazo (una consulta
 /// en duda incluida), entra con <see cref="TenantJobRunner"/> solo a esas y les despierta lo dormido y encola un turno, solo si
-/// no tienen uno vigente: con la cola atrasada, la organización que ya tiene su turno en espera no suma otro.
+/// no tienen uno vigente: con la cola atrasada, la organización que ya tiene su turno en espera no suma otro. Una falla no frena a las
+/// demás, y al final se propaga: si fue la base, hay que repetir la vuelta.
 /// </summary>
 internal sealed partial class FormActionSafetyNetParticipant(
     IServiceScopeFactory scopes,
@@ -36,7 +37,16 @@ internal sealed partial class FormActionSafetyNetParticipant(
         if (kinds.Length == 0) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var cutoffUtc = startedAtUtc ?? nowUtc - MinimumReadyAge;
-        await StartupRecovery.RunAsync(scopes, BatchSize, ReadAsync, ResumeAsync, cancellationToken);
+        var organizationIds = new List<Guid>();
+        await StartupRecovery.RunAsync(scopes, BatchSize, ReadAsync, (_, page, _) =>
+        {
+            organizationIds.AddRange(page);
+            return Task.FromResult(Result.Success());
+        }, cancellationToken);
+        // Cada carril ya deja su falla en el registro, con su organización.
+        if (!await CleanupDrain.RunAllAsync(clock, [.. organizationIds.Select(id => tenants.Lane(id, ResumeAsync, rethrow: true))], _ => { },
+                cancellationToken))
+            CleanupDrain.LogUnfinished(logger, nameof(FormActionSafetyNetParticipant));
 
         async Task<IReadOnlyList<RecoveryPosition>> ReadAsync(IServiceProvider services, RecoveryPosition? position, CancellationToken ct)
         {
@@ -49,17 +59,14 @@ internal sealed partial class FormActionSafetyNetParticipant(
                 .Select(id => new RecoveryPosition(id, cutoffUtc, WaitingForCapacity: false)).ToArray();
         }
 
-        async Task<Result> ResumeAsync(IServiceProvider _, Guid[] tenantIds, CancellationToken token)
+        async Task<bool> ResumeAsync(IServiceProvider services, CancellationToken ct)
         {
-            await tenants.RunAsync(tenantIds, async (services, ct) =>
-            {
-                var tenantId = services.GetRequiredService<ITenantContext>().RequiredTenantId;
-                // La misma continuación de la reactivación, pero sin volver a encolar las publicaciones.
-                var page = new ResumeFormActivation(tenantId, cutoffUtc, null, Guid.Empty, Guid.Empty);
-                var result = await services.GetRequiredService<IQueuedMessageConsumer<ResumeFormActivation>>().ConsumeAsync(page, ct);
-                if (result.IsFailure) LogRescueFailed(logger, result.Error.Code);
-            }, token);
-            return Result.Success();
+            var tenantId = services.GetRequiredService<ITenantContext>().RequiredTenantId;
+            // La misma continuación de la reactivación, pero sin volver a encolar las publicaciones.
+            var page = new ResumeFormActivation(tenantId, cutoffUtc, null, Guid.Empty, Guid.Empty);
+            var result = await services.GetRequiredService<IQueuedMessageConsumer<ResumeFormActivation>>().ConsumeAsync(page, ct);
+            if (result.IsFailure) LogRescueFailed(logger, result.Error.Code);
+            return false;
         }
     }
 

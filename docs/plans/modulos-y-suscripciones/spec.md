@@ -95,7 +95,7 @@ La 1 no se rehace con las que siguen. El derecho ya admite una fila por vía. La
 
 | Se decía que esperaba | Queda | Por qué |
 |---|---|---|
-| H07 y las bases separadas | No espera | Oferta, pedido, derecho y decisión viven en la central, juntos en un guardado. No cruzan ni con dos bases |
+| Mudar organizaciones de base (H02 a H10) | No espera: está frenado | Todo vive en la central, en un guardado. Alcanza con la fila de cada tabla en el inventario |
 | H01 | Hecha | [Inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md), con 192 tablas ubicadas |
 | E10 y RabbitMQ en la nube | No espera | La entrega 1 no suma mensajes. Las diez familias ya andan en local |
 | Trabajo 11 | Ya está en `main` | Cambió los mismos dos archivos: `PlatformFeatureWriter.cs` e `IModuleActivationObserver.cs` |

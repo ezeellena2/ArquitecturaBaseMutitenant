@@ -906,6 +906,8 @@
   <data name="Authoring.PermissionCatalog" xml:space="preserve"><value>No tenés permiso para armar catálogos.</value></data>
   <data name="Authoring.ExistingForm" xml:space="preserve"><value>Ese formulario ya existe.</value></data>
   <data name="Authoring.ExistingCatalog" xml:space="preserve"><value>Ese catálogo ya existe.</value></data>
+  <data name="Assistant.AppOnlyForm" xml:space="preserve"><value>El formulario «{0}» ya existe y se completa desde la app.</value></data>
+  <data name="Assistant.AppOnlyFormLink" xml:space="preserve"><value>El formulario «{0}» ya existe y se completa desde la app:&#10;{1}</value></data>
   <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>Ese formulario ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
   <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>Ese catálogo ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
   <data name="Document.ChooseRecognition" xml:space="preserve"><value>¿Qué es este documento?</value></data>

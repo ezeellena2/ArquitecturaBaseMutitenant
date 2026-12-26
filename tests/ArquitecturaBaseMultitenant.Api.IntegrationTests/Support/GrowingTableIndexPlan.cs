@@ -31,9 +31,8 @@ internal static partial class GrowingTableIndexPlan
         ["GET /api/organization/assistant/conversations"] = ["tenant.\"AssistantConversations\""],
         // KAN-845: filtra FormRecords por State = 'PendingApproval' sin índice por estado; se retira con el índice parcial pendiente.
         ["GET /api/organization/forms/pending"] = ["tenant.\"FormRecords\""],
-        // KAN-845 / KAN-852: PlatformAssistantConversations solo tiene PK (Id) sin índice por OwnerUserId y barre también
-        // PlatformAssistantMessages en el lote de 100 filas; se retira al indexar por OwnerUserId y acotar la lectura de mensajes.
-        ["GET /api/platform/assistant/conversations"] = ["platform.\"PlatformAssistantConversations\"", "platform.\"PlatformAssistantMessages\""],
+        // KAN-845 / KAN-852: PlatformAssistantConversations solo tiene PK (Id) sin índice por OwnerUserId; se retira al indexarlo.
+        ["GET /api/platform/assistant/conversations"] = ["platform.\"PlatformAssistantConversations\""],
         // KAN-845 / KAN-852: ListTakenCountsAsync agrupa PlatformWhatsAppChats por AssigneeUserId IS NOT NULL y solo existe el
         // índice parcial opuesto (AssigneeUserId IS NULL); se retira al indexar AssigneeUserId WHERE AssigneeUserId IS NOT NULL.
         ["GET /api/platform/whatsapp/conversations/{id}/transfer-options/people"] = ["platform.\"PlatformWhatsAppChats\""],

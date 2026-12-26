@@ -13,7 +13,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -233,7 +232,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
-        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
+        await DueDeletions.RunAsync(factory.Services, Ct);
         await using var check = factory.Services.CreateAsyncScope();
         using var tenant = check.ServiceProvider.GetRequiredService<ITenantScope>().Enter(issued.TenantId);
         var row = await check.ServiceProvider.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Id, Ct);

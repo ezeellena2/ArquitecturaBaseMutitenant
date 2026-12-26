@@ -259,7 +259,7 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 
 | Marca | Qué confirmar | Qué asume esta spec |
 |---|---|---|
-| Punto 7 | Qué trabajos quedaron, con qué horario y cuáles se partieron | Quedan 14 por reloj. Salieron el 2, el 4, el 11 y el 12. Al 26/12/2026 salió el 11 y quedan 17 |
+| Punto 7 | Qué trabajos quedaron, con qué horario y cuáles se partieron | Quedan 14 por reloj. Salieron el 2, el 4, el 11 y el 12. Al 26/12/2026 falta que salga el 12 y quedan 15 |
 | Archivos | Si un borrado agotado queda en `failed` y si otra tarea lo vuelve a pedir | El 9 ya no los rescata cada hora |
 | Descubrimientos | Si se retiran las políticas para contar en todas las organizaciones | Las dos funciones crean la suya |
 | Base de IA | Que su E1 esté en `main` | Si no está, la pantalla sale igual |

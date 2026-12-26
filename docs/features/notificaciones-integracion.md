@@ -166,7 +166,7 @@ La selección de destinatarios sigue siendo local. Un dato externo no puede orde
 
 - [ ] Registrar propietario, versión, disponibilidad, acción de regreso y política de empresa.
 - [ ] Confirmar en la misma operación el cambio y la intención local. Publicar solo referencias que el lector anterior pueda tolerar.
-- [ ] Registrar pruebas de duplicado, vuelta de membresía, baja y destino trasladado.
+- [ ] Registrar pruebas de duplicado, vuelta de membresía y baja.
 - [ ] Declarar consulta, propuesta, writer permitido o excepción humana específica. Probar rechazo al revocar acceso.
 - [ ] Verificar retiro del módulo y que otro origen siga operando. Actualizar ficha funcional y ejemplo del manual una vez implementado.
 

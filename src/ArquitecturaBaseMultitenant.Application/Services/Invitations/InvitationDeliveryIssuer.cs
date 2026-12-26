@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -14,10 +15,13 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
-/// <summary>Usa datos actuales y cultura/zona explícitas para encolar el canal disponible.</summary>
+/// <summary>
+/// Encola lo que deja una invitación: su mensaje por el canal disponible, con datos actuales y cultura y zona explícitas, y el aviso de su
+/// vencimiento.
+/// </summary>
 internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> channels, IUserRepository users,
     ILoginMethodReader methods, IPublicOrigin origin, IInvitationReader invitations, ILoginMethodRepository methodLocks,
-    InvitationIdentityDefaultsResolver defaults)
+    InvitationIdentityDefaultsResolver defaults, IMessageQueue queue)
 {
     internal async ValueTask<bool> IsAvailableAsync(string key, CancellationToken ct)
     {
@@ -44,6 +48,13 @@ internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> c
             return InvitationErrors.ChannelUnavailable;
         var phone = SelectPhone(await methods.ListByUserIdAsync(id, ct));
         return phone is null ? InvitationErrors.ChannelUnavailable : InvitationDeliveryDestination.ForPhone(phone);
+    }
+
+    /// <summary>Vence por fecha, sin que nadie haga nada: si llega a esa hora sin aceptarse, este aviso la deja en la auditoría.</summary>
+    internal Task ScheduleExpiryAsync(Guid tenantId, DateTime expiresAtUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        var expiry = CheckInvitationExpiries.For(tenantId, expiresAtUtc);
+        return queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, ct);
     }
 
     internal static PhoneNumber? SelectPhone(IReadOnlyList<Application.Models.Identity.LoginMethodRow> candidates)

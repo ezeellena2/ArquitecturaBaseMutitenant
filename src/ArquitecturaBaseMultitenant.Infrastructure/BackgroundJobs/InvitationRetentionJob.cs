@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
@@ -41,6 +40,12 @@ internal sealed partial class InvitationRetentionJob(
             tenantIds = discovered.Value;
         }
 
+        await PurgeAsync(tenantIds, ct);
+    }
+
+    /// <summary>Las de esas organizaciones, un lote de cada una por vuelta, hasta recorrerlas todas o gastar el presupuesto.</summary>
+    internal async Task PurgeAsync(IReadOnlyList<Guid> tenantIds, CancellationToken ct)
+    {
         TimeProvider clock;
         await using (var clockScope = scopes.CreateAsyncScope())
             clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
@@ -49,15 +54,6 @@ internal sealed partial class InvitationRetentionJob(
             runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token)))], ct))
             CleanupDrain.LogUnfinished(logger, Id);
         foreach (var sweep in sweeps) LogRemoved(sweep);
-    }
-
-    /// <summary>Las de la organización del scope, lote por lote hasta recorrerlas todas o gastar el presupuesto.</summary>
-    internal async Task PurgeOrganizationAsync(IServiceProvider services, CancellationToken ct)
-    {
-        var sweep = new Sweep();
-        await CleanupDrain.RunAsync(services.GetRequiredService<TimeProvider>(), [token => PurgeBatchAsync(services, sweep, token)], ct,
-            exception => ExceptionLog.Write(logger, nameof(InvitationRetentionJob), exception));
-        LogRemoved(sweep);
     }
 
     /// <summary>

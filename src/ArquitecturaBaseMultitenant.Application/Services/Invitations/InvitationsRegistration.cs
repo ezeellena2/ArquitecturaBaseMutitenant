@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Invitations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
@@ -29,6 +31,8 @@ internal static class InvitationsRegistration
         services.AddScoped<InvitationExpiryWriter>();
         services.AddScoped<ExpiredInvitationRemover>();
         services.AddScoped<IInvitationExpiryService, InvitationExpiryService>();
+        services.AddScoped<IQueuedMessageConsumer<CheckInvitationExpiries>>(provider => provider.GetRequiredService<IInvitationExpiryService>());
+        services.AddSingleton<IQueuedMessageContributor, InvitationQueuedMessageContributor>();
         services.AddScoped<IInvitationRetentionService, InvitationRetentionService>();
         return services;
     }

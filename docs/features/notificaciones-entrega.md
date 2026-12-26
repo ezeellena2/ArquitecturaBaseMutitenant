@@ -1,6 +1,6 @@
 # Entrega, escala y recuperación
 
-Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue es el diseño de la entrega para [N2 a N12](../plans/notificaciones/plan.md): no está programado. Con la base única de hoy no espera la etapa 10. Lo que habla de dos bases o de un traslado vale cuando existan.
+Para investigar la aplicación actual, consultá [trabajos de fondo](../architecture/trabajos-de-fondo.md), [transporte RabbitMQ](../decisions/0083-transporte-rabbitmq.md), [Hangfire](../architecture/hangfire.md) y [limpieza y retención](../architecture/limpiezas-y-retencion.md). Lo que sigue es el diseño de la entrega para [N2 a N12](../plans/notificaciones/plan.md): no está programado. Con la base única de hoy no espera la etapa 10. Mudar organizaciones de una base a otra está frenado hasta que un cliente lo necesite: lo que habla de dos bases o de un traslado no se programa ni se prueba.
 
 ## Tres registros distintos
 
@@ -243,4 +243,4 @@ La certificación vale para un perfil y entorno concretos. Una prueba local no h
 
 ## Lo verifica
 
-`LiveNoticesMultiCopyTests` comprueba los avisos en vivo. `ConnectionBudgetTests` y `QueuedMessageFairnessArchitectureTests` controlan restricciones de infraestructura. Las nuevas pruebas de entrega, corte y traslado están especificadas en los planes de N0–N12.
+`LiveNoticesMultiCopyTests` comprueba los avisos en vivo. `ConnectionBudgetTests` y `QueuedMessageFairnessArchitectureTests` controlan restricciones de infraestructura. Las nuevas pruebas de entrega y de corte están especificadas en los planes de N0–N12.
