@@ -6,6 +6,7 @@ ordenArea: 1
 orden: 0
 icon: "compass"
 iconoArea: "key-round"
+keywords: ["contraseña", "olvidé la contraseña", "no puedo entrar", "código que no pedí", "alguien entró a mi cuenta", "me hackearon"]
 ---
 
 Con **una sola cuenta** usás el servicio de dos maneras que no se mezclan: **como persona**, en tu espacio personal, y **como empresa**, en cada organización a la que pertenecés. No hay contraseñas: entrás con un código que te llega por correo o por WhatsApp, o con tu cuenta de Google.
@@ -71,14 +72,26 @@ flowchart TD
   <Card title="Borrar tu cuenta" icon="trash-2" color="#7C3AED" href="/manual/identidad/borrar-tu-cuenta">Con 30 días para arrepentirte.</Card>
 </Columns>
 
-## Para probar
-
-Cada guía incluye un caso con su resultado esperado. Para revisar el circuito completo, seguí [los recorridos de QA](/manual/pruebas/index). Si ya ingresaste como empresa y buscás el alta de miembros o los permisos, seguí con [Organización y empresas](/manual/organizacion/index).
-
 ## Si algo no sale
 
-- **No podés entrar** porque perdiste el correo o el número: [Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta).
+- **No te llega el código:** [qué revisar](/manual/identidad/entrar#si-el-código-no-llega).
+- **Cambiaste o perdiste el correo o el número:** [Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta). No crees otra: la tuya se conserva.
+- **Te llegó un código o un aviso que no pediste:** [qué pasó y qué hacer](#si-te-llegó-algo-que-no-pediste).
 - **Querés irte** del servicio: [Borrar tu cuenta](/manual/identidad/borrar-tu-cuenta). Tenés 30 días para arrepentirte.
+
+## Si te llegó algo que no pediste
+
+Sin el código nadie entra a tu cuenta. No se lo pases a nadie, tampoco a quien diga que es de soporte.
+
+| Te llegó… | Qué pasó | Qué hacer |
+|---|---|---|
+| «… es tu código de acceso a …» | Alguien escribió tu correo o tu número, quizás por error. | Nada: ignoralo. |
+| «Alguien pidió recuperar tu cuenta» | Alguien dijo que perdió el acceso y dejó otro contacto. Una persona de la plataforma lo revisa antes de cambiar algo. | Si no fuiste vos, escribí enseguida a la dirección que figura en ese aviso. |
+| Que agregaste, quitaste o cambiaste una forma de entrar | Alguien lo hizo desde tu cuenta abierta. | En [Mi cuenta](/manual/identidad/mi-cuenta), en **Cómo entrás**, quitá lo que no sea tuyo. Si ya no podés entrar, [recuperá tu cuenta](/manual/identidad/recuperar-tu-cuenta). |
+| «Pediste borrar tu cuenta» | Alguien lo pidió desde tu cuenta abierta. | Entrá antes de la fecha que dice el aviso y tocá **Cancelar el borrado y entrar**. |
+| «… te invitó a …», de alguien que no conocés | Te invitaron a una organización. | Ignoralo. Si después entrás con un código a ese mismo correo o número, la invitación se acepta sola: pedile a esa organización que te quite. |
+
+**Si perdiste el celular o creés que alguien sigue adentro,** quitá en **Mi cuenta** el correo o el número que ya no controlás. **Salir** cierra solo el navegador que estás usando: para cerrar los demás, pedíselo a quien te dio el servicio, que puede hacerlo desde Plataforma.
 
 ## Lo que conviene saber
 
@@ -87,9 +100,13 @@ Cada guía incluye un caso con su resultado esperado. Para revisar el circuito c
     Cada vez que entrás te mandamos un código de 6 números que dura 10 minutos y sirve una sola vez. No hay nada que recordar ni que te puedan robar de otro sitio.
   </Accordion>
   <Accordion title="¿Una persona puede crear una empresa desde su espacio personal?">
-    No. Una empresa se crea solo por **Registrá tu empresa**, con una cuenta nueva o con la que ya tenés. Así quedás como Dueño de la organización desde el primer momento.
+    No. Una organización se crea solo por **Registrá tu empresa**, con una cuenta nueva o con la que ya tenés, y quedás como Dueño desde el primer momento. Las demás empresas o sucursales se suman adentro, en [Empresas](/manual/organizacion/empresas).
   </Accordion>
   <Accordion title="¿Qué pasa con mis datos si dejo una empresa?">
-    Tu espacio personal y tu cuenta siguen siendo tuyos. Si solo entrabas con el correo de esa empresa, ese correo deja de servir: por eso conviene sumar uno personal o tu WhatsApp.
+    Tu espacio personal y tu cuenta siguen siendo tuyos. Si entrabas con un correo que administra esa organización, deja de servirte: por eso conviene sumar uno personal o tu WhatsApp.
   </Accordion>
 </AccordionGroup>
+
+## Para probar
+
+Cada guía incluye un caso con su resultado esperado. Para revisar el circuito completo, seguí [los recorridos de QA](/manual/pruebas/index). Si ya ingresaste como empresa y buscás el alta de miembros o los permisos, seguí con [Organización y empresas](/manual/organizacion/index).
