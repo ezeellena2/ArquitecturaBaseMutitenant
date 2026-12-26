@@ -130,6 +130,8 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 2. Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí ([`NT2-Demora`](diseno.md#lo-que-aprobó-el-2612)).
 3. El historial se guarda 90 días, y Plataforma lo puede cambiar, de 30 a 365.
 
+El mismo día decidió, además, que «Reanudar» va en el ⋮ de la fila (N2).
+
 ## Qué pasó con los 41 documentos
 
 Eran 118.054 palabras. Una de cada cuatro, en las etapas, estaba repetida palabra por palabra.

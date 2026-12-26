@@ -55,7 +55,7 @@ Una regla dice: **si una solicitud de [formulario] sigue sin decidirse después 
 - **Se corta sola** si la deciden, la corrigen o la anulan antes. Corregida, empieza otra espera.
 - **Un aviso por solicitud y persona** (D5). Si otra regla salta después, ese aviso se actualiza, suma el motivo y vuelve a figurar sin leer.
 - **Al pausar,** se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas. Es el texto aprobado de la 06.
-- **La propia que dejó de andar se ve,** con su motivo: «En pausa: estos avisos se apagaron en tu organización el 03/01/2027», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes». **«Reanudar» va en el ⋮,** como «Reactivar» en toda la app (261). `NT2-Demora` lo dibuja a la vista: antes de programarlo se le pregunta a Ezequiel cuál va.
+- **La propia que dejó de andar se ve,** con su motivo: «En pausa: estos avisos se apagaron en tu organización el 03/01/2027», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes». **«Reanudar» va en el ⋮,** como «Reactivar» en toda la app (261). Lo decidió Ezequiel el 26/12/2026, y manda sobre `NT2-Demora`, que lo dibuja a la vista.
 - **Probar sin enviar** toma una solicitud real y dice qué pasaría y a cuántos les llegaría, nunca a quiénes ni sus preferencias. No guarda ni avisa.
 - Son horas corridas: cuentan la noche y el fin de semana, y se dice. Las hábiles llegan con el calendario de [N8](../n08-secuencias/spec.md).
 

@@ -16,6 +16,10 @@ Y contestó «sí a las tres, como lo recomendás»:
 - **Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí,** desde Mis recordatorios o por el chat (`NT2-Demora`), y nadie más lo ve. Quien solo carga, no: le llega la decisión. Avisarle a un equipo sigue siendo de quien administra. Se adelanta de N8 a N2.
 - **El historial se guarda 90 días.** Plataforma lo puede cambiar, de 30 a 365.
 
+Y después:
+
+- **«Reanudar» va en el ⋮** de la fila, como el resto de las acciones de la app, y no a la vista como lo dibuja `NT2-Demora`.
+
 ### 20 de diciembre: siete ampliaciones
 
 | | Qué | Dónde |
