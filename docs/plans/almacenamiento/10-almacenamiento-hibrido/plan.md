@@ -90,7 +90,7 @@ Pedido del usuario del 2026-12-26: que nadie tenga que acordarse. Cada control e
 | Una tabla que no dice en qué base vive | `StorageLocationTests` recorre el modelo y exige su fila en el inventario | hecho en H01 |
 | Algo nuevo que mezcla las dos bases | `StorageLocationTests` con `StorageCrossings.txt`, que solo baja | hecho en H01 |
 | Una ruta que no respeta el mantenimiento | `TenantAvailabilityContractTests` las encuentra y las llama a todas. `AccessDeclarationTests` cierra la lista de excepciones | hecho en K1 |
-| Un trabajo de fondo que se saltea el mantenimiento | `BackgroundAvailabilityTests` los encuentra solos. De los 58 de hoy, 41 no declaran nada: corren por el ejecutor común o no tocan datos de organizaciones. Los otros 17 atienden a varias juntas y están en `BackgroundAvailability.txt`: uno ya espera, 13 quedan para H07 y 3 son aparentes | hecho antes de H07 |
+| Un trabajo de fondo que se saltea el mantenimiento | `BackgroundAvailabilityTests` los encuentra solos. El que corre por el ejecutor común, o no toca datos de organizaciones, no declara nada. El que atiende a varias juntas va en `BackgroundAvailability.txt`, que dice si ya espera o si queda para H07 | hecho antes de H07 |
 | Una mudanza que deja datos afuera | Una mudanza de prueba en GitHub: llena cada tabla operativa del modelo, muda la organización, compara fila por fila y comprueba que la vecina quedó igual. Una tabla sin datos de prueba la hace fallar | condición de cierre de H08 y H09 |
 | Datos de una organización en dos bases, ya en producción | La misma comparación al terminar cada mudanza real, y una pasada todas las noches con alarma | condición de cierre de H08 y H10 |
 
