@@ -89,14 +89,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IExecutionActorContext>(provider => provider.GetRequiredService<ExecutionActorContext>());
         services.AddScoped<IExecutionActorScope>(provider => provider.GetRequiredService<ExecutionActorContext>());
         services.AddScoped<IExecutionActorFactory, ExecutionActorFactory>();
-        services.AddScoped<TenantContext>(provider => new TenantContext(
-            () => provider.GetRequiredService<ApplicationDbContext>().Database.CurrentTransaction is not null,
-            () => provider.GetRequiredService<IExecutionActorContext>().Actor,
-            () => HasOpenConnection(provider)));
-        services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
-        services.AddScoped<ITenantScope>(provider => provider.GetRequiredService<TenantContext>());
-        services.AddScoped<ITenantAccessInitializer>(provider => provider.GetRequiredService<TenantContext>());
-        services.AddSingleton<ITenantAvailability, SingleDatabaseTenantAvailability>();
+        services.AddTenantContext();
         services.TryAddScoped<ICurrentUser, SystemCurrentUser>();
         services.TryAddScoped<IRequestInfo, SystemCurrentUser>();
         services.AddScoped<TenantConnectionInterceptor>();
@@ -233,6 +226,19 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    // La organización activa del alcance, quién puede fijarla y si se puede trabajar ahora con sus datos.
+    private static void AddTenantContext(this IServiceCollection services)
+    {
+        services.AddScoped<TenantContext>(provider => new TenantContext(
+            () => provider.GetRequiredService<ApplicationDbContext>().Database.CurrentTransaction is not null,
+            () => provider.GetRequiredService<IExecutionActorContext>().Actor,
+            () => HasOpenConnection(provider)));
+        services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
+        services.AddScoped<ITenantScope>(provider => provider.GetRequiredService<TenantContext>());
+        services.AddScoped<ITenantAccessInitializer>(provider => provider.GetRequiredService<TenantContext>());
+        services.AddSingleton<ITenantAvailability, SingleDatabaseTenantAvailability>();
+    }
 
     // Con lo que deja antes de confirmar: la señal de la salida y la de los avisos que esperaban a quién mandárselos.
     private static void AddUnitOfWork(this IServiceCollection services)

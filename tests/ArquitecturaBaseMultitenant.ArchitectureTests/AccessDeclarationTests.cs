@@ -89,6 +89,19 @@ public sealed partial class AccessDeclarationTests
             actual.OrderBy(type => type.FullName));
     }
 
+    /// <summary>E10-H: mientras la organización no está disponible, solo responde lo que hace falta para salir de ella.</summary>
+    [Fact]
+    public void Only_reading_my_profile_answers_while_the_organization_is_unavailable()
+    {
+        var exempt = typeof(MeController).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(ControllerBase)))
+            .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            .Where(method => method.IsDefined(typeof(IgnoresTenantAvailabilityAttribute)));
+
+        var action = Assert.Single(exempt);
+        Assert.Equal((typeof(MeController), nameof(MeController.Get)), (action.DeclaringType, action.Name));
+        Assert.False(string.IsNullOrWhiteSpace(action.GetCustomAttribute<IgnoresTenantAvailabilityAttribute>()!.Reason));
+    }
+
     [Fact]
     public void Authenticated_public_site_requires_only_consumer_after_all_access_filters()
     {
