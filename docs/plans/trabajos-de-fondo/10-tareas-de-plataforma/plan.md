@@ -15,7 +15,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 | Paso | Espera | Salida comprobable | Tareas |
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos. Al arrancar se vuelve a contrastar con lo que dejó el punto 7 | — |
-| JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las seis `ARQ` de consulta | — |
+| JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las siete `ARQ` de consulta | — |
 | JP2 · Contrato | JP1 | Rutas, permisos, textos, ejemplos y dobles. Es propio: no espera el K1 de almacenamiento | K1, K2, K3 |
 | JP3 · Horario guardado | JP2 | Manda lo guardado aunque arranque una copia vieja | B8, B9 |
 | JP4 · Ejecución, historial y lo trabado | JP2 | Cada corrida dice cómo terminó. Lo trabado se cuenta una vez. Correr ahora deja un solo efecto | B1–B7, B10, B11 |

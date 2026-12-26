@@ -142,7 +142,7 @@ Vale lo aprobado para la 319: guardar no ejecuta, y correr ahora es otra acción
 | `ARQ-Horarios` | Aprobado el 26/12 | Horarios en su lugar nuevo, con los cambios de abajo (1) |
 | `ARQ-Resumen` | Aprobado el 26/12 | Qué está trabado, para todo el servicio (1) |
 | `ARQ-Diagnostico` | Aprobado el 26/12 | Detalle técnico (1) |
-| `ARQ-Inicio` | Decidido. El dibujo es posterior | El renglón en Inicio (1) |
+| `ARQ-Inicio` | Aprobado el 26/12 | El renglón en Inicio (1) |
 | `ARQ-Colas`, `ARQ-Operacion`, `ARQ-Salidas` | Aprobados el 26/12 | Una organización, un caso y los envíos de una difusión (3) |
 | `ARQ-Revisar`, `ARQ-Confirmar` | Dibujados, para después | Intervenir (4) |
 
@@ -271,8 +271,8 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 **Nuestras, técnicas.** Un solo permiso para ver. La lista única de palabras. El cruce por función. Que cada trabajo devuelva cómo terminó y se guarde desde la primera entrega. Que Correos y mensajes lea lo suyo.
 
 **También de Ezequiel, el 26/12, que dijo que sí a las cuatro:**
-- las seis pantallas de consulta y los nombres nuevos;
-- un renglón en Inicio cuando algo requiere atención;
+- las pantallas de consulta y los nombres nuevos;
+- un renglón en Inicio cuando algo requiere atención, con su dibujo;
 - operadores por WhatsApp y desde su propio Claude, solo para preguntar. Lo hace la Base de IA;
 - que el 8 y el 14 se pausen hasta siete días, en vez de poder apagarse sin fecha.
 
