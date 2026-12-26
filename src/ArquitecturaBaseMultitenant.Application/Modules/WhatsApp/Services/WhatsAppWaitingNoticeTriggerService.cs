@@ -20,6 +20,15 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
     TimeProvider clock,
     ILogger<WhatsAppWaitingNoticeTriggerService> logger) : IWhatsAppWaitingNoticeTriggerService
 {
+    /// <summary>Las organizaciones que reparte una señal. Si la página sale llena, sigue otra desde la última.</summary>
+    internal const int PageSize = 100;
+
+    /// <summary>
+    /// Lo que puede seguir atendiendo la versión anterior durante un despliegue. Lo que ella deje sin señal se mira una vez más, cuando ya no
+    /// queda ninguna de sus copias (ADR 0060).
+    /// </summary>
+    private static readonly TimeSpan PreviousVersionMargin = TimeSpan.FromHours(1);
+
     public Task<Result> ConsumeAsync(CheckWhatsAppWaitingNotices message, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "CheckWhatsAppWaitingNotices", () =>
         {
@@ -29,26 +38,41 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
                 : waitingNotices.NotifyPlatformAsync(message, cancellationToken);
         });
 
-    private const int PageSize = 100;
-
     public Task<Result> RequestRecoveryAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "RecoverWhatsAppWaitingNotices", () =>
-            ShareAsync(new RecheckWhatsAppWaitingNotices(), startup: true, cancellationToken));
+        OperationLog.RunAsync(logger, clock, "RecoverWhatsAppWaitingNotices", async () =>
+        {
+            // Antes de leer: si la primera consulta falla, igual quedan la revisión de una hora después y la de Plataforma.
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new RecheckWhatsAppWaitingNotices(), PreviousVersionMargin, ct);
+                await queue.SendAsync(new CheckWhatsAppWaitingNotices(Rearm: true), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, cancellationToken);
+            if (saved.IsFailure) return saved;
+
+            // Lo de ahora lo reparte esta copia: la señal de otra página le podría tocar a una de la versión anterior, que no la sabe leer.
+            for (Guid? after = null; ;)
+            {
+                var page = await channels.ListOrganizationsWithOpenWaitsAsync(clock.GetUtcNow().UtcDateTime, after, PageSize, cancellationToken);
+                var woken = await WakeAsync(page, rearm: true, cancellationToken);
+                if (woken.IsFailure || page.Count < PageSize) return woken;
+                after = page[^1];
+            }
+        });
 
     public Task<Result> ConsumeAsync(RecheckWhatsAppWaitingNotices message, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "RecheckWhatsAppWaitingNotices", () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            return ShareAsync(message, startup: false, cancellationToken);
+            // Mientras la organización estuvo suspendida, sus señales llegaron sin avisar ni volver a agendarse, también las de un cambio del
+            // Asistente. Por eso al volver se agenda de nuevo lo que todavía no vence.
+            return message.OrganizationId is { } organizationId
+                ? WakeAsync([organizationId], rearm: true, cancellationToken)
+                : ShareAsync(message, cancellationToken);
         });
 
-    private async Task<Result> ShareAsync(RecheckWhatsAppWaitingNotices message, bool startup, CancellationToken ct)
+    private async Task<Result> ShareAsync(RecheckWhatsAppWaitingNotices message, CancellationToken ct)
     {
-        // Mientras la organización estuvo suspendida, sus señales llegaron sin avisar ni volver a agendarse, también las de un cambio del
-        // Asistente. Por eso al volver se agenda de nuevo lo que todavía no vence.
-        if (message.OrganizationId is { } organizationId)
-            return await WakeAsync(organizationId, rearm: true, ct);
-
         // Un cambio en una cuenta solo destraba lo que ya venció. Lo demás conserva su señal: agendarlo otra vez dejaría una igual por cuenta.
         var rearm = message.AccountId is null;
         var page = message.AccountId is { } userId
@@ -60,7 +84,6 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
         {
             var shared = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
-                if (startup) await queue.SendAsync(message, TimeSpan.FromHours(1), token);
                 if (message.After is null) await queue.SendAsync(new CheckWhatsAppWaitingNotices(Rearm: rearm), token);
                 if (page.Count == PageSize) await queue.SendAsync(message with { After = page[^1] }, token);
                 return Result.Success();
@@ -68,17 +91,17 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
             if (shared.IsFailure) return shared;
         }
 
-        foreach (var id in page)
-        {
-            var result = await WakeAsync(id, rearm, ct);
-            if (result.IsFailure) return result;
-        }
-        return Result.Success();
+        return await WakeAsync(page, rearm, ct);
     }
 
-    private async Task<Result> WakeAsync(Guid id, bool rearm, CancellationToken ct)
+    private async Task<Result> WakeAsync(IReadOnlyList<Guid> organizationIds, bool rearm, CancellationToken ct)
     {
-        using var organization = organizations.Enter(id);
-        return await waitingNotices.RequestReviewAsync(rearm, ct);
+        foreach (var organizationId in organizationIds)
+        {
+            using var organization = organizations.Enter(organizationId);
+            var requested = await waitingNotices.RequestReviewAsync(rearm, ct);
+            if (requested.IsFailure) return requested;
+        }
+        return Result.Success();
     }
 }

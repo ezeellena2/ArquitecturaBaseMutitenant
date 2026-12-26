@@ -1,8 +1,13 @@
+using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -42,6 +47,30 @@ public sealed partial class WhatsAppWaitingNoticeTests
             .Where(signal => signal.TenantId == desk.TenantId).Select(signal => signal.AssistantExpiryUtc).OfType<DateTime>()];
     }
 
+    [Fact]
+    public async Task A_failed_first_read_at_startup_keeps_the_look_an_hour_later_and_the_one_of_the_platform()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var cut = new CutDiscovery();
+        await using var world = new WaitingNoticeWorld(isolated, configure: cut.Install);
+        var desk = await world.OrganizationAsync(Ct);
+        var platform = await world.PlatformAsync(Ct);
+        await desk.WaitAsync(await desk.TeamAsync(10, Ct), minutesAgo: 15, Ct);
+        await platform.WaitAsync(await platform.TeamAsync(10, Ct), minutesAgo: 15, Ct);
+        world.LoseQueue();
+
+        cut.Arm();
+        await Assert.ThrowsAsync<ExpectedCommitFailure>(() => RecoverAsync(world));
+        await world.DeliverAsync(Ct);
+        Assert.Single(await platform.EmailsAsync(Ct));
+        Assert.Empty(await desk.EmailsAsync(Ct));
+
+        await world.AdvanceAsync(TimeSpan.FromMinutes(61), Ct);
+        Assert.Single(await desk.EmailsAsync(Ct));
+        Assert.Single(await platform.EmailsAsync(Ct));
+    }
+
     /// <summary>Lo que corre cada copia al arrancar, solo con los avisos de espera.</summary>
     private static async Task RecoverAsync(WaitingNoticeWorld world)
     {
@@ -49,5 +78,23 @@ public sealed partial class WhatsAppWaitingNoticeTests
         var participant = Assert.Single(scope.ServiceProvider.GetServices<IBackgroundSafetyNetParticipant>()
             .OfType<WhatsAppWaitingNoticeSafetyNetParticipant>());
         await participant.RunAsync(world.Now.UtcDateTime, Ct);
+    }
+
+    /// <summary>La base corta una vez la lectura que descubre qué organizaciones hay que recuperar.</summary>
+    private sealed class CutDiscovery : DbCommandInterceptor
+    {
+        private int _armed;
+
+        public void Arm() => Interlocked.Exchange(ref _armed, 1);
+
+        public void Install(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(this)));
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains("list_whatsapp_organizations_with_open_waits", StringComparison.Ordinal)
+                && Interlocked.Exchange(ref _armed, 0) == 1
+                ? throw new ExpectedCommitFailure()
+                : ValueTask.FromResult(result);
     }
 }
