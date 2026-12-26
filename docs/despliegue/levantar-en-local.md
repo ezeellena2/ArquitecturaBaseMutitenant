@@ -1,14 +1,22 @@
 # Levantar en local
 
-En local todo lo levanta Aspire: un solo comando arranca PostgreSQL y Redis en contenedores, la Api y el front de Vite. La Api prepara la base sola la primera vez: crea los roles, la base con collation ICU `es-AR`, aplica las migraciones, instala Hangfire y siembra los datos de referencia y el operador inicial. Vos tenés que dejar listos los requisitos, cargar unos pocos secretos y las tres contraseñas de la base.
+En local todo lo levanta Aspire: un solo comando arranca PostgreSQL, Redis y RabbitMQ en contenedores, la Api y el front de Vite. La Api prepara la base sola la primera vez: crea los roles, la base con collation ICU `es-AR`, aplica las migraciones, instala Hangfire y siembra los datos de referencia y el operador inicial. Vos tenés que dejar listos los requisitos, cargar unos pocos secretos y las tres contraseñas de la base.
 
 ## Requisitos
 
 - **.NET SDK 10.0.400** o un parche posterior de esa banda (lo fija [`global.json`](../../global.json)).
-- **Aspire CLI**, para correr `aspire run`. El AppHost usa `Aspire.AppHost.Sdk/13.6.5`.
-- **Docker Desktop abierto.** PostgreSQL y Redis corren en contenedores persistentes, con los volúmenes `arquitecturabase-multitenant-pgdata` y `arquitecturabase-multitenant-redisdata`. PostgreSQL publica el puerto 5434.
-- **Node con npm.** El CI usa Node 24. El front tiene que estar en la carpeta hermana `ArquitecturaBaseMutitenantFront`, al lado de este repo: el AppHost lo busca ahí y lo corre con npm.
-- **El certificado de desarrollo de .NET confiable**, porque el front se sirve por HTTPS con ese certificado:
+- **Aspire CLI 13.6 o posterior**, para correr `aspire run`: el AppHost usa `Aspire.AppHost.Sdk/13.6.5`. Se instala con `irm https://aspire.dev/install.ps1 | iex` y se comprueba con `aspire --version`.
+- **PowerShell 7** (`pwsh`). Con el que trae Windows falla el comando que genera las claves.
+- **Docker Desktop abierto.** PostgreSQL, Redis y RabbitMQ corren en contenedores persistentes, con los volúmenes `arquitecturabase-multitenant-pgdata`, `arquitecturabase-multitenant-redisdata` y `arquitecturabase-multitenant-rabbitdata`. Los tres hacen falta: sin RabbitMQ no sale ni el código para ingresar. PostgreSQL publica el puerto 5434.
+- **Node con npm.** El CI usa Node 24.
+- **Los dos repositorios, uno al lado del otro y con su nombre exacto** (`Mutitenant`, sin la «l»): el AppHost busca el front en la carpeta hermana y lo corre con npm.
+
+  ```powershell
+  git clone https://github.com/ezeellena2/ArquitecturaBaseMutitenant.git
+  git clone https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront.git
+  ```
+
+- **El certificado de desarrollo de .NET**, porque todo se sirve por HTTPS. Cubre `localhost` y no `localtest.me`: la primera vez el navegador avisa. Podés seguir igual o [sacar el aviso](#sacar-el-aviso-del-certificado).
 
   ```powershell
   dotnet dev-certs https --trust
@@ -18,19 +26,20 @@ En local todo lo levanta Aspire: un solo comando arranca PostgreSQL y Redis en c
 
 ## Qué tenés que hacer
 
-1. **Cargá los secretos de la Api.** Los mínimos para arrancar en Development son `Authentication:LoginCode:HashKey`, `Authentication:PlatformRecovery:HashKey` y `Seed:PlatformOwner:Email`, más las credenciales de SMTP (`Email:Smtp:UserName`, `Email:Smtp:FromAddress` y `Email:Smtp:Password`), porque `appsettings.Development.json` trae `Email:Delivery=Smtp`. Cómo cargarlos está en [Secretos](secretos.md). Una clave de 32 bytes se genera así:
+Corré los comandos desde la raíz de este repo, en PowerShell 7.
+
+1. **Cargá los secretos de la Api.** Son dos claves al azar, el correo de quien va a operar la plataforma y cómo salen los correos. Este bloque alcanza para arrancar, con los correos guardados en archivos en lugar de mandarlos:
 
    ```powershell
-   [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   $api = 'src/ArquitecturaBaseMultitenant.Api'
+   function Nueva { [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) }
+   dotnet user-secrets set "Authentication:LoginCode:HashKey" (Nueva) --project $api | Out-Null
+   dotnet user-secrets set "Authentication:PlatformRecovery:HashKey" (Nueva) --project $api | Out-Null
+   dotnet user-secrets set "Seed:PlatformOwner:Email" "operador@example.test" --project $api
+   dotnet user-secrets set "Email:Delivery" "PickupDirectory" --project $api
    ```
 
-   Si no querés mandar correos de verdad, cambiá el transporte a archivos: los correos quedan en `src/ArquitecturaBaseMultitenant.Api/.emails` y no hace falta SMTP.
-
-   ```powershell
-   dotnet user-secrets set "Email:Delivery" "PickupDirectory" --project src/ArquitecturaBaseMultitenant.Api
-   ```
-
-   Google, WhatsApp, la IA y el certificado de Data Protection son opcionales en Development.
+   Para mandar correos de verdad, dejá `Email:Delivery` como viene (`Smtp`) y cargá las tres credenciales de [Correo](correo.md). Google, WhatsApp, la IA y el certificado de Data Protection son opcionales en Development: [Secretos](secretos.md).
 
 2. **Cargá las contraseñas de la base en el AppHost.** Son tres parámetros secretos de Aspire, que no tienen valor por defecto:
 
@@ -54,15 +63,43 @@ En local todo lo levanta Aspire: un solo comando arranca PostgreSQL y Redis en c
 
 5. **Entrá la primera vez como operador.** Abrí `https://localtest.me:5174/plataforma`: te lleva a ingresar. Pedí el código con el correo que pusiste en `Seed:PlatformOwner:Email` y, como es una cuenta de Plataforma, después te pide dar de alta un autenticador (TOTP) y guardar los ocho códigos de recuperación. Desde ahí creás organizaciones e invitás personas.
 
-6. **Para el botón de Google**, registrá `https://localtest.me:5174/signin-google` como URI de redirección del cliente OAuth en la consola de Google. Sin `Authentication:Google:ClientId` el botón no aparece y el ingreso por código sigue andando.
+   **El código.** Con los correos en archivos, cada mensaje es un `.eml` en `src/ArquitecturaBaseMultitenant.Api/.emails`. Este comando muestra el código del más nuevo:
+
+   ```powershell
+   (Get-ChildItem src/ArquitecturaBaseMultitenant.Api/.emails | Sort-Object LastWriteTime | Select-Object -Last 1 | Select-String '^\d{6}$' | Select-Object -First 1).Line
+   ```
+
+6. **Para ver la aplicación como empresa,** abrí `https://localtest.me:5174/registro/empresa` y registrate con otro correo, aunque sea inventado. Quedás como Dueño de una organización nueva. Las cuentas para probar permisos y aislamiento están en [Recorridos de QA](../manual/pruebas/index.mdx).
+
+7. **Para el botón de Google**, registrá `https://localtest.me:5174/signin-google` como URI de redirección del cliente OAuth en la consola de Google. Sin `Authentication:Google:ClientId` el botón no aparece y el ingreso por código sigue andando.
 
 ## Qué pasa si falta
 
-- **Sin Docker abierto**, PostgreSQL y Redis no arrancan y la Api queda esperándolos.
-- **Sin los tres parámetros de la base**, Aspire no puede armar las cadenas de conexión. No está comprobado si el panel los pide o si el recurso queda sin arrancar: cargalos antes.
+- **Sin Docker abierto**, PostgreSQL, Redis y RabbitMQ no arrancan y la Api queda esperándolos.
+- **Sin los tres parámetros de la base**, Aspire no puede armar las cadenas de conexión: cargalos antes.
 - **Sin un secreto obligatorio de la Api**, la Api no arranca y el log nombra la clave. La lista completa está en [Qué frena el arranque](arranque.md).
-- **El certificado de .NET no cubre `localtest.me`.** En Windows, al levantar el front con Aspire en desarrollo, Vite busca `%LOCALAPPDATA%\ArquitecturaBaseMultitenant\https\localtest.me.pfx`. Usá un certificado de servidor de confianza para `localtest.me` y `*.localtest.me` (un nivel de subdominios). El PFX incluye la clave privada, con contraseña vacía. Guardalo fuera del repo, con acceso solo para tu usuario. Confiá únicamente en la parte pública del certificado local que generaste. Para renovarlo, reemplazá el PFX, actualizá la confianza y reiniciá Aspire. Sin ese archivo o en el recorrido aislado, se conserva el certificado de Aspire.
 - **Si entrás por `localhost`** en lugar de `localtest.me`, el front muestra «Esta página no está disponible»: solo reconoce el host del issuer.
+
+## Sacar el aviso del certificado
+
+En Windows, el front usa `%LOCALAPPDATA%\ArquitecturaBaseMultitenant\https\localtest.me.pfx` si existe. Creá ese certificado para `localtest.me` y un nivel de subdominios, en PowerShell 7 y una sola vez:
+
+```powershell
+$dir = "$env:LOCALAPPDATA\ArquitecturaBaseMultitenant\https"
+New-Item -ItemType Directory -Force $dir | Out-Null
+$clave = [Security.Cryptography.RSA]::Create(2048)
+$pedido = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=localtest.me', $clave,
+    [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+$nombres = [Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
+$nombres.AddDnsName('localtest.me'); $nombres.AddDnsName('*.localtest.me')
+$pedido.CertificateExtensions.Add($nombres.Build())
+$cert = $pedido.CreateSelfSigned([DateTimeOffset]::Now.AddDays(-1), [DateTimeOffset]::Now.AddYears(1))
+[IO.File]::WriteAllBytes("$dir\localtest.me.pfx", $cert.Export('Pfx', ''))
+[IO.File]::WriteAllBytes("$dir\localtest.me.cer", $cert.Export('Cert'))
+Import-Certificate -FilePath "$dir\localtest.me.cer" -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+El último renglón le dice a Windows que confíe en la parte pública, y Windows te pide confirmarlo. El `.pfx` tiene la clave privada, sin contraseña: no lo saques de esa carpeta. Reiniciá Aspire. Vence al año: repetí los pasos.
 
 ## Dónde está en el código
 

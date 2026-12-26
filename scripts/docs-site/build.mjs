@@ -189,7 +189,8 @@ export function indexGroups(dir, root = docsRoot) {
 }
 
 // La referencia de configuración no se escribe a mano: sale de docs/despliegue/configuracion.json, el inventario
-// que ConfigurationInventoryTests compara con el código.
+// que ConfigurationInventoryTests compara con el código. En docs/ hay una página corta con ese nombre, para
+// que los enlaces anden en GitHub: acá la reemplaza la tabla.
 const inventoryFile = 'despliegue/configuracion.json';
 const cell = value => (value === null || value === undefined || value === '' ? '—' : String(value).replace(/\|/g, '\\|').replace(/\n/g, ' '));
 export function referencePage(inventory) {
@@ -219,7 +220,6 @@ const navOf = pages => pages.flatMap(p => (typeof p === 'string'
 const pagesOf = ({ dir, first, pages }) => {
   if (pages) return navOf(pages);
   const names = fs.readdirSync(path.join(docsRoot, dir)).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
-  if (fs.existsSync(path.join(docsRoot, dir, 'configuracion.json')) && dir === path.posix.dirname(inventoryFile)) names.push('referencia');
   names.sort();
   return [...first.filter(n => names.includes(n)), ...names.filter(n => !first.includes(n))].map(n => `${dir}/${webName(n)}`);
 };
