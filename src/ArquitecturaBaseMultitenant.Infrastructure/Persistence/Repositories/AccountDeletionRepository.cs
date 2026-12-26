@@ -3,7 +3,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,12 +28,14 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
         return claimed.Length == 1;
     }
 
-    public Task<bool> IsDueAsync(Guid userId, DateTime nowUtc, CancellationToken ct) => Scheduled().AnyAsync(user => user.Id == userId
-        && user.DeletionScheduledForUtc <= nowUtc && (user.DeletionLeaseExpiresAtUtc == null || user.DeletionLeaseExpiresAtUtc <= nowUtc), ct);
+    public Task<bool> IsDueAsync(Guid userId, DateTime nowUtc, CancellationToken ct) => context.Users.AnyAsync(user => user.Id == userId
+        && user.DeletionScheduledForUtc <= nowUtc && (user.Status == UserStatus.PendingDeletion || user.Status == UserStatus.Suspended)
+        && (user.DeletionLeaseExpiresAtUtc == null || user.DeletionLeaseExpiresAtUtc <= nowUtc), ct);
 
     public async Task<IReadOnlyList<ScheduledAccountDeletionRow>> ListScheduledAsync(RetentionCursor? after, int limit, CancellationToken ct)
     {
-        var scheduled = Scheduled();
+        var scheduled = context.Users.AsNoTracking().Where(user => user.DeletionScheduledForUtc != null
+            && (user.Status == UserStatus.PendingDeletion || user.Status == UserStatus.Suspended));
         if (after is not null)
             scheduled = scheduled.Where(user => user.DeletionScheduledForUtc > after.AtUtc
                 || user.DeletionScheduledForUtc == after.AtUtc && user.Id.CompareTo(after.Id) > 0);
@@ -42,9 +43,6 @@ internal sealed class AccountDeletionRepository(ApplicationDbContext context) : 
             .Select(user => new ScheduledAccountDeletionRow(user.Id, user.DeletionScheduledForUtc!.Value, user.DeletionLeaseExpiresAtUtc))
             .ToArrayAsync(ct);
     }
-
-    private IQueryable<ApplicationUser> Scheduled() => context.Users.AsNoTracking().Where(user => user.DeletionScheduledForUtc != null
-        && (user.Status == UserStatus.PendingDeletion || user.Status == UserStatus.Suspended));
 
     public async Task<AccountDeletionLease> RenewLeaseAsync(Guid userId, Guid leaseId, DateTime nowUtc, DateTime renewBeforeUtc,
         DateTime leaseExpiresAtUtc, CancellationToken ct)
