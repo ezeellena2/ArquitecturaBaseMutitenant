@@ -115,7 +115,7 @@ El 201 de mandato señala el detalle singular de mandato mediante Location. Exig
 
 Completar en cada entrada habilitada el recorrido de ayuda, sugerencia, ajuste, confirmación explícita, alta y relectura. Separar creación de borrador, aprobación y ejecución. La evidencia pertenece a la cuenta, acceso, canal, versión y propuesta de uso único.
 
-Desde Inicio, WhatsApp interno y cada cliente MCP personal autorizado crear una regla y un aviso puntual. Recuperar la misma referencia tras pérdida de respuesta. Probar audio ambiguo, instrucciones incrustadas en datos, replay, otra empresa, vínculo vencido y revocación al entregar. Cero efectos indebidos.
+**Prueba y resultado exigido.** Desde Inicio, WhatsApp interno y cada cliente MCP personal autorizado crear una regla y un aviso puntual. Recuperar la misma referencia tras pérdida de respuesta. Probar audio ambiguo, instrucciones incrustadas en datos, replay, otra empresa, vínculo vencido y revocación al entregar. Cero efectos indebidos.
 
 **Comprobación visual.** Probar texto, voz ambigua, cancelación, respuesta perdida, confirmación repetida y revocación en cada entrada admitida. Acreditar por separado la relectura del mismo objeto en Asistente, WhatsApp interno, Codex y Claude. Crear no activa ni envía.
 

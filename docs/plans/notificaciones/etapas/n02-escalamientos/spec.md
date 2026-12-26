@@ -154,6 +154,10 @@ La matriz completa, en [canales](../../spec-parte-canales.md).
 
 **Resultado exigido.** Los recordatorios, el historial y Formularios siguen. Las rutas del módulo dan 404. Al prenderlo de nuevo no llegan atrasados.
 
+## Cómo se cierra
+
+«Recordame» y «avisame si se demora» se piden desde la pantalla, el Asistente y WhatsApp, llegan una sola vez y se cortan si alguien resuelve antes. Una regla para un rol nace en borrador y la activa una persona. Sin el módulo, los recordatorios siguen. El recorrido está en el [plan](plan.md#verificación).
+
 ## Qué verificar al arrancar
 
 | Qué | Qué asume esta spec |

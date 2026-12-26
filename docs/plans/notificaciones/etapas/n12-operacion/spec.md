@@ -161,7 +161,7 @@ Cada agregado expone corte, posición, cobertura, zona, numerador y denominador.
 
 D1 y D2. Reutilizar D3–D7 donde corresponda. Separar señal técnica, aviso interno, incidencia compartida y boletín. Registrar la causa segura del error de eliminación de E10 sin permitir ejecutar la baja.
 
-Simular degradación sostenida, guardia ausente, dos tomas y revocación del responsable. Un acuse no cierra el recurso. Ante recuperación cancelar pendientes. Caída total debe avisar por el monitor independiente y dejar un único episodio al recuperar. Probar freno y reanudación sin adelantar D7.
+**Prueba y resultado exigido.** Simular degradación sostenida, guardia ausente, dos tomas y revocación del responsable. Un acuse no cierra el recurso. Ante recuperación cancelar pendientes. Caída total debe avisar por el monitor independiente y dejar un único episodio al recuperar. Probar freno y reanudación sin adelantar D7.
 
 **Comprobación visual.** Probar guardia ausente, caída total conciliada con E10 en un episodio, recuperación que frena la escalada y transición a borrador N5. En ambas proyecciones probar toma concurrente, revocación, cierre confirmado y reaparición enlazada. No repetir envíos ni alterar la baja.
 

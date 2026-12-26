@@ -37,7 +37,7 @@ Es la primera entrega que ve una persona. Suma el historial a la campana que ya 
 | `V3B-Bandeja` · `M-V3B-Bandeja` | las demás situaciones, aprobadas: parcial, sin coincidencias, sin conexión, aviso abierto y vista de la campana |
 | `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12 |
 
-En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, con los módulos de todos los días. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan. El detalle de cada pareja, en [diseño](../../diseno.md).
+En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, con los módulos de todos los días. «Recordar», «¿Por qué no me llegó?», Preferencias y Correo no se muestran hasta que existan. Los números de las pestañas salen de la campana: cuentan entre los 50 que trae, sin otra consulta. Si no cargó, no hay número. El detalle de cada pareja, en [diseño](../../diseno.md).
 
 ## Contrato
 
@@ -45,7 +45,7 @@ En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, 
 |---|---|---|---|
 | `GET /api/notifications` | Personal, Empresa y Plataforma | — | la lista de hoy. Cada aviso suma `text`, en el idioma de quien mira, y `group`: `Attention` o `News`. La respuesta suma `partial` |
 | `POST /api/notifications/{id}/read` | los tres | — | 204, como hoy. Si el aviso es una novedad, marca la guardada |
-| `GET /api/notifications/entries` | Empresa | `after?`, `limit?`, `search?`, `state?` (`Unread`, `Saved`) | `items`, `nextCursor`, `hasMore` y `partial`. Cada una: `id`, `kind`, `text`, `occurredAtUtc`, `read`, `saved`, `link` y `expiresAtUtc` |
+| `GET /api/notifications/entries` | Empresa | `after?`, `limit?`, `search?`, `state?` (`Unread`, `Saved`) | `items`, `nextCursor`, `hasMore` y `partial`. Cada una: `id`, `kind`, `text`, `label` (el formulario), `subject` («S-082»), `occurredAtUtc`, `read`, `saved`, `link` y `expiresAtUtc` |
 | `PUT` y `DELETE /api/notifications/entries/{id}/saved` | Empresa | — | 204, también si ya estaba así |
 
 - **Sin permiso propio:** es de la persona. Alcanza con ser miembro activo, aunque solo tenga roles en una empresa.
@@ -143,6 +143,10 @@ Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
 **Prueba.** Las preguntas 1 a 5 de [canales](../../spec-parte-canales.md#preguntas-que-cierran-el-desarrollo), y otra vez sin el permiso.
 
 **Resultado exigido.** Los mismos datos en el Asistente y por WhatsApp. Por MCP, lo personal no figura y llamarlo contesta como algo que no existe.
+
+## Cómo se cierra
+
+Martín aprueba y a Lucía le aparece sin recargar. Al otro día la encuentra, la guarda y la pregunta por el chat y por WhatsApp. La quitan de Delta, vuelve y no está. Con una fuente rota, la campana, la pantalla y el chat dicen que falta algo. El recorrido está en el [plan](plan.md#verificación).
 
 ## Qué verificar al arrancar
 

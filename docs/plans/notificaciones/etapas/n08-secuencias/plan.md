@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · escrito el 16/12/2026. Se rehace contra el código cuando le toque · [spec](spec.md) · [plan del área](../../plan.md)
 
-**Spec:** [N8 · Catálogo de eventos, empresas y secuencias](spec.md)
+**Spec:** [N8 · Catálogo de eventos, empresas y secuencias](spec.md) · [Armador y orígenes](spec-parte-armador-y-origenes.md)
 
 **Resultado exigido.** Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada.
 

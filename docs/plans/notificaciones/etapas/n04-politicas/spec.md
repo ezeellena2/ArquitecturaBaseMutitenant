@@ -187,7 +187,7 @@ Sellar también identidad del público materializado, costo máximo, remitente, 
 
 D6. Escribir desde el Centro o un recurso. Elegir destinatarios autorizados, campana o correo, momento, zona y acuse. El contenido usa texto localizado o plantilla por revisión. Incluir la selección en el sello de N4. Proteger los textos obligatorios de E10.
 
-Crear desde una solicitud, corregir, simular y confirmar. Una segunda llamada con la misma clave conserva el resultado. Una baja en el lote excluye al destinatario. Cancelar no altera aceptados. Convertir en plantilla o regla genera un borrador sin heredar destinatarios, acuses o autorización.
+**Prueba y resultado exigido.** Crear desde una solicitud, corregir, simular y confirmar. Una segunda llamada con la misma clave conserva el resultado. Una baja en el lote excluye al destinatario. Cancelar no altera aceptados. Convertir en plantilla o regla genera un borrador sin heredar destinatarios, acuses o autorización.
 
 **Comprobación visual.** Simular, aprobar y programar. Incorporar otro miembro al rol después del sello, revocar el recurso y cancelar el saldo pendiente. Verificar que la persona nueva no entra, el receptor no ve el padrón y convertir a plantilla o regla no hereda autorización.
 

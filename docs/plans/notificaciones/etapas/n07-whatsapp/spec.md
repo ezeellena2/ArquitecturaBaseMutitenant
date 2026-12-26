@@ -100,7 +100,7 @@ Relacionar emisor y efecto con la difusión o mensaje original. El módulo comer
 
 Extender D6 al número propio autorizado. Correlacionar esperas y difusiones con E10, incluido «No avisar». Mantener separado el contacto de seguridad de Identidad. No crear una segunda agenda o ruta de proveedor.
 
-Sin plantilla, sin vínculo o sin módulo, explicar la omisión. Cancelar una espera al atender y reentregar la referencia antigua. Comparar ambos accesos a la difusión, una sola entrega. Un resultado incierto impide sustitución.
+**Prueba y resultado exigido.** Sin plantilla, sin vínculo o sin módulo, explicar la omisión. Cancelar una espera al atender y reentregar la referencia antigua. Comparar ambos accesos a la difusión, una sola entrega. Un resultado incierto impide sustitución.
 
 **Comprobación visual.** Retirar el número o la plantilla antes de la salida. Respetar «No avisar» en esperas de E10. Mostrar una sola entrega aun cuando exista evidencia en ambas vistas.
 

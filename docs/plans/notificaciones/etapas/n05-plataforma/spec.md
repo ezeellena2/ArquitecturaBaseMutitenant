@@ -129,7 +129,7 @@ El desafío pertenece al ámbito, tema, canal y candidato exactos. Su consulta m
 
 Toda comunicación de Plataforma a organizaciones usa el circuito de boletines. Mantener destinatarios institucionales y revisión N5 separados de avisos internos, diagnóstico de guardia y campañas.
 
-Intentar informar a clientes mediante un aviso interno o una señal de salud. No hay despacho externo. Preparar y aprobar el boletín por separado. Un cambio de responsable no revela la nómina a Plataforma.
+**Prueba y resultado exigido.** Intentar informar a clientes mediante un aviso interno o una señal de salud. No hay despacho externo. Preparar y aprobar el boletín por separado. Un cambio de responsable no revela la nómina a Plataforma.
 
 **Comprobación visual.** Probar la entrada por borrador con datos ficticios y sin acceso implícito a una guardia. Sin telemetría ni destinatarios internos. N12 verifica el enlace real desde Operación.
 

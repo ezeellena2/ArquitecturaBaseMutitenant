@@ -163,7 +163,7 @@ La clave de seguimiento incluye el acceso efectivo, titular o período, origen t
 
 D3–D7. Usar el constructor tipado, el calendario y las revisiones autorizadas de empresa. Agrupar por episodio, destinatario y finalidad compatibles. Mantener nombre y detalle de reglas fuera del alcance del destinatario cuando sean privados. Aplicar D6 solo con fuente empresarial demostrable.
 
-Cruzar un umbral, perder una página de la serie y recibir tarde el cierre. La ausencia incompleta no dispara. Simular el mismo caso en Norte y Sur con autoridad solo en Norte. Probar reprogramación D7 y cambio de asignación durante el lote.
+**Prueba y resultado exigido.** Cruzar un umbral, perder una página de la serie y recibir tarde el cierre. La ausencia incompleta no dispara. Simular el mismo caso en Norte y Sur con autoridad solo en Norte. Probar reprogramación D7 y cambio de asignación durante el lote.
 
 **Comprobación visual.** Simular Norte, cambiar a Sur y volver. Comprobar que no se reutilizan destinatarios, ejemplos ni sello. Probar un hueco de datos y una hora repetida. Abrir el mismo editor desde una ficha admitida y preservar la acción propia de Forms.
 

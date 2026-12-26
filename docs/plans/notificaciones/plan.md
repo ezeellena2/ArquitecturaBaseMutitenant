@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · 26/12/2026. El código arranca cuando avise el coordinador · [spec](spec.md)
 
-**Spec:** [Notificaciones](spec.md)
+**Spec:** [Notificaciones](spec.md) · [Canales](spec-parte-canales.md) · [Decisiones](spec-parte-decisiones.md)
 
 Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otros. Las tareas, con sus archivos y pruebas, están en el plan de cada una: juntos, los cuatro primeros no llegan a 3.000 palabras.
 

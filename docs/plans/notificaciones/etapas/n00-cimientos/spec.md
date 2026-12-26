@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
 
-Va sola, en su propia entrega, antes que la bandeja. No se ve en ninguna pantalla. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec-parte-contratos-y-pruebas.md#h3--período-de-membresía--s1s7) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
+Va sola, en su propia entrega, antes que la bandeja. No se ve en ninguna pantalla. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec.md) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
 
 ## Qué leer
 
@@ -110,6 +110,10 @@ Están en el [plan](plan.md#back).
 **Prueba.** Migrar una base con miembros de los cuatro estados. Activar a uno con el SQL de la versión anterior y correr otra vez el reparto. Buscar desde otra organización un período ajeno.
 
 **Resultado exigido.** Nadie activo queda sin período y nadie cambia el que tenía. Desde otra organización no se ve.
+
+## Cómo se cierra
+
+Los cuatro casos en verde sobre una base con miembros de todos los estados, y la suite de aislamiento. No hay pantalla que recorrer. Se despliega sola: recién en el despliegue siguiente alguien la usa.
 
 ## Qué verificar al arrancar
 

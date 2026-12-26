@@ -125,6 +125,10 @@ Están en el [plan](plan.md#back).
 
 **Resultado exigido.** Antes de cambiar no se ve el asunto. Cancelar deja todo como estaba. El de antes de irse no abre.
 
+## Cómo se cierra
+
+Lucía recibe un solo correo por día, abre lo que quiere y puede preguntar por qué algo no le llegó. Noelia ve qué salió y revisa lo dudoso sin que se repita. Los códigos de ingreso salen igual con la cola llena. El recorrido está en el [plan](plan.md#verificación).
+
 ## Qué verificar al arrancar
 
 | Qué | Qué asume esta spec |

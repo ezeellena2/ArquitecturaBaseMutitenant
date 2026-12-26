@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · escrito el 16/12/2026. Se rehace contra el código cuando le toque · [spec](spec.md) · [plan del área](../../plan.md)
 
-**Spec:** [N12 · Resultados, operación y cierre integral](spec.md)
+**Spec:** [N12 · Resultados, operación y cierre integral](spec.md) · [Guardia, incidencias y cierre](spec-parte-guardia-e-incidencias.md)
 
 **Resultado exigido.** Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos.
 

@@ -145,7 +145,7 @@ Probar independientemente push web, push móvil, SMS, aviso en la aplicación, w
 
 Extender D6 a avisos en sesión. Revalidar canal, finalidad, acceso y período por dispositivo. Distinguir descarte de banda, lectura de campana y acuse solicitado.
 
-Abrir dos sesiones, descartar una banda y revocar el permiso. Comprobar que no se dio acuse, el mensaje no reaparece en la cuenta siguiente y no se ofrece otro canal sin autorización.
+**Prueba y resultado exigido.** Abrir dos sesiones, descartar una banda y revocar el permiso. Comprobar que no se dio acuse, el mensaje no reaparece en la cuenta siguiente y no se ofrece otro canal sin autorización.
 
 **Comprobación visual.** Cerrar la banda, volver desde 01, acusar y repetir en otro dispositivo. Comprobar un único comprobante propio, sin datos del resto del público. Una obligación protegida permanece fuera de silencios opcionales.
 

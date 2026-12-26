@@ -127,7 +127,7 @@ Separar consentimiento interactivo de mandato programado por conexión, herramie
 
 D3. Solo un origen registrado y completo puede afirmar una ausencia. El corte autorizado conserva contrato, posición y ámbito. La conexión de un cliente al MCP propio nunca concede observación autónoma.
 
-Interrumpir la lectura y cambiar el esquema o alcance. Queda desconocido sin disparo ni avance parcial indebido. Reanudar con posición conciliada sin inventar una baja.
+**Prueba y resultado exigido.** Interrumpir la lectura y cambiar el esquema o alcance. Queda desconocido sin disparo ni avance parcial indebido. Reanudar con posición conciliada sin inventar una baja.
 
 **Comprobación visual.** Contrastar página faltante con vacío legítimo. Al recuperar cobertura, recalcular con la revisión autorizada antes de reanudar y conservar el filtro de empresa.
 

@@ -161,7 +161,7 @@ El núcleo acepta la baja aun con el módulo suspendido. Verificar la prueba opa
 
 D5 y D6. No reutilizar autorizaciones de trabajo para promociones ni incluir datos de clientes en plantillas convertidas. Respetar los retiros incluso sin módulo o durante una restauración.
 
-La misma persona es miembro y cliente en dos organizaciones. Retirar una finalidad en una de ellas. Mantener las otras obligaciones independientes y evitar reconstruir datos cruzando estimaciones.
+**Prueba y resultado exigido.** La misma persona es miembro y cliente en dos organizaciones. Retirar una finalidad en una de ellas. Mantener las otras obligaciones independientes y evitar reconstruir datos cruzando estimaciones.
 
 **Comprobación visual.** Contrastar dos destinatarios del mismo recurso con finalidades diferentes. Al convertir contenido reutilizable, devolver al editor sin importar público, permiso de contacto ni aprobación.
 
