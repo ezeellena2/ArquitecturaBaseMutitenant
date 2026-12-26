@@ -91,7 +91,7 @@ La pieza deja lugar para crecer sin tocar los módulos. Nada de esto se hace en 
 - **el antivirus,** en el lugar del paso 3;
 - **el espacio usado por cada organización,** que sale de una sola consulta sobre `StoredFiles` y alimenta un tope por plan con el resolvedor de la [0069](0069-modulos-y-suscripciones.md).
 
-Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea aparte ([backlog](../backlog.md#de-la-pieza-de-archivos-adr-0075)).
+Los adjuntos del Asistente pasan a la pieza después de la E18, como tarea aparte ([backlog](../backlog.md#lo-demás)).
 
 ## Alternativas descartadas
 
