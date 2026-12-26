@@ -19,15 +19,25 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
         await db.Set<AssistantTurnWork>().Where(row => row.OwnerUserId == userId &&
             (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running)).ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<AssistantTurnWork>> LockWorksAsync(Guid userId, Guid? tenantId, CancellationToken ct)
+    public async Task LockWorksAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
         db.RequireTransaction();
-        return await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
-            SELECT * FROM platform."AssistantTurnWorks"
-            WHERE "OwnerUserId" = {userId} AND "ScopeTenantId" IS NOT DISTINCT FROM {tenantId}
-            ORDER BY "Id" FOR UPDATE
-            """).ToArrayAsync(ct);
+        await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM (
+                SELECT 1 FROM platform."AssistantTurnWorks"
+                WHERE "OwnerUserId" = {userId} AND "ScopeTenantId" IS NOT DISTINCT FROM {tenantId}
+                ORDER BY "Id" FOR UPDATE) AS works
+            """).SingleAsync(ct);
     }
+
+    public async Task RemoveWorksAsync(Guid userId, Guid? tenantId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM platform."AssistantTurnWorks" WHERE "OwnerUserId" = {userId} AND "ScopeTenantId" IS NOT DISTINCT FROM {tenantId}
+            """, ct);
+    }
+
     public async Task LockFinanceAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
         var keys = new List<string> { AssistantLockKeys.AccountFinance(userId) };
@@ -52,7 +62,6 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
             WHERE "UserId" = {userId} AND "ScopeTenantId" IS NOT DISTINCT FROM {tenantId} AND "State" IN ('Completed', 'Released')
             """, ct);
     }
-    public void RemoveWorks(IEnumerable<AssistantTurnWork> works) => db.RemoveRange(works);
 
     public async Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)
     {

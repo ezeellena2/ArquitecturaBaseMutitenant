@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -303,7 +304,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
     /// <summary>
     /// Quien usó el Asistente por años tiene miles de consultas cerradas. Su baja las desvincula juntas, como lo haría el dominio con cada
     /// una, y sin una sola consulta de más: de a una, no entraría en el plazo del aviso y no se borraría nunca. La que quedó abierta se cierra
-    /// antes. Lo de otra persona y lo de otra organización no se toca.
+    /// antes, y la fila técnica de cada una se borra. Lo de otra persona y lo de otra organización no se toca.
     /// </summary>
     [Theory]
     [InlineData(Access.Business)]
@@ -321,6 +322,8 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         await UseAsync(few, closed: 1);
         await UseAsync(many, closed: 6);
         foreach (var other in others) await AdmitAndCompleteAsync(factory, other);
+        Guid[] kept = [.. await Task.WhenAll(others.Select(AddWorkAsync))];
+        Guid[] works = [await AddWorkAsync(few), await AddWorkAsync(many), await AddWorkAsync(many), .. kept];
         var before = await OperationsAsync(row => scopes.Contains(row.ScopeTenantId));
 
         Assert.Equal(await DeleteAsync(few), await DeleteAsync(many));
@@ -342,7 +345,24 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
             Assert.Equal(JsonSerializer.Serialize(operation), JsonSerializer.Serialize(after[id]));
         }
 
+        using var read = factory.Services.CreateScope();
+        Assert.Equal(kept.Order(), (await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantTurnWork>().AsNoTracking()
+            .Where(row => works.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(Ct)).Order());
+
         Task<AssistantFinancialBinding> OwnerAsync() => access == Access.Business ? BusinessAsync() : PersonalAsync();
+
+        async Task<Guid> AddWorkAsync(AssistantFinancialBinding owner)
+        {
+            var work = AssistantTurnWork.Create(Guid.CreateVersion7(), owner.UserId!.Value, owner.Access, owner.ScopeTenantId,
+                owner.Access == Access.Business ? TenantKind.Business : TenantKind.Personal, "es-AR", "UTC", null, Guid.CreateVersion7(), "fixture-haiku",
+                "medium", AssistantKeyFunding.PlatformKey, NowUtc, NowUtc.AddMinutes(5));
+            Assert.True((await WriteAsync(factory, owner, services =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().Add(work);
+                return Task.FromResult(Result.Success());
+            })).IsSuccess);
+            return work.Id;
+        }
 
         // Con su consulta cortada a mitad de camino y una reserva que no llegó a usarse.
         async Task UseAsync(AssistantFinancialBinding owner, int closed)

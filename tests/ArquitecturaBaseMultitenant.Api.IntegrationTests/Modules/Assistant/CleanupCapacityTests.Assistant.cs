@@ -62,11 +62,16 @@ public sealed partial class CleanupCapacityTests
                 [.. owned, ("OwnerUserId", $"md5('Owner' || {Number})::uuid"), ("Key", "gen_random_uuid()")]);
         }, organizations: 2_000);
 
-    /// <summary>Quien hizo cincuenta consultas por día, el tope de fábrica, durante dos años y en una sola organización.</summary>
+    /// <summary>
+    /// Quien hizo cincuenta consultas por día, el tope de fábrica, durante dos años y en una sola organización, y guardó mil quinientas
+    /// conversaciones con un archivo cada una.
+    /// </summary>
     [Fact(Explicit = true)]
     public async Task An_account_with_years_of_questions_is_deleted_within_one_notice()
     {
         const int Questions = 36_500;
+        const int Conversations = 1_500;
+        const string FirstOrganization = "(@organizations)[1]";
         await using var world = await World.StartAsync(organizations: 2);
         var (userId, _) = await world.RegisterMemberAsync();
         var usd = CurrencyCode.Create("USD").Value;
@@ -92,9 +97,21 @@ public sealed partial class CleanupCapacityTests
         }
 
         await world.CopyAsync("platform", "AssistantFinancialOperations", operation.Id, Questions);
-        await world.CopyAsync("tenant", "AssistantUsageFacts", fact.Id, Questions, ("TenantId", "(@organizations)[1]"),
+        await world.CopyAsync("tenant", "AssistantUsageFacts", fact.Id, Questions, ("TenantId", FirstOrganization),
             ("OperationId", World.CopyId("AssistantFinancialOperations")), ("CallId", "gen_random_uuid()"));
 
-        await MeasureDeletionAsync(world, userId, $"{Questions:N0} questions to the assistant in one organization");
+        var work = AssistantTurnWork.Create(Guid.CreateVersion7(), userId, Access.Business, world.OrganizationIds[0], TenantKind.Business, "es-AR", "UTC",
+            null, price.ModelId, "medicion", "medium", AssistantKeyFunding.PlatformKey, createdAtUtc, createdAtUtc.AddMinutes(5));
+        var conversation = AssistantConversation.Create(userId, Access.Business, createdAtUtc);
+        var attachment = AssistantAttachment.Create(conversation.Id, "medicion.txt", "text/plain", "medicion-0", 3, createdAtUtc);
+        await world.SaveAsync(work, conversation, conversation.Activity, attachment);
+        await world.CopyAsync("platform", "AssistantTurnWorks", work.Id, Questions, ("Status", "'Complete'"));
+        await world.CopyAsync("tenant", "AssistantConversations", conversation.Id, Conversations, ("TenantId", FirstOrganization));
+        await world.CopyAsync("tenant", "AssistantConversationActivities", conversation.Id, Conversations, ("TenantId", FirstOrganization),
+            ("Id", World.CopyId("AssistantConversations")));
+        await world.CopyAsync("tenant", "AssistantAttachments", attachment.Id, Conversations, ("TenantId", FirstOrganization),
+            ("ConversationId", World.CopyId("AssistantConversations")), ("StorageKey", "'medicion-' || n"));
+
+        await MeasureDeletionAsync(world, userId, $"{Questions:N0} questions and {Conversations:N0} files in one organization");
     }
 }

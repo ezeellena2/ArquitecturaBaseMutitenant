@@ -39,8 +39,8 @@ public sealed class AccountDeletionTriggerServiceTests
     }
 
     /// <summary>
-    /// Un día de intentos no alcanzó, por ejemplo con la cola en pausa: la baja sigue en pie, así que queda otro aviso. Nunca para antes de su
-    /// fecha, aunque el reloj esté corrido por más de un día.
+    /// Un día de intentos no alcanzó: la baja sigue en pie, así que queda otro aviso. Nunca para antes de su fecha, aunque el reloj esté corrido
+    /// por más de un día.
     /// </summary>
     [Theory]
     [InlineData(-24, 1)]

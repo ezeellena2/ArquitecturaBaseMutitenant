@@ -229,22 +229,22 @@ public sealed class DispatchTransportTests
         var consumer = new DispatchSubscription(factory, metrics, TimeProvider.System, resumed: () => Interlocked.Increment(ref resumed));
         await DeclareAsync();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        // La primera entrega falla, como con la base caída: esta copia suelta el canal y se vuelve a suscribir sola.
-        var consuming = consumer.RunAsync("local", "lost", 1, (_, _, _, _, _, _) => Interlocked.Increment(ref deliveries) == 1
+        // La primera entrega de cada mensaje falla, como con la base caída: esta copia suelta el canal y se vuelve a suscribir sola.
+        var consuming = consumer.RunAsync("local", "lost", 1, (_, _, _, _, _, _) => Interlocked.Increment(ref deliveries) % 2 == 1
             ? Task.FromException<DispatchDecision>(new NpgsqlException("down", new IOException()))
             : Task.FromResult(new DispatchDecision(DispatchAction.Ack)), stop.Token);
         try
         {
             await ConsumersAsync();
-            await new DispatchWire(Guid.CreateVersion7(), Guid.CreateVersion7(), "example.signal", "lost").PublishAsync(channel, null, ct);
-            while (Volatile.Read(ref deliveries) < 2) await Task.Delay(50, ct);
-            await ConsumersAsync();
             // La cola siguió como estaba: no hay nada que recuperar.
+            await FailOnceAsync();
             Assert.Equal(0, Volatile.Read(ref resumed));
             await channel.QueueDeleteAsync(name, cancellationToken: ct);
             await DeclareAsync();
             await ConsumersAsync();
             while (Volatile.Read(ref resumed) == 0) await Task.Delay(50, ct);
+            // El corte ya se atendió: otra falla de esta copia no lo vuelve a contar.
+            await FailOnceAsync();
             Assert.Equal(1, Volatile.Read(ref resumed));
         }
         finally
@@ -259,6 +259,14 @@ public sealed class DispatchTransportTests
         async Task ConsumersAsync()
         {
             while (await channel.ConsumerCountAsync(name, ct) == 0) await Task.Delay(50, ct);
+        }
+
+        async Task FailOnceAsync()
+        {
+            var expected = Volatile.Read(ref deliveries) + 2;
+            await new DispatchWire(Guid.CreateVersion7(), Guid.CreateVersion7(), "example.signal", "lost").PublishAsync(channel, null, ct);
+            while (Volatile.Read(ref deliveries) < expected) await Task.Delay(50, ct);
+            await ConsumersAsync();
         }
     }
 

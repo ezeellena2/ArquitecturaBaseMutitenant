@@ -23,7 +23,9 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         {
             try
             {
-                lost |= await ConsumeAsync(origin, queue, concurrency, handler, Subscribed, ct);
+                // Se espera antes de juntarlos: al suscribirse, lo de antes ya quedó atendido.
+                var cut = await ConsumeAsync(origin, queue, concurrency, handler, Subscribed, ct);
+                lost |= cut;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

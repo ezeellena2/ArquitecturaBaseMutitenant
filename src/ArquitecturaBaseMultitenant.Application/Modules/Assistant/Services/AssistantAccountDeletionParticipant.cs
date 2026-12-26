@@ -28,7 +28,7 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
     {
         cleanup.RequireTransaction();
         // Technical recovery locks Work before finance; deletion keeps the same order.
-        var works = await cleanup.LockWorksAsync(context.UserId, context.TenantId, ct);
+        await cleanup.LockWorksAsync(context.UserId, context.TenantId, ct);
         if (context.TenantId is not null) await audio.RemoveAccountAsync(context.UserId, ct);
         await cleanup.LockFinanceAsync(context.UserId, context.TenantId, ct);
         var accountingIdentity = Guid.NewGuid();
@@ -40,7 +40,7 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
             operation.Anonymize(accountingIdentity);
         }
         await cleanup.AnonymizeClosedFinancialOperationsAsync(context.UserId, context.TenantId, accountingIdentity, ct);
-        cleanup.RemoveWorks(works);
+        await cleanup.RemoveWorksAsync(context.UserId, context.TenantId, ct);
         bool released;
         if (context.TenantId is { } tenantId)
         {
