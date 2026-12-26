@@ -496,7 +496,7 @@ public sealed partial class DispatchCutoverTests
             Assert.Equal(1, await take.ExecuteNonQueryAsync(ct));
         var rescue = RunSafetyNetAsync(host);
         await using (var waiting = admin.CreateCommand("""
-            SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%route_files%')
+            SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname=current_database() AND cardinality(pg_blocking_pids(pid))>0)
             """))
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);

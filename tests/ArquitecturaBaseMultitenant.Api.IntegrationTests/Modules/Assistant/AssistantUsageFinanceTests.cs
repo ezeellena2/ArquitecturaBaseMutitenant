@@ -470,7 +470,8 @@ public sealed class AssistantUsageFinanceTests
         {
             sql.Arm();
             var names = await scope.ServiceProvider.GetRequiredService<IUserDisplayNameReader>().FindAsync([owner.UserId, member.UserId], Ct);
-            var command = Assert.Single(sql.Disarm());
+            // El alta del integrante deja avisos que esta misma copia atiende mientras tanto: cuenta solo la lectura de nombres.
+            var command = Assert.Single(sql.Disarm(), text => text.Contains("\"DisplayName\"", StringComparison.Ordinal));
             Assert.Equal(2, names.Count);
             foreach (var column in new[] { "Email", "PhoneNumber", "PasswordHash", "SecurityStamp", "ConcurrencyStamp" })
                 Assert.DoesNotContain(column, command, StringComparison.Ordinal);

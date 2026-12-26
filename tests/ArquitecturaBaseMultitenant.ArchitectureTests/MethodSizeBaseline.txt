@@ -42,7 +42,7 @@ src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | Tena
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
 src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/CapabilityArguments.cs | CapabilityArguments.IsValidValue(CapabilityParameter, JsonElement) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 136
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 132
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
@@ -111,7 +111,7 @@ src/ArquitecturaBaseMultitenant.Domain/Forms/FormRecordCondition.cs | FormRecord
 src/ArquitecturaBaseMultitenant.Domain/Settings/PlatformSettings.cs | PlatformSettings.UpdateRules(int?, int?, int?, string?, string?, string?, int?) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs | Email.HasValidFormat(string, int) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppFlowSession.cs | WhatsAppFlowSession.CreateCore(WhatsAppInbox, Guid, Guid?, Guid?, Guid?, Guid, int, Guid, string, string, string, DateTime, DateTime, string?, string?) | - | 62
-src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 97
+src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 96
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs | FileIntake.IntakeAsync(string, Stream, DeclaredFile, long, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
@@ -119,7 +119,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRend
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantConversationReader.cs | AssistantConversationReader.ListMessagesAsync(Guid, Access, Guid, AssistantMessageListRequest, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs | AssistantRetentionJob.RunOnceAsync(CancellationToken) | - | 67
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 70
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
