@@ -108,11 +108,11 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 Una baja que se cumple en 30 días o una invitación que vence en 7 no se buscan por reloj. Quien fija la fecha deja el aviso en la misma transacción.
 
 ```mermaid
-flowchart LR
-  Cambio[Se pide la baja] --> Guardado[Aviso en PostgreSQL]
-  Guardado -->|un día antes| Cola[RabbitMQ lo retiene hasta su hora]
-  Cola --> Consumo[Se relee la cuenta y se cumple]
-  Arranque[Arranca una copia o vuelve RabbitMQ] -->|si falta el aviso| Guardado
+flowchart TD
+  A["Se pide la baja"] --> B["El aviso se guarda en PostgreSQL"]
+  B -->|"Un día antes"| C["RabbitMQ lo retiene hasta su hora"]
+  C --> D["Se relee la cuenta y se cumple"]
+  E["Arranca una copia o vuelve RabbitMQ"] -->|"Si falta el aviso"| B
 ```
 
 - **El aviso no decide nada.** Al llegar se relee el estado. Cancelar la baja, aceptar la invitación o rotar la credencial no obliga a borrarlo: no encuentra nada que hacer.
