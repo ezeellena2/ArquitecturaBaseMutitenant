@@ -14,8 +14,9 @@ Cada baja y cada copia retenida dejan un [aviso con fecha](../../../architecture
 | `EngagementDeletionParticipant`, al retener copias compartidas | Uno por fecha de retención y espacio personal, sean cuantas sean las copias | Se reemplazan las vencidas de ese espacio, de a 100, cada una en su transacción. |
 
 - **Cancelar no toca el aviso.** Al llegar no encuentra nada que hacer. El de una baja cancelada tampoco adelanta otra que se pida después: manda la fecha que está en la cuenta. Por eso no hace falta una identidad por solicitud.
-- **Si otra copia la tiene,** el aviso vuelve cuando vence esa reserva. Una copia retenida que estaba tomada se vuelve a mirar a los 30 segundos.
-- **Si algo falla,** se registra y vuelve a la hora, sin límite de veces: algunas fallas se destraban con lo que haga una persona, como sumar otro Dueño.
+- **La reserva y su aviso van juntos.** Tomar una cuenta la reserva por 15 minutos y deja un aviso para cuando venza. Los dos se corren mientras avanza. Si la copia se corta, ese aviso la retoma. Uno repetido la encuentra tomada y termina sin dejar otro.
+- **Si algo falla,** se registra y vuelve a la hora, sin límite de veces: algunas fallas se destraban con lo que haga una persona, como sumar otro Dueño. Hay un solo intento por hora, por más avisos que lleguen. La fecha del próximo queda en la reserva de la cuenta o, para una copia retenida, en `RetryAtUtc`.
+- **Cada aviso tiene cinco minutos.** Lo que ya limpió queda hecho, y otro intento repasa esas organizaciones, donde no queda nada, y sigue. Límite conocido: una sola organización que no entrara en cinco minutos volvería a empezar cada vez.
 - **Lo que pidió la versión anterior y lo que se pierda con la cola** se vuelve a dejar al arrancar, una hora después y al volver RabbitMQ. Volver atrás no necesita conciliar: el estado está en la cuenta, y la versión anterior lo recorre por reloj.
 
 Lo prueban `AccountDeletionNoticeTests` con RabbitMQ de verdad, `AccountDeletionProcessingTests`, `AccountDeletionSharedTests` y `DispatchOutboxMigrationTests`.

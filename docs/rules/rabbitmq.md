@@ -11,7 +11,8 @@
 - **Se mira la base y no la caché** para saber si un módulo está prendido o una organización activa: la señal puede llegar antes de que esta copia se entere del cambio.
 - **Los reintentos de una señal duran un día** (`QueuedMessageDefinition.DoublingDelays`). Al agotarlos queda en la cola de fallidos y en el registro.
 - **Una sola señal por fecha.** Un cambio que no mueve el vencimiento no agenda otra.
-- **Una fecha a días o meses** necesita cómo reponerse si RabbitMQ pierde la cola. Hasta que exista, se conserva el recorrido por reloj.
+- **Una fecha a días o meses** va con `IMessageQueue.SendAtAsync`: espera en PostgreSQL y sale hacia RabbitMQ un día antes ([avisos con fecha](../architecture/trabajos-de-fondo.md#avisos-con-fecha)). Trae además su recuperación al arrancar. Sin las dos cosas, se conserva el recorrido por reloj.
+- **Lo que se vuelve a intentar deja un solo aviso,** aunque lleguen repetidos: la fecha del próximo intento queda en la fila, y el que llega antes no encuentra nada que hacer. Si cada uno deja otro, se multiplican.
 - **Para sacar un recorrido por reloj,** sus pruebas pasan con él apagado y con lo que deja la versión anterior, sin perder ni repetir nada, y se puede volver atrás. Si no se demuestra, se queda.
 - **Conviven dos versiones** ([0060](../decisions/0060-dos-versiones-conviven.md)): un campo nuevo es opcional y el mensaje que no lo trae sigue andando. La migración no se revierte mientras quede una copia nueva.
 
@@ -27,11 +28,14 @@
 - `Application/Modules/WhatsApp/Services/WhatsAppFlowDeprecationService.cs` (E10): un pendiente que espera su hora.
 - `Application/Modules/WhatsApp/Services/WhatsAppFlowDeprecationTriggerService.cs` (E10): guardar primero la vuelta de una hora después.
 - `Infrastructure/Modules/WhatsApp/WhatsAppFlowRetirementSafetyNetParticipant.cs` (E10): retomar lo pendiente al arrancar.
+- `Application/Services/Invitations/InvitationExpiryService.cs` (E10): un aviso con fecha, una tanda por vez y su recuperación.
+- `Application/Services/Legal/AccountDeletionProcessor.cs` (E10): una reserva con el aviso de su vencimiento.
 - `Infrastructure/Persistence/Migrations/20261225193625_AssistantBudgetRecheckRoute.cs` (E10): dar de alta un mensaje.
 
 ## Lo verifica
 - `QueuedMessageRegistrationTests` (E10): cada mensaje figura en la tabla de trabajos de fondo, y `recuperar-colas.sql` repone justo los que se pueden repetir.
-- `BackgroundWakeupBootstrapTests` (E10): la vuelta de una hora después, que no repite quien ya guardó la suya.
+- `BackgroundWakeupBootstrapTests` (E10): la vuelta de una hora después, que no repite quien ya guardó la suya, y la que se repite si la base la corta.
+- `AccountDeletionProcessingTests` (E10): un solo intento por hora, por más avisos que lleguen.
 - `MessagingSchemaDriftTests` (E17, KAN-439), `DispatchMessageReaderTests` (E10) y `QueuedMessageShapeTests` (E17, KAN-439): la ruta, la lectura y la forma de cada mensaje.
 - `AssistantBudgetRaceTests`, `WhatsAppFlowRetirementRaceTests` y `WhatsAppFlowRetirementRecoveryTests` (E10): dos órdenes de guardado, dos copias y la cola perdida.
 - A mano, en la revisión: que estén todas las señales, que la cola exista fuera de Development y que la función de rutas parta de la última.

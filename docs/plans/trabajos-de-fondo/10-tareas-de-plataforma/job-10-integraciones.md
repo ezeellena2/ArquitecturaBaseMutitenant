@@ -6,7 +6,7 @@ _Fecha de origen · 2026-12-18_
 
 ## Cómo funciona
 
-- **Credenciales.** Crear o rotar una deja, en la misma transacción, un [aviso con fecha](../../../architecture/trabajos-de-fondo.md#avisos-con-fecha) para una semana antes de su vencimiento. Si ya entró en esa semana, sale enseguida. Al llegar se relee la organización, el módulo, la vigencia y la fecha, y se avisa una sola vez por vencimiento. El de una credencial rotada o revocada no encuentra nada.
+- **Credenciales.** Crear o rotar una deja, en la misma transacción, un [aviso con fecha](../../../architecture/trabajos-de-fondo.md#avisos-con-fecha) para una semana antes de su vencimiento. Si ya entró en esa semana, sale enseguida. Al llegar se relee la organización, el módulo, la vigencia y la fecha, y se avisa una sola vez por vencimiento, de a 100 por aviso. El de una credencial rotada o revocada no encuentra nada. Si llega justo cuando alguien la rota, espera a que termine.
 - **Con el módulo apagado** no se avisa ni se marca. Prenderlo vuelve a dejar los avisos de las credenciales vigentes.
 - **La campana se calcula al leer,** con los permisos de quien mira. Lo único que puede atrasarse es el aviso en vivo.
 - **Comentarios.** `integrations.feedback-retention` los borra una vez por día, a las 03:30 UTC, con el plazo `IntegrationFeedbackRetentionDays` de Plataforma (90 días iniciales), también donde el módulo está apagado. Apagar esa limpieza no impide avisar ni prolonga la validez de una credencial.

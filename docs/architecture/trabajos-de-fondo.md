@@ -56,7 +56,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
-| `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Si la tiene otra copia o algo falla, se vuelve a dejar para más tarde |
+| `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Tomar la cuenta deja uno para cuando venza la reserva, y una falla, uno para la hora siguiente |
 | `invitations.check-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): emitir o reenviar una invitación, para el minuto en que vence |
 | `integrations.check-credential-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): crear o rotar una credencial, para una semana antes de su vencimiento, y prender Integraciones |
 | `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
@@ -71,7 +71,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.check-waiting-notices` | `work` | 60 s | una espera, cambio de equipo o del Asistente, reactivación y recuperación del plazo |
 | `whatsapp.recheck-waiting-notices` | `work`, sin organización ni interruptor | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante, y correo verificado o que pasa a ser el principal. Solo reparte `whatsapp.check-waiting-notices` |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
-| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria si encuentra alguno sin borrar |
+| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria, una vez por organización, por los que soltó o encontró sin borrar. Cada uno borra hasta 100 y deja otro si queda más |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
@@ -103,7 +103,8 @@ flowchart LR
 
 - **El aviso no decide nada.** Al llegar se relee el estado. Cancelar la baja, aceptar la invitación o rotar la credencial no obliga a borrarlo: no encuentra nada que hacer.
 - **Lo que falta más de un día espera en PostgreSQL** (`dispatch.hold_distant_delivery`). Perder una cola de RabbitMQ pierde como mucho los avisos del día siguiente.
-- **Los que faltan se vuelven a dejar** al arrancar una copia, una hora después y 30 segundos después de que vuelva RabbitMQ. Cubre lo que creó la versión anterior y lo que se perdió con la cola. El mismo aviso para la misma fecha se guarda una sola vez.
+- **Los que faltan se vuelven a dejar** al arrancar una copia, una hora después y 30 segundos después de que vuelva RabbitMQ. Cubre lo que creó la versión anterior y lo que se perdió con la cola. Si la base no contesta, esa vuelta se repite, con una espera que se duplica hasta 15 minutos, hasta que una termine. El mismo aviso para la misma fecha se guarda una sola vez.
+- **Una tanda por aviso.** El que encuentra más de 100 pendientes deja el siguiente en la misma transacción.
 
 ## 3. Trabajos por reloj
 
@@ -130,7 +131,7 @@ flowchart LR
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
 | `DispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
-| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing, una hora después y 30 segundos después de que vuelva RabbitMQ | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los [avisos con fecha](#avisos-con-fecha) de bajas, invitaciones y credenciales, los turnos y los avisos del tope del Asistente, los borrados de archivos liberados, y las publicaciones y acciones de Formularios. La vuelta de la hora toma lo que haya dejado una copia de la versión anterior. Los avisos del tope, las esperas de equipos y los retiros de Flows la dejan guardada en la cola al arrancar. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing, una hora después y 30 segundos después de que vuelva RabbitMQ. Insiste si la base la corta | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los [avisos con fecha](#avisos-con-fecha) de bajas, invitaciones y credenciales, los turnos y los avisos del tope del Asistente, los borrados de archivos liberados, y las publicaciones y acciones de Formularios. La vuelta de la hora toma lo que haya dejado una copia de la versión anterior. Los avisos del tope, las esperas de equipos y los retiros de Flows la dejan guardada en la cola al arrancar. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
 | `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |
