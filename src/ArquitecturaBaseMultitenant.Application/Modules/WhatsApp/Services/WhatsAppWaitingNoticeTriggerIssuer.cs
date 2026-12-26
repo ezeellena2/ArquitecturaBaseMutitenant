@@ -43,6 +43,9 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
             return;
         }
 
+        if (chat is { TeamId: not null, WaitingSinceUtc: not null })
+            await notices.EnterWaitAsync(platform, ct);
+
         var waitingSinceUtc = chat is { TeamId: not null, WaitingSinceUtc: not null }
             ? chat.WaitsForPersonSince(await policy.AssistantAttendsAsync(platform, ct))
             : null;
@@ -75,6 +78,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
             return;
         }
 
+        await notices.ChangeTeamAsync(platform, ct);
         if (change.PreviousNotifyAfterMinutes.HasValue != notifyAfterMinutes.HasValue)
         {
             await notices.CloseAsync(platform, change.Id, ct);
@@ -106,6 +110,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
             return;
         }
 
+        await notices.EnterWaitAsync(platform, ct);
         var assistantAttends = await policy.AssistantAttendsAsync(platform, ct);
         var waitingByTeam = released.Select(chat => (TeamId: chat.TeamId!.Value, SinceUtc: chat.WaitsForPersonSince(assistantAttends)))
             .Where(chat => chat.SinceUtc.HasValue)
@@ -130,6 +135,9 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
     /// </summary>
     public Task DeferAsync(CheckWhatsAppWaitingNotices signal, WhatsAppWaitingRow waiting, int notifyAfterMinutes, CancellationToken ct)
     {
+        if (signal.Rearm)
+            return SendForTeamAsync(signal.TenantId is null, waiting.TeamId, waiting.OldestWaitingSinceUtc, notifyAfterMinutes, ct);
+
         if (signal.NextCheckUtc(waiting.TeamId, waiting.OldestWaitingSinceUtc, notifyAfterMinutes) is not { } nextUtc)
         {
             return Task.CompletedTask;
@@ -137,6 +145,17 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
 
         var earliestUtc = clock.GetUtcNow().UtcDateTime + MinimumDeferral;
         return SendAsync(signal, nextUtc > earliestUtc ? nextUtc : earliestUtc, ct);
+    }
+
+    internal Task ReviewOrganizationAsync(CancellationToken ct) =>
+        messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantContext.RequiredTenantId, Rearm: true), ct);
+
+    /// <summary>El vencimiento del Asistente cuenta aunque falten meses. Una copia adelantada puede entregar la señal antes.</summary>
+    internal Task ScheduleExpiryAsync(DateTime expiresAtUtc, CancellationToken ct)
+    {
+        var earliestUtc = clock.GetUtcNow().UtcDateTime + MinimumDeferral;
+        var expiry = new CheckWhatsAppWaitingNotices(tenantContext.RequiredTenantId, Rearm: true, AssistantExpiryUtc: expiresAtUtc);
+        return SendAsync(expiry, expiresAtUtc > earliestUtc ? expiresAtUtc : earliestUtc, ct);
     }
 
     private Task SendForTeamAsync(bool platform, Guid teamId, DateTime oldestUtc, int minutes, CancellationToken ct) =>

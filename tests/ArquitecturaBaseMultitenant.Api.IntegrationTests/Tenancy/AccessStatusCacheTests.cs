@@ -127,6 +127,9 @@ public sealed class AccessStatusCacheTests : IDisposable
 
     private sealed class FakeAccessReader(FakeState state) : IUserTenantAccessReader
     {
+        public Task<IReadOnlyList<Guid>> ListActiveBusinessIdsAsync(Guid userId, Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId,
             CancellationToken cancellationToken)
         {

@@ -186,7 +186,7 @@ public static class WhatsAppInfrastructureModule
     {
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
-        services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppWaitingNoticeSafetyNetParticipant>();
         AddTemplateSync(services);
         services.AddScheduledJob<WhatsAppBroadcastJob>();
         services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppFlowRetirementSafetyNetParticipant>();
@@ -225,6 +225,7 @@ public static class WhatsAppInfrastructureModule
     private static void AddInboundCopySwitches(IServiceCollection services)
     {
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
+        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.RecheckWhatsAppWaitingNotices>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.ResendLostFlowReply>(ProcessesInbound);
     }
 

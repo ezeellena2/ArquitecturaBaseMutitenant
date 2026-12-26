@@ -26,7 +26,7 @@ flowchart LR
   Reintento --> Turno
 ```
 
-Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp, los dos avisos de WhatsApp en `work` y la ejecución programada de «Chats esperando». `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
+Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp, los tres avisos de WhatsApp en `work`. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
 
 En `work` también llega la recuperación de cuenta. Si la copia atiende esa cola y tiene WhatsApp apagado, deriva cada aviso de WhatsApp a una cola del contrato en RabbitMQ antes de consultar PostgreSQL. Confirma el original después de que el broker acepta la misma referencia. Solo las copias habilitadas escuchan esas colas adicionales, en la misma conexión y con el mismo límite de ejecución de `work`. Si todas están apagadas, los avisos esperan allí. Una reentrega conserva la identidad del efecto. La espera de `Queues:KeyRingRetrySeconds` sigue aplicando cuando faltan claves en una copia habilitada.
 
@@ -65,7 +65,8 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.trigger-broadcast` | `whatsapp` | 60 s | inicio, reanudación, continuación y cierre de una difusión |
 | `whatsapp.check-flow-deprecation` | `whatsapp`; la vuelta de una hora después de arrancar va sin organización | 4 min | retirar los Flows que ya no se usan: un formulario que cambia, la fecha que espera un retiro, una respuesta que se cierra, WhatsApp que se vuelve a prender y el arranque de una copia. Cada una retira hasta 20 Flows o un minuto. Un paso que falla se reintenta durante un día |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
-| `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar a una persona, un equipo editado y chats que se sueltan |
+| `whatsapp.check-waiting-notices` | `work` | 60 s | una espera, cambio de equipo o del Asistente, reactivación y recuperación del plazo |
+| `whatsapp.recheck-waiting-notices` | `work`, sin organización | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante y correo verificado |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
@@ -98,7 +99,6 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a pedir los borrados que fallaron, quedaron en revisión o tienen la reserva vencida | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
-| `whatsapp.waiting-notice` | `*/15 * * * *` | respaldo de los avisos de chats esperando, en organizaciones activas y Plataforma | `WhatsAppWaitingNoticeJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
@@ -112,7 +112,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
 | `DispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
-| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, los avisos de cuenta, los turnos y los avisos del tope del Asistente, y las publicaciones y acciones de Formularios. Los avisos del tope y los retiros de Flows se miran una vez más a la hora, por lo que haya cambiado una copia de la versión anterior. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los turnos y los avisos del tope del Asistente, y las publicaciones y acciones de Formularios. Los avisos del tope, las esperas de equipos y los retiros de Flows se miran una vez más a la hora, por lo que haya cambiado una copia de la versión anterior. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
 | `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |

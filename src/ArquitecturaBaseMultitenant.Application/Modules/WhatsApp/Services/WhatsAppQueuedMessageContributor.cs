@@ -18,6 +18,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
         TimeSpan.FromMinutes(2),
     ];
 
+    private static readonly IReadOnlyList<TimeSpan> WaitingRetries =
+        QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1));
+
     /// <summary>El tramo del turno de descargas: 5 archivos o 20 s, lo que llegue primero (ADR 0080 §2).</summary>
     internal const int ChatMediaFilesPerTurn = 5;
 
@@ -133,11 +136,15 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             { OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
-            DefaultRetries,
+            WaitingRetries,
             requiresKeyRing: true,
             fairness: QueuedMessageFairness.Bounded("Una señal por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente; los avisos salen por el outbox."))
             // Repetirla no manda otro correo: la marca del equipo y sus correos se confirman juntos.
-            with { OnInterruption = QueuedMessageInterruption.Retry },
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
+        QueuedMessageDefinition.For<RecheckWhatsAppWaitingNotices>(
+            "whatsapp.recheck-waiting-notices", WaitingRetries, requiresKeyRing: true, runsAsPlatform: true,
+            fairness: QueuedMessageFairness.Bounded("Una por cambio de destinatario o recuperación. Reparte hasta cien organizaciones por página."))
+            with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CopyWhatsAppFormActionNotices>(
             "whatsapp.copy-form-action-notices", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",
             fairness: QueuedMessageFairness.PerOrganizationTurn(NoticesPerTurn, NoticeTurnDuration, DefaultRetries,

@@ -220,6 +220,9 @@ public sealed class ConnectServiceTests
 
     private sealed class StubAccesses(IReadOnlyList<UserTenantAccessRow> rows) : IUserTenantAccessReader
     {
+        public Task<IReadOnlyList<Guid>> ListActiveBusinessIdsAsync(Guid userId, Guid? after, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId,
             CancellationToken cancellationToken) => Task.FromResult(rows);
 

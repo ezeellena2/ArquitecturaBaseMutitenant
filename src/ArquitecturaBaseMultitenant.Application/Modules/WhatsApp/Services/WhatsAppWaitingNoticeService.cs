@@ -20,10 +20,16 @@ internal sealed class WhatsAppWaitingNoticeService(IWhatsAppTeamNoticeRepository
     WhatsAppWaitingNoticeTriggerIssuer triggers, IOutboxValidityPolicy validity, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppWaitingNoticeService> logger) : IWhatsAppWaitingNoticeService
 {
+    public Task<Result> RequestReviewAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "RequestWhatsAppWaitingNoticeReview", () =>
+            unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await triggers.ReviewOrganizationAsync(ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, cancellationToken));
+
     public Task<Result> NotifyOrganizationAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticeOrganization", async () =>
-            await policy.CanNotifyOrganizationAsync(cancellationToken)
-                ? await NotifyAsync(platform: false, signal, cancellationToken) : Result.Success());
+        OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticeOrganization", () => NotifyAsync(platform: false, signal, cancellationToken));
 
     public Task<Result> NotifyPlatformAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "WhatsAppWaitingNoticePlatform", () => NotifyAsync(platform: true, signal, cancellationToken));
@@ -32,8 +38,10 @@ internal sealed class WhatsAppWaitingNoticeService(IWhatsAppTeamNoticeRepository
         unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await notices.LockAsync(platform, ct);
+            if (!platform && !await policy.CanNotifyOrganizationAsync(ct)) return Result.Success();
+            var assistant = !platform && await ReviewAssistantAsync(signal, ct);
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var waiting = (await conversations.ListWaitingAsync(platform, await policy.AssistantAttendsAsync(platform, ct), ct))
+            var waiting = (await conversations.ListWaitingAsync(platform, assistant, ct))
                 .ToDictionary(row => row.TeamId);
             var notifying = await teams.ListNotifyingAsync(platform, ct);
             var sent = (await notices.ListAsync(platform, ct)).ToDictionary(notice => notice.TeamId);
@@ -58,4 +66,13 @@ internal sealed class WhatsAppWaitingNoticeService(IWhatsAppTeamNoticeRepository
             }
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken);
+
+    private async Task<bool> ReviewAssistantAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken ct)
+    {
+        var (attends, expiry) = await policy.AssistantAsync(ct);
+        if (signal is { Rearm: true } && expiry is { } dueUtc
+            && (signal.AssistantExpiryUtc is null || signal.AssistantExpiryUtc == dueUtc))
+            await triggers.ScheduleExpiryAsync(dueUtc, ct);
+        return attends;
+    }
 }

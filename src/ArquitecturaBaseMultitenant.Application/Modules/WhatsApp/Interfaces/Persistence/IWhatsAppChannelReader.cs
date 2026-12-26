@@ -26,11 +26,8 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct);
     /// <summary>Las organizaciones con algún número vigente: las que pueden tener chats esperando.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct);
-    /// <summary>
-    /// Las organizaciones activas y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419). Sin valor por
-    /// defecto: un lector que no la responde no compila, en vez de volver a entrar a todas las organizaciones cada minuto.
-    /// </summary>
-    Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct);
+    /// <summary>Para el arranque, organizaciones con esperas de cualquier plazo o con una marca para revisar.</summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenWaitsAsync(Guid? after, int limit, CancellationToken ct);
     /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>El número que recibió una entrada (por canal o, en filas anteriores, por el identificador de Meta), en cualquier estado.</summary>
@@ -82,6 +79,3 @@ public sealed record WhatsAppWabaOwnerRow(Guid? OrganizationId)
 {
     public bool IsOwnedBy(Guid? organizationId) => OrganizationId == organizationId;
 }
-
-/// <summary>Destinos con avisos «Chats esperando» / «Consultas esperando» vencidos o por rearmar (B14, KAN-419).</summary>
-public sealed record WhatsAppDueWaitingNoticesRow(IReadOnlyList<Guid> OrganizationIds, bool PlatformDue);

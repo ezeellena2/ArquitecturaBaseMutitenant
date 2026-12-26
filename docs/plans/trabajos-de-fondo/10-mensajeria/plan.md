@@ -27,7 +27,7 @@ El [inventario de trabajos](../../../architecture/trabajos-de-fondo.md#3-trabajo
 | Trabajo | Por qué sigue y qué demostrar antes de retirarlo |
 |---|---|
 | `whatsapp.broadcast` · cada 5 min | [Retirar el barrido del job 12](#job-12--difusiones-de-whatsapp) cuando cada espera tenga una continuación recuperable y se pueda reconstruir el resultado por destinatario. |
-| `whatsapp.waiting-notice` · cada 15 min | [Retirar el barrido del job 11](../10-tareas-de-plataforma/job-11-chats-esperando.md). Probar recuperación por RabbitMQ, cancelación al atender y un solo aviso por integrante y período de espera, incluso tras una caída. |
+| `whatsapp.waiting-notice` | [Avisos por señal y recuperación al arrancar](../10-tareas-de-plataforma/job-11-chats-esperando.md). La copia anterior mantiene el calendario mientras conviven. |
 | `identity.account-deletion` · cada hora | Procesa bajas por organización y consulta aparte las retenciones vencidas. La [migración aprobada a RabbitMQ](../10-tareas-de-plataforma/job-02-bajas-y-retenciones-por-rabbitmq.md) exige demostrar equivalencia y reversión para ambos recorridos antes de retirar el job. |
 | `invitations.expiry` · cada hora | Registra el vencimiento en auditoría. Probar la [entrega diferida y su relación con el job 5](../10-tareas-de-plataforma/job-04-auditoria-de-invitaciones-vencidas.md) antes de retirar el barrido. Conservar la validación inmediata del enlace y la limpieza diaria independiente. |
 | `files.safety-net` · cada hora | Aplicar el [plan del job 9](../10-tareas-de-plataforma/job-09-archivos.md). Verificar la recuperación individual mediante RabbitMQ antes de retirar el barrido. Dejar en Hangfire la conciliación diaria configurable del diario de cargas. |
