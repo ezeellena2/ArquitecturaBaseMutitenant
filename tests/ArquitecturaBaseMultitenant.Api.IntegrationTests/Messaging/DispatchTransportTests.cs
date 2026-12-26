@@ -56,7 +56,7 @@ public sealed class DispatchTransportTests
         settings.Port = proxy.Port;
         var publisher = new DispatchPublisher(settings.ConnectionString, "local", factory, TimeProvider.System, metrics);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        stop.CancelAfter(TimeSpan.FromSeconds(75));
+        stop.CancelAfter(TimeSpan.FromSeconds(90));
         var publishing = publisher.RunAsync(stop.Token);
         try
         {
@@ -66,6 +66,7 @@ public sealed class DispatchTransportTests
             await VerifyConsumerAsync(db, factory, lineage, metrics, stop.Token);
             await VerifyParallelismAsync(db, channel, factory, metrics, stop.Token);
             await VerifyFilesAsync(app, channel, factory, metrics, stop.Token);
+            await VerifyLostQueueAsync(channel, factory, metrics, stop.Token);
         }
         finally
         {
@@ -216,6 +217,40 @@ public sealed class DispatchTransportTests
         {
             await stop.CancelAsync();
             await consuming;
+        }
+    }
+
+    // RabbitMQ perdió la cola y alguien la volvió a crear vacía: al suscribirse de nuevo avisa, para que se revise en los datos qué faltó.
+    private static async Task VerifyLostQueueAsync(IChannel channel, ConnectionFactory factory, DispatchMetrics metrics, CancellationToken ct)
+    {
+        const string name = "dispatch.lost";
+        var resumed = 0;
+        var consumer = new DispatchSubscription(factory, metrics, TimeProvider.System, resumed: () => Interlocked.Increment(ref resumed));
+        await DeclareAsync();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var consuming = consumer.RunAsync("local", "lost", 1, (_, _, _, _, _, _) => Task.FromResult(new DispatchDecision(DispatchAction.Ack)), stop.Token);
+        try
+        {
+            await ConsumersAsync();
+            Assert.Equal(0, Volatile.Read(ref resumed));
+            await channel.QueueDeleteAsync(name, cancellationToken: ct);
+            await DeclareAsync();
+            await ConsumersAsync();
+            while (Volatile.Read(ref resumed) == 0) await Task.Delay(50, ct);
+            Assert.Equal(1, Volatile.Read(ref resumed));
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await consuming;
+        }
+
+        Task DeclareAsync() => channel.QueueDeclareAsync(name, true, false, false,
+            new Dictionary<string, object?> { ["x-queue-type"] = "quorum" }, cancellationToken: ct);
+
+        async Task ConsumersAsync()
+        {
+            while (await channel.ConsumerCountAsync(name, ct) == 0) await Task.Delay(50, ct);
         }
     }
 
