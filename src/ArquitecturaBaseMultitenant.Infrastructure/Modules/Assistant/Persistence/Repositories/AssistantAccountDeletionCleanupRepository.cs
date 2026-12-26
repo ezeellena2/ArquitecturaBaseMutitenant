@@ -24,7 +24,7 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
         db.RequireTransaction();
         // Los escritores toman FOR SHARE sobre esta cuenta antes de revalidar el acceso. Quien llegue después verá la salida.
         await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM identity."AspNetUsers" WHERE "Id" = {userId} FOR UPDATE
+            SELECT "Id" AS "Value" FROM identity."AspNetUsers" WHERE "Id" = {userId} ORDER BY "Id" FOR UPDATE
             """).SingleAsync(ct);
         return await db.Set<AssistantTurnWork>().FromSql($"""
             SELECT * FROM platform."AssistantTurnWorks"

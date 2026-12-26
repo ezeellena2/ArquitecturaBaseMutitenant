@@ -62,7 +62,7 @@ flowchart TD
 - Datos públicos y compartidos en `TestFeatures/Isolation/Poster.cs` y `Deal.cs`. Para el sitio público, `Api/Tenancy/PublicSiteResolutionMiddleware.cs` e `Infrastructure/Persistence/Readers/PublicSiteReader.cs`.
 
 ## Lo verifica
-- `MembershipPeriodContractTests` (N0) controla la exclusión de la API y la auditoría del miembro, la limpieza en origen y el participante registrado por cada tabla con copia. `PersonalDataPurgeTests` y `TableRetentionTests` controlan la declaración única de retención. `MembershipPeriodTests` y `MembershipPeriodMigrationTests` prueban las transiciones, el aislamiento y el reparto. Cada área prueba el alcance real de su limpieza y la revalidación al usar el período.
+- `MembershipPeriodContractTests` (E6) controla la exclusión de la API y la auditoría del miembro, la limpieza en origen y el participante registrado por cada tabla con copia. `PersonalDataPurgeTests` (E6) y `TableRetentionTests` (E6) controlan la declaración única de retención. `MembershipPeriodTests` (E6) y `MembershipPeriodMigrationTests` (E6) prueban las transiciones, el aislamiento y el reparto. Cada área prueba el alcance real de su limpieza y la revalidación al usar el período.
 - `DataClassificationTests` (E2) controla clase, esquema y filtro de cada entidad. `QueryFilterBypassTests` (E0) limita las excepciones al aislamiento.
 - `TenantScopeUsageTests` (E2) limita quién entra a un alcance, fija su clase o abre la conexión del contexto. `AccessDeclarationTests` (E0) controla el acceso declarado y la lista cerrada de acciones anónimas.
 - `TenantContextTests` (E0) y `TenantConnectionTests` (E0): entrar con la conexión o la transacción abiertas se rechaza, y la conexión siguiente lleva la organización del alcance.

@@ -21,7 +21,7 @@ public sealed class MembershipPeriodMigrationTests
     {
         await using var factory = ApiFactory.ForSchemaMigration(backgroundJobs: false);
         await factory.InitializeAsync();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
         var personal = (await client.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("activeTenantId").GetGuid();
         var first = await OrganizationJourney.StageAsync(factory, owner, "Norte", Ct);
@@ -54,6 +54,14 @@ public sealed class MembershipPeriodMigrationTests
         Assert.Contains(paused, original.Keys);
         Assert.DoesNotContain(gone, original.Keys);
         Assert.DoesNotContain(pending, original.Keys);
+        await using var duplicate = new NpgsqlCommand("""
+            UPDATE tenant."Members" SET "PeriodId" = @period WHERE "Id" = @id
+            """, connection);
+        duplicate.Parameters.AddWithValue("period", original[paused]);
+        duplicate.Parameters.AddWithValue("id", reissued);
+        var rejected = await Assert.ThrowsAsync<PostgresException>(() => duplicate.ExecuteNonQueryAsync(Ct));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, rejected.SqlState);
+        Assert.Equal("IX_Members_TenantId_PeriodId", rejected.ConstraintName);
         var other = Assert.Single(await PeriodsAsync(second));
         var own = Assert.Single(await PeriodsAsync(personal));
         Assert.Equal(5, original.Values.Append(other.Value).Append(own.Value).Distinct().Count());

@@ -245,7 +245,16 @@ public sealed class MembershipPeriodTests(ApiFactory factory)
         foreach (var before in memberships)
         {
             ends.AssertEnded(before, MemberRemovalReason.AccountDeleted);
-            AssertClosed(await ReadAsync(factory, before.TenantId, before.Id));
+            if (before.TenantId != personalId)
+            {
+                AssertClosed(await ReadAsync(factory, before.TenantId, before.Id));
+                continue;
+            }
+
+            // Al cerrar el espacio personal se borra la membresía completa, después de avisar a los módulos.
+            await using var scope = factory.Services.CreateAsyncScope();
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(personalId);
+            Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Members.AnyAsync(Ct));
         }
     }
 

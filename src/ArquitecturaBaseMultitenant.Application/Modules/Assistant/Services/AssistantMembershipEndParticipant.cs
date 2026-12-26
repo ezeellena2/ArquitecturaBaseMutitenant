@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
@@ -17,7 +18,7 @@ internal sealed class AssistantMembershipEndParticipant(IAssistantAccountDeletio
     {
         ArgumentNullException.ThrowIfNull(context);
         if (tenant.RequiredTenantId != context.TenantId)
-            throw new InvalidOperationException("The membership end needs the caller's tenant scope.");
+            throw Invariant.Broken("The membership end needs the caller's tenant scope.");
 
         // La baja ejecuta su propio participante en esta misma transacción: también elimina los trabajos y anonimiza el gasto.
         // Una versión anterior puede haber activado al miembro sin período y aun así tener conversaciones.

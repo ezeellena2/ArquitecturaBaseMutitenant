@@ -12,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,8 +66,6 @@ public static class AssistantModule
         services.AddScoped<AssistantReportSheetBuilder>();
         AddRetention(services);
         services.AddScoped<IAssistantDurableService, AssistantDurableService>();
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant, AssistantMembershipEndParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
         services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
         services.AddScoped<IAssistantTurnQueueService, AssistantTurnQueueService>();
@@ -177,6 +176,8 @@ public static class AssistantModule
     // Lo que el Asistente borra: por antigüedad, por el pedido de una persona y los archivos que se soltaron.
     private static void AddRetention(IServiceCollection services)
     {
+        services.AddScoped<IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
+        services.AddScoped<IMembershipEndParticipant, AssistantMembershipEndParticipant>();
         services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
         services.AddScoped<IQueuedMessageConsumer<DeleteReleasedAssistantFiles>>(provider => provider.GetRequiredService<IAssistantRetentionService>());
         services.AddScoped<AssistantConversationResolver>();

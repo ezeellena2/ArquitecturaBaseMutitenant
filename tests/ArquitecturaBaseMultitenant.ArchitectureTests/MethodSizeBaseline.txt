@@ -41,7 +41,7 @@ src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLi
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 132
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 131
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -109,7 +110,7 @@ internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, ISto
     internal async Task CompletePendingAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct)
     {
         var complete = await usage.CompleteAsync(binding, operationId, ct);
-        if (complete.IsFailure) throw new InvalidOperationException("An admitted audio could not be closed.");
+        if (complete.IsFailure) throw Invariant.Broken("An admitted audio could not be closed.");
     }
 
     private async Task<Result> FinishLockedAsync(AssistantAudio row, AssistantChannelProviderResponse result, CancellationToken ct)

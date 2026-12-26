@@ -1,6 +1,6 @@
 # N0 · Período de membresía (spec)
 
-**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec` · [plan](plan.md) · [spec del área](../../spec.md)
+**Estado:** en curso · código en revisión · 26/12/2026 · [plan](plan.md) · [spec del área](../../spec.md)
 
 Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usan [N1](../n01-bandeja/spec.md), [Soporte](../../../soporte/spec.md) y la [separación de bases](../../../almacenamiento/10-almacenamiento-hibrido/inventario.md) (`fin-de-membresia`).
 
@@ -30,7 +30,7 @@ Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usa
 - Quien todavía no aceptó la invitación no tiene período.
 - Alcanza con comparar el identificador. No hacen falta un número de generación ni una tabla de períodos: la auditoría ya cuenta cada entrada y cada salida.
 
-**El chat del Asistente también se va.** Hoy quien vuelve encuentra ahí sus conversaciones de antes, con lo que haya leído: un aviso, un pedido privado a Soporte, un reporte. Lo demás empezaría de cero y el chat no. Al terminar la membresía se borran las de esa organización, también las guardadas, con sus propuestas, reportes y audios. El consumo de la organización y el cupo del día quedan. Sin esto, ninguna área publica una lectura personal.
+**El chat del Asistente también se va.** Quien vuelve no debe recuperar conversaciones anteriores que contengan avisos, pedidos privados a Soporte o reportes. Al terminar la membresía se borran las de esa organización, también las guardadas, con sus propuestas, reportes y audios. El consumo de la organización y el cupo del día quedan. Sin esto, ninguna área publica una lectura personal.
 
 ## Pantallas
 
@@ -46,7 +46,7 @@ Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 | `MemberRow.PeriodId` | el vigente de una persona. Lo devuelve `IMemberReader.FindByUserIdAsync` |
 | `IMemberReader.ListByPeriodIdsAsync` | de varios períodos a la vez, cuáles siguen abiertos: `MemberPeriodRow`, con período, miembro, cuenta y estado. El suspendido vuelve con su estado: conserva el período y no se le avisa. El que terminó no vuelve. Una sola consulta, hasta 500 por llamada. La usan Soporte, para avisar a quienes siguen un pedido, y N2 |
 | `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
-| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. La salida y la baja comparten la limpieza de conversaciones de `AssistantConversationRemover`. El aviso de fin incluye también `UserId` si se desvincula una cuenta (nulo al revocar una invitación) y el motivo de salida. En la baja de cuenta limpia solo el participante de baja, en la misma transacción. Se pide la liberación de archivos, se cierra la reserva de la grabación y se solicita detener el turno sin quitarle su fila de trabajo. La salida conserva los consumos y el cupo, sin purgar copias de otras personas. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
+| `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. La salida y la baja comparten `RemoveConversationsAsync`, que aplica por conjunto el criterio de `AssistantConversationRemover`. El aviso de fin incluye también `UserId` si se desvincula una cuenta (nulo al revocar una invitación) y el motivo de salida. En la baja de cuenta limpia solo el participante de baja, en la misma transacción. Se pide la liberación de archivos, se cierra la reserva de la grabación y se solicita detener el turno sin quitarle su fila de trabajo. La salida conserva los consumos y el cupo, sin purgar copias de otras personas. |
 
 Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con un período y ya no lo encuentra abierto no hace nada.
 
@@ -108,7 +108,7 @@ La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en
 
 **Prueba.** Crear una organización con alta libre y con aprobación, crear el espacio personal, aceptar dos veces a la vez desde dos copias, revocar la invitación de quien nunca entró, quitar a alguien y borrar una cuenta que está en dos organizaciones.
 
-**Resultado exigido.** Toda persona activa o suspendida tiene un período y nadie más lo tiene. Dos aceptaciones a la vez dejan uno solo. Quien nunca entró avisa su fin sin período. Los módulos reciben el que terminó.
+**Resultado exigido.** Toda persona activa o suspendida tiene un período y nadie más lo tiene. Dos aceptaciones a la vez dejan uno solo. Quien nunca entró avisa su fin sin período. Los módulos reciben el que terminó. En la baja de cuenta se elimina la fila del espacio personal después del aviso.
 
 ### AV-00I · Convivencia y aislamiento
 
@@ -124,7 +124,7 @@ La [matriz completa](../../spec-parte-canales.md#matriz-por-operación) está en
 
 **Prueba.** Con Ana en dos organizaciones y conversaciones guardadas en las dos, una propuesta sin confirmar y un turno en curso, quitarla de una. Volver a invitarla y pedir con su dirección la conversación de antes. Mirar el consumo del mes. Repetir con quinientas conversaciones y al empezar una conversación a la vez que la salida.
 
-**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas. Una conversación que empieza durante la salida tampoco sobrevive.
+**Resultado exigido.** En esa organización no queda ninguna: 404 y la lista vacía. Las de la otra siguen. El consumo de la organización no cambia y el turno no contesta después. Con quinientas, las mismas consultas. Una conversación que empieza durante la salida tampoco sobrevive. La carga de audio revalida el acceso después de esperar el bloqueo de la cuenta, antes de guardar o reservar gasto.
 
 ## Cómo se cierra
 
