@@ -225,7 +225,6 @@ public static class WhatsAppInfrastructureModule
     private static void AddInboundCopySwitches(IServiceCollection services)
     {
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(ProcessesInbound);
-        services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.RecheckWhatsAppWaitingNotices>(ProcessesInbound);
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.ResendLostFlowReply>(ProcessesInbound);
     }
 

@@ -26,7 +26,7 @@ flowchart LR
   Reintento --> Turno
 ```
 
-Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp, los tres avisos de WhatsApp en `work`. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
+Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp y los dos avisos de WhatsApp en `work`. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.
 
 En `work` también llega la recuperación de cuenta. Si la copia atiende esa cola y tiene WhatsApp apagado, deriva cada aviso de WhatsApp a una cola del contrato en RabbitMQ antes de consultar PostgreSQL. Confirma el original después de que el broker acepta la misma referencia. Solo las copias habilitadas escuchan esas colas adicionales, en la misma conexión y con el mismo límite de ejecución de `work`. Si todas están apagadas, los avisos esperan allí. Una reentrega conserva la identidad del efecto. La espera de `Queues:KeyRingRetrySeconds` sigue aplicando cuando faltan claves en una copia habilitada.
 
@@ -66,7 +66,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.check-flow-deprecation` | `whatsapp`; la vuelta de una hora después de arrancar va sin organización | 4 min | retirar los Flows que ya no se usan: un formulario que cambia, la fecha que espera un retiro, una respuesta que se cierra, WhatsApp que se vuelve a prender y el arranque de una copia. Cada una retira hasta 20 Flows o un minuto. Un paso que falla se reintenta durante un día |
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | una espera, cambio de equipo o del Asistente, reactivación y recuperación del plazo |
-| `whatsapp.recheck-waiting-notices` | `work`, sin organización | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante y correo verificado |
+| `whatsapp.recheck-waiting-notices` | `work`, sin organización ni interruptor | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante, y correo verificado. Solo reparte `whatsapp.check-waiting-notices` |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
