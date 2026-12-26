@@ -4,6 +4,8 @@ El conductor es un workflow que programa una etapa entera desde su plan ejecutab
 
 Cada etapa tiene dos hitos, que se avisan por separado: «Código listo», que da este conductor ([`.agents/workflows/etapa.js`](../../.agents/workflows/etapa.js)), y «Verificada», que da [la verificación](#la-verificación) sobre una copia del corte mientras la siguiente se programa en main. Así se encadenan: código de una etapa → (verificación de esa ∥ código de la siguiente) → … Con varias etapas juntas, la fase 1 corre para cada una y de la 2 a la 5, una sola vez.
 
+**Antes de usarlo, hay que adaptarlo.** Los dos workflows de esta guía y `carril.mjs entregar` commitean directo en `main`, y hoy [cada cambio entra por rama y PR](../../AGENTS.md#forma-de-trabajo). Hasta que se cambien, una etapa se programa desde una copia, con un PR por entrega.
+
 Cómo se reparte una etapa entre back y front, y qué trae su plan: [etapa en paralelo](etapa-en-paralelo.md). Las decisiones: [0067](../decisions/0067-un-conductor-por-etapa.md) y [0071](../decisions/0071-conductor-en-carriles.md).
 
 ## Antes de lanzarlo

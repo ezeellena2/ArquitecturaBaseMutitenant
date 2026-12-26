@@ -21,9 +21,9 @@ Los números de caso identifican recorridos. En la primera serie, el 7 y el 14 c
 
 Los tests del arnés comparan las fichas con ejemplos que producen hallazgos. También verifican que existan las fuentes y las pruebas del [catálogo](#cómo-ver-la-selección). Por ejemplo, al preparar solo `requestUuid.ts` se ejecuta `useIdempotentMutation.test.ts`. Al preparar solo `CacheTagInvalidator.cs` se comprueba que el cambio llegue a la otra réplica.
 
-**Cuándo corre.** Git lo hace al intentar el commit. Guardar un archivo en el editor no dispara pruebas. Para activar ambos clones juntos en Windows, ejecutá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` desde el back. En cada repo, `git config --get core.hooksPath` debe mostrar `scripts/hooks`.
+**Cuándo corre.** Git lo hace al intentar el commit. Guardar un archivo en el editor no dispara pruebas. Los hooks se activan una vez, en las [carpetas principales](../../scripts/hooks/README.md#instalación). En una copia de trabajo no los actives: [`tocado.mjs`](../../scripts/arneses/README.md#turnos-de-pruebas) hace los mismos controles antes de subir, y el CI los repite.
 
-**Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. Las suites completas siguen en CI. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
+**Qué queda afuera.** Si una fuente no figura en el catálogo, se aplican los controles estáticos que correspondan y el selector no agrega pruebas por semejanza de nombres. En el PR corre [lo que toca el cambio](../architecture/backend-hosting.md#22-qué-corre-el-ci) y todo entero corre de noche. De las dos revisiones manuales quedaron [4 decisiones del back](#los-9-casos-de-revisión-manual) y [8 del front](#ocho-decisiones-que-siguen-siendo-manuales) que requieren criterio. Los avisos también requieren leer el contexto.
 
 ## Cuando cambia una regla
 
@@ -285,7 +285,7 @@ Comportamiento · F12 · src/shared/ui/fields/PhoneField.test.tsx
 
 - **Al hacer commit**, el hook agrupa los archivos sin repetirlos y usa hasta dos procesos de Vitest. Si algo quedó sin preparar, prueba la versión del índice en una copia temporal. Si falta una prueba elegida o falla, el detalle aparece en la terminal y el commit se frena.
 - **En un ticket**, se consideran las fuentes modificadas dentro de la reserva. Se conserva la prueba dirigida del ticket y se agregan las del catálogo una sola vez.
-- **Si solo cambiaste una ficha o un test**, esta selección automática queda vacía. Para verificar el propio test, ejecutalo directamente. En CI se mantiene la suite completa.
+- **Si solo cambiaste una ficha o un test**, esta selección automática queda vacía. Para verificar el propio test, ejecutalo directamente.
 
 El catálogo incluye además las pruebas de [edición, idempotencia y porcentajes](#los-23-casos-de-comportamiento). En total hay **22 rutas de producción y 20 archivos de prueba**. El selector trabaja por ruta exacta. Si movés una fuente o agregás una función en otro archivo, revisá su asociación. Las pruebas de interfaz simulan las respuestas del servidor. El aislamiento real se comprueba también en el back.
 
@@ -463,7 +463,7 @@ flowchart TD
   style F fill:#fef3c7,stroke:#b45309,color:#78350f
 ```
 
-Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En otro clon, activá los hooks con `git config core.hooksPath scripts/hooks` después de instalar las dependencias. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
+Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
 
 ## Los 32 temas del back
 
