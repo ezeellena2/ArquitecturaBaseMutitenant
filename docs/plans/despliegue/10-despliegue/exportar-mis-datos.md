@@ -2,6 +2,8 @@
 
 **Estado:** pendiente · plan listo para programar, contrastado con el código el 26/12/2026.
 
+**Quién:** lo programa Antigravity. Lo revisa quien escribió el plan, contra este documento y la [condición de cierre](../../../guides/condicion-de-cierre.md), con la revisión adversarial en B3 y B5, y después el coordinador. Arranca con el [trabajo 12](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs) en `main` y el aviso del coordinador: hasta entonces `messaging.route_message` es de ese trabajo.
+
 **26/12/2026.** Ezequiel decidió tenerlo **antes de abrir el servicio**. Reemplaza lo del 29/11, que lo dejaba para después del lanzamiento. No espera el despliegue: se programa y se prueba en local. El [procedimiento manual](../../../operations/runbook.md) queda para quien no puede entrar a su cuenta.
 
 ## Qué se construye
