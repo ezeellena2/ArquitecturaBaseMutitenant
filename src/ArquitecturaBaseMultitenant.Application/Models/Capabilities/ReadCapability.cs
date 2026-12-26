@@ -14,5 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 /// <param name="Module">La clave del módulo que la prende, o <c>null</c> en el núcleo.</param>
 /// <param name="Parameters">Sus parámetros, de los que sale el esquema JSON.</param>
 /// <param name="Requires">Una condición estática más del canal, como una opción de configuración; <c>null</c> si no hay.</param>
+/// <param name="AnyOfPermissions">Permisos alternativos: alcanza con tener al menos uno (además de <paramref name="Permissions"/>).</param>
 public sealed record ReadCapability(string Key, int Version, Access? Access, IReadOnlyList<string> Permissions,
-    string? Module, IReadOnlyList<CapabilityParameter> Parameters, Func<bool>? Requires = null);
+    string? Module, IReadOnlyList<CapabilityParameter> Parameters, Func<bool>? Requires = null,
+    IReadOnlyList<string>? AnyOfPermissions = null);

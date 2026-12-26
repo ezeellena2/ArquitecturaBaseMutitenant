@@ -203,6 +203,8 @@ internal sealed partial class FormsContractContributor
             DescribeEntryQuery(operation, "status", LogicEnum("active", "deactivated"));
             DescribeEntryQuery(operation, "sort", LogicEnum("name", "-name", "ownCount", "-ownCount",
                 "lastOwnNumber", "-lastOwnNumber", "lastOwnAtUtc", "-lastOwnAtUtc"));
+            DescribeEntryQuery(operation, "folderId", LogicFieldId("Carpeta de formularios; si es raíz incluye sus subcarpetas."));
+            DescribeEntryQuery(operation, "withoutFolder", EntryBoolean("Solo formularios sin carpeta asignada."));
             DescribeEntryQuery(operation, "pageSize", new OpenApiSchema
             {
                 Type = JsonSchemaType.Integer,

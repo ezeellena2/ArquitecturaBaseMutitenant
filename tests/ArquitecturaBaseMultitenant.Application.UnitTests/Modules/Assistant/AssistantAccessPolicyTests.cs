@@ -28,7 +28,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Options;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -370,6 +372,27 @@ public sealed class AssistantAccessPolicyTests
         Assert.Equal(AssistantErrors.QuickQueryNotAvailable, result.Error);
         Assert.False(await builder.CanForwardAuthoringAsync(keys, turn, Ct));
         Assert.True(await builder.CanForwardAuthoringAsync(new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ProposeForm }, turn, Ct));
+    }
+
+    /// <summary>
+    /// Por WhatsApp solo se consultan y se preparan formularios y catálogos. Las carpetas quedan para la app, también con todos los permisos y
+    /// aunque el modelo pida la herramienta por su nombre.
+    /// </summary>
+    [Theory]
+    [InlineData(FormFolderReadSource.ListFolders)]
+    [InlineData(FormFolderReadSource.GetFolder)]
+    [InlineData(FormFolderReadSource.Menu)]
+    [InlineData(AssistantActionTools.ProposeKey)]
+    public async Task From_whatsapp_folders_are_neither_read_nor_changed(string tool)
+    {
+        var permissions = new CountingPermissionCache([Permissions.Assistant.Use, .. FormFolderAccessPolicy.OptionPermissions],
+            new Dictionary<Guid, IReadOnlyList<string>>());
+        var channel = new AssistantChannelAuthoringToolInvoker(new AssistantAuthoringTools(null!, Policy(permissions)), null!, null!);
+        var asked = new FunctionCallContent("test", tool, new Dictionary<string, object?>());
+
+        var result = await channel.ExecuteAsync(asked, new HashSet<string>(StringComparer.Ordinal) { tool }, null, Ct);
+
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable, result.Error);
     }
 
     [Fact]

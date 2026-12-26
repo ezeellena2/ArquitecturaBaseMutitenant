@@ -14,12 +14,18 @@
   <data name="Read.org_role_members" xml:space="preserve"><value>Lista las personas que tienen un rol.</value></data>
   <data name="Read.org_audit" xml:space="preserve"><value>Lee las entradas de auditoría de la organización.</value></data>
   <data name="ToolNotFound" xml:space="preserve"><value>La herramienta no está disponible.</value></data>
+  <data name="ResourceNotFound" xml:space="preserve"><value>El recurso no está disponible. Listá los recursos para ver los que podés leer.</value></data>
   <data name="Feedback" xml:space="preserve"><value>Usá esta herramienta si te faltó una capacidad, recibiste un resultado que no esperabas o una descripción quedó poco clara. Evitá copiar datos de personas y enviá el comentario solo si te impidió completar la tarea.</value></data>
-  <data name="Read.org_forms" xml:space="preserve"><value>Listar formularios</value></data>
+  <data name="Read.org_forms" xml:space="preserve"><value>Lista formularios con sus carpetas: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta. foldersVersion es la version que pide forms_folders_assign_v1.</value></data>
   <data name="Read.org_form" xml:space="preserve"><value>Consultar la definición de un formulario y sus reglas</value></data>
   <data name="Read.org_form_lifecycle" xml:space="preserve"><value>Consultar el ciclo de vida de un formulario</value></data>
   <data name="Read.org_form_records_overview" xml:space="preserve"><value>Listar formularios publicados con respuestas</value></data>
   <data name="Read.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
   <data name="Read.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
   <data name="Read.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
+  <data name="Read.org_form_folders" xml:space="preserve"><value>Lista y busca carpetas. scope elige las de formularios o las de catálogos. rootsOnly, solo las de primer nivel, es para quien administra formularios.</value></data>
+  <data name="Read.org_form_folder" xml:space="preserve"><value>Consulta una carpeta: su version y cuántas subcarpetas, formularios y catálogos tiene. Leela antes de editarla, moverla o borrarla.</value></data>
+  <data name="Read.org_form_folder_menu" xml:space="preserve"><value>Dice dónde se abre un formulario. Con search, en qué carpeta está cada uno que coincide, de a una página. Sin search, las carpetas del menú o, con folderId, los formularios de una carpeta de primer nivel.</value></data>
+  <data name="Read.org_form_catalogs" xml:space="preserve"><value>Lista catálogos con sus carpetas: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta. foldersVersion es la version que pide formcatalogs_folders_assign_v1.</value></data>
+  <data name="Help" xml:space="preserve"><value>Lee las guías de uso de lo que esta credencial puede usar. Pedí un tema con topicKey o buscá por una palabra del título con search. Sin ninguno de los dos, o si nada coincide, devuelve los temas disponibles.</value></data>
 </root>

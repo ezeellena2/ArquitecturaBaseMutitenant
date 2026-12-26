@@ -36,6 +36,7 @@ public sealed partial class RouteIsolationMatrixTests
         AddWorkflowPlaceholderCases(cases);
         AddFormAssistantCases(cases);
         AddDocumentCases(cases);
+        AddFolderCases(cases);
         foreach (var route in new[]
         {
             "GET /api/platform/forms/templates/{id:guid}", "GET /api/platform/forms/templates/{id:guid}/versions",
@@ -349,6 +350,7 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["forms.entry-field"] = foreign.FieldId;
         await SeedForeignApprovalAsync(world, foreign.FormId, foreign.RecordIds[0]);
         await SeedDocumentCasesAsync(world);
+        await SeedFolderCasesAsync(world);
 
         var missing = new FormMissingTopic(world.OrganizationMark, "Un formulario que falta en la organización B", FormsRecordsStartUtc);
         await SeedMissingTopicAsync(world, missing);

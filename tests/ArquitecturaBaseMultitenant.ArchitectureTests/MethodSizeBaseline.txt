@@ -26,7 +26,7 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.Workf
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Describe(OpenApiDocument) | 29 | 83
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormsContractContributor.cs | FormsContractContributor.Errors(string, HttpMethod) | 32 | 99
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/IntegrationsContractContributor.cs | IntegrationsContractContributor.Describe(OpenApiDocument) | 26 | -
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpCapabilityCatalog.cs | McpCapabilityCatalog.ListAsync(CancellationToken, string?) | 29 | -
+src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpCapabilityCatalog.cs | McpCapabilityCatalog.ListAsync(CancellationToken, string?) | 26 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionArguments.cs | McpActionArguments.Parse(AssistantActionDefinition, JsonElement) | 26 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Agent.cs | WhatsAppAttentionContractContributor.DescribeAgentRoute(OpenApiDocument, string, HttpMethod, OpenApiOperation) | 47 | 80
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Agents.cs | WhatsAppAttentionContractContributor.DescribeAgentManagement(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | 28 | -
@@ -40,7 +40,6 @@ src/ArquitecturaBaseMultitenant.Api/Program.cs | <top-level> | - | 98
 src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLimitMiddleware.InvokeAsync(HttpContext, IRateLimitService, ITenantContext) | - | 64
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
-src/ArquitecturaBaseMultitenant.Application/Models/Capabilities/CapabilityArguments.cs | CapabilityArguments.IsValidValue(CapabilityParameter, JsonElement) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 136
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
@@ -124,7 +123,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | Fo
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRecordsByIdsAsync(IReadOnlyCollection<Guid>, CancellationToken) | - | 93
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRows(Guid, string?, FormStatusFilter?, FormApprovalViewer?, bool) | 29 | -
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardAsync(FormRecordQuery, FormDashboardQuery, CancellationToken) | - | 76
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Dashboard.cs | FormRecordReader.ListDashboardBreakdownAsync(FormRecordQuery, FormDashboardShownQuery, CancellationToken) | - | 65
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Detail.cs | FormRecordReader.FindAsync(FormRecordQuery, Guid, CancellationToken) | - | 79

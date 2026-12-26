@@ -127,5 +127,7 @@ public static class FormsModule
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();
         services.AddScoped<IFormCatalogDeletionReader, FormCatalogDeletionReader>();
         services.AddScoped<IFormCatalogProposalReader, FormCatalogProposalReader>();
+        services.AddScoped<IFormFolderRepository, FormFolderRepository>();
+        services.AddScoped<IFormFolderReader, FormFolderReader>();
     }
 }

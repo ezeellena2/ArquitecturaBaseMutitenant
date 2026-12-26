@@ -54,4 +54,10 @@ public static class FormsTextLimits
     public const int PersonDataKey = 40;
     /// <summary>El valor de un dato de texto de una persona (E16).</summary>
     public const int PersonDataText = 300;
+    /// <summary>El nombre de una carpeta de formularios y catálogos (E26).</summary>
+    public const int FolderName = 80;
+    /// <summary>La clave estable de una carpeta del sistema (E26).</summary>
+    public const int FolderSystemKey = 64;
+    /// <summary>El largo máximo del emoji de una carpeta (E26, IW1-B).</summary>
+    public const int FolderIcon = FormIcon.MaxLength;
 }

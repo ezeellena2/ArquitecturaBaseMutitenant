@@ -253,6 +253,30 @@
     }
   },
   {
+    "topicKey": "forms.folders",
+    "routeKey": "business.forms",
+    "accesses": ["Business"],
+    "permission": null,
+    "anyOfPermissions": [
+      "forms.manage",
+      "forms.read",
+      "formrecords.read",
+      "formrecords.create",
+      "formapprovals.decide",
+      "formcatalogs.read",
+      "formcatalogs.manage"
+    ],
+    "module": "forms",
+    "titles": {
+      "es": "Carpetas de formularios y catálogos",
+      "en": "Form and catalog folders"
+    },
+    "files": {
+      "es": "forms/folders.es.md",
+      "en": "forms/folders.en.md"
+    }
+  },
+  {
     "topicKey": "forms.documents",
     "routeKey": "business.forms.documents",
     "accesses": ["Business"],

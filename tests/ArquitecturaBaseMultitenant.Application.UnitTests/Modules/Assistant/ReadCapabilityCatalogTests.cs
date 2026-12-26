@@ -1,6 +1,8 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 /// </summary>
 public sealed class ReadCapabilityCatalogTests
 {
-    private static readonly string[] ParameterTypes = ["integer", "uuid", "utc", "month", "string", "object", "array"];
+    private static readonly string[] ParameterTypes = ["integer", "boolean", "uuid", "utc", "month", "string", "object", "array"];
 
     [Fact]
     public void Every_read_source_is_registered_once_and_no_source_is_left_out()
@@ -34,15 +36,15 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(16, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(20, capabilities.Count(capability => capability.Access == Access.Business));
         Assert.Equal(6, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Equal(
             ["help_article", "my_account", "my_interactions", "my_organizations", "org_audit", "org_companies", "org_company_members",
-             "org_find_person", "org_form", "org_form_lifecycle", "org_form_record", "org_form_record_columns", "org_form_record_search",
-             "org_form_records_overview", "org_forms", "org_invitations", "org_pending", "org_role_members", "org_roles", "org_users", "platform_accounts",
-             "platform_assistant_usage", "platform_find_organization", "platform_organizations", "platform_recoveries", "platform_security"],
+             "org_find_person", "org_form", "org_form_catalogs", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
+             "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_forms", "org_invitations",
+             "org_pending", "org_role_members", "org_roles", "org_users", "platform_accounts", "platform_assistant_usage", "platform_find_organization", "platform_organizations", "platform_recoveries", "platform_security"],
             capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
@@ -62,8 +64,37 @@ public sealed class ReadCapabilityCatalogTests
         Assert.All(capabilities.Where(capability => capability.Key.StartsWith("org_form", StringComparison.Ordinal)), capability =>
         {
             Assert.Equal("forms", capability.Module);
-            Assert.Equal([capability.Key.Contains("record", StringComparison.Ordinal) ? "formrecords.read" : "forms.read"], capability.Permissions);
+            string[] required = capability.Key switch
+            {
+                "org_form_folders" or "org_form_folder_menu" => [],
+                "org_form_folder" => ["forms.manage"],
+                "org_form_catalogs" => ["formcatalogs.read"],
+                _ when capability.Key.Contains("record", StringComparison.Ordinal) => ["formrecords.read"],
+                _ => ["forms.read"],
+            };
+            Assert.Equal(required, capability.Permissions);
         });
+
+        // Las que se abren con cualquiera de varios permisos los declaran: sin permisos exigidos ni alternativos serían para todos.
+        string[] menu = ["forms.manage", "forms.read", "formrecords.read", "formrecords.create", "formapprovals.decide"];
+        Assert.Equal(menu, capabilities.Single(capability => capability.Key == "org_form_folder_menu").AnyOfPermissions);
+        Assert.Equal([.. menu, "formcatalogs.read", "formcatalogs.manage"], capabilities.Single(capability => capability.Key == "org_form_folders").AnyOfPermissions!);
+        Assert.All(capabilities.Where(capability => capability.Key is not ("org_form_folders" or "org_form_folder_menu")), capability =>
+            Assert.Null(capability.AnyOfPermissions));
+    }
+
+    /// <summary>El Asistente arma todas las herramientas de un turno juntas: una sola sin su texto lo deja sin contestar nada.</summary>
+    [Fact]
+    public void Every_read_has_the_text_that_describes_it_to_the_assistant_in_both_languages()
+    {
+        var keys = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities)
+            .Select(capability => "Tool." + capability.Key).ToArray();
+
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("en") })
+        {
+            var texts = AssistantToolTexts.ResourceManager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
+            Assert.All(keys, key => Assert.False(string.IsNullOrWhiteSpace(texts.GetString(key)), $"{key} en «{culture.Name}»"));
+        }
     }
 
     private static void AssertParameter(CapabilityParameter parameter)
