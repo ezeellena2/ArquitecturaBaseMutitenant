@@ -167,6 +167,7 @@ public sealed class FormDocumentRetentionTests(ManualJobsFixture fixture)
         }, CommitPolicy.OnSuccess, ct);
 
         var limits = FormDocumentLimits.Defaults;
+        var sender = Guid.NewGuid();
         var hidden = await AddAsync('1', FormDocumentState.Discarded, deleteAtUtc: now);
         var visible = await AddAsync('2', FormDocumentState.Discarded, deleteAtUtc: now.AddSeconds(1));
         var forgotten = await AddAsync('3', FormDocumentState.Proposed, expiresAtUtc: now.AddDays(-limits.DiscardedRetentionDays));
@@ -178,13 +179,17 @@ public sealed class FormDocumentRetentionTests(ManualJobsFixture fixture)
         Assert.Equal(expiredProposal, await repository.FindDuplicateAsync(Guid.NewGuid(), null, Mark('4'), ct));
         var signatures = await repository.ListSignaturesAsync(definition.Id, null, Guid.NewGuid(), [.. "1234".Select(Mark)], ct);
         Assert.Equal([visible, expiredProposal], signatures.OrderBy(row => row.Key, StringComparer.Ordinal).Select(row => row.Value));
+        // De una propuesta vencida no se le dice a quien la mandó que todavía tiene que completarla.
+        var waiting = await AddAsync('5', FormDocumentState.Proposed, expiresAtUtc: now.AddSeconds(1));
+        Assert.Equal(FormDocumentState.Proposed, (await repository.FindOwnDuplicateNoticeAsync(waiting, sender, null, ct))?.State);
+        Assert.Equal(FormDocumentState.Discarded, (await repository.FindOwnDuplicateNoticeAsync(expiredProposal, sender, null, ct))?.State);
         Assert.Equal(4, await db.Set<FormDocument>().CountAsync(row => new[] { hidden, visible, forgotten, expiredProposal }.Contains(row.Id), ct));
 
         static string Mark(char digit) => new(digit, TextLimits.FileSha256);
 
         async Task<Guid> AddAsync(char mark, FormDocumentState state, DateTime? expiresAtUtc = null, DateTime? deleteAtUtc = null)
         {
-            var document = FormDocument.Receive(file.Value, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal, Guid.NewGuid(), null, now.AddDays(-60));
+            var document = FormDocument.Receive(file.Value, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal, sender, null, now.AddDays(-60));
             Assert.True((await transactions.ExecuteInTransactionAsync(_ =>
             {
                 repository.Add(document);
