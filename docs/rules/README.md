@@ -61,7 +61,7 @@ Para crear o modificar una regla, seguí la [ficha de tests](tests.md) y la [gu�
 
 | Si vas a… | Leé |
 |---|---|
-| programar un trabajo de fondo o un mensaje en cola | [trabajos-de-fondo](trabajos-de-fondo.md) |
+| programar un trabajo de fondo o un mensaje en cola | [trabajos-de-fondo](trabajos-de-fondo.md), [rabbitmq](rabbitmq.md) |
 | subir, guardar o mostrar un archivo | [archivos](archivos.md) |
 
 ## Módulos

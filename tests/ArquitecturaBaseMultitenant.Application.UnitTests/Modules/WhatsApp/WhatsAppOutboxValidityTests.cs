@@ -139,7 +139,7 @@ public sealed class WhatsAppOutboxValidityTests
             }),
             waitingNotifier,
             new WhatsAppWaitingNoticePolicy(EnabledModulePolicy(clock, Guid.CreateVersion7()), InterfaceStub.Of<ITenantReader>([]),
-                new FakeTenantContext()),
+                new FakeTenantContext(), null!, null!, clock),
             triggers: null!,
             OutboxValidityPolicy.Default,
             new FakeUnitOfWork(),

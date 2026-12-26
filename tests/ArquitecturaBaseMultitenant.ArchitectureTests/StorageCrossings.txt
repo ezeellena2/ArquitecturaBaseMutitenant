@@ -84,6 +84,7 @@ función | tenant.list_whatsapp_organizations_with_expired_chats -> platform.Wha
 función | tenant.list_whatsapp_organizations_with_expired_flow_offers -> platform.Tenants | descubrimiento
 función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.Tenants | descubrimiento
 función | tenant.list_whatsapp_organizations_with_expired_shared_contacts -> platform.WhatsAppPlatformSettings | descubrimiento
+función | tenant.list_whatsapp_organizations_with_open_waits -> platform.TenantFeatures | descubrimiento
 
 # Transacciones que escriben en las dos bases, con cada tabla del lado que no manda: otra de ese lado es un cruce nuevo.
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantAudios | aparente

@@ -31,7 +31,7 @@ En la tabla, «protegida» implica consulta con motivo, sin cambios ni ejecució
 | 8 · `idempotency.cleanup` | Flexible. Apagar mantiene la protección contra duplicados. Advertir que los vínculos durables pueden reconocer pedidos antiguos. Mostrar cuántas respuestas y vínculos vencidos se acumulan y desde cuándo. |
 | 9 · `files.safety-net` | Mixta protegida hasta separar recuperación en todas las copias. Luego flexible solo para cargas sin confirmar. Advertir espacio ocupado por huérfanos. Continúa el borrado de liberados. |
 | 10 · `integrations.expiry` | Mixta protegida. Tras separar, limpieza flexible de comentarios con ID propio y 03:30 UTC inicial. Advertir acumulación de comentarios antiguos. Plazo en D21, aviso de credenciales en el Centro. |
-| 11 · `whatsapp.waiting-notice` | Protegida hasta el corte. Plazo por equipo. Solo espera humana, desde la derivación si atendía el Asistente. |
+| 11 · `whatsapp.waiting-notice` | Fuera del panel tras el corte. Plazo por equipo. Solo espera humana, desde la derivación si atendía el Asistente. |
 | 12 · `whatsapp.broadcast` | Protegida hasta el corte. La agenda de campaña permanece en Difusiones. |
 | 13 · `whatsapp.flow-deprecation` | Fuera del calendario desde el 25/12/2026. Falta mostrar el retiro de la versión y su resultado por evento. |
 | 14 · `whatsapp.flow-session-cleanup` | Flexible después de proteger respuestas recibidas a tiempo y compatibilizar versiones. Advertir acumulación de opciones y ubicaciones sensibles al espaciar o apagar. Continúan respuesta pendiente y limpieza al cerrar. |

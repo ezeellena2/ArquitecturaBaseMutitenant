@@ -15,6 +15,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppWaitingNoticeWriter(IWhatsAppTeamNoticeRepository notices, IWhatsAppConversationReader conversations,
     WhatsAppWaitingNoticePolicy policy)
 {
+    /// <summary>
+    /// El chat entra con el bloqueo compartido antes de leer el plazo y el Asistente. Al acortar el plazo o
+    /// consumir la señal de un módulo, la vuelta exclusiva espera al commit o el chat ya lee el cambio.
+    /// </summary>
+    internal Task EnterWaitAsync(bool platform, CancellationToken ct) => notices.LockSharedAsync(platform, ct);
+
+    internal Task ChangeTeamAsync(bool platform, CancellationToken ct) => notices.LockAsync(platform, ct);
+
     /// <summary>El chat dejó de esperar en ese equipo: si era el último, termina el período.</summary>
     internal async Task CloseIfEmptyAsync(bool platform, Guid teamId, Guid leavingChatId, CancellationToken ct)
     {
