@@ -41,7 +41,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 ## El ícono en cada pantalla
 
-**Dónde está.** En la compu, en la barra de arriba, antes de la campana. En el teléfono, en la barra de la pantalla, a la derecha. Abre un panel: al costado desde 1280 px, encima del contenido por debajo de ese ancho y a pantalla completa en el teléfono. La pantalla de atrás queda como estaba, con lo escrito y el desplazamiento. `Esc` y «Volver» lo cierran y el foco vuelve al ícono.
+**Dónde está.** En la compu, en la barra de arriba, antes de la campana, con su nombre. En el teléfono, en la barra de la pantalla, a la derecha. Abre un panel: al costado desde 1280 px, encima del contenido por debajo de ese ancho y a pantalla completa en el teléfono. Al costado, el segundo menú se pliega y, por debajo de 1440, también el primero: las pantallas se acomodan por el ancho de la ventana y no por el que les queda, así que nunca reciben menos de 800 px. Al cerrar, los menús vuelven como estaban. La pantalla de atrás queda como estaba, con lo escrito y el desplazamiento. `Esc` y «Volver» lo cierran y el foco vuelve al ícono.
 
 **Qué muestra al abrir.** «Estás en Roles · Vendedores», con una ✕ para quitar la referencia; hasta tres preguntas sugeridas de esa pantalla; «Qué podés pedirme»; y la caja de escribir, con audio donde ya hay. Abrirlo no gasta. Es la misma conversación del Inicio: se puede seguir allá.
 
@@ -117,12 +117,12 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` pasan al aspecto del rediseño y se suman cuatro pares. **Ninguno está aprobado:** los aprueba Ezequiel antes de programar su parte. Las capturas quedan en `docs/design/estudio/IA-Empresas/capturas/` del front.
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ninguno está aprobado:** los aprueba Ezequiel antes de programar su parte. Las 26 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
 | `IA-CtxRol` · `M-IA-CtxRol` | el panel sobre la ficha de un rol: pregunta, fuente, quitar la referencia, permiso retirado | E1 |
-| `IA-CtxLista` · `M-IA-CtxLista` | el panel sobre un listado | E1. Las filas elegidas quedan en P1 |
+| `IA-CtxLista` · `M-IA-CtxLista` | el panel sobre un listado: cuenta todo, pregunta la empresa, falla, sin permiso | E1. Las filas elegidas quedan en P1 |
 | `IA-CtxCosto` · `M-IA-CtxCosto` | el panel en una pantalla de consumo, y en Plataforma | E1 |
 | `IA-CtxPersona` · `M-IA-CtxPersona` | el panel en el acceso personal | E1 |
 | `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme» | E1, nuevo |

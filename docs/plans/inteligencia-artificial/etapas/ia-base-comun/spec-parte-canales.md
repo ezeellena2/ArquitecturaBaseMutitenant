@@ -74,7 +74,7 @@ Con dos empresas, Norte y Sur, y datos ficticios. Se hacen iguales por los tres 
 |---|---|---|---|---|---|---|
 | 1 | ¿Quiénes lo tienen? | ícono en Roles › Vendedores | «Tres personas: Ana Gómez, Bruno Díaz y Carla Ruiz.» y «Ver rol» | «¿Quiénes son Vendedores?», lo mismo | `org_role_members_v1` | `users.read` |
 | 2 | ¿Cómo invito a alguien? | ícono en Usuarios | los pasos y qué permiso pide | los pasos y el enlace | `org_help_v1` | `users.invite`: explica y avisa «a vos te falta ese permiso» |
-| 3 | ¿Qué invitaciones se vencieron? | Inicio | «Dos: ana@ejemplo.com y leo@ejemplo.com.» y «Ver usuarios» | igual | `org_invitations_v1` | `users.read` |
+| 3 | ¿Qué invitaciones se vencieron? | Inicio | «Dos: marta@ejemplo.com y leo@ejemplo.com.» y «Ver usuarios» | igual | `org_invitations_v1` | `users.read` |
 | 4 | ¿Qué puede hacer Bruno? | ícono en Usuarios › Bruno Díaz | sus roles, en qué empresa vale cada uno y qué permiten | con el nombre; si hay dos, pregunta cuál | `org_user_v1` y `org_roles_v1` | `roles.read`: dice los roles, no lo que permiten |
 | 5 | Contame las altas de personas por mes, este año | Inicio | tabla, total y planilla | el total por mes y el enlace | `members_v1` | `users.read` |
 | 6 | ¿Cuánta gente hay en mi empresa? | Inicio, de alguien que ve las dos | «¿De cuál? Norte o Sur»; después «En Norte hay 12» | igual | `Capability.CompanyRequired` | `company.members.read` en Norte |
