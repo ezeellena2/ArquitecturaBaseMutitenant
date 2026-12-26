@@ -7,11 +7,13 @@ description: Corre la verificación de una etapa con el código listo (el segund
 
 Desde el 2026-11-27 (pedido del usuario), cada etapa tiene dos hitos, que se avisan por separado ([conducir una etapa](../../../docs/guides/conducir-una-etapa.md)):
 1. **«Código listo»:** lo deja el conductor (`etapa.js`), con la revisión en paralelo, los tests enteros, los arreglos y una última revisión.
-2. **«Verificada»:** el contrato, el E2E real, la galería contra los tableros y el recorrido de esa etapa, sobre una copia de su corte, mientras la siguiente se programa en `main`. Así se encadenan: E12 código → (verificación E12 ∥ código E13) → (verificación E13 ∥ código E14)…
+2. **«Verificada»:** el contrato, el E2E real, la galería contra los tableros y el recorrido de esa etapa, sobre una copia de su corte, mientras se programa la siguiente. Así se encadenan: E12 código → (verificación E12 ∥ código E13) → (verificación E13 ∥ código E14)…
 
-Esta skill corre ese segundo hito, y también **la prueba integral del cierre del bloque E12–E25**, que sigue como pasada final con el usuario (`AGENTS.md`, «Forma de trabajo»). Cuenta el resultado; los arreglos los hacen sus dueños, en `main`. Cada paso pasa completo una sola vez. Cada fallo vuelve a su dueño, y con el arreglo se corre solo lo que ese arreglo toca. **No se repite todo al final ni se arma un corte nuevo por cada arreglo.** La suite completa de un repo se repite solo si el arreglo tocó algo que usa todo el repo: autenticación, persistencia base o composición de la app.
+Esta skill corre ese segundo hito, y también **la prueba integral del cierre del bloque E12–E25**, que sigue como pasada final con el usuario (`AGENTS.md`, «Forma de trabajo»). Cuenta el resultado; los arreglos los hacen sus dueños, por PR. Cada paso pasa completo una sola vez. Cada fallo vuelve a su dueño, y con el arreglo se corre solo lo que ese arreglo toca. **No se repite todo al final ni se arma un corte nuevo por cada arreglo.** La suite completa de un repo se repite solo si el arreglo tocó algo que usa todo el repo: autenticación, persistencia base o composición de la app.
 
 ## Una etapa: el workflow
+
+El workflow todavía commitea directo en `main`: mirá [el aviso de la guía](../../../docs/guides/conducir-una-etapa.md) antes de lanzarlo.
 
 ```js
 Workflow({ scriptPath: '.agents/workflows/verificar-etapa.js', args: { clave: '12-catalogos' } })
@@ -28,7 +30,7 @@ Va con `clave` o con `plan` (su ruta, aunque ya esté retirado), y con `corte: {
 
 0. **Escribí primero lo que falta para esta prueba:** lo que dejaron Acciones del asistente y Costuras de módulos en sus secciones «Para después de la etapa…» del backlog, y lo que cada verificación dejó «para probar a mano». Se commitea antes de armar las copias.
 1. **Elegí el punto de partida, una sola vez.** Usá los dos commits que te pasen o, si no te pasan ninguno, `HEAD` de `main` en cada repo. Los arreglos que lleguen después se traen a esas mismas copias, y se corre solo lo que tocan.
-2. **Armá dos copias hermanas del corte, sin worktrees ni ramas** (`AGENTS.md`, «Todo en `main`, también la puerta»), de ruta corta y con el nombre exacto de cada repo, porque el E2E, `contracts:check` y el detector buscan el otro repo al lado.
+2. **Armá dos copias hermanas del corte, sin worktrees ni ramas,** de ruta corta y con el nombre exacto de cada repo, porque el E2E, `contracts:check` y el detector buscan el otro repo al lado.
    - Por ejemplo, `C:\e2e\ArquitecturaBaseMutitenant` y `C:\e2e\ArquitecturaBaseMutitenantFront`, con `git clone --local <repo> <ruta>` y `git -C <ruta> checkout --detach <corte>` desde cada repo: la copia conserva la historia que leen los detectores y no suma ramas ni worktrees al repo de trabajo. Un arreglo se trae con `git -C <ruta> fetch` y `git -C <ruta> cherry-pick <commit>`.
    - En el front corré `npm ci`, porque un `node_modules` enlazado rompe la letra Inter en las capturas.
    - No uses la copia de trabajo: ahí trabajan otros chats.
