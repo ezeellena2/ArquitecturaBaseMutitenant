@@ -25,3 +25,4 @@ AssistantBudgetSafetyNetParticipant | H07 | busca los avisos del tope que quedar
 AssistantTurnSafetyNetParticipant | H07 | busca los turnos que quedaron sin señal en todas
 FormPublicationSafetyNetParticipant | H07 | busca las publicaciones que quedaron sin señal en todas
 OutboxSafetyNetParticipant | H07 | busca los envíos que quedaron sin señal en todas
+StoredFileSafetyNetParticipant | aparente | repite files.safety-net: por afuera del ejecutor atiende solo los archivos de Plataforma
