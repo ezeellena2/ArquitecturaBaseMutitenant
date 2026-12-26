@@ -94,18 +94,18 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `identity.retention` | `10 3 * * *` | borra códigos, ingresos, tokens y comprobantes para cancelar una baja vencidos | `IdentityRetentionJob` |
 | `invitations.expiry` | `15 * * * *` | registra en la auditoría de cada organización, en cualquier estado, las invitaciones que vencieron | `InvitationExpiryJob` |
 | `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
-| `notifications.read-cleanup` | `25 * * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
-| `rate-limit.counter-cleanup` | `35 * * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
-| `idempotency.cleanup` | `40 * * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
+| `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
+| `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
+| `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `8 * * * *` | concilia el diario del almacén y vuelve a pedir los borrados que fallaron, quedaron en revisión o tienen la reserva vencida | `StoredFileSafetyNetJob` |
 | `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
-| `whatsapp.flow-session-cleanup` | `50 * * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
+| `whatsapp.flow-session-cleanup` | `50 3 * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
-| `forms.document-retention` | `11,26,41,56 * * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
+| `forms.document-retention` | `0 4 * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
 | `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
-| `assistant.snapshot-retention` | `7,22,37,52 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
+| `assistant.snapshot-retention` | `7 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 
 ## 4. Procesos de la Api
 
