@@ -8,6 +8,17 @@ Cómo entran y se consultan las respuestas: la captura por WhatsApp y por la web
 
 ## Respuestas
 
+**Cómo entra una respuesta:**
+
+```mermaid
+flowchart TD
+  A["Alguien responde por WhatsApp o por la app"] --> B["Se revisa con la versión que se contestó"]
+  B -->|"Algo no vale"| X["Se avisa y no se guarda"]
+  B -->|"Está bien"| C["Se guarda con su número"]
+  B -->|"Ya había llegado"| E["Se devuelve el mismo número"]
+  C --> D["Se aplican las reglas: avisos, aprobación y comprobante"]
+```
+
 - **Entrada:** por WhatsApp (`IStructuredRecordSink`, `FormRecordSink`) o por la web (`POST {id}/records`); las dos validan contra la versión sellada y numeran con la misma secuencia (`VIS-000123`).
 - La captura es idempotente por `SourceKey` (`whatsapp:<sesión>`, `web:<cuenta>:<clave>`, `document:<id>`): repetir devuelve el mismo número, y otro contenido da `Forms.Record.ReplayConflict`.
 - El chat, la bandeja y «Mensajes» de WhatsApp muestran una tarjeta de la respuesta por `IStructuredRecordSource` (`FormRecordSource`); sin `formrecords.read`, solo el número.
@@ -15,7 +26,7 @@ Cómo entran y se consultan las respuestas: la captura por WhatsApp y por la web
 - **En el celular,** cada fila muestra el número y el estado y, abajo, el cliente y el primer cálculo visible, si los hay. Si respondió alguien de la organización, va su primera pregunta de texto o de elegir: el contrato no dice cuál es la del cliente. Tocar la fila abre la respuesta, sin ⋮. Las cifras del tablero no se repiten arriba de la planilla.
 - Un solo armador, `FormRecordQueryFilters`, filtra y ordena la planilla, los conteos, la navegación, el Excel y el tablero. `notAsked` es «la pregunta no existía en esa versión» y `notShown`, «quedó oculta».
 - **Detalle:** la respuesta con la definición de su versión, quién la mandó y, con el permiso de su bandeja, la conversación (`IStructuredRecordOriginSource`).
-- **Excel** (`FormRecordExportService`, `FormRecordSheetBuilder`): filtros y orden de la planilla, una fila por respuesta o por ítem (`rowsPer`), con los topes de `FormLimits` (`Forms.RecordExport.TooMany`, `TooManyRows`), la barrera de la persona y un plazo (`Forms:RecordExports:Budget`); sale con `StoredFileResults`. Sin respuesta va en blanco, «—» si no existía y «No se mostró» si quedó oculta.
+- **Excel** (`FormRecordExportService`, `FormRecordSheetBuilder`): filtros y orden de la planilla, una fila por respuesta o por ítem (`rowsPer`), con los topes de `FormLimits` (`Forms.RecordExport.TooMany`, `TooManyRows`), la barrera de la persona y un plazo (`Forms:RecordExports:Budget`); sale con `StoredFileResults`. Sin respuesta va en blanco, «—» si no existía y «No se mostró» si quedó oculta. Al descargarlo se vuelve a comprobar la cuenta y el acceso a la organización, al módulo y a los datos.
 - **Tablero:** respuestas por día, semana o mes en la zona de quien mira; cada persona guarda sus ajustes (`FormDashboardSettings`).
 - Quien solo tiene `formrecords.read` encuentra los formularios publicados en `GET overview`, con su cantidad y la última respuesta.
 
@@ -37,6 +48,16 @@ Cómo entran y se consultan las respuestas: la captura por WhatsApp y por la web
 - **Configuración:** `GET`/`PUT settings` (organización) y `/api/platform/forms/settings`, con versión. Los límites que Plataforma puede acotar los declara `FormsModuleLimitContributor`.
 
 ## Corregir y anular
+
+**Cómo se corrige y cómo se anula una respuesta:**
+
+```mermaid
+flowchart TD
+  A["Respuesta vigente"] -->|"Corregir"| B["Revisión nueva, con el mismo número"]
+  A -->|"Anular"| D["Anulada: se cierra su aprobación pendiente"]
+  A -->|"Es propia y ya está aprobada"| X["Quien la cargó no la puede corregir"]
+  B --> C["Se vuelven a aplicar las reglas"]
+```
 
 - Corregir crea una revisión con el mismo número (el índice único filtra `SupersededAtUtc IS NULL`) y vuelve a aplicar las reglas sobre los valores guardados; nunca sobre una reemplazada o anulada.
 - Con `formrecords.correct` se corrige o anula cualquier respuesta. Las rutas propias (`own-records/.../corrections` y `void`) se limitan al autor con `formrecords.create` y a estados que admiten cambio; el autor no corrige una aprobada. `FormRecordMutationGuard` aplica esas reglas.

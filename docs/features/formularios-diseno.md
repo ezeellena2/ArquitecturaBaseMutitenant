@@ -6,10 +6,23 @@ Cómo se arma y se publica un formulario: el borrador, el circuito de la publica
 
 ## Formularios y publicación
 
+**Cómo se publica un formulario:**
+
+```mermaid
+flowchart TD
+  A["Se revisa qué cambia"] -->|"Algo lo frena"| X["Se avisa y no se publica"]
+  A -->|"Está bien"| B["Se sella una versión nueva"]
+  B -->|"Solo en la app"| E["Publicado: ya se puede responder"]
+  B -->|"También por WhatsApp"| C["Meta la revisa"]
+  C -->|"Acepta en todas las cuentas"| E
+  C -->|"La rechaza"| F["Falla, y avisa en la campana"]
+  C -->|"No contesta claro"| G["Se consulta de nuevo, sin repetir el envío"]
+```
+
 - El borrador lo escribe `FormDraftEditor` con `PUT {id}/draft` y su versión (409 común). El contenido no tiene idioma. El prefijo (`FormPrefixResolver`) queda fijo al publicar la primera versión.
 - Trece tipos de pregunta (`FormQuestionType`); los topes de preguntas y títulos están en `FormLimits`. «Elegir una» y «elegir varias» toman opciones propias o de un catálogo; un catálogo que supera el tope de WhatsApp no se publica, y `FormOfferBuilder` aplica el mismo tope al mandar.
 - Para quién es (`FormAudience`): Empleados, Clientes o ambos. Dónde se completa: en la app y por WhatsApp, o solo en la app.
-- **Publicar:** `POST {id}/publication-checks` dice qué cambia y qué frena; `POST {id}/publications` (`[Idempotent]`, 202) sella la versión con `FormVersionCreator` y encola el mensaje `ExecuteFormPublication` en la cola `formpublications` en el mismo guardado. `FormPublicationRunner` publica un Flow por versión y por cuenta de WhatsApp Business por `IStructuredFormChannel`.
+- **Publicar:** `POST {id}/publication-checks` dice qué cambia y qué frena; `POST {id}/publications` (`[Idempotent]`, 202) sella la versión con `FormVersionCreator` y encola el mensaje `ExecuteFormPublication` en la cola `formpublications` en el mismo guardado. `FormPublicationRunner` publica un Flow por versión y por cuenta de WhatsApp Business por `IStructuredFormChannel`. Una publicación pendiente vuelve a controlar el permiso antes del envío.
 - Hay una sola publicación abierta por formulario (`Forms.Publication.InProgress`). Una versión sale en todas las cuentas o en ninguna.
 - Sin un número conectado, un formulario para Empleados (o para ambos) se publica solo en la app, al instante y sin Meta, con el aviso `NoConnectedNumber` (`FormVersion.PublishedWithoutNumber`); uno solo para Clientes frena con `ChannelUnavailable`.
 - El circuito de la publicación (`FormPublicationState`, `FormPublicationWork`):
@@ -38,6 +51,17 @@ Cómo se arma y se publica un formulario: el borrador, el circuito de la publica
 - `FormRecordRowValues` guarda los valores de cada ítem por posición, con `FORCE RLS`. Las condiciones de un filtro sobre un bloque se cumplen en un mismo ítem.
 
 ## Ciclo de vida y copiar
+
+**La vida de un formulario (se borra solo si nadie respondió):**
+
+```mermaid
+flowchart TD
+  A["Borrador"] -->|"Publicar"| B["Publicado"]
+  A -->|"Borrar"| D["Borrado: su prefijo no se vuelve a usar"]
+  B -->|"Dar de baja"| C["De baja: conserva respuestas y numeración"]
+  C -->|"Publicar otra vez"| B
+  C -->|"Borrar"| D
+```
 
 - `GET {id}/lifecycle` (`forms.read`) da lo que muestran los diálogos: envíos abiertos, respuestas y retiro de los Flows.
 - **Dar de baja** (`POST {id}/deactivation`, `forms.publish`, sin `version`): `FormLifecycleWriter` escribe solo la fila de estado bajo su bloqueo y lo audita. Conserva la versión activa, la planilla y la numeración; un envío abierto se responde hasta vencer. Con una publicación abierta da `Forms.Publication.InProgress`.
