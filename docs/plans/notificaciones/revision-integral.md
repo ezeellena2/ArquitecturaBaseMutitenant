@@ -6,7 +6,7 @@ _Fecha de origen · 2026-12-16_
 
 **Lectura después de la fase 4.** Este informe registra la situación anterior a la consolidación. Se incorporaron los cuatro controles de N0, las catorce diferencias contractuales y los nueve controles funcionales. El [contrato actual](contratos.md#inventario-para-k1) sustituye los recuentos históricos de abajo. Las [pruebas de aceptación](verificacion.md#aceptación-por-etapa) enlazan cada resolución con su spec y sus tareas. Falta implementarlas y ejecutarlas.
 
-**Dictamen del 16/12/2026.** Fase 2 cerrada, **61 de 61 pantallas aprobadas**. El alcance de producto se mantiene entero. **Programación pendiente.** La [hoja de ruta](../plan-de-desarrollo.md) ubica N0 después de E10 y de Módulos y suscripciones. Falta demostrar esas dependencias. El primer trabajo técnico de Notificaciones será N0. Abrir N1 con el control de alineación actual permitiría pasar por alto todas las specs del módulo.
+**Dictamen del 16/12/2026.** Fase 2 cerrada, **61 de 61 pantallas aprobadas**. El alcance de producto se mantiene entero. **Programación pendiente.** Según la [hoja de ruta](../plan-de-desarrollo.md#seis-desarrollos-en-tandas), N0 no espera E10 ni Módulos y suscripciones. El primer trabajo técnico de Notificaciones será el período de membresía, y después N0. Abrir N1 con el control de alineación actual permitiría pasar por alto todas las specs del módulo.
 
 **Qué queda habilitado ahora.** Afinar contratos y preparar casos con datos ficticios. La aprobación visual no autoriza habilitar proveedores, enviar mensajes, ejecutar migraciones ni declarar Código listo o Verificada. Los ajustes que siguen son condiciones de revisión del contrato. Cuando alteren lo que alguien ve o puede hacer, volver a producto con la escena afectada.
 
@@ -48,7 +48,7 @@ Las últimas tres columnas cuentan operaciones de verbo distinto de GET cuyo acc
 
 ## Condiciones de avance
 
-**Antes de iniciar el bloque.** Mantener el orden aprobado. Al retomar, verificar en la base real qué entregó cada dependencia. Si un conector opcional está pendiente, conservar su función y su prueba bloqueadas, sin cerrar esa familia por simulación.
+**Antes de iniciar el bloque.** Mantener el orden aprobado. E10 y Módulos no frenan el inicio. Al retomar, verificar en la base real qué entregó cada dependencia. Si un conector opcional está pendiente, conservar su función y su prueba bloqueadas, sin cerrar esa familia por simulación.
 
 | Responsable | Dependencia observada | Evidencia mínima al retomar |
 |---|---|---|
@@ -120,7 +120,7 @@ Seguir un caso desde Forms hasta su resultado. Aplicar la [ficha de entrega](../
 
 ## Orden de resolución
 
-- **Primero**, comprobar E10 y suscripciones en la hoja de ruta. Después, N0 demuestra detección positiva y negativa, clasificación MCP e identidad estable. N0 no emite mensajes.
+- **Primero**, entregar el período de membresía. Después, N0 demuestra detección positiva y negativa, clasificación MCP e identidad estable. N0 no emite mensajes.
 - **N1–N3**, cerrar el vínculo, período, episodio, aceptación y exportación. Exigir el recorrido desde la decisión hasta la entrega o la supresión antes de abrir el correo.
 - **N4–N7**, validar el límite de aprobación y la versión del público antes de activar campañas. Conservar las siete [decisiones confirmadas](plan-maestro.md#decisiones-de-la-segunda-revisión).
 - **N8–N12**, completar orígenes, mandatos y adaptadores. N11 puede avanzar con los contratos de N4, N6 y N8 aunque una certificación de N10 espere. N12 debe informar explícitamente lo que siga sin certificar.
