@@ -317,24 +317,29 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
     }
 
     /// <summary>Las señales del retiro que faltan consumir, las que salen antes primero.</summary>
-    public async Task<IReadOnlyList<Signal>> SignalsAsync()
+    public async Task<IReadOnlyList<Signal>> SignalsAsync() =>
+        [.. (await PendingAsync<CheckWhatsAppFlowDeprecation>(Contract)).Select(pending => new Signal(pending.Message, pending.DeliveryAtUtc))];
+
+    /// <summary>Los mensajes de ese contrato que faltan consumir, con la hora en que salen; null si es enseguida.</summary>
+    public async Task<IReadOnlyList<(T Message, DateTime? DeliveryAtUtc)>> PendingAsync<T>(string contract)
+        where T : IQueuedMessage
     {
         await using var connection = await ConnectAsync();
         await using var command = new NpgsqlCommand($"""
             SELECT convert_from(e.payload, 'UTF8'), e.delivery_at
             FROM dispatch.dispatch_events e LEFT JOIN dispatch.dispatch_effects f USING (origin, effect_key, revision)
-            WHERE e.contract = '{Contract}' AND coalesce(f.status, 'ready') IN ('ready', 'sending') AND e.inserted_at > '{_lostUntil:O}'
+            WHERE e.contract = '{contract}' AND coalesce(f.status, 'ready') IN ('ready', 'sending') AND e.inserted_at > '{_lostUntil:O}'
             ORDER BY e.delivery_at NULLS FIRST, e.inserted_at
             """, connection);
         await using var rows = await command.ExecuteReaderAsync(Ct);
-        var signals = new List<Signal>();
+        var pending = new List<(T, DateTime?)>();
         while (await rows.ReadAsync(Ct))
         {
-            signals.Add(new(JsonSerializer.Deserialize<CheckWhatsAppFlowDeprecation>(rows.GetString(0))!,
+            pending.Add((JsonSerializer.Deserialize<T>(rows.GetString(0))!,
                 await rows.IsDBNullAsync(1, Ct) ? null : rows.GetFieldValue<DateTime>(1)));
         }
 
-        return signals;
+        return pending;
     }
 
     /// <summary>Cuántas señales del retiro hubo en total.</summary>
@@ -359,9 +364,9 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
     }
 
     /// <summary>
-    /// Pasa el tiempo: las fechas del retiro, de los envíos, de las respuestas y de sus señales se corren hacia atrás, y lo que venció en
-    /// el medio se vuelve a publicar. Los relojes de la Api, de PostgreSQL y de RabbitMQ siguen en hora. Antes espera a que salga lo que
-    /// está saliendo: una señal que se publica mientras tanto se quedaría en RabbitMQ con su fecha vieja.
+    /// Pasa el tiempo: las fechas del retiro, de los envíos, de lo que espera en la entrada y de sus señales se corren hacia atrás, y lo que
+    /// venció en el medio se vuelve a publicar. Los relojes de la Api, de PostgreSQL y de RabbitMQ siguen en hora. Antes espera a que salga lo
+    /// que está saliendo: una señal que se publica mientras tanto se quedaría en RabbitMQ con su fecha vieja.
     /// </summary>
     public async Task AdvanceAsync(TimeSpan by)
     {
@@ -383,12 +388,10 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
             UPDATE dispatch.dispatch_effects SET not_before = not_before - $1, lease_expires_at = lease_expires_at - $1
             WHERE status IN ('ready', 'sending')
             """,
-            """
+            $"""
             UPDATE dispatch.dispatch_events e SET delivery_at = e.delivery_at - $1, published_at = NULL, published_by = NULL,
-                payload = CASE WHEN convert_from(e.payload, 'UTF8')::jsonb ->> 'DueUtc' IS NULL THEN e.payload
-                    ELSE convert_to(jsonb_set(convert_from(e.payload, 'UTF8')::jsonb, '{DueUtc}', to_jsonb(to_char(
-                        ((convert_from(e.payload, 'UTF8')::jsonb ->> 'DueUtc')::timestamptz - $1) AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')))::text, 'UTF8') END
+                payload = CASE {ShiftedInside(nameof(CheckWhatsAppFlowDeprecation.DueUtc))} {ShiftedInside(nameof(DrainWhatsAppInbound.ResumeUntilUtc))}
+                    ELSE e.payload END
             WHERE e.queue IN ('whatsapp', 'whatsappinbound') AND e.inserted_at > $2 AND NOT EXISTS (SELECT FROM dispatch.dispatch_effects f
                 WHERE (f.origin, f.effect_key, f.revision) = (e.origin, e.effect_key, e.revision) AND f.status IN ('done', 'failed', 'review'))
             """,
@@ -404,6 +407,14 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
 
         await using var wake = new NpgsqlCommand("SELECT pg_notify('dispatch_ready', '')", connection);
         await wake.ExecuteNonQueryAsync(Ct);
+
+        // La hora que viaja adentro de una señal.
+        static string ShiftedInside(string field) => $$"""
+            WHEN convert_from(e.payload, 'UTF8')::jsonb ->> '{{field}}' IS NOT NULL THEN
+                convert_to(jsonb_set(convert_from(e.payload, 'UTF8')::jsonb, '{{{field}}}', to_jsonb(to_char(
+                    ((convert_from(e.payload, 'UTF8')::jsonb ->> '{{field}}')::timestamptz - $1) AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')))::text, 'UTF8')
+            """;
     }
 
     /// <summary>RabbitMQ confirmó todo y perdió las colas: para la base ya salió, y nadie lo va a recibir.</summary>
@@ -474,11 +485,15 @@ internal sealed class FlowRetirementWorld : IAsyncDisposable
     {
         public Error? Failure { get; set; }
 
+        /// <summary>Corre cuando le llega una respuesta, antes de contestar.</summary>
+        public Action? Receiving { get; set; }
+
         /// <summary>De qué envío era cada respuesta que guardó, una por vez que la guardó.</summary>
         public ConcurrentQueue<string> Saved { get; } = new();
 
         public Task<Result<StructuredRecordReceipt>> CaptureAsync(StructuredRecordCapture capture, CancellationToken ct)
         {
+            Receiving?.Invoke();
             if (Failure is { } failure) return Task.FromResult(Result.Failure<StructuredRecordReceipt>(failure));
             Saved.Enqueue(capture.SourceKey);
             var recordId = Guid.CreateVersion7();

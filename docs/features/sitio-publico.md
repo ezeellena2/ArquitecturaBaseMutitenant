@@ -1,6 +1,6 @@
 # Sitio público de las organizaciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Lo que ve cualquiera, sin entrar: la página de una organización en su subdominio `<slug>.<host del issuer>` (con el esquema y el puerto de `Authentication:Issuer`) y el directorio de organizaciones del dominio principal. El host resuelve solo lo público: nunca da acceso a la organización ni cambia el `tenant_id` del token. La edición y la publicación están en [organizaciones](organizaciones.md#página-pública); el manual, en [Página pública](../manual/organizacion/pagina-publica.mdx).
 
@@ -29,6 +29,7 @@ Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/Arquitectura
 
 - El dominio principal, un slug reservado o desconocido, una página inexistente, en borrador o bloqueada y una organización que no está activa responden el mismo 404 `PublicSite.PublicPage.NotFound`. El cuerpo es igual salvo `traceId`: no dice por qué.
 - Vale también para un miembro de la organización: poder editar el borrador no lo publica.
+- Una organización en [mantenimiento](contrato-http.md#la-organización-no-está-disponible) (E10-H) sigue mostrando su sitio: se frena su acceso de empresa, no lo público.
 - Una sesión Business de otra organización ve en el subdominio solo lo publicado; sus rutas privadas siguen leyendo su propio tenant.
 - El front muestra «Esta página no está disponible» e «Ir a ArquitecturaBase».
 

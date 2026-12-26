@@ -18,6 +18,9 @@ public static class TenantErrors
     public const string ProvisioningConflictCode = "Tenancy.Tenant.ProvisioningConflict";
     public const string NameRequiredCode = "Tenancy.Tenant.NameRequired";
     public const string NameTooLongCode = "Tenancy.Tenant.NameTooLong";
+    public const string MaintenanceCode = "Tenancy.Tenant.Maintenance";
+    public const string ReloadRequiredCode = "Tenancy.Tenant.ReloadRequired";
+    public const string DataUnavailableCode = "Tenancy.Tenant.DataUnavailable";
 
     public static readonly Error Suspended = Error.Forbidden(SuspendedCode, "The organization is suspended.");
     public static readonly Error PendingApproval = Error.Forbidden(PendingApprovalCode, "The organization is awaiting approval.");
@@ -28,4 +31,17 @@ public static class TenantErrors
         "The organization already exists with different provisioning data.");
     public static readonly Error NameRequired = Error.Validation(NameRequiredCode, "An organization name is required.");
     public static readonly Error NameTooLong = Error.Validation(NameTooLongCode, "The organization name is too long.");
+
+    /// <summary>
+    /// Sus datos se están moviendo (ADR 0081). Llega antes de ejecutar: este pedido no hizo nada. Su texto no lo dice, porque uno anterior
+    /// pudo guardarse y perder la respuesta, y la persona lo cargaría otra vez.
+    /// </summary>
+    public static readonly Error Maintenance = Error.ServiceUnavailable(MaintenanceCode, "The organization is under maintenance.");
+
+    /// <summary>La sesión entró antes del último mantenimiento: lo que leyó es de antes y tiene que volver a entrar. Este pedido no hizo nada.</summary>
+    public static readonly Error ReloadRequired = Error.ServiceUnavailable(ReloadRequiredCode,
+        "The organization was under maintenance after this session started.");
+
+    /// <summary>La base de la organización no responde. Puede pasar a la mitad: el resultado de una escritura queda sin confirmar.</summary>
+    public static readonly Error DataUnavailable = Error.ServiceUnavailable(DataUnavailableCode, "The organization data is unavailable.");
 }

@@ -60,6 +60,7 @@ public static class DependencyInjection
             provider => provider.GetRequiredService<IdempotentRequestContext>());
         services.AddScoped<IPlatformFactorBrowser, PlatformFactorCookie>();
         services.AddScoped<RecentPlatformProofFilter>();
+        services.AddScoped<TenantAvailabilityFilter>();
         services.AddScoped<DurableIdempotencyAdapter>();
         services.AddScoped<PlatformFactorDurableAdapter>();
         services.AddScoped<PlatformReauthenticationDurableAdapter>();
@@ -75,6 +76,8 @@ public static class DependencyInjection
                 options.Filters.Add(new EmptyJsonBodyContentTypeFilter());
                 // E9: la prueba reciente, después del acceso de cada controller y antes de la idempotencia.
                 options.Filters.AddService<RecentPlatformProofFilter>(RecentPlatformProofFilter.Order);
+                // E10-H: una organización que no está disponible, en el mismo lugar del recorrido.
+                options.Filters.AddService<TenantAvailabilityFilter>(TenantAvailabilityFilter.Order);
             })
             .AddJsonOptions(options => JsonConfiguration.ConfigureJson(options.JsonSerializerOptions));
         services.Configure<ApiBehaviorOptions>(options =>
