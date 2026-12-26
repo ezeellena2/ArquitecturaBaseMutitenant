@@ -2,11 +2,11 @@
 
 _Fecha de origen · 2026-10-16_
 
-**Estado:** pendiente · parte del [plan principal de E10](../10-despliegue/plan.md). Incorporar el [contrato de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) después de H01.
+**Estado:** pendiente · parte del [plan principal de E10](../10-despliegue/plan.md). El [contrato de E10-H](../../almacenamiento/10-almacenamiento-hibrido/plan.md#contrato--k1-con-h01) ya está publicado.
 
 ## Contrato · K1
 
-El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. Las rutas existentes incorporan los errores temporales de E10-H. Se excluyen del contrato y de los stubs las rutas y tipos de la [exportación personal posterior al lanzamiento](../10-despliegue/exportar-mis-datos.md). Turnstile suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](../10-borde-y-bots/plan.md#32-contrato-va-en-k1)).
+El Coordinador publica `docs/contracts/openapi.json`, DTO HTTP, stubs 501 sin efectos, errores/textos es/en y pruebas de contrato. Front ejecuta `npm run contracts`. Las rutas de empresa ya declaran los errores temporales de E10-H. Se excluyen del contrato y de los stubs las rutas y tipos de la [exportación personal posterior al lanzamiento](../10-despliegue/exportar-mis-datos.md). Turnstile suma un encabezado y un error a cinco rutas sin cambiar sus cuerpos ([borde §3.2](../10-borde-y-bots/plan.md#32-contrato-va-en-k1)).
 
 Coordinar con MS-K1 un único responsable de los cambios a `PlatformSettings`, su migración y DTO. Aplicar el segundo contrato sobre el primero sin perder campos. Conservar la lectura con `platform.settings.read` y la modificación con `platform.settings.manage`. Antes de cerrar K1, contrastar con la decisión 191 qué requiere el canal de WhatsApp. No habilitar un endpoint nuevo sin contrato y controles de borde.
 
