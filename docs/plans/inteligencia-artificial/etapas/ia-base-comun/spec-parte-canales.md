@@ -79,7 +79,7 @@ Nunca inventa, nunca contesta «no hay» si algo falló y siempre deja un camino
 | **No sale por ese canal** | — | «Eso se hace en la app», con el enlace | no aparece |
 | **Es de otro acceso** | «Eso es de tu cuenta personal.» o, a un operador, «Eso es de la organización: lo ve su gente.» | igual | no aparece |
 
-**Cómo lo sabe.** El modelo consulta `assistant_catalog`, la misma lista de «Qué podés pedirme»: qué puede usar esa persona, qué le falta y por qué, y qué se hace solo en una pantalla. **Únicamente de su mismo acceso:** nadie se entera por acá de una pantalla de Plataforma. Nunca trae datos ni cantidades: «hay cosas ahí que no podés ver» también sería contar.
+**Cómo lo sabe.** El modelo consulta `assistant_catalog`, la misma lista de «Qué podés pedirme»: qué puede usar esa persona, qué le falta y por qué, y qué se hace solo en una pantalla. **Únicamente de su mismo acceso:** nadie se entera por acá de una pantalla de Plataforma. Nunca trae datos ni cantidades: «hay cosas ahí que no podés ver» también sería contar. El permiso que se nombra tiene que existir: hasta la primera entrega de Módulos, la frase del módulo apagado termina en «Pedíselo a quien administra Grupo Delta.».
 
 **Cómo sigue la charla.** Lo que se puede elegir vuelve como opciones para tocar, y elegir una es el mensaje siguiente. «¿Y los de Sur?» sigue con lo que se venía preguntando. El turno sabe en qué quedó cada propuesta: «¿ya la invitaste?» se contesta con eso y no de memoria.
 

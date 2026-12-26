@@ -13,7 +13,7 @@ El número identifica el chat. Los permisos son de la cuenta. Tiene que pasar to
 | La organización lo prendió en Configuración › Asistente. **Viene apagado** | sigue como hoy |
 | Número de la organización, con WhatsApp y el Asistente prendidos | sigue como hoy |
 | Teléfono verificado de un miembro activo | es un cliente: va a Clientes, como hoy |
-| La persona [lo permitió desde su cuenta](#la-primera-vez) para ese chat | contesta quien contesta hoy y, una vez por día, le llega el enlace para permitirlo |
+| La persona [lo permitió desde su cuenta](#la-primera-vez) para ese chat | contesta quien contesta hoy, y le llega [el enlace para permitirlo](#la-primera-vez) |
 | Permiso `assistant.use` | contesta quien contesta hoy |
 | Nadie tomó el chat ni está esperando a una persona que pidió | «Este chat lo está atendiendo una persona. Para consultarle a tu Asistente, entrá a la app», una vez y con el enlace |
 | Sin documentos legales por aceptar | «Antes tenés que aceptar los términos nuevos», con el enlace |
@@ -26,6 +26,8 @@ Se mira al recibir, antes y después de cada herramienta y otra vez justo antes 
 
 Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «Tu Asistente por WhatsApp». Ahí ve qué va a poder hacer, el riesgo («quien tenga ese teléfono desbloqueado puede preguntar en tu nombre») y el aviso de la IA de siempre, y toca «Permitir». Si el chat no estaba vinculado, se vincula ahí con el código de hoy. La pregunta que hizo espera una hora y se contesta sola.
 
+**A quien no lo permitió no se le lee con IA nada que hoy no se lea.** Si a Internos lo atiende el asistente, ya clasifica cada mensaje: cuando es una consulta manda el enlace, hasta una vez por día. Si lo atienden personas, el enlace va una sola vez, con un texto fijo y sin leer la pregunta. Recién al permitirlo se clasifica el último mensaje.
+
 **No alcanza con el vínculo de hoy.** Se puede hacer con un botón en el mismo chat, y muchos se hicieron solo para ver «Mensajes». Los que ya existen no ganan nada hasta que la persona lo permita. Por eso tampoco se acepta el aviso con un botón de WhatsApp: podría tocarlo otra persona.
 
 Se corta desde esa misma pantalla. Si le roban el teléfono, lo corta también quien tiene `users.manage`, desde la ficha del usuario y sin darlo de baja.
@@ -36,7 +38,7 @@ Si la organización usa el mismo número en la app WhatsApp Business de un celul
 
 ## Qué pasa con cada mensaje
 
-1. **Se clasifica.** Hoy eso depende de tener prendido Formularios y un modelo apto para armarlos: se separa. La paga la organización, con el modelo de «Conversaciones de WhatsApp».
+1. **Se clasifica,** si la persona ya lo permitió. Hoy eso depende de tener prendido Formularios y un modelo apto para armarlos: se separa. La paga la organización, con el modelo de «Conversaciones de WhatsApp».
 
    | Pide | Contesta |
    |---|---|
@@ -134,7 +136,7 @@ Al tocar «Invitar»:
 
 - Las [diez preguntas](spec-parte-canales.md#diez-preguntas) dan los mismos datos que en el Inicio, y sin el permiso no dan ninguno.
 - Otro empleado no ve nada de lo que mandó el Asistente: ni por la API, la búsqueda, los avisos en vivo, la exportación o el modelo. Con el número también en un celular, no sale ningún dato.
-- Un vínculo de antes no consulta nada hasta que la persona lo permite.
+- Un vínculo de antes no consulta nada hasta que la persona lo permite. Con Internos atendido por personas, su mensaje no llega a la IA.
 - Quitar el permiso, la empresa, el vínculo o el módulo entre preguntar y mandar deja la respuesta sin salir.
 - «Norte», «1» y «dale» llegan a su Asistente después de una pregunta suya, y a quien atiende si no.
 - Cada fila de la tabla del botón, con dos copias de la Api y con el mensaje repetido por la cola.

@@ -13,8 +13,8 @@ A Plataforma se entra con segundo factor. Ni un teléfono ni un programa lo pide
 | | WhatsApp | Su propio programa, por MCP |
 |---|---|---|
 | Dónde | Plataforma › Asistente › «Preguntar fuera de la web» | la misma página |
-| Qué pide | el segundo factor, puesto hace menos de diez minutos (`RecentPlatformProofFilter`) | lo mismo |
-| Qué lo identifica | el teléfono verificado de su cuenta. Si no tiene, se verifica ahí con un código | una credencial propia. Se ve una sola vez, con la configuración para pegar |
+| Qué pide | `platform.assistant.use` y el segundo factor, puesto hace menos de diez minutos (`RecentPlatformProof`) | lo mismo |
+| Qué lo identifica | el teléfono verificado de su cuenta. Si no tiene, lo agrega ahí con el código de siempre | una credencial propia. Se ve una sola vez, con la configuración para pegar |
 | Dónde escribe | solo en el número de Plataforma, nunca en el de una organización | la misma dirección `/mcp` |
 | Cuánto dura | 30 días. Se renueva en la misma página, con el segundo factor | 30 días |
 | Quién lo corta | él, o quien tiene `platform.operators.manage` | lo mismo |

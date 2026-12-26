@@ -49,7 +49,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 **Qué muestra al abrir.** «Estás en Roles · Vendedores», con una ✕ para quitar la referencia; hasta tres preguntas sugeridas de esa pantalla; «Qué podés pedirme»; y la caja de escribir, con audio donde ya hay. Abrirlo no gasta. Es la misma conversación del Inicio: se puede seguir allá.
 
-**Qué viaja.** Con cada mensaje va `context`: la clave de la pantalla y, si es la ficha de algo, el tipo y el identificador. Suma dos avisos de sí o no: hay un filtro puesto y hay cambios sin guardar. Con ellos aclara «Conté todos, sin tu filtro» o «Es lo guardado, sin lo que estás cambiando». **Nunca** viajan el nombre, lo que se ve, lo escrito, cuál es el filtro, el HTML ni una captura.
+**Qué viaja.** Con cada mensaje va `context`: la clave de la pantalla y, si es la ficha de algo, el tipo y el identificador. Suma dos avisos de sí o no, hay un filtro puesto y hay cambios sin guardar, que salen de piezas compartidas (`useFilters` y `unsavedWork`) y no de cada página. Con ellos aclara «Conté todos, sin tu filtro» o «Es lo guardado, sin lo que estás cambiando». **Nunca** viajan el nombre, lo que se ve, lo escrito, cuál es el filtro, el HTML ni una captura.
 
 **Cómo lo relee el servidor.** Al empezar el turno:
 
@@ -93,7 +93,7 @@ Y las ocho consultas que faltan para que las [17 herramientas que guardan](spec-
 
 - **Consultas:** las seis de hoy, la ayuda y las que traiga cada panel. Mismo catálogo, con el permiso individual del operador.
 - **Reportes:** el motor ya corre sin organización. Se suman las rutas, el reporte guardado y la zona horaria del operador en vez de UTC. El primero es `organizations@1`: «¿cuántas organizaciones se dieron de alta por mes?».
-- **Cambios preparados:** la IA prepara y **siempre** abre la pantalla. El operador escribe el motivo, que llega vacío, y pone su segundo factor. El código nunca pasa por el chat. La primera es `tenants.approve@1`: «aprobá Grupo Río».
+- **Cambios preparados:** la IA prepara y **siempre** abre la pantalla. El operador escribe el motivo, que llega vacío, y pone su segundo factor. El código nunca pasa por el chat. La primera es `tenants.approve@1`: «aprobá Gamma S.A.».
 - **Nunca entra a una organización.** Contesta «Eso es de la organización: lo ve su gente» y ofrece la ficha.
 - **Por WhatsApp y desde su propio Claude,** el operador solo consulta, después de permitirlo con su segundo factor. Es la [última entrega](spec-parte-operadores.md).
 
