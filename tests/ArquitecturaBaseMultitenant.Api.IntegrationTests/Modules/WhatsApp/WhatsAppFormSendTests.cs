@@ -987,7 +987,7 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         Assert.True(saved.IsSuccess);
     }
 
-    private static async Task<Guid> CreateVerifiedPhoneUserAsync(IServiceProvider root, string displayName, string culture, string phone)
+    internal static async Task<Guid> CreateVerifiedPhoneUserAsync(IServiceProvider root, string displayName, string culture, string phone)
     {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;

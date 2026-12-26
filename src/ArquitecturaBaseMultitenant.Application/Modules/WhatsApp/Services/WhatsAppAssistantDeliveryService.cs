@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats,
     IWhatsAppConversationLinkRepository links, ILinkedChannelCapabilityReadOnlyScope linkedScope,
-    WhatsAppAssistantTurnPolicy policy, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
+    WhatsAppAssistantTurnPolicy policy, WhatsAppAppOnlyFormGuard appOnlyForms, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
     : IWhatsAppAssistantDeliveryService
 {
     public Task<Result<bool>> BeginAsync(Guid outboxMessageId, WhatsAppOutboundMessage message, Guid? sendingChannelId, CancellationToken ct) =>
@@ -26,7 +26,7 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
                 var isProposal = action.ProposalId is not null || action.Kind == nameof(ConversationActionKind.ProposeAuthoring);
                 var allowed = isProposal
                     ? await CanSendProposalAsync(action, chat, message, sendingChannelId, token)
-                    : await policy.CanRunAsync(token);
+                    : await policy.CanRunAsync(token) && await appOnlyForms.CanSendAsync(action, chat, message, token);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 // Una propuesta siempre tiene los dos plazos sellados. La espera de los bloqueos puede agotarlos.
                 var onTime = message.ReplyExpiresAtUtc > nowUtc && message.DeliveryExpiresAtUtc > nowUtc;
