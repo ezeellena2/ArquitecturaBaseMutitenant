@@ -1,17 +1,14 @@
 # N6 · Clientes, consentimientos y campañas (spec)
 
-_Consolidación · 2026-12-20 · Clave `n6-clientes`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, y [N3](../n03-correo/plan.md), por el correo. No usa nada de N5, y H09 es para dos bases.
 
 ## Qué leer
 
-1. [N5 · Plataforma comunica a organizaciones](../n05-plataforma/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [datos-personales](../../../../rules/datos-personales.md), [archivos](../../../../rules/archivos.md), [emails](../../../../rules/emails.md), [auditoria](../../../../rules/auditoria.md), [cuotas](../../../../rules/cuotas.md), [idempotencia](../../../../rules/idempotencia.md), [numeros-y-moneda](../../../../rules/numeros-y-moneda.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `Domain/WhatsApp/WhatsAppCustomer.cs`, `src/modules/whatsapp/broadcasts/pages/NewBroadcastPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N6 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [datos-personales](../../../../rules/datos-personales.md), [archivos](../../../../rules/archivos.md), [emails](../../../../rules/emails.md), [auditoria](../../../../rules/auditoria.md), [cuotas](../../../../rules/cuotas.md), [idempotencia](../../../../rules/idempotencia.md), [numeros-y-moneda](../../../../rules/numeros-y-moneda.md).
+3. **Código:** `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `Domain/WhatsApp/WhatsAppCustomer.cs`, `src/modules/whatsapp/broadcasts/pages/NewBroadcastPage.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,11 @@ Un público de cien mil contactos se prepara por páginas y puede perder integra
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-06C](#aceptación-de-contrato) · F1–F3.** 28–30. Mantener el público comercial y su consentimiento fuera de «Crear aviso». Las composiciones de campaña y su revisión no habilitan un envío interno. Conservar los retiros y preferencias de 31–35. [Criterio de Diseño](../../diseno/general.md#avisos-puntuales-internos).
+**Alcance visual del 20/12 · [AV-06C](#aceptación-de-contrato) · F1–F3.** 28–30. Mantener el público comercial y su consentimiento fuera de «Crear aviso». Las composiciones de campaña y su revisión no habilitan un envío interno. Conservar los retiros y preferencias de 31–35.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `avisos` con `NA-Crear`. `variantes` con `NA-Aprobacion`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Estas referencias delimitan la diferencia con el aviso interno. Las campañas conservan V3C y su consentimiento.
+**Ajustes aprobados el 20/12/2026.** `avisos` con `NA-Crear`. `variantes` con `NA-Aprobacion`. Estas referencias delimitan la diferencia con el aviso interno. Las campañas conservan V3C y su consentimiento.
 
-**Presentación de base.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 28–35 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 14–21 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Publicos`, `V3C-Campana`, `V3C-Revision`, `V3C-Consentimientos`, `V3C-Importacion`, `V3C-Suscripciones`, `V3C-Baja`, `V3C-Remitente` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n06-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 28–35 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Publicos` / `M-NT-Publicos` · `NT-Campana` / `M-NT-Campana` · `NT-Campana-Revision` / `M-NT-Campana-Revision` · `NT-Consentimientos` / `M-NT-Consentimientos` · `NT-Importacion` / `M-NT-Importacion` · `NT-Suscripciones-Organizaciones` / `M-NT-Suscripciones-Organizaciones` · `NT-Baja` / `M-NT-Baja` · `NT-Dominio` / `M-NT-Dominio`.
+**Base aprobada el 17/12/2026:** `V3C-Publicos`, `V3C-Campana`, `V3C-Revision`, `V3C-Consentimientos`, `V3C-Importacion`, `V3C-Suscripciones`, `V3C-Baja`, `V3C-Remitente` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -59,11 +50,7 @@ Pares aprobados en orden de recorrido · `NT-Publicos` / `M-NT-Publicos` · `NT-
 | `NT-Baja` | `/avisos/gestionar` | `F7` · `ContactOptOutPage.tsx` |
 | `NT-Dominio` | `/automatizaciones/remitentes` | `F8` · `SendingIdentityPage.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -120,8 +107,6 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `ContactAuthorizations` | `ContactRef:g, DestinationRevision:i, Purpose:k, Channel:k, Source:k, TextRevision:i, EvidenceRef:g?, GrantedAtUtc:t?, RevokedAtUtc:t?, State:k` | Núcleo. Única sujeto, destino, finalidad y canal. Índice supresiones |
@@ -150,15 +135,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Para cuentas vinculadas, proyectar la parte compartida mediante ActivePartyPolicy y un participante por lado. La copia Consumer solo muestra información compartida. Para contactos externos, GET de la pantalla `/avisos/gestionar` presenta una confirmación neutra. POST retira exclusivamente el canal del emisor y finalidad autorizados. Enlace opaco de uso limitado, expiración, sin identificador público, cookies de operador, rastreadores ni tokens en logs. Una baja invalida pendientes y prevalece sobre una importación repetida.
 
-### Orden de implementación
-
-El [plan de N6](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/ContactAuthorization.cs` y termina la parte específica en `Application/Services/Notifications/MailFeedbackService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 NT-Publicos y NT-Campana aceptan borradores con referencias existentes. La edición de condiciones anidadas queda en el editor. org_campaign_status, org_audience_estimate y dataset campaign_outcomes por canal, período y propósito con grupos protegidos. El padrón, los desafíos y las autorizaciones no se exponen a credenciales.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -182,19 +161,19 @@ El núcleo acepta la baja aun con el módulo suspendido. Verificar la prueba opa
 
 D5 y D6. No reutilizar autorizaciones de trabajo para promociones ni incluir datos de clientes en plantillas convertidas. Respetar los retiros incluso sin módulo o durante una restauración.
 
-**Prueba y resultado exigido.** La misma persona es miembro y cliente en dos organizaciones. Retirar una finalidad en una de ellas. Mantener las otras obligaciones independientes y evitar reconstruir datos cruzando estimaciones.
+La misma persona es miembro y cliente en dos organizaciones. Retirar una finalidad en una de ellas. Mantener las otras obligaciones independientes y evitar reconstruir datos cruzando estimaciones.
 
 **Comprobación visual.** Contrastar dos destinatarios del mismo recurso con finalidades diferentes. Al convertir contenido reutilizable, devolver al editor sin importar público, permiso de contacto ni aprobación.
 
 ## Qué verificar al arrancar
 
-N5, autoridad de la interacción compartida resuelta en H09 y políticas comerciales de N4. Confirmar el flujo de baja y las proyecciones de cada lado.
+Políticas comerciales de N4. Quién manda sobre lo compartido entre la organización y la persona (`engagement`). Confirmar la baja y lo que ve cada lado. Antes de habilitar publicidad, revisar país, canal y motivo.
 
 ## Decisiones tomadas
 
 Cortes verificables, preferencias independientes del módulo comercial, baja sin cuenta y campaña B2C con remitente autorizado.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-002, NOT-005, NOT-006, NOT-011, NOT-012, NOT-018, NOT-023, NOT-030, NOT-031, NOT-034, NOT-035, NOT-036, NOT-041, NOT-046, NOT-053, NOT-054.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-002, NOT-005, NOT-006, NOT-011, NOT-012, NOT-018, NOT-023, NOT-030, NOT-031, NOT-034, NOT-035, NOT-036, NOT-041, NOT-046, NOT-053, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -210,7 +189,3 @@ Inés pertenece también a Delta. Verificar su lado Personal y un contacto exter
 | Bruno recibe correo opcional | Abrir GET de gestión y luego POST automático dos veces | GET no retira, POST suprime una sola vez sin revelar identidad |
 | Se revoca en Personal con la operativa caída | Intentar emitir desde una copia atrasada | El bloqueo central impide admitir hasta reconciliar |
 | Llega una queja antes de la aceptación técnica | Repetir el recibo y luego importar evidencia antigua | La supresión prevalece y se revisa el perfil |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

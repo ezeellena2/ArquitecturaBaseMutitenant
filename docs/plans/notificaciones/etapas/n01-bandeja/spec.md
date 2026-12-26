@@ -79,7 +79,7 @@ En la compu, `/avisos` deja de mandar al Inicio. Avisos va en el menú, arriba, 
 | Datos personales | al terminar la membresía, un `IMembershipEndParticipant` borra las de ese período. La baja de la cuenta pasa por ahí. No van a la exportación personal: son datos de la organización |
 | Limpieza | vencidas, en `notifications.read-cleanup`, con una consulta previa que dice en qué organizaciones hay. Fila en `TableRetention.txt` |
 | Volumen | una fila por decisión. Con 1.000 por día, unas 90.000 vivas por organización y pocas por persona. La campana suma una consulta |
-| Período (N0) | la migración vuelve a repartir a quien falte y agrega la restricción «activo o suspendido ⇔ tiene período» |
+| Período (N0) | si Soporte no lo hizo antes, la migración repite el reparto y agrega la restricción «activo o suspendido ⇔ tiene período» |
 
 **El plazo.** Va como `NoticeEntry.RetentionDays = 90`, igual que la marca de leído de hoy. La [regla](../../../../despliegue/en-pantalla.md) pide que esté en pantalla. Es una excepción con fecha: pasa a Configuración de Plataforma, entre 30 y 365, cuando Módulos suelte esa tabla. Cada fila guarda su vencimiento, así que cambiarlo vale para las nuevas.
 

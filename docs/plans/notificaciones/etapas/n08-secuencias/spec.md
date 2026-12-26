@@ -1,17 +1,14 @@
 # N8 · Catálogo de eventos, empresas y secuencias (spec)
 
-_Consolidación · 2026-12-20 · Clave `n8-secuencias`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N4](../n04-politicas/plan.md), por la aprobación, sobre las reglas de [N2](../n02-escalamientos/plan.md) B. WhatsApp es un canal más de un paso: no lo espera.
 
 ## Qué leer
 
-1. [N7 · WhatsApp y conversaciones](../n07-whatsapp/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [fechas-y-zonas](../../../../rules/fechas-y-zonas.md), [datos-de-referencia](../../../../rules/datos-de-referencia.md), [permisos](../../../../rules/permisos.md), [multitenancy](../../../../rules/multitenancy.md), [rendimiento](../../../../rules/rendimiento.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Forms/Services/FormCatalogService.cs`, `Application/Modules/Forms/Services/FormApprovalService.cs`, `src/modules/forms/pages/CatalogsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N8 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [fechas-y-zonas](../../../../rules/fechas-y-zonas.md), [datos-de-referencia](../../../../rules/datos-de-referencia.md), [permisos](../../../../rules/permisos.md), [multitenancy](../../../../rules/multitenancy.md), [rendimiento](../../../../rules/rendimiento.md).
+3. **Código:** `Application/Modules/Forms/Services/FormCatalogService.cs`, `Application/Modules/Forms/Services/FormApprovalService.cs`, `src/modules/forms/pages/CatalogsPage.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,13 @@ El administrador de una empresa edita casos de su empresa sin conocer datos de o
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-08C](#aceptación-de-contrato) · F1–F5, F7.** 39–44. Completar el constructor con grupos de condiciones, cambio de valor, cruce de umbral, duración, ausencia, cobertura, calendario y recuperación. Mantener los controles de hora repetida en 41 y silencio por canal en 44. En 42 comparar D7. En 43 y F7 reutilizar «Avisos puntuales», «Crear aviso» y «Seguimiento del aviso» de N4 con permisos efectivos de empresa. Una empresa distinta invalida selección y muestra. La opción de incidencia se habilita en N12. [Criterio de Diseño](../../diseno/general.md#avisos-puntuales-internos). Ver también [constructor e impacto](../../diseno/general.md#variantes-compartidas).
+**Alcance visual del 20/12 · [AV-08C](#aceptación-de-contrato) · F1–F5, F7.** 39–44. Completar el constructor con grupos de condiciones, cambio de valor, cruce de umbral, duración, ausencia, cobertura, calendario y recuperación. Mantener los controles de hora repetida en 41 y silencio por canal en 44. En 42 comparar D7. En 43 y F7 reutilizar «Avisos puntuales», «Crear aviso» y «Seguimiento del aviso» de N4 con permisos efectivos de empresa. Una empresa distinta invalida selección y muestra. La opción de incidencia se habilita en N12. Ver también [constructor e impacto](../../diseno.md).
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `avisos` con `NA-Revision`, `NA-Crear`, `NA-Seguimiento`. `variantes` con `NA-Condiciones`, `NA-Impacto`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. La variante de empresa reutiliza las tres vistas de N4.
+En 44 usar el [contrato por canal](#seguimiento-por-canal) de B6 y F6.
 
-**Presentación de base.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 39–44 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 4–9 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-Origenes`, `V3D-Secuencia`, `V3D-Calendario`, `V3D-Simulacion`, `V3D-Empresa`, `V3D-Seguimiento` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 110, paso 122 del Estudio, conserva la corrección de 41. En 44 usar el [contrato por canal](#seguimiento-por-canal) de B6 y F6.
+**Ajustes aprobados el 20/12/2026.** `avisos` con `NA-Revision`, `NA-Crear`, `NA-Seguimiento`. `variantes` con `NA-Condiciones`, `NA-Impacto`. La variante de empresa reutiliza las tres vistas de N4.
 
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n08-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 39–44 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Origenes` / `M-NT-Origenes` · `NT-Secuencia` / `M-NT-Secuencia` · `NT-Calendario` / `M-NT-Calendario` · `NT-Simulacion-Temporal` / `M-NT-Simulacion-Temporal` · `NT-Empresa` / `M-NT-Empresa` · `NT-Seguimiento` / `M-NT-Seguimiento`.
+**Base aprobada el 17/12/2026:** `V3D-Origenes`, `V3D-Secuencia`, `V3D-Calendario`, `V3D-Simulacion`, `V3D-Empresa`, `V3D-Seguimiento` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md). El caso 110, paso 122 del Estudio, conserva la corrección de 41.
 
 **Corrección aprobada de la pantalla 41.** En «Hora repetida» se informa el [primer instante válido](../../../../features/notificaciones-entrega.md#tiempo-y-programación-n2-n3-y-n8) sin pedir una elección. Para la apertura excepcional del domingo 07/11/2027 a las 01:30 en Nueva York, ambas vistas muestran una única ejecución a las 05:30 UTC. La segunda aparición a las 06:30 UTC no genera otro aviso. Verificar que dos réplicas y una reentrega conserven esa misma ocurrencia.
 
@@ -58,11 +51,7 @@ Pares aprobados en orden de recorrido · `NT-Origenes` / `M-NT-Origenes` · `NT-
 | `NT-Seguimiento` | Acción del recurso de origen | `F6` · `ObjectFollowing.tsx` |
 | `NA-Revision`, `NA-Crear`, `NA-Seguimiento` | Bajo `/empresas/{companyId}/automatizaciones`, usar `avisos`, `avisos/nuevo` y `avisos/{id}` | `F7` · `CompanyNoticePage.tsx` reutiliza lista, editor y seguimiento de F9 de N4 |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -110,7 +99,7 @@ Revalidar participación y permiso antes de evaluar el objeto. El silencio vigen
 
 ### Condiciones, calendario y aviso de empresa
 
-Usar el [constructor de D3](../../reglas-y-avisos.md#constructor-sin-código). Cada paso identifica operador, campos tipados, ventana, calendario, salida y recuperación admitidos por el origen. Simular con el mismo evaluador y devolver comparación D7, incluida la fecha retenida. El sello de N4 vincula el modo y el impacto de la activación. Un cambio de ámbito exige nueva aprobación. Validar el permiso de empresa al crear, simular, programar, leer y entregar D6. Compartir con N4 el acuse propio y la política de riesgo. En las altas W, una referencia opaca a la propuesta del servidor permite recuperar los pasos validados dentro del alcance confirmado. Rechazar una referencia vencida o sustituida y preservar la revisión inactiva.
+Usar el [constructor de D3](spec-parte-armador-y-origenes.md#armador-sin-código). Cada paso identifica operador, campos tipados, ventana, calendario, salida y recuperación admitidos por el origen. Simular con el mismo evaluador y devolver comparación D7, incluida la fecha retenida. El sello de N4 vincula el modo y el impacto de la activación. Un cambio de ámbito exige nueva aprobación. Validar el permiso de empresa al crear, simular, programar, leer y entregar D6. Compartir con N4 el acuse propio y la política de riesgo. En las altas W, una referencia opaca a la propuesta del servidor permite recuperar los pasos validados dentro del alcance confirmado. Rechazar una referencia vencida o sustituida y preservar la revisión inactiva.
 
 ### Errores propios
 
@@ -122,8 +111,6 @@ Usar el [constructor de D3](../../reglas-y-avisos.md#constructor-sin-código). C
 **Calendar y Sequence.** La semana contiene tramos locales sin superposición. Las excepciones tienen fecha civil y tramos o cierre. Cada paso tiene identidad estable, tipo, condición, referencias de salida y final explícito. El autor de empresa presenta su revisión. La persona aprobadora debe estar habilitada en la organización y en la empresa de ese caso. La simulación devuelve pasos con hora prevista, efectiva y causa del ajuste.
 
 ## Datos
-
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
 
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
@@ -148,15 +135,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Habilitar delegación por empresa solo en hechos con autoridad empresarial explícita. Roles organizacionales efectivos y asignaciones AnyCompany o SpecificCompany de la empresa concreta. Una lista de empresas del respondente no concede visibilidad. Una regla multialcance conserva proyecciones separadas. Exigir autorización sobre cada alcance al crear, editar y simular.
 
-### Orden de implementación
-
-El [plan de N8](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/AutomationSequence.cs` y termina la parte específica en `Infrastructure/Modules/Automations/Persistence/Readers/SequenceDueReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 NT-Origenes prepara el borrador de organización mediante `originrules.create@1`. NT-Empresa prepara datos planos del borrador empresarial y NT-Seguimiento una preferencia propia. org_automation_origins y org_automation_timeline resuelven por origen. Dataset automation_steps por empresa autorizada, paso y salida. El chat puede completar un borrador complejo mediante una referencia autorizada a la propuesta validada, sin Items anidados. El editor conserva la edición directa H y la activación humana.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -182,19 +163,19 @@ La clave de seguimiento incluye el acceso efectivo, titular o período, origen t
 
 D3–D7. Usar el constructor tipado, el calendario y las revisiones autorizadas de empresa. Agrupar por episodio, destinatario y finalidad compatibles. Mantener nombre y detalle de reglas fuera del alcance del destinatario cuando sean privados. Aplicar D6 solo con fuente empresarial demostrable.
 
-**Prueba y resultado exigido.** Cruzar un umbral, perder una página de la serie y recibir tarde el cierre. La ausencia incompleta no dispara. Simular el mismo caso en Norte y Sur con autoridad solo en Norte. Probar reprogramación D7 y cambio de asignación durante el lote.
+Cruzar un umbral, perder una página de la serie y recibir tarde el cierre. La ausencia incompleta no dispara. Simular el mismo caso en Norte y Sur con autoridad solo en Norte. Probar reprogramación D7 y cambio de asignación durante el lote.
 
 **Comprobación visual.** Simular Norte, cambiar a Sur y volver. Comprobar que no se reutilizan destinatarios, ejemplos ni sello. Probar un hueco de datos y una hora repetida. Abrir el mismo editor desde una ficha admitida y preservar la acción propia de Forms.
 
 ## Qué verificar al arrancar
 
-N7 y módulos de Forms, catálogos y atención. Verificar permisos efectivos y la semántica empresarial real de cada origen. Definir calendario de negocio con datos de referencia.
+Formularios, catálogos y atención. Verificar permisos efectivos y qué datos son de verdad de una empresa. Definir el calendario con datos de referencia.
 
 ## Decisiones tomadas
 
 Orígenes registrados, calendario, secuencia finita, seguimiento por objeto y variante de empresa con autoridad declarada.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-005, NOT-006, NOT-016, NOT-024, NOT-033, NOT-035, NOT-036, NOT-042, NOT-043, NOT-045, NOT-047.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-005, NOT-006, NOT-016, NOT-024, NOT-033, NOT-035, NOT-036, NOT-042, NOT-043, NOT-045, NOT-047.
 
 ## Fuera de esta etapa
 
@@ -210,7 +191,3 @@ Publicar y renombrar una opción sin duplicar. Probar Norte y Sur con una membre
 | Opción de catálogo cambia de nombre | Reprocesar la misma importación | La clave estable evita nueva ocurrencia |
 | Primer paso carece de evidencia de lectura | Evaluar condición de no leído | Rama desconocida explícita, sin concluir falta de lectura |
 | Fin de mes y feriado | Cambiar zona tras una ejecución y corregir el caso | Se conserva período confirmado y se cancelan pasos obsoletos |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

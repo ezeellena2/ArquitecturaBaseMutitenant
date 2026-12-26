@@ -62,10 +62,10 @@ Vacío quiere decir «no hay período abierto». Un trabajo que se guardó con u
 
 | Lo hace la vieja | Queda | Se arregla |
 |---|---|---|
-| Activa a alguien | sin período | la migración de N1 vuelve a repartir a los que falten. Recién ahí alguien lo lee |
+| Activa a alguien | sin período | la migración de la primera área que lo use (N1 o Soporte S1) repite el reparto. Recién ahí alguien lo lee |
 | Quita a alguien | con el período viejo | al volver a entrar, la nueva siempre pone otro |
 
-Por eso va un despliegue antes que N1. La restricción «activo o suspendido ⇔ tiene período» también entra con N1: puesta ahora, frenaría a la copia vieja. Volver atrás no pide nada: la columna se ignora.
+Por eso va un despliegue antes que quien lo use. La restricción «activo o suspendido ⇔ tiene período» entra con esa primera área: puesta ahora, frenaría a la copia vieja. El reparto es una sentencia que se puede repetir: no cambia a quien ya tiene. Volver atrás no pide nada: la columna se ignora.
 
 ## Pasos
 

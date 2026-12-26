@@ -1,17 +1,14 @@
 # N7 · WhatsApp y conversaciones (spec)
 
-_Consolidación · 2026-12-20 · Clave `n7-whatsapp`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** los trabajos 11 y 12, que tocan los mismos envíos, y [N2](../n02-escalamientos/plan.md) B. Las campañas, [N6](../n06-clientes/plan.md). Mandar de verdad, plantillas aprobadas por Meta. Medir el consumo hace falta para habilitar, no para programar.
 
 ## Qué leer
 
-1. [N6 · Clientes, consentimientos y campañas](../n06-clientes/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [modulos](../../../../rules/modulos.md), [permisos](../../../../rules/permisos.md), [telefonos](../../../../rules/telefonos.md), [cuotas](../../../../rules/cuotas.md), [datos-personales](../../../../rules/datos-personales.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppWaitingNoticeService.cs`, `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N7 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [modulos](../../../../rules/modulos.md), [permisos](../../../../rules/permisos.md), [telefonos](../../../../rules/telefonos.md), [cuotas](../../../../rules/cuotas.md), [datos-personales](../../../../rules/datos-personales.md).
+3. **Código:** `Application/Modules/WhatsApp/Services/WhatsAppWaitingNoticeService.cs`, `Application/Modules/WhatsApp/Services/WhatsAppBroadcastService.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,11 @@ Una campaña con WhatsApp abre el envío original y respeta el estado de ese nú
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-07B](#aceptación-de-contrato) · F1–F3.** 36–38. En el editor de aviso puntual ofrecer WhatsApp de la organización solo si es elegible. Mostrar plantilla e idioma, omisión por canal no disponible y resultado incierto. Abrir la conversación únicamente con autorización vigente. Separar el uso del canal para entregar del alta asistida de N9. [Criterio de Diseño](../../diseno/general.md#avisos-puntuales-internos).
+**Alcance visual del 20/12 · [AV-07B](#aceptación-de-contrato) · F1–F3.** 36–38. En el editor de aviso puntual ofrecer WhatsApp de la organización solo si es elegible. Mostrar plantilla e idioma, omisión por canal no disponible y resultado incierto. Abrir la conversación únicamente con autorización vigente. Separar el uso del canal para entregar del alta asistida de N9.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-WhatsApp`, `NA-Entrega`. `avisos` con `NA-Crear`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. El envío por WhatsApp sigue siendo distinto del ingreso conversacional.
+**Ajustes aprobados el 20/12/2026.** `variantes` con `NA-WhatsApp`, `NA-Entrega`. `avisos` con `NA-Crear`. El envío por WhatsApp sigue siendo distinto del ingreso conversacional.
 
-**Presentación de base.** [V3D](../../diseno/n7-n9.md) aprobada el 17/12/2026 para 36–38 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–3 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/recorridos/v3d-telefono.json). Usar `V3D-WhatsApp`, `V3D-Estado`, `V3D-Conversacion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/1ee966e13ddaeb6496f835d62274a78fc01f605d/docs/design/estudio/V3D-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n07-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n07-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 36–38 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-WhatsApp` / `M-NT-WhatsApp` · `NT-Canal-Estado` / `M-NT-Canal-Estado` · `NT-Conversacion` / `M-NT-Conversacion`.
+**Base aprobada el 17/12/2026:** `V3D-WhatsApp`, `V3D-Estado`, `V3D-Conversacion` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -49,11 +40,7 @@ Pares aprobados en orden de recorrido · `NT-WhatsApp` / `M-NT-WhatsApp` · `NT-
 | `NT-Canal-Estado` | `/automatizaciones/canales/whatsapp` | `F2` · `WhatsAppAvailabilityPage.tsx` |
 | `NT-Conversacion` | Dentro de la conversación autorizada de WhatsApp | `F3` · `NoticeConversation.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -75,8 +62,6 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `AutomationWhatsAppBindings` | `DefinitionRef:g, Revision:i, SenderRef:g, TemplateRef:g, Locale:k, BindingsRef:g` | Única por definición y versión. Sin secretos ni contenido de conversación |
@@ -95,15 +80,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Para una difusión o aviso de espera existente conservar el motor de WhatsApp y consultar su resultado. Migrar una política fija solo mediante corte por equipo, propósito y episodio, preservando lo ya enviado y la reversión. Sin nueva vía para acciones de E21. Registrar respuesta, derivación, toma, resolución y baja con identificador del proveedor y evento idempotente.
 
-### Orden de implementación
-
-El [plan de N7](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/WhatsApp/WhatsAppCustomer.cs` y termina la parte específica en `Infrastructure/Modules/WhatsApp/Persistence/WhatsAppEffectLinkConfiguration.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 NT-WhatsApp usa dos IDs separados para los dos recursos, con referencias ya validadas. org_automation_whatsapp_availability y dimensión WhatsApp en automation_deliveries. Para conversaciones se conservan los permisos, lector y exclusiones del propio módulo.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -121,19 +100,19 @@ Relacionar emisor y efecto con la difusión o mensaje original. El módulo comer
 
 Extender D6 al número propio autorizado. Correlacionar esperas y difusiones con E10, incluido «No avisar». Mantener separado el contacto de seguridad de Identidad. No crear una segunda agenda o ruta de proveedor.
 
-**Prueba y resultado exigido.** Sin plantilla, sin vínculo o sin módulo, explicar la omisión. Cancelar una espera al atender y reentregar la referencia antigua. Comparar ambos accesos a la difusión, una sola entrega. Un resultado incierto impide sustitución.
+Sin plantilla, sin vínculo o sin módulo, explicar la omisión. Cancelar una espera al atender y reentregar la referencia antigua. Comparar ambos accesos a la difusión, una sola entrega. Un resultado incierto impide sustitución.
 
 **Comprobación visual.** Retirar el número o la plantilla antes de la salida. Respetar «No avisar» en esperas de E10. Mostrar una sola entrega aun cuando exista evidencia en ambas vistas.
 
 ## Qué verificar al arrancar
 
-N6, módulo WhatsApp activo y configuración propia válida. Identificar todos los envíos existentes de E21, difusiones y espera por equipo antes de habilitar.
+WhatsApp prendido y configurado. Identificar todos los envíos que ya existen (E21, difusiones y espera por equipo) antes de habilitar. Antes de habilitar, comprobar la decisión 321 y reusar la recuperación de KAN-667 y la estimación por plantilla: cortar después de aceptar una plantilla Utility, conciliar y reintentar sin un segundo envío ni cargo.
 
 ## Decisiones tomadas
 
 Canal de organización certificado y conversaciones enlazadas desde reglas o campañas sin motor de envío paralelo.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-005, NOT-006, NOT-011, NOT-022, NOT-034, NOT-051.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-005, NOT-006, NOT-011, NOT-022, NOT-034, NOT-051.
 
 ## Fuera de esta etapa
 
@@ -149,7 +128,3 @@ Cerrar la ventana después de programar. Revocar plantilla en una WABA, quitar e
 | Número correcto al programar | Revocar plantilla antes de salir | Estado no elegible, ningún texto libre sustituto |
 | Baja durante transición de padrón | Repetir webhook y resincronizar | Una misma supresión efectiva y ningún envío provisional |
 | Mensaje con aceptación dudosa | Consultar conversación sin permiso | Ningún cambio de canal ni entrega de conversación |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
