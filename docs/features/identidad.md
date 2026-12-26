@@ -191,7 +191,7 @@ flowchart TD
 - `identity.LegalAcceptances` guarda documento, versión, instante, IP y user agent; la baja borra solo la IP y el user agent.
 - Toda identidad nace con su aceptación: registro personal, registro de empresa y aceptar una invitación sin cuenta. Una cuenta creada por el código de una invitación no la registra: acepta en la pantalla de términos.
 - `LegalAcceptanceMiddleware` responde 403 `Legal.AcceptanceRequired` en las rutas de `/api` con sesión hasta aceptar las versiones pendientes, salvo `GET /api/me`, `GET /api/legal/terms`, `GET /api/legal/privacy` y `POST /api/legal/accept`. Una publicación mientras se acepta da `Legal.Document.VersionChanged`.
-- **Si se publican términos nuevos con algo sin guardar,** la pantalla no se va (`auth/legalHold.ts` del front): aparece «Actualizamos los términos» encima, también al volver de «Tu sesión se cerró». «Aceptar términos» abre `/aceptar-terminos?resume=1` en otra pestaña; al aceptar la misma cuenta, los pedidos pendientes se repiten una única vez con su misma `Idempotency-Key`. «Salir sin guardar» descarta lo escrito y pasa a aceptar los términos como siempre.
+- **Si se publican términos nuevos con algo sin guardar o un cuadro abierto,** la pantalla no se va (`auth/legalHold.ts` del front): aparece «Actualizamos los términos» encima, también al volver de «Tu sesión se cerró». «Aceptar términos» abre `/aceptar-terminos?resume=1` en otra pestaña; al aceptar la misma cuenta, los pedidos pendientes se repiten una única vez con su misma `Idempotency-Key`. «Salir sin guardar» descarta lo escrito y pasa a aceptar los términos como siempre.
 
 ## Baja de la cuenta
 
