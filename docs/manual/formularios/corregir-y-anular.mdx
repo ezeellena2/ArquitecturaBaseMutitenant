@@ -57,8 +57,29 @@ Para anular: **Más acciones › Anular**, revisá «Queda en la planilla como a
       <img src="/manual/formularios/img/corregir-otra-persona.jpg" alt="Corregir VIS-000130 con el aviso Otra persona cambió esto mientras lo editabas, los botones Seguir editando y Ver lo nuevo, y el cliente y el motivo que ya se escribieron." />
     </Frame>
   </Accordion>
+  <Accordion title="Si otra persona la cambia mientras escribís el motivo para anularla">
+    El cuadro no se cierra ni borra lo que escribiste, aunque lo hayas abierto desde **Por aprobar**. Avisa «Otra persona cambió esta respuesta mientras escribías. Tu anulación no se guardó.»; copiá el motivo si lo necesitás y tocá **Cerrar**: ves cómo quedó la respuesta. Si lo que cambió es tu permiso, te lo dice con «Ya no tenés permiso para anular respuestas. Tu anulación no se guardó.».
+
+    <Frame caption="El motivo sigue a la vista para copiarlo. Al cerrar, se abre la versión actual.">
+      <img src="/manual/formularios/img/anular-respuesta-cambio.jpg" alt="Cuadro ¿Anular VIS-000130? con el motivo escrito, el aviso Otra persona cambió esta respuesta mientras escribías. Tu anulación no se guardó. y el botón Cerrar." />
+    </Frame>
+  </Accordion>
+  <Accordion title="Si te sacan el permiso de ver respuestas mientras corregís o anulás">
+    La respuesta se retira de la pantalla y ves **No tenés permiso** junto con el aviso «Ya no tenés permiso para ver esta respuesta. La corrección no se guardó.» o, si la estabas anulando, «Ya no tenés permiso para anular respuestas. Tu anulación no se guardó.».
+
+    <Frame caption="Al perder el permiso de lectura, la pantalla avisa además que la corrección no se guardó.">
+      <img src="/manual/formularios/img/corregir-sin-permiso-ver.jpg" alt="Pantalla No tenés permiso con el aviso Ya no tenés permiso para ver esta respuesta. La corrección no se guardó." />
+    </Frame>
+  </Accordion>
+  <Accordion title="Si tocás Corregir sobre una respuesta recién cambiada">
+    Si otra persona corrigió la respuesta hace segundos (también cuando la mirabas desde **Por aprobar**), al tocar **Corregir** la app abre la versión actual con los datos de ahora y te avisa «Otra persona corrigió esta respuesta hace instantes. Estás viendo los datos actuales.». Si en cambio ya no se puede corregir, actualiza el estado y muestra «Esta respuesta ya no se puede corregir.».
+
+    <Frame caption="Al tocar Corregir sobre una versión recién reemplazada, se abre la actual con sus datos nuevos.">
+      <img src="/manual/formularios/img/corregir-version-actual.jpg" alt="Panel de la respuesta VIS-000130 con los datos actuales y el aviso Otra persona corrigió esta respuesta hace instantes. Estás viendo los datos actuales." />
+    </Frame>
+  </Accordion>
   <Accordion title="Si se corta la conexión al guardar">
-    Lo que escribiste sigue ahí. Tocá otra vez **Guardar corrección**: si la primera vez se había guardado, no se repite y ves «Se corrigió N».
+    Lo que escribiste sigue ahí. Tocá otra vez **Guardar corrección** o **Anular respuesta**: si la primera vez se había guardado, no se repite y ves «Se corrigió N» o «Se anuló N».
   </Accordion>
   <Accordion title="El PDF y la aprobación anteriores se conservan">
     En **Actividad** quedan la aprobación y el PDF de la versión anterior. El PDF nuevo sale al aprobar otra vez, si la regla lo pide.
@@ -74,6 +95,9 @@ Para anular: **Más acciones › Anular**, revisá «Queda en la planilla como a
 |---|---|
 | «Otra persona cambió esto mientras lo editabas.» | Elegí **Ver lo nuevo** o **Seguir editando**. Nada se pierde hasta que confirmes **Descartar**. |
 | «Ya no tenés permiso para corregir respuestas. La corrección no se guardó.» | Te sacaron el permiso mientras corregías. Copiá lo que necesites, porque se pierde al salir, y pedíselo a quien administra los roles. |
+| «Ya no tenés permiso para ver esta respuesta. La corrección no se guardó.» | Te sacaron el permiso para ver respuestas mientras corregías. La pantalla se cierra por seguridad y te avisa que tu corrección no se guardó. |
+| «Otra persona cambió esta respuesta mientras escribías. Tu anulación no se guardó.» | Copiá el motivo si lo necesitás, tocá **Cerrar** y mirá cómo quedó. Si todavía hay que anularla, abrí **Anular** otra vez. |
+| «Ya no tenés permiso para anular respuestas. Tu anulación no se guardó.» | Te sacaron el permiso mientras escribías el motivo. Pedíselo a quien administra los roles. |
 | «Esta respuesta ya no se puede corregir.» | Cambió su estado (la aprobaron, la anularon o alguien la corrigió): volvé a abrirla, o tocá **Ver la actual** si aparece. |
 | «Algunas opciones de esta respuesta cambiaron. Revisá las preguntas antes de guardar.» | Elegí de nuevo las opciones marcadas. |
 
@@ -86,6 +110,12 @@ Abrí la misma respuesta en dos pestañas y tocá **Corregir** en las dos. Guard
 Corregí una respuesta por aprobar y, antes de guardar, aprobala desde otra sesión. Al guardar tiene que aparecer el mismo aviso, y la aprobación sigue en pie.
 
 Empezá una corrección y, desde otra sesión, sacale a esa persona **Corregir y anular respuestas**. Al guardar tiene que leer que ya no tiene permiso y que la corrección no se guardó, con lo escrito todavía a la vista.
+
+Repetilo sacándole **Ver respuestas** mientras está corrigiendo: al recargar o actualizar los permisos en segundo plano, además de **No tenés permiso**, tiene que ver el aviso de que la corrección no se guardó.
+
+Abrí la misma respuesta en **Por aprobar** en una sesión y corregila desde otra. En la primera sesión, tocá **Corregir** sin recargar: debe abrir la respuesta actualizada con los datos nuevos y el aviso de que otra persona la corrigió hace instantes, sin mostrar los datos viejos.
+
+Abrí **Anular** en una respuesta por aprobar, desde **Por aprobar** y desde **Todas**, y escribí el motivo sin mandarlo. Desde otra sesión, corregila: el cuadro sigue abierto con el motivo, avisa que la anulación no se guardó y ofrece solo **Cerrar**, que abre la versión nueva. Repetilo aprobándola desde la otra sesión y tocando **Anular respuesta**: el motivo tampoco se pierde. Repetilo sacándole el permiso a esa persona: tiene que decir que es por el permiso y no que otra persona la cambió.
 
 ## Seguí con
 
