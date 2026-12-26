@@ -6,7 +6,7 @@ El pedido es el mismo desde donde se mire. La pantalla, el Asistente, WhatsApp y
 
 ## Lo que se declara
 
-Todo vive en las carpetas de Soporte. No se edita ningún archivo del Asistente, de WhatsApp ni de MCP.
+Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edita ningún archivo del Asistente, de WhatsApp ni de MCP. Cada una dice por dónde sale, qué rutas copia, en qué pantalla se ve y un ejemplo escrito como lo diría una persona.
 
 | Clave | Qué da | Permiso | Sale por |
 |---|---|---|---|
@@ -15,10 +15,22 @@ Todo vive en las carpetas de Soporte. No se edita ningún archivo del Asistente,
 | `org_helpdesk_requests@1` | los de toda la organización, con quién los pidió. Sin el detalle | `helpdesk.readall` | todos |
 | `org_helpdesk_limits@1` | los topes vigentes | `helpdesk.request` | todos |
 | `platform_helpdesk_requests@1` | lo que le mandaron a la plataforma, por organización. Sin el detalle | `platform.helpdesk.read` | el Asistente de Plataforma |
+| `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | igual |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen y fecha de alta | `helpdesk.readall` | todos |
 | `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp [decisión 2]; MCP guarda directo [decisión 3] |
 
-Pantallas: `business.helpdesk`, `business.helpdesk.detail`, `business.helpdesk.new` y `platform.helpdesk`. Un artículo de ayuda por cada una.
+**Pantallas:** `business.helpdesk`, `.new` y `.detail`; `platform.helpdesk`, `.detail` y `.settings`. El ícono sabe dónde está la persona por la dirección. En el detalle relee el pedido con `my_helpdesk_request@1` y, en Plataforma, con la fila de la bandeja. Cuatro artículos de ayuda, en es y en: ver los pedidos, pedir, la bandeja y los topes.
+
+### Cuándo anda cada canal
+
+La pantalla no espera nada de esto. Cada canal entra con su parte de la Base de IA.
+
+| Canal | Entra con | Mientras tanto |
+|---|---|---|
+| Consultar desde el Asistente, el ícono y MCP | E1a. El control de que no falte ninguno, E1b | se mira en la pantalla |
+| Consultar por WhatsApp | E2, sin tocar Soporte | contesta el asistente de Internos, como hoy |
+| Mandar el pedido con un botón, en la app y por WhatsApp, y por MCP | E3 y, en el chat, la acción probada con la IA de verdad (unos USD 3, con permiso) | ayuda igual y deja el enlace a «Nuevo pedido» |
+| Cambiar los topes desde el chat del operador | E4 | en su pantalla |
 
 ## Matriz por operación
 

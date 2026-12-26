@@ -22,7 +22,7 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 - `GET requests` suma `unseen` y marca cada fila con novedades.
 - **Solo se publica lo que Soporte marca con `#cliente`** al empezar un comentario. El resto es interno y no llega a ningún lado.
 - **Datos:** `tenant.HelpdeskMessages`, `tenant.HelpdeskFacts` (respuesta, resolución o reapertura, con id propio, episodio y fecha), la revisión vista en cada participante, y el episodio, el plazo y el corte de lectura en el pedido. `HelpdeskSettings` suma los días para contestar «¿Se arregló?», 7 de entrada.
-- **La campana, con lo de hoy.** `HelpdeskNotificationSource` devuelve un aviso por pedido y episodio con algo sin ver. Su id es el del último hecho, así que una respuesta nueva vuelve a sonar y las dos del mismo rato suenan una vez. Al ver el pedido desaparece. Cuando exista la bandeja de N1, la alimentan los mismos `HelpdeskFacts`.
+- **Las novedades.** Con el historial de avisos ya en `main` ([N1](../notificaciones/etapas/n01-bandeja/spec.md)), quien guarda el hecho llama en la misma transacción a `INoticeHistoryWriter`, una vez por participante y con el id del hecho. Soporte implementa `INoticeHistorySource`: qué puede ver todavía esa persona, el enlace y el texto, sin el asunto de un privado. **Sin N1,** `HelpdeskNotificationSource` arma en la campana de hoy un aviso por pedido y episodio con algo sin ver. Se hace una de las dos, no las dos.
 
 ### Avisos por WhatsApp · S2b
 
@@ -103,7 +103,7 @@ El plazo de «¿Se arregló?» dice si se puede contestar, no hasta cuándo se r
 
 ### H3 · Período de membresía · S1–S7
 
-El período lo da Notificaciones. Soporte lo resuelve en el servidor y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que hoy se conserva al volver (`Member.Activate`), ni se lo pide al front. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto.
+El período es `Member.PeriodId`, de [N0](../notificaciones/etapas/n00-cimientos/spec.md). Soporte lo lee en el servidor con `IMemberReader.FindByUserIdAsync` y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que se conserva al volver (`Member.Activate`), ni se lo pide al front. Es un valor sin clave foránea, porque la fila del miembro es central. Vacío quiere decir que no hay período abierto: no se hace nada. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto.
 
 **Prueba.** Quitar e invitar de nuevo a la misma cuenta con una propuesta, una subida y un aviso a medio camino. Ninguno revive. Con suspensión y vuelta, siguen.
 

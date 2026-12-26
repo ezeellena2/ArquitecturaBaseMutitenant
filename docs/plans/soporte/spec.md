@@ -15,7 +15,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 
 1. **Decisiones:** [304 y 305](../formularios/hoja-de-ruta.md#5-decisiones-de-producto), [D1 a D5](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5), [0068](../../decisions/0068-acciones-del-asistente.md), [0074](../../decisions/0074-ia-integral-reportes-y-mcp.md), [0080](../../decisions/0080-turno-por-organizacion-en-las-colas.md), [0081](../../decisions/0081-almacenamiento-hibrido.md), [0083](../../decisions/0083-transporte-rabbitmq.md) y [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md).
 2. **Reglas:** [módulos](../../rules/modulos.md) y su [habilitación](../../rules/modulos-habilitados.md), [permisos](../../rules/permisos.md), [multitenancy](../../rules/multitenancy.md), [guardado](../../rules/guardado.md), [idempotencia](../../rules/idempotencia.md), [archivos](../../rules/archivos.md), [trabajos de fondo](../../rules/trabajos-de-fondo.md), [datos personales](../../rules/datos-personales.md) y [paginado](../../rules/paginado-y-busqueda.md).
-3. **Fichas:** [avisos para un área nueva](../../features/notificaciones-integracion.md), [MCP](../../features/mcp.md), [reportes](../../features/reportes.md) y [WhatsApp de Plataforma](../../features/whatsapp-atencion.md). Cómo declara un área lo suyo para la IA lo define la Base común de IA.
+3. **Fichas:** [avisos para un área nueva](../../features/notificaciones-integracion.md), [MCP](../../features/mcp.md), [reportes](../../features/reportes.md) y [WhatsApp de Plataforma](../../features/whatsapp-atencion.md). El período de membresía es [N0 de Notificaciones](../notificaciones/etapas/n00-cimientos/spec.md). Cómo declara un área lo suyo para la IA lo define la Base común de IA (`ia-base-comun`, parte de declaración).
 4. **Código para copiar:** `BusinessFormEntryController` (alta con fotos que no se duplica), `FormsFileUseContributor`, `FormsQueuedMessageContributor`, `PlatformRecoveriesController`, `PlatformFormSettingsController`, `WhatsAppWebhookController`, `FormReadSource` y `FormCatalogDatasetSource`.
 5. **Referencia de producto:** ArquitecturaBase ya tiene las siete fases. Qué hace cada una está en el [traspaso](traspaso.md) y qué no copiar, en la [revisión](revision.md). De ahí no se toma código.
 
@@ -39,14 +39,16 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 
 | Entrega | Qué puede hacer la gente | Decía | Espera | Con qué arranca, sin rehacer después |
 |---|---|---|---|---|
-| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | N12, etapa 10, Módulos y Jira | El **período de membresía** de Notificaciones. Los canales, la Base de IA. El menú, Carpetas en `main` | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
-| **S2 · Conversar** | Leer lo que contesta Soporte, responder, decir si se arregló y borrar lo cerrado, con aviso en la campana | N1, N8, N11 y N12 | S1 | La campana de hoy arma los avisos al leer. Cada respuesta, resolución y reapertura se guarda con id, episodio y fecha: la bandeja de N1 toma esos mismos hechos |
+| **S1 · Pedir y ver** | Mandar un pedido con capturas, ver los suyos y en qué están, y reportar una falla desde el aviso. Plataforma los ve | N12, etapa 10, Módulos y Jira | **La pantalla:** el período de membresía (N0, chica y sin esperas) y Carpetas. **Los canales:** la parte de la Base de IA que trae cada uno | Jira simulado con el adaptador de verdad. El módulo se prende a mano, como hoy |
+| **S2 · Conversar** | Leer lo que contesta Soporte, responder, decir si se arregló y borrar lo cerrado, con aviso en la campana | N1, N8, N11 y N12 | S1 | Cada respuesta, resolución y reapertura se guarda con id, episodio y fecha. Si N1 ya está, van a su historial; si no, la campana de hoy las arma al leer |
 | **S4 · Parecidos** | Encontrar un pedido igual y sumarse | S3, N8 y N11 | S2, porque sumarse deja un mensaje | Búsqueda en PostgreSQL y D1. Nada de terceros |
 | **S2b · Avisos por WhatsApp** | Enterarse sin abrir la app y elegir de qué | N8, N11 y Meta | S2. **Meta, solo para avisar pasadas las 24 horas** | Un interruptor propio detrás de un puerto del núcleo, que después implementan N8 y N11 |
 | **S6 · Fallas automáticas** | Ver las fallas de su organización que el sistema reporta solo | S5 y el Centro | S2 | La captura y sus topes son del módulo |
 | **S7 · Por el WhatsApp de la plataforma** | Pedir ayuda sin poder entrar a la app | S6 y el asistente de ese número | S1 y ser el único que toca la entrada de WhatsApp | Guiado con botones. Ese número hoy es un menú sin IA, y así alcanza |
 | **S3 · Video** | Grabar la pantalla o mandar un video, con permiso explícito | Azure | S2. **Azure, solo para subir directo en producción** | La subida por partes pasa por nuestra Api. Después cambia el destino y no la pantalla |
 | **S5 · Clasificación** | Nada nuevo a la vista: el pedido le llega ordenado al equipo | S4 | S1 y permiso para gastar en probarla | Un puerto como `IStructuredDocumentReader`, con su versión apagada. Sin IA, el pedido sale igual |
+
+**S1 sale en dos partes.** Primero la pantalla, completa y usable. Los canales entran detrás, cada uno con su parte de la Base de IA, sin volver a tocar lo hecho ([cuándo anda cada uno](spec-parte-matriz-y-auditoria.md#cuándo-anda-cada-canal)). S1 se da por terminada con las dos.
 
 **Orden:** S1 → S2 → S4 y S2b a la par → S6 y S7 a la par → S3 → S5. S2b y S7 tocan el WhatsApp de la plataforma: van en el mismo chat, una detrás de la otra.
 
@@ -157,7 +159,7 @@ S1 completa. Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md
 - **Colas.** Una propia, `helpdesk`, porque espera a un proveedor. `helpdesk.deliver-requests` y `helpdesk.refresh-requests` van por turno de cada organización. `helpdesk.publish-request` copia a la bandeja y va en `work`. Al arrancar se retoma lo pendiente, sin recorridos. Las tres entran a `scripts/despliegue/recuperar-colas.sql` en la misma entrega.
 - **Datos personales.** El texto es de la organización y se borra a los días que fija el tope, contados desde que se cerró. Al darse de baja la cuenta se quita el autor y queda el pedido. La bandeja borra su fila con el pedido. **Lo que ya fue a Jira queda en Jira:** lo dice la pantalla y lo suma el [procedimiento de baja](../../operations/runbook.md).
 - **Limpieza.** `helpdesk.retention`, diaria. La central dice qué organizaciones tienen algo vencido y entra solo a esas.
-- **Dos versiones.** Todo es nuevo y el módulo nace apagado: se prende cuando ya no quedan copias viejas. `Helpdesk` va al final de `LiveNoticeKind` y se emite un despliegue después de saber leerlo.
+- **Dos versiones.** Todo es nuevo y el módulo nace apagado: se prende cuando ya no quedan copias viejas. El período entra un despliegue antes. Si N1 no lo hizo, la migración de S1 repite el reparto y agrega la restricción de N0. `Helpdesk` va al final de `LiveNoticeKind` y se emite un despliegue después de saber leerlo.
 - **Volumen.** Unos pocos pedidos por persona y miles por organización grande. Lista y totales salen de una sola consulta con índice. Una organización que manda mil no frena a otra: el turno la hace esperar a ella. En reposo no hay ninguna consulta periódica.
 
 ## Pasos ✓
@@ -270,7 +272,7 @@ El detalle, con archivos, modelo y prueba, está en el [plan](plan.md).
 | Acción | Se confirma | Entrega |
 |---|---|---|
 | `helpdesk.create@1` · Enviar un pedido a soporte | botón. Sube a pantalla si es privado o el detalle no entra en la tarjeta | S1 |
-| `helpdesk.settings.edit@1` · Cambiar un tope | pantalla, con segundo factor | S1, cuando Plataforma tenga cambios preparados |
+| `helpdesk.settings.edit@1` · Cambiar un tope | pantalla, con segundo factor | S1, con los cambios preparados de Plataforma (E4 de la Base de IA) |
 | `helpdesk.reply@1`, `helpdesk.confirm@1` · Responder y decir si se arregló | botón | S2 |
 | `helpdesk.remove@1` · Eliminar un pedido cerrado | pantalla, porque borra | S2 |
 | `helpdesk.join@1` · Sumarse a un pedido | botón | S4 |
@@ -281,8 +283,8 @@ Lecturas, reporte, exclusiones y sus pruebas: [matriz](spec-parte-matriz-y-audit
 
 | Qué | Qué asume esta spec |
 |---|---|
-| Período de membresía | Un identificador opaco del período activo, que cambia al volver a entrar, se conserva al suspender y ya existe para los miembros de hoy |
-| Base común de IA | `Exposure`, `ConfirmIn`, el escritor del área en Application y los textos en el módulo |
+| Período de membresía (N0) | `Member.PeriodId`, que se lee con `IMemberReader.FindByUserIdAsync` y nunca sale por la Api. Cambia al volver a entrar, sigue al suspender y ya lo tienen los miembros de hoy |
+| Base común de IA | Antes de consultar, E1a: `Exposure`, `Routes`, `Screen` y los textos en el módulo. Antes del botón, E3: `ConfirmIn` e `IAssistantActionWriter` |
 | Carpetas | El menú y el marco ya integrados. Soporte suma un lugar al pie, sobre Administración |
 | Nombre del módulo | Si Módulos ya entró, `helpdesk` trae su nombre y su descripción para la oferta |
 | Jira | Que SOP acepte Error y Tarea, la firma de sus señales y el filtro por etiqueta. Antes de usarlo en serio, no antes de programar |
@@ -309,4 +311,4 @@ Cada entrega cierra con sus casos, sus preguntas por canal y su documentación: 
 
 ## Requisitos previos
 
-El período de membresía, la Base común de IA y Carpetas en `main`, y los dos tableros nuevos aprobados. No espera la etapa 10, Módulos, N0 a N12, Jira ni Meta.
+Para la pantalla: el período de membresía (N0) y Carpetas en `main`, y `Plat-SO-Pedidos` aprobado. Para los canales: la Base común de IA y `SO-Ayuda` aprobado. No espera la etapa 10, Módulos, N1 a N12, Jira ni Meta.
