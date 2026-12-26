@@ -32,10 +32,13 @@ public static class TenantErrors
     public static readonly Error NameRequired = Error.Validation(NameRequiredCode, "An organization name is required.");
     public static readonly Error NameTooLong = Error.Validation(NameTooLongCode, "The organization name is too long.");
 
-    /// <summary>Sus datos se están moviendo (ADR 0081). Llega antes de ejecutar: el pedido no hizo nada.</summary>
+    /// <summary>
+    /// Sus datos se están moviendo (ADR 0081). Llega antes de ejecutar: este pedido no hizo nada. Su texto no lo dice, porque uno anterior
+    /// pudo guardarse y perder la respuesta, y la persona lo cargaría otra vez.
+    /// </summary>
     public static readonly Error Maintenance = Error.ServiceUnavailable(MaintenanceCode, "The organization is under maintenance.");
 
-    /// <summary>La sesión entró antes del último mantenimiento: lo que leyó es de antes y tiene que volver a entrar. El pedido no hizo nada.</summary>
+    /// <summary>La sesión entró antes del último mantenimiento: lo que leyó es de antes y tiene que volver a entrar. Este pedido no hizo nada.</summary>
     public static readonly Error ReloadRequired = Error.ServiceUnavailable(ReloadRequiredCode,
         "The organization was under maintenance after this session started.");
 

@@ -111,8 +111,8 @@
   <data name="Tenancy.Tenant.PendingApproval" xml:space="preserve"><value>La organización espera aprobación.</value></data>
   <data name="Tenancy.Tenant.Provisioning" xml:space="preserve"><value>La organización se está preparando.</value></data>
   <data name="Tenancy.Tenant.Closed" xml:space="preserve"><value>La organización está cerrada.</value></data>
-  <data name="Tenancy.Tenant.Maintenance" xml:space="preserve"><value>La organización está en mantenimiento. No se hizo ningún cambio. Probá de nuevo en unos minutos.</value></data>
-  <data name="Tenancy.Tenant.ReloadRequired" xml:space="preserve"><value>Hubo un mantenimiento en la organización. No se hizo ningún cambio. Volvé a entrar para seguir.</value></data>
+  <data name="Tenancy.Tenant.Maintenance" xml:space="preserve"><value>La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.</value></data>
+  <data name="Tenancy.Tenant.ReloadRequired" xml:space="preserve"><value>Hubo un mantenimiento en la organización. Volvé a entrar para seguir.</value></data>
   <data name="Tenancy.Tenant.DataUnavailable" xml:space="preserve"><value>No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.</value></data>
   <data name="Tenancy.TenantSlug.Invalid" xml:space="preserve"><value>Usá letras minúsculas, números y guiones; la dirección no puede tener dos caracteres.</value></data>
   <data name="Tenancy.TenantSlug.Reserved" xml:space="preserve"><value>Esta dirección está reservada.</value></data>

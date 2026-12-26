@@ -325,7 +325,7 @@ Los textos en es y en están en `IntegrationsTexts.resx`, y los de `Tenancy`, qu
 | `Integrations.Credential.Invalid` (401) | `POST /mcp` sin una credencial válida, vigente y de una organización activa | «La credencial de integración no es válida.» |
 | `Integrations.ModuleDisabled` (409) | el módulo está apagado en la organización | «El módulo Integraciones está apagado para esta organización.» |
 | error MCP `InvalidParams` (`McpToolEndpoint`) | la herramienta pedida no está disponible para esta credencial | «La herramienta no está disponible.» |
-| `Tenancy.Tenant.Maintenance` (en el resultado) | la organización está en mantenimiento | «La organización está en mantenimiento. No se hizo ningún cambio. Probá de nuevo en unos minutos.» |
+| `Tenancy.Tenant.Maintenance` (en el resultado) | la organización está en mantenimiento | «La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.» |
 | `Tenancy.Tenant.DataUnavailable` (en el resultado) | la base con los datos de la organización no responde | «No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.» |
 
 ## Primer despliegue
