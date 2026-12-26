@@ -5814,9 +5814,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("RetainUntilUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("RetryAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
                     b.HasKey("Id");
 
                     b.HasIndex("BusinessTenantId");

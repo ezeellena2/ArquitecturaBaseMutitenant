@@ -6,8 +6,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Los avisos con fecha de los trabajos 2, 4 y 10 entran a la cola común, y el borrado de archivos liberados del 19, a la de archivos. El de
-    /// las bajas va siempre sin organización. Conserva la firma, los permisos y los demás contratos para las dos versiones. Volver atrás no espera a que
-    /// se consuman: lo pendiente está en sus tablas, y la versión anterior lo recorre por reloj.
+    /// las bajas va siempre sin organización. Entra antes que el código que los manda, y conserva la firma, los permisos y los demás contratos para
+    /// las dos versiones. Volver atrás no espera a que se consuman: lo pendiente está en sus tablas, y la versión anterior lo recorre por reloj.
     /// </summary>
     public partial class ScheduledNoticeRoutes : Migration
     {
