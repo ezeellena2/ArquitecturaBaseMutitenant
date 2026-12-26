@@ -30,8 +30,10 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         if (input.Binding.UserId is { } userId)
         {
             (platformQuota, ownQuota) = await QuotasAsync(day, userId, own, ct);
-            if (!(own ? ownQuota!.CanReserve(input.DailyLimit) : platformQuota!.CanReserve(input.DailyLimit)))
-                return DailyReached(input.DailyLimit, nowUtc, day);
+            var others = await repository.ListOtherQuotaDaysAsync(userId, day.OrganizationId, Funding(own), day.Day, nowUtc, ct);
+            var tally = days.Tally(day, [.. others, RowOf(platformQuota, ownQuota)], input.DailyLimit, nowUtc);
+            if (!AssistantDailyQuotaRule.CanReserve(tally.ReservedQueries, tally.ConsumedQueries, input.DailyLimit))
+                return DailyReached(input.DailyLimit, nowUtc, tally);
         }
         var reserved = (input.Binding.IsChannel && !input.OffersAuthoring || input.SingleCall)
             ? AssistantCostPolicy.ReserveCall(input.Price, false, input.OffersAuthoring)
@@ -51,11 +53,13 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         if (ownQuota is not null)
         {
             ownQuota.Reserve();
+            ownQuota.KeepUntil(day.ResetAtUtc);
             repository.Add(ownQuota);
         }
         if (platformQuota is not null)
         {
             platformQuota.Reserve();
+            platformQuota.KeepUntil(day.ResetAtUtc);
             repository.Add(platformQuota);
         }
         var operation = AssistantFinancialOperation.Create(input.OperationId, input.Binding,
@@ -78,9 +82,10 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         var day = DayOf(input, nowUtc);
         if (input.Binding.UserId is { } userId)
         {
-            var usage = await reader.FindDailyQuotaAsync(userId, day.OrganizationId, input.Mode, day.Day, ct);
-            if (!AssistantDailyQuotaRule.CanReserve(usage.ReservedQueries, usage.ConsumedQueries, input.DailyLimit))
-                return DailyReached(input.DailyLimit, nowUtc, day);
+            var tally = days.Tally(day, await reader.ListDailyQuotaAsync(userId, day.OrganizationId, input.Mode, day.Day, nowUtc, ct),
+                input.DailyLimit, nowUtc);
+            if (!AssistantDailyQuotaRule.CanReserve(tally.ReservedQueries, tally.ConsumedQueries, input.DailyLimit))
+                return DailyReached(input.DailyLimit, nowUtc, tally);
         }
         var budget = HasMonthlyBudget(input.Binding.Access) ? input.ConfigurationBudget : null;
         if (!AssistantContractPolicy.IsValidBudget(budget)) return Result.Success();
@@ -133,8 +138,12 @@ internal sealed class AssistantLimitGuard(IAssistantFinanceRepository repository
         : (await repository.GetPlatformQuotaAsync(userId, day.OrganizationId, day.Day, ct)
             ?? AssistantPlatformKeyDailyQuota.Create(userId, day.OrganizationId, day.Day), null);
 
-    private static Error DailyReached(int limit, DateTime nowUtc, AssistantQuotaDay day) =>
-        AssistantErrors.LimitDailyReached(AssistantCostPolicy.RetrySeconds(nowUtc, day.ResetAtUtc), limit, day.ResetAtUtc);
+    private static AssistantDailyQuotaUsageRow RowOf(AssistantPlatformKeyDailyQuota? platform, AssistantOwnKeyDailyQuota? own) => own is null
+        ? new(platform!.DayUtc, platform.ConsumedQueries, platform.ReservedQueries, platform.ExpiresAtUtc)
+        : new(own.DayUtc, own.ConsumedQueries, own.ReservedQueries, own.ExpiresAtUtc);
+
+    private static Error DailyReached(int limit, DateTime nowUtc, AssistantQuotaTally tally) =>
+        AssistantErrors.LimitDailyReached(AssistantCostPolicy.RetrySeconds(nowUtc, tally.ResetAtUtc), limit, tally.ResetAtUtc);
 
     private static bool HasMonthlyBudget(Access access) => access is Access.Business or Access.Consumer;
 

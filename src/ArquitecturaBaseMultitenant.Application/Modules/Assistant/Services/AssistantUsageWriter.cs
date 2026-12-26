@@ -35,16 +35,28 @@ internal sealed class AssistantUsageWriter(IAssistantFinanceRepository repositor
 
     private async Task<(int Consumed, int Reserved)> ReadDailyQuotaAsync(Guid owner, AssistantFinancialOperation operation, CancellationToken ct)
     {
+        var organizationId = AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId);
+        int consumed, reserved;
+        DateTime? expiresAtUtc;
         if (operation.Funding == AssistantKeyFunding.PlatformKey)
         {
-            var quota = await repository.GetPlatformQuotaAsync(owner, AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
+            var quota = await repository.GetPlatformQuotaAsync(owner, organizationId, operation.DayUtc, ct)
                 ?? throw new InvalidOperationException("The admitted daily quota is missing.");
-            return (quota.ConsumedQueries, quota.ReservedQueries);
+            (consumed, reserved, expiresAtUtc) = (quota.ConsumedQueries, quota.ReservedQueries, quota.ExpiresAtUtc);
+        }
+        else
+        {
+            var own = await repository.GetOwnQuotaAsync(owner, operation.DayUtc, ct)
+                ?? throw new InvalidOperationException("The admitted daily quota is missing.");
+            (consumed, reserved, expiresAtUtc) = (own.ConsumedQueries, own.ReservedQueries, own.ExpiresAtUtc);
         }
 
-        var own = await repository.GetOwnQuotaAsync(owner, operation.DayUtc, ct)
-            ?? throw new InvalidOperationException("The admitted daily quota is missing.");
-        return (own.ConsumedQueries, own.ReservedQueries);
+        // Un turno que cruzó la medianoche informa su propio día: lo que ya se usó del siguiente no es de otra zona.
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (expiresAtUtc is null || expiresAtUtc <= nowUtc) return (consumed, reserved);
+        var others = (await repository.ListOtherQuotaDaysAsync(owner, organizationId, operation.Funding, operation.DayUtc, nowUtc, ct))
+            .Where(row => row.ExpiresAtUtc > nowUtc).ToArray();
+        return (consumed + others.Sum(row => row.ConsumedQueries), reserved + others.Sum(row => row.ReservedQueries));
     }
 
     /// <summary>Completa la reserva mensual de un turno ordinario ya invocado, dentro de la UOW que sella el pase de motor.</summary>

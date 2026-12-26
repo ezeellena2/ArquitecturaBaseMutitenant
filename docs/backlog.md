@@ -147,7 +147,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 | Al apagar el servicio, el turno del Asistente que quedó a medias lo dice en el chat (`Assistant.Turn.Interrupted`) y lo que no empezó vuelve a pendiente (KAN-120, [ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §8) | B6 de la E10 |
 | Con dos versiones a la vez, una salida de WhatsApp que esta versión no entiende vuelve a pendiente para otra copia, hasta 10 minutos ([ADR 0060](decisions/0060-dos-versiones-conviven.md)) | B6 de la E10 |
 | **Archivos en producción:** el almacén en la nube y el antivirus. Hoy solo Formularios se frena si no hay almacén; WhatsApp no lo mira, y el disco local queda registrado en todo entorno (`LocalFileStorageStatus.cs`). Borrar por el ETag del listado va en ese mismo adaptador | B3 de la E10 |
-| Lo que falta de KAN-462, y borrar `ExclusiveCycle` (KAN-418), el canal de Plataforma en `SharedCache` (KAN-425) y el filtro «solo equipos con espera» (KAN-419) | El primer despliegue y la B6 de la E10 |
+| Lo que falta de KAN-462, el canal de Plataforma en `SharedCache` (KAN-425) y el filtro «solo equipos con espera» (KAN-419) | El primer despliegue y la B6 de la E10 |
 | Los adjuntos del Asistente en la pieza común de archivos: se van `AssistantFileCleanup`, su limpieza y `AssistantFileResults` ([ADR 0075](decisions/0075-archivos-en-el-nucleo.md)) | Una tarea propia |
 | Conectar el Asistente a otros sistemas (KAN-476) y a bases externas (KAN-477) | [ADR 0079](decisions/0079-conexiones-mcp-salientes-del-asistente.md) y [túnel](plans/integraciones/bases-externas-por-tunel/plan.md) |
 | Conservar la prueba del envío tras un corte (KAN-667) al sumar el envío por plantilla | [Decisión 321](plans/traspasos/22/spec.md#secuencia-de-implementación) |
