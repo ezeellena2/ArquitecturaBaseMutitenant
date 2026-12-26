@@ -19,7 +19,7 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|---|---|
 | Ver qué marca hay (`GET /brand`) | `settings.read` | 1 | `org_brand@1`, 1 | 1 | no (a) | no (b) | `org_brand_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
-| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `OrganizationBrandReadSourceTests` · B4. Con la foto, además `BrandPreviewTests` · B6 |
+| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
 | Cambiar colores o letra (`PUT /brand`) | `settings.manage` | 1 | `brand.edit@1`: con botón, 1; abre la pantalla, 3 | con botón, 1; el enlace, 3 | no (a) | no (b) | `brand_edit_v1`, guarda directo con versión, 1 | `BrandActionSourceTests` · B3 y B5 |
 | Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | `brand.restore@1`: igual | igual | no (a) | no (b) | `brand_restore_v1`, 1 | `BrandActionSourceTests` · B5 |
 | Saber cómo se hace o por qué cambió un color | cualquier miembro | la (i) y el aviso, 1 | ayuda `business.brand`, 1 | 1 | no (a) | no (b) | `org_help_v1`, 1 | `HelpArticleCatalogTests` · B4 |
@@ -61,10 +61,11 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 
 ### La vista previa por WhatsApp y MCP
 
-**Lo decide Ezequiel.** La lámina 7 la dibuja como una foto y la Base común la deja afuera. El plan está escrito con lo recomendado.
+**Decidido por Ezequiel el 26/12/2026: por escrito y con el enlace.** La foto que dibuja la lámina 7 no va.
 
-- **Recomendado: por escrito.** Llega «Color principal: #00695E → #1D5FBF», qué se corrigió, el botón y el enlace que la abre en la app, donde se ve como va a quedar de verdad. Por MCP, lo mismo en datos. No le pide nada de más a la Base común.
-- **La otra: una foto.** La arma el servidor con esa marca, el nombre de la organización y personas inventadas. Lleva una sola letra: si el cambio es de letra, dice «La letra la ves en la app». Suma la tarea B6 y, en la Base común, mandar una imagen con el botón. Es un tercer dibujo que hay que mantener igual a la app.
+- **Por WhatsApp** llega «Color principal: #00695E → #1D5FBF», qué se corrigió, el botón y el enlace que la abre en la app, donde se ve como va a quedar de verdad. Si el cambio es de letra, dice «La letra la ves en la app».
+- **Por MCP,** lo mismo en datos.
+- **No le pide nada de más a la Base común,** y no hay otro dibujo para mantener igual a la app.
 
 ## Diez preguntas
 

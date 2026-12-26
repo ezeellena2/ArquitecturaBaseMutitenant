@@ -35,7 +35,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
-| **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La lámina 7 lo dibuja como una foto | sí: [las dos opciones](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
+| **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La foto que dibuja la lámina 7 no va | aprobado el 26/12/2026: [qué llega](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
 | Viene incluida para todas: no es un módulo ni se cobra | no hace falta |
 
 ## Qué se puede cambiar y qué no
@@ -141,7 +141,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 | `MO-Canales` · `M-MO-Canales` | Las mismas preguntas en el Asistente, WhatsApp y un programa conectado, y sin permiso | 1 |
 
 - **Dos excepciones aprobadas con el tablero:** la vista previa va al lado, a media pantalla, y una frase dice quién la ve y qué color se corrigió.
-- **Mandan sobre el dibujo:** la tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos no van. En la vista previa, los nombres del listado van en el color de los textos, como en la app.
+- **Mandan sobre el dibujo:** en `MO-Canales`, por WhatsApp y MCP va el antes y el después por escrito, y no la foto. La tarjeta con botón y el ícono de IA son de Base de IA. Los recuadros con línea de puntos no van. En la vista previa, los nombres del listado van en el color de los textos, como en la app.
 - **Por dibujar,** antes de cada entrega: «Más» del celular con el logo (2), el logo subido en Configuración de Plataforma (3) y Colores por pieza (4).
 
 ## Contrato ✓

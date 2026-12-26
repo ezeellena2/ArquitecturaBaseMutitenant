@@ -16,7 +16,7 @@ Qué tarea del [plan](plan.md) cumple cada regla de la [condición de cierre](..
 | Paginado y volumen | No hay listas que crezcan: diez versiones y cuatro imágenes. B3: el tope va en el contrato. B9: el directorio no lee organización por organización |
 | Textos, resources y traducciones | B1, B3 y F3, en es y en. El núcleo no nombra módulos («En todas las tareas») |
 | Fechas, montos, teléfonos y formatos | F3: fechas con las piezas comunes. B1: el color no se formatea a mano. Montos y teléfonos no aplican |
-| Asistente, WhatsApp y MCP | [Canales](spec-parte-canales.md): B3 (guardar por MCP, con su ejemplo), B4 (preguntar y ayuda), B5 (botón), B6 (imagen, si se elige), B8 (exclusiones), B10 (pasa a la pantalla cuando lo ven los clientes) y B13 (piezas) |
+| Asistente, WhatsApp y MCP | [Canales](spec-parte-canales.md): B3 (guardar por MCP, con su ejemplo), B4 (preguntar y ayuda), B5 (botón), B8 (exclusiones), B10 (pasa a la pantalla cuando lo ven los clientes) y B13 (piezas) |
 | Pantallas y diseño | F1 a F3, F7 y F8, contra los tableros. F6: ocho marcas en lugar de cuatro. axe en cada estado, y la galería también a 320 y 768. F1: con un color casi negro, los enlaces van subrayados |
 | Módulos que se apagan o se quitan | No aplica: Marca es del núcleo. Lo que usa cada módulo queda en ese módulo |
 | Trabajos de fondo, caché y cuotas | B2: varias copias, Redis caído y la etiqueta pública un despliegue antes. B9: el logo viejo pasa sin reloj, con un mensaje por organización. B8: lugar propio para subir. Cuotas, las generales |

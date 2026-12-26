@@ -12,7 +12,7 @@
 
 | Entrega | Sirve para | Tareas | Espera |
 |---|---|---|---|
-| **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B5, F1–F6, y B6 si se elige la foto | Carpetas en `main` para F2 y F3. Los tableros MO1 a MO4 y MO7 ya están aprobados |
+| **1 · Colores y letra** | que cada cliente vea la aplicación con sus colores, desde la pantalla o pidiéndolo por chat | K1, B1–B5, F1–F6 | Carpetas en `main` para F2 y F3. Los tableros MO1 a MO4 y MO7 ya están aprobados |
 | **2 · Logo e ícono** | que se vea su logo en el menú, en la pestaña y donde hoy sale el de Página pública | K2, B7–B9, F7–F8 | la 1, los tableros MO5 y MO6 (el logo en Página pública) y Base de IA E1b |
 | **3 · Hacia afuera** | que sus clientes lo reconozcan en la página, los correos y los PDF | K3, B10–B12, F9–F10 | la 2 y el tablero MO6 |
 | **4 · Colores por pieza** | marcas que quieren elegir hasta el borde de un campo (294) | K4, B13, F11 | la 1, un tablero nuevo y haber usado la 1 con marcas reales |
@@ -50,7 +50,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 
 **Back.**
 
-> Desde el commit de K1, ejecutá B1 a B5 en orden, y B6 solo si Ezequiel eligió la foto. Copiá el archivo que nombra cada fila. Una migración sola, en B2, y avisá al coordinador antes de generarla.
+> Desde el commit de K1, ejecutá B1 a B5 en orden. Copiá el archivo que nombra cada fila. Una migración sola, en B2, y avisá al coordinador antes de generarla.
 
 | Tarea | Qué queda | Archivos y de dónde se copia | Espera | Prueba y resultado |
 |---|---|---|---|---|
@@ -59,7 +59,6 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 | B3 · Rutas, sesión y MCP (R) · pendiente | Ver, guardar, volver atrás, `/api/me`, la auditoría en palabras y la acción con su escritor | `Services/Branding/OrganizationBrandService.cs` y su `Writer`, de `OrganizationSettingsService.cs`; el primer guardado, de `PublicPageService.cs` · `UpdateOrganizationBrandRequestValidator.cs` · `OrganizationBrandController.cs`, de `OrganizationSettingsController.cs`, con `maxItems` en `revisions` y `adjustments` · la marca se lee en `ProfilePreferencesResolver.cs`: `ProfileSnapshotBuilder` ya tiene sus ocho dependencias · `Audit.resx` y `.en.resx`: los siete campos · `brand.edit@1` en `OrganizationBrandActionSource.cs`, de `FormSettingsActionSource.cs` (también una fila por organización, versión 0 si no hay), y su escritor, de `FormSettingsMcpWriter.cs`, al lado de `RoleMcpWriter.cs`, con su ejemplo en `docs/features/mcp.md` · `Resources/Branding.resx` y `.en.resx` | B2 | `OrganizationBrandEndpointTests`: 200, 400 en su campo, 403, 409 en la edición y en dos primeros guardados a la vez; guardar lo mismo no suma versión y veinte de un programa cuentan una. `MeTests`: `null` en Personal, Plataforma y organización suspendida. `OrganizationBrandAuditTests`: «Color principal: antes → después», en **un** renglón. `CapabilityCoverageTests`, `McpDocumentationTests` y `GrowingCollectionContractTests`. `BrandActionSourceTests`: cambiar un solo color deja los otros como estaban |
 | B4 · Preguntar · pendiente | `org_brand@1`, `org_brand_preview@1`, la pantalla y la ayuda | `Services/Branding/OrganizationBrandReadSource.cs`, de `RoleReadSource.cs` · `OrganizationBrandScreenSource.cs` · `Help/Articles/brand/`, para cualquier miembro | B3 y Base de IA E1a; las palabras de la ayuda, E1b | `OrganizationBrandReadSourceTests` y las preguntas 1, 4, 6, 8 y 10, con y sin permiso |
 | B5 · Confirmar con el botón (R) · pendiente | `brand.edit@1` con botón y `brand.restore@1` | `OrganizationBrandActionSource.cs` y su escritor, que pasa a `IAssistantActionWriter`, sirve también para WhatsApp y deja su recibo con `BindReceipt` en la misma transacción · sus casos y su escenario | B4 y Base de IA E3 | La batería común y las preguntas 2, 3, 5 y 7. Dos toques guardan una vez, y el segundo contesta «Eso ya está hecho». Con un «volvé» y la tarjeta sin confirmar no propone la anterior |
-| B6 · La foto de cómo queda · [solo si se elige](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) | Un PNG de la vista previa, para WhatsApp y MCP | puerto `IBrandPreviewRenderer` en `Interfaces/Integrations/Branding/` · `Infrastructure/Branding/BrandPreviewRenderer.cs`, con SkiaSharp y la letra que ya usa el PDF | B1. Para salir, que la base admita la vista previa | `BrandPreviewTests`: la imagen de tres marcas tiene los colores de la regla en puntos fijos, incluye un botón y un enlace, pesa menos de 200 KB y las personas son inventadas |
 
 **Controles que B2 tiene que dejar en verde** porque hay tablas y un cargador nuevos: `StorageLocationTests` (las dos tablas, `central`, en el inventario), `DataClassificationTests`, `TableRetentionTests` (se conservan: una fila y hasta diez, no crecen con el uso), `PersonalDataPurgeTests` (quién guardó), `CacheArchitectureTests` y `TenantScopeUsageTests` (el cargador entra a la organización). Nada consulta cada tanto: no hay trabajos ni mensajes nuevos.
 

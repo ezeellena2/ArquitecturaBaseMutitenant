@@ -206,7 +206,7 @@ Técnicas, para no volver a preguntarlas:
 
 ## Fuera de esta etapa
 
-MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, vista previa en imagen por WhatsApp o MCP (Marca la dibujó; [lo decide Ezequiel](../../../marca/spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp)), datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
+MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, vista previa en imagen por WhatsApp o MCP ([Marca la cuenta por escrito](../../../marca/spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp), decidido el 26/12/2026), datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
 
 ## Cómo se cierra ✓
 
