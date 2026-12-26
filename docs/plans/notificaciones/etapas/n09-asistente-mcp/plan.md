@@ -12,8 +12,6 @@
 
 Contrastar la spec con `main` y con lo que espera de verdad. Lo que cambió va a «Cambios al contrato».
 
-N8 y KAN-341.
-
 ### K1 · Espera K0
 
 | Familia y archivo propuesto | Operaciones y permisos | Prueba obligatoria |

@@ -43,7 +43,8 @@ Sin rutas nuevas ni cambios en OpenAPI. Lo interno:
 | Pieza | Cambio |
 |---|---|
 | `Member.PeriodId` (`Guid?`) | `Activate` pone uno nuevo si venía de invitado o no tenía. `Deactivate` no lo toca. `Remove` lo vacía. Lleva `[NotAudited]`, como `InvitedContact` |
-| `MemberRow.PeriodId` | lo devuelve `IMemberReader.FindByUserIdAsync`. Es la única forma de conocer el vigente. Buscar a alguien por su período llega con N2, que es quien lo usa |
+| `MemberRow.PeriodId` | el vigente de una persona. Lo devuelve `IMemberReader.FindByUserIdAsync` |
+| `IMemberReader.ListByPeriodIdsAsync` | de varios períodos a la vez, cuáles siguen abiertos: `MemberPeriodRow`, con período, miembro, cuenta y estado. El suspendido vuelve con su estado: conserva el período y no se le avisa. El que terminó no vuelve. Una sola consulta, hasta 500 por llamada. La usan Soporte, para avisar a quienes siguen un pedido, y N2 |
 | `MembershipEndContext.PeriodId` | el que terminó, para que cada módulo limpie lo suyo. Va nulo si la persona nunca entró. **Los tres lugares que quitan a alguien** lo leen antes de `Remove()`, que lo vacía, y lo pasan a `NotifyEndedAsync` |
 | `AssistantMembershipEndParticipant` | nuevo, en el módulo Asistente. Borra las conversaciones de esa persona en esa organización y corta el turno en curso. De `RemovePrivateContentAsync`, que hoy borra también el consumo y el cupo, se separa la parte de las conversaciones y la usan los dos. Pasa a borrar **por conjunto:** la baja corre de fondo, pero quitar a alguien corre en el pedido, y hoy va conversación por conversación |
 
@@ -111,9 +112,9 @@ Están en el [plan](plan.md#back).
 
 **Cambio.** Agregado
 
-**Prueba.** Migrar una base con miembros de los cuatro estados. Con el SQL de la versión anterior, activar a uno, quitar a otro y volver a invitar a un tercero que se quitó. Correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno.
+**Prueba.** Migrar una base con miembros de los cuatro estados. Con el SQL de la versión anterior, activar a uno, quitar a otro y volver a invitar a un tercero que se quitó. Correr otra vez el reparto y agregar la restricción. Buscar desde otra organización un período ajeno. Pedir juntos uno activo, uno suspendido, uno terminado y uno ajeno.
 
-**Resultado exigido.** Nadie activo queda sin período, nadie que se fue lo conserva, nadie cambia el que tenía y la restricción entra. Desde otra organización no se ve.
+**Resultado exigido.** Nadie activo queda sin período, nadie que se fue lo conserva, nadie cambia el que tenía y la restricción entra. Desde otra organización no se ve. De los cuatro juntos vuelven los dos primeros, cada uno con su estado, en una consulta.
 
 ### AV-00J · El chat también empieza de cero
 
