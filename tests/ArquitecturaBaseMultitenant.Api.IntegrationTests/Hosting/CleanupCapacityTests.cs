@@ -1,20 +1,10 @@
 using System.Diagnostics;
-using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Domain.Assistant;
-using ArquitecturaBaseMultitenant.Domain.Files;
-using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Retention;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// siguiente una instalación de mil organizaciones y diez mil personas con uso intenso. Son mediciones: se corren a mano antes de
 /// espaciar un trabajo. Siembra una muestra, la limpia en una corrida y proyecta a los cinco minutos que tiene cada una.
 /// </summary>
-public sealed class CleanupCapacityTests(ITestOutputHelper output)
+public sealed partial class CleanupCapacityTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -79,74 +69,6 @@ public sealed class CleanupCapacityTests(ITestOutputHelper output)
             await world.CopyAsync("tenant", "DurableIdempotencyBindings", binding.Id, 20_000,
                 ("OwnerUserId", "gen_random_uuid()"), ("Key", "gen_random_uuid()"), ("TargetId", "gen_random_uuid()"));
         });
-
-    /// <summary>Mil organizaciones que mandan cien formularios por día sin que nadie los conteste, con cien mil mensajes ya procesados al lado.</summary>
-    [Fact(Explicit = true)]
-    public Task Flow_offers_of_a_day_fit_in_one_run() => MeasureAsync<WhatsAppFlowSessionCleanupJob>(100_000, 20_000,
-        """SELECT count(*) FROM tenant."WhatsAppFlowSessions" WHERE "ProtectedOffer" IS NOT NULL OR "ProtectedLocation" IS NOT NULL""", async world =>
-        {
-            var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
-            var sentAtUtc = World.UtcNow.AddHours(-30);
-            var customer = WhatsAppCustomer.Create(phone, sentAtUtc);
-            var chat = WhatsAppChat.ForCustomer(world.ChannelId, phone, customer.Id, sentAtUtc);
-            var binding = WhatsAppFlowDeprecationTests.PublishedBinding("waba-medicion", "991100", sentAtUtc);
-            var session = WhatsAppFlowSession.CreateForCustomer(chat.Id, customer.Id, Guid.CreateVersion7(), binding.VersionId, 1, binding.Id,
-                "Relevamiento", "es-AR", new string('a', 64), sentAtUtc, World.UtcNow.AddHours(-6), new string('o', 400), new string('b', 64));
-            await world.SaveAsync(customer, chat, binding, session);
-            await world.CopyAsync("tenant", "WhatsAppChats", chat.Id, 20_000, ("WaId", "'549' || (1100000000 + n)"),
-                ("CustomerId", "gen_random_uuid()"));
-            await world.CopyAsync("tenant", "WhatsAppFlowSessions", session.Id, 20_000, ("ConversationId", World.CopyId("WhatsAppChats")),
-                ("TokenHash", "md5(n::text) || md5('token' || n)"), ("ExpiresAtUtc", "t.\"ExpiresAtUtc\" - n * interval '1 second'"));
-            var message = WhatsAppMessage.Create("medicion", "wamid-medicion", WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
-                WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, sentAtUtc, sentAtUtc, channelId: world.ChannelId);
-            await world.SaveAsync(message);
-            await world.CopyAsync("identity", "WhatsAppMessages", message.Id, 100_000, ("Wamid", "'wamid-' || n"),
-                ("ProcessedAtUtc", "now()"), ("NextAttemptAtUtc", "NULL::timestamptz"));
-        });
-
-    /// <summary>Mil organizaciones con cincuenta documentos por día que nadie carga: vencen veinticinco y se borran veinticinco.</summary>
-    [Fact(Explicit = true)]
-    public Task Form_documents_of_a_day_fit_in_one_run() => MeasureAsync<FormDocumentRetentionJob>(50_000, 5_000,
-        """
-        SELECT count(*) FROM tenant."FormDocuments" WHERE "State" = 'Proposed' OR "State" = 'Discarded' AND "DiscardReason" = 'Manual'
-        """, async world =>
-        {
-            var receivedAtUtc = World.UtcNow.AddDays(-120);
-            var file = StoredFile.Create(new StoredFileData("whatsapp:chat", Guid.NewGuid().ToString("N"), null, "origen.pdf", "application/pdf",
-                10, new string('a', 64), null, null), receivedAtUtc);
-            var document = FormDocument.Receive(file.Id, Guid.CreateVersion7(), Guid.CreateVersion7(), FormDocumentInbox.Internal, Guid.CreateVersion7(),
-                null, receivedAtUtc);
-            var link = StoredFileLink.Create(file.Id, FormDocument.FileUse, document.Id);
-            await world.SaveAsync(file, document, link);
-            await world.CopyAsync("tenant", "StoredFiles", file.Id, 5_000, ("StorageKey", "md5('objeto' || n)"));
-            await world.CopyAsync("tenant", "FormDocuments", document.Id, 5_000, ("FileId", World.CopyId("StoredFiles")), ("SourceMessageId", "gen_random_uuid()"),
-                ("State", "CASE WHEN n % 2 = 0 THEN 'Proposed' ELSE 'Discarded' END"), ("DiscardReason", "CASE WHEN n % 2 = 0 THEN NULL ELSE 'Manual' END"),
-                ("ExpiresAtUtc", "CASE WHEN n % 2 = 0 THEN now() - interval '1 day' END"),
-                ("DeleteAtUtc", "CASE WHEN n % 2 = 1 THEN now() - interval '1 day' END"));
-            await world.CopyAsync("tenant", "StoredFileLinks", link.Id, 5_000, ("FileId", World.CopyId("StoredFiles")),
-                ("ResourceId", World.CopyId("FormDocuments")));
-        });
-
-    /// <summary>
-    /// Diez mil personas con cuarenta consultas repartidas en ocho horas, con diez kilobytes de respuesta, y una pasada por hora. Cada
-    /// persona consulta en su propio espacio: son cinco copias por organización, el reparto que menos junta en cada transacción.
-    /// </summary>
-    [Fact(Explicit = true)]
-    public Task Assistant_copies_of_an_hour_fit_in_one_run() => MeasureAsync<AssistantSnapshotRetentionJob>(50_000, 5_000,
-        """SELECT count(*) FROM platform."AssistantSnapshotRetentionIndices" """, async world =>
-        {
-            var createdAtUtc = World.UtcNow.AddHours(-25);
-            var operation = AssistantDurableOperation.Create(Guid.CreateVersion7(), Access.Business, Guid.CreateVersion7(), new string('a', 64),
-                "/api/medicion", Guid.CreateVersion7(), "assistant.quick", 200, null, """{"texto":"medición"}""", "fixture", createdAtUtc);
-            var index = AssistantSnapshotRetentionIndex.Create(operation.Id, world.OrganizationIds[0], createdAtUtc);
-            await world.SaveAsync(operation, index);
-            await world.CopyAsync("tenant", "AssistantDurableOperations", operation.Id, 5_000, ("OwnerUserId", "gen_random_uuid()"),
-                ("Key", "gen_random_uuid()"),
-                // Un texto que no se comprime: ocupa lo mismo en el disco.
-                ("SnapshotJson", "'{\"texto\":\"' || (SELECT string_agg(md5(n || '-' || part), '') FROM generate_series(1, 312) AS part) || '\"}'"));
-            await world.CopyAsync("platform", "AssistantSnapshotRetentionIndices", index.Id, 5_000,
-                ("OperationId", World.CopyId("AssistantDurableOperations")), ("ScopeTenantId", World.OrganizationOfCopy));
-        }, organizations: 1_000);
 
     private async Task MeasureAsync<TJob>(int day, int sample, string pending, Func<World, Task> seed, int organizations = 200)
         where TJob : IScheduledJob
