@@ -69,17 +69,12 @@ En las [fichas](../rules/README.md), leé la columna «Lo frena». Distingue las
 
 ```mermaid
 flowchart TD
-  A["18 casos revisados"] --> B["2 ya tenían un control"]
-  A --> C["2 errores que Vitest ya detectaba"]
-  A --> D["6 avisos nuevos"]
-  A --> E["8 decisiones de revisión humana"]
-  B --> F["Tipado y snapshots"]
-  C --> G["Corregí antes del commit"]
-  D --> H["Revisá la línea y el contexto"]
-  E --> I["Contrastá con el diseño, el flujo o el servidor"]
-  style C fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
-  style D fill:#fef3c7,stroke:#b45309,color:#78350f
-  style E fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  A["18 casos revisados"] --> B["4 ya tenían un control"]
+  A --> C["6 avisos nuevos"]
+  A --> D["8 decisiones de revisión humana"]
+  B --> E["2 en tipado y snapshots y 2 en Vitest: corregí antes del commit"]
+  C --> F["Revisá la línea y el contexto"]
+  D --> G["Contrastá con el diseño, el flujo o el servidor"]
 ```
 
 Los números de las tablas corresponden al inventario de reglas del front. El [arnés del cambio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/main/scripts/reglas) usa el código TypeScript y JSX ya preparado. En un ticket revisa lo modificado dentro de la reserva. Estos controles no agregan pruebas a la [selección de Vitest](#los-12-casos-de-comportamiento-del-front).
@@ -554,7 +549,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 | Tema | Error que frena | Aviso para revisar |
 |---|---|---|
 | [Tests](../rules/tests.md) | Importar Moq, NSubstitute o FluentAssertions, desactivar una prueba con `Skip` incondicional o declarar una prueba xUnit `async void` | Usar `Thread.Sleep`, leer el reloj real, afirmar enseguida cuántos consumidores tiene una cola o pasar `CancellationToken.None` directamente en una llamada con `await` |
-| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
+| [Documentación](../rules/documentacion.md) | Romper la plantilla de una regla, superar 60 líneas sin contar el dibujo, omitir el estado de un plan, dejar una tarea del manual sin «Para probar» o agregar un enlace relativo a un archivo inexistente | Agregar estado a un documento vivo. Revisá si el contenido corresponde a un plan |
 
 ## Cómo corregir una prueba y su explicación
 

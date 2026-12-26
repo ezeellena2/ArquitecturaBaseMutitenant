@@ -31,15 +31,13 @@ La API procesa mensajes de [RabbitMQ](rabbitmq.md), ejecuta los trabajos de [Han
 En Aspire, la API prepara las rutas de las familias instaladas. Si hay rutas pausadas, mensajes históricos sin resolver o archivos liberados todavía recuperables sin historial en RabbitMQ, el corte local se detiene. Revisá las rutas y, si hay trabajo del transporte anterior, drenalo con la versión indicada en el error antes de volver a iniciar. Ninguna copia actual lo consume.
 
 ```mermaid
-flowchart LR
-  Foto[Foto recibida] --> Pendiente[Adjunto pendiente]
-  Pendiente --> Turno[Turno de descarga en RabbitMQ]
-  Inicio[Arranque de la API] --> Buscar{¿Falta un turno?}
-  Buscar -->|Sí| Turno
-  Buscar -->|No| Fin[Fin de la revisión]
-  Turno --> Guardado[Archivo disponible en el chat]
-  Turno --> Reintento[Próximo intento del archivo]
-  Reintento --> Turno
+flowchart TD
+  A["Llega una foto por el chat"] --> B["Queda pendiente de bajar"]
+  B --> C["Se pide un turno de descarga en RabbitMQ"]
+  D["Arranca una copia de la API"] --> E["Busca fotos pendientes sin turno"]
+  E -->|"Si hay alguna"| C
+  C --> F["La foto queda disponible en el chat"]
+  C -->|"Si falla"| G["Se agenda otro intento"]
 ```
 
 Las cifras son límites por copia con todos los módulos activos. `WhatsApp:ProcessInboundInBackground` controla las cuatro suscripciones de WhatsApp y los dos avisos de WhatsApp en `work`. `Assistant:TurnWorkerEnabled` controla la del Asistente. Los interruptores se leen al arrancar cada copia.

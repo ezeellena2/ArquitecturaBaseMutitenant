@@ -7,6 +7,9 @@ import { clase, ESTADOS_DE_PASO, lineaDeEstado, palabraDe } from '../estado-docs
 export const esDocumento = ruta => /^docs\/.+\.mdx?$/.test(ruta);
 const plantilla = ['Cómo se hace','Prohibido','Copiá de','Lo verifica','Detalle'];
 
+// El dibujo de una ficha (con el renglón en negrita que lo presenta) no cuenta para el tope ni cambia la regla.
+const sinDibujos = texto => texto.replace(/(?:^\*\*[^\r\n]+:\*\*\r?\n\r?\n)?^```mermaid\r?\n[\s\S]*?^```(?:\r?\n|$)(?:\r?\n)?/gm,'');
+
 function formato(archivo,texto) {
   const fallas = new Map();
   const falta = (clave,real,linea = 1,aviso = false) => fallas.set(clave,{linea,real,aviso});
@@ -25,8 +28,8 @@ function formato(archivo,texto) {
       falta('retiro','Indicá cuándo se retira el insumo con «se retira cuando …».',estado.linea);
   }
   if (tipo === 'vivo' && archivo.startsWith('docs/rules/')) {
-    const filas = texto.replace(/\r?\n$/,'').split(/\r?\n/);
-    if (filas.length > 60) falta('largo','La ficha admite hasta 60 líneas. Pasá el detalle a una guía.',61);
+    const filas = sinDibujos(texto).replace(/\r?\n$/,'').split(/\r?\n/);
+    if (filas.length > 60) falta('largo','La ficha admite hasta 60 líneas sin contar el dibujo. Pasá el detalle a una guía.',61);
     if (!filas[0].startsWith('# ')) falta('titulo','Empezá la ficha con un título de nivel 1.');
     if (!filas.some(l=>l.startsWith('**Regla:**'))) falta('regla','Agregá **Regla:** a la ficha.');
     const lista = filas.filter(l=>l.startsWith('## ')).map(l=>l.slice(3));
@@ -38,7 +41,7 @@ function formato(archivo,texto) {
 
 // La plantilla deja las referencias y las pruebas a partir de «Copiá de».
 function cambioDeRegla(antes, despues) {
-  const criterios = texto => (texto ?? '').split(/^## Copiá de[ \t]*\r?$/m,1)[0]
+  const criterios = texto => sinDibujos(texto ?? '').split(/^## Copiá de[ \t]*\r?$/m,1)[0]
     .replace(/^# .*\r?\n/,'').trim().replace(/\s+/g,' ');
   return criterios(antes) !== criterios(despues);
 }
