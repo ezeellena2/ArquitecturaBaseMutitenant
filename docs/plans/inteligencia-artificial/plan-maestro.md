@@ -168,10 +168,10 @@ Los 117 pares, 234 tableros, 28 guías y 862 pasos del inventario original se co
 
 | Guía | Responsable | Pares | Pasos en ambos anchos | Sufijos cubiertos |
 |---|---|---:|---:|---|
-| contexto | P0–P7 | 13 | 192 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona, CtxCatalogo, CtxConectar, CtxBoton, CtxOperador, CtxCuenta |
+| contexto | P0–P7 | 13 | 196 | CtxRol, CtxLista, CtxBorrador, CtxCosto, CtxCanal, CtxOrigen, CtxDatos, CtxPersona, CtxCatalogo, CtxConectar, CtxBoton, CtxOperador, CtxCuenta |
 | identidad | P0–P7 | 9 | 92 | IdMapa, IdCuenta, IdAutorizar, IdWhatsApp, IdPersona, IdPolitica, IdConexion, IdCorte, IdOperador |
 
-Total de 139 pares, 278 tableros, 32 guías y 1.146 pasos. [Escritorio](http://127.0.0.1:4198/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4198/?tablero=M-IA-CtxDatos&marca=generico). De los pares nuevos, los de las entregas E1 a E5 de la [Base de IA](etapas/ia-base-comun/spec.md#pantallas-) están aprobados; el resto sigue en propuesta. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, las cuatro marcas del Estudio. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
+Total de 139 pares, 278 tableros, 32 guías y 1.150 pasos. [Escritorio](http://127.0.0.1:4198/?tablero=IA-CtxDatos&marca=generico) · [Celular](http://127.0.0.1:4198/?tablero=M-IA-CtxDatos&marca=generico). De los pares nuevos, los de las entregas E1 a E5 de la [Base de IA](etapas/ia-base-comun/spec.md#pantallas-) están aprobados; el resto sigue en propuesta. Cada consolidación debe enlazar el estado antiguo con su equivalente en ambos anchos. Una entrada de Conectores y permisos integra el recorrido de dueña y da acceso al constructor avanzado. Mantener las solapas de origen, columnas, filtros y revisión desplazables horizontalmente, con separación visible, foco, indicador activo y acceso por teclado. Probar 1440, 768, 390 y 320, controles táctiles de 44 px, es/en, las cuatro marcas del Estudio. Reusar componentes de Plataforma y organización conservando sus permisos distintos.
 
 ## Cierre y regresiones
 

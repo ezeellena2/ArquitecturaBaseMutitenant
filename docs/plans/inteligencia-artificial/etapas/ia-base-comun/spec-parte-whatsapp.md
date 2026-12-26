@@ -28,7 +28,7 @@ Permitirlo es un paso en la app, con su sesión, en Personal › Mensajes › «
 
 **Quien entró por una invitación lo permite desde Empresa** (Ezequiel, 26/12/2026). Es el caso común de un empleado, y su cuenta no tiene espacio Personal. El enlace que recibe lleva a cada uno a la pantalla que puede usar, y no le crea un espacio que no pidió. Alcanza con su teléfono verificado; si no lo tiene, lo agrega ahí mismo.
 
-Mi cuenta suma una caja, según el tablero `IA-CtxCuenta`: dice si está permitido, para qué teléfono y desde cuándo. «Permitir» abre la misma pantalla que en Personal y «Cortar» corta en el momento, sin preguntar. Si la organización no lo prendió, la caja no aparece.
+Mi cuenta suma una caja, según el tablero `IA-CtxCuenta`: dice si está permitido, para qué teléfono y desde cuándo. «Permitir» abre la misma pantalla que en Personal y «Cortar» corta en el momento, sin preguntar. **El permiso es de cada teléfono:** con dos en la cuenta va un renglón por cada uno, y si lo cambia, la caja dice para cuál era y se permite de nuevo. No aparece si la organización no lo prendió, si la persona no puede usar el Asistente o si falta alguno de los dos módulos.
 
 **El permiso está en un solo lugar por persona.** Con espacio Personal, en el vínculo del chat, que lo exige (`ConsumerTenantId`). Sin él, del lado de la organización. Si más adelante crea su espacio, el permiso pasa al vínculo cuando este nace. Así, cortarlo en cualquiera de las dos pantallas lo corta.
 
@@ -123,11 +123,11 @@ Al tocar «Invitar»:
 
 ## Datos de WhatsApp
 
-**No suma tablas.** Suma dos columnas y la ruta de cada mensaje de cola.
+**Suma una tabla,** para quien no tiene espacio Personal, dos columnas y la ruta de cada mensaje de cola.
 
 | Dato | Dónde queda | Entrega |
 |---|---|---|
-| Que la persona lo permitió, y cuándo | `AssistantAllowedAtUtc` en `engagement.WhatsAppConversationLinks`. Nula en los vínculos de hoy | E2 |
+| Que la persona lo permitió, y cuándo | `AssistantAllowedAtUtc` en `engagement.WhatsAppConversationLinks`. Nula en los vínculos de hoy. Sin espacio Personal, [`WhatsAppMemberAssistantAccesses`](spec.md#datos-) | E2 |
 | Que la organización lo prendió | `EmployeeWhatsAppEnabled` en `tenant.AssistantOrganizationSettings`, apagado | E2 |
 | La pregunta y la respuesta | `AssistantMessages`, en la conversación privada de la persona, con su plazo. `ContextJson` dice que vino de WhatsApp, a qué chat se contesta y qué consultas se usaron, con su empresa | E1 |
 | La propuesta y su intento | `AssistantProposals`, como en la app | — |
