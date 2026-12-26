@@ -4,9 +4,9 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PREFIJO, agregar, leerClases, metodosDe, tiposDe } from './clases.mjs';
-import { PRUEBAS } from './destinos.mjs';
+import { PRUEBAS, SIEMPRE } from './destinos.mjs';
 import { MAXIMO_DE_PARTES, MEDICION, armarPartes, repartir } from './partes.mjs';
-import { CERCANIA, paraLaPc, seleccionar } from './seleccion.mjs';
+import { CERCANIA, paraLaPc, paraSubir, seleccionar } from './seleccion.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const src = 'src/ArquitecturaBaseMultitenant.';
@@ -87,6 +87,28 @@ test('en la PC corre lo más cercano hasta llenar el tiempo y dice qué queda', 
   assert.deepEqual(pc.quedan.map((c) => c.nombre), ['Tenancy.RouteIsolationMatrixTests', 'Organization.CompaniesTests']);
 });
 
+test('al subir corre lo más cercano aunque el cambio toque casi todo, y el resto espera la pasada completa', () => {
+  const pesadas = Object.fromEntries([...indice.clases.keys()].map((n) => [n, 700]));
+  const s = elegidas([
+    { ruta: `${src}Application/Services/Roles/RoleService.cs`, tipos: ['RoleService'] },
+    { ruta: `${src}Application/Modules/Forms/Services/FormService.cs`, tipos: ['FormService'] },
+    { ruta: `${PRUEBAS}Legal/LegalCacheTests.cs` },
+  ], pesadas);
+  assert.deepEqual([s.todo, s.obligado], [true, false], 'toca casi todas las áreas, y nada obliga a correr todo');
+
+  const { corre, quedan } = paraSubir(s, pesadas, { presupuesto: 1500 });
+  assert.deepEqual(corre.map((c) => c.nombre), ['Legal.LegalCacheTests', 'Platform.PlatformSettingsTests', 'Persistence.ModelSnapshotTests', 'Tenancy.RouteIsolationMatrixTests'],
+    'la tocada, la que nombra el tipo y, aunque no quede tiempo, las de aislamiento y modelo');
+  assert.equal(corre.length + quedan.length, indice.clases.size, 'nada se pierde: lo que no corre queda nombrado');
+});
+
+test('un cambio de paquetes o de la solución corre todo también al subir', () => {
+  const s = elegidas([{ ruta: 'Directory.Packages.props' }]);
+  const { corre, quedan } = paraSubir(s, {}, { presupuesto: 1 });
+  assert.equal(s.obligado, true);
+  assert.deepEqual([corre.length, quedan.length], [indice.clases.size, 0]);
+});
+
 test('lee los tipos de primer nivel y los casos de cada método', () => {
   assert.deepEqual(tiposDe('public sealed record Uno(int A);\ninternal static partial class Dos\n{\n    private sealed class Lease { }\n}\npublic interface ITres { }\n'), ['Uno', 'Dos', 'ITres']);
   assert.deepEqual([...metodosDe('    [Fact]\n    public async Task Uno()\n    [Theory]\n    [InlineData(1)]\n    [InlineData(2)]\n    public void Dos(int x)\n    public void Suelto()\n')], [['Uno', 1], ['Dos', 2]]);
@@ -147,6 +169,20 @@ test('un mensaje nuevo de un módulo corre las pruebas que recorren todo el cat�
 
   assert.deepEqual(['Hosting.BackgroundCatalogTests', 'Hosting.DispatchMessageReaderTests', 'Hosting.QueuedMessageRetryJitterTests', 'Persistence.MessagingSchemaDriftTests']
     .filter((clase) => !s.clases.has(clase)), []);
+});
+
+test('el PR más grande usa pocos trabajos al subir', () => {
+  const s = seleccionar([
+    { ruta: `${src}Infrastructure/DependencyInjection.cs` },
+    { ruta: `${src}Infrastructure/Persistence/Migrations/X.cs` },
+    ...['Assistant', 'Forms', 'Integrations', 'WhatsApp'].map((m) => ({ ruta: `${src}Application/Modules/${m}/Services/X.cs`, tipos: ['X'] })),
+    ...['Identity', 'Roles', 'Platform', 'Messaging'].map((t) => ({ ruta: `${src}Application/Services/${t}/X.cs`, tipos: ['X'] })),
+  ], real, duraciones);
+  assert.equal(s.todo, true);
+  const { corre, quedan } = paraSubir(s, duraciones);
+  assert.ok(armarPartes(corre.map((c) => c.nombre), duraciones, real).length <= MAXIMO_DE_PARTES / 2);
+  assert.deepEqual(SIEMPRE.filter((n) => !corre.some((c) => c.nombre === n)), [], 'aislamiento, permisos y modelo corren en cada subida');
+  assert.ok(quedan.length > 0);
 });
 
 test('un cambio en un módulo usa pocos trabajos y uno de documentación, ninguno', () => {
