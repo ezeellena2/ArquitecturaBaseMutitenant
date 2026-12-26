@@ -1048,6 +1048,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("DayUtc")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("ReservedQueries")
                         .HasColumnType("integer");
 
@@ -1073,6 +1076,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly>("DayUtc")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid");
