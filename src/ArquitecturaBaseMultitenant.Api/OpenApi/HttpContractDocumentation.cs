@@ -6,7 +6,11 @@ using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.OpenApi;
 
-public sealed record HttpContractError(int Status, string Code, string? Field, string Spanish, string English);
+public sealed record HttpContractError(int Status, string Code, string? Field, string Spanish, string English)
+{
+    /// <summary>La respuesta dice de qué organización habla: sus ejemplos llevan <c>organizationName</c> y <c>tenantId</c>.</summary>
+    public bool NamesOrganization { get; init; }
+}
 
 /// <summary>Forma común de ejemplos, catálogo de errores y headers; cada contribuidor declara su conducta.</summary>
 public static class HttpContractDocumentation
@@ -109,32 +113,41 @@ public static class HttpContractDocumentation
                 && previousResponse.Content?.TryGetValue("application/problem+json", out var previousMedia) == true)
             {
                 response.Description = previousResponse.Description + "; " + response.Description;
+                response.Headers = previousResponse.Headers;
                 foreach (var example in previousMedia.Examples ?? new Dictionary<string, IOpenApiExample>())
                     response.Content["application/problem+json"].Examples![example.Key] = example.Value;
             }
             foreach (var error in group)
                 foreach (var culture in new[] { "es", "en" })
-                {
-                    var detail = culture == "es" ? error.Spanish : error.English;
-                    var example = new JsonObject
-                    {
-                        ["type"] = "about:blank",
-                        ["title"] = culture == "es" ? "Solicitud rechazada" : "Request rejected",
-                        ["status"] = error.Status,
-                        ["detail"] = detail,
-                        ["code"] = error.Code,
-                        ["traceId"] = "example-trace-id",
-                    };
-                    if (error.Field is not null) example["errors"] = new JsonObject { [error.Field] = new JsonArray(detail) };
-                    if (error.Status == 429 && error.Code != "Identity.Account.LockedOut") example["retryAfter"] = 60;
-                    response.Content["application/problem+json"].Examples![error.Code + "." + culture] = new OpenApiExample { Value = example };
-                }
+                    response.Content["application/problem+json"].Examples![error.Code + "." + culture] = new OpenApiExample { Value = Example(error, culture) };
             if (group.Key == 429) response.Headers = new Dictionary<string, IOpenApiHeader>
             {
                 ["Retry-After"] = new OpenApiHeader { Description = "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.", Schema = new OpenApiSchema { Type = JsonSchemaType.Integer } },
             };
             operation.Responses[StatusName(group.Key)] = response;
         }
+    }
+
+    private static JsonObject Example(HttpContractError error, string culture)
+    {
+        var detail = culture == "es" ? error.Spanish : error.English;
+        var example = new JsonObject
+        {
+            ["type"] = "about:blank",
+            ["title"] = culture == "es" ? "Solicitud rechazada" : "Request rejected",
+            ["status"] = error.Status,
+            ["detail"] = detail,
+            ["code"] = error.Code,
+            ["traceId"] = "example-trace-id",
+        };
+        if (error.Field is not null) example["errors"] = new JsonObject { [error.Field] = new JsonArray(detail) };
+        if (error.Status == 429 && error.Code != "Identity.Account.LockedOut") example["retryAfter"] = 60;
+        if (error.NamesOrganization)
+        {
+            example["organizationName"] = culture == "es" ? "Organización de ejemplo" : "Example organization";
+            example["tenantId"] = "11111111-1111-4111-8111-111111111111";
+        }
+        return example;
     }
 
     private static string StatusName(int status) => status switch

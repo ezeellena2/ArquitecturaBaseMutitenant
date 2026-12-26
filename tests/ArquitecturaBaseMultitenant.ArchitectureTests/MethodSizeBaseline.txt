@@ -32,7 +32,7 @@ src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractCo
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Agents.cs | WhatsAppAttentionContractContributor.DescribeAgentManagement(OpenApiDocument, IDictionary<string, IOpenApiSchema>) | 28 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.cs | WhatsAppAttentionContractContributor.Describe(OpenApiDocument) | 31 | -
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppContractContributor.cs | WhatsAppContractContributor.Describe(OpenApiDocument) | 27 | -
-src/ArquitecturaBaseMultitenant.Api/OpenApi/IdentityContractContributor.cs | IdentityContractContributor.Describe(OpenApiDocument) | - | 98
+src/ArquitecturaBaseMultitenant.Api/OpenApi/IdentityContractContributor.cs | IdentityContractContributor.Describe(OpenApiDocument) | - | 97
 src/ArquitecturaBaseMultitenant.Api/OpenApi/OpenApiExtensions.cs | OpenApiExtensions.AddOpenApiDocumentation(IServiceCollection) | 37 | 110
 src/ArquitecturaBaseMultitenant.Api/OpenApi/SecurityContractContributor.cs | SecurityContractContributor.DescribeSchemas(OpenApiDocument) | - | 81
 src/ArquitecturaBaseMultitenant.Api/OpenApi/ValidationContractContributor.cs | ValidationContractContributor.Describe(OpenApiDocument) | 32 | -

@@ -1,0 +1,196 @@
+{
+  "examples": [
+    {
+      "name": "Organización en mantenimiento, al leer, en español",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "La organización está en mantenimiento. No se hizo ningún cambio. Probá de nuevo en unos minutos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.Maintenance",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización en mantenimiento, al guardar, en español",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "La organización está en mantenimiento. No se hizo ningún cambio. Probá de nuevo en unos minutos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.Maintenance",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización en mantenimiento, al leer, en inglés",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "The organization is under maintenance. No changes were made. Try again in a few minutes.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.Maintenance",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización en mantenimiento, al guardar, en inglés",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "The organization is under maintenance. No changes were made. Try again in a few minutes.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.Maintenance",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización sin acceso a sus datos, al leer, en español",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.DataUnavailable",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización sin acceso a sus datos, al guardar, en español",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.DataUnavailable",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización sin acceso a sus datos, al leer, en inglés",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.DataUnavailable",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Organización sin acceso a sus datos, al guardar, en inglés",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.DataUnavailable",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Sesión de antes del mantenimiento, al leer, en español",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "Hubo un mantenimiento en la organización. No se hizo ningún cambio. Volvé a entrar para seguir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.ReloadRequired",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Sesión de antes del mantenimiento, al guardar, en español",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "Hubo un mantenimiento en la organización. No se hizo ningún cambio. Volvé a entrar para seguir.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.ReloadRequired",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Sesión de antes del mantenimiento, al leer, en inglés",
+      "method": "GET",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "The organization went through maintenance. No changes were made. Open it again to continue.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.ReloadRequired",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "Sesión de antes del mantenimiento, al guardar, en inglés",
+      "method": "PUT",
+      "path": "/api/roles/{id}",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Service unavailable",
+        "status": 503,
+        "detail": "The organization went through maintenance. No changes were made. Open it again to continue.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Tenancy.Tenant.ReloadRequired",
+        "organizationName": "Organización de ejemplo",
+        "tenantId": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  ]
+}
