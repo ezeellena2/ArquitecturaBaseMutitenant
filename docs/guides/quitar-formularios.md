@@ -96,6 +96,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus tipos o sus pe
 | `ArchitectureTests/ModuleLimitArchitectureTests.cs` | Sacás la fila de `forms.maxFileMiB` del inventario de máximos. |
 | `ArchitectureTests/NoManualFormattingTests.cs` | Sacás `"ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogValueText"` de `WireFormatters`. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
+| `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
 
 ## Permisos persistidos y aprovisionamiento
 

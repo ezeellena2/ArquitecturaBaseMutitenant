@@ -4,11 +4,11 @@ _Fecha de origen · 2026-10-16_
 
 **Estado:** pendiente · E25 verificada el 13/12/2026. Quedan los requisitos de cierre del bloque E12–E25. [Orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22). [Hoja de ruta](../../plan-de-desarrollo.md#etapa-10-despliegue-y-operación) · [Decisiones de infraestructura y costos](../../../despliegue/azure.md#lo-decidido)
 
-E10 debe permitir desplegar, actualizar, recuperar y trasladar organizaciones sin interrumpir a las demás. Primer despliegue compartido y pruebas locales también en bases dedicadas con todos los módulos.
+E10 debe permitir desplegar, actualizar y recuperar el sistema con una sola base compartida. Mudar organizaciones a otra base está [en pausa](#almacenamiento-híbrido) y no hace falta para cerrar.
 
 ## Qué falta y en qué orden
 
-Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y front en paralelo. Solapar las filas 3 a 7 según sus dependencias.
+Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y front en paralelo. Solapar las filas 3 a 6 según sus dependencias.
 
 | Orden | Tema | Qué hay que conseguir | Tareas |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y 
 | 4 | [Archivos y privacidad](#archivos-y-privacidad) | Guardar archivos privados en Azure y ensayar la atención manual de pedidos de datos propios | B3, B5 e I1 |
 | 5 | [Continuidad del servicio](#continuidad-del-servicio) | Actualizar con dos versiones activas, tolerar fallas y apagar módulos sin perder datos y configurar tareas | B6, B12, B13, F6, F8 |
 | 6 | [Seguridad y monitoreo](#seguridad-y-monitoreo) | Proteger el ingreso y el origen, medir rechazos y detectar fallas | B8, B9, F7, B10 |
-| 7 | [Almacenamiento híbrido](#almacenamiento-híbrido) | Distribuir organizaciones, trasladarlas y recuperar una falla sin duplicar efectos | H02–H10 |
+| 7 | [Almacenamiento híbrido](#almacenamiento-híbrido) | En pausa hasta que un cliente lo necesite. No hace falta para cerrar | H02–H10 |
 | 8 | [Operación y pruebas reales](#operación-y-pruebas-reales) | Ensayar restauración, probar proveedores y verificar el producto antes de promover la imagen | B5, F4, I1, I2 |
 
 B indica back, F front, H almacenamiento híbrido e I integración y verificación. [B6, B7 y F3 parciales](../10-arranque-y-copias/plan.md#1-lo-que-ya-está-hecho-no-se-vuelve-a-programar). F5 pasó a E12. Resto pendiente.
@@ -61,7 +61,7 @@ Las rutas abreviadas del back parten de `src/ArquitecturaBaseMultitenant.<Capa>/
 
 ## Infraestructura
 
-[Arranque, copias y nube portable](../10-arranque-y-copias/plan.md) reúne los requisitos de arranque y capacidad. Con autorización, probar primero ICU `es-AR` en servidor de descarte, antes de comprometer la infraestructura de Azure. Reutilizar la evidencia en I1 si el destino es equivalente. Coordinar B11 y H03 con un solo responsable del arranque y del migrador.
+[Arranque, copias y nube portable](../10-arranque-y-copias/plan.md) reúne los requisitos de arranque y capacidad. Con autorización, probar primero ICU `es-AR` en servidor de descarte, antes de comprometer la infraestructura de Azure. Reutilizar la evidencia en I1 si el destino es equivalente. Un solo responsable lleva el arranque y el migrador (B11), con una sola base.
 
 ### B11 · Preparar PostgreSQL y RabbitMQ
 
@@ -74,7 +74,7 @@ Aplicar las [condiciones de salida de mensajería](../../trabajos-de-fondo/10-me
 
 ### B7 · Dimensionar las conexiones y validar Azure (parcial)
 
-Habilitar `GRANT mt_owner TO <admin>` y las extensiones `unaccent`, `pg_trgm` y `btree_gist` en Azure antes de InitialSchema. Verificar permisos del migrador. Aplicar el [presupuesto de conexiones](../10-arranque-y-copias/plan.md#33-la-cuenta-de-conexiones-b7) por servidor incluyendo H10, dos versiones y todos los destinos. Una réplica en B1ms, revisar B2s antes de una segunda. Evitar PgBouncer en modo transacción por el estado de sesión. Probar Origin CA, comodín y red de Envoy en I1. Conservar los controles de migración, Redis y contratos ya implementados.
+Habilitar `GRANT mt_owner TO <admin>` y las extensiones `unaccent`, `pg_trgm` y `btree_gist` en Azure antes de InitialSchema. Verificar permisos del migrador. Aplicar el [presupuesto de conexiones](../10-arranque-y-copias/plan.md#33-la-cuenta-de-conexiones-b7) por servidor, con dos versiones a la vez. Una réplica en B1ms, revisar B2s antes de una segunda. Evitar PgBouncer en modo transacción por el estado de sesión. Probar Origin CA, comodín y red de Envoy en I1. Conservar los controles de migración, Redis y contratos ya implementados.
 
 - **Referencia.** `Infrastructure/Persistence/PersistenceRegistration.cs`, `Infrastructure/Caching/CacheOptions.cs`, `scripts/check-contracts.mjs` del front
 - **Prueba.** El test de migraciones; `DeploymentConfigurationTests` con `MaxPoolSize` (la validación de Redis en Production queda en `CacheOptionsValidatorTests`); la I1 con el comodín, la IP detrás de Envoy y `CREATE EXTENSION` de `unaccent`, `pg_trgm` y `btree_gist` con el rol del bundle
@@ -110,7 +110,7 @@ Infrastructure/Files: adaptador y opciones de P4, registro explícito/ValidateOn
 
 ## Continuidad del servicio
 
-Coordinar las pruebas de varias copias con H06 y H07. Distinguir el mantenimiento de un fallo del proxy con resultado desconocido.
+Distinguir el mantenimiento de un fallo del proxy con resultado desconocido.
 
 ### B6 · Actualizar y restaurar sin repetir efectos (parcial)
 
@@ -181,16 +181,7 @@ El [plan de borde y bots](../10-borde-y-bots/plan.md) describe el proxy, las pan
 
 ## Almacenamiento híbrido
 
-[Decisiones aprobadas](../../../decisions/0081-almacenamiento-hibrido.md) · [Plan técnico y matriz por módulo](../../almacenamiento/10-almacenamiento-hibrido/plan.md)
-
-| Orden después de H01 | Entrega comprobable |
-|---|---|
-| H02–H04 | Catálogo, bases compartidas y dedicadas, migraciones y conexiones. Cada organización usa únicamente su destino. |
-| H05–H07 | Transacciones, aislamiento, caché, auditoría, idempotencia y trabajos. Una copia desactualizada no puede escribir en el origen retirado. |
-| H08 | Herramienta administrativa para trasladar con mantenimiento por organización, reanudar y recuperar una interrupción. |
-| H09–H10 | Todos los módulos funcionan en ambos modos. Probar traslado de ida y vuelta, entre compartidas y entre servidores, con otra organización activa. |
-
-El panel, la distribución automática y las mudanzas sin interrupción quedan para después.
+**En pausa desde el 2026-12-26 (decisión del usuario).** H02 a H10 se programan cuando un cliente necesite su propia base. E10 cierra con una sola base compartida, sin esperarlas. H01 y el contrato ya están. [Qué se mantiene y cómo se retoma](../../almacenamiento/10-almacenamiento-hibrido/plan.md#en-pausa) · [Decisión](../../../decisions/0081-almacenamiento-hibrido.md#enmiendas)
 
 ## Operación y pruebas reales
 
@@ -224,7 +215,7 @@ Probar ICU `es-AR` en servidor de descarte según la [lista de arranque](../10-a
 
 | Grupo | Qué comprobar |
 |---|---|
-| Despliegue | Imagen, migrador `mt_owner`, runtime `mt_app`, RLS, dos versiones, conexiones bajo carga, Redis, apagado y avisos en vivo. Ensayar restauración con anillo y objetos, rotación PFX y vuelta a la imagen anterior. Incluir la [verificación híbrida](../../almacenamiento/10-almacenamiento-hibrido/plan.md#despliegue-y-verificación). |
+| Despliegue | Imagen, migrador `mt_owner`, runtime `mt_app`, RLS, dos versiones, conexiones bajo carga, Redis, apagado y avisos en vivo. Ensayar restauración con anillo y objetos, rotación PFX y vuelta a la imagen anterior. |
 | Acceso y perímetro | Emisor principal y dos subdominios sin cruce, cookies, TOTP, Google y SMTP. Seguir la [lista de Cloudflare y Turnstile](../10-borde-y-bots/plan.md#5-antes-del-primer-despliegue-i1-y-lanzamiento), incluida la prueba de origen cerrado, IP real, Meta, Google, MCP, límites y ZAP en modo base. Incluir Cloudflare en privacidad al lanzar. |
 | Cuenta y archivos | Ensayar el pedido manual con datos ficticios, identidad verificada, intento ajeno, baja concurrente y entrega privada auditable. Validar Blob real con dos copias. |
 | WhatsApp | Probar el código de ingreso, bot, plantilla fuera de ventana y alta embebida de una organización que recibe y responde. Comprobar el [eco desde el teléfono](../../../backlog.md#verificación-de-la-etapa-arreglos-revision) y el nombre del contacto. |
@@ -246,7 +237,7 @@ Sumar los casos manuales y bloqueados del informe del front en `docs/design/capt
 Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../../../AGENTS.md). Avisar al coordinador antes de publicar cambios contractuales.
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
-- **Back.** Implementar B3–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
+- **Back.** Implementar B3–B13 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
 - **Front.** Regenerar tipos tras K1. Cubrir F3, F4 y F6–F8. Los errores de E10-H ya están. Usar los pares de F8. Presentar solo cambios visuales nuevos.
 
 ## Relación con otras etapas
@@ -254,7 +245,7 @@ Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../..
 - **[Módulos y suscripciones](../../modulos-y-suscripciones/plan.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. Módulos y Notificaciones no esperan E10 ni se esperan entre sí. Cobro real tras facturación de Plataforma.
 - **319.** B13 y F8 reutilizan el [calendario J1–J3](../../trabajos-de-fondo/10-mensajeria/plan.md#escala-revisión-y-verificación). B5 documenta y F4 verifica.
 
-- **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.
+- **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido.
 - **E8b/E11:** nube sirve al Asistente; la atención manual respeta autoría y retención del inventario WhatsApp. WhatsApp funciona en producción desde la 10 (P8), y el acceso del alta embebida de producción no vence.
 - **E12–E25.** Operar Formularios, adjuntos de E18 e `IStructured*` ya implementados. Verificar aislamiento y autoría de las respuestas propias. F5 pasó a E12.
 

@@ -1,0 +1,28 @@
+# Trabajos de fondo que atienden a varias organizaciones por afuera del ejecutor común, y cómo esperan a una en mantenimiento (H07 de E10-H,
+# ADR 0081). Lo lee BackgroundAvailabilityTests. Lo normal es no figurar: el mensaje lleva su TenantId o el trabajo entra con TenantJobRunner.
+# trabajo | qué hace con la que está en pausa | motivo. El trabajo es la identidad del mensaje, el Id del trabajo por reloj o la clase del rescate.
+# «espera» le pregunta a ITenantAvailability. «H07» todavía no espera. «aparente» lo marca el recorrido, pero no toca datos de organizaciones.
+
+# Mensajes que corren sin organización.
+assistant.execute-turn | H07 | entra a la organización como quien hizo la pregunta, sin el ejecutor
+assistant.recheck-budget-alerts | H07 | reparte los avisos del tope de todas
+forms.execute-publication | H07 | entra a la organización como quien publicó, sin el ejecutor
+messaging.drain-outbox | H07 | vacía la cola de envíos de todas
+whatsapp.check-flow-deprecation | aparente | sin organización solo deja una señal en cada una, y esa sí corre por el ejecutor
+whatsapp.check-waiting-notices | aparente | sin organización avisa solo por los chats de Plataforma
+whatsapp.drain-inbound | espera | aplaza lo que recibe la que está en pausa, sin gastar intentos
+
+# Trabajos por reloj.
+assistant.retention | H07 | borra los archivos que no encuentra en ninguna: tiene que saber si le faltó mirar una
+assistant.snapshot-retention | H07 | busca en una sola tabla las copias vencidas de todas
+files.safety-net | aparente | por afuera del ejecutor atiende solo los archivos de Plataforma
+idempotency.cleanup | H07 | borra juntas las claves vencidas de todas
+identity.account-deletion | H07 | entra por su cuenta a cada organización de quien se da de baja
+messaging.outbox-retention | H07 | borra juntos los envíos terminados de todas
+
+# Rescates al arrancar una copia.
+AssistantBudgetSafetyNetParticipant | H07 | busca los avisos del tope que quedaron sin señal en todas
+AssistantTurnSafetyNetParticipant | H07 | busca los turnos que quedaron sin señal en todas
+FormPublicationSafetyNetParticipant | H07 | busca las publicaciones que quedaron sin señal en todas
+OutboxSafetyNetParticipant | H07 | busca los envíos que quedaron sin señal en todas
+StoredFileSafetyNetParticipant | aparente | repite files.safety-net: por afuera del ejecutor atiende solo los archivos de Plataforma

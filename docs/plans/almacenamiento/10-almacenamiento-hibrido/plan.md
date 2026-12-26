@@ -2,11 +2,20 @@
 
 _Fecha de origen · 2026-12-12_
 
-**Estado:** en curso · H01 y K1 hechas · subetapa obligatoria de [E10](../../despliegue/10-despliegue/plan.md). Decisiones de producto aprobadas en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md). El alcance incluye todos los módulos antes de cerrar E10.
+**Estado:** pendiente · en pausa desde el 2026-12-26, hasta que un cliente la necesite (decisión del usuario). H01 y K1 hechas. Decisiones de producto en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md).
+
+## En pausa
+
+Hoy hay una sola base para todas las organizaciones. H02 a H10 se programan cuando un cliente necesite mudarse, o antes si el usuario lo decide. Lo que sigue en este plan es cómo hacerlo ese día.
+
+- **Qué se mantiene solo.** El [inventario](inventario.md), el [contrato](#contrato--k1-con-h01) y los [controles](#controles-que-crecen-con-el-proyecto) ya hechos. Quien suma una tabla, una ruta o un trabajo de fondo los cumple como cualquier otra prueba. No hace falta probar nada con dos bases.
+- **Quién la espera.** Nadie: ni el cierre de [E10](../../despliegue/10-despliegue/plan.md), ni las bases externas (322), ni las lecturas de la IA por empresa, ni otro plan que nombre H02 a H10 entre sus requisitos. Lo comprueba [programa.test.mjs](../../../../scripts/arneses/coordinador/programa.test.mjs).
+- **Qué no se puede mientras tanto.** Darle a una organización su propia base, ni recuperar los datos de una sola desde una copia de seguridad: se restaura la base entera.
+- **Cómo se retoma.** Repasar H01 contra el código de ese día: `StorageCrossings.txt` y `BackgroundAvailability.txt` dicen qué creció. Después, las tareas de [Back](#back) en orden. H09 suma a su matriz lo que se haya construido en el medio. Nadie se muda en producción hasta que estén hechos todos los controles.
 
 ## Orden y dependencias
 
-Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a las decisiones de persistencia del migrador y el presupuesto de conexiones. Clasificar los datos personales para la atención manual de [E10](../../despliegue/10-despliegue/plan.md#archivos-y-privacidad) y la automatización posterior de KAN-65. Integrar H02–H09 con B3–B7 y B10–B12. Usar la infraestructura local sin esperar cuentas de nube. Probar la topología distribuida aunque producción arranque con una sola base.
+H01 precede al contrato K1 y a las decisiones de persistencia del migrador y el presupuesto de conexiones. Clasificar los datos personales para la atención manual de [E10](../../despliegue/10-despliegue/plan.md#archivos-y-privacidad) y la automatización posterior de KAN-65. Al retomarla, integrar H02–H09 con lo que hayan dejado B3–B7 y B10–B12, y probar la topología distribuida en local antes de tocar producción.
 
 ## Contrato · K1 con H01
 
@@ -40,7 +49,12 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
   - Una base que deja de responder tiene que quedar en los registros, sin datos personales y una vez por corte. La compuerta contesta el 503 con su `traceId` y no escribe nada: en mantenimiento sería una línea por pedido.
   - Aplazar una entrada de WhatsApp se guarda con la organización abierta y tiene que ir a la central, justo cuando la base de esa organización no responde.
 - **H06.** La compuerta corre al empezar el pedido. Lo que ya estaba adentro lo frena la barrera local. Un cliente MCP no tiene sesión: que su `version` de antes no coincida por azar se resuelve acá.
-- **H07.** El resto del trabajo de fondo sigue sin mirar el estado: cola de salida, difusiones, acciones y publicaciones de Formularios, turnos del Asistente y trabajos por reloj. También la respuesta en vivo de un turno que ya había empezado (`AssistantStreamResult`), que sigue saliendo hasta terminar. Cuando una organización vuelve con miles de entradas de WhatsApp acumuladas, van antes que lo nuevo de las demás: medirlo y repartirlo. Lo mismo con muchas organizaciones en una base caída, que vuelven a probar todas en el mismo minuto.
+- **H07.**
+  - El resto del trabajo de fondo sigue sin mirar el estado: cola de salida, difusiones, acciones y publicaciones de Formularios, turnos del Asistente y trabajos por reloj. También la respuesta en vivo de un turno que ya había empezado (`AssistantStreamResult`), que sigue saliendo hasta terminar.
+  - La compuerta va una sola vez, en el ejecutor común: `TenantJobRunner`, con el que `QueuedMessageRunner` corre también cada mensaje. Quiénes necesitan además algo propio lo dice [BackgroundAvailability.txt](../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/BackgroundAvailability.txt).
+  - La compuerta no puede saltear en silencio a la que está en pausa. `messaging.outbox-retention`, `whatsapp.message-retention` y `assistant.retention` pasan por cada organización y después borran, dando por hecho que el paso corrió en todas.
+  - Los repartos de los avisos de espera y del retiro de formularios de WhatsApp entran a cada organización por su cuenta solo para dejarle una señal. No tocan sus tablas, así que la lista no los cuenta como pendientes. Si la que está en pausa rechaza esa escritura, hoy frena a las que siguen.
+  - Cuando una organización vuelve con miles de entradas de WhatsApp acumuladas, van antes que lo nuevo de las demás: medirlo y repartirlo. Lo mismo con muchas organizaciones en una base caída, que vuelven a probar todas en el mismo minuto.
 - **H08.** Prende y apaga el mantenimiento y sube la revisión al reabrir, también al volver al origen. Al reabrir adelanta lo que WhatsApp tiene esperando y deja su señal: sin eso sigue solo, pero puede tardar quince minutos. El manual cuenta el mantenimiento recién cuando exista.
 
 **H01 · [ampliaciones aprobadas](../../traspasos/22/spec.md#datos-).** Según el [orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22), relevar desde cada entrega local y consolidar en H01 antes de fijar persistencia. El visor (324) reutiliza la fecha disponible. Para borrar un catálogo (320), comprobar que nunca se usó, incluso si no hay referencias actuales. Incluir en el inventario la carga conversacional, resumen y recibo, la salida por plantilla, las entradas retenidas para revisión, las referencias históricas del catálogo y la copia SQL restringida por empresa. Conservar en el destino operativo el ámbito, las revisiones, las claves de efecto y los vínculos con archivos. Distinguir de la política de trabajos de Plataforma y del catálogo global de modelos. Si una escritura cruza bases, conservar la obligación local y conciliarla al otro lado.
@@ -49,7 +63,7 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 
 ## Back
 
-H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). También [K1](#contrato--k1-con-h01). Las demás están pendientes. Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
+H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). También [K1](#contrato--k1-con-h01). Las demás están [en pausa](#en-pausa). Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
 
 | Tarea | Depende de | Trabajo y aceptación dirigida |
 |---|---|---|
@@ -85,7 +99,7 @@ Pedido del usuario del 2026-12-26: que nadie tenga que acordarse. Cada control e
 | Una tabla que no dice en qué base vive | `StorageLocationTests` recorre el modelo y exige su fila en el inventario | hecho en H01 |
 | Algo nuevo que mezcla las dos bases | `StorageLocationTests` con `StorageCrossings.txt`, que solo baja | hecho en H01 |
 | Una ruta que no respeta el mantenimiento | `TenantAvailabilityContractTests` las encuentra y las llama a todas. `AccessDeclarationTests` cierra la lista de excepciones | hecho en K1 |
-| Un trabajo de fondo que no dice qué hace en mantenimiento | Una prueba de arquitectura sobre los catálogos de mensajes y de trabajos por reloj, con la lista de los que todavía no miran el estado, que solo baja. Hoy son más de cuarenta y lo mira solo la entrada de WhatsApp | primer paso de H07 |
+| Un trabajo de fondo que se saltea el mantenimiento | `BackgroundAvailabilityTests` los encuentra solos. El que corre por el ejecutor común, o no toca datos de organizaciones, no declara nada. El que atiende a varias juntas va en `BackgroundAvailability.txt`, que dice si ya espera o si queda para H07 | hecho antes de H07 |
 | Una mudanza que deja datos afuera | Una mudanza de prueba en GitHub: llena cada tabla operativa del modelo, muda la organización, compara fila por fila y comprueba que la vecina quedó igual. Una tabla sin datos de prueba la hace fallar | condición de cierre de H08 y H09 |
 | Datos de una organización en dos bases, ya en producción | La misma comparación al terminar cada mudanza real, y una pasada todas las noches con alarma | condición de cierre de H08 y H10 |
 
@@ -104,11 +118,11 @@ Pedido del usuario del 2026-12-26: que nadie tenga que acordarse. Cada control e
 - **B4, B6, B11.** Promover el mismo artefacto con OIDC. Separar permisos de provisión, migrador y aplicación. Verificar versión instalada, migrar primero un destino piloto y seguir en lotes con dos versiones compatibles según ADR 0060. Bloquear solo destinos incompatibles. No iniciar traslados mientras haya procesos capaces de ignorar la barrera.
 - **B7 y B10.** Sumar pools por servidor físico para todos sus destinos, réplicas, versiones, locks y administración. Medir espera, errores, consumo y atraso de trabajos por instancia y atribuir uso por organización sin etiquetas ilimitadas. Separar disponibilidad del núcleo de la salud de cada destino.
 - **Código listo.** Revisar límites, módulos opcionales y amenazas de cruce de datos. Incorporar la matriz a ArchitectureTests e IntegrationTests y al CI de E10. Actualizar arquitectura, reglas, guías, runbook y fichas al implementar cada cambio. Retirar este plan al cierre y transferir la verificación al backlog.
-- **Verificada.** Con Aspire o Testcontainers probar base única y topología con dos compartidas, una dedicada y dos servidores independientes. Recorrer compartida a dedicada, regreso, entre compartidas y entre servidores con dos copias de la API. Ejecutar los casos de H09 antes y después, incluida una sesión abierta y otra organización activa. Ensayar restauración selectiva en entorno aislado con envíos apagados, reconciliando claves, archivos, bajas y revocaciones posteriores. En I1 comprobar la instalación Azure aprobada sin exigir contratar servidores dedicados.
+- **Verificada.** Con Aspire o Testcontainers probar base única y topología con dos compartidas, una dedicada y dos servidores independientes. Recorrer compartida a dedicada, regreso, entre compartidas y entre servidores con dos copias de la API. Ejecutar los casos de H09 antes y después, incluida una sesión abierta y otra organización activa. Ensayar restauración selectiva en entorno aislado con envíos apagados, reconciliando claves, archivos, bajas y revocaciones posteriores. Repetirlo en la instalación de Azure sin exigir contratar servidores dedicados.
 
 ## Textos para los chats
 
-- **Back.** Implementá H02–H10 con las tareas de E10 relacionadas, sobre lo que fijó [K1](#contrato--k1-con-h01). Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
+- **Back, al retomarla.** Repasá H01 y después implementá H02–H10, sobre lo que fijó [K1](#contrato--k1-con-h01). Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
 - **Front.** El manejo de los tres errores ya está. Con H08, recorré un traslado real: sesión abierta, algo sin guardar, otra organización y Personal.
 
 ## Cambios al contrato

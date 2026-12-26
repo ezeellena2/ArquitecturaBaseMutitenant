@@ -3,8 +3,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.Queues;
-using Mono.Cecil;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -38,7 +36,7 @@ public sealed class ExternalWaitQueueTests
     public void Messages_whose_consumer_waits_for_a_provider_do_not_run_in_the_shared_work_queue()
     {
         using var graph = new ExternalWaitGraph([.. Production.SelectMany(assembly => assembly.GetTypes())], Production);
-        var definitions = Catalog();
+        var definitions = BackgroundWork.Catalog();
 
         // Que el detector vea a los proveedores de hoy: si deja de verlos, el test pasaría callado.
         Assert.Contains(graph.ExternalClients, type => type.Name == "SmtpEmailTransport");
@@ -101,7 +99,7 @@ public sealed class ExternalWaitQueueTests
         var violations = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var definition in definitions.Where(definition => definition.Queue == QueuedMessageDefinition.DefaultQueue))
         {
-            var path = ConsumerMethods(definition.MessageType, graph)
+            var path = BackgroundWork.ConsumerMethods(definition.MessageType, graph)
                 .Select(graph.PathToPort)
                 .FirstOrDefault(found => found is not null);
             if (path is not null)
@@ -111,46 +109,6 @@ public sealed class ExternalWaitQueueTests
         }
 
         return violations;
-    }
-
-    // ConsumeAsync y GiveUpAsync de cada clase que implementa el consumidor del mensaje: la que se registra por tipo y la
-    // que arma una fábrica, que resuelve otra interfaz que hereda del consumidor.
-    private static MethodDefinition[] ConsumerMethods(Type messageType, ExternalWaitGraph graph)
-    {
-        var messageName = messageType.FullName!.Replace('+', '/');
-        var consumers = graph.Modules.SelectMany(module => module.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false }
-                && type.Interfaces.Any(item => item.InterfaceType is GenericInstanceType generic
-                    && generic.ElementType.FullName == typeof(IQueuedMessageConsumer<>).FullName
-                    && generic.GenericArguments[0].FullName == messageName))
-            .ToArray();
-        Assert.True(consumers.Length > 0, $"No consumer class for {messageType.Name}: the detector cannot decide.");
-
-        // Un ConsumeAsync heredado de una clase base también cuenta: se sube por la herencia.
-        var methods = consumers
-            .SelectMany(type => SelfAndBases(type, graph))
-            .SelectMany(type => type.Methods.Where(method => method.HasBody
-                && (method.Name.EndsWith("ConsumeAsync", StringComparison.Ordinal) || method.Name.EndsWith("GiveUpAsync", StringComparison.Ordinal))
-                && method.Parameters.Count == 2
-                && method.Parameters[0].ParameterType.FullName == messageName))
-            .ToArray();
-        Assert.True(methods.Length > 0, $"No ConsumeAsync for {messageType.Name}: the detector cannot decide.");
-        return methods;
-    }
-
-    private static IEnumerable<TypeDefinition> SelfAndBases(TypeDefinition type, ExternalWaitGraph graph)
-    {
-        for (TypeDefinition? current = type; current is not null;
-            current = current.BaseType is { } baseType ? graph.Types.FirstOrDefault(item => item.FullName == baseType.GetElementType().FullName) : null)
-        {
-            yield return current;
-        }
-    }
-
-    private static QueuedMessageDefinition[] Catalog()
-    {
-        using var provider = QueuedMessageShapeTests.BuildApplicationAndModuleServices().BuildServiceProvider();
-        return [.. new QueuedMessageCatalog(provider.GetServices<IQueuedMessageContributor>()).All];
     }
 
 #pragma warning disable CA1812 // Casos de control que se leen por reflexión, nunca se instancian.
