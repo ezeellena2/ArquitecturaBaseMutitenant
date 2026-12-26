@@ -92,12 +92,15 @@ public sealed class AssistantDailyQuotaAdversarialTests
         return reserved.Value.Id;
     }
 
-    private static async Task<AssistantPlatformKeyDailyQuota[]> QuotasAsync(ApiFactory factory, Guid userId)
+    // Solo las columnas de aquella migración: las que se sumaron después todavía no están en la base.
+    private static async Task<QuotaCount[]> QuotasAsync(ApiFactory factory, Guid userId)
     {
         using var reading = factory.Services.CreateScope();
         return await reading.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantPlatformKeyDailyQuota>().AsNoTracking()
-            .Where(row => row.UserId == userId).ToArrayAsync(Ct);
+            .Where(row => row.UserId == userId).Select(row => new QuotaCount(row.OrganizationId, row.ReservedQueries, row.ConsumedQueries)).ToArrayAsync(Ct);
     }
+
+    private sealed record QuotaCount(Guid? OrganizationId, int ReservedQueries, int ConsumedQueries);
 
     private static async Task<Result<T>> WriteAsync<T>(ApiFactory factory, AssistantFinancialBinding binding, Func<IServiceProvider, Task<Result<T>>> work)
     {

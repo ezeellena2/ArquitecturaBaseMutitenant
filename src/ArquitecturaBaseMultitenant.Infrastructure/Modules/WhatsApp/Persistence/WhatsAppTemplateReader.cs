@@ -97,10 +97,9 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         return [.. rows.Select(Row)];
     }
 
-    public async Task<IReadOnlyList<Guid>> ListOperationsAsync(string wabaId, Guid channelId, Guid? organizationId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<Guid>> ListOperationsAsync(string wabaId, Guid? organizationId, CancellationToken ct) =>
         await context.Set<WhatsAppTemplateState>().AsNoTracking()
-            .Where(state => state.WabaId == wabaId && state.SourceChannelId == channelId
-                && state.SourceOrganizationId == organizationId && state.OperationId != null)
+            .Where(state => state.WabaId == wabaId && state.SourceOrganizationId == organizationId && state.OperationId != null)
             .OrderBy(state => state.Id).Select(state => state.OperationId!.Value).ToArrayAsync(ct);
 
     private IQueryable<WhatsAppTemplateState> OwnedStates() =>
