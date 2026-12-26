@@ -33,7 +33,6 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 | Si al reactivar un formulario van juntas la ayuda de la baja y la de la publicación | Se ven las dos; el dibujo tiene una | `PublicationBand.tsx`, `FRM-Editor-Baja` |
 | Si hace falta un menú para mirar una opción sin elegirla (G046) | Su detalle se lee en la misma fila | `EntryField.tsx` |
 | Qué texto queda cuando un país no tiene WhatsApp | «WhatsApp no está habilitado para ese país.»; el dibujo dice «Todavía no mandamos códigos a números de ese país.» | Tablero Cuenta-Agregar |
-| Si cinco listas del celular suman «Ordenar por» | No se pueden ordenar: Módulos y Dominio de una organización, las organizaciones de una cuenta, los catálogos de una plantilla y «Cómo viene leyendo» | — |
 | Si valen tres diferencias con el dibujo | Una respuesta vacía dice «Sin respuesta» y no «—»; el panel de la campana está en otro lugar; «Por aprobar \| Por resolver \| Todas» puede partirse en dos renglones a 1440 | Galería de la E21 |
 | Si «catálogo», dicho sin «de un», alcanza para que el Asistente no pida revisar | Pide revisar | `FormPersonDataActionSource.cs` (`TypeNamed`) |
 | Si Plataforma puede entrar a ayudar a una organización por un rato, y si hay una página con las credenciales por vencer (F141 y F142) | No existen. El vencimiento lo avisa la campana | — |
