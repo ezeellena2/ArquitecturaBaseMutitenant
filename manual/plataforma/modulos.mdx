@@ -1,0 +1,109 @@
+---
+title: "Prender o apagar un módulo para una organización"
+sidebarTitle: "Módulos"
+description: "Revisá qué funciones tiene una organización y prendé, extendé o apagá un módulo."
+orden: 6
+icon: "blocks"
+---
+
+Algunas funciones son **módulos** que se prenden por organización: el Asistente, WhatsApp, Formularios e Integraciones. Lo demás del servicio siempre está. Prender un módulo no le da permisos a nadie: cada miembro sigue necesitando el permiso de su rol.
+
+## Dónde está
+
+**Plataforma → Organizaciones**, abrí la ficha y entrá a la pestaña **Módulos**. Si la instalación no tiene módulos, la pestaña no aparece.
+
+<Frame caption="Revisá qué funciones tiene una organización y prendé, extendé o apagá un módulo.">
+  <img src="/manual/plataforma/img/modulos.jpg" alt="Revisá qué funciones tiene una organización y prendé, extendé o apagá un módulo." />
+</Frame>
+
+<Frame caption="Consultá el origen y la vigencia sin modificar la habilitación.">
+  <img src="/manual/plataforma/img/modulos-movil.jpg" alt="Consultá el origen y la vigencia sin modificar la habilitación." />
+</Frame>
+
+## Antes de empezar
+
+1. Para consultar necesitás **Ver organizaciones**; para cambiar, **Administrar organizaciones**.
+2. Tocá el nombre del módulo para revisar el origen y la vigencia. Cerrá el detalle y usá **⋮** para consultar las acciones disponibles. Abrir la consulta mantiene el estado del módulo.
+
+En una ventana angosta, cada módulo ocupa una fila con el nombre, el estado y el **⋮**. El origen se consulta tocando el nombre, y **Ordenar por** los acomoda por módulo, estado u origen.
+
+<Frame caption="En una ventana angosta ves el estado de cada módulo sin mover la lista de costado.">
+  <img src="/manual/plataforma/img/modulos-ventana-angosta.jpg" alt="Pestaña Módulos de Grupo Delta en una ventana angosta: Ordenar por arriba y una fila por módulo, con su estado y el menú de acciones." />
+</Frame>
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí el módulo">
+    En el menú de su fila: **Prender**, **Extender prueba** (solo si está en prueba) o **Apagar**.
+  </Step>
+  <Step title="Completá y confirmá">
+    Escribí el **Motivo**. Para extender una prueba, elegí también **Hasta**: la prueba vale hasta el final de ese día, en la zona horaria de la organización.
+  </Step>
+  <Step title="Comprobalo">
+    Ves **Prendimos *módulo*.**, **Extendimos la prueba de *módulo*.** o **Apagamos *módulo*.** Entrá a la organización con un miembro que tenga el permiso y comprobá la función.
+  </Step>
+</Steps>
+
+Antes de apagar, revisá el nombre del módulo y de la organización. Si perdés el permiso para administrar mientras el cuadro está abierto, se cierra sin aplicar el cambio. Si recuperás el permiso, volvé a abrir la acción.
+
+<Frame caption="Comprobá la organización afectada y explicá por qué apagás el módulo.">
+  <img src="/manual/plataforma/img/modulos-apagar.jpg" alt="Confirmación para apagar Integraciones en Grupo Delta. El motivo es obligatorio y se conservan los datos." />
+</Frame>
+
+## Qué cambia
+
+| Acción | Para la organización |
+|---|---|
+| **Prender** | Lo tiene desde ahora, sin fecha de fin. |
+| **Extender prueba** | Lo sigue usando hasta la fecha que elijas. |
+| **Apagar** | Sus pantallas dejan de existir. Los datos se conservan. |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Al volver a prenderlo, sigue lo que quedó pendiente">
+    Si el módulo tenía trabajo esperando (por ejemplo, mensajes por mandar), se reanuda al prenderlo. Revisalo antes, para no mandar avisos viejos.
+  </Accordion>
+  <Accordion title="Una prueba vence sola">
+    Al terminar el día de **Hasta**, el módulo se apaga sin que nadie haga nada.
+  </Accordion>
+  <Accordion title="Otro origen puede mantenerlo prendido">
+    La pestaña muestra y cambia solo lo que decidió Plataforma. Si más adelante el módulo llega por una suscripción, puede seguir prendido aunque lo apagues acá.
+  </Accordion>
+  <Accordion title="Lo que decide la organización">
+    Con el módulo prendido, la organización decide quién lo usa con sus roles. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Escribí cuándo termina la prueba.» | Completá **Hasta**. |
+| «Escribí la fecha como dd/mm/aaaa.» | Corregí la fecha. |
+| «El módulo no está disponible para este perfil.» | Ese módulo no existe para organizaciones. |
+| «No encontramos el módulo.» | Volvé a abrir la ficha: puede que ya no esté instalado. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+**Retiro de gestión.** Con la confirmación de apagado abierta, conservá la lectura y perdé el permiso de gestión. Comprobá que se cierre la confirmación, que el foco vuelva al módulo y que siga encendido. Al recuperar el permiso, el cuadro debe permanecer cerrado.
+
+Tocá el nombre de un módulo habilitado y revisá su origen y vigencia. Cerrá el detalle, abrí **⋮** y salí sin elegir una acción. Comprobá que el estado y la vigencia sigan iguales. Repetí la consulta desde el celular y con la ventana a unos 768 píxeles. El nombre, el estado y el **⋮** tienen que verse completos, sin desplazar la lista de costado.
+
+Con la ventana a unos 1000 píxeles y dos módulos o más, tocá **Ordenar por** y elegí **Estado**: van primero los prendidos, después los que están en prueba y al final los apagados. Cambiá el **Orden** y comprobá que la lista se da vuelta.
+
+Tomá dos organizaciones de prueba. Prendé un módulo en una y comprobá con dos miembros, uno con el permiso del módulo y otro sin él, que solo el primero lo usa. Comprobá que la segunda organización no lo tiene. Apagalo y verificá que sus pantallas desaparecen y que, al volver a prenderlo, los datos siguen ahí.
+
+</Accordion>
+
+## Seguí con
+
+Esta guía cubre las habilitaciones que ya podés administrar. El [diseño de Módulos y suscripciones](/features/modulos-y-suscripciones) detalla cómo se prevén los pedidos, las pruebas y los cobros. Esas funciones todavía están pendientes de implementación.
+
+<CardGroup cols={2}>
+  <Card title="Organizaciones" href="/manual/plataforma/organizaciones">El estado de la organización.</Card>
+  <Card title="Auditoría" href="/manual/plataforma/auditoria">Quién prendió o apagó un módulo.</Card>
+</CardGroup>

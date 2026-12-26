@@ -1,0 +1,96 @@
+---
+title: "Ver quién hizo cada cambio en la organización"
+sidebarTitle: "Auditoría"
+description: "Buscá un cambio por fecha, tema o persona y mirá qué datos cambiaron."
+orden: 7
+icon: "history"
+---
+
+En **Auditoría** podés consultar invitaciones, cambios de roles, empresas, configuración, la página pública y la aprobación de tu organización. Nadie puede editar ni borrar esos movimientos.
+
+## Dónde está
+
+**Administración** → **Auditoría**.
+
+<Frame caption="Con el filtro Plataforma, podés encontrar la aprobación de tu organización.">
+  <img src="/manual/organizacion/img/auditoria.jpg" alt="Auditoría con Plataforma seleccionada en Quién y el movimiento de aprobación de la organización." />
+</Frame>
+
+## Antes de empezar
+
+Necesitás el permiso **Ver la auditoría**.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí el período">
+    En **Período**: **Hoy**, **Últimos 7 días**, **Últimos 30 días** (el de entrada) o **Todo**. Los días se cuentan en la zona horaria de la organización.
+  </Step>
+  <Step title="Acotá">
+    Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, o **Buscar en la auditoría**. Si abrís un enlace filtrado por **Plataforma**, **Sistema** o **Integración**, el filtro **Quién** conserva esa selección aunque no haya resultados.
+  </Step>
+  <Step title="Mirá el detalle">
+    En **Movimiento** buscá la acción y quién la hizo. Compará la **Fecha y hora** y tocá la acción para ver dónde ocurrió, quién intervino y, cuando corresponda, los valores anteriores y nuevos. Si necesitás ver movimientos anteriores, tocá **Cargar más**.
+  </Step>
+  <Step title="Volvé al mismo movimiento">
+    Cerrá el detalle con **Cerrar** o con la tecla **Escape**. Volvés a la fila que abriste, con los filtros y los movimientos que ya cargaste. Si la lista se actualiza y ese movimiento deja de aparecer, el detalle se cierra.
+  </Step>
+</Steps>
+
+## Qué muestra
+
+| Quién | Qué es |
+|---|---|
+| Una persona | En la lista ves el nombre. El detalle también muestra su correo verificado si sigue en la organización y tiene uno. |
+| **Sistema** | Lo que pasa solo, por ejemplo **Venció la invitación a …** |
+| **Plataforma** | Por ejemplo, la aprobación de tu organización. Borrá el texto de búsqueda, quitá el filtro de persona y elegí **Tema → Organización**. El nombre del operador y el motivo quedan reservados a Plataforma. |
+| **Integración** | Lo que hizo un sistema externo con una [credencial de integración](/manual/organizacion/integraciones). |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Una sola entrada por cambio de acceso">
+    Invitar a alguien deja **Invitó a …** con sus empresas y roles adentro, y quitarlo deja **Quitó a …** con los roles que tenía. Cambiar varios roles de una persona en un lugar deja una sola entrada.
+  </Accordion>
+  <Accordion title="Datos tapados">
+    El correo de la persona invitada, los teléfonos y los números fiscales aparecen tapados. Si la persona invitada todavía no tiene nombre, la identificás por su correo tapado.
+  </Accordion>
+  <Accordion title="Sin códigos internos">
+    El detalle muestra nombres y valores en tu idioma, nunca identificadores internos. Lo técnico no se muestra.
+  </Accordion>
+  <Accordion title="Las invitaciones vencidas">
+    Una invitación que venció sin aceptarse queda una vez, por **Sistema** y con la fecha en que venció, aunque nadie haya hecho nada o la hayas revocado o reenviado después. Si nadie la reenvía, la persona sale de **Usuarios** a los 30 días, si la plataforma no cambió el plazo. Queda además, también por **Sistema**, **Quitó a …** si todavía no tenía cuenta. Si ya la tenía, queda lo que perdió: **Cambió el acceso de …** por cada empresa y **Cambió los roles de …** si tenía roles de la organización. Si le cargaron [datos](/manual/formularios/datos-de-las-personas), no sale: solo ves que la invitación venció.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Nada coincide con los filtros» | Ampliá el **Período** o quitá filtros. |
+| «No hay movimientos para mostrar» | No hubo cambios en ese período. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Con permiso para invitar y revocar, invitá a un correo de prueba y revocá la invitación antes de que se acepte. En **Auditoría**, elegí **Hoy** y **Tema → Usuarios**. Buscá la invitación y la revocación, con vos en **Quién**. Abrí la revocación y comprobá que el estado pasó de **Invitación pendiente** a **Invitación revocada**.
+
+En la computadora y en el celular, compará la fecha y la hora de la fila con las del detalle. Comprobá que coincidan y que el correo de la invitación siga enmascarado. Si hay más resultados, tocá **Cargar más**, abrí uno de los nuevos y cerralo con **Escape**. El foco debe volver a esa fila con la búsqueda y los filtros intactos.
+
+Invitá a dos correos de prueba y cargale un dato solo al segundo, en la pestaña **Datos** de su ficha. Simulá que las invitaciones vencen y que pasan los 30 días. Cada **Venció la invitación a …** tiene que estar una sola vez, por **Sistema**. **Quitó a …** aparece solo para el primero. Vaciale el dato al segundo y simulá que pasa un día: ahora aparece también para él.
+
+Elegí **Todo**, quitá la búsqueda y el filtro de persona y seleccioná **Organización**. Si la organización tuvo una aprobación de Plataforma, abrila. Debe figurar **Plataforma** y el cambio de estado. El nombre y el correo del operador, el motivo interno y la dirección IP deben quedar fuera del detalle.
+
+En **Quién**, elegí **Plataforma** y volvé a abrir el enlace de la lista. Antes de desplegar las opciones, comprobá que **Quién** muestre **Plataforma**. Buscá un texto que no tenga coincidencias y recargá. El filtro debe seguir indicando **Plataforma** junto al mensaje «Nada coincide con los filtros». Limpiá los filtros y comprobá que vuelvan todos los movimientos del período.
+
+Con acceso a dos organizaciones de prueba, abrí un movimiento de la primera. Cambiá a la segunda y entrá en **Auditoría**. No deben quedar el detalle ni las filas de la primera. Abrí **Quién** y verificá que tampoco aparezcan personas que solo tuvieron actividad en la primera.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitar y quitar personas.</Card>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Lo que cambian los roles.</Card>
+</CardGroup>

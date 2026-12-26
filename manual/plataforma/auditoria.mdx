@@ -1,0 +1,93 @@
+---
+title: "Buscar quién hizo un cambio en la Auditoría"
+sidebarTitle: "Auditoría"
+description: "Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué."
+orden: 9
+icon: "history"
+---
+
+La **Auditoría** junta los eventos de seguridad de todo el servicio: lo que hicieron los operadores sobre organizaciones, cuentas, operadores y la configuración, y los ingresos de las personas. Sirve para responder «quién hizo esto, cuándo y por qué».
+
+## Dónde está
+
+**Plataforma → Auditoría**. Para consultar una cuenta en particular, abrí **Historial de seguridad** en su ficha. Ahí ves sus movimientos con la fecha, quién intervino y el motivo, cuando corresponde.
+
+<Frame caption="Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué.">
+  <img src="/manual/plataforma/img/auditoria.jpg" alt="Buscá los cambios de Plataforma y los ingresos de todo el servicio, con quién, sobre qué y por qué." />
+</Frame>
+
+## Antes de empezar
+
+Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones para filtrar por una.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí el período">
+    **Hoy**, **Últimos 7 días**, **Últimos 30 días** (el de entrada) o **Todo**.
+  </Step>
+  <Step title="Filtrá">
+    Elegí el tipo (**Ingresos**, **Organizaciones**, **Cuentas**, **Operadores** o **Configuración**), una **Organización** o usá **Buscar en la auditoría** para buscar nombres y motivos. Si abriste la lista filtrada por una cuenta, vas a ver su nombre cuando haya datos disponibles o **Cuenta filtrada**. Tocá la cruz de ese filtro para quitar solo la cuenta.
+  </Step>
+  <Step title="Abrí el detalle">
+    En **Evento**, buscá la acción y quién la hizo. Revisá la **Fecha y hora** y tocá la acción. Con **Cerrar** o la tecla **Escape** volvés a la misma fila sin perder los filtros. Para ver eventos anteriores, tocá **Cargar más**.
+  </Step>
+</Steps>
+
+## Qué ves
+
+| Dato | Dónde aparece |
+|---|---|
+| **Fecha y hora** | En la fila y en el detalle, en tu zona horaria. |
+| **Evento** | En la fila, con la acción y su autor. |
+| **Cuenta** | En el detalle de un ingreso, junto con el método o el error que indica el título. |
+| **Sobre** y **Quién** | En el detalle de un cambio, para distinguir a la persona que actuó de la cuenta u organización afectada. |
+| **Motivo** | En el detalle de un cambio, si corresponde. |
+
+Los ingresos correctos y fallidos no muestran dirección IP ni motivo administrativo. En los demás eventos de seguridad, **Dirección IP** aparece parcialmente tapada o con un guion (—) cuando falta el dato.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Nunca muestra datos completos">
+    No aparecen correos, teléfonos, códigos ni enlaces completos. Una cuenta borrada figura como «Cuenta borrada».
+  </Accordion>
+  <Accordion title="Los ingresos se guardan un tiempo">
+    Abrí la ayuda junto al título para consultar cuántos meses se guardan los ingresos. Se elige en [Configuración](/manual/plataforma/configuracion). El último ingreso de cada cuenta se conserva siempre.
+  </Accordion>
+  <Accordion title="Los dos pasos del operador también quedan">
+    Configurar la app de autenticación y cada **Confirmá que sos vos** dejan su fila. Restablecer el autenticador de otro operador figura en **Cuentas**, con su motivo.
+  </Accordion>
+  <Accordion title="Abrir datos de una organización también queda">
+    Entrar a **Página pública**, **Dominio verificado** o cambiar un módulo deja registrado que un operador consultó datos de esa organización.
+  </Accordion>
+  <Accordion title="¿Quién prendió o apagó un módulo?">
+    Elegí **Tipo → Organizaciones** y filtrá por la organización. El cambio de [Módulos](/manual/plataforma/modulos) queda en Plataforma con su motivo. En la [auditoría de la organización](/manual/organizacion/auditoria) podés encontrar la aprobación del alta. El cambio de módulo y su motivo quedan fuera de ese historial.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+- **Nada coincide con los filtros**. Ampliá el período o quitá filtros.
+- **No hay movimientos para mostrar**. Todavía no pasó nada en ese período.
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre. Abrí cada evento y verificá la cuenta afectada y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
+
+Abrí el **Historial de seguridad** de esa cuenta y buscá los dos movimientos. En la ficha de otra cuenta no deben aparecer. Volvé a **Auditoría** desde el menú, quitá la búsqueda y elegí **Ingresos**. Abrí un ingreso correcto y otro fallido. Verificá la cuenta, el resultado y la fecha. En ambos deben faltar **Dirección IP** y **Motivo**. En un cambio administrativo con dirección registrada, verificá que se muestre enmascarada.
+
+Desde una lista filtrada por cuenta, elegí **Últimos 7 días** e **Ingresos**. Abrí un ingreso y cerralo con **Escape**. El foco debe volver a la fila y conservar los tres filtros. Quitá solo la cuenta y comprobá que sigan seleccionados el período y el tipo.
+
+Con un operador de prueba, dejá abierto el detalle de un evento y pedile a otro operador autorizado que te retire **Ver la auditoría**. Cuando se actualicen tus permisos, el detalle y la lista deben desaparecer. Al recuperar el permiso, el detalle anterior debe permanecer cerrado.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Cuentas" href="/manual/plataforma/cuentas">El historial de una sola cuenta.</Card>
+  <Card title="Organizaciones" href="/manual/plataforma/organizaciones">El historial de una sola organización.</Card>
+</CardGroup>

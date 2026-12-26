@@ -1,0 +1,76 @@
+---
+title: "Archivos: una sola pieza en el núcleo"
+sidebarTitle: "Archivos"
+icon: "folder"
+---
+
+<Info>
+**Regla:** el núcleo registra los metadatos de cada archivo persistido en `StoredFiles` o `PlatformStoredFiles` y guarda su contenido con `IFileStore`. El módulo conserva el vínculo por `FileId`. La cola puede borrar el archivo cuando terminan el uso original y los vínculos que lo retienen ([ADR 0075](/decisions/0075-archivos-en-el-nucleo)).
+</Info>
+
+**La vida de un archivo, de la subida al borrado:**
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#ECFDF5','primaryBorderColor':'#059669','primaryTextColor':'#064E3B','lineColor':'#059669','edgeLabelBackground':'#ECFDF5','fontSize':'15px'},'flowchart':{'nodeSpacing':24,'rankSpacing':34,'padding':9,'wrappingWidth':150}}}%%
+flowchart TD
+  A["Llega el archivo: se mide y se mira qué es"]
+  A -->|"No se admite"| B["Se rechaza"]
+  A -->|"Se admite"| C["Guardado, sin confirmar"]
+  C -->|"Se guardó su vínculo"| D["En uso"]
+  C -->|"No se guardó"| F["Se borra"]
+  D -->|"Se suelta el último uso"| E["Liberado, a la espera del borrado"]
+  E -->|"Lo toma la cola"| F
+```
+
+## Cómo se hace
+1. **Declarar el uso.** El módulo implementa `IFileUseContributor` en sus `Services` y lo registra en su composición: la clave (`forms:record`), los tipos que admite, de dónde sale su tope por archivo, si lleva miniatura, quién lo lee, su error de «no encontrado» y si se entrega en línea o adjunto.
+2. Un uso nuevo no suma tabla, categoría del diario ni limpieza: todo archivo nuevo comparte las del núcleo.
+3. **Entrar.** Fuera de la transacción, `IFileIntake` limita la lectura en un búfer privado, contrasta tamaño y hash si se declararon, e inspecciona el contenido antes de guardarlo y generar la miniatura si corresponde. El punto para integrar un antivirus sigue pendiente de proveedor.
+4. **Agregarlo** dentro de la unidad de trabajo del dueño, con `StoredFileWriter`, junto con su vínculo. Después del commit, `IFileIntake.ConfirmAsync`; si no se guardó, `DiscardAsync`. Bajar de un proveedor y subir van siempre afuera de la transacción ([Guardar](/rules/guardado)).
+5. **Verlo y bajarlo.** La ruta autoriza el uso y delega en `IStoredFileService.OpenAsync`. Antes y después de abrir el contenido se verifican el permiso y la identidad del archivo. Si dejan de coincidir se cierra el flujo y se devuelve el mismo 404. `StoredFileResults.ToFileResult` aplica `no-store` y `nosniff`.
+6. **Liberarlo.** En la transacción del dueño, `StoredFileWriter.ReleaseAsync` libera el uso original y `ReleaseRetainedAsync` quita un vínculo retenido. Solo se encola el borrado cuando ya se puede liberar el archivo. El consumidor borra el original, la miniatura y la fila de forma idempotente.
+
+### Detalles que importan
+
+- Al encolar `DeleteStoredFiles`, usar siempre `IMessageQueue` dentro de la liberación. La transacción guarda en PostgreSQL el lote, cada ID y su revisión para RabbitMQ. Si la ruta está inactiva o exige el transporte anterior, la transacción falla. Cada pedido reintenta solo durante un día, con una hora de espera como mucho. Mientras tanto no gasta rescates. Cada reintento consulta los archivos que siguen liberados. El borrado es repetible por clave inmutable. Si vence la reserva, la siguiente entrega contabiliza el intento interrumpido al reemplazar el token. Si vence el plazo de ejecución o se apaga la copia, confirmar igual lo ya borrado y aplicar la misma política de reintentos. Cada archivo tiene diez segundos para que conteste el almacén, así uno colgado no gasta el plazo de su lote. El rescate toma solo los pendientes de un pedido que falló, quedó en revisión, tiene la reserva vencida o se perdió con la cola de RabbitMQ (un día después de cuando se esperaba): cierra ese pedido y emite la revisión siguiente en la misma transacción, así una entrega vieja no lo repite. Conservar la asignación mientras exista el archivo liberado ([ADR 0083](/decisions/0083-transporte-rabbitmq)).
+- **Medidas de una foto:** se leen del encabezado antes de decodificar; hasta 16.384 px de lado y 32 Mi px de área (`FileContentInspector`).
+- **Quién lee:** lo decide la política del uso. En Formularios (`FormsFileUseContributor`), quien entra como empresa con el módulo prendido y `formrecords.read`, o quien cargó la respuesta, con `formrecords.create`, solo sobre la suya; y siempre que el archivo sea de ese vínculo.
+- **La red de seguridad:** un trabajo recurrente, una vez por día entre copias, confirma o borra lo subido sin confirmar (el diario, con una sola categoría y el dueño anotado), descarta la anotación de esa categoría que una caída dejó a medio escribir y vuelve a encolar lo liberado que nadie está borrando. Eso último lo hace también cada copia al arrancar, así no depende de que el trabajo esté encendido. El diario espera 24 horas. Cada archivo cuenta sus rescates (`CleanupAttempts`) y espera el doble entre uno y otro, hasta la pasada siguiente; después de `MaxRescueAttempts` (unas tres semanas) no vuelve a la cola, queda la fila y sale un Warning con su id. Es una excepción acotada a la regla de no sumar columnas de reintento: sin ella, un borrado que falla siempre volvería a la cola en cada pasada (KAN-707). Para reintentarlo, poné `CleanupAttempts` en 0 y `CleanupDueAtUtc` en null. Un archivo que falla no retiene a los demás de su lote. Recorre por página y abre una unidad de trabajo solo para los dueños con algo vencido, también en Plataforma ([Dos personas a la vez](/rules/concurrencia)).
+- **El nombre** se guarda cifrado en todos los usos, con la mecánica del [ADR 0065](/decisions/0065-contenido-del-chat-cifrado): no se busca ni se ordena en SQL.
+- **En el front:** una sola miniatura, el visor, el enlace de descarga y `useFileUpload`, en `src/shared/`.
+- **Descarga generada al vuelo.** Un reporte o plantilla que implementa `IGeneratedFileResponse` usa la sobrecarga de `ToFileResult` para adjuntos. No necesita un registro permanente solo para enviarlo.
+- **La inspección PDF.** La entrada y la lectura de Formularios abren los PDF en un proceso del propio ejecutable de la Api. Sólo `PdfInspectionWorker` llama al parser de `FileDocumentInspection`. El proceso recibe sólo bytes, devuelve la clase de PDF y las páginas, y termina al superar el plazo, el tope del heap administrado o el presupuesto acumulado de asignaciones. El archivo temporal se libera aunque se corte ese proceso. Los demás usos conservan el rechazo de PDF cifrados. La revisión privada de WhatsApp conserva el que pide contraseña y puede leer el que sólo restringe permisos.
+
+## Prohibido
+| Qué | Por qué | Lo frena |
+|---|---|---|
+| Una entidad con `StorageKey` o `ThumbnailKey` fuera de `Domain/Files/` | el archivo se registra una sola vez | el [arnés del cambio](/guides/reglas-del-cambio) reconoce herencia directa de `Entity`. `StoredFileArchitectureTests` comprueba también la indirecta |
+| Usar SkiaSharp u OpenMcdf en Application | la inspección pertenece a Infrastructure | el arnés detecta directivas `using` y `StoredFileArchitectureTests` comprueba las dependencias compiladas |
+| Crear otra cola, trabajo o categoría de borrado para archivos de `StoredFiles` | el módulo decide cuándo liberar el vínculo y el núcleo borra al quedar libre | el arnés avisa por nombres de trabajos y entidades de limpieza. `StoredFileLifecycleTests` prueba la liberación. Revisá las otras vías de borrado |
+| Una descarga propia, sin `StoredFileResults` | se pueden perder las cabeceras comunes | el arnés avisa ante entregas HTTP directas. `StoredFileServiceTests` comprueba la autorización al abrir |
+| Confiar solo en el nombre o el tipo declarado | el contenido real puede ser distinto | `FileContentInspectorTests` y `FileIntakeTests` |
+| Quitar un vínculo sin liberarlo, o borrar un archivo confirmado por fuera de la cola | pueden quedar archivos huérfanos o perderse uno retenido | el arnés avisa ante escrituras o borrados directos reconocidos en módulos. `StoredFileLifecycleTests` prueba la liberación |
+| Exponer un archivo privado con una URL pública o firmada que evite el control de la API | el archivo sale solo por la Api, con el permiso de su uso | `FormRecordIsolationTests` y `WhatsAppInboxTests` prueban la descarga privada, el rechazo sin sesión y el vínculo. Revisá también que ningún proveedor entregue acceso directo |
+
+| Excepción | Dónde | Motivo |
+|---|---|---|
+| `StorageKey` fuera de `Domain/Files/` | los adjuntos del Asistente (`AssistantAttachmentBase` y sus limpiezas) | anteriores a la pieza común; los declara `StoredFileArchitectureTests` hasta que pasen a ella |
+| Bytes en una tabla y no en `StoredFiles` | el logo de la página pública (`PublicPage.LogoBytes`, hasta 512 KB) | es público, chico y se guarda con la página |
+
+## Copiá de
+- `Domain/Files/StoredFile.cs`: la entidad y su par de Plataforma.
+- `Infrastructure/Files/FileIntake.cs`: el camino de entrada.
+- `Application/Modules/Forms/Services/FormsFileUseContributor.cs`: un uso declarado, con su tope y quién lo lee.
+- `StoredFileSafetyNetJob.cs` en `Infrastructure/Files/`: la red de seguridad.
+
+## Lo verifica
+
+- `DispatchCutoverTests` comprueba el corte de la ruta, la competencia entre copias, la validación de miembros y el rescate de lo que falló, quedó en revisión o tiene la reserva vencida, hasta el último intento.
+- `DispatchOutboxMigrationTests` comprueba la protección del historial de rutas.
+- `StoredFileArchitectureTests`: ninguna entidad fuera de `Domain/Files/` tiene `StorageKey` ni `ThumbnailKey`, salvo las excepciones declaradas.
+- `FileContentInspectorTests`: el tipo por el contenido, las medidas antes de decodificar, lo dañado o cifrado y el nombre sin U+202E.
+- `FileIntakeTests` comprueba el tope de lectura y los datos del proveedor. `StoredFileServiceTests` comprueba la segunda autorización, el cierre del flujo y el 404.
+- `StoredFileLifecycleTests` comprueba los vínculos retenidos, la transacción de liberación, los reintentos, el avance de un lote cortado y el recorrido por páginas. `LocalFileStoreTests` comprueba qué anotaciones cortadas se descartan.
+
+## Detalle
+[ADR 0075](/decisions/0075-archivos-en-el-nucleo) · [Dos personas a la vez](/rules/concurrencia) (varias copias) · [antivirus, en la lista de lanzamiento](/despliegue/azure#al-lanzar-un-producto)

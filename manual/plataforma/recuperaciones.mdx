@@ -1,0 +1,92 @@
+---
+title: "Revisar un pedido de recuperación"
+sidebarTitle: "Recuperaciones"
+description: "Comprobá el método anterior y el nuevo antes de aprobar o rechazar un pedido de «Recuperar mi cuenta»."
+orden: 2
+icon: "life-buoy"
+---
+
+Cuando una persona pierde el correo o el número con el que entraba, pide **Recuperar mi cuenta** con un método nuevo que ya verificó. El pedido llega acá: si lo aprobás, ese método nuevo pasa a ser el principal de su cuenta.
+
+## Dónde está
+
+**Plataforma → Recuperaciones**. Filtrá **Estado** por **Pendientes** y buscá por cuenta, correo o teléfono. La persona inicia el trámite desde [Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta).
+
+<Frame caption="Tocá el nombre para consultar el pedido. Desde la ficha podés pasar a la revisión.">
+  <img src="/manual/plataforma/img/recuperaciones.jpg" alt="Lista de pedidos con solicitante, fecha y hora, estado y acciones para los pendientes." />
+</Frame>
+
+## Antes de empezar
+
+1. Necesitás el permiso **Recuperaciones**.
+2. El sistema solo comprueba que la persona tiene el método **nuevo**. Que sea la dueña de la cuenta lo tiene que comprobar tu equipo por su cuenta, antes de aprobar.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Abrí el pedido">
+    Tocá el nombre de la persona o **Sin cuenta**. La ficha muestra el estado y los métodos de ingreso. Abrirla no resuelve el pedido.
+  </Step>
+  <Step title="Compará los datos">
+    Mirá la fecha del pedido, **Entraba con** (el método de antes), **Método nuevo** (ya verificado) y **Cuenta encontrada**.
+  </Step>
+  <Step title="Decidí">
+    Si está pendiente, tocá **Revisar** en la ficha o en el menú de la fila. Escribí el **Motivo** y tocá **Aprobar** o **Rechazar**. Si aparece **Confirmá que sos vos**, revisá qué decisión vas a confirmar antes de continuar.
+  </Step>
+  <Step title="Revisá el resultado">
+    El pedido pasa a **Aprobado** o **Rechazado**. Volvé a tocar el nombre para ver quién lo resolvió, en qué fecha y a qué hora, y con qué motivo.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+| Decisión | Qué pasa |
+|---|---|
+| **Aprobar** | El método nuevo pasa a ser el principal de la cuenta; los demás métodos se conservan. Le avisamos al método nuevo y a los otros métodos de la cuenta. La persona entra después con el método nuevo: aprobar no abre una sesión. |
+| **Rechazar** | La cuenta no cambia. Le avisamos al método nuevo. |
+
+Los avisos nunca llevan el motivo.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Sin cuenta, solo se rechaza">
+    Si nadie entraba con el método de antes, **Cuenta encontrada** dice **Ninguna** y **Aprobar** queda apagado.
+  </Accordion>
+  <Accordion title="La cuenta también recibe un aviso al hacerse el pedido">
+    Apenas se hace el pedido, la cuenta recibe «Alguien pidió recuperar tu cuenta» en los métodos que todavía le sirven. Si la persona real no lo pidió, puede escribirle a soporte antes de que lo resuelvas.
+  </Accordion>
+  <Accordion title="Las cuentas de operador no se recuperan acá">
+    Un operador que perdió su método pide ayuda a otro operador. Ver [Operadores](/manual/plataforma/operadores).
+  </Accordion>
+  <Accordion title="Dos operadores a la vez">
+    Dos operadores pueden mirar el mismo pedido, pero solo queda resuelto una vez.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ese método de ingreso ya es de otra cuenta.» | Desde el pedido, alguien sumó ese método a otra cuenta. Rechazá el pedido. |
+| «Ese método de ingreso ya pertenece a esa cuenta.» | La persona ya lo recuperó por otro lado. Rechazá el pedido. |
+| «La cuenta es de un operador de la plataforma: no se recupera desde acá.» | Rechazalo y resolvelo desde [Operadores](/manual/plataforma/operadores). |
+| «Ese pedido ya se resolvió.» | Otro operador lo resolvió: actualizá la lista y mirá **Resolvió**. |
+| «Escribí el motivo.» | El motivo es obligatorio para aprobar y para rechazar. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+En un entorno de prueba, filtrá por pendientes y abrí un nombre. Comprobá que los métodos de ingreso solo aparezcan al abrir el pedido. Tocá **Revisar**, escribí un motivo y cancelá. Verificá que se mantenga el filtro y que el pedido siga pendiente. Repetilo en el celular.
+
+En **Sin cuenta**, comprobá que **Aprobar** esté apagado. Rechazá el pedido con motivo. Con otro pedido de prueba con cuenta, aprobalo y entrá en otra pestaña con el método nuevo. Quitá el filtro y volvé a abrir ambos pedidos. Comprobá el estado, la persona que decidió, el horario y el motivo. No debería ser posible volver a decidir.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Cuentas" href="/manual/plataforma/cuentas">Las cuentas que necesitan recuperación.</Card>
+  <Card title="Recuperar tu cuenta" href="/manual/identidad/recuperar-tu-cuenta">Lo que hace la persona.</Card>
+</CardGroup>

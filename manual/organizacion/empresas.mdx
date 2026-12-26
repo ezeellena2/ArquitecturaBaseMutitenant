@@ -1,0 +1,124 @@
+---
+title: "Crear una empresa y administrar sus miembros"
+sidebarTitle: "Empresas y sus miembros"
+description: "Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles."
+orden: 5
+icon: "briefcase"
+keywords: ["sucursal", "sucursales", "agregar otra empresa", "razón social"]
+---
+
+Una organización puede tener varias **empresas**, por ejemplo una por sucursal o por razón social. Cada empresa tiene sus **miembros**, con roles que valen solo ahí.
+
+## Dónde está
+
+**Administración** → **Empresas**. Tocá el nombre de la empresa para consultar sus datos. Abrí **⋮** y elegí **Ver miembros** o **Ver roles de la empresa** según tus permisos. Si administrás solo algunas empresas, entrás desde **Tus empresas** en el inicio.
+
+<Frame caption="Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles.">
+  <img src="/manual/organizacion/img/empresas.jpg" alt="Sumá empresas a la organización y decidí quién trabaja en cada una y con qué roles." />
+</Frame>
+
+## Antes de empezar
+
+- Para crear, editar o dar de baja empresas necesitás **Administrar empresas**.
+- Para sumar o cambiar miembros de una empresa, **Administrar miembros** en esa empresa. Para verlos, **Ver miembros**.
+- La persona que vas a sumar tiene que estar activa en la organización. Si no está, [invitala](/manual/organizacion/usuarios) primero.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Creá la empresa">
+    Tocá **Crear empresa**. Completá el **Nombre**, la identificación fiscal (en Argentina, el CUIT) si la tiene, y la **Zona de negocio** (**La de la organización** si no elegís otra). Tocá **Crear empresa**: aparece **Creamos … Quedaste con el rol Administrador.**
+  </Step>
+  <Step title="Sumá un miembro">
+    En la ficha, pestaña **Miembros**, tocá **Agregar miembro**. Elegí el **Usuario** (**Elegí un usuario de la organización**) y los **Roles en la empresa**.
+  </Step>
+  <Step title="Ajustá sus roles">
+    Tocá el nombre para comprobar la identidad y la empresa. Cerrá el detalle, abrí **⋮** en esa misma fila, tocá **Cambiar roles**, elegí los **Roles en la empresa** y tocá **Guardar cambios**.
+  </Step>
+</Steps>
+
+## La ficha de una empresa
+
+En la ficha, una banda de color muestra el nombre de la empresa, su estado, el CUIT y la zona horaria. Si la ventana es angosta, **Editar empresa** está en el **⋮** de la banda.
+
+<Frame caption="La banda de la ficha en una ventana angosta, con el estado, el CUIT y la zona horaria.">
+  <img src="/manual/organizacion/img/empresas-ventana-angosta.jpg" alt="Ficha de Delta S.A. en una ventana angosta con el estado Activa, el CUIT, la zona horaria, el menú de más acciones, el botón Agregar miembro y las pestañas Miembros y Roles." />
+</Frame>
+
+<Frame caption="Consultá el estado y los roles del miembro dentro de la empresa seleccionada.">
+  <img src="/manual/organizacion/img/empresas-movil.jpg" alt="Consultá el estado y los roles del miembro dentro de la empresa seleccionada." />
+</Frame>
+
+Si dos empresas tienen el mismo nombre, compará el CUIT antes de actuar. Cuando está disponible, también aparece en el menú y en la confirmación de baja.
+
+En **Inicio → Tus empresas**, el nombre abre **Acceso a la empresa**. Ahí podés comprobar la organización, tus roles y, si tenés permiso para consultar el equipo, la cantidad de miembros. La flecha de la fila y **Ir a empresa** abren la ficha. Consultar tus roles no modifica la empresa ni sus miembros.
+
+<Frame caption="Consultá el acceso antes de entrar a la empresa.">
+  <img src="/manual/organizacion/img/empresas-desde-inicio.jpg" alt="Detalle de Delta Norte en el celular con su organización, el rol de lectura y la cantidad de miembros." />
+</Frame>
+
+## Qué cambia
+
+- El miembro entra a esa empresa con esos roles. No cambia su acceso a la organización ni a las otras empresas.
+- **Dar de baja** a un miembro: deja de entrar a la empresa y pierde sus roles ahí. **Reactivar** lo vuelve a sumar sin roles: **Dale los roles de nuevo.**
+- **Dar de baja** una empresa: nadie entra mientras esté de baja, y sus datos y miembros se conservan. **Reactivar** la vuelve a abrir.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Siempre queda un Administrador">
+    No podés dar de baja al último Administrador de una empresa ni quitarle el rol. Dáselo antes a otra persona.
+  </Accordion>
+  <Accordion title="Invitaciones de la empresa">
+    Las invitaciones que incluyen a la empresa aparecen entre los miembros. Si ves **Sin confirmar**, no hay constancia de entrega. Tocá el nombre para consultar la invitación antes de decidir si la reenviás. Desde el ⋮ podés **Reenviar invitación** o **Revocar invitación**. Si administrás solo la empresa, ves esas opciones solo en las invitaciones que son únicamente de tu empresa; las demás las resuelve quien administra los usuarios.
+  </Accordion>
+  <Accordion title="Una invitación vencida sigue como invitada">
+    En la empresa, una invitación vencida no cambia de estado; para verlas, filtrá **Estado** por **Vencidas**. Si la revocan, la persona sale de **Miembros**. Si nadie la reenvía, sale sola como en [Usuarios](/manual/organizacion/usuarios).
+  </Accordion>
+  <Accordion title="Correo tapado al agregar">
+    Al elegir a quién sumar, ves el nombre y el correo tapado. La búsqueda es solo por nombre.
+  </Accordion>
+  <Accordion title="Roles que se pueden dar acá">
+    La pestaña **Roles** muestra los roles de esta empresa y los que valen en cada empresa. Para uno nuevo, tocá **Crear rol**. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Escribí el nombre de la empresa.» | Completá el **Nombre**. |
+| «Ingresá una identificación fiscal válida.» | Revisá el número. |
+| «Ya hay una empresa con esa identificación fiscal.» | Esa empresa ya existe en la organización: buscala por su CUIT. |
+| «Esta persona ya pertenece a la empresa.» | Si está de baja, usá **Reactivar** en su fila. |
+| «Solo podés agregar a una persona con acceso activo a la organización.» | Reactivala o invitala desde [Usuarios](/manual/organizacion/usuarios). |
+| «Tiene que quedar al menos un administrador en la empresa.» | Dale el rol Administrador a otra persona primero. |
+| «Reactivá la empresa antes de administrar sus miembros.» | Reactivá la empresa desde **Empresas**. |
+| «No podés dar ni quitar un rol de la empresa con permisos que no tenés en ella.» | Elegí otro rol, o pedíselo a quien tenga esos permisos. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Abrí la ficha de una empresa con una cuenta que pueda administrarla y achicá la ventana a unos 768 píxeles. El nombre, el estado, el CUIT y la zona tienen que leerse enteros. Abrí el **⋮** de la banda: tiene que ofrecer **Editar empresa**. Agrandá la ventana y comprobá que vuelva a aparecer como botón.
+
+Usá una cuenta sin rol general y con un rol en dos empresas. Desde **Tus empresas**, abrí el nombre de la segunda, cerrá el detalle y verificá que el foco vuelva al nombre. Cambiá ese rol desde otra sesión y abrí de nuevo la consulta. Verificá el rol actualizado. Si perdiste el permiso para consultar miembros, el recuento debe desaparecer. Entrá por **Ir a empresa** y compará la ficha con la seleccionada.
+
+Con dos empresas de prueba del mismo nombre y distinto CUIT, abrí el menú de la segunda e iniciá la baja. Compará el CUIT de la confirmación con el de la fila. Cancelá y comprobá que ambas sigan activas.
+
+En **Miembros**, consultá una invitación compartida entre dos empresas. Si perdés el permiso de invitar mientras la consulta está abierta, verificá que se cierre y deje de mostrar la entrega y el vencimiento.
+
+Invitá a la empresa a dos correos de prueba, uno con cuenta y otro sin ella, y revocá las dos invitaciones. Ninguno tiene que quedar en **Miembros**, tampoco como una fila de baja sin nombre, y los conteos de los filtros tienen que coincidir con la lista.
+
+Invitá a otros dos y cargale un dato solo a uno, en la pestaña **Datos** de su ficha. Simulá que vencen y que pasan los 30 días. En **Miembros**, con el filtro **Vencidas**, tiene que quedar solo el que tiene el dato, con sus roles en la empresa.
+
+Creá la empresa Norte y sumá a una persona activa con un rol de solo consulta. Entrá con su cuenta: ve Norte en **Tus empresas**. Dala de baja en Norte y volvé a entrar: Norte ya no aparece, y sigue en la organización.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Armar los roles de cada empresa.</Card>
+  <Card title="Usuarios" href="/manual/organizacion/usuarios">Invitar a alguien nuevo.</Card>
+</CardGroup>

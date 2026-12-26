@@ -1,0 +1,117 @@
+---
+title: "Invitar y administrar operadores"
+sidebarTitle: "Operadores"
+description: "Invitá a un operador, reenviá o revocá su invitación, cambiá sus permisos, quitalo o restablecé su autenticador."
+orden: 4
+icon: "user-cog"
+---
+
+Cada operador tiene **permisos individuales**: no hay roles. Le das solo lo que necesita, por ejemplo **Ver organizaciones** para consultar, o **Administrar organizaciones** para aprobarlas y suspenderlas. Los operadores se administran desde **Cuentas**.
+
+## Dónde está
+
+**Plataforma → Cuentas**. Para ver solo operadores, filtrá **Tipo** por **Operadores**. Tocá el nombre para consultar el detalle y **⋮** para abrir las acciones disponibles. Para invitar, usá **Invitar operador**. La entrega de la invitación y la aceptación son pasos distintos.
+
+<Frame caption="Invitá a un operador, reenviá o revocá su invitación, cambiá sus permisos, quitalo o restablecé su autenticador.">
+  <img src="/manual/plataforma/img/operadores.jpg" alt="Invitá a un operador, reenviá o revocá su invitación, cambiá sus permisos, quitalo o restablecé su autenticador." />
+</Frame>
+
+<Frame caption="El menú del operador reúne las acciones disponibles para tu cuenta.">
+  <img src="/manual/plataforma/img/operadores-movil.jpg" alt="El menú del operador reúne las acciones disponibles para tu cuenta." />
+</Frame>
+
+## Antes de empezar
+
+1. Necesitás el permiso **Administrar operadores**.
+2. **Nadie da lo que no tiene:** solo podés dar o quitar permisos que vos tenés.
+3. El correo no puede tener ya una cuenta: un operador no tiene perfil de persona. Usá un correo exclusivo para operar.
+
+## Paso a paso: invitar
+
+<Steps>
+  <Step title="Abrí la invitación">
+    En **Cuentas**, tocá **Invitar operador**.
+  </Step>
+  <Step title="Completá los datos">
+    Escribí el **Correo** y elegí los **Permisos de plataforma**. Cada permiso dice para qué sirve.
+  </Step>
+  <Step title="Mandala">
+    Tocá **Invitar** y confirmá con el código de tu app si te lo pide. Ves **Invitamos a *correo* como operador.**
+  </Step>
+</Steps>
+
+Le llega un correo «Invitación como operador» con los permisos, el vencimiento y el botón **Ingresar**. La invitación vence a los 7 días y queda aceptada cuando la persona completa los dos pasos del [ingreso](/manual/plataforma/entrar).
+
+## Paso a paso: cambiar permisos, quitar o restablecer
+
+<Steps>
+  <Step title="Abrí la ficha">
+    En **Cuentas**, tocá el nombre del operador y elegí **Abrir ficha**. Sus permisos están en **Permisos**.
+  </Step>
+  <Step title="Elegí la acción">
+    - **Cambiar permisos**: marcá o desmarcá y tocá **Guardar cambios**.
+    - **Quitar operador**: deja de entrar a la plataforma.
+    - **Restablecer el autenticador**: para quien perdió el celular o los códigos de recuperación.
+  </Step>
+  <Step title="Escribí el motivo y confirmá">
+    Cada acción pide un **Motivo**, que queda en la Auditoría.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+| Estado en Cuentas | Qué podés hacer |
+|---|---|
+| **Invitación pendiente** | **Reenviar invitación** (vuelve a contar 7 días) o **Revocar invitación** (el correo queda libre). |
+| **Invitación vencida** | Lo mismo. Mientras esté vencida, la persona no recibe códigos. |
+| Activa | **Cambiar permisos**, **Quitar operador**, **Restablecer el autenticador**, y las acciones de [Cuentas](/manual/plataforma/cuentas). |
+
+- **Restablecer el autenticador** cierra sus sesiones y anula sus códigos de recuperación; conserva sus permisos. Al volver a entrar, configura la app de nuevo.
+- **Quitar operador** cierra sus sesiones y borra su autenticador y sus permisos.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Siempre queda alguien que administra operadores">
+    No podés suspender, borrar ni quitarle el permiso al último operador activo con **Administrar operadores**.
+  </Accordion>
+  <Accordion title="No podés actuar sobre tu propia cuenta">
+    Para cambiar tus permisos o restablecer tu autenticador, pedíselo a otro operador.
+  </Accordion>
+  <Accordion title="Un operador con más permisos que vos">
+    No podés cambiarle los permisos, suspenderlo, reactivarlo ni darlo de baja.
+  </Accordion>
+  <Accordion title="Con la invitación pendiente, solo se reenvía o se revoca">
+    Suspender, cerrar sesiones, borrar o cambiar permisos esperan a que la persona acepte.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ese correo ya tiene una cuenta. Un operador no puede tener perfiles de persona.» | Usá otro correo, exclusivo para operar. |
+| «Ese correo ya tiene una invitación. Reenviala desde la lista.» | Buscala en **Cuentas** y tocá **Reenviar invitación**. |
+| «Elegí al menos un permiso de plataforma.» | Marcá algún permiso. |
+| «No podés dar ni quitar permisos que no tenés.» | Pedíselo a un operador que tenga ese permiso. |
+| «Este operador tiene permisos que vos no tenés: no podés cambiarle los permisos, suspenderlo, reactivarlo ni darlo de baja.» | Pedíselo a un operador con más permisos. |
+| «Tiene que quedar al menos un operador activo que pueda administrar operadores.» | Primero dale **Administrar operadores** a otro operador activo. |
+| «No podés aplicar este cambio sobre tu propia cuenta.» | Pedíselo a otro operador. |
+| «Esa cuenta tiene una invitación de operador pendiente: solo se puede reenviar o revocar.» | Esperá a que la acepte, o revocala. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Con una invitación de prueba pendiente, abrí **Ver entrega**. Si figura **Sin confirmar**, cerrá la consulta y elegí **Reenviar invitación**. Debe pedirte confirmación antes de enviar otro correo. Cancelá y verificá que la invitación siga pendiente y que no se envíe otro mensaje.
+
+Invitá a un correo de prueba solo con **Ver organizaciones**. Entrá con esa invitación en otra ventana: completá los dos pasos y comprobá que ve **Organizaciones** sin los botones para cambiarlas, y que en **Cuentas** el estado pasó de **Invitación pendiente** a Activa. Después intentá quitarle **Administrar operadores** al único operador que lo tiene: tiene que aparecer el aviso del último operador.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Entrar a Plataforma" href="/manual/plataforma/entrar">Los dos pasos y «Confirmá que sos vos».</Card>
+  <Card title="Cuentas" href="/manual/plataforma/cuentas">Suspender, cerrar sesiones o borrar una cuenta.</Card>
+</CardGroup>

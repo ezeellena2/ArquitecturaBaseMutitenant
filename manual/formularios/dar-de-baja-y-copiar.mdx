@@ -1,0 +1,97 @@
+---
+title: "Dar de baja, reactivar, borrar y copiar un formulario"
+sidebarTitle: "Baja, borrado y copia"
+description: "Qué se conserva al dar de baja un formulario, cuándo se puede borrar y cómo copiarlo."
+orden: 8
+icon: "archive"
+---
+
+Un formulario que ya no se usa se da de baja: deja de mandarse y de cargarse, pero conserva sus respuestas y se puede reactivar. Borrar es solo para los que nunca recibieron respuestas. Copiar arma un borrador nuevo a partir de otro.
+
+## Dónde está
+
+En **Gestión de formularios › Formularios**, el menú **⋮** de la fila: **Copiar**, **Dar de baja**, **Reactivar** y **Borrar**. También desde el formulario abierto, en **Diseño**: la tarjeta **Más acciones** tiene **Copiar** y **Dar de baja**, y en uno dado de baja, **Reactivar** está arriba y **Copiar** y **Borrar**, en su **⋮**. Con **Dados de baja** en el filtro **Estado** ves los que diste de baja.
+
+<Frame caption="La tarjeta Más acciones del editor permite copiar el formulario o darlo de baja.">
+  <img src="/manual/formularios/img/dar-de-baja-y-copiar.jpg" alt="Tarjeta Más acciones del editor, con Copiar y Dar de baja." />
+</Frame>
+
+## Antes de empezar
+
+1. Dar de baja y reactivar piden **Publicar formularios**; copiar y borrar, **Diseñar formularios**.
+2. Mientras se publica una versión no se puede dar de baja ni borrar.
+3. Desde el editor, con cambios sin guardar, **Copiar** y **Dar de baja** quedan apagados: primero guardá o descartá.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Dar de baja">
+    Tocá **Dar de baja**. El diálogo muestra qué **Deja de pasar** y qué **Se conserva**. Confirmá con **Dar de baja**.
+  </Step>
+  <Step title="Reactivar">
+    En uno dado de baja, tocá **Reactivar**, revisá lo que se publica y confirmá con **Reactivar con la versión N**.
+  </Step>
+  <Step title="Copiar">
+    Tocá **Copiar**, revisá el **Nombre** (viene con «(copia)») y el **Prefijo de numeración**, y tocá **Copiar**.
+  </Step>
+  <Step title="Borrar">
+    Tocá **Borrar** y confirmá. Solo se puede si no tiene respuestas ni envíos abiertos.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+| Acción | Qué pasa |
+|---|---|
+| Dar de baja | No se carga más en la app, no se manda más por el chat y el asistente no lo ofrece. Se conservan las respuestas, con sus fotos, documentos, PDF y aprobaciones; las aprobaciones pendientes se pueden seguir decidiendo. La banda dice **De baja · versión N**. |
+| Reactivar | Se publica una versión nueva, aunque el diseño no haya cambiado, y vuelve a ofrecerse. |
+| Copiar | Se crea un borrador con las preguntas del original. No se copian versiones ni respuestas. |
+| Borrar | Deja de aparecer en la lista, no se puede volver a usar y su prefijo queda reservado. |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Los envíos abiertos siguen">
+    Un formulario mandado por WhatsApp antes de la baja se puede responder hasta que vence, y la respuesta se guarda.
+  </Accordion>
+  <Accordion title="En WhatsApp no se deshace">
+    Cuando vencen los envíos abiertos, el formulario se retira de WhatsApp. La app le dice **deprecar**. Si alguien contestó a tiempo, primero se termina de guardar su respuesta. Para volver a usarlo se reactiva con una versión nueva. El estado del retiro está en **Quién lo dio de baja, cuándo y qué pasa en WhatsApp**.
+  </Accordion>
+  <Accordion title="Si WhatsApp no confirma el retiro">
+    Mientras no se sabe, dice **Sin confirmar en WhatsApp** y se vuelve a consultar solo, cada vez más espaciado. Si WhatsApp lo rechaza cuatro veces, o pasan unos tres días sin poder confirmarlo, queda **No se pudo deprecar en WhatsApp**. No frena nada del formulario.
+  </Accordion>
+  <Accordion title="Si reactivar falla">
+    Si la publicación nueva falla o se descarta, el formulario sigue dado de baja.
+  </Accordion>
+  <Accordion title="El prefijo de una copia">
+    Se propone el primer prefijo libre a partir del original. Se puede cambiar hasta publicar por primera vez.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Tiene respuestas y no se puede borrar.» | Dalo de baja: conserva las respuestas. |
+| «Tiene envíos abiertos y no se puede borrar.» | Esperá a que venzan o dalo de baja. |
+| «Ya hay un formulario con ese prefijo. Elegí otro.» | Cambiá el prefijo de la copia. |
+| «Cambió la situación del formulario. Cerrá este diálogo y revisalo antes de borrarlo.» | Alguien lo usó o publicó mientras tanto: volvé a abrirlo. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Desde el editor de un formulario publicado, cambiá una pregunta sin guardar: **Copiar** y **Dar de baja** se apagan y dicen «Primero guardá los cambios.». Tocá **Descartar** y después **Copiar**: se abre la copia como borrador. Volvé al original y dalo de baja desde **Más acciones**: la banda pasa a **De baja · versión N** y aparece **Reactivar**. Entrá con alguien sin **Publicar formularios**: no ve **Dar de baja**.
+
+Dale de baja a un formulario con respuestas: desaparece de **Cargar**, y sus respuestas siguen en la pestaña **Respuestas**. Reactivalo: vuelve con una versión nueva y las respuestas viejas siguen ahí.
+
+Mandá un formulario por el chat y dalo de baja antes de que lo contesten: el detalle dice **Se deprecan cuando venza el envío abierto.** Contestalo desde el teléfono: la respuesta se guarda igual. Dale de baja a otro sin envíos abiertos: en menos de un minuto el detalle dice **Deprecados el** con la fecha y la hora.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Crear y publicar" href="/manual/formularios/publicar">Publicar la copia.</Card>
+  <Card title="Respuestas y Excel" href="/manual/formularios/respuestas">Las respuestas de un formulario dado de baja.</Card>
+</CardGroup>

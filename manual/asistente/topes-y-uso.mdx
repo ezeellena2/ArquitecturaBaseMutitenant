@@ -1,0 +1,110 @@
+---
+title: "Cupo del día, tope del mes y pantalla de uso"
+sidebarTitle: "Topes y uso"
+description: "Cuántas consultas te quedan, qué pasa al llegar al tope y cómo ver el gasto de la organización."
+orden: 5
+icon: "gauge"
+keywords: ["me quedé sin consultas", "cuánto gasta la IA", "cuánto sale"]
+---
+
+## Dónde está
+
+- Tu cupo aparece en el chat cuando te quedan pocas consultas.
+- El uso de la organización está en **Administración → Asistente → Uso**, para quien tiene el permiso **Configurar el asistente**.
+- En Plataforma, también en **Administración → Asistente → Uso**, con el permiso **Ver el uso del asistente**.
+
+<Frame caption="El aviso del cupo aparece en el mismo chat del Asistente.">
+  <img src="/manual/asistente/img/topes-y-uso.jpg" alt="El chat del Asistente, donde aparece el aviso del cupo del día." />
+</Frame>
+
+## Antes de empezar
+
+Hay dos topes:
+
+| Tope | De quién | Se renueva |
+|---|---|---|
+| **Consultas de hoy** | de cada persona en cada organización | a la medianoche de la zona horaria de la organización; como persona, a la de tu perfil |
+| **Tope del mes** | de la organización, según la clave que paga | al empezar el mes siguiente |
+
+Como persona, hay además un tope del mes compartido por todas las personas, que fija la plataforma.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Mirá cuántas te quedan">
+    Cuando te quedan 10 o menos, el chat muestra **Te quedan N consultas hoy.**
+  </Step>
+  <Step title="Si llegaste al cupo del día">
+    Aparece **Consultas de hoy** con «Usaste tus N consultas de hoy en *Organización*. Vuelven el …, a las …, hora de *Organización*.» En otra organización podés seguir consultando: cada una tiene su cupo.
+  </Step>
+  <Step title="Revisá el uso de la organización">
+    Abrí **Administración → Asistente → Uso**, elegí el mes en la banda y mirá el **Costo**, las **Consultas**, las **Personas** y el **Tope mensual**. Cambiá entre **Por día** y **Por persona** para ver quién consultó y cuánto costó.
+  </Step>
+  <Step title="En Plataforma, mirá quién paga">
+    **Uso por organización y clave** tiene un renglón por organización y clave, y otros para Personas y Operadores. Tocá uno para ver una frase que dice quién paga ese consumo.
+  </Step>
+</Steps>
+
+<Frame caption="El uso del mes de una organización.">
+  <img src="/manual/asistente/img/uso-de-la-organizacion.jpg" alt="Uso del Asistente, con el costo, las consultas, las personas, el tope mensual y la tabla por día." />
+</Frame>
+
+## Qué cambia
+
+Al llegar a un tope, el Asistente deja de responder consultas nuevas hasta que se renueva. Las consultas rápidas y tus conversaciones siguen disponibles. Quien configura con la clave propia de la organización puede subir los topes: ver [Configurar el Asistente](/manual/asistente/configurar).
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Los avisos por correo">
+    Al llegar al 80 % y al 100 % del tope mensual hay un aviso por cada porcentaje. Con la clave propia lo reciben los Dueños activos con correo verificado. Con la clave de la plataforma lo recibe soporte.
+
+    Si todavía no hay quién lo reciba, el aviso queda en espera y sale una sola vez, apenas haya alguien habilitado:
+
+    - **Con la clave propia:** cuando un Dueño verifica su correo, cuando alguien pasa a ser Dueño o cuando se reactiva a un Dueño que ya tenía el correo verificado.
+    - **Con la clave de la plataforma:** cuando Plataforma carga el correo de soporte.
+    - **Con el Asistente apagado o la organización suspendida:** cuando se vuelve a prender o a activar.
+
+    Al cerrar el mes se vence. Si apagás el Asistente o el destinatario pierde acceso antes del envío, el correo pendiente se cancela.
+  </Accordion>
+  <Accordion title="Lo intentado cuenta">
+    Una consulta cuenta aunque el proveedor no llegue a confirmar la respuesta. Solo vuelve al cupo si venció sin llegar a enviarse al proveedor.
+  </Accordion>
+  <Accordion title="Cambiar la zona horaria no suma consultas">
+    Si cambiás la zona horaria a mitad del día, la de la organización o la de tu perfil, lo que ya usaste sigue contando hasta que ese día termine en las dos zonas. La hora que dice **Consultas de hoy** ya lo tiene en cuenta, así que puede no ser la próxima medianoche.
+  </Accordion>
+  <Accordion title="El uso no muestra conversaciones">
+    La pantalla **Uso** muestra cantidades, personas y costos. Nunca muestra qué preguntó cada persona. El costo se conserva aunque se borren las conversaciones.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Usaste tus N consultas de hoy. Vuelven el …, a las …, hora de tu perfil.» | Esperá a que se renueve. |
+| «*Organización* llegó al tope del mes del asistente.» | Esperá al mes siguiente o pedile a quien configura que revise el tope. **Ver uso** abre la pantalla de uso. |
+| «El asistente llegó al cupo de uso de este mes. Vuelve a estar disponible el …» | Es el tope de las personas: vuelve el mes siguiente. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+En una organización de prueba con la clave propia, poné **Consultas por persona por día** en 2. Hacé dos consultas: después de la segunda tiene que aparecer **Consultas de hoy** con la fecha y la hora en que vuelven. Desde otra organización, la misma cuenta tiene que poder seguir consultando. Volvé el tope a su valor anterior.
+
+En una organización con la clave propia donde todavía no hayas consultado hoy, y con la zona de Buenos Aires, poné el tope en 2. Entre las 21 y la medianoche hacé una consulta y cambiá la zona horaria de la organización a **UTC**, donde ya es el día siguiente. Hacé otra consulta: sale. Hacé una tercera: no tiene que salir, y **Consultas de hoy** tiene que decir que vuelven a la medianoche de Buenos Aires. Al terminar, volvé la zona y el tope a su valor.
+
+En **Uso** de una organización que pasó el 80 % del tope tiene que decir «Estás cerca del tope mensual.» y, al 100 %, «Llegaste al tope mensual. Las consultas rápidas siguen disponibles.», con el destinatario del aviso según la clave. En Plataforma, tocá un renglón con clave propia: tiene que aclarar que ese costo no lo paga Plataforma.
+
+En una organización de prueba con la clave propia y sin ningún Dueño con correo verificado, pasá el 80 % del tope: no sale ningún correo. Verificá el correo de un Dueño dentro del mismo mes: el aviso tiene que llegarle enseguida, una sola vez, sin hacer otra consulta. Repetilo en otra organización, pero verificá el correo recién al mes siguiente, y comprobá que no recibe el aviso del mes anterior.
+
+Dejá un correo del mes en curso en la cola de prueba. Quitale el acceso a ese Dueño antes de reanudar el despacho y comprobá que se cancela el envío a su dirección.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Configurar el Asistente" href="/manual/asistente/configurar">Clave, modelo y topes.</Card>
+  <Card title="Hacer una consulta" href="/manual/asistente/preguntar">Volver al chat.</Card>
+</CardGroup>

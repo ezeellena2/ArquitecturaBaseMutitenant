@@ -1,0 +1,114 @@
+---
+title: "Cambiar la configuración del servicio"
+sidebarTitle: "Configuración"
+description: "Cómo se registran personas y organizaciones, los correos de contacto, el nombre de la app, los plazos de retención, la cola de salida y los límites de uso."
+orden: 10
+icon: "settings"
+---
+
+En **Configuración** de Plataforma decidís para todo el servicio si cualquiera puede crear una cuenta o una organización, con qué nombre llegan los correos, cuánto se guardan los datos de los ingresos y cuántos pedidos se aceptan en cada intervalo.
+
+## Dónde está
+
+**Plataforma → Configuración**. Los módulos instalados suman sus propias secciones en la misma pantalla.
+
+<Frame caption="Elegí la sección que querés revisar. Los cambios quedan pendientes hasta que los guardás.">
+  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de todo el servicio con Registro, Contacto, Correos, Retención, Cola de salida, WhatsApp y Límites." />
+</Frame>
+
+## Antes de empezar
+
+Con **Ver la configuración** podés consultar los valores en **Solo lectura**. Para editarlos necesitás **Cambiar la configuración**. Solo aparecen las secciones de los módulos disponibles para tu cuenta.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí una sección">
+    En la computadora usá la barra de secciones. En el celular abrí el selector o usá las flechas. Podés pasar de **Registro** a **Contacto** y volver sin perder lo escrito.
+  </Step>
+  <Step title="Revisá los valores">
+    Consultá los rangos con el ícono de información. En **Correos**, mirá el ejemplo **Así llega** mientras editás el nombre o el remitente. La vista previa no envía correos.
+  </Step>
+  <Step title="Confirmá el alcance">
+    Tocá **Guardar cambios**. Si modificaste ajustes generales, en **¿Guardar la configuración?** revisá los campos que cambian y escribí el **Motivo**. El aviso **Estos cambios valen para todo el servicio.** recuerda que no se limitan a una organización. Si cambiaste un plazo de la cola de salida, debajo se explica qué pasa con los mensajes que esperan. Tocá **Guardar**. Si aparece **Confirmá que sos vos**, completá la verificación. Si cancelás esa verificación, podés revisar el motivo y el borrador.
+  </Step>
+  <Step title="Comprobá el resultado">
+    Esperá **Guardamos la configuración.** Antes de guardar, **Descartar cambios** recupera los valores guardados. Si cambiaste solo un módulo, se guarda por separado y no se pide el motivo general.
+  </Step>
+</Steps>
+
+<Frame caption="Antes de guardar, revisá qué cambia y escribí el motivo.">
+  <img src="/manual/plataforma/img/configuracion-confirmar.jpg" alt="Confirmación de la configuración con el campo que cambia, el aviso de que vale para todo el servicio y el motivo." />
+</Frame>
+
+## Qué podés cambiar
+
+| Sección | Campo | Qué decide |
+|---|---|---|
+| **Registro y altas** | **Registro de personas** | **Abierto**: cualquiera crea su cuenta. **Cerrado**: solo entran las personas invitadas a una organización. |
+| | **Alta de organizaciones** | **Abierta**: la organización queda activa al crearla. **Requiere aprobación**: espera a que un operador la apruebe ([Organizaciones](/manual/plataforma/organizaciones)). **Cerrada**: solo la plataforma crea organizaciones. |
+| | **Organizaciones propias por persona** | Cuántas organizaciones puede crear una persona, de 1 a 50. |
+| **Contacto** | **Correo de ventas**, **Correo de soporte** | El de soporte figura en los avisos de recuperación y de borrado de una cuenta, y si falla la conexión de un número. Ahí llegan también los avisos del tope de la IA que paga la plataforma. El de ventas se guarda, pero todavía no se muestra. Los dos son obligatorios al guardar. |
+| **Nombre y correos** | **Nombre de la aplicación**, **Nombre del remitente**, **Logo de los correos** | Cómo se presenta el servicio en los correos, el bot de WhatsApp y la pestaña del navegador. **Así llega** muestra el correo de un código como lo recibe una persona. |
+| **Privacidad y retención** | **Datos de los ingresos**, **Códigos y enlaces**, **Invitaciones cerradas** y otros plazos | Cuánto se guarda cada dato antes de borrarse. Cada campo dice su mínimo y su máximo. **Invitaciones cerradas** vale también para las que vencieron y nadie aceptó. |
+| **Vigencia máxima de la cola de salida** | Respuestas del bot, chat, difusiones, avisos de cuenta y avisos legales | Cuánto espera un mensaje que no pudo salir antes de descartarse. |
+| **Límites de uso** | Pedidos y **Cada**, por perfil | Cuántos pedidos se aceptan por dirección IP, cuenta u organización, y en el ingreso, el Asistente, WhatsApp y las integraciones. |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="La política de privacidad tiene que prometer los mismos plazos">
+    Si cambiás un plazo de **Privacidad y retención**, publicá una versión nueva de la política. Ver [Documentos legales](/manual/plataforma/documentos-legales).
+  </Accordion>
+  <Accordion title="«Invitaciones cerradas» incluye las que vencieron sin aceptarse">
+    El plazo cuenta desde que la invitación se aceptó, se revocó o venció. Cuando vence sin aceptarse y se cumple, la persona sale de **Usuarios** de esa organización, con los roles y las empresas que le habían ofrecido. Si le cargaron [datos](/manual/formularios/datos-de-las-personas) en Formularios, se queda hasta que la organización lo resuelva. El Dueño que invitó la plataforma tampoco sale solo mientras la organización no esté cerrada: así le podés reenviar la invitación.
+  </Accordion>
+  <Accordion title="Lo que no está en la pantalla">
+    El plazo para arrepentirse de borrar una cuenta es fijo: 30 días. La dirección desde la que salen los correos la fija la instalación y se ve en **Así llega**, sin poder editarla.
+  </Accordion>
+  <Accordion title="Si otro operador guardó antes">
+    Tu guardado no pisa el suyo: te avisamos que alguien cambió la configuración para que veas lo nuevo antes de decidir.
+  </Accordion>
+  <Accordion title="Se guardó la configuración general y quedó un módulo pendiente">
+    Si falla un módulo después de guardar los ajustes generales, los cambios confirmados se mantienen. Corregí la parte pendiente y volvé a guardar. No hace falta repetir los cambios generales.
+  </Accordion>
+  <Accordion title="Un límite muy bajo frena a todos">
+    Quien supera un límite ve «Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.». Cambialos de a poco.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Usá un número de 1 a 50.» | Corregí **Organizaciones propias por persona**. |
+| «Ingresá un correo válido.» | Corregí el correo de ventas o de soporte. |
+| «Tiene que ser de *mín* a *máx*.» | Corregí el plazo con el rango que dice el campo. |
+| «Escribí un nombre de hasta 60 caracteres.» | Acortá el nombre. |
+| «Usá una dirección que empiece con https://.» | Corregí el logo, o dejalo vacío. |
+| «Usá un tiempo de 1 segundo a 24 horas.» | Corregí el **Cada** de ese límite. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+En una instalación de prueba, entrá primero con **Ver la configuración**. Comprobá que podés recorrer las secciones sin editar ni guardar. Con permiso de gestión, cambiá **Organizaciones propias por persona** y un correo. Pasá por **Límites** y volvé. Al guardar, verificá que aparezcan el valor anterior, el nuevo, el nombre del campo de correo y el aviso **Estos cambios valen para todo el servicio.** Cancelá y tocá **Descartar cambios**. Comprobá que vuelvan los datos originales. Repetilo en el celular con las flechas.
+
+Con WhatsApp habilitado, prepará el entorno de prueba para que rechace una sola vez el plazo de los chats. Cambiá **Correo de ventas** y **Guardar los mensajes de los chats**. Guardá con motivo. Comprobá que se avise que el correo quedó guardado y que WhatsApp sigue pendiente. Corregí solo el plazo y volvé a guardar. Al recargar, verificá ambos valores. En **Auditoría**, comprobá que el cambio de correo figure una sola vez.
+
+En **Cola de salida**, escribí 61 minutos en **Respuestas automáticas del bot** y tocá **Guardar cambios**. Corregí el error y cambiá también **Correo de ventas**. En la confirmación tienen que figurar los dos campos, el aviso **Estos cambios valen para todo el servicio.** y qué pasa con la cola de salida. Guardá con motivo y recargá. Si te pide confirmar tu identidad, cancelá primero y verificá que no se haya guardado. Después de confirmar, buscá el motivo en **Auditoría**.
+
+Con dos sesiones de prueba abiertas, cambiá un plazo en ambas. Guardá primero en una. En la otra comprobá que se avise del conflicto, que **Seguir editando** conserve el borrador y que **Ver lo nuevo** permita recuperar lo guardado. Si perdés el permiso de gestión mientras escribís el motivo, el diálogo debe cerrarse y la pantalla debe volver a **Solo lectura** sin enviar el cambio.
+
+Con un entorno de prueba, pasá **Registro de personas** a **Cerrado** y guardá. En otra pestaña, sin sesión, intentá crear una cuenta: el registro tiene que estar cerrado. Volvé a **Abierto** y comprobá que se puede crear de nuevo. En **Auditoría**, filtrá por **Configuración**: están los dos cambios con su motivo.
+
+Bajá **Invitaciones cerradas** a 7 días y guardá. En una organización de prueba, invitá a dos correos, cargale un dato de Formularios a uno y simulá que las dos invitaciones vencieron hace 8 días. Al día siguiente sale de **Usuarios** solo quien no tiene datos. Hacé lo mismo con una organización creada desde Plataforma cuyo Dueño todavía no aceptó: su invitación tiene que seguir ahí. Volvé el plazo a su valor.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Organizaciones" href="/manual/plataforma/organizaciones">Aprobar las altas que esperan.</Card>
+  <Card title="Auditoría" href="/manual/plataforma/auditoria">Quién cambió la configuración.</Card>
+</CardGroup>

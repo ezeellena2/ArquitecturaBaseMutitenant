@@ -1,0 +1,130 @@
+---
+title: "Mandar una difusión y leer los resultados"
+sidebarTitle: "Difusiones"
+description: "Mandá una promoción a los contactos que la aceptan y entendé qué pasó con cada uno."
+orden: 2
+icon: "megaphone"
+keywords: ["oferta", "promoción", "mandar un mensaje a todos", "publicidad"]
+---
+
+## Dónde está
+
+**WhatsApp › Difusiones**, con el permiso **Mandar difusiones**. **Nueva difusión** abre el formulario.
+
+<Frame caption="Revisá el estado y los resultados de las difusiones.">
+  <img src="/manual/whatsapp/img/difusiones.jpg" alt="Revisá el estado y los resultados de las difusiones." />
+</Frame>
+
+## Antes de empezar
+
+- Una plantilla de **Marketing** aprobada por Meta, creada en la app ([Plantillas](/manual/whatsapp/plantillas)).
+- Un número conectado con medio de pago en Meta.
+- Contactos que aceptan promociones ([Contactos](/manual/whatsapp/contactos)).
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí qué mandar">
+    En **Nueva difusión**, escribí el **Nombre** y elegí la **Plantilla**. Completá sus variables.
+  </Step>
+  <Step title="Elegí a quién">
+    En **Destinatarios**, **Todos los que aceptan** o **Una etiqueta**.
+  </Step>
+  <Step title="Elegí cuándo">
+    En **Cuándo**, elegí **Ahora** o **Programar** con **Fecha y hora**. Si la promoción tiene un horario de cierre, completá **Enviar hasta (opcional)**. La pantalla muestra la zona horaria y el máximo que permite Plataforma. Si no indicás un cierre, rige ese máximo desde el inicio.
+  </Step>
+  <Step title="Revisá y confirmá">
+    La **Vista previa** muestra el mensaje con el botón **No recibir más**, la cantidad de contactos y el costo estimado. Tocá **Revisar programación**, verificá las dos horas y confirmá.
+
+    Si el cierre coincide con el inicio, es anterior o supera el máximo, vas a ver un aviso en **Enviar hasta**. Corregí la hora y volvé a tocar **Revisar programación**. La difusión se programa cuando confirmás.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+En **Difusiones**, tocá el nombre o elegí **⋮ › Ver detalle** para consultar el estado y las cifras más recientes. Para ver qué pasó con cada destinatario, elegí **Ver resultados** en el detalle o desde **⋮** en la lista.
+
+Mientras un mensaje está en cola, todavía falta que WhatsApp lo acepte. En **Resultados**, **Aceptados sin entrega** indica que WhatsApp ya aceptó esos mensajes y todavía no confirmó su entrega. La entrega puede ocurrir después del cierre.
+
+## Si vence el plazo
+
+Cuando veas **Pausada por vencimiento**, abrí **Ver resultados** y revisá cuántos contactos quedaron pendientes. La difusión no se reactiva sola. Si la promoción terminó, elegí **Cancelar difusión**.
+
+Si todavía hay mensajes en cola, **Reprogramar pendientes** puede tardar en aparecer. Esperá a que se confirme qué pasó con esos mensajes y volvé a abrir el detalle. Evitá duplicar la difusión mientras tanto porque podrías repetir la promoción a contactos que ya la recibieron.
+
+Si querés continuar, tocá **Reprogramar pendientes**, elegí un inicio futuro y, si corresponde, un nuevo cierre. Tocá **Revisar reprogramación** y después **Confirmar reprogramación**. Solo se usa la audiencia original y se vuelven a comprobar las bajas. Los mensajes ya aceptados y los que están **En revisión** quedan fuera para evitar duplicados.
+
+<Frame caption="Revisá el inicio, el cierre y el máximo permitido antes de confirmar.">
+  <img src="/manual/whatsapp/img/difusiones-reprogramar.jpg" alt="Reprogramación de 18 pendientes de una difusión vencida, con horario de Buenos Aires." />
+</Frame>
+
+Antes de confirmar, comprobá la cantidad de pendientes y la zona horaria. Con **Volver** podés corregir el horario sin reprogramar.
+
+<Frame caption="La confirmación incluye solo los contactos pendientes.">
+  <img src="/manual/whatsapp/img/difusiones-confirmar.jpg" alt="Confirmación de 18 pendientes con inicio a las 9 y cierre a las 11, hora de Buenos Aires." />
+</Frame>
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Solo a quienes aceptan promociones">
+    Los destinatarios se fijan al crearla, y al mandar se vuelve a mirar el consentimiento: quien se dio de baja en el medio no la recibe.
+  </Accordion>
+  <Accordion title="La baja">
+    Tocar **No recibir más**, o contestar solo «baja», «stop» o «no recibir más», da de baja al contacto de las promociones. Una respuesta en los 7 días siguientes cuenta en **Respondieron**.
+  </Accordion>
+  <Accordion title="Pausada">
+    Si el número necesita reconectarse, Meta lo restringió, falta el medio de pago o lo desconectaron, la difusión queda **Pausada**. Tocá **Por qué está pausada**, resolvé el número y, en el ⋮ de la difusión, tocá **Reanudar**. Si lo desconectaron, alcanza con volver a conectarlo. No crees otra: duplicarías los envíos.
+
+    Si tenés otro número conectado, no se detiene: en unos minutos, lo que faltaba sale por ese, sin alargar el plazo. Meta tiene que haber aprobado la plantilla también en la cuenta de ese número. Mientras la revisa, la difusión queda **Pausada** con todos en **Pendientes** y la podés reanudar cuando la aprueba.
+  </Accordion>
+  <Accordion title="Más contactos que el límite diario de Meta">
+    Meta limita a cuántas personas distintas les podés escribir en 24 horas. Si la difusión tiene más, sale una parte y el resto queda en **Pendientes**. Sigue sola cuando se libera lugar, mientras no termine el plazo.
+
+    Con un plazo de 24 horas, lo habitual es que no alcance: la difusión queda **Pausada por vencimiento** y podés tocar **Reprogramar pendientes**. No ocupan un lugar en ese límite quienes se dieron de baja antes de recibirla, ni quienes quedaron en **No llegaron** porque Meta pausó o rechazó la plantilla antes de que les tocara. Los que WhatsApp rechazó al mandarla sí: si rechaza a todos, en 24 horas no figuran en **No llegaron** más contactos que los del límite.
+  </Accordion>
+  <Accordion title="Sin confirmar">
+    WhatsApp no confirmó si le llegó. No se repite solo y no cuenta como mandado ni como «No llegó».
+  </Accordion>
+  <Accordion title="Una plantilla que Meta pasó a Marketing">
+    Una plantilla creada como Utilidad que Meta pasó después a Marketing no tiene el botón para darse de baja, así que no sirve para difusiones.
+  </Accordion>
+  <Accordion title="Cancelar">
+    **Cancelar difusión** vale mientras está programada o pausada: lo que falta no se manda. Para repetirla, **Duplicar**.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ninguno de esos contactos acepta promociones.» | Elegí otra etiqueta o revisá los consentimientos en Contactos. |
+| «Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.» | Creá una plantilla de Marketing. |
+| «Meta todavía no aprobó esa plantilla.» | Esperá la aprobación en Plantillas. |
+| «Esa difusión ya no se puede cancelar.» | Ya salió entera o ya estaba cancelada. |
+| «Solo podés reanudar una difusión que está en pausa.» | Recargá la lista: puede que ya se haya reanudado. |
+| «Sin tarifa disponible» | No hay tarifas de Meta cargadas para estimar el costo: avisale a Plataforma. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Buscá una difusión por nombre y filtrá por estado. Tocá el nombre y elegí **Ver resultados**. Comprobá que el nombre y las cantidades coincidan con el detalle si no hubo nuevos envíos. Volvé a la lista y verificá que conserve la búsqueda y el estado elegido. Abrí **⋮ › Ver resultados** y comprobá que lleve a la misma difusión.
+
+Dejá vencer una difusión de prueba con todos sus mensajes en cola. Comprobá que los que quedaron sin enviar vuelvan a pendientes y que los aceptados o sin confirmar queden fuera. Cuando aparezca **Reprogramar pendientes**, revisá la cantidad y cerrá el diálogo sin confirmar. La difusión debe seguir en pausa.
+
+En **Nueva difusión**, elegí **Programar** y poné la misma hora en los dos campos. Tocá **Revisar programación**. Verificá que el aviso aparezca junto al cierre y que no se abra la confirmación. Elegí un horario posterior dentro del plazo y comprobá que ahora puedas revisar los datos.
+
+En el entorno de prueba, dejá vencer una difusión con mensajes pendientes. Comprobá que quede **Pausada por vencimiento** al volver a abrirla. Elegí **Reprogramar pendientes** y probá un cierre igual al inicio. La pantalla debe impedir la confirmación. Corregí la hora y comprobá que los mensajes aceptados o en revisión queden fuera de la nueva programación.
+
+Con dos contactos de prueba que aceptan promociones y uno que no, creá una difusión a **Todos los que aceptan**: la vista previa tiene que decir 2 contactos. Después de mandarla, uno de ellos toca **No recibir más**: en **Resultados** aparece en **Se dieron de baja** y su ficha dice «Se dio de baja de las promociones». Con una plantilla en revisión que Meta ya aprobó, abrí **Plantillas**, esperá unos segundos y volvé a abrirla: tiene que figurar aprobada.
+
+En el entorno de prueba, conectá dos números de la misma cuenta de Meta, programá una difusión para unos minutos después y desconectá el primero antes de esa hora. Tiene que salir por el segundo, una sola vez por contacto y sin nadie en **No llegaron**. Repetí la prueba con un solo número: la difusión tiene que quedar **Pausada**, con todos en **Pendientes**. Volvé a conectar ese número y tocá **Reanudar**: tiene que salir una sola vez por contacto.
+
+En el entorno de prueba, con un solo número conectado, programá una difusión para dentro de una hora. Después conectá un segundo número, de otra cuenta de Meta, y dejá la plantilla en revisión en esa cuenta. Desconectá el primero antes de la hora: la difusión tiene que quedar **Pausada**, sin nadie en **No llegaron**. Cuando Meta apruebe la plantilla en esa cuenta, **Reanudar** la manda por el segundo.
+
+</Accordion>
+
+## Seguí con
+
+[Plantillas](/manual/whatsapp/plantillas) · [Contactos](/manual/whatsapp/contactos) · [Conectar un número](/manual/whatsapp/conectar-un-numero)

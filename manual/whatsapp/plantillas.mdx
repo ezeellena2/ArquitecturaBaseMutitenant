@@ -1,0 +1,96 @@
+---
+title: "Crear una plantilla y esperar la aprobación de Meta"
+sidebarTitle: "Plantillas"
+description: "Prepará los mensajes que podés mandar pasadas las 24 horas o en una difusión."
+orden: 6
+icon: "file-text"
+---
+
+## Dónde está
+
+**Administración › WhatsApp › Plantillas**, con el permiso **Administrar WhatsApp**.
+
+<Frame caption="Prepará los mensajes que podés mandar pasadas las 24 horas o en una difusión.">
+  <img src="/manual/whatsapp/img/plantillas.jpg" alt="Prepará los mensajes que podés mandar pasadas las 24 horas o en una difusión." />
+</Frame>
+
+## Antes de empezar
+
+Necesitás al menos un número conectado: la plantilla se manda a Meta en la cuenta de cada número. Elegí el tipo:
+
+| Tipo | Para qué |
+|---|---|
+| **Utilidad** | avisos sobre algo que la persona pidió o hizo, en un chat |
+| **Marketing** | promociones; es la única que sirve para difusiones |
+
+## Paso a paso
+
+<Steps>
+  <Step title="Creala">
+    Tocá **Nueva plantilla**. Escribí el **Nombre**, elegí el **Tipo** y escribí el **Texto**.
+  </Step>
+  <Step title="Sumá datos variables">
+    Agregá **Nombre del contacto** u **Otro dato**. Cada dato lleva su nombre y un ejemplo, que Meta pide para revisarla. **Así llega** muestra cómo se ve.
+  </Step>
+  <Step title="Mandala a revisión">
+    Tocá **Mandar a Meta**. Ves «Mandamos «*Nombre*» a Meta para que la revise.».
+  </Step>
+  <Step title="Esperá la aprobación">
+    Buscá la plantilla y tocá su nombre para consultar el texto, el tipo y el estado. La app actualiza **Estado en Meta** cuando pasa de **En revisión** a **Aprobada** o **Rechazada**. Mientras siga en revisión no vas a poder duplicarla.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+Una plantilla **Aprobada** aparece en **Elegir plantilla** de los chats y, si es Marketing, en **Nueva difusión**. Una Marketing lleva siempre el botón **No recibir más**, para que la persona se dé de baja.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Aprobada en todas las cuentas">
+    Si tus números son de distintas cuentas de Meta, la plantilla queda aprobada solo cuando la aprueban todas; si una la rechaza, queda rechazada.
+  </Accordion>
+  <Accordion title="Si Meta cambia el tipo">
+    Meta puede pasar una plantilla de Utilidad a Marketing. Se sigue mandando en los chats, sin el botón de baja, pero no sirve para difusiones: para eso creá una de Marketing.
+  </Accordion>
+  <Accordion title="Rechazada">
+    Tocá **Por qué la rechazó Meta**. Para corregirla, elegí **⋮ › Duplicar** en la lista, corregí el texto de la copia y mandala a revisión.
+  </Accordion>
+  <Accordion title="Si una cuenta tarda en responder">
+    La app conserva lo que Meta ya confirmó en las otras cuentas. Antes de repetir el pedido, comprueba si Meta ya recibió esa versión. Si Meta no responde, vuelve a intentar durante un día. Con varios números en la misma cuenta de Meta, sigue con otro que esté conectado aunque hayas desconectado el primero. Si el único que queda pide reconexión, volvé a conectarlo en [Números](/manual/whatsapp/conectar-un-numero).
+  </Accordion>
+  <Accordion title="Borrar">
+    **Borrar** quita la plantilla de la app. En cada cuenta de Meta solo se retira la versión que la app pudo identificar como propia, en el idioma elegido. Los demás idiomas se conservan. Si otra plantilla ocupa ese nombre, la app deja esa coincidencia para revisión.
+  </Accordion>
+  <Accordion title="Con un PDF de encabezado">
+    Si tu plataforma lo habilitó, una plantilla puede llevar **Documento (el PDF)** en el **Encabezado**, para los avisos automáticos de Formularios. La app arma el PDF de ejemplo que pide Meta.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Conectá un número para crear plantillas.» | Conectá un número primero. |
+| «Ya hay una plantilla con ese nombre.» | Elegí otro nombre. En Plataforma, los nombres de las plantillas del sistema están reservados. |
+| «Escribí un ejemplo: Meta lo pide para revisarla.» | Completá el ejemplo de cada dato. |
+| «Numerá los datos desde el 1 y sin saltear ninguno.» | Revisá el orden de los datos en el texto. |
+| «Meta no recibió la plantilla. Probá de nuevo en un rato.» | Volvé a abrir **Plantillas** y buscá el nombre antes de crear otra. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Buscá una plantilla en revisión, tocá su nombre y verificá el texto y el estado. Cerrá el detalle y comprobá que **⋮** no ofrezca **Duplicar**. En una aprobada, elegí **⋮ › Duplicar**. Debe abrirse **Nueva plantilla** con los datos de la original. Cancelá y comprobá que no se haya creado otra.
+
+Creá una plantilla de Marketing con el dato **Nombre del contacto** y mandala a Meta: en la lista queda **En revisión**. Cuando pase a **Aprobada**, abrí **Nueva difusión**: tiene que aparecer en **Plantilla**, y su vista previa tiene el botón **No recibir más**.
+
+En un entorno de prueba, usá dos versiones del mismo nombre, una en español creada desde la app y otra en inglés cargada directamente en Meta. Borrá la de español. En WhatsApp Manager comprobá que la de inglés sigue disponible. Si se interrumpe la conexión durante el retiro, al recuperarla debe quedar el mismo resultado.
+
+Con dos números de la misma cuenta de Meta, creá una plantilla y desconectá el primero que conectaste mientras está **En revisión**. Al abrir **Plantillas** otra vez, el estado sigue llegando y **Borrar** la retira de Meta.
+
+</Accordion>
+
+## Seguí con
+
+[Difusiones](/manual/whatsapp/difusiones) · [Atender un chat](/manual/whatsapp/chats)

@@ -1,0 +1,90 @@
+---
+title: "El WhatsApp de la plataforma"
+sidebarTitle: "WhatsApp de la plataforma"
+description: "Conectá el número que manda códigos, invitaciones y avisos, atendé las consultas y elegí los países que reciben códigos."
+orden: 10
+icon: "shield"
+---
+
+## Dónde está
+
+| Pantalla | Permiso |
+|---|---|
+| **Administración › WhatsApp › Número**, **Bot**, **Equipos** y **Plantillas** | **Administrar el WhatsApp de Plataforma** |
+| **Consultas** | **Atender consultas** |
+| **Configuración**, sección **WhatsApp** | **Cambiar la configuración** |
+
+<Frame caption="Conectá el número que manda códigos, invitaciones y avisos, atendé las consultas y elegí los países que reciben códigos.">
+  <img src="/manual/whatsapp/img/whatsapp-de-la-plataforma.jpg" alt="Conectá el número que manda códigos, invitaciones y avisos, atendé las consultas y elegí los países que reciben códigos." />
+</Frame>
+
+## Antes de empezar
+
+El número de la plataforma manda los **códigos, invitaciones y avisos de la cuenta y de la organización** a todas las personas. Necesita medio de pago en Meta: sin él, todo eso sale solo por correo.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Conectá el número">
+    En **Número**, tocá **Conectar número** y seguí la ventana de Meta, como en [Conectar un número](/manual/whatsapp/conectar-un-numero). Si ya hay uno, tocá **Conectar otro número**. En **¿Reemplazar el número?**, revisá cuál vas a sustituir antes de tocar **Seguir en Meta**. Cuando Meta confirme el alta, los códigos, avisos y consultas pasarán al nuevo número.
+  </Step>
+  <Step title="Decidí si atiende consultas">
+    En **Servicios**, revisá los canales de **Códigos de ingreso** e **Invitaciones y avisos**. Con **Atiende consultas** activado, los chats llegan a **Consultas**. Si lo apagás, sigue respondiendo el bot de ingreso. En **Actividad del mes** podés ver los mensajes de servicio y los que tienen cargo.
+  </Step>
+  <Step title="Armá el bot y los equipos">
+    Igual que una organización ([Bot y equipos](/manual/whatsapp/bot-y-equipos)), con operadores en lugar de personas. El menú empieza siempre por la opción del sistema **Manda el botón para ir al ingreso**.
+  </Step>
+  <Step title="Consultá las plantillas">
+    En **Plantillas**, elegí **Para consultas** o **Del sistema**. Tocá el nombre para leer el texto y revisar el estado en Meta. Las del sistema son de solo lectura.
+  </Step>
+  <Step title="Elegí los países">
+    En **Configuración › WhatsApp**, **Países que reciben códigos**. Tocá **Guardar cambios** y confirmá con **Guardar**.
+  </Step>
+</Steps>
+
+## Qué cambia
+
+- Solo a números de los países elegidos se mandan códigos de ingreso por WhatsApp, y solo de ellos se aceptan números nuevos para ingresar o vincular. Cada código se paga con la tarifa de Meta del país del número.
+- Los mismos países deciden si el bot le ofrece crear la cuenta a alguien que escribe sin estar registrado, y qué teléfonos se invitan en **Cargar teléfonos**.
+- Ahí mismo se eligen **Guardar los mensajes de los chats** del número de la plataforma y el **Máximo para las organizaciones**.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Sacar un país no deja a nadie afuera">
+    Quien ya tiene ese número verificado sigue entrando con él. El cambio vale para números nuevos.
+  </Accordion>
+  <Accordion title="No hay «Desconectar»">
+    El número de la plataforma se cambia conectando otro.
+  </Accordion>
+  <Accordion title="Para reconectar">
+    Si Meta deja de aceptar su permiso, los códigos y los avisos salen solo por correo y las consultas no se pueden responder hasta reconectarlo.
+  </Accordion>
+  <Accordion title="Plantillas">
+    **Plantillas** muestra las **Del sistema**, solo para leer, y las **Para consultas**, que crea la plataforma (solo Utilidad).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Elegí al menos un país.» | La lista no puede quedar vacía. |
+| «Incluí al menos un país con tarifas de Meta cargadas.» | Sumá un país que tenga tarifa, como Argentina. |
+| «WhatsApp no está habilitado para ese país.» | Lo ve quien quiere sumar o usar un número de un país que no está en la lista. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Con un número de prueba conectado, tocá **Conectar otro número**. El aviso debe identificar el número actual. Cancelá y comprobá que no se abra la ventana de Meta y que sigan iguales la conexión y los servicios.
+
+En **Plantillas**, elegí **Del sistema** y consultá una por nombre. Verificá que puedas leer el texto y que no se ofrezcan **Duplicar** ni **Borrar**.
+
+En **Configuración › WhatsApp**, dejá solo Argentina. Desde **Mi cuenta** de una cuenta de prueba, intentá sumar un número de Uruguay: tiene que responder «WhatsApp no está habilitado para ese país.».
+
+</Accordion>
+
+## Seguí con
+
+[Conectar un número](/manual/whatsapp/conectar-un-numero) · [Plataforma](/manual/plataforma/index)

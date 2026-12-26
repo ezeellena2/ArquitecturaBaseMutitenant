@@ -1,0 +1,138 @@
+---
+title: "Consultar y exportar las respuestas"
+sidebarTitle: "Respuestas y Excel"
+description: "Buscá en la planilla, abrí una respuesta, bajala a Excel y mirá el tablero."
+orden: 5
+icon: "table"
+---
+
+Cada formulario tiene su planilla: una fila por respuesta y una columna por pregunta, de todas las versiones publicadas. Llegan juntas las que se cargaron en la app y las que llegaron por WhatsApp.
+
+## Dónde está
+
+| Para… | Tocá | Pantalla |
+|---|---|---|
+| ver la planilla | el formulario, pestaña **Respuestas** | las respuestas de todas las versiones |
+| ver los números | pestaña **Tablero** | el tablero, que se acomoda al ancho de la pantalla |
+| abrir una respuesta | su fila; **Abrir en pantalla completa** para verla entera | **Respuesta N** |
+
+<Frame caption="La planilla permite ubicar una respuesta y comparar los valores de las preguntas.">
+  <img src="/manual/formularios/img/respuestas.jpg" alt="La planilla permite ubicar una respuesta y comparar los valores de las preguntas." />
+</Frame>
+
+En el celular, cada fila muestra el número y el estado y, abajo, el cliente y el importe, si el formulario los tiene. Tocala para ver la respuesta completa: quién la cargó, cuándo, por qué canal, para qué empresas, todas las preguntas y las fotos.
+
+<Frame caption="En el celular, cada respuesta ocupa dos líneas. Al tocarla se abre completa.">
+  <img src="/manual/formularios/img/respuestas-movil.jpg" alt="Respuestas en el celular, con el número, el estado y el cliente de cada una." />
+</Frame>
+
+<Accordion title="¿Qué veo si el formulario se dio de baja?">
+  En **Respuestas** y **Tablero**, la banda de arriba dice **De baja**, el número de la última versión y la cantidad de respuestas. Podés consultar el historial que te permiten ver tus permisos.
+
+  <Frame caption="El formulario está de baja y conserva sus 24 respuestas.">
+    <img src="/manual/formularios/img/respuestas-baja.jpg" alt="Visita a cliente, de baja en la versión 4, con el historial disponible." />
+  </Frame>
+</Accordion>
+
+## Antes de empezar
+
+1. Con **Ver respuestas** ves todas. Con **Responder formularios** solo, ves únicamente las tuyas.
+2. Para bajar el Excel necesitás **Exportar respuestas**.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Filtrá">
+    Usá **Buscar en textos largos**, la **Empresa**, la **Versión del formulario**, la fecha de recepción (**Hoy**, **Últimos 7 días**, **Este mes** o un rango) y los filtros de cada pregunta.
+  </Step>
+  <Step title="Abrí una respuesta">
+    Tocá la fila. Ves quién la mandó, por qué canal y cuándo, sus **Datos**, sus **Fotos y documentos** y la **Actividad**. Con las flechas pasás a la **Respuesta anterior** o la **Respuesta siguiente** dentro del filtro.
+  </Step>
+  <Step title="Recorré las fotos">
+    En **Respuestas** o **Mis respuestas**, tocá una miniatura. Para cambiar de foto, elegí otra miniatura o usá las flechas del teclado. Con **Escape** volvés a la respuesta.
+
+    **Fecha de respuesta** indica cuándo se envió la respuesta, en tu zona horaria. Es la misma para todas las fotos de esa respuesta. Si abrís la foto desde la tarjeta del formulario en **Chats** de la organización, **Fecha del mensaje** indica la fecha y hora de ese mensaje. Las dos horas pueden diferir. Ninguna indica cuándo se sacó la foto.
+
+    En un borrador o si falta la fecha, el visor la omite.
+  </Step>
+  <Step title="Bajá el Excel">
+    Tocá **Exportar a Excel**. Elegí **Todas las preguntas** o **Solo las visibles** y, si hay un bloque, **Una por respuesta** o **Una por ítem**. El archivo sale con los filtros y el orden de la planilla.
+  </Step>
+</Steps>
+
+<Frame caption="Al cambiar de foto se conserva la fecha de respuesta.">
+  <img src="/manual/formularios/img/visor-respuesta.jpg" alt="Segunda foto de la respuesta con su nombre, tamaño y fecha de respuesta." />
+</Frame>
+
+<Frame caption="En la tarjeta del chat se muestra la fecha del mensaje.">
+  <img src="/manual/formularios/img/visor-mensaje.jpg" alt="Visor de una foto abierta desde Chats con el rótulo Fecha del mensaje." />
+</Frame>
+
+## Qué cambia
+
+Nada: consultar y exportar no modifican las respuestas. El Excel lleva de las fotos y los documentos la cantidad y los nombres, sin los archivos.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Respuesta vacía, «—» y «No se mostró»">
+    Una pregunta sin respuesta queda vacía; una que no existía en la versión con la que se cargó, con «—»; y una que se ocultó por una condición, con «No se mostró». Los filtros distinguen **Con respuesta**, **Sin respuesta**, **No se preguntó** y **No se mostró**.
+  </Accordion>
+  <Accordion title="Cuando no hay respuestas para mostrar">
+    Si todavía no llegó ninguna, o ninguna coincide con los filtros, el mensaje se lee en el centro de la pantalla, aunque la planilla tenga más columnas de las que entran. **Limpiar todo** saca los filtros.
+
+    <Frame caption="El mensaje queda a la vista, aunque la planilla siga hacia la derecha.">
+      <img src="/manual/formularios/img/respuestas-sin-coincidencias.jpg" alt="Planilla de Visita a cliente filtrada por la versión 3, con el mensaje Ninguna respuesta coincide con los filtros y el botón Limpiar todo en el centro." />
+    </Frame>
+  </Accordion>
+  <Accordion title="El enlace que compartís no lleva los filtros">
+    Si copiás la dirección, lleva el orden, las versiones, las columnas y la respuesta abierta. Los filtros quedan solo en tu pantalla.
+  </Accordion>
+  <Accordion title="Las anuladas no salen por defecto">
+    Marcá **Incluir las anuladas** para verlas. No salen en el Excel. Ver [Corregir y anular](/manual/formularios/corregir-y-anular).
+  </Accordion>
+  <Accordion title="El tablero es tuyo">
+    **Agrupar por** cambia entre **Día**, **Semana** y **Mes**, en tu zona horaria. Lo que ocultás con **Quitar del tablero** o cambiás en cada gráfico queda guardado solo para vos; **Volver al automático** lo restablece.
+  </Accordion>
+  <Accordion title="La conversación de origen">
+    En una respuesta que llegó por WhatsApp, **Abrir conversación** aparece si podés atender esa bandeja.
+  </Accordion>
+</AccordionGroup>
+
+Si perdés el permiso para exportar mientras se prepara el Excel, la aplicación interrumpe la descarga. Una copia que ya guardaste en tu equipo sigue ahí.
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No pudimos actualizar las respuestas. Siguen las de antes.» | Actualizá antes de sacar conclusiones sobre una carga reciente. |
+| «El máximo es 10.000 respuestas. Acotá los filtros de la planilla.» | Filtrá por fecha o por versión y exportá en partes. |
+| «El Excel tendría más de 100.000 filas, una por ítem. Acotá los filtros o sacá el bloque de las columnas.» | Elegí **Una por respuesta** o filtrá. |
+| «Ninguna respuesta coincide con los filtros.» | Sacá algún filtro, o todos con **Limpiar todo**. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+En el celular, abrí un formulario con un cálculo y respuestas en distintos estados. Comprobá que cada fila tenga su número y su estado, y el importe solo si lo hay. Tocá una con empresas y fotos: los dos datos están en la respuesta abierta. Volvé y comprobá que seguís en la misma lista. Con una cuenta que solo tiene **Responder formularios**, la fila no dice quién cargó ni quién decidió.
+
+Abrí **Tablero** en una ventana de 768 de ancho, con el menú abierto y después cerrado. Los importes, los gráficos y **Ver como tabla** se leen completos, sin deslizar hacia el costado.
+
+En la compu, abrí la planilla de un formulario con muchas preguntas y filtrá hasta que no quede ninguna respuesta. El mensaje y **Limpiar todo** tienen que verse enteros y en el centro, sin desplazar la planilla. Desplazala de costado: el mensaje queda en su lugar. Repetí con un formulario que todavía no tenga respuestas.
+
+Con **Ver respuestas**, abrí un formulario publicado con respuestas. Anotá la versión y el total. Pedile a quien lo administra que lo dé de baja. Volvé a abrir **Respuestas** y **Tablero** en la computadora y el celular. Comprobá que la banda de arriba diga **De baja** con la misma versión, que el total coincida y que puedas abrir una respuesta anterior.
+
+Dos personas cargan una respuesta cada una. La que tiene solo **Responder formularios** abre **Respuestas** y ve únicamente la suya, también al navegar y al abrir sus archivos. Con **Ver respuestas**, se ven las dos.
+
+Con una respuesta de dos fotos enviada a las 22:20 de tu zona y un mensaje de las 22:21, abrí ambas fotos desde **Mis respuestas** y desde **Respuestas**. Las dos deben mostrar **Fecha de respuesta** a las 22:20. Abrilas desde la tarjeta en **Chats** y comprobá que ambas indiquen **Fecha del mensaje** a las 22:21. Probá también una foto en un borrador. Solo deben aparecer el nombre y el tamaño debajo de la imagen.
+
+En un entorno de prueba, iniciá una exportación y pausá la generación del Excel. Desde otra sesión quitale a la persona el permiso de exportar y conservá el de lectura. Al reanudar, comprobá que puede consultar las respuestas y que no recibe el archivo.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Corregir y anular" href="/manual/formularios/corregir-y-anular">Cambiar una respuesta sin perder su historia.</Card>
+  <Card title="Documentos recibidos" href="/manual/formularios/documentos">Respuestas que nacen de una foto o un PDF.</Card>
+</CardGroup>
