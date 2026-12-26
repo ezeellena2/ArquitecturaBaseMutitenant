@@ -79,15 +79,25 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         context.RequireTransaction();
         _ = tenantContext.RequiredTenantId;
-        // La regla de Invitation.HasUnrecordedExpiry, la misma de IX_Invitations_ExpiryToRecord: pendiente al vencer, aunque
-        // después se la haya revocado.
-        return await context.Invitations.Where(invitation => invitation.ExpiryRecordedAtUtc == null
-                && invitation.ExpiresAtUtc <= nowUtc
-                && (invitation.Status == InvitationStatus.Pending || invitation.Status == InvitationStatus.Revoked
-                    && invitation.RevokedAtUtc >= invitation.ExpiresAtUtc))
+        return await UnrecordedExpiries().Where(invitation => invitation.ExpiresAtUtc <= nowUtc)
             .OrderBy(invitation => invitation.ExpiresAtUtc).ThenBy(invitation => invitation.Id)
             .Take(limit).ToArrayAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(DateTime? after, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        context.RequireTransaction();
+        _ = tenantContext.RequiredTenantId;
+        return await UnrecordedExpiries().Where(invitation => after == null || invitation.ExpiresAtUtc > after)
+            .Select(invitation => invitation.ExpiresAtUtc).Distinct().OrderBy(date => date).Take(limit).ToArrayAsync(cancellationToken);
+    }
+
+    // La regla de Invitation.HasUnrecordedExpiry sin la fecha, la misma de IX_Invitations_ExpiryToRecord: pendiente al vencer, aunque
+    // después se la haya revocado.
+    private IQueryable<Invitation> UnrecordedExpiries() => context.Invitations.Where(invitation => invitation.ExpiryRecordedAtUtc == null
+        && (invitation.Status == InvitationStatus.Pending || invitation.Status == InvitationStatus.Revoked
+            && invitation.RevokedAtUtc >= invitation.ExpiresAtUtc));
 
     public async Task<IReadOnlyList<Guid>> ClaimUnrecordedExpiriesAsync(IReadOnlyCollection<Guid> invitationIds,
         CancellationToken cancellationToken)

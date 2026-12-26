@@ -176,8 +176,6 @@ public sealed partial class TenantScopeUsageTests
         Assert.DoesNotContain(control.Select(call => call.Owner), AccessInitializers.Contains);
     }
 
-    private const string InvitationExpiryJob =
-        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryJob";
     private const string IntegrationCredentialExpiryJob =
         "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs.IntegrationCredentialExpiryJob";
     private const string InvitationRetentionJob =
@@ -199,8 +197,9 @@ public sealed partial class TenantScopeUsageTests
     {
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            InvitationExpiryJob,
             IntegrationCredentialExpiryJob,
+            // Trabajo 4: al arrancar, vuelve a dejar el aviso de los vencimientos en las organizaciones que tienen alguno.
+            "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpirySafetyNetParticipant",
             InvitationRetentionJob,
             OutboxRetentionJob,
             OutboxDeliveryProcessor,

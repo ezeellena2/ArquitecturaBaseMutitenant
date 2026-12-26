@@ -49,7 +49,7 @@ public sealed partial class FormsMembershipEndTests
         foreach (var (invitationId, _) in new[] { withoutAccount, withAccount, withoutData })
             await ExpireLongAgoAsync(tenantId, invitationId, recorded: false);
 
-        await RunAsync<InvitationExpiryJob>(factory.Services);
+        await DueInvitations.RecordAsync(factory.Services, Ct);
         await RunAsync<InvitationRetentionJob>(factory.Services);
         await RunAsync<InvitationRetentionJob>(factory.Services);
 

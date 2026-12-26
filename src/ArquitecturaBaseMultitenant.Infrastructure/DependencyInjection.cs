@@ -156,6 +156,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountDeletionSafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, InvitationExpirySafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, Files.StoredFileSafetyNetParticipant>();
         services.AddScoped<StartupRecoveryCoordinator>();
     }
@@ -164,7 +165,6 @@ public static class DependencyInjection
     private static void AddCoreScheduledJobs(IServiceCollection services)
     {
         services.AddScheduledJob<IdentityRetentionJob>();
-        services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
         services.AddScheduledJob<NotificationReadCleanupJob>();
         services.AddScheduledJob<RateLimitCounterCleanupJob>();
