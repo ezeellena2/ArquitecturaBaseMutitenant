@@ -125,7 +125,7 @@ Seguí el [orden aprobado del traspaso 22](#orden-aprobado-del-traspaso-22) y el
 - [Infraestructura](despliegue/10-despliegue/plan.md#infraestructura) incluye la imagen con `PublishContainer`, el migrador de la imagen, los contratos cruzados y el despliegue con GitHub Actions y OIDC.
 - [Archivos y privacidad](despliegue/10-despliegue/plan.md#archivos-y-privacidad) cubre Azure Blob y la [atención manual de solicitudes al lanzamiento](../operations/runbook.md) ([datos personales](../rules/datos-personales.md)).
 - [Operación y pruebas reales](despliegue/10-despliegue/plan.md#operación-y-pruebas-reales) reúne la preparación del entorno, la recuperación y el cierre.
-- **Después de E10 · KAN-65.** [Automatizar la exportación personal desde Cuenta](despliegue/10-despliegue/exportar-mis-datos.md). Se mantiene la baja de cuenta de E3.
+- **Antes de abrir el servicio · KAN-65.** [Exportar mis datos desde Mi cuenta](despliegue/10-despliegue/exportar-mis-datos.md), adelantado el 26/12/2026. No espera el despliegue. Se mantiene la baja de cuenta de E3.
 
 ## Etapas 12 a 25: formularios por WhatsApp
 

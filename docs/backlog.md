@@ -111,7 +111,7 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 **Antes de abrir el servicio**
 
-- **Si alguien pide sus datos, hoy no hay con qué sacarlos.** El [procedimiento](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y B5 del [plan de despliegue](plans/despliegue/10-despliegue/plan.md) solo lo documenta y lo ensaya. Falta una extracción mínima, con permiso propio, segundo factor, motivo y evento de seguridad.
+- **Quien no puede entrar a su cuenta no tiene cómo recibir sus datos.** Los demás los van a pedir desde [Mi cuenta](plans/despliegue/10-despliegue/exportar-mis-datos.md), que entra antes de abrir. El [procedimiento manual](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y no la hay.
 - **Al cerrar una organización, sus respuestas y archivos quedan guardados.** La decisión 23 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se borran. `PlatformTenantStateWriter` solo cambia el estado. Va con KAN-573, que hoy mira la pérdida de un módulo y no el cierre.
 
 <a id="verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire"></a><a id="verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo"></a>
