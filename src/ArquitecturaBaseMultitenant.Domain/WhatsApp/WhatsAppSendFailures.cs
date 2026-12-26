@@ -24,6 +24,11 @@ public static class WhatsAppSendFailures
     /// </summary>
     public const string FailedAfterAccepted = "WhatsApp.Send.FailedAfterAccepted";
     /// <summary>
+    /// La persona dejó de aceptar promociones con una plantilla Marketing del chat ya en la cola. Se frena antes de llamar a
+    /// Meta. No está en <see cref="All"/>: no lo da el transporte.
+    /// </summary>
+    public const string ConsentWithdrawn = "WhatsApp.Send.ConsentWithdrawn";
+    /// <summary>
     /// La plantilla de una difusión dejó de servir con el mensaje ya en la cola: Meta la pausó, la rechazó o la pasó a otra categoría. Se
     /// frena antes de llamar a Meta, que no recibió nada. No está en <see cref="All"/>: no lo da el transporte ni lo lleva un mensaje de
     /// un chat.
