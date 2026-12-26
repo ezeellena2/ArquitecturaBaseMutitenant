@@ -44,9 +44,13 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
 
     private async Task<Result> ShareAsync(RecheckWhatsAppWaitingNotices message, bool startup, CancellationToken ct)
     {
+        // Mientras la organización estuvo suspendida, sus señales llegaron sin avisar ni volver a agendarse, también las de un cambio del
+        // Asistente. Por eso al volver se agenda de nuevo lo que todavía no vence.
         if (message.OrganizationId is { } organizationId)
-            return await WakeAsync(organizationId, ct);
+            return await WakeAsync(organizationId, rearm: true, ct);
 
+        // Un cambio en una cuenta solo destraba lo que ya venció. Lo demás conserva su señal: agendarlo otra vez dejaría una igual por cuenta.
+        var rearm = message.AccountId is null;
         var page = message.AccountId is { } userId
             ? await access.ListActiveBusinessIdsAsync(userId, message.After, PageSize, ct)
             : await channels.ListOrganizationsWithOpenWaitsAsync(clock.GetUtcNow().UtcDateTime, message.After, PageSize, ct);
@@ -57,7 +61,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
             var shared = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 if (startup) await queue.SendAsync(message, TimeSpan.FromHours(1), token);
-                if (message.After is null) await queue.SendAsync(new CheckWhatsAppWaitingNotices(Rearm: true), token);
+                if (message.After is null) await queue.SendAsync(new CheckWhatsAppWaitingNotices(Rearm: rearm), token);
                 if (page.Count == PageSize) await queue.SendAsync(message with { After = page[^1] }, token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
@@ -66,15 +70,15 @@ internal sealed class WhatsAppWaitingNoticeTriggerService(
 
         foreach (var id in page)
         {
-            var result = await WakeAsync(id, ct);
+            var result = await WakeAsync(id, rearm, ct);
             if (result.IsFailure) return result;
         }
         return Result.Success();
     }
 
-    private async Task<Result> WakeAsync(Guid id, CancellationToken ct)
+    private async Task<Result> WakeAsync(Guid id, bool rearm, CancellationToken ct)
     {
         using var organization = organizations.Enter(id);
-        return await waitingNotices.RequestReviewAsync(ct);
+        return await waitingNotices.RequestReviewAsync(rearm, ct);
     }
 }

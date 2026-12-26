@@ -12,8 +12,8 @@ El equipo mantiene su plazo o «No avisar». [Atención](../../../features/whats
 |---|---|
 | Entra un chat, cambia de equipo o se libera | Se agenda al vencimiento. El chat y la edición del plazo se coordinan para que no quede solo el plazo viejo. |
 | Se activa, apaga, renueva o vence el Asistente | Se leen las habilitaciones vigentes en la base y se deja una señal para el último vencimiento si corresponde. Un evento anterior no adelanta el correo. |
-| Vuelve WhatsApp o una organización suspendida | Se relee el estado actual y se rearman los plazos pendientes. |
-| Se verifica un correo o pasa a ser el principal, o vuelve una cuenta o integrante | Se revisan Plataforma y las organizaciones activas de esa cuenta. Cada equipo vuelve a comprobar a sus integrantes. |
+| Vuelve WhatsApp o una organización suspendida | Se relee el estado actual y se vuelve a agendar lo que todavía no vence: mientras tanto, sus señales llegaron sin avisar. |
+| Se verifica un correo o pasa a ser el principal, o vuelve una cuenta o integrante | Se revisa lo vencido en Plataforma y en las organizaciones activas de esa cuenta. Cada equipo vuelve a comprobar a sus integrantes. Lo que todavía no vence conserva su señal. |
 | Se inicia una copia | Recupera las marcas, las esperas, aun futuras, y la fecha del Asistente, y deja una segunda revisión a la hora para cubrir la versión anterior. Sin calendario. |
 
 `whatsapp.recheck-waiting-notices` distribuye el trabajo desde Plataforma, por páginas de hasta cien organizaciones. `whatsapp.check-waiting-notices` verifica el equipo dentro del ámbito correspondiente. Se guarda la marca con la salida de correo. Sin destinatarios no se marca. Las señales reintentan durante un día y, al agotarse, quedan en la cola de fallidos y el registro. Una entrega incierta del correo requiere conciliación antes de reenviar.

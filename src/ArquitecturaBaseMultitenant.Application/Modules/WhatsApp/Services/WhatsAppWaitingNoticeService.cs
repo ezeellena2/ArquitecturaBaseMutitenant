@@ -20,11 +20,11 @@ internal sealed class WhatsAppWaitingNoticeService(IWhatsAppTeamNoticeRepository
     WhatsAppWaitingNoticeTriggerIssuer triggers, IOutboxValidityPolicy validity, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppWaitingNoticeService> logger) : IWhatsAppWaitingNoticeService
 {
-    public Task<Result> RequestReviewAsync(CancellationToken cancellationToken) =>
+    public Task<Result> RequestReviewAsync(bool rearm, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "RequestWhatsAppWaitingNoticeReview", () =>
             unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await triggers.ReviewOrganizationAsync(ct);
+                await triggers.ReviewOrganizationAsync(rearm, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 

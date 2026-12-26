@@ -9,8 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 /// </summary>
 public interface IWhatsAppWaitingNoticeService
 {
-    /// <summary>Deja una señal dentro de la organización actual para revisar sus esperas y rearmar sus vencimientos.</summary>
-    Task<Result> RequestReviewAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Deja una señal dentro de la organización actual para revisar sus esperas vencidas. Con <paramref name="rearm"/> agenda también lo que
+    /// todavía no vence y la fecha del Asistente.
+    /// </summary>
+    Task<Result> RequestReviewAsync(bool rearm, CancellationToken cancellationToken);
 
     /// <summary>La organización del alcance abierto; suspendida o con el módulo apagado no avisa.</summary>
     Task<Result> NotifyOrganizationAsync(CheckWhatsAppWaitingNotices? signal, CancellationToken cancellationToken);

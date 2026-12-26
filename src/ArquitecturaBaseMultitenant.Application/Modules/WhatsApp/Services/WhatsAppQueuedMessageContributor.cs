@@ -138,12 +138,12 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.check-waiting-notices",
             WaitingRetries,
             requiresKeyRing: true,
-            fairness: QueuedMessageFairness.Bounded("Una señal por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente; los avisos salen por el outbox."))
+            fairness: QueuedMessageFairness.Bounded("Una por chat que empieza a esperar y una por equipo que cambia, cada una con a lo sumo un vencimiento pendiente. Al arrancar una copia, volver la organización, prender WhatsApp o cambiar el Asistente se suma una por equipo que todavía no vence y otra para la fecha del Asistente. Un cambio en una cuenta mira lo vencido una vez y no agenda nada. Los avisos salen por el outbox."))
             // Repetirla no manda otro correo: la marca del equipo y sus correos se confirman juntos.
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<RecheckWhatsAppWaitingNotices>(
             "whatsapp.recheck-waiting-notices", WaitingRetries, requiresKeyRing: true, runsAsPlatform: true,
-            fairness: QueuedMessageFairness.Bounded("Una por cambio de destinatario o recuperación. Reparte hasta cien organizaciones por página."))
+            fairness: QueuedMessageFairness.Bounded("Una por cuenta u organización que puede volver a recibir y una por arranque de una copia, a la hora. Cada una reparte hasta cien organizaciones y, si hay más, sigue otra."))
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CopyWhatsAppFormActionNotices>(
             "whatsapp.copy-form-action-notices", DefaultRetries, requiresKeyRing: true, queue: "whatsapp",

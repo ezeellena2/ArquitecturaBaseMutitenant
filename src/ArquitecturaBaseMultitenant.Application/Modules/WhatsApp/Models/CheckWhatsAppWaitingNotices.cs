@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// <summary>
 /// Disparo puntual agendado en el transporte RabbitMQ para comprobar y emitir el correo «Chats esperando» (D6) al cumplirse
 /// <c>NotifyAfterMinutes</c> en una organización (<paramref name="TenantId"/> con valor) o en Plataforma (<c>null</c>, KAN-472).
-/// Sin equipo ni pedido de rearme (señal anterior), revisa lo vencido y termina.
+/// Sin equipo ni pedido de rearme, revisa lo vencido y termina: es lo que deja un cambio de destinatario, o la versión anterior.
 /// </summary>
 /// <param name="TenantId">La organización; null en Plataforma.</param>
 /// <param name="TeamId">El equipo por el que se agendó.</param>

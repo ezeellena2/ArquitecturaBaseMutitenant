@@ -147,8 +147,8 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
         return SendAsync(signal, nextUtc > earliestUtc ? nextUtc : earliestUtc, ct);
     }
 
-    internal Task ReviewOrganizationAsync(CancellationToken ct) =>
-        messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantContext.RequiredTenantId, Rearm: true), ct);
+    internal Task ReviewOrganizationAsync(bool rearm, CancellationToken ct) =>
+        messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantContext.RequiredTenantId, Rearm: rearm), ct);
 
     /// <summary>El vencimiento del Asistente cuenta aunque falten meses. Una copia adelantada puede entregar la señal antes.</summary>
     internal Task ScheduleExpiryAsync(DateTime expiresAtUtc, CancellationToken ct)
