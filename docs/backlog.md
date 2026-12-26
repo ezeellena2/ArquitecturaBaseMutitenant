@@ -35,6 +35,7 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 | Qué texto queda cuando un país no tiene WhatsApp | «WhatsApp no está habilitado para ese país.»; el dibujo dice «Todavía no mandamos códigos a números de ese país.» | Tablero Cuenta-Agregar |
 | Si cinco listas del celular suman «Ordenar por» | No se pueden ordenar: Módulos y Dominio de una organización, las organizaciones de una cuenta, los catálogos de una plantilla y «Cómo viene leyendo» | — |
 | Si valen tres diferencias con el dibujo | Una respuesta vacía dice «Sin respuesta» y no «—»; el panel de la campana está en otro lugar; «Por aprobar \| Por resolver \| Todas» puede partirse en dos renglones a 1440 | Galería de la E21 |
+| Si «Administración» queda fija abajo del menú aunque haya muchas carpetas | Con unas ocho carpetas, en una pantalla de 900 de alto, hay que bajar el menú para verla. Así sale del dibujo | `F/src/layouts/components/Sidebar.tsx`, tablero CM1 |
 | Si «catálogo», dicho sin «de un», alcanza para que el Asistente no pida revisar | Pide revisar | `FormPersonDataActionSource.cs` (`TypeNamed`) |
 | Si Plataforma puede entrar a ayudar a una organización por un rato, y si hay una página con las credenciales por vencer (F141 y F142) | No existen. El vencimiento lo avisa la campana | — |
 
@@ -201,7 +202,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 - **Al pasar de «Respuestas» a «Diseño», las migas dejan de nombrar la carpeta por la que entraste.** Las pestañas navegan sin llevar de dónde se vino. `FormRecordsPage.tsx`, `FormEditorPage.tsx`, `folderNavigation.ts`.
 - **Si alguien le cambia el nombre a una carpeta, el menú se actualiza solo pero las etiquetas de «Cargar», «Pendientes» y «Catálogos», no.** Se corrigen al volver a la ventana. El tema `forms` no refresca esas listas. `F/src/shared/api/liveNotices.ts`.
-- **Si otra persona mueve la carpeta que tenés abierta adentro de otra, dice «Esta carpeta ya no existe.».** Existe, pero ya no en el menú: conviene «Esta carpeta ya no está en tu menú.», también en el manual. `FolderPanelContent.tsx`.
 - **En «Más», la primera vez, las carpetas aparecen tarde y corren «Mi cuenta» y «Cerrar sesión».** No se guarda el lugar mientras se leen. `MorePage.tsx`, `FormsFolderMoreSection.tsx`.
 - **Si borrás un catálogo con el panel de su carpeta abierto, editar la carpeta avisa que cambió, y la cambiaste vos.** Borrar un catálogo no manda aviso ni refresca las carpetas. Hoy solo se puede en desarrollo. `CatalogDeletionDialog.tsx`, `FormCatalogDeletionService.cs`.
 - **Una plantilla estándar se queda con tu carpeta del mismo nombre, y ya no la podés mover ni borrar.** Falta avisarlo antes en el diálogo y devolver su id en la propuesta. Hoy ninguna plantilla la usa: va con ARCA. `FormTemplateFolderWriter.cs`.
@@ -278,6 +278,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Después de un código equivocado, escribir encima de una casilla puede no hacer nada** (O5). Confirmarlo con el teclado.
 - **Un correo con acentos o ñ en el dominio puede salir cambiado o rechazado.** `type="email"` lo altera y no normaliza a NFC. `EmailField`.
 - **Un número internacional de 7 dígitos no se puede cargar,** aunque es válido. `PhoneNumber`.
+- **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
 - **Los dominios de una organización solo se ordenan por dominio,** no por Estado ni TXT. `TenantDomainReader.cs`.
