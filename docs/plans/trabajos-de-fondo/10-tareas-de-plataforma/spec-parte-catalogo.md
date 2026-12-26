@@ -38,8 +38,8 @@ Por defecto, los pedidos de su cola. Cuatro leen además lo suyo, y con algo par
 |---|---|---|---|
 | `deliveries` | Lo que espera salir hace más de 10 minutos y lo que venció sin salir en las últimas 24 horas. No cuenta lo que se rechazó por el destinatario: eso lo ve quien lo mandó | Hay gente que no recibe códigos ni avisos | Avisarle ya a quien mantiene el servicio. Lo más común es que el servidor de correo haya rechazado la clave |
 | `files` | Archivos liberados hace más de una hora que siguen en el almacén | Siguen ocupando lugar. No los ve nadie | Avisarle a quien mantiene el servicio |
-| `whatsapp.broadcasts` | Difusiones en pausa, que siempre las pausa el sistema, y a cuántas personas les falta. Deja afuera las de una organización suspendida, que esperan a propósito | Esas personas no la recibieron, y no sigue sola | La organización la ve Pausada en WhatsApp › Difusiones, con el motivo y el botón |
-| `assistant.budget` | Avisos del mes sin encolar ni vencer | El Asistente sigue andando. Nadie se enteró del aviso | Si la IA la paga la organización, que alguien suyo verifique su correo. Si la paga Plataforma, cargar el correo de soporte en Configuración |
+| `whatsapp.broadcasts` | Difusiones en pausa, que siempre las pausa el sistema, y a cuántas personas les falta. Deja afuera las de una organización suspendida o con WhatsApp apagado: esperan a propósito y la organización no puede verlas | Esas personas no la recibieron, y no sigue sola | La organización la ve Pausada en WhatsApp › Difusiones, con el motivo y el botón |
+| `assistant.budget` | Avisos del mes sin encolar ni vencer. Deja afuera los de una organización suspendida o con el Asistente apagado | El Asistente sigue andando. Nadie se enteró del aviso | Si la IA la paga la organización, que alguien suyo verifique su correo. Si la paga Plataforma, cargar el correo de soporte en Configuración |
 
 ### Con qué se da por resuelto cada mensaje
 

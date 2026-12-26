@@ -52,7 +52,7 @@ Una fila por operación. El MCP interno es el mismo catálogo que usa el Asisten
 
 **El ícono** toma la pantalla de la dirección. El trabajo elegido va en la consulta y no en la dirección, así que la ficha se lo dice con `useAssistantContext`. Es lo único que se escribe en el front para la IA.
 
-**Lo que ve el modelo:** los nombres, las palabras de estado, las cantidades, las fechas y los dos renglones de la vista. Las claves técnicas, solo en `platform_queues`. Siempre van el total y `observedAtUtc`. No hay personas, así que no lleva `subjectUserIds`.
+**Lo que ve el modelo:** los nombres, las palabras de estado, las cantidades, las fechas y los dos renglones de la vista. Las claves técnicas, solo en `platform_queues`. Siempre van el total y `observedAtUtc`. Las horas se contestan en la zona de quien pregunta. No hay personas, así que no lleva `subjectUserIds`.
 
 **Preguntas sugeridas:** en Horarios, «¿Salió todo bien anoche?», «¿Tengo que hacer algo?» y «¿Cuándo corre la próxima?». En un trabajo, «¿Qué borra?», «¿Cuándo anduvo bien por última vez?» y «¿Qué pasa si no corre?». En Qué está trabado, «¿Hay algo trabado?», «¿A cuánta gente le pega?» y «¿Se arregla solo?». En el detalle técnico, «¿Hay alguna cola sin atender?».
 

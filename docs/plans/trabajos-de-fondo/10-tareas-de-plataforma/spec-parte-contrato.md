@@ -48,6 +48,7 @@
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
 - Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
 - Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.
+- **En qué zona se dice la hora.** El horario del código viene en UTC y se dice en la zona de la cuenta de quien mira, sacada de la próxima vez: en otra zona puede cambiar el día. El que se guardó en la 2 se dice en la zona elegida, con su nombre, porque ahí se decidió. La última y la próxima vez, siempre en la de quien mira.
 
 **El trabajo va en la consulta de la dirección,** `/plataforma/trabajos?trabajo=…`: todos los identificadores llevan un punto, y el servidor toma por archivo una dirección que termina así.
 
@@ -70,4 +71,5 @@
 - **Lo trabado** sale de tres funciones de PostgreSQL: `messaging.read_stuck_work`, para los pedidos, y una para Archivos y otra para Difusiones, cuyas tablas son de cada organización. Las tres cumplen lo mismo: devuelven solo cantidades y fechas, llevan `search_path` fijo, nadie más que la aplicación las corre y fallan si hay una organización activa. La aplicación sigue sin leer `dispatch`. Correos y Avisos del tope se leen directo.
 - **Índices en `dispatch`:** uno parcial para los efectos sin terminar, otro para lo que no se pudo leer y otro por contrato y fecha en que tocaba. Se eligen midiendo con 100.000 mensajes: la tabla no se limpia y recorrerla entera no sirve.
 - **Dos versiones.** La tabla y las funciones son aditivas. Una copia vieja corre sin anotar y se ve «Sin datos».
+- **Sin caché ni cuota propias.** Cuentan las cuotas generales. Las dos vistas leen de PostgreSQL, así que contestan aunque RabbitMQ o Redis estén caídos.
 - **Cero consultas periódicas nuevas:** se lee al abrir la pantalla, al entrar a Inicio o al preguntar.

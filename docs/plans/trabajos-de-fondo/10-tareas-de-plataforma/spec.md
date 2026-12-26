@@ -177,6 +177,7 @@ Los ejemplos, los campos y los errores están en [contrato y datos](spec-parte-c
 
 - **Si falla una consulta, falla la vista entera.** Nunca se muestra «al día» porque una fuente no contestó.
 - **Se actualiza al abrir o con «Actualizar».** Sin refresco automático.
+- **Las horas van en la zona de la cuenta de quien mira,** también en el Asistente.
 
 ## Datos
 
@@ -226,9 +227,9 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 
 **Cambio.** Agregado
 
-**Prueba.** Apagar el publicador; apagar una escucha dos días; agotar los intentos; vencer una reserva; dejar un pedido que no se puede leer; un diferido para mañana y otro pedido hace 40 días que tocaba ayer. Aparte, hacer que el servidor de correo rechace la clave. Después, resolver cada uno.
+**Prueba.** Apagar el publicador; apagar una escucha dos días; agotar los intentos; vencer una reserva; dejar un pedido que no se puede leer; un diferido para mañana y otro pedido hace 40 días que tocaba ayer. Aparte, hacer que el servidor de correo rechace la clave, y apagar WhatsApp y el Asistente en una organización con una difusión en pausa y un aviso sin salir. Después, resolver cada uno.
 
-**Resultado exigido.** Demorada, Demorada, Falló, Demorada, Falló, nada y Demorada. Correos y mensajes requiere atención aunque su cola esté al día. Lo resuelto deja de contar, también si se rehízo por otro camino. Con cada caso solo cambia su función.
+**Resultado exigido.** Demorada, Demorada, Falló, Demorada, Falló, nada y Demorada. Correos y mensajes requiere atención aunque su cola esté al día. Lo resuelto deja de contar, también si se rehízo por otro camino. Lo de la organización con el módulo apagado no cuenta, y vuelve al prenderlo. Con cada caso solo cambia su función.
 
 ### TR-06 · Lo instalado manda
 

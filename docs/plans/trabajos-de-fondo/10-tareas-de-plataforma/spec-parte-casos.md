@@ -45,7 +45,7 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 
 - **La referencia va firmada,** con el operador, la organización y el evento adentro, en `X-Case-Scope`. Nunca en la dirección ni en los logs, y no se guarda. Al vencer se pide el motivo otra vez.
 - **Cada lectura vuelve a entrar** por un método propio de la misma guarda: mira que el operador siga activo y con permiso, que no haya vencido y que siga siendo una organización. No deja otro evento.
-- Un caso ajeno, vencido o de un módulo quitado da 404. Quitar el permiso corta también la consulta abierta.
+- Un caso ajeno, vencido o de un módulo quitado, o apagado en esa organización, da 404. Quitar el permiso corta también la consulta abierta.
 - Cada módulo aporta su lector (`IStuckWorkCaseReader`), registrado por él. El núcleo no nombra módulos. Una función sin lector muestra solo lo de la cola y lo dice.
 - **Todo lector parte de una fila filtrada por la organización.** Entrar no alcanza: `AssistantBudgetAlerts` y `OutboxMessages` están en `platform`, sin RLS, y buscar por identificador traería lo de otra.
 - Leer `dispatch` por organización pasa por una función que exige `app.tenant_id` igual a la organización pedida, como `messaging.can_rescue_file`.
