@@ -27,7 +27,7 @@ public sealed partial class WhatsAppBroadcastTests
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Hola", Ct);
         await ConsentAsync(owner, phone, "Accepted", []);
         var chats = await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/customers/conversations?search={Uri.EscapeDataString(phone)}", Ct));
-        var chat = $"/api/organization/whatsapp/customers/conversations/{Assert.Single(chats.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid()}";
+        var chat = $"/api/organization/whatsapp/customers/conversations/{Assert.Single(chats.GetProperty("conversations").GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid()}";
 
         using (var sent = await WhatsAppAttentionJourney.PostAsync(owner, chat + "/templates", new { templateId, variables = new[] { "20%" } }, Ct))
             Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
@@ -36,8 +36,9 @@ public sealed partial class WhatsAppBroadcastTests
         await DeliverAsync(host);
 
         Assert.Equal(posts, meta.Count(phone, "aviso_chat"));
-        var messages = await JsonAsync(await owner.GetAsync(chat + "/messages?sort=createdAt&dir=desc&pageSize=100", Ct));
-        var template = Assert.Single(messages.GetProperty("items").EnumerateArray(), item => item.GetProperty("kind").GetString() == "Template");
+        var detail = await JsonAsync(await owner.GetAsync(chat, Ct));
+        var template = Assert.Single(detail.GetProperty("messages").GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("kind").GetString() == "Template");
         Assert.Equal(posts == 0 ? "Failed" : "Sent", template.GetProperty("status").GetString());
         Assert.Equal(posts == 0 ? "La persona dejó de aceptar promociones antes de que saliera." : null, template.GetProperty("failureReason").GetString());
     }
