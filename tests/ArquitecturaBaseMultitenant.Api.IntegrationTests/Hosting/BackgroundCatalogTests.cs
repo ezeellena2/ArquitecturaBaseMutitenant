@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
@@ -22,7 +23,6 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
 {
     private static readonly ExpectedScheduledJob[] CoreScheduledJobs =
     [
-        new(AccountDeletionJob.Id, AccountDeletionJob.Cron, typeof(AccountDeletionJob)),
         // El rescate global solo corre al iniciar. No tiene una entrada recurrente.
         new(IdempotencyCleanupJob.Id, IdempotencyCleanupJob.Cron, typeof(IdempotencyCleanupJob)),
         new(IdentityRetentionJob.Id, IdentityRetentionJob.Cron, typeof(IdentityRetentionJob)),
@@ -40,6 +40,10 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         ExpectedQueuedMessage.For<NotifyAccountRecovery>(
             "identity.notify-account-recovery",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
+        ExpectedQueuedMessage.For<ProcessAccountDeletion>(
+            "identity.process-account-deletion",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: false, executionTimeout: TimeSpan.FromMinutes(5)),
         ExpectedQueuedMessage.For<DrainOutbox>(
             "messaging.drain-outbox",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],

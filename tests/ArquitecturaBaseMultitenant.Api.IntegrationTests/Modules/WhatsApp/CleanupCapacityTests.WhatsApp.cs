@@ -31,4 +31,24 @@ public sealed partial class CleanupCapacityTests
             await world.CopyAsync("identity", "WhatsAppMessages", message.Id, 100_000, ("Wamid", "'wamid-' || n"),
                 ("ProcessedAtUtc", "now()"), ("NextAttemptAtUtc", "NULL::timestamptz"));
         });
+
+    /// <summary>Quien vinculó su conversación con un negocio y se escribió veinte veces por día durante casi tres años.</summary>
+    [Fact(Explicit = true)]
+    public async Task An_account_with_years_of_linked_messages_is_deleted_within_one_notice()
+    {
+        const int Messages = 20_000;
+        await using var world = await World.StartAsync(organizations: 2);
+        var (userId, personalId) = await world.RegisterMemberAsync();
+        var link = WhatsAppConversationLink.Create(personalId, Guid.CreateVersion7(), userId, consumerName: null, "Medición", "+5491100000000",
+            World.UtcNow.AddDays(-900));
+        var message = WhatsAppLinkedMessage.Copy(link, WhatsAppMessageDirection.Inbound, text: null, mediaKind: null, World.UtcNow.AddDays(-900));
+        await world.SaveAsync(link, message);
+        await world.ExecuteAsync("""
+            UPDATE engagement."WhatsAppConversationLinks" SET "BusinessTenantId" = (@organizations)[1] WHERE @rows > 0;
+            UPDATE engagement."WhatsAppLinkedMessages" SET "BusinessTenantId" = (@organizations)[1] WHERE @rows > 0;
+            """, 1);
+        await world.CopyAsync("engagement", "WhatsAppLinkedMessages", message.Id, Messages);
+
+        await MeasureDeletionAsync(world, userId, $"{Messages:N0} messages linked with one organization");
+    }
 }

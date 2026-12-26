@@ -155,6 +155,7 @@ public static class DependencyInjection
     private static void AddStartupRecovery(IServiceCollection services)
     {
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, AccountDeletionSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, Files.StoredFileSafetyNetParticipant>();
         services.AddScoped<StartupRecoveryCoordinator>();
     }
@@ -162,7 +163,6 @@ public static class DependencyInjection
     // Los trabajos programados del núcleo que borran o vencen datos (cada uno corre una vez entre copias).
     private static void AddCoreScheduledJobs(IServiceCollection services)
     {
-        services.AddScheduledJob<AccountDeletionJob>();
         services.AddScheduledJob<IdentityRetentionJob>();
         services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
