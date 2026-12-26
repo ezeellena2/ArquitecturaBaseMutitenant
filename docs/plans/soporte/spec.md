@@ -106,7 +106,7 @@ Mandan los 36 tableros V3F aprobados y, en las listas, los LC3 de la decisión 3
 | `LC3-V3F-Pedidos` · `V3F-Pedidos` | La lista, «Míos / De todos», filtros y vacío inicial y tras el reingreso |
 | `V3F-Nuevo` | El alta con «Privado», capturas y lo que recibe el proveedor. Sin video |
 | `V3F-Detalle` | El panel con el pedido y sus capturas. Sin respuestas ni «Avisos del pedido» |
-| `V3F-Falla` | El aviso con «Reportar el problema» |
+| `V3F-Falla` · `SO-Reporte` | El aviso de hoy, con «Reportar el problema» |
 | `V3F-Limites` | Las tarjetas «Pedidos», «Capturas» y «Pedidos cerrados» |
 | **`SO-Ayuda`** · nuevo, falta aprobar | El Asistente ayuda, ofrece el pedido y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio` |
 | **`Plat-SO-Pedidos`** · nuevo, falta aprobar | Lo que ve un operador: la lista y un pedido |

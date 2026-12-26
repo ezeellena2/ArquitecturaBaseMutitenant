@@ -1,18 +1,58 @@
-# Soporte S1 a S7 · Modernización V3F
+# Soporte S1 a S7 · Diseño
 
 _Fecha de origen · 2026-12-17_
 
-**Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md). Implementación pendiente.
+**Estado:** insumo · se retira cuando las pruebas de la etapa recojan los controles de diseño. [V3F aprobada el 17/12/2026](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/92d8f23fe37a5193783a39699a02937bd1f97d7e/docs/design/estudio/V3F-Soporte/README.md) y revisada contra la aplicación el 26/12/2026. Implementación pendiente.
 
 [Plan visual](../modernizacion-visual/plan-maestro.md#v3f-aprobada) · [Spec de Soporte](spec.md) · [Matriz de autorización](spec-parte-matriz-y-auditoria.md) · [Pruebas cruzadas](spec-parte-contratos-y-pruebas.md) · [Notificaciones](../notificaciones/revision-transversal.md)
 
+## Qué tablero manda hoy
+
+Los 36 tableros V3F y las tres listas compactas siguen aprobados y no se rehacen. Acá está qué se toma de cada uno en cada [entrega](spec.md#las-entregas-y-qué-espera-cada-una). **Si otra parte de esta página nombra otra fase, otra ruta u otro canal, manda esta sección.**
+
+### Sirven como están
+
+El marco, los colores y las piezas ya son los de la app. Se programa lo que muestran.
+
+| Tablero | Entrega | Qué se toma |
+|---|---|---|
+| `V3F-Nuevo` | S1 | Todo menos el video, que llega con S3 |
+| `V3F-Detalle` | S1 y S2 | En S1, el pedido y sus capturas. En S2, la conversación. «Avisos del pedido» es de S2b |
+| `V3F-Borrar` | S2 | Todo |
+| `V3F-Resolucion` | S2 | Todo menos el aviso por WhatsApp, que es de S2b |
+| `LC3-V3F-Similares` · `V3F-Adhesion` | S4 | Todo |
+| `V3F-Sistema` | S6 | Todo |
+| `V3F-Grabacion` · `V3F-Video` | S3 | Todo |
+| `V3F-Clasificacion` | S5 | La línea «Lo ordena» en lo que recibe el proveedor |
+
+### Se llevan al aspecto de hoy
+
+Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien programa, sin otra aprobación.
+
+| Tablero | Entrega | Qué cambia |
+|---|---|---|
+| `LC3-V3F-Pedidos` · `V3F-Pedidos` | S1 | Filtros y «Ordenar por» dentro de la tarjeta de la lista. «Míos / De todos» con `SegmentedControl`. El detalle abre en `SidePanel`, encima de la lista; en el teléfono, en su propia página. Sin «Enviando» ni «Envío incierto»: apenas se guarda, está recibido |
+| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. Así quedó en `SO-Reporte` |
+| `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Pedidos cerrados». Cada entrega suma su tarjeta |
+| `V3F-Avisos` · `LC3-V3F-Avisos` | S2, y después N1 | En S2 la novedad sale en la campana de hoy. El historial con cada entrega llega con la bandeja de Notificaciones |
+| `V3F-Preferencias` | S2b | Queda lo de Soporte: respuesta, resolución y reapertura. El resumen y los otros canales son de Notificaciones |
+| `V3F-WhatsApp` | S7 | El mismo guion, de a un paso y con botones, sin IA |
+
+**Dónde queda en el menú.** «Soporte» va al pie, sobre Administración; en el teléfono, en «Más». Rutas: `/org/soporte`, `/org/soporte/nuevo`, `/org/soporte/:id` y `/plataforma/soporte`, dentro de Gestión.
+
+### Faltaban
+
+| Tablero | Entrega | Estado | Qué resuelve |
+|---|---|---|---|
+| **`SO-Ayuda`** | S1 | **falta aprobar** | El Asistente ayuda primero, ofrece el pedido con lo ya contado y contesta en qué quedó, en la app y por WhatsApp. Reemplaza a `V3F-Inicio`, que siempre mandaba al editor |
+| **`Plat-SO-Pedidos`** | S1 | **falta aprobar** | Lo que mandó cada organización, esté o no en Jira, y un pedido abierto. No había ninguna pantalla para verlos |
+| La opción «Soporte» en «Respuestas automáticas» | S7 | se dibuja antes de S7 | `V3F-Agente` muestra un asistente con casos, y ese número hoy es un menú con opciones |
+
+[Láminas para aprobar y recorridos](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/SO-Canales/README.md): el Asistente y WhatsApp, la bandeja de Plataforma y el aviso de error.
+
 ## Cómo comparar
 
-En el paquete de diseño, abrí **V3F.html** y elegí pantalla, situación, marca, dispositivo e idioma del lienzo. **Ver original** recupera la misma situación de la [base aprobada](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/SO-Pedidos/README.md) o el antecedente identificado para un caso nuevo. **Reiniciar** descarta las ediciones. Las vistas son independientes. La navegación de muestra no comparte sesión, persistencia ni efectos entre tamaños o escenas.
-
-Son 288 variantes principales en Genérico, Nexobyte, Tower Travel y Del Sud, escritorio y celular, español e inglés. V3F reutiliza 216 situaciones de origen y añade 63 para revisar 279 posiciones por dispositivo. Los 39 pasos de integración y los 36 de comparación reutilizan posiciones. No constituyen pantallas adicionales.
-
-**Lectura de los archivos.** En Cuatro marcas, la página coincide con la pantalla. En Recorrido y English, cada pantalla ocupa cuatro páginas consecutivas en el orden de marcas anterior. Integraciones tiene una página por paso y alterna marcas. En celular desplazá el contenido en el visor.
+En el Estudio del front abrí `V3F-Pedidos` y elegí situación, marca, tamaño e idioma. El original del [16/12](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/SO-Pedidos/README.md) es el mismo ID con `SO-`. Son 18 parejas en cuatro marcas, dos tamaños y dos idiomas. La muestra no guarda nada ni comparte sesión entre escenas.
 
 ## Listas compactas
 
@@ -26,26 +66,26 @@ La muestra se limita al acceso Empresa de la organización activa y a las dos ta
 
 ## Índice de decisión
 
-| Pantalla | Fase y pareja aprobada | Actor inicial | Superficie | Situaciones | Páginas por marca |
-| --- | --- | --- | --- | ---: | --- |
-| 01 · Pedidos de soporte | S1 · `V3F-Pedidos` | Lucía · Delta | /soporte | 18 | 1–4 |
-| 02 · Nuevo pedido | S1 · `V3F-Nuevo` | Lucía · Delta | /soporte/nuevo | 18 | 5–8 |
-| 03 · Propuesta del Asistente | S1 · `V3F-Inicio` | Lucía · Delta | Inicio · Asistente | 11 | 9–12 |
-| 04 · Conversación | S2 · `V3F-Detalle` | Lucía · Delta | /soporte/{id} | 25 | 13–16 |
-| 05 · Avisos de Soporte | S2 · `V3F-Avisos` | Lucía · Delta | /avisos | 30 | 17–20 |
-| 06 · Preferencias de avisos | S2 · `V3F-Preferencias` | Lucía · Delta | /avisos/preferencias | 24 | 21–24 |
-| 07 · Grabación y cámara | S3 · `V3F-Grabacion` | Lucía · Delta | Formularios · Grabación | 12 | 25–28 |
-| 08 · Video del pedido | S3 · `V3F-Video` | Lucía · Delta | /soporte/nuevo · Archivos | 16 | 29–32 |
-| 09 · Límites de Soporte | S3 · `V3F-Limites` | Martín · Plataforma | Plataforma · Configuración | 11 | 33–36 |
-| 10 · Eliminar pedido | S3 · `V3F-Borrar` | Lucía · Delta | /soporte/{id} · Cierre | 10 | 37–40 |
-| 11 · Pedidos parecidos | S4 · `V3F-Similares` | Lucía · Delta | /soporte/nuevo · Sugerencias | 11 | 41–44 |
-| 12 · Sumarse a un pedido | S4 · `V3F-Adhesion` | Lucía · Delta | /soporte/{id} · Compañero | 11 | 45–48 |
-| 13 · Clasificación | S5 · `V3F-Clasificacion` | Lucía · Delta | /soporte/nuevo · Orden | 9 | 49–52 |
-| 14 · Reportar un problema | S6 · `V3F-Falla` | Lucía · Delta | Formularios · Error | 11 | 53–56 |
-| 15 · Falla del sistema | S6 · `V3F-Sistema` | Lucía · Delta | /soporte · De todos | 10 | 57–60 |
-| 16 · Confirmar la solución | S6 · `V3F-Resolucion` | Lucía · Delta | /soporte/{id} · Resolución | 17 | 61–64 |
-| 17 · Soporte por WhatsApp | S7 · `V3F-WhatsApp` | Lucía · Delta | WhatsApp · Número de Plataforma | 24 | 65–68 |
-| 18 · Casos del asistente | S7 · `V3F-Agente` | Martín · Plataforma | Plataforma · WhatsApp · Asistente | 11 | 69–72 |
+| Pantalla | Entrega | Pareja | Quién entra | Dónde | Situaciones |
+| --- | --- | --- | --- | --- | ---: |
+| 01 · Pedidos de soporte | S1 | `V3F-Pedidos` | Lucía · Delta | /org/soporte | 18 |
+| 02 · Nuevo pedido | S1 | `V3F-Nuevo` | Lucía · Delta | /org/soporte/nuevo | 18 |
+| 03 · Propuesta del Asistente | S1, reemplazada por `SO-Ayuda` | `V3F-Inicio` | Lucía · Delta | Asistente | 11 |
+| 04 · Conversación | S1 y S2 | `V3F-Detalle` | Lucía · Delta | /org/soporte/{id} | 25 |
+| 05 · Avisos de Soporte | S2 y N1 | `V3F-Avisos` | Lucía · Delta | Campana | 30 |
+| 06 · Preferencias de avisos | S2b | `V3F-Preferencias` | Lucía · Delta | Preferencias de avisos | 24 |
+| 07 · Grabación y cámara | S3 | `V3F-Grabacion` | Lucía · Delta | /org/soporte/nuevo | 12 |
+| 08 · Video del pedido | S3 | `V3F-Video` | Lucía · Delta | /org/soporte/nuevo | 16 |
+| 09 · Límites de Soporte | S1, S2, S3 y S6 | `V3F-Limites` | Martín · Plataforma | Administración de Plataforma | 11 |
+| 10 · Eliminar pedido | S2 | `V3F-Borrar` | Lucía · Delta | /org/soporte/{id} | 10 |
+| 11 · Pedidos parecidos | S4 | `V3F-Similares` | Lucía · Delta | /org/soporte/nuevo | 11 |
+| 12 · Sumarse a un pedido | S4 | `V3F-Adhesion` | Lucía · Delta | /org/soporte/{id} | 11 |
+| 13 · Clasificación | S5 | `V3F-Clasificacion` | Lucía · Delta | /org/soporte/nuevo | 9 |
+| 14 · Reportar un problema | S1 | `V3F-Falla` | Lucía · Delta | El aviso de error, en cualquier pantalla | 11 |
+| 15 · Falla del sistema | S6 | `V3F-Sistema` | Lucía · Delta | /org/soporte · De todos | 10 |
+| 16 · Confirmar la solución | S2 | `V3F-Resolucion` | Lucía · Delta | /org/soporte/{id} | 17 |
+| 17 · Soporte por WhatsApp | S7 | `V3F-WhatsApp` | Lucía · Delta | WhatsApp · número de la plataforma | 24 |
+| 18 · Casos del asistente | S7, se redibuja | `V3F-Agente` | Martín · Plataforma | Respuestas automáticas de Plataforma | 11 |
 
 Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
@@ -73,17 +113,15 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
 ### 03 · Propuesta del Asistente
 
-**Ajustar la propuesta.** La conversación muestra el pedido como borrador con organización, tipo, título y detalle. Revisar pedido lleva al editor de 02. Cancelar permite volver.
+**Reemplazada por `SO-Ayuda`.** Lo simple se confirma con un botón en el chat. Un pedido privado o muy largo sigue yendo al editor de 02. De acá se conservan los controles.
 
-**Recorrido.** El Asistente prepara el contenido. La persona revisa la propuesta en el editor habitual y confirma el envío.
-
-**Control al implementar.** Verificar edición manual, propuesta vencida, cambio de organización y revocación antes de guardar. No adjuntar datos que invente el modelo. Consultar por Asistente no marca leído. El permiso de una herramienta de N9 no sustituye el de Soporte.
+**Control al implementar.** Verificar edición manual, propuesta vencida, cambio de organización y revocación antes de guardar. No adjuntar datos que invente el modelo. Consultar por Asistente no marca leído. Tener el Asistente no reemplaza el permiso de Soporte.
 
 **Variantes.** Permiso retirado · Propuesta revisada.
 
 ### 04 · Conversación
 
-**Rediseñar el detalle.** La lista deja lugar al hilo en escritorio. En celular, la conversación ocupa el ancho completo. Avisos del pedido abre el control de WhatsApp específico de N8.
+**Rediseñar el detalle.** La lista deja lugar al hilo en escritorio. En celular, la conversación ocupa el ancho completo. Avisos del pedido abre el silencio de ese pedido (S2b).
 
 **Recorrido.** Abrí los avisos del pedido. Silenciar WhatsApp conserva la bandeja. Una lectura incompleta deja novedades pendientes.
 
@@ -107,7 +145,7 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
 **Recorrido.** Probá el cambio por organización, el emisor de Plataforma, los tres motivos y el silencio exclusivo de un pedido.
 
-**Control al implementar.** Cruzar N1, N8 y N11. Con el mismo usuario en dos organizaciones, desactivar solo Delta entre preparación y entrega. Bosque conserva su decisión. Probar autorización retirada, ausencia de plantilla, conflicto de dos sesiones, suspensión y reingreso. El silencio específico no desactiva el historial.
+**Control al implementar.** Probar con el interruptor propio de S2b y repetir cuando existan N8 y N11. Con el mismo usuario en dos organizaciones, desactivar solo Delta entre preparación y entrega. Bosque conserva su decisión. Probar autorización retirada, ausencia de plantilla, conflicto de dos sesiones, suspensión y reingreso. El silencio específico no desactiva el historial.
 
 **Variantes.** Silencio de WhatsApp · Resumen desactivado · Canal desactivado · Fuera de ventana sin plantilla · Número no verificado · Preferencias guardadas · Otra organización activa · Versión anterior · Membresía suspendida · Solo bandeja · Sin automatizaciones · Sin WhatsApp.
 
@@ -223,7 +261,7 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 
 ### 18 · Casos del asistente
 
-**Ajustar el orden de atención.** Casos del asistente distingue el caso fijo, el de Formularios y la derivación humana. La prueba simula la conversación.
+**Se redibuja antes de S7** como una opción del menú de ese número. Se conservan los controles. Casos del asistente distingue el caso fijo, el de Formularios y la derivación humana. La prueba simula la conversación.
 
 **Recorrido.** Verificá el caso fijo y el orden de derivación. Probar muestra una simulación sin crear pedidos reales.
 
@@ -232,6 +270,8 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 **Variantes.** Atención manual.
 
 ## Cruces con Notificaciones
+
+Las filas que nombran N1, N2, N8, N11 o N12 se prueban cuando exista cada uno. Hasta entonces valen la campana de hoy, desde S2, y el interruptor propio de Soporte, desde S2b.
 
 | Paso | Pantalla y situación | Qué comprobar |
 | --- | --- | --- |
@@ -278,7 +318,7 @@ Cada ID tiene su par `M-`. Para comparar, sustituí `V3F-` por `SO-`.
 ## Contrato de la experiencia
 
 1. **Antes de mostrar.** Verificar sesión, pertenencia, período, módulo, permiso de organización y participación en el pedido. Filtrar antes de recuperar títulos, adjuntos, conteos y sugerencias. Repetir al seguir un enlace o regresar de WhatsApp. Con una cuenta laboral nueva no reusar datos del período anterior.
-2. **Antes de notificar.** Soporte determina si existe una respuesta publicada, resolución o reapertura. El área mantiene su identidad, revisión y episodio. Primero resolver destinatario, luego seguimiento general o por canal de [N8](../notificaciones/etapas/n08-secuencias/spec.md#seguimiento-por-canal), preferencias de [N11](../notificaciones/etapas/n11-canales/spec.md) por organización, período, emisor y finalidad, y autorización real del destino. El [resumen de N1](../notificaciones/etapas/n01-bandeja/spec.md) se trata por separado. Un seguimiento no duplica la obligación del autor. La hora de silencio del diálogo es ficticia.
+2. **Antes de notificar.** Soporte determina si existe una respuesta publicada, resolución o reapertura. El área mantiene su identidad, revisión y episodio. Primero resolver destinatario y después si quiere ese aviso por ese canal. En S2b lo decide Soporte con sus tres motivos y el silencio por pedido. Cuando existan, lo reemplazan el seguimiento de [N8](../notificaciones/etapas/n08-secuencias/spec.md#seguimiento-por-canal) y las preferencias de [N11](../notificaciones/etapas/n11-canales/spec.md), por organización, período, emisor y finalidad. Siempre con autorización real del destino. El [resumen de N1](../notificaciones/etapas/n01-bandeja/spec.md) se trata por separado. Un seguimiento no duplica la obligación del autor. La hora de silencio del diálogo es ficticia.
 3. **Antes de entregar.** Agrupar solo lo pendiente del mismo caso, episodio, destinatario, período y canal. Revalidar el acceso, el retiro y la ventana al despachar. Dentro de la ventana de 24 horas usar el circuito del número de Plataforma. Fuera de ella se requiere la plantilla de sistema aprobada en el idioma elegido. Sin autorización o plantilla conservar la bandeja y un motivo seguro. El número comercial de otra organización nunca funciona como alternativa.
 4. **Después de entregar.** Mantener separados la recepción técnica, la lectura de lo efectivamente mostrado y la decisión sobre la solución. Si el proveedor pudo aceptar, conciliar antes de repetir. Un comprobante tardío actualiza el intento original. La baja, la edición, el retiro de la respuesta o el cambio de autoridad deben cortar lo cancelable. Las notificaciones no reponen permisos de archivos.
 5. **Prueba real pendiente.** Cruzar Jira, almacenamiento, calendario, señalización SSE, RabbitMQ y caché con dos réplicas, corte parcial de Redis, versiones coexistentes y traslado de organización. Incluir duplicados, recuperación de una cola vacía, proveedor sin respuesta y reposo sin búsqueda periódica de pendientes. Ver [entrega y recuperación](../../features/notificaciones-entrega.md). Para IA y MCP usar únicamente las filas permitidas de la matriz H8. Una lectura autorizada no marca leído ni genera una respuesta.
