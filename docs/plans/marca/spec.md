@@ -104,7 +104,9 @@ Tres caminos, todos sin riesgo:
 
 ### Logo e ícono (segunda entrega)
 
-- **Logo:** PNG, JPEG o WebP de hasta 1 MB y 4.000 píxeles de lado. Un WebP se guarda como PNG, porque varios programas de correo no lo muestran. **Ícono:** PNG cuadrado, de 64 a 1.024 píxeles.
+- **Logo:** PNG, JPEG o WebP de hasta 1 MB y 4.000 píxeles de lado. **Ícono:** PNG cuadrado, de 64 a 1.024 píxeles.
+- **El servidor vuelve a dibujar cada imagen** antes de guardarla. La achica a lo que se usa (el logo, a 800 × 400 como mucho; el ícono, a 256), le saca los datos escondidos, como dónde se sacó la foto, y descarta lo que no sea imagen. Un WebP queda como PNG, porque varios programas de correo no lo muestran.
+- **Se ve en cada pantalla, así que pesa poco y el navegador la guarda.** Su dirección cambia con cada imagen: nunca queda una vieja.
 - Se guardan al subirlos. Lo que esté sin guardar en los colores queda como estaba.
 - **Un logo que se pierde en el menú** (oscuro sobre oscuro, o blanco sobre blanco) va sobre un fondo que lo despega, y el editor lo dice. El servidor mide la luz del logo al subirlo.
 - **Un logo casi cuadrado** lleva el nombre de la organización al lado. Uno apaisado va solo. La medida es menos de dos veces más ancho que alto.
@@ -162,7 +164,8 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 | `PUT /api/organization/brand/images/{kind}` | `settings.manage` | formulario con `file` y `version`. `kind` es `logo` o `icon` → `{ version, image }` | 2 |
 | `DELETE /api/organization/brand/images/{kind}?version=` | `settings.manage` | quita la que está puesta y la deja como anterior. Si no hay ninguna puesta, borra la anterior → `{ version }` | 2 |
 | `POST /api/organization/brand/images/{kind}/previous` | `settings.manage` | `{ version }` → `{ version, image }`. Cambia la actual por la anterior | 2 |
-| `GET /api/organization/brand/images/{kind}/{key}` | cualquier miembro | la imagen. `key` es la de la actual o la anterior | 2 |
+| `GET /api/organization/brand/images/{kind}/{key}` | cualquier miembro | la imagen, que el navegador puede guardar (`private`). `key` es la de la actual o la anterior | 2 |
+| `GET /api/public-site/logo` y `GET /api/directory/{slug}/logo` | anónimo, solo publicada | las de hoy, sin cambios para quien las llama. El logo pasa a salir de la marca | 2 |
 | `GET /api/public-site` | anónimo, solo publicada | suma `brand`: `{ colors, font, iconUrl }` | 3 |
 | `GET /api/brand-logos/{publicKey}` | anónimo | el logo actual de una organización activa, para los correos | 3 |
 
@@ -187,7 +190,8 @@ Todo bajo `[Access(Business)]` y la organización de la sesión. Ningún pedido 
 - **Un color por columna y no un JSON,** para que la auditoría diga «Color principal: #00695E → #1D5FBF» sin código aparte. Las piezas de la cuarta entrega van en su propia tabla.
 - **La página pública lee sin sesión.** El servidor resuelve primero la dirección (publicada, activa y sin bloquear) y recién entonces entra a esa organización, como `TenantSettingsLoader`. La tabla nunca se abre a lectores anónimos ([ADR 0031](../../decisions/README.md)).
 - **Caché:** `t:<organización>:brand`, cinco minutos, con su etiqueta. `/api/me` suma esa sola lectura.
-- **Ubicación (H01): central,** como `TenantSettings` y `PublicPages`, porque la usan el sitio público y los correos. Se suman tres renglones al [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md).
+- **Ubicación (H01): central,** como `TenantSettings` y `PublicPages`, porque la usan el sitio público, el directorio y los correos. Cada tabla nueva suma su fila al [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md).
+- **Los archivos de la marca quedan en su misma base.** Hoy el inventario pone todos los archivos en la base de cada organización, así que el vínculo sería un cruce nuevo y `StorageLocationTests` lo rechaza. En la segunda entrega `StoredFiles` y `StoredFileLinks` pasan de `operativa` a `quien confirma`: existen en las dos y cada fila queda donde se guarda su dueño. De qué lado es lo dice el uso.
 - **Datos personales:** ninguno nuevo. Quién guardó va en `CreatedBy`, como en toda tabla auditada. Si esa cuenta se da de baja, se ve «Cuenta borrada». Un logo puede llevar la cara o el nombre de una persona: por eso se puede borrar del todo.
 - **Volumen:** una fila y hasta diez versiones por organización, y como mucho cuatro imágenes de 1 MB. No crece con el uso. Sin trabajos periódicos nuevos.
 

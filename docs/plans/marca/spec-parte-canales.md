@@ -38,19 +38,20 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 |---|---|
 | Pantalla | `business.brand`, `/org/marca`, con `settings.read` y la ayuda `business.brand` |
 | Preguntas sugeridas del ícono | «¿Qué colores tenemos?», «¿Por qué mis enlaces no son del color que elegí?» y «¿Cómo vuelvo a la marca de antes?» |
-| `org_brand@1` | `Exposure = Organization`, `Routes = ["GET api/organization/brand"]` |
-| `org_brand_preview@1` | `Exposure = Organization`, sin ruta propia: la pantalla lo calcula sola. Entran los seis colores y la letra; sale lo mismo que `org_brand@1`, con los avisos y el enlace a Marca |
-| `brand.edit@1` | `ConfirmIn = Chat`. Siete campos: los seis colores (`Text`, código o «automático») y la letra (`Choice`) |
-| `brand.restore@1` | `ConfirmIn = Chat`. Un campo: una de las últimas diez o la de fábrica (`Choice`) |
+| `org_brand@1` | `Exposure = Organization`, `Routes = ["GET api/organization/brand"]`. Da también el `id`, que es el de la organización, y la `version`: sin ellos un programa no puede guardar por MCP |
+| `org_brand_preview@1` | `Exposure = Organization`, `Routes` vacío: la pantalla lo calcula sola. Entran los seis colores y la letra; sale lo mismo que `org_brand@1`, con los avisos y el enlace a Marca |
+| `brand.edit@1` | `ConfirmIn = Chat`, `Target = GET api/organization/brand`. Siete campos, todos optativos: los seis colores (`Text`, código o «automático») y la letra (`Choice`). **Lo que no se nombra queda como está** |
+| `brand.restore@1` | `ConfirmIn = Chat`, con el mismo `Target`. Un campo: una de las últimas diez o la de fábrica (`Choice`) |
 | Textos con botón | `Confirm`: «Cambiar la marca». `Done`: «Cambié la marca de {0}.» `Effect`: «La van a ver todos los que entran a {0}.» |
 | Escritor | un solo `BrandActionWriter`, para WhatsApp y MCP |
+| Ayuda | `Help/Articles/brand/`, con `keywords`: «marca», «colores», «letra», «logo», «ícono» |
 | Exclusiones | `CapabilityCoverage/brand.tsv` |
 
 - **¿Por qué con botón, si lo ven todos?** Porque en la primera entrega lo ve solo la gente de la organización, entra entero en la tarjeta y se deshace con otro botón. **Desde la tercera entrega, si la página pública está publicada, `brand.edit@1` y `brand.restore@1` abren la pantalla** (`NeedsScreen`): la regla común pide pantalla para lo que ven los clientes.
 - **Un color por su nombre.** La persona dice «azul» y la IA propone un código. Se ve en la tarjeta, con la muestra, antes de confirmar. «Más oscuro» o «el del logo de antes» se resuelven conversando.
 - **Si pide un color que no se lee,** la tarjeta lo dice con el mismo texto que la pantalla. No se rechaza.
 - **Si pide algo que no existe** («poné la letra Comic Sans», «cambiá el color de los errores»), contesta qué se puede elegir.
-- **La vista previa.** En la app la tarjeta usa la misma pieza que el editor. Por WhatsApp y MCP, una imagen que arma el servidor con esa marca y datos inventados. Es lo único que Marca le pide de más a la base común: que una acción pueda traer su vista previa.
+- **La vista previa.** En la app la tarjeta usa la misma pieza que el editor. Por WhatsApp y MCP, una imagen que arma el servidor con esa marca, el nombre de la organización y personas inventadas. Es lo único que Marca le pide de más a la base común: que una acción pueda traer su vista previa. Si al programar todavía no está, la tarjeta sale con el antes y el después, y «Abrir en la pantalla» muestra cómo queda.
 
 ## Diez preguntas
 
@@ -87,10 +88,14 @@ Grupo Delta tiene principal azul, menú blanco y barra azul, guardados por Lucí
 
 ## Qué falta para que ande en cada canal
 
+Las entregas son las de la [base común](../inteligencia-artificial/etapas/ia-base-comun/plan.md).
+
 | Canal | Qué espera | De quién |
 |---|---|---|
 | Pantalla | tableros aprobados y Carpetas en `main` | Ezequiel y Carpetas |
-| Asistente e ícono: preguntar | el catálogo por área | Base de IA, E1 |
-| Asistente: cambiar con botón | la tarjeta, y calificar las dos acciones con un modelo real. Son 10 casos: con la cuenta de la base común, unos USD 2,2 corridos tres veces | Base de IA, E3, y la autorización de gasto |
-| WhatsApp del empleado | preguntar y confirmar por ese canal | Base de IA, E2 y E3 |
-| MCP externo | el mismo catálogo. No espera la calificación | Base de IA, E1 |
+| Asistente, ícono y MCP: preguntar | que cada área declare sus lecturas, sus textos y su pantalla | Base de IA, E1a |
+| La ayuda por palabras, las exclusiones y la batería de preguntas | el control automático | Base de IA, E1b |
+| WhatsApp del empleado: preguntar | que ese canal use el mismo catálogo | Base de IA, E2 |
+| Cambiar, en la app | la tarjeta con botón, y calificar las dos acciones con un modelo real. Son 10 casos: con la cuenta de la base común, unos USD 2,2 corridos tres veces | Base de IA, E3, y la autorización de gasto |
+| Cambiar, por WhatsApp | lo mismo y el botón en ese canal | Base de IA, E2 y E3 |
+| Cambiar, por MCP | el escritor común. No espera la calificación | Base de IA, E3 |
