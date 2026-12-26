@@ -149,7 +149,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpFeedbackTool.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpRegistration.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpSchemas.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpTexts.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpToolEndpoint.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionArguments.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionSchema.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionWritersRegistration.cs
@@ -178,9 +177,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractCo
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppAttentionContractContributor.Forms.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppConfigurationMcpWriter.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppUnansweredTopicMcpWriter.cs
-src/ArquitecturaBaseMultitenant.Api/Notifications/LiveNoticeStreamAuthorizer.cs
-src/ArquitecturaBaseMultitenant.Api/Notifications/LiveNoticeViewer.cs
-src/ArquitecturaBaseMultitenant.Api/OpenApi/HttpContractDocumentation.cs
 src/ArquitecturaBaseMultitenant.Application/Common/Conversations/ConversationAgentFormAudiencePolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Common/Quotas/WindowQuotaCounter.cs
 src/ArquitecturaBaseMultitenant.Application/Configuration/Invitations/InvitationOptions.cs
@@ -271,7 +267,6 @@ src/ArquitecturaBaseMultitenant.Application/Models/Files/StoredFileCleanupPolicy
 src/ArquitecturaBaseMultitenant.Application/Models/Files/StoredFileReadRow.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/StoredFileResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/StoredObject.cs
-src/ArquitecturaBaseMultitenant.Application/Models/Help/HelpArticleModels.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Idempotency/DurableIdempotencyBindingRow.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Idempotency/IdempotentReference.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Idempotency/IdempotentReplayResponse.cs
@@ -434,7 +429,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRe
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRouteKey.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSecurityQuickDataResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSecurityRowResponse.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSnapshotCleanupRows.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSnapshotRetentionCandidate.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSnapshotSubjectCopy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantStartEventResponse.cs
@@ -677,7 +671,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IF
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormTemplateService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormTemplateUseService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/CreateFormAuthoringRequest.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/CreateFormDocumentDraft.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/DiscardFormCatalogProposalRequest.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormActionModels.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormApprovalDecisionRequest.cs
@@ -866,7 +859,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormWhatsAppR
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormWhatsAppSettlementWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormsCapabilityContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormsFileUseContributor.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormsLiveNoticeGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormsModuleLimitContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/StructuredFormDocumentSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/CatalogUsedByRequestValidator.cs
@@ -927,7 +919,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Validation/Inte
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Validation/IntegrationFeedbackRequestValidators.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/ConversationActionCatalog.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppAvailability.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppInboundSettings.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppSignatureValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppTemplateRenderer.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppWebhookReader.cs
@@ -944,7 +935,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persiste
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppContactRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppFormActionReader.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppFormDocumentReader.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppMessageRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppTemplateRefreshRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppUnansweredTopicRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Services/IOrganizationWhatsAppTeamService.cs
@@ -1303,7 +1293,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStorageStatus.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/PdfInspectionProtocol.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Files/StoredFileSafetyNetJob.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Http/ExternalHttpFailureClassifier.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/LiveNoticeTokenReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/UserDisplayNameReader.cs
@@ -1525,7 +1514,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/What
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppFormDocumentReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppInboxAttentionConfiguration.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppMessageConfiguration.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppMessageRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppRateReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppTeamNoticeRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppTeamReader.cs
@@ -1593,4 +1581,3 @@ src/ArquitecturaBaseMultitenant.Infrastructure/StructuredData/DisabledStructured
 src/ArquitecturaBaseMultitenant.Infrastructure/StructuredData/DisabledStructuredInboxAccess.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/StructuredData/DisabledStructuredMissingFormSink.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/StructuredData/DisabledStructuredRuleDrafter.cs
-tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs

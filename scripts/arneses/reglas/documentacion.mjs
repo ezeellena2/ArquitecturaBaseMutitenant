@@ -8,7 +8,7 @@ export const esDocumento = ruta => /^docs\/.+\.mdx?$/.test(ruta);
 const plantilla = ['Cómo se hace','Prohibido','Copiá de','Lo verifica','Detalle'];
 
 // El dibujo de una ficha (con el renglón en negrita que lo presenta) no cuenta para el tope ni cambia la regla.
-const sinDibujos = texto => texto.replace(/(?:^\*\*[^\r\n]+:\*\*\r?\n\r?\n)?^```mermaid\r?\n[\s\S]*?^```(?:\r?\n|$)(?:\r?\n)?/gm,'');
+const sinDibujos = texto => texto.replace(/(?:^\r?\n)?(?:^\*\*[^\r\n]+:\*\*\r?\n\r?\n)?^```mermaid\r?\n[\s\S]*?^```(?:\r?\n|$)(?:\r?\n)?/gm,'');
 
 function formato(archivo,texto) {
   const fallas = new Map();

@@ -55,8 +55,8 @@ flowchart TD
   A["El módulo suelta el archivo"] -->|"Nadie más lo usa"| B["Se pide su borrado en la cola de archivos"]
   B --> C["Se intenta borrar el archivo y su miniatura"]
   C -->|"Sale bien"| D["Se elimina su registro"]
-  C -->|"Falla"| E["El mensaje se reintenta"]
-  E -->|"Sigue sin borrarse"| F["El rescate de cada hora lo vuelve a pedir"]
+  C -->|"Falla"| E["El mensaje se reintenta durante un día"]
+  E -->|"Sigue sin borrarse"| F["Una pasada diaria lo vuelve a pedir"]
   F -->|"Hasta diez veces"| B
   F -->|"El décimo tampoco alcanza"| G["No se rescata más: se revisa a mano"]
 ```

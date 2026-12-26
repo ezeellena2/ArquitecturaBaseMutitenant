@@ -431,7 +431,7 @@ public sealed class HarnessTests
     public void A_drawing_does_not_count_as_lines_of_a_rule_card()
     {
         string[] card = ["# Tema", "", "**Regla:** una.", "", "**Qué pasa al guardar:**", "", "```mermaid", "flowchart TD", "  A --> B", "```", "", "## Cómo se hace"];
-        Assert.Equal(5, LinesWithoutDrawings(card));
+        Assert.Equal(4, LinesWithoutDrawings(card));
         Assert.Equal(card.Length - 1, LinesWithoutDrawings([.. card.Where(line => line != "```")]));
     }
 
@@ -441,8 +441,9 @@ public sealed class HarnessTests
         var count = 0;
         for (var index = 0; index < lines.Length; index++)
         {
-            var isLeadIn = lines[index].EndsWith(":**", StringComparison.Ordinal) && index + 2 < lines.Length && lines[index + 1].Length == 0;
-            var start = isLeadIn ? index + 2 : index;
+            var from = lines[index].Length == 0 && index + 1 < lines.Length ? index + 1 : index;
+            var isLeadIn = lines[from].EndsWith(":**", StringComparison.Ordinal) && from + 2 < lines.Length && lines[from + 1].Length == 0;
+            var start = isLeadIn ? from + 2 : from;
             var end = lines[start] == "```mermaid" ? Array.IndexOf(lines, "```", start) : -1;
             if (end < 0)
             {

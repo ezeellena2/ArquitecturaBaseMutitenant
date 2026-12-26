@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class FileSummaryTests
 {
     // El techo de la lista: cuántos archivos tenía el día que nació el control. Solo baja.
-    private const int FilesCeiling = 1594;
+    private const int FilesCeiling = 1581;
 
     // Con menos palabras, un resumen repite el nombre de la clase.
     private const int MinimumWords = 5;
