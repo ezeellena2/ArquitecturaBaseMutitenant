@@ -23,6 +23,8 @@ La primera entrega usa siete de las trece pantallas y no muestra nada que todav�
 
 **Dos tableros son nuevos y necesitan la aprobación de Ezequiel:** `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. Son las listas compactas aprobadas, con otra segunda columna: donde iba el precio va hasta cuándo está prendido, y en el catálogo, si se puede pedir. Cuando entren los precios, cada lista vuelve a la aprobada.
 
+Están en `docs/design/estudio/MS-Entrega1/` del front, con 22 y 10 situaciones. En **Recorridos**, «Módulos · Entrega 1» las cruza en 15 pasos con Pedir, Pedidos y la ficha de la organización.
+
 ## Qué se acepta en cada pantalla
 
 | Pantalla | Escena y qué se tiene que ver | Entrega |
