@@ -40,7 +40,7 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 
 ## Para probar a mano
 
-<a id="verificación-de-la-etapa-arreglos-revision"></a><a id="para-después-de-la-etapa-14-formularios"></a><a id="para-después-de-la-etapa-16-datos-de-las-personas"></a><a id="para-después-de-la-etapa-17-ciclo-de-vida"></a><a id="para-después-de-la-etapa-18-fotos-y-documentos"></a><a id="para-después-de-la-etapa-19-condiciones-calculos-y-lineas"></a><a id="para-después-de-la-etapa-20-cargar-desde-la-web"></a><a id="para-después-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-23-asistente"></a><a id="verificación-de-la-etapa-24-varios-asistentes"></a><a id="verificación-de-la-etapa-25-documentos"></a>
+<a id="verificación-de-la-etapa-arreglos-revision"></a><a id="verificación-de-la-etapa-12-catalogos"></a><a id="para-después-de-la-etapa-14-formularios"></a><a id="para-después-de-la-etapa-16-datos-de-las-personas"></a><a id="para-después-de-la-etapa-17-ciclo-de-vida"></a><a id="para-después-de-la-etapa-18-fotos-y-documentos"></a><a id="para-después-de-la-etapa-19-condiciones-calculos-y-lineas"></a><a id="para-después-de-la-etapa-20-cargar-desde-la-web"></a><a id="para-después-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-23-asistente"></a><a id="verificación-de-la-etapa-24-varios-asistentes"></a><a id="verificación-de-la-etapa-25-documentos"></a>
 
 El recorrido completo ya se hizo en la PC con WhatsApp y la IA simulados. Esto es lo que falta mirar.
 
@@ -155,7 +155,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 ## Formularios
 
-<a id="para-después-de-la-etapa-13-campos"></a><a id="para-después-de-la-etapa-21-reglas-y-aprobacion"></a><a id="verificación-de-la-etapa-12-catalogos"></a><a id="verificación-de-la-etapa-18-fotos-y-documentos"></a>
+<a id="para-después-de-la-etapa-13-campos"></a><a id="para-después-de-la-etapa-21-reglas-y-aprobacion"></a><a id="verificación-de-la-etapa-18-fotos-y-documentos"></a>
 
 **Cargar y revisar respuestas**
 
