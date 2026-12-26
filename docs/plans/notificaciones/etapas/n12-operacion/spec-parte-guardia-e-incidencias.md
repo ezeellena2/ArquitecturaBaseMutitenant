@@ -56,3 +56,11 @@ La carga siguiente es sintética. Los límites de negocio se leen del panel de P
 5. **Interrupciones.** Cortar antes y después de cada commit, después de enviar y antes de confirmar, con Redis caído, broker desconectado, credencial revocada y devolución tardía. Verificar monotonía del resultado, recuperación por clave y detención de alternativas en incertidumbre.
 6. **Traslado.** Base compartida y dedicada, 3A interrumpido, versión anterior escribiendo al destino viejo, restauración y reanudación. Un destino en mantenimiento no consume intentos. Comprobar barrera, linaje, bajas, posiciones, efectos, SSO, SSE y claves de caché antes de abrir.
 7. **Despliegue.** Expandir esquema por destino, desplegar lectores tolerantes y recién en el siguiente despliegue emitir tipos nuevos. Probar lectura antigua, desactivación del productor y drenaje antes de contraer. Si el presupuesto de emergencia se excede, detener admisión y conciliar. Nunca borrar una obligación pendiente para hacer pasar la prueba.
+
+### Antes de habilitar
+
+- **Con cuánto se mide:** 100, 1.000 y 10.000 organizaciones, con historial corto y de varios años. Una con un millón de obligaciones y otra con una sola.
+- **Cuánto tarda en vaciarse una cola:** lo pendiente dividido por lo que sale menos lo que entra. Si sale menos de lo que entra, se frena lo de menor prioridad y no se promete una fecha.
+- **Conexiones:** se suman los máximos de las dos versiones, las de afuera del pool, las escuchas, los locks y las de operación, contra el límite del servidor. Lo que da el perfil chico no vale para más copias.
+- **Se acuerdan antes de probar** el tiempo de cada familia, cuánto dato se puede perder y en cuánto se vuelve.
+- **No se habilita si** el atraso crece con carga sostenida, una organización chica no avanza, falta la reserva de los códigos de ingreso, alguien sin acceso sigue recibiendo, un recibo repetido cobra dos veces, lo dudoso sale por otro lado o el gasto se pasa del presupuesto.

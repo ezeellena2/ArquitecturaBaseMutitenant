@@ -45,18 +45,19 @@ Una regla dice: **si una solicitud de [formulario] sigue sin decidirse después 
 
 ## Pantallas
 
-Todas aprobadas. La lista compacta manda sobre la fila y V3B, sobre lo demás.
+Aprobadas, menos `NT2-Demora`. La lista compacta manda sobre la fila y V3B, sobre lo demás.
 
 | Tablero | Entrega |
 |---|---|
 | `LC2-V3B-Recordatorios` · `V3B-Recordatorios` | A |
 | `V3B-Recordatorio` | A. Es un diálogo |
 | `LC3-V3B-Reglas` · `V3B-Reglas` | B |
-| `V3B-Regla`, con «A mí» en «Entonces avisá a» | B. **Falta mostrarle ese agregado** |
+| `NT2-Demora` · `M-NT2-Demora` | B, la regla para uno mismo: un diálogo corto. **Falta que la apruebe Ezequiel** |
+| `V3B-Regla` | B, la de un rol. Queda como está |
 | `V3B-Simulacion` · `V3B-Agenda` (`LC2-V3B-Agenda`) | B |
-| `NA-Condiciones` · `NA-Impacto` | B, solo el autor que se fue y la regla personal. El impacto, en la segunda vuelta |
+| `NA-Condiciones` · `NA-Impacto` | B, solo el autor que se fue. El impacto, en la segunda vuelta |
 
-Recordatorios va en Avisos. Reglas y Agenda, en Administración → Automatizaciones.
+Lo propio va en Avisos → Mis recordatorios: los recordatorios y, si el módulo está prendido, «Si algo se demora». Quien no administra no entra al editor de reglas, y así encuentra lo suyo. Reglas y Agenda, en Administración → Automatizaciones.
 
 ## Contrato
 

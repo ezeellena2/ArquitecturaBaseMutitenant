@@ -93,6 +93,9 @@ Las rutas de cada etapa están en su spec. Comunes a todas:
 | Acceso | C Personal · B Empresa · B+ Empresa con el módulo · E+ una empresa · P Plataforma · Z baja sin cuenta · W entrada de un proveedor · M MCP |
 | Borde | GET consulta · A acción personal en la app · W acción con escritor de MCP, solo borradores · H solo una persona en la pantalla · L consulta con cuerpo, sin efectos · P operador · T técnico |
 | Datos | C central de la organización · P central de la persona · T operativa · D comprobante de quien recibe · G global de Plataforma |
+| Tipo de columna | `g` Guid · `t` instante UTC · `date` fecha · `time` hora local · `i` entero · `b` sí o no · `k` valor de una lista cerrada · `s` texto con tope · `h` huella · `j` documento tipado y con versión · `m` dinero con moneda · `?` puede faltar |
+| Objeto que se repite | `selection` y `criteria`: a quién, con campos publicados y sin sumar a nadie que no se pueda ver · `limits`: cuánto, por qué período y en qué moneda · `choices`: motivo, canal y sí o no · `reason`: motivo de una lista más un texto que no va al log |
+| Respuesta | 201 con un `Location` que solo abre su dueño · 202 con una referencia para consultar · un archivo que se prepara, 409 hasta que está, y se vuelve a mirar el permiso al bajarlo |
 
 ## Datos
 

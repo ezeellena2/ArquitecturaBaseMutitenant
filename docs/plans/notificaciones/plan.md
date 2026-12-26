@@ -11,7 +11,7 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 | # | Entrega | Qué queda andando | Espera | Migración |
 |---|---|---|---|---|
 | 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero. Lo usan Soporte y la separación de bases | nada | sí, chica |
-| 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?» y «¿qué quedó sin aprobar?» | la base común de IA, para publicarlo | no |
+| 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?» y «¿qué quedó sin aprobar?» | la primera entrega de la base común de IA | no |
 | 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B9, F1 a F3) | «se aprobó tu solicitud», y encontrarla después | 1, Carpetas y K1 en `main`, y el tablero aprobado | sí |
 | 4 | [N2 A · Recordatorios](etapas/n02-escalamientos/plan.md) | «recordame mañana a las 9» | 3 | sí |
 | 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3 | sí |
@@ -63,13 +63,12 @@ Vale para todas las etapas, así no se repite en cada una:
 |---|---|---|
 | Base de IA | un requisito para acciones **de la propia persona en Empresa, sin permiso**. Hoy `AssistantActionRequirement` tiene Personal, Organización, Empresa y Plataforma, y ninguna sirve para «mi recordatorio» | los botones de N2 y N3 |
 | Base de IA | que una lectura que vale en los tres accesos pueda nombrar una pantalla por acceso | `my_notices` |
-| Base de IA | acordar quién escribe `my_notices`: la usa de ejemplo. Propongo que la escriba este desarrollo, con B1 | entrega 2 |
 | Quien arregle errores sueltos | [el Asistente no contesta los pendientes](spec-parte-canales.md#un-error-de-hoy) si hay una aprobación esperando | ya |
 | Carpetas y K1 | estar en `main`: tocan el menú, el marco y los avisos en vivo | entrega 3 |
 | Módulos | cómo se declara un módulo para poder venderlo. No frena | entrega 5 |
-| Coordinador | `etapas.mjs`: N0 sin «E10 MS», y las esperas de la tabla de arriba. S1 pasa a esperar N0. `plan-de-desarrollo.md` | que el conductor acepte los planes |
+| Coordinador | `etapas.mjs`: **N0 es el período de membresía,** así que la fila `MEMBRESIA` sobra; N1 y Soporte S1 esperan N0, y lo demás, lo de la tabla de arriba. `plan-de-desarrollo.md` y los enlaces a lo que se retiró | que el conductor acepte los planes |
 
-**Lo que dejo:** el período a Soporte S1 y a H07; dónde guardar una novedad a Módulos y Soporte.
+**Lo que dejo:** el período a Soporte S1 y a H07; dónde guardar una novedad a Módulos y Soporte. `my_notices`, que la base usa de ejemplo, la escribo yo en B1.
 
 ## Dónde se puede chocar
 
@@ -92,8 +91,9 @@ Vale para todas las etapas, así no se repite en cada una:
 
 Las pregunta el coordinador, de a una. Ninguna frena.
 
-1. **¿La pantalla de Avisos queda así?** Es la aprobada en diciembre, con el menú de hoy y solo lo que va a existir en la primera entrega. Hay que mirar `NT1-Avisos` y su par de celular. **Recomiendo que sí.**
-2. **¿Cuánto se guarda el historial?** Lucía busca en mayo una aprobación de diciembre. Con 90 días ya no está en Avisos, aunque la solicitud sigue en Formularios. **Recomiendo 90 días,** que es lo que dura hoy la marca de leído. Después se cambia desde Plataforma.
+1. **¿La pantalla de Avisos queda así?** Es la aprobada en diciembre, con el menú de hoy y solo lo que va a existir en la primera entrega. Hay que mirar [`NT1-Avisos`](diseno.md#lo-que-hay-que-aprobar) y su par de celular. **Recomiendo que sí.**
+2. **¿Cada uno puede pedir «avisame si se demora» para sí?** Martín lo pide desde Mis recordatorios o por el chat, sin pasar por quien administra. Avisarle a un equipo sigue siendo de quien administra. Hay que mirar [`NT2-Demora`](diseno.md#lo-que-hay-que-aprobar). **Recomiendo que sí.** Es para la segunda etapa.
+3. **¿Cuánto se guarda el historial?** Lucía busca en mayo una aprobación de diciembre. Con 90 días ya no está en Avisos, aunque la solicitud sigue en Formularios. **Recomiendo 90 días,** que es lo que dura hoy la marca de leído. Después se cambia desde Plataforma.
 
 ## Qué pasó con los 41 documentos
 

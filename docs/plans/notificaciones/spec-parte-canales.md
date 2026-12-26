@@ -120,4 +120,6 @@ Con Grupo Delta y Bosque, y datos ficticios. Lucía carga y Martín aprueba. Se 
 
 ## Un error de hoy
 
-**El Asistente deja de contestar los pendientes cuando hay una aprobación de Formularios esperando.** `FormApprovalPendingItems` pone el nombre del formulario en `Subject`, y `AssistantToolDataBuilder.PendingAsync` rechaza la lectura entera si un pendiente con `Subject` no es de Usuarios, del dominio o de WhatsApp. Es justo la pregunta «¿qué quedó sin aprobar?». En la pantalla y por MCP anda. Conviene arreglarlo ahora, sin esperar esta etapa.
+**El Asistente deja de contestar los pendientes cuando hay una aprobación de Formularios esperando.** `FormApprovalPendingItems` pone el nombre del formulario en `Subject`, y `AssistantToolDataBuilder.PendingAsync` rechaza la lectura entera si un pendiente con `Subject` no es de Usuarios, del dominio o de WhatsApp. Es justo la pregunta «¿qué quedó sin aprobar?». En la pantalla y por MCP anda.
+
+Probado el 26/12 sobre `34a43b6ec`: con un pendiente de Formularios, `org_pending` contesta `Assistant.QuickQuery.NotAvailable`. Con uno de configuración, contesta bien. Conviene arreglarlo ahora, sin esperar esta etapa.

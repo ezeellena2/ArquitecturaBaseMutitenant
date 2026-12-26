@@ -30,7 +30,7 @@ Primero el contrato: los modelos, las tres rutas nuevas y los campos que se suma
 
 | Tarea | Espera | Archivos | Copia de | Prueba |
 |---|---|---|---|---|
-| B1 · Preguntar por la campana | E1 de la base de IA, para publicarla | `text` y `partial` en `NotificationModels.cs` y `NotificationService.cs`; los textos `Notice.<tipo>` en los recursos de cada área; `Services/Notifications/NoticeReadSource.cs` | `FormReadSource.cs` | `NotificationServiceTests`: una fuente rota prende `partial`. `Api.IntegrationTests/Notifications/NoticeReadTests.cs`: con la primera consulta de SQL rota no contesta vacío, y no marca leído |
+| B1 · Preguntar por la campana | E1a de la base de IA, para publicarla | `text` y `partial` en `NotificationModels.cs` y `NotificationService.cs`; los textos `Notice.<tipo>` en los recursos de cada área; `Services/Notifications/NoticeReadSource.cs` | `FormReadSource.cs` | `NotificationServiceTests`: una fuente rota prende `partial`. `Api.IntegrationTests/Notifications/NoticeReadTests.cs`: con la primera consulta de SQL rota no contesta vacío, y no marca leído |
 | B2 · Preguntar por lo que falta aprobar | B1 | `Modules/Forms/Services/FormApprovalReadSource.cs` sobre `IFormApprovalQueueService`; dimensión `state` en `FormSubmissionDatasetSource.cs` | `FormRecordReadSource.cs` | `FormApprovalReadTests`: igual que la pantalla, y nada sin `formapprovals.decide`. El reporte, también con una credencial |
 | B3 · La novedad | N0, K1 | `Domain/Notifications/NoticeEntry.cs` | `NotificationRead.cs` | `NoticeEntryTests`: vence, se lee una vez, y guardar no la extiende |
 | B4 · La tabla y quien escribe | B3 | `NoticeEntryConfiguration.cs`, migración `NoticeHistory` (con el reparto de N0 y su restricción), `INoticeHistoryWriter` y `NoticeHistoryWriter.cs` | `LiveNoticeOutbox.cs` | `NoticeHistoryWriterTests`: sin período no escribe, y el mismo hecho dos veces deja una |
@@ -38,7 +38,7 @@ Primero el contrato: los modelos, las tres rutas nuevas y los campos que se suma
 | B6 · La campana con novedades | B5 | `NoticeHistoryNotificationSource.cs`, y en `NotificationService` el orden, `group` y el leído de una novedad | `FormApprovalsNotificationSource.cs` | `NotificationServiceTests` y `NotificationsTests`: pendientes primero, 50 en total, y el leído del front viejo |
 | B7 · La primera novedad | B5 | `FormApprovalService.DecideAsync` y `Modules/Forms/Services/FormDecisionNoticeSource.cs` | `FormApprovalNoticeIssuer.cs` | `FormApprovalNoticeTests`: los casos de AV-01D, con dos copias |
 | B8 · Se va lo que no corresponde | B4 | `NoticeEntriesMembershipEndParticipant.cs`, `NotificationReadCleanupJob.cs` con su consulta previa, `TableRetention.txt` y el inventario | `FormsMembershipEndParticipant.cs` y `FormDocumentRetentionJob` | `NoticeHistoryIsolationTests`: salida, baja, vencimiento en una organización suspendida y RLS |
-| B9 · Preguntar por el historial | B5 | `my_notice_history` en `NoticeReadSource.cs`; el artículo «Avisos» en `Help/Articles/notifications/`; exclusiones en `CapabilityCoverage/notifications.tsv` | — | la batería de preguntas 1 a 5, y sin permiso |
+| B9 · Preguntar por el historial | B5, y E1b de la base de IA para el control | `my_notice_history` en `NoticeReadSource.cs`; el artículo «Avisos» en `Help/Articles/notifications/`; exclusiones en `CapabilityCoverage/notifications.tsv` | — | la batería de preguntas 1 a 5, y sin permiso |
 
 ## Front
 
@@ -46,7 +46,7 @@ Primero el contrato: los modelos, las tres rutas nuevas y los campos que se suma
 |---|---|---|---|---|
 | F1 · La campana | K1 | `NotificationBell.tsx`, `NotificationList.tsx` y `useNotifications.ts`: `text` del servidor, «Ver avisos» e «Información parcial» | — | `NotificationBell.test.tsx`: parcial y vacío no se confunden |
 | F2 · Avisos | F1, tablero aprobado | `NotificationsPage.tsx` también en la compu, con `NoticeHistoryList.tsx` y `NoticeDetail.tsx` en `layouts/notifications/`; la entrada en `navigation/business.ts` y en «Más» | `AuditPage.tsx` con `useCursorList`, y `QuickDetail` | `NotificationsPage.test.tsx`: buscar, guardar, volver al mismo lugar y perder el acceso con la lista abierta |
-| F3 · Contexto para el ícono | F2 y E1 de la base de IA | `useAssistantContext` en la página | la receta de la base | la guarda de páginas sin contexto |
+| F3 · Contexto para el ícono | F2 y E1a de la base de IA | `useAssistantContext` en la página | la receta de la base | la guarda de páginas sin contexto |
 
 ## Verificación
 
@@ -54,7 +54,7 @@ E2E real y recorrido a 1440 y 390: aprobar desde otra sesión, ver la novedad ll
 
 ## Relación con otras etapas
 
-- **Usa:** [N0](../n00-cimientos/plan.md); para los canales, E1 y E2 de la base común de IA.
+- **Usa:** [N0](../n00-cimientos/plan.md); para los canales, la base común de IA: E1a (el contrato y el ícono), E1b (el control y las preguntas) y E2 (WhatsApp del empleado).
 - **Deja:** dónde guardar una novedad y cómo mostrarla a [N2](../n02-escalamientos/plan.md), a Módulos y a Soporte.
 
 ## Cambios al contrato

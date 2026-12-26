@@ -149,8 +149,8 @@ Leer y guardar se hacen en la pantalla: preguntar no puede marcar leído.
 | Qué | Qué asume esta spec |
 |---|---|
 | Carpetas y K1 en `main` | tocan el menú, el marco y los avisos en vivo |
-| E1 y E2 de la base común de IA | traen `Exposure`, `Screen` y la pregunta por WhatsApp. Lo demás de N1 no las espera |
-| `my_notices` | la base la usa de ejemplo. La escribe quien llegue primero, con esta conducta |
+| E1a, E1b y E2 de la base común de IA | traen `Exposure` y `Screen`, el control por área y la pregunta por WhatsApp. Lo demás de N1 no las espera |
+| `my_notices` | la base la usa de ejemplo, sin tenerla en sus tareas. Se escribe acá, en B1 |
 
 ## Decisiones tomadas
 

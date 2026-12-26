@@ -20,7 +20,7 @@ El administrador de una empresa edita casos de su empresa sin conocer datos de o
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-08C](#aceptación-de-contrato) · F1–F5, F7.** 39–44. Completar el constructor con grupos de condiciones, cambio de valor, cruce de umbral, duración, ausencia, cobertura, calendario y recuperación. Mantener los controles de hora repetida en 41 y silencio por canal en 44. En 42 comparar D7. En 43 y F7 reutilizar «Avisos puntuales», «Crear aviso» y «Seguimiento del aviso» de N4 con permisos efectivos de empresa. Una empresa distinta invalida selección y muestra. La opción de incidencia se habilita en N12. Ver también [constructor e impacto](../../diseno.md).
+**Alcance visual del 20/12 · [AV-08C](#aceptación-de-contrato) · F1–F5, F7.** 39–44. Completar el constructor con grupos de condiciones, cambio de valor, cruce de umbral, duración, ausencia, cobertura, calendario y recuperación. Mantener los controles de hora repetida en 41 y silencio por canal en 44. En 42 comparar D7. En 43 y F7 reutilizar «Avisos puntuales», «Crear aviso» y «Seguimiento del aviso» de N4 con permisos efectivos de empresa. Una empresa distinta invalida selección y muestra. La opción de incidencia se habilita en N12. Ver también [constructor](spec-parte-armador-y-origenes.md) e [impacto](../../spec-parte-decisiones.md#d7--qué-pasa-con-lo-que-ya-esperaba).
 
 En 44 usar el [contrato por canal](#seguimiento-por-canal) de B6 y F6.
 

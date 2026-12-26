@@ -99,7 +99,7 @@ operations admite exclusivamente [read] o [read, execute]. Una entrada desconoci
 
 **Prueba.** Crear «Solo consulta» en la 46 y llamar directamente al disparo. Autorizar ejecución con otra revisión y disputar el último cupo desde dos réplicas. Revocar antes de repetir la clave y probar una ampliación de público.
 
-**Variante de escala.** A conserva caché caliente sin Redis y B sigue conectada. Revocar en B y repetir desde A con la clave previa. En otra corrida disputar una unidad con hechos distintos y mandato vigente. El arbitraje durable de la autoridad del mandato impide reservar y cobrar dos veces, incluso al cambiar de primario. No confiar en la exclusión local. Ver [prueba transversal](../../diseno.md).
+**Variante de escala.** A conserva caché caliente sin Redis y B sigue conectada. Revocar en B y repetir desde A con la clave previa. En otra corrida disputar una unidad con hechos distintos y mandato vigente. El arbitraje durable de la autoridad del mandato impide reservar y cobrar dos veces, incluso al cambiar de primario. No confiar en la exclusión local: si falla Redis, `RedisExclusiveSlots` cae a una que no cubre a las otras copias. Es el caso 8 de [los del cierre](../n12-operacion/spec-parte-guardia-e-incidencias.md#los-diez-casos-del-cierre).
 
 **Resultado exigido.** Con lectura no se descubre ni se ejecuta la escritura. Una sola reserva se consume por efecto. Sin mandato vigente no se devuelve el cuerpo privado anterior. Ningún parámetro externo modifica público o contenido. Ampliar exige nueva decisión humana.
 

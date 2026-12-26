@@ -21,7 +21,7 @@ A y B publican su contrato por separado, cada uno al empezar.
 | [AV-02A · Un recordatorio, un aviso](spec.md#aceptación-de-contrato) | B1–B3, F1–F2 |
 | [AV-02B · La demora se corta](spec.md#aceptación-de-contrato) | B5–B8, F3 |
 | [AV-02C · De quién es la regla](spec.md#aceptación-de-contrato) | B5, B8, F4 |
-| [AV-02D · «Avisame si se demora dos horas»](spec.md#aceptación-de-contrato) | B9, F5 |
+| [AV-02D · «Avisame si se demora dos horas»](spec.md#aceptación-de-contrato) | B9, F5–F6 |
 | [AV-02E · Sin módulo no se rompe nada](spec.md#aceptación-de-contrato) | B4–B5, B10 |
 
 ## Back
@@ -46,8 +46,9 @@ A y B publican su contrato por separado, cada uno al empezar.
 | F1 · A · Mis recordatorios | K1 | `layouts/notifications/RemindersPage.tsx` | `AuditPage.tsx` | cumplido mientras se edita, y vacío |
 | F2 · A · El diálogo | F1 | `ReminderDialog.tsx`, desde un aviso y desde la solicitud | — | hora pasada, cambio de horario, doble toque |
 | F3 · B · Reglas y agenda | K1 | `src/modules/automations/pages/` con la entrada en Administración | `FormRulesPage.tsx` | pausar dice qué cancela |
-| F4 · B · La regla | F3 | `AutomationRulePage.tsx` y «Probar sin enviar» | `FormRulesPage.tsx` | «A mí» y rol; rol sin nadie; duplicada |
-| F5 · Botón y pantalla desde el chat | B4, B9 | los adaptadores en `assistantActions.ts` de cada carpeta | `roles/assistantActions.ts` | la tarjeta muestra todo lo que se guarda |
+| F4 · B · La regla de un rol | F3 | `AutomationRulePage.tsx` y «Probar sin enviar» | `FormRulesPage.tsx` | rol sin nadie; duplicada; borrador y activa a la vez |
+| F5 · B · Avisarme si se demora | F1, tablero aprobado | `DelayAlertDialog.tsx` en el módulo, y el grupo «Si algo se demora» que aporta a Mis recordatorios por su registro | `MemberDataTab` de Formularios, que se suma a la ficha de una persona | sin módulo el grupo no está; una igual no se repite; quitarla |
+| F6 · Botón y pantalla desde el chat | B4, B9 | los adaptadores en `assistantActions.ts` de cada carpeta | `roles/assistantActions.ts` | la tarjeta muestra todo lo que se guarda |
 
 ## Verificación
 
