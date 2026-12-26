@@ -148,6 +148,22 @@ public sealed class ConnectTests(ApiFactory factory)
         Assert.Empty(body.RootElement.GetProperty("effectivePermissions").GetProperty("platform").EnumerateArray());
     }
 
+    /// <summary>E10-H, K1: con el registro real no hay traslados, así que el token de empresa no cambia y nadie queda afuera.</summary>
+    [Fact]
+    public async Task Business_session_carries_no_tenant_revision_while_every_organization_shares_the_database()
+    {
+        using var browser = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, browser, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, account, "Organización de siempre", Ct);
+
+        var session = await EnteredSession.EnterAsync(factory, browser, "business", tenantId, Ct);
+
+        Assert.Null(session.TenantRevision);
+        using var home = await session.Client.GetAsync("/api/home", Ct);
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        Assert.Null((await session.RenewAsync(factory, Ct)).TenantRevision);
+    }
+
     [Fact]
     public async Task Cookie_session_with_inactive_business_returns_the_specific_state_and_name()
     {

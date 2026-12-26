@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
@@ -16,10 +17,11 @@ namespace ArquitecturaBaseMultitenant.Api.Authentication;
 
 /// <summary>
 /// Emite claims sólo del acceso elegido, con datos actuales de la cuenta. Plataforma (E9) entrega tokens sólo con la
-/// sesión de Plataforma vigente del navegador o del token, la evidencia del segundo factor, y la lleva en un claim.
+/// sesión de Plataforma vigente del navegador o del token, la evidencia del segundo factor, y la lleva en un claim. Empresa
+/// (E10-H, K1) lleva la revisión de los datos con la que se entró: solo entrar de nuevo toma otra.
 /// </summary>
 public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSessionService platformSessions,
-    ISignInService signIn, IOpenIddictScopeManager scopeManager)
+    ISignInService signIn, ITenantAvailability availability, IOpenIddictScopeManager scopeManager)
 {
     public async Task<ClaimsPrincipal?> CreateAsync(Guid userId, Access access, Guid? requestedTenantId,
         ImmutableArray<string> scopes, CancellationToken cancellationToken, DateTime? sessionStartedAtUtc = null,
@@ -42,12 +44,12 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
         }
 
         return await BuildAsync(userId, access, requestedTenantId, scopes, sessionStartedAtUtc, platformSessionId,
-            activeSecurityStamp, cancellationToken);
+            activeSecurityStamp, storedTenantRevision: null, cancellationToken);
     }
 
     private async Task<ClaimsPrincipal?> BuildAsync(Guid userId, Access access, Guid? requestedTenantId,
         ImmutableArray<string> scopes, DateTime? sessionStartedAtUtc, Guid? platformSessionId,
-        string? securityStamp, CancellationToken cancellationToken)
+        string? securityStamp, int? storedTenantRevision, CancellationToken cancellationToken)
     {
         var selected = await service.GetActiveUserAsync(userId, access, requestedTenantId, cancellationToken);
         if (selected.IsFailure || !IsConsistent(selected.Value, userId, access))
@@ -63,6 +65,13 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
         identity.SetClaim(BrowserSessionKeys.PlatformSessionId, platformSessionId?.ToString("D", CultureInfo.InvariantCulture));
         if (!string.IsNullOrEmpty(securityStamp))
             identity.SetClaim(BrowserSessionKeys.SecurityStamp, securityStamp);
+        if (access == Access.Business)
+        {
+            // Renovar conserva la guardada: lo que esa pantalla leyó sigue siendo de antes del traslado.
+            var revision = storedTenantRevision
+                ?? (await availability.GetAsync(selected.Value.TenantId!.Value, cancellationToken)).Revision;
+            identity.SetClaim(TenantClaimTypes.TenantRevision, revision == 0 ? null : revision.ToString(CultureInfo.InvariantCulture));
+        }
         identity.SetScopes(scopes);
         var resources = new List<string>();
         await foreach (var resource in scopeManager.ListResourcesAsync(scopes, cancellationToken))
@@ -115,7 +124,7 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
 
         var principal = await BuildAsync(userId, access, tenantId, stored.GetScopes(),
             BrowserSessionKeys.ReadStartedAtUtc(stored.GetClaim(BrowserSessionKeys.StartedAtUtc)), platformSessionId,
-            securityStamp, cancellationToken);
+            securityStamp, TenantClaimTypes.ReadTenantRevision(stored), cancellationToken);
         // ADR 0060: la versión anterior emite códigos y refresh tokens sin sello; mientras convivan valen sin comparar, y nunca
         // con el sello actual en lugar del que falta. Se vuelve obligatorio cuando venzan los grants sin sello: un despliegue
         // después de este, pasados RefreshTokenDays; la cadena sin sello que siga viva entonces vuelve a pedir el ingreso.
@@ -155,7 +164,7 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
             [Destinations.AccessToken, Destinations.IdentityToken],
         Claims.Name when claim.Subject?.HasScope(Scopes.Profile) == true =>
             [Destinations.AccessToken, Destinations.IdentityToken],
-        TenantClaimTypes.Access or TenantClaimTypes.TenantId or TenantClaimTypes.TenantKind =>
+        TenantClaimTypes.Access or TenantClaimTypes.TenantId or TenantClaimTypes.TenantKind or TenantClaimTypes.TenantRevision =>
             [Destinations.AccessToken, Destinations.IdentityToken],
         Claims.Name or Claims.Email =>
             [Destinations.AccessToken],

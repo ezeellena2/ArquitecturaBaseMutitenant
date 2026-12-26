@@ -1,9 +1,11 @@
 using System.Reflection;
 using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Api.Authentication;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
@@ -19,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Auth;
 
 /// <summary>
 /// Comprueba los claims emitidos y reconstruidos durante el refresh. Protege el acceso seleccionado, los
-/// datos vigentes y el instante UTC de inicio de sesión.
+/// datos vigentes, el instante UTC de inicio de sesión y la revisión de los datos con la que se entró a una organización.
 /// </summary>
 public sealed class PrincipalFactoryTests
 {
@@ -179,11 +181,67 @@ public sealed class PrincipalFactoryTests
         Assert.Equal(BusinessId, connect.LastTenantId);
     }
 
+    /// <summary>E10-H, K1: una pantalla de antes del traslado sigue siendo de antes aunque su token se renueve.</summary>
+    [Fact]
+    public async Task Refresh_keeps_the_tenant_revision_and_only_entering_again_takes_the_current_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var availability = new SimulatedTenantAvailability();
+        var (factory, _, _, _) = CreateFactory(new ConnectUser(Account(), Access.Business, BusinessId, TenantKind.Business), availability);
+        // Sin elegir organización: la revisión es la de la que se abrió.
+        async Task<ClaimsPrincipal> EnterAsync() => (await factory.CreateAsync(UserId, Access.Business, null, [Scopes.OpenId], ct))!;
+        async Task<string?> RefreshedAsync(ClaimsPrincipal stored) =>
+            (await factory.RefreshAsync(stored, ct))!.GetClaim(TenantClaimTypes.TenantRevision);
+
+        var neverMoved = await EnterAsync();
+        Assert.Null(neverMoved.GetClaim(TenantClaimTypes.TenantRevision));
+
+        availability.Reopen(BusinessId);
+        Assert.Null(await RefreshedAsync(neverMoved));
+        var entered = await EnterAsync();
+        Assert.Equal("1", entered.GetClaim(TenantClaimTypes.TenantRevision));
+        Assert.Equal([Destinations.AccessToken, Destinations.IdentityToken],
+            entered.FindFirst(TenantClaimTypes.TenantRevision)!.GetDestinations());
+
+        availability.Reopen(BusinessId);
+        Assert.Equal("1", await RefreshedAsync(entered));
+        Assert.Equal("2", (await EnterAsync()).GetClaim(TenantClaimTypes.TenantRevision));
+    }
+
+    [Fact]
+    public async Task Personal_access_never_carries_a_tenant_revision()
+    {
+        var availability = new SimulatedTenantAvailability();
+        availability.Reopen(PersonalId);
+        var (factory, _, _, _) = CreateFactory(new ConnectUser(Account(), Access.Consumer, PersonalId, TenantKind.Personal), availability);
+
+        var principal = await factory.CreateAsync(UserId, Access.Consumer, PersonalId, [Scopes.OpenId], TestContext.Current.CancellationToken);
+
+        Assert.NotNull(principal);
+        Assert.Null(principal.GetClaim(TenantClaimTypes.TenantRevision));
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("3", 3)]
+    [InlineData("-1", 0)]
+    [InlineData("1.5", 0)]
+    [InlineData("uno", 0)]
+    [InlineData("99999999999", 0)]
+    public void An_unreadable_tenant_revision_counts_as_data_that_never_moved(string? claim, int expected)
+    {
+        var identity = new ClaimsIdentity();
+        if (claim is not null) identity.AddClaim(new Claim(TenantClaimTypes.TenantRevision, claim));
+
+        Assert.Equal(expected, TenantClaimTypes.ReadTenantRevision(new ClaimsPrincipal(identity)));
+    }
+
     private static UserAccountRow Account(string? email = "ana@example.test", string? name = "Ana") =>
         new(UserId, name, "es-AR", "America/Argentina/Buenos_Aires", UserStatus.Active, false,
             email is null ? null : Email.Create(email).Value, null);
 
-    private static (OpenIdPrincipalFactory Factory, ConnectProxy Connect, PlatformSessionProxy Sessions, SignInProxy SignIn) CreateFactory(ConnectUser user)
+    private static (OpenIdPrincipalFactory Factory, ConnectProxy Connect, PlatformSessionProxy Sessions, SignInProxy SignIn) CreateFactory(
+        ConnectUser user, ITenantAvailability? availability = null)
     {
         var service = DispatchProxy.Create<IConnectService, ConnectProxy>();
         var proxy = (ConnectProxy)(object)service;
@@ -191,7 +249,7 @@ public sealed class PrincipalFactoryTests
         var sessions = DispatchProxy.Create<IPlatformSessionService, PlatformSessionProxy>();
         var signIn = DispatchProxy.Create<ISignInService, SignInProxy>();
         var scopes = DispatchProxy.Create<IOpenIddictScopeManager, ScopeProxy>();
-        return (new OpenIdPrincipalFactory(service, sessions, signIn, scopes), proxy,
+        return (new OpenIdPrincipalFactory(service, sessions, signIn, availability ?? new SimulatedTenantAvailability(), scopes), proxy,
             (PlatformSessionProxy)(object)sessions, (SignInProxy)(object)signIn);
     }
 
