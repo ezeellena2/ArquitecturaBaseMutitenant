@@ -75,7 +75,7 @@ Los tres valores son controles separados. Para «activos de zona 3» obtener la 
 
 ## Qué verificar al arrancar ✓
 
-Verificar KAN-477, KAN-784, ADR y K0 del motor, K1 del módulo quitable, H01/H07, permisos de empresa y modalidad de P2. Revisar que los ejemplos comerciales no definan lógica fija del producto.
+Verificar KAN-477, KAN-784, ADR y K0 del motor, K1 del módulo quitable, H01, permisos de empresa y modalidad de P2. Revisar que los ejemplos comerciales no definan lógica fija del producto.
 
 ## Decisiones tomadas
 

@@ -101,7 +101,7 @@ Las rutas de cada etapa están en su spec. Comunes a todas:
 
 ## Datos
 
-**Dónde va** (H01): períodos, preferencias personales y lo de Plataforma, en la central. Novedades, recordatorios, reglas y entregas de una organización, en la operativa, con el período como un valor y sin clave foránea. Hoy hay una sola base y no hace falta nada más: H02 a H09 son para tener dos.
+**Dónde va** (H01): períodos, preferencias personales y lo de Plataforma, en la central. Novedades, recordatorios, reglas y entregas de una organización, en la operativa, con el período como un valor y sin clave foránea. Alcanza con la fila de cada tabla en el inventario. Mudar organizaciones de una base a otra está frenado hasta que un cliente lo necesite (Ezequiel, 26/12/2026), y nada se prueba con varias bases.
 
 | Familia | Cuánto vive | Al suspender | Al irse la persona |
 |---|---|---|---|

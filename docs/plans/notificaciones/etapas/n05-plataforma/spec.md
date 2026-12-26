@@ -30,7 +30,7 @@ Un incidente institucional mantiene su identidad al cambiar el texto y se resuel
 |---|---|---|
 | `Plat-NT-Comunicados` | Plataforma → Comunicaciones. Buscar tema, severidad y estado. Ver inicio, cobertura, pendientes de acuse y último cambio. Crear, actualizar incidente o resolver. | En móvil mostrar estado y cobertura. Señalar destinatarios todavía en preparación. Un operador de lectura no recibe acciones de cambio. |
 | `Plat-NT-Editor` | Elegir tema, prioridad, segmento de organizaciones, período, idiomas, canales, acuse y plazo. Preparar corte, revisar exclusiones por suspensión o cierre y enviar a aprobación. | En teléfono dividir selección y revisión. Un cambio de corte, contenido o severidad invalida confirmación. Sin destino válido ofrecer corregir y nunca elegir otros miembros. |
-| `Plat-NT-Resultado` | Desde el comunicado, ver organizaciones objetivo, omitidas por política, sin canal, pendientes, alcanzadas y con acuse. Filtrar por motivo seguro. Abrir la línea temporal institucional. | En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras haya bases en mantenimiento. |
+| `Plat-NT-Resultado` | Desde el comunicado, ver organizaciones objetivo, omitidas por política, sin canal, pendientes, alcanzadas y con acuse. Filtrar por motivo seguro. Abrir la línea temporal institucional. | En teléfono ofrecer detalle de organización sin personas, contenido privado ni direcciones. Mostrar cobertura parcial mientras falten organizaciones por contar. |
 | `NT-Responsables` | Organización → Comunicados de servicio. Elegir tema, responsables, roles y canal institucional. Verificar por desafío, reemplazar o revocar. Explicar qué mensajes pueden llegar durante suspensión. | En teléfono desafío en pantalla propia con reenvío limitado. Cambiar dirección invalida la anterior. Sin suscripción comercial se mantiene la gestión. |
 | `NT-Comunicado-Lectura` | Desde campana o Comunicados abrir texto, fecha de vigencia, actualizaciones, estado del incidente y acción permitida. Acusar recepción para la organización con confirmación explícita. | En móvil ver la última actualización primero. Distinguir lectura personal de acuse institucional. Un segundo responsable ve el acuse ya registrado y la hora. |
 
@@ -93,7 +93,7 @@ Un incidente institucional mantiene su identidad al cambiar el texto y se resuel
 
 **Despliegue y reversión.** Dar de alta temas sin completar direcciones por inferencia. Comenzar por una organización de control y cobertura sin envío. Al volver, detener nuevas selecciones y mantener acuses y soluciones del incidente ya abiertos.
 
-**Carga y aislamiento.** Paginar por organización y resolver destinatarios en su propio destino. Una dedicada caída no retiene las demás. Conciliar por objetivo sin transacción distribuida.
+**Carga y aislamiento.** Paginar por organización y resolver los destinatarios de cada una. Una que falla no retiene a las demás. Conciliar por objetivo.
 
 ## Pasos
 

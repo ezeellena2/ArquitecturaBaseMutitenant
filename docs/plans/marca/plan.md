@@ -141,7 +141,7 @@ Rigen las [reglas que no se negocian](../../../AGENTS.md#reglas-que-no-se-negoci
 | `openapi.json`, `assistant-actions.json`, `schema.d.ts` | todos | se regeneran, no se mezclan a mano |
 | `PlatformSettings` | Módulos, paneles y Soporte | solo B12, en su turno |
 | El correo: `EmailTemplateRenderer`, `EmailChannelSender` | Notificaciones y Soporte | B9 y B11 avisan antes: es la pieza que usan todos |
-| La ubicación de `StoredFiles` | E10-H, H02 a H09 | B7 avisa antes de cambiarla: suma un lado a las tablas que viven en las dos bases |
+| La ubicación de `StoredFiles` | El inventario de datos (H01) | B7 suma ahí el lado nuevo de las dos tablas. No espera a nadie ni se prueba con varias bases: mudar organizaciones está frenado |
 | `PublicPages` y el logo | KAN-453 y KAN-334 | B9 resuelve el logo. KAN-453 conserva los adjuntos del Asistente |
 
 ## Revisión y cierre
