@@ -1,4 +1,4 @@
-using System.Data.Common;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using Microsoft.Extensions.Logging;
 
@@ -31,18 +31,10 @@ internal sealed class StartupRecoveryCoordinator(
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 ExceptionLog.Write(logger, participant.GetType().Name, exception);
-                finished &= !IsDatabaseDown(exception);
+                finished &= !DatabaseFailure.IsTransient(exception);
             }
         }
 
         return finished;
-    }
-
-    /// <summary>El proveedor marca como pasajeras las fallas de red y de conexión, que EF envuelve.</summary>
-    internal static bool IsDatabaseDown(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-            if (current is DbException { IsTransient: true }) return true;
-        return false;
     }
 }

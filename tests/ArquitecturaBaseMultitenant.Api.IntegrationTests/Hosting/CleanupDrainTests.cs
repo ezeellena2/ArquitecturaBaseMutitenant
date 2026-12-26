@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -68,6 +69,27 @@ public sealed class CleanupDrainTests
 
         Assert.IsType<TimeoutException>(Assert.Single(others));
         Assert.Equal(3, done);
+    }
+
+    /// <summary>
+    /// Quien recupera repite la corrida solo por un corte de la base: si otra falla llegó antes, el corte no puede quedar tapado. Las que no
+    /// salen igual se informan.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_database_cut_comes_out_even_next_to_another_failure(bool cutComesFirst)
+    {
+        var bug = new InvalidOperationException("bug");
+        var cut = new InvalidOperationException("EF", new NpgsqlException("down", new IOException()));
+        Exception[] failures = cutComesFirst ? [cut, bug] : [bug, cut];
+        var others = new List<Exception>();
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CleanupDrain.RunAllAsync(new FakeTimeProvider(),
+            [.. failures.Select(failure => (CleanupLane)(_ => throw failure))], others.Add, Ct));
+
+        Assert.Same(cut, thrown);
+        Assert.Same(bug, Assert.Single(others));
     }
 
     [Fact]

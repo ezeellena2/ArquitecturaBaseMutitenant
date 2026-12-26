@@ -225,13 +225,21 @@ public sealed class DispatchTransportTests
     {
         const string name = "dispatch.lost";
         var resumed = 0;
+        var deliveries = 0;
         var consumer = new DispatchSubscription(factory, metrics, TimeProvider.System, resumed: () => Interlocked.Increment(ref resumed));
         await DeclareAsync();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var consuming = consumer.RunAsync("local", "lost", 1, (_, _, _, _, _, _) => Task.FromResult(new DispatchDecision(DispatchAction.Ack)), stop.Token);
+        // La primera entrega falla, como con la base caída: esta copia suelta el canal y se vuelve a suscribir sola.
+        var consuming = consumer.RunAsync("local", "lost", 1, (_, _, _, _, _, _) => Interlocked.Increment(ref deliveries) == 1
+            ? Task.FromException<DispatchDecision>(new NpgsqlException("down", new IOException()))
+            : Task.FromResult(new DispatchDecision(DispatchAction.Ack)), stop.Token);
         try
         {
             await ConsumersAsync();
+            await new DispatchWire(Guid.CreateVersion7(), Guid.CreateVersion7(), "example.signal", "lost").PublishAsync(channel, null, ct);
+            while (Volatile.Read(ref deliveries) < 2) await Task.Delay(50, ct);
+            await ConsumersAsync();
+            // La cola siguió como estaba: no hay nada que recuperar.
             Assert.Equal(0, Volatile.Read(ref resumed));
             await channel.QueueDeleteAsync(name, cancellationToken: ct);
             await DeclareAsync();

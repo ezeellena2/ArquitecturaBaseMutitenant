@@ -39,6 +39,24 @@ public sealed class AccountDeletionTriggerServiceTests
     }
 
     /// <summary>
+    /// Un día de intentos no alcanzó, por ejemplo con la cola en pausa: la baja sigue en pie, así que queda otro aviso. Nunca para antes de su
+    /// fecha, aunque el reloj esté corrido por más de un día.
+    /// </summary>
+    [Theory]
+    [InlineData(-24, 1)]
+    [InlineData(48, 48)]
+    public async Task Running_out_of_attempts_leaves_another_notice(int dueInHours, int nextInHours)
+    {
+        var world = new World([], []);
+        var exhausted = new ProcessAccountDeletion(AccountDeletionStage.Account, Guid.CreateVersion7(), Now.AddHours(dueInHours));
+
+        await world.Service.GiveUpAsync(exhausted, TestContext.Current.CancellationToken);
+
+        Assert.Equal(exhausted with { DueUtc = Now.AddHours(nextInHours) }, Assert.Single(world.Sent).Message);
+        Assert.Empty(world.Runs);
+    }
+
+    /// <summary>
     /// Cada página deja sus avisos y dice desde dónde sigue la próxima. Una baja que alguien tomó vuelve cuando vence su reserva, y una copia
     /// que falló, en su próximo intento. Varias copias de la misma persona para la misma hora dejan un solo aviso.
     /// </summary>

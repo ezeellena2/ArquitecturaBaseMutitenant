@@ -16,6 +16,6 @@ public interface IAccountDeletionProcessingService
     Task<Result> PostponeAsync(AccountDeletionClaim claim, CancellationToken ct);
     Task<Result<ConsumerDataRetentionPage>> ListExpiredRetentionsAsync(Guid consumerTenantId, RetentionCursor? after, CancellationToken ct);
     Task<Result> ProcessRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct);
-    /// <summary>El reemplazo falló: anota el próximo intento y deja su aviso.</summary>
-    Task<Result> PostponeRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct);
+    /// <summary>No se pudieron reemplazar: anota el próximo intento de esas copias de un espacio personal y deja un aviso para todas.</summary>
+    Task<Result> PostponeRetentionsAsync(IReadOnlyCollection<ConsumerDataRetentionRow> failed, CancellationToken ct);
 }

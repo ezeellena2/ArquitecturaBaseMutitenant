@@ -39,8 +39,19 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
         }
         await db.AcquireAdvisoryLocksAsync(keys, ct);
     }
-    public async Task<IReadOnlyList<AssistantFinancialOperation>> ListFinancialOperationsAsync(Guid userId, Guid? tenantId, CancellationToken ct) =>
-        await db.Set<AssistantFinancialOperation>().Where(row => row.UserId == userId && row.ScopeTenantId == tenantId).ToArrayAsync(ct);
+    public async Task<IReadOnlyList<AssistantFinancialOperation>> ListOpenFinancialOperationsAsync(Guid userId, Guid? tenantId, CancellationToken ct) =>
+        await db.Set<AssistantFinancialOperation>().Where(row => row.UserId == userId && row.ScopeTenantId == tenantId
+            && row.State != AssistantFinancialState.Completed && row.State != AssistantFinancialState.Released).ToArrayAsync(ct);
+
+    public async Task AnonymizeClosedFinancialOperationsAsync(Guid userId, Guid? tenantId, Guid accountingIdentity, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE platform."AssistantFinancialOperations"
+            SET "ContentDeleted" = TRUE, "UserId" = {accountingIdentity}, "ScopeTenantId" = CASE WHEN "Access" = 'Business' THEN "ScopeTenantId" END
+            WHERE "UserId" = {userId} AND "ScopeTenantId" IS NOT DISTINCT FROM {tenantId} AND "State" IN ('Completed', 'Released')
+            """, ct);
+    }
     public void RemoveWorks(IEnumerable<AssistantTurnWork> works) => db.RemoveRange(works);
 
     public async Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)

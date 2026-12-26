@@ -63,19 +63,25 @@ internal sealed class AccountDeletionProcessingService(
             }, CommitPolicy.OnSuccess, ct);
         });
 
-    public Task<Result> PostponeRetentionAsync(ConsumerDataRetentionRow expired, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, timeProvider, "PostponeConsumerRetention", async () =>
+    public Task<Result> PostponeRetentionsAsync(IReadOnlyCollection<ConsumerDataRetentionRow> failed, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, timeProvider, "PostponeConsumerRetentions", async () =>
         {
-            using var scope = tenantScope.Enter(expired.ConsumerTenantId);
+            var consumerTenantId = failed.Select(row => row.ConsumerTenantId).Distinct().Single();
+            using var scope = tenantScope.Enter(consumerTenantId);
             return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
             {
                 var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-                // Si otra copia la reemplazó o ya la pospuso, el próximo intento es de ella.
-                if (await retentionRepository.GetForProcessingAsync(expired, nowUtc, innerCt) is not { } retention) return Result.Success();
-                var notice = ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, retention.ConsumerTenantId,
-                    nowUtc + AccountDeletionProcessor.FailureWait);
-                retention.Postpone(notice.DueUtc);
-                await queue.SendAtAsync(notice, notice.DueUtc, nowUtc, innerCt);
+                var notice = ProcessAccountDeletion.At(AccountDeletionStage.RetainedCopies, consumerTenantId, nowUtc + AccountDeletionProcessor.FailureWait);
+                var postponed = false;
+                foreach (var row in failed)
+                {
+                    // Si otra copia la reemplazó o ya la pospuso, el próximo intento es de ella.
+                    if (await retentionRepository.GetForProcessingAsync(row, nowUtc, innerCt) is not { } retention) continue;
+                    retention.Postpone(notice.DueUtc);
+                    postponed = true;
+                }
+
+                if (postponed) await queue.SendAtAsync(notice, notice.DueUtc, nowUtc, innerCt);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         });

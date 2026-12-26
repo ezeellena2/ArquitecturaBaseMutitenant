@@ -31,15 +31,15 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
         var works = await cleanup.LockWorksAsync(context.UserId, context.TenantId, ct);
         if (context.TenantId is not null) await audio.RemoveAccountAsync(context.UserId, ct);
         await cleanup.LockFinanceAsync(context.UserId, context.TenantId, ct);
-        var financialOperations = await cleanup.ListFinancialOperationsAsync(context.UserId, context.TenantId, ct);
         var accountingIdentity = Guid.NewGuid();
-        foreach (var operation in financialOperations)
+        foreach (var operation in await cleanup.ListOpenFinancialOperationsAsync(context.UserId, context.TenantId, ct))
         {
             operation.MarkContentDeleted();
             var finalized = await usage.CompleteAsync(new AssistantFinancialBinding(operation.UserId, operation.Access, operation.ScopeTenantId), operation.Id, ct);
             if (finalized.IsFailure) throw new InvalidOperationException("An admitted financial operation could not be closed during deletion.");
             operation.Anonymize(accountingIdentity);
         }
+        await cleanup.AnonymizeClosedFinancialOperationsAsync(context.UserId, context.TenantId, accountingIdentity, ct);
         cleanup.RemoveWorks(works);
         bool released;
         if (context.TenantId is { } tenantId)

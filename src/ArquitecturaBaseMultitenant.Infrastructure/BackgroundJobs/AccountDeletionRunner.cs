@@ -30,9 +30,10 @@ internal sealed partial class AccountDeletionRunner(
         {
             // El cursor pasa también por la que falla: se intenta una vez por aviso.
             var page = (await InScopeAsync(service => service.ListExpiredRetentionsAsync(consumerTenantId, after, ct))).Value;
+            var failed = new List<ConsumerDataRetentionRow>();
             foreach (var expired in page.Items)
-                if (!await TryAsync(() => InScopeAsync(service => service.ProcessRetentionAsync(expired, ct)), ct))
-                    await PostponeAsync(service => service.PostponeRetentionAsync(expired, ct));
+                if (!await TryAsync(() => InScopeAsync(service => service.ProcessRetentionAsync(expired, ct)), ct)) failed.Add(expired);
+            if (failed.Count > 0) await PostponeAsync(service => service.PostponeRetentionsAsync(failed, ct));
             if (page.Next is not { } next) return;
             after = next;
         }

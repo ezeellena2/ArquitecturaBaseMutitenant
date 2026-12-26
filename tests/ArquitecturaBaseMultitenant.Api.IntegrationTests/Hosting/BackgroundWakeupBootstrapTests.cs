@@ -212,16 +212,18 @@ public sealed partial class BackgroundWakeupBootstrapTests(ApiFactory factory)
             await StartAsync(bootstrap, recorded, clock);
             if (databaseDown)
             {
+                Assert.Equal(BackgroundWakeupBootstrap.ReconnectionDelay, clock.LastWait);
                 clock.Advance(BackgroundWakeupBootstrap.ReconnectionDelay);
                 await recorded.WaitAsync(2, Ct);
                 await clock.WaitForTimerAsync(Ct);
+                Assert.Equal(BackgroundWakeupBootstrap.ReconnectionDelay * 2, clock.LastWait);
                 clock.Advance(BackgroundWakeupBootstrap.ReconnectionDelay * 2);
                 await recorded.WaitAsync(3, Ct);
                 await clock.WaitForTimerAsync(Ct);
             }
 
-            clock.Advance(BackgroundWakeupBootstrap.PreviousVersionMargin - TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
+            // Ya no la repite: lo próximo que espera es la pasada de una hora después.
+            Assert.Equal(BackgroundWakeupBootstrap.PreviousVersionMargin, clock.LastWait);
         }
         finally
         {
@@ -249,8 +251,8 @@ public sealed partial class BackgroundWakeupBootstrapTests(ApiFactory factory)
             Assert.Single(recorded.Runs);
             clock.Advance(TimeSpan.FromSeconds(1));
             await recorded.WaitAsync(2, Ct);
-            clock.Advance(TimeSpan.FromDays(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(300), Ct);
+            // Con esa termina: no queda esperando ninguna otra.
+            await bootstrap.StartupPasses.WaitAsync(TimeSpan.FromSeconds(20), Ct);
         }
         finally
         {
@@ -353,11 +355,15 @@ public sealed partial class BackgroundWakeupBootstrapTests(ApiFactory factory)
     {
         private readonly SemaphoreSlim timers = new(0);
 
+        /// <summary>Lo que espera el último que se quedó esperando.</summary>
+        internal TimeSpan LastWait { get; private set; }
+
         internal async Task WaitForTimerAsync(CancellationToken ct) => Assert.True(await timers.WaitAsync(TimeSpan.FromSeconds(20), ct));
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
+            LastWait = dueTime;
             timers.Release();
             return timer;
         }

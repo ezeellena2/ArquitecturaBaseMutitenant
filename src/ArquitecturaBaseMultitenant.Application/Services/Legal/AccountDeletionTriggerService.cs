@@ -39,6 +39,16 @@ internal sealed class AccountDeletionTriggerService(
             return Result.Success();
         });
 
+    /// <summary>Ni un día de intentos alcanzó para tomarla, y la baja sigue en pie: queda otro aviso, con su propio día.</summary>
+    public Task GiveUpAsync(ProcessAccountDeletion message, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "RetryAccountDeletionLater", () =>
+        {
+            ArgumentNullException.ThrowIfNull(message);
+            var retryAtUtc = clock.GetUtcNow().UtcDateTime + AccountDeletionProcessor.FailureWait;
+            return SendAsync([ProcessAccountDeletion.At(message.Stage, message.SubjectId, retryAtUtc > message.DueUtc ? retryAtUtc : message.DueUtc)],
+                cancellationToken);
+        });
+
     public Task<Result<RetentionCursor?>> RequestPendingAsync(AccountDeletionStage stage, RetentionCursor? after, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<RetentionCursor?>(logger, clock, "RequestPendingAccountDeletions", async () =>
         {

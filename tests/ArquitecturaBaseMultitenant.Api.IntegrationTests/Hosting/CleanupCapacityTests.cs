@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -18,7 +22,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// <summary>
 /// Cuánto limpia por segundo cada trabajo espaciado, con la base real y el rol de la app, contra lo que junta entre una pasada y la
 /// siguiente una instalación de mil organizaciones y diez mil personas con uso intenso. Son mediciones: se corren a mano antes de
-/// espaciar un trabajo. Siembra una muestra, la limpia en una corrida y proyecta a los cinco minutos que tiene cada una.
+/// espaciar un trabajo. Siembra una muestra, la limpia en una corrida y proyecta a los cinco minutos que tiene cada una. También mide cuánto
+/// tarda la baja de una cuenta con años de uso, que limpia cada organización en una transacción y tiene los mismos cinco minutos.
 /// </summary>
 public sealed partial class CleanupCapacityTests(ITestOutputHelper output)
 {
@@ -93,6 +98,36 @@ public sealed partial class CleanupCapacityTests(ITestOutputHelper output)
         Assert.True(perRun >= day, $"A run cleans {perRun:N0} rows and {day:N0} are due.");
     }
 
+    /// <summary>Cumple la baja como la cola, con un solo aviso y su plazo, y pide que sobre: la base de producción puede ser más lenta.</summary>
+    private async Task MeasureDeletionAsync(World world, Guid userId, string what)
+    {
+        await world.AnalyzeAsync();
+        var dueUtc = World.UtcNow.AddDays(-1);
+        await using (var scope = world.Factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var account = await services.GetRequiredService<ApplicationDbContext>().Users.SingleAsync(row => row.Id == userId, ct);
+                return account.RequestDeletion("Medición de una baja", dueUtc.AddDays(-30), 30);
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        }
+
+        using var notice = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        notice.CancelAfter(CleanupDrain.Budget);
+        var elapsed = Stopwatch.StartNew();
+        Assert.True((await DueDeletions.ConsumeAsync(world.Factory.Services,
+            ProcessAccountDeletion.At(AccountDeletionStage.Account, userId, dueUtc), notice.Token)).IsSuccess);
+        elapsed.Stop();
+
+        output.WriteLine($"An account with {what} was deleted in {elapsed.Elapsed.TotalSeconds:N1} s; its notice has {CleanupDrain.Budget.TotalMinutes:N0} minutes "
+            + $"({CleanupDrain.Budget / elapsed.Elapsed:N1} times).");
+        await using var read = world.Factory.Services.CreateAsyncScope();
+        Assert.Equal(UserStatus.Deleted, (await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.AsNoTracking()
+            .SingleAsync(row => row.Id == userId, Ct)).Status);
+        Assert.True(elapsed.Elapsed < CleanupDrain.Budget / 5, $"It took {elapsed.Elapsed}.");
+    }
+
     /// <summary>
     /// Las organizaciones y un superusuario que copia una fila hecha con el dominio, sin claves foráneas: lo que se mide es la
     /// limpieza, no el alta. Cada copia recibe un id que sale de su tabla y su número, así una tabla puede apuntar a otra.
@@ -142,6 +177,21 @@ public sealed partial class CleanupCapacityTests(ITestOutputHelper output)
             await superuser.OpenAsync(Ct);
             await using (var bare = new NpgsqlCommand("SET session_replication_role = replica", superuser)) await bare.ExecuteNonQueryAsync(Ct);
             return new(factory, superuser, [.. tenants.Select(tenant => tenant.Id)]);
+        }
+
+        /// <summary>Una persona con su espacio personal, miembro de la primera organización.</summary>
+        internal async Task<(Guid UserId, Guid PersonalId)> RegisterMemberAsync()
+        {
+            using var client = Factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+            var account = await AccountJourney.RegisterAsync(Factory, client, Ct);
+            await OrganizationJourney.AddActiveMemberAsync(Factory, OrganizationIds[0], account.UserId, Ct);
+            return (account.UserId, await ActiveTenantAsync(client));
+        }
+
+        private static async Task<Guid> ActiveTenantAsync(HttpClient client)
+        {
+            using var me = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct);
+            return me!.RootElement.GetProperty("activeTenantId").GetGuid();
         }
 
         /// <summary>Guarda las filas modelo en la primera organización, sin comprobar a qué apuntan.</summary>

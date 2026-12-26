@@ -1,10 +1,13 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -86,10 +89,47 @@ public sealed class SafetyNetParticipantTests
             (AccountDeletionStage.RetainedCopies, next)], asked);
     }
 
-    private sealed class Lease : IDisposable
+    /// <summary>Los borrados que nadie está haciendo: la base cortó a un dueño y los demás igual vuelven a pedirse.</summary>
+    [Fact]
+    public async Task A_cut_in_the_files_of_one_organization_does_not_stop_the_others_and_comes_out_at_the_end()
     {
-        public void Dispose()
-        {
-        }
+        Guid[] organizations = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        var asked = new List<Guid?>();
+        Guid? current = null;
+        await using var services = new ServiceCollection()
+            .AddSingleton(InterfaceStub.Of<ITenantScope>(new()
+            {
+                [nameof(ITenantScope.Enter)] = arguments =>
+                {
+                    current = (Guid)arguments[0]!;
+                    return new Lease(() => current = null);
+                },
+            }))
+            .AddSingleton(InterfaceStub.Of<IStoredFileCleanupReader>(new()
+            {
+                [nameof(IStoredFileCleanupReader.FindReleasedFileOwnersAsync)] =
+                    _ => Task.FromResult(new ReleasedFileOwnersRow(organizations, PlatformDue: true)),
+            }))
+            .AddSingleton(InterfaceStub.Of<IStoredFileCleanupService>(new()
+            {
+                [nameof(IStoredFileCleanupService.RequeueReleasedPageAsync)] = _ =>
+                {
+                    asked.Add(current);
+                    return current == organizations[0] ? Task.FromException<Result<int>>(new IOException("down")) : Task.FromResult(Result.Success(0));
+                },
+            }))
+            .BuildServiceProvider();
+        var job = new StoredFileSafetyNetJob(
+            new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance),
+            InterfaceStub.Of<IFileStoreMaintenance>([]), InterfaceStub.Of<IFileStore>([]), TimeProvider.System, NullLogger<StoredFileSafetyNetJob>.Instance);
+
+        await Assert.ThrowsAsync<IOException>(() => new StoredFileSafetyNetParticipant(job).RunAsync(startedAtUtc: null, Ct));
+
+        Assert.Equal([null, organizations[0], organizations[1]], asked);
+    }
+
+    private sealed class Lease(Action? release = null) : IDisposable
+    {
+        public void Dispose() => release?.Invoke();
     }
 }

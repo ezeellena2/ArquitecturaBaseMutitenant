@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -40,7 +41,6 @@ internal sealed partial class BackgroundWakeupBootstrap(
     // Varias suscripciones vuelven juntas y alcanza con una pasada. La que vuelve mientras corre una pide otra.
     private readonly Channel<bool> _reconnections = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private long _reconnectedAtTicks;
-    private Task _start = Task.CompletedTask;
     private Task _reconnection = Task.CompletedTask;
 
     private enum Outcome
@@ -50,11 +50,14 @@ internal sealed partial class BackgroundWakeupBootstrap(
         Interrupted,
     }
 
+    /// <summary>Termina cuando ya no queda ninguna de las dos pasadas del arranque.</summary>
+    internal Task StartupPasses { get; private set; } = Task.CompletedTask;
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         // Antes de atender pedidos: lo que se cree desde acá lo atiende esta copia y el rescate no lo toca.
         var startedAtUtc = clock.GetUtcNow().UtcDateTime;
-        _start = Task.Run(async () =>
+        StartupPasses = Task.Run(async () =>
         {
             await RecoverAsync(startedAtUtc);
             await Task.Delay(PreviousVersionMargin, clock, _stopping.Token);
@@ -67,7 +70,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _stopping.CancelAsync();
-        await Task.WhenAll(_start, _reconnection).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAll(StartupPasses, _reconnection).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     /// <summary>Se llama por cada suscripción que vuelve: lo publicado hasta ahora pudo perderse con la cola.</summary>
@@ -132,7 +135,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
         {
             // También cuando la base suelta el lock a mitad de camino.
             ExceptionLog.Write(logger, nameof(BackgroundWakeupBootstrap), exception);
-            return exception is OperationCanceledException || StartupRecoveryCoordinator.IsDatabaseDown(exception)
+            return exception is OperationCanceledException || DatabaseFailure.IsTransient(exception)
                 ? Outcome.Interrupted
                 : Outcome.Done;
         }
