@@ -98,6 +98,11 @@ public interface IFormReader
     Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
         IReadOnlyCollection<Domain.Forms.FormAudience> audiences, PagedRequest page, CancellationToken ct);
 
+    /// <summary>Los formularios disponibles que se completan solo en la app, con su nombre y hasta <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<FormAppOnlyNameRow>> ListAppOnlyNamesAsync(
+        IReadOnlyCollection<Domain.Forms.FormAudience> audiences, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<FormAppOnlyNameRow>>([]);
+
     Task<IReadOnlyList<FormStoredPublishedVersionRow>> ListOfferCandidateVersionsAsync(
         IReadOnlyCollection<Domain.Forms.FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<FormStoredPublishedVersionRow>>([]);

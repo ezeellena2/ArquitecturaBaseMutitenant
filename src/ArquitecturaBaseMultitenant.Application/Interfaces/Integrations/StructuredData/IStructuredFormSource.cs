@@ -32,6 +32,13 @@ public interface IStructuredFormSource
     Task<IReadOnlyList<StructuredFormOfferCandidate>> ListPreviewOfferCandidatesAsync(StructuredConversationInbox inbox, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<StructuredFormOfferCandidate>>([]);
 
+    /// <summary>
+    /// El único formulario «Solo en la app» que nombra <paramref name="requestedName"/> y que esa persona puede cargar (decisión 302);
+    /// <c>null</c> con ninguno, con varios o si no lo puede cargar.
+    /// </summary>
+    Task<StructuredAppOnlyForm?> FindAppOnlyAsync(StructuredRecipient recipient, string requestedName, CancellationToken ct) =>
+        Task.FromResult<StructuredAppOnlyForm?>(null);
+
     /// <summary>Las versiones de sugerencias que todavía se pueden mandar, sin leer preguntas ni valores.</summary>
     Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Guid>>([]);

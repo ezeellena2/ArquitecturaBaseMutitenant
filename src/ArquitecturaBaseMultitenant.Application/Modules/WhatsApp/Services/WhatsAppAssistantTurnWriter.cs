@@ -11,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog catalog, WhatsAppAssistantCounterGuard counter,
     WhatsAppReplyIssuer replies, WhatsAppAssistantActionWriter actions,
-    IStructuredMissingFormSink missingForms, IStructuredFormSource forms, ConversationTopicWriter<WhatsAppUnansweredTopic> topicWriter)
+    IStructuredMissingFormSink missingForms, IStructuredFormSource forms, ConversationTopicWriter<WhatsAppUnansweredTopic> topicWriter,
+    WhatsAppAppOnlyFormReplyBuilder appOnlyForms)
 {
     internal void SaveDraft(WhatsAppChat chat, Guid turnId, ConversationAgentConfig config, string? text, DateTime nowUtc)
     {
@@ -26,13 +27,16 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
         var turn = await ReadLiveCandidatesAsync(prepared, proposal, ct);
         var documentTurnId = prepared.Menu.Input == ConversationInputKind.Document ? turn.TurnId : (Guid?)null;
         var limits = ConversationCasePolicy.LimitsFor(config, turn.Inbox);
-        var plan = catalog.Plan(turn, prepared.Menu, config, proposal, limits);
-        if (plan.IsFailure)
+        var planned = catalog.Plan(turn, prepared.Menu, config, proposal, limits);
+        if (planned.IsFailure)
             return await HandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, config.Profile?.HandoffMessage, nowUtc, ct,
-                reasonCode: plan.Error.Code, agentId: turn.AgentId, documentTurnId: documentTurnId);
+                reasonCode: planned.Error.Code, agentId: turn.AgentId, documentTurnId: documentTurnId);
+        var plan = planned.Value;
+        var appOnly = await appOnlyForms.FindAsync(turn, proposal.MissingForm, ct);
+        if (appOnly is not null) plan = appOnlyForms.Replace(plan, appOnly, config, turn.Inbox, prepared.Menu.Culture);
 
         WhatsAppAssistantReplyWindow? window = null;
-        if (plan.Value.Any(action => action.Candidate is null && action.Text is not null && action.Kind != ConversationActionKind.Handoff))
+        if (plan.Any(action => action.Candidate is null && action.Text is not null && action.Kind != ConversationActionKind.Handoff))
         {
             var preparedReply = await replies.PrepareAssistantAsync(chat, ct);
             if (preparedReply.IsFailure)
@@ -41,12 +45,12 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
             window = preparedReply.Value;
         }
 
-        var admitted = await counter.TryReserveAsync(chat.Id, prepared.TimeZoneId, plan.Value, limits, ct);
+        var admitted = await counter.TryReserveAsync(chat.Id, prepared.TimeZoneId, plan, limits, ct);
         if (admitted.LimitReached is { } reason)
             return await HandoffAsync(chat, reason, config.Profile?.HandoffMessage, nowUtc, ct, admitted.RejectedLimit,
                 agentId: turn.AgentId, documentTurnId: documentTurnId);
 
-        var saved = await actions.WriteAsync(chat, turn, plan.Value, window, admitted.Reservations, nowUtc, ct, prepared.SuggestedActions);
+        var saved = await actions.WriteAsync(chat, turn, plan, window, admitted.Reservations, nowUtc, ct, prepared.SuggestedActions);
         if (saved.IsFailure)
         {
             foreach (var reservation in admitted.Reservations.Values) await counter.ReleaseAsync(reservation, ct);
@@ -55,7 +59,7 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
         }
         var askedAtUtc = turn.Messages.Last(item => item.Id == turn.TurnId).AtUtc;
         var reporter = turn.Recipient.UserId ?? turn.Recipient.ContactId ?? chat.Id;
-        if (proposal.MissingForm is { } missing)
+        if (appOnly is null && proposal.MissingForm is { } missing)
             await missingForms.RecordAsync(FromTurn(missing), ct);
         if (proposal.UnansweredTopic is { } unanswered)
             await topicWriter.RecordAsync(FromTurn(unanswered), (topic, description, at) => new WhatsAppUnansweredTopic(topic, description, at), ct);

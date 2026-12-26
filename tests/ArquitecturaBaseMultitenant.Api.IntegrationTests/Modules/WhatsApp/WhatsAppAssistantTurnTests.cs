@@ -353,6 +353,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         internal Guid PrimaryId { get; } = Guid.NewGuid();
         internal Guid SecondaryId { get; } = Guid.NewGuid();
         internal RetirementMoment? Retirement { get; init; }
+        internal StructuredMissingForm? MissingForm { get; init; }
         internal int Proposals { get; private set; }
         internal ConversationTurn? LastTurn { get; private set; }
 
@@ -367,7 +368,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
             LastTurn = turn;
             if (turn.AgentId == SecondaryId && Retirement == RetirementMoment.DuringProvider) _secondaryRetired = true;
             return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
-                [new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])]));
+                [new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])], MissingForm));
         }
 
         public Task<Result<string>> SuggestReplyAsync(ConversationTurn turn, CancellationToken ct) =>

@@ -29,6 +29,9 @@ internal sealed partial class FormStructuredSource(
 {
     private const string FeatureKey = "forms";
 
+    // Más formularios que estos no se comparan: sin verlos todos no se puede asegurar que el nombre sea de uno solo.
+    private const int MaxAppOnlyNames = 1000;
+
     private static readonly IReadOnlyCollection<FormAudience> MemberAudiences = [FormAudience.Employees, FormAudience.Both];
     private static readonly IReadOnlyCollection<FormAudience> ContactAudiences = [FormAudience.Customers, FormAudience.Both];
 
@@ -88,6 +91,18 @@ internal sealed partial class FormStructuredSource(
 
         var sendable = await FindActiveSendableAsync(recipient, null, versionId, ct);
         return sendable?.Version.AppOnly == true ? null : sendable;
+    }
+
+    public async Task<StructuredAppOnlyForm?> FindAppOnlyAsync(StructuredRecipient recipient, string requestedName, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        // Un cliente no entra a la app de la organización: el enlace no le sirve.
+        if (recipient.Kind != StructuredRecipientKind.Member || !await CanRecipientAnswerAsync(recipient, ct)) return null;
+
+        var names = await forms.ListAppOnlyNamesAsync(MemberAudiences, MaxAppOnlyNames + 1, ct);
+        return names.Count <= MaxAppOnlyNames && FormAppOnlyMatchPolicy.Find(requestedName, names) is { } match
+            ? new StructuredAppOnlyForm(match.DefinitionId, match.Name)
+            : null;
     }
 
     private async Task<StructuredSendableForm?> FindActiveSendableAsync(StructuredRecipient recipient, Guid? definitionId,
