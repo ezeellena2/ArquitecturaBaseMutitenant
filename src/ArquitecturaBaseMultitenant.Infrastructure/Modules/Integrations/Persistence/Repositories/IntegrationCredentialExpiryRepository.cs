@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persistence.Repositories;
 
+/// <summary>Busca las credenciales vigentes por su vencimiento y bloquea las que se van a avisar: dos copias no avisan lo mismo.</summary>
 internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext context, ITenantContext tenantContext,
     IFeatureCatalog catalog) : IIntegrationCredentialExpiryRepository
 {
@@ -28,6 +29,16 @@ internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext
             .Distinct().OrderBy(id => id).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DateTime>> ListUnreportedDatesAsync(DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<IntegrationCredentialSecret>().AsNoTracking()
+            .Where(secret => secret.TenantId == tenantId && secret.RevokedAtUtc == null && secret.ExpiresAtUtc > nowUtc
+                && secret.ExpiryNoticeForUtc != secret.ExpiresAtUtc)
+            .Select(secret => secret.ExpiresAtUtc).Distinct().ToArrayAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<IntegrationCredentialExpiryRow>> ListWindowAsync(DateTime nowUtc, DateTime cutoffUtc,
         int limit, CancellationToken cancellationToken)
     {
@@ -44,11 +55,12 @@ internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext
     {
         context.RequireTransaction();
         var tenantId = tenantContext.RequiredTenantId;
+        // Espera a quien la está rotando o revocando: salteada, nadie más volvería a mirarla. Al soltarla se relee, y si cambió queda afuera.
         return await context.Set<IntegrationCredentialSecret>().FromSql($"""
             SELECT * FROM identity."IntegrationCredentialSecrets"
             WHERE "TenantId" = {tenantId} AND "RevokedAtUtc" IS NULL AND "ExpiresAtUtc" > {nowUtc}
                 AND "ExpiresAtUtc" <= {cutoffUtc} AND "ExpiryNoticeForUtc" IS DISTINCT FROM "ExpiresAtUtc"
-            ORDER BY "ExpiresAtUtc", "CredentialId" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            ORDER BY "ExpiresAtUtc", "CredentialId" LIMIT {limit} FOR UPDATE
             """).ToListAsync(cancellationToken);
     }
 }

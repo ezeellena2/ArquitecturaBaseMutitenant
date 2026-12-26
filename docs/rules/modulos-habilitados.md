@@ -59,7 +59,7 @@ flowchart TD
 - `TenantFeatureRowTests` (E12) y `TenantFeatureMultipleSourcesTests` (E12): varias filas por módulo y la de Plataforma.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
-- `IntegrationCredentialExpiryJobTests` (E10): `WithModule` deja afuera a la organización sin filas y a la de prueba vencida. Que un trabajo nuevo lo use lo mira la revisión.
+- `IntegrationCredentialExpiryNoticeTests` (E10): con el módulo apagado o su prueba vencida, un aviso no hace nada y prenderlo lo vuelve a dejar. Al recuperar, `WithModule` deja afuera a esas organizaciones. Que un trabajo nuevo lo use lo mira la revisión.
 
 ## Detalle
 [backend.md §20](../architecture/backend-datos.md#20-reglas-de-datos-que-se-aplican-solas) · [ADR 0069](../decisions/0069-modulos-y-suscripciones.md) · [módulos quitables](modulos.md)
