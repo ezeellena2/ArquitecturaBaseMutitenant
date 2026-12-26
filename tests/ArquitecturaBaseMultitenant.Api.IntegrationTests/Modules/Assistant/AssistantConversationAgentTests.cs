@@ -203,6 +203,19 @@ public sealed class AssistantConversationAgentTests
         Assert.Equal(AssistantTurnTestSession.TestTimeZoneId, quota.GetProperty("timeZoneId").GetString());
         Assert.False(quota.GetProperty("monthlyExhausted").GetBoolean());
         Assert.Equal(1, probe.Calls);
+
+        // La misma consulta, contada en la otra fecha de una zona anterior que todavía no terminó: sigue descontada.
+        var moved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var counted = await db.Set<AssistantPlatformKeyDailyQuota>().SingleAsync(row => row.OrganizationId == session.TenantId, ct);
+            db.Entry(counted).Property(row => row.DayUtc).CurrentValue = counted.DayUtc.AddDays(-1);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(moved.IsSuccess, moved.Error.Code);
+        var kept = (await session.Client.GetFromJsonAsync<JsonElement>(rulesUri, Ct)).GetProperty("conversationQuota");
+        Assert.Equal(1, kept.GetProperty("used").GetInt32());
+        Assert.Equal(quota.GetProperty("resetsAtUtc").GetString(), kept.GetProperty("resetsAtUtc").GetString());
     }
 
     private static async Task ExpireBeforeProviderAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)

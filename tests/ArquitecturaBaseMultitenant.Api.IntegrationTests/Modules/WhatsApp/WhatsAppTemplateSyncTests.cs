@@ -178,12 +178,12 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         {
             if (waba != wabaB || bothListed.Task.IsCompleted) return;
             if (Interlocked.Increment(ref listed) == 3) bothListed.TrySetResult();
-            await bothListed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            // Holgado: las dos vueltas pasan antes por las cuentas que dejaron otras pruebas en la misma base.
+            await bothListed.Task.WaitAsync(TimeSpan.FromMinutes(1), Ct);
         };
 
         await Task.WhenAll(SyncOnceAsync(host), SyncOnceAsync(host), ConsumeOrganizationAsync(host, tenantId));
 
-        // La base es compartida: las vueltas también atienden las cuentas que dejaron otras pruebas.
         Assert.Single(client.Created, waba => waba == wabaB);
     }
 
