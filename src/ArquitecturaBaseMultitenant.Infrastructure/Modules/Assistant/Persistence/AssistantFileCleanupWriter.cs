@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
 
+/// <summary>
+/// Anota los archivos de una conversación en la misma transacción que la borra: si el almacén no responde, igual queda qué sacar.
+/// </summary>
 internal static class AssistantFileCleanupWriter
 {
     /// <summary>Falso si la conversación no tenía archivos.</summary>

@@ -11,8 +11,12 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Lo que deja una subida: la referencia para repetirla, el adjunto y, si se creó recién, su fila.</summary>
 internal sealed record AssistantAttachmentWrite(IdempotentReference Reference, AssistantAttachmentSummaryResponse Summary, IVersioned? Row);
 
+/// <summary>
+/// Agrega y quita los adjuntos de una conversación con su lock tomado: un envío, una subida y un borrado a la vez no se pisan.
+/// </summary>
 internal sealed class AssistantAttachmentWriter(ICurrentUser user, AssistantConversationResolver conversations,
     IAssistantDurableRepository durable, IAssistantAttachmentRepository attachments,
     IIdempotentRequestContext requestContext, AssistantConversationPolicy policy, AssistantSnapshotPrivacyGuard privacy,

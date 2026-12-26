@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Borra lo que venció después de releerlo con su lock: la conversación que alguien retomó o guardó en el medio no se toca.</summary>
 internal sealed class AssistantRetentionWriter(IAssistantDurableRepository durable, AssistantConversationResolver conversations,
     IAssistantAttachmentRepository attachments, AssistantAudioCleanupWriter audio, AssistantFileReleaseIssuer releases)
 {

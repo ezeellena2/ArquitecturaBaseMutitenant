@@ -8,6 +8,10 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Lo que la baja de una cuenta borra del Asistente: corta sus consultas en curso, cierra su gasto y lo deja sin nombre, y quita sus
+/// conversaciones, sus audios y sus archivos.
+/// </summary>
 internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDeletionCleanupRepository cleanup, ITenantContext tenant,
     AssistantSnapshotRetentionWriter retention, IAssistantUsageFinalizer usage, AssistantAudioCleanupWriter audio,
     AssistantFileReleaseIssuer releases) : IAccountDeletionParticipant

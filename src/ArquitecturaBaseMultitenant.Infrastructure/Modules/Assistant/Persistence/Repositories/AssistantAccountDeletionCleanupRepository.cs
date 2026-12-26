@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
+/// <summary>
+/// Bloquea, lee y borra lo que una cuenta dejó en el Asistente cuando se cumple su baja, en cada organización y fuera de ellas.
+/// </summary>
 internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbContext db) : IAssistantAccountDeletionCleanupRepository
 {
     public void RequireTransaction() => db.RequireTransaction();

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Lo que deja guardado un pedido: la referencia para repetirlo, la respuesta y, si se creó recién, su fila.</summary>
 internal sealed record AssistantDurableWrite(IdempotentReference Reference, AssistantDurableSnapshot Snapshot, IVersioned? Row)
 {
     internal AssistantDurableSnapshot AfterSave() => Row is null ? Snapshot : Snapshot with
@@ -19,6 +20,10 @@ internal sealed record AssistantDurableWrite(IdempotentReference Reference, Assi
     };
 }
 
+/// <summary>
+/// Los cambios que una persona hace en sus conversaciones: crearlas, hacer una consulta rápida, cambiarles el nombre, guardarlas, opinar y
+/// borrarlas. Cada uno va con el lock de la conversación, y repetir el pedido devuelve lo mismo.
+/// </summary>
 internal sealed class AssistantConversationWriter(AssistantConversationWriteGuard scope, IAssistantConversationRepository repository,
     IPlatformAssistantConversationRepository platform, IAssistantDurableRepository durable, AssistantConversationPolicy policy,
     AssistantSnapshotPrivacyGuard privacy, AssistantAudioCleanupWriter audio, AssistantFileReleaseIssuer releases, TimeProvider clock)

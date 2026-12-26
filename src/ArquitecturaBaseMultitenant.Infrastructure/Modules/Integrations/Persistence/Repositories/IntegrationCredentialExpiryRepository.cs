@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persistence.Repositories;
 
+/// <summary>Busca las credenciales vigentes por su vencimiento y bloquea las que se van a avisar: dos copias no avisan lo mismo.</summary>
 internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext context, ITenantContext tenantContext,
     IFeatureCatalog catalog) : IIntegrationCredentialExpiryRepository
 {

@@ -13,6 +13,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
+/// <summary>
+/// Lo que una persona ve de sus conversaciones: la lista, los mensajes y los adjuntos, en su organización o en Plataforma. También a qué
+/// cuentas cita cada una, para protegerlas cuando alguna se borra.
+/// </summary>
 internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles,
     IStructuredAuthoring authoring, IAssistantRetentionRepository retention, TimeProvider clock) : IAssistantConversationReader
 {

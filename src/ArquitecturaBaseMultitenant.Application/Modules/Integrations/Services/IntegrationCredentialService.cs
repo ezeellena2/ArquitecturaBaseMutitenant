@@ -16,6 +16,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>
+/// Las credenciales de una organización, desde su pantalla o desde Plataforma: verlas, crearlas, rotarlas, cambiarles el nombre o los roles y
+/// revocarlas. El secreto se muestra una sola vez.
+/// </summary>
 internal sealed class IntegrationCredentialService(IIntegrationCredentialReader reader, IntegrationCredentialScopeGuard scope,
     IntegrationCredentialGuard roles, IntegrationCredentialWriter writer, IntegrationCredentialExpiryIssuer expiries, IUserDisplayNameReader people,
     ITenantContext tenantContext, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,

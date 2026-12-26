@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Integrations;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 
+/// <summary>Qué credenciales están por vencer: las que muestra la campana y las que todavía no se avisaron.</summary>
 public interface IIntegrationCredentialExpiryRepository
 {
     /// <summary>Las organizaciones activas con el módulo prendido y alguna credencial vigente sin avisar que vence hasta esa hora.</summary>

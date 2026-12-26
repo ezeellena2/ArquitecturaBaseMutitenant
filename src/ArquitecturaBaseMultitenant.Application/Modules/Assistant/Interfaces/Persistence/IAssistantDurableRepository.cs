@@ -5,6 +5,10 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 
+/// <summary>
+/// Lo que se guarda de cada pedido al Asistente para que repetirlo devuelva lo mismo, y el bloqueo que pone en fila los cambios de una misma
+/// conversación.
+/// </summary>
 public interface IAssistantDurableRepository
 {
     Task LockAsync(Guid owner, Access access, Guid key, Guid? conversationId, CancellationToken ct);

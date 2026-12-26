@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 
+/// <summary>Qué tiene para borrar el Asistente en el alcance actual, por antigüedad o porque alguien lo soltó.</summary>
 public interface IAssistantRetentionRepository
 {
     Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct);

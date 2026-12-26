@@ -8,6 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>
+/// Registra lo que avisa que una credencial está por vencer: la campana, el aviso en vivo y el mensaje que lo despierta a su hora.
+/// </summary>
 internal static class IntegrationExpiryRegistration
 {
     internal static IServiceCollection AddIntegrationExpiry(this IServiceCollection services)

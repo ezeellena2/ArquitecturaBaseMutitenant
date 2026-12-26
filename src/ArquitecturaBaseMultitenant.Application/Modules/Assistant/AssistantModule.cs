@@ -21,6 +21,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant;
 
+/// <summary>
+/// Registra los servicios del Asistente en un solo lugar: el módulo se quita sacando esta llamada, y el núcleo no nombra ninguno.
+/// </summary>
 public static class AssistantModule
 {
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
