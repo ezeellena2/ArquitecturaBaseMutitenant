@@ -14,8 +14,6 @@ internal sealed class WhatsAppOptions
     public string? AppId { get; init; }
     /// <summary>Abre el alta cuando todas las imágenes admitidas entienden plantillas con PDF y pasó la prueba real de Meta.</summary>
     public bool EnableDocumentTemplateCreation { get; init; }
-    /// <summary>ADR 0060. Activar después de retirar la última imagen que solo reconoce avisos por cuenta.</summary>
-    public bool EnableTemplateOperationMessages { get; init; }
     public string? EmbeddedSignupConfigId { get; init; }
     public bool HasWebhookSecrets => !string.IsNullOrWhiteSpace(AppSecret) && !string.IsNullOrWhiteSpace(VerifyToken);
     public string GraphApiVersion { get; init; } = "v26.0";
