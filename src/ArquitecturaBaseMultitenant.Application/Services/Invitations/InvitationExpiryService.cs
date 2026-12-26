@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -36,13 +37,9 @@ internal sealed class InvitationExpiryService(
         {
             ArgumentNullException.ThrowIfNull(message);
             var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-            // Llegó antes de hora: el reloj de esta copia atrasa.
-            if (message.DueUtc > nowUtc)
-            {
-                await queue.SendAtAsync(message, message.DueUtc, nowUtc, ct);
-                return Result.Success();
-            }
-
+            // Llegó antes de hora: algún reloj está corrido. Todavía no venció nada, y la cola vuelve a probar con sus esperas. Dejar otro aviso
+            // saldría con el mismo reloj, y se repetiría sin pausa hasta la hora.
+            if (message.DueUtc > nowUtc) throw Invariant.Broken("An invitation expiry notice arrived before its time: a clock is off.");
             var expired = await invitations.ListUnrecordedExpiriesAsync(nowUtc, BatchSize, ct);
             var recorded = await expiries.RecordAsync(expired, nowUtc, ct);
             // Una tanda llena puede dejar otras. Si no registró ninguna traería las mismas, y espera como lo que otra transacción está

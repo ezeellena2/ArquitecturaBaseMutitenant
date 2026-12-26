@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
@@ -30,8 +31,9 @@ internal sealed class AccountDeletionTriggerService(
         OperationLog.RunAsync(logger, clock, "ProcessAccountDeletion", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            // Llegó antes de hora: el reloj de esta copia atrasa.
-            if (message.DueUtc > clock.GetUtcNow().UtcDateTime) return await SendAsync([message], cancellationToken);
+            // Llegó antes de hora: algún reloj está corrido. No se cumple antes de tiempo, y la cola vuelve a probar con sus esperas. Dejar otro
+            // aviso saldría con el mismo reloj, y se repetiría sin pausa hasta la hora.
+            if (message.DueUtc > clock.GetUtcNow().UtcDateTime) throw Invariant.Broken("A deletion notice arrived before its time: a clock is off.");
             if (message.Stage == AccountDeletionStage.RetainedCopies) await runner.ReplaceRetainedCopiesAsync(message.SubjectId, cancellationToken);
             else await runner.DeleteAccountAsync(message.SubjectId, cancellationToken);
             return Result.Success();

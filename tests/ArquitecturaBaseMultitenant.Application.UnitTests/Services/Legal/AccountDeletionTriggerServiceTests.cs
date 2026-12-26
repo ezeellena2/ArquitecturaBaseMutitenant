@@ -15,31 +15,27 @@ public sealed class AccountDeletionTriggerServiceTests
 {
     private static readonly DateTime Now = new(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>El reloj de la copia que lo recibe atrasa: vuelve a su hora en vez de darse por hecho. En hora, cumple la parte que le toca.</summary>
+    /// <summary>
+    /// Con un reloj corrido llega antes de hora: no cumple nada ni se da por hecho, y lo repite la cola. No deja otro, que saldría con el mismo
+    /// reloj y se repetiría sin pausa. En hora, cumple la parte que le toca.
+    /// </summary>
     [Theory]
     [InlineData(AccountDeletionStage.Account, 5, null)]
     [InlineData(AccountDeletionStage.RetainedCopies, 5, null)]
     [InlineData(AccountDeletionStage.Account, 0, "DeleteAccountAsync")]
     [InlineData(AccountDeletionStage.RetainedCopies, -3600, "ReplaceRetainedCopiesAsync")]
-    public async Task A_notice_that_arrives_before_its_time_comes_back_at_that_time(AccountDeletionStage stage, int secondsAhead, string? runs)
+    public async Task A_notice_that_arrives_before_its_time_is_left_to_the_retries_of_the_queue(AccountDeletionStage stage, int secondsAhead, string? runs)
     {
         var world = new World([], []);
         var notice = new ProcessAccountDeletion(stage, Guid.CreateVersion7(), Now.AddSeconds(secondsAhead));
 
-        Assert.True((await world.Service.ConsumeAsync(notice, TestContext.Current.CancellationToken)).IsSuccess);
+        var consumed = world.Service.ConsumeAsync(notice, TestContext.Current.CancellationToken);
+        if (runs is null) await Assert.ThrowsAsync<InvalidOperationException>(() => consumed);
+        else Assert.True((await consumed).IsSuccess);
 
-        if (runs is not null)
-        {
-            Assert.Equal((runs, notice.SubjectId), Assert.Single(world.Runs));
-            Assert.Empty(world.Sent);
-            return;
-        }
-
-        Assert.Empty(world.Runs);
-
-        var (sent, delay) = Assert.Single(world.Sent);
-        Assert.Same(notice, sent);
-        Assert.InRange(delay, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+        (string, Guid)[] expected = runs is null ? [] : [(runs, notice.SubjectId)];
+        Assert.Equal(expected, world.Runs);
+        Assert.Empty(world.Sent);
     }
 
     /// <summary>

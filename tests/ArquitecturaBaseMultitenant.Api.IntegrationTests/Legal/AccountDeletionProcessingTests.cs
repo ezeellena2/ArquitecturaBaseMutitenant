@@ -21,7 +21,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using OpenIddict.EntityFrameworkCore.Models;
 
@@ -113,8 +112,7 @@ public sealed class AccountDeletionProcessingTests
         var failure = new FailOnceAfterTenant();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
+            DueDeletions.UseClock(services, clock);
             services.AddSingleton<IAccountDeletionParticipant>(failure);
         }));
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions
@@ -414,9 +412,8 @@ public sealed class AccountDeletionProcessingTests
             foreach (var notice in await NoticesAsync(before)) await DeliverAsync(notice);
 
             Assert.Equal(1 + hour, steps.BrokenPlans);
-            // El aviso que cuida la reserva mientras corre y el del próximo intento. Si otro tenía tomada la cuenta en ese momento, hay además
-            // uno para enseguida, que no se cuenta.
-            Assert.Equal(2, (await NoticesAsync(clock.GetUtcNow().UtcDateTime.AddMinutes(1))).Count);
+            // El aviso que cuida la reserva mientras corre y el del próximo intento.
+            Assert.Equal(2, (await NoticesAsync(clock.GetUtcNow().UtcDateTime)).Count);
         }
 
         async Task DeliverAsync(ProcessAccountDeletion notice) =>
@@ -458,8 +455,7 @@ public sealed class AccountDeletionProcessingTests
     private static WebApplicationFactory<Program> Host(ApiFactory factory, FakeTimeProvider clock, IAccountDeletionParticipant participant) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
+            DueDeletions.UseClock(services, clock);
             services.AddSingleton(participant);
         }));
 

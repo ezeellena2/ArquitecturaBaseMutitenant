@@ -51,19 +51,20 @@ public sealed class InvitationExpiryServiceTests
         Assert.Equal(TimeSpan.FromSeconds(seconds), delay);
     }
 
-    /// <summary>El reloj de la copia que lo recibe atrasa: todavía no venció nada acá, así que vuelve a su hora en vez de darse por hecho.</summary>
+    /// <summary>
+    /// Con un reloj corrido llega antes de hora: todavía no venció nada, así que no se da por hecho y lo repite la cola. No deja otro, que saldría
+    /// con el mismo reloj y se repetiría sin pausa.
+    /// </summary>
     [Fact]
-    public async Task A_notice_that_arrives_before_its_time_comes_back_at_that_time()
+    public async Task A_notice_that_arrives_before_its_time_is_left_to_the_retries_of_the_queue()
     {
         var world = new World([Expired(Guid.CreateVersion7())], 1, []);
         var early = Notice with { DueUtc = Now.UtcDateTime.AddSeconds(5) };
 
-        Assert.True((await world.Service.ConsumeAsync(early, TestContext.Current.CancellationToken)).IsSuccess);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Service.ConsumeAsync(early, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, world.Batches);
-        var (message, delay) = Assert.Single(world.Sent);
-        Assert.Same(early, message);
-        Assert.InRange(delay, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+        Assert.Empty(world.Sent);
     }
 
     /// <summary>

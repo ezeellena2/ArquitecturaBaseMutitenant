@@ -466,8 +466,7 @@ public sealed partial class AccountDeletionTests
             {
                 ConfigureServices = services =>
                 {
-                    services.RemoveAll<TimeProvider>();
-                    services.AddSingleton<TimeProvider>(clock);
+                    DueDeletions.UseClock(services, clock);
                     foreach (var policy in policies) services.AddSingleton<IRetainedOnConsumerDeletion>(policy);
                     configure(services);
                 },
