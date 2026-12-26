@@ -95,7 +95,7 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro par
 | `IA-CtxPersona` · `M-IA-CtxPersona` | el panel en el acceso personal | E1 |
 | `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme»: lo mío, toda la organización y el operador con lo apagado | E1, nuevo |
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
-| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
+| `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2. Falta dibujar y aprobar cómo se permite desde Mi cuenta, en Empresa |
 | `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3, nuevo |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
@@ -113,6 +113,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 | `GET /api/platform/assistant/catalog` | `platform.assistant.read` | lo mismo, de los tres accesos, con lo apagado |
 | `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | `{ address, lastUsedAtUtc?, tools: [{ name, title, description, saves, permission, example, visible? }] }` |
 | `PUT /api/me/whatsapp/conversations/{id}/assistant` | la propia persona | `{ allowed, noticeVersion? }`. Permite o corta (E2) |
+| `GET` y `PUT /api/me/whatsapp/assistant` | la propia persona, desde Empresa | `{ allowed, noticeVersion? }`. Lo mismo, para la organización en la que está (E2) |
 | `DELETE /api/organization/whatsapp/members/{memberId}/assistant` | `users.manage` | se lo corta a otra persona (E2) |
 | `GET` y `PUT /api/organization/assistant/settings` | `assistant.configure` | suma `employeeWhatsAppEnabled` (E2) |
 | `GET /api/platform/assistant/reports/{id}`, `POST …/export` | el del dataset | como en Organización |
@@ -134,6 +135,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 |---|---|---|---|
 | Columnas `ContextJson` y `SubjectMemberIds`, nulas | `tenant.AssistantMessages` y `platform.PlatformAssistantMessages` | E1a | la primera: en el mensaje de la persona, desde dónde preguntó (pantalla, registro o WhatsApp); en la respuesta, sus fuentes y qué consultas usó. Solo claves e identificadores, hasta 2 KiB. La segunda: las invitaciones nombradas, de quien todavía no tiene cuenta |
 | `AssistantAllowedAtUtc` y `EmployeeWhatsAppEnabled` | `engagement.WhatsAppConversationLinks` y `tenant.AssistantOrganizationSettings` | E2 | nula y apagada para todo lo que ya existe |
+| Tabla `WhatsAppMemberAssistantAccesses` | `tenant`, del módulo WhatsApp | E2 | el permiso de quien no tiene espacio Personal: miembro, teléfono, cuándo y qué versión del aviso aceptó. Se borra al cortarlo, al cambiar de teléfono, al dejar la organización y cuando pasa al vínculo |
 | Columna `SealedJson`, nula | `tenant.AssistantProposals` | E3 | los identificadores, las versiones y si pide la pantalla |
 | Columna `Channel`, nula | `tenant.AuditEntries` | E3 | por dónde se hizo el cambio. Nula es la web |
 | Tablas `PlatformAssistantProposals` y `PlatformAssistantReports`; columna `OfferedActions` en `PlatformAssistantTurns` | `platform` | E4 | iguales a las de Organización, sin columna de organización |
